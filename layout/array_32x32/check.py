@@ -32,7 +32,7 @@ def source_wiring():
 
 def original_pins(layout, cell, master, pins):
     source = db.Layout()
-    source.read(str(master / (master.name + ".gds")))
+    source.read(str(master / (cell.name + ".gds")))
     if source.dbu != layout.dbu:
         raise ValueError(f"Different database unit for {master.name}")
     original = source.top_cell()
@@ -57,7 +57,7 @@ def original_pins(layout, cell, master, pins):
     return sites
 
 
-def probe(path, fault=None):
+def probe(path, fault=None, hv10_directory=None):
     layout = db.Layout()
     layout.read(str(path))
     top = layout.top_cell()
@@ -113,7 +113,8 @@ def probe(path, fault=None):
         name = cell.name
         if ident.startswith("Xregion_"):
             band = ident.removeprefix("Xregion_")
-            master = LAYOUT / ("array_region_" + band.lower())
+            kind = "array_region_" + band.lower()
+            master = LAYOUT / kind
             leaf_calls = [line.split() for line in SOURCE.read_text().splitlines()
                           if line.startswith("Xc_") and line.split()[2].endswith("_" + band)]
             if len(leaf_calls) != (320 if band == "III" else 352):
@@ -122,11 +123,12 @@ def probe(path, fault=None):
             nets = formal
         else:
             kind, nets = selectors[ident]
-            master = LAYOUT / "array_addressing" / kind
+            master = (hv10_directory if kind == "ls_hv10" and hv10_directory
+                      else LAYOUT / "array_addressing" / kind)
             lines = (SOURCE.parent / (kind + ".spice")).read_text().splitlines()
             words = next(line for line in lines if line.startswith(".subckt ")).split()
             formal = [word for word in words[2:] if "=" not in word]
-        if name != master.name:
+        if name != kind:
             raise ValueError(f"Wrong master on {ident}: {name}")
         if name not in sites:
             sites[name] = original_pins(layout, cell, master, set(formal))
@@ -202,14 +204,16 @@ def fault_copy(source, kind, sites, dest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--array-layout", type=Path, default=HERE / "array_32x32.gds")
-    source = parser.parse_args().array_layout.resolve()
-    sites, count = probe(source)
+    parser.add_argument("--hv10-directory", type=Path, help="Compare ls_hv10 masks and pins to this master")
+    args = parser.parse_args()
+    source = args.array_layout.resolve()
+    sites, count = probe(source, hv10_directory=args.hv10_directory)
     print(f"75 pins, 256 selector macros, three complete memory regions, {count} distinct interface nets")
     with tempfile.TemporaryDirectory() as tmp:
         for kind in ("open", "bridge-open", "short"):
             fault = Path(tmp) / (kind + ".gds")
             fault_copy(source, kind, sites, fault)
-            probe(fault, kind)
+            probe(fault, kind, args.hv10_directory)
             print(f"Physical {kind} control detected")
         rejected = {
             "XPC_11": "Expected one physical placement for XPC_11, found 2",
@@ -221,7 +225,7 @@ def main():
             duplicate = Path(tmp) / (ident + ".gds")
             fault_copy(source, ident, sites, duplicate)
             try:
-                probe(duplicate)
+                probe(duplicate, hv10_directory=args.hv10_directory)
             except ValueError as exc:
                 if str(exc) != reason:
                     raise
