@@ -3,8 +3,11 @@
 **Status**: PROPOSED -- nothing here is ratified, and nothing here amends or
 relaxes a ratified spec. Ratified region map, replicate counts and split axes
 (`spec/split-axis-plan.md`, `spec/measurement-matrix.md`) are unchanged; the cell
-budget below is drawn from them and its cost is stated, not applied. Returns the
-ratification decision to the operator.
+budget below is drawn from them and its cost is stated, not applied. The
+ratified unit of replication (one sub-combination, `spec/measurement-matrix.md`
+§1) is kept as the unit of every `tddb` record; any fit that shares parameters
+across sub-combinations is a labelled analysis model (§2, §4), not a record.
+Returns the ratification decision to the operator.
 **Date**: 2026-11-10
 **Scope**: Issue #255. Antifuse physics, array and measurement-record content
 only. States no measured or sourced breakdown, slope or acceleration value.
@@ -36,7 +39,10 @@ ignored), or right-censored at `N_max`.
 Assumptions this makes, each to be checked, none asserted:
 - Pulsed stress with intervening reads is equivalent to continuous stress at the
   same voltage (no recovery or duty-cycle effect). Unverified. §7 rules out any
-  hold on the Run 3 pad structures, so they are not the venue. The check is made
+  hold on the Run 3 instances, so they are not the venue. The only planned
+  true-DC venue is the probed, pad-accessible structures of
+  `docs/breakdown-vbd-sources.md` §5 (constant-voltage stress at 3 or more
+  voltages); the array cannot supply one. The pulsed-vs-pulsed check is made
   **inside the array** (see "Equivalence check" below).
 - Detection is the comparator flipping (`I_cell > I_ref`), not first oxide
   damage. "Time to breakdown" here is time to a read-1 outcome. A soft
@@ -44,20 +50,36 @@ Assumptions this makes, each to be checked, none asserted:
 - Every read adds read-bias exposure (no certified safe read-disturb limit
   exists; `spec/run3-bench-plan.md` §3). The read count per cell is recorded.
 
+**Read cadence (decouples read exposure from stress time).** If one read
+followed every pulse, the read count would equal the pulse count, and at fixed
+stress time *t* a narrower width would apply proportionally more reads: a
+width-dependent shift would be explained equally by recovery/duty-cycle or by
+read-bias exposure, for which no certified safe limit exists. So a read follows
+every *k*-th pulse, and *k* is assigned independently of the width code
+(round-robin over a *k* x width grid within the stratum and voltage, *k* = 1
+as the finest level). Then read count at fixed stress time and fixed width
+varies with *k* alone, and the fit carries `reads_n` as a covariate whose
+coefficient is identified. `N` becomes interval-censored `(N-k, N]`; *k* is
+chosen so that `k` stays at or below about a tenth of the shortest expected
+`N` (OPEN-T7), which keeps the censoring interval small against the 4-decade
+window. Cost: the *k* levels split the same cells again (see below).
+
 **Equivalence check (within the array).** At one stress voltage per candidate,
 cells are assigned round-robin to two or more `PULSE_WIDTH` codes (for example
-the nominal width and a multiple of it), the same stratum, same voltage. If
+the nominal width and a multiple of it), the same stratum, same voltage, each
+crossed with at least two read cadences *k*. If
 pulsed stress is equivalent to continuous stress, time-to-breakdown `t = N x
 width` agrees across width codes, so `N` scales inversely with width; trap
 recovery or duty-cycle effects show as a width-dependent `t` (a location shift
 between codes in the fit). This tests pulsed-vs-pulsed consistency, so it can
 reject the equivalence but cannot by itself prove it equals true DC stress; that
-residual limit is stated, not closed. Cost: the width codes split the cells of
-that one voltage level (about 33 per code at Option L's 66), and the
-width-by-voltage cells must stay on the ratified `PULSE_WIDTH` codes. Because
-reads between pulses interval-censor `N` by one pulse, `N` is recorded as
-interval-censored `(N-1, N]`; the effect is negligible at the planned window
-(`N_max / N_min` about 1e4).
+residual limit is stated, not closed. Cost: the width codes and read cadences split the cells of
+that one voltage level (about 33 per width code at Option L's 66, about 16-17 per
+width-by-*k* cell), and the width-by-voltage cells must stay on the ratified
+`PULSE_WIDTH` codes. `N` is recorded as interval-censored `(N-k, N]`; the
+effect is negligible at the planned window (`N_max / N_min` about 1e4) for the
+*k* bound above. The §4 intervals assume no such split inside a voltage level;
+the width/*k* split is a separate, lower-power contrast and is not part of them.
 
 **Voltage levels.** At least three stress voltages per candidate, chosen so the
 assumed median times are about one decade apart inside an observation window of
@@ -69,10 +91,11 @@ and program-bias records. Levels are assigned to cells by checkerboard /
 round-robin within each stratum, as the ratified pulse-condition axis is.
 
 **Record fields (additive to `spec/measurement-matrix.md` §5).** Quantity
-`tddb`; one record = one candidate, one stress voltage, one stratum set
-(never pooled across candidates or voltages). Per-cell rows keep the split tags
-and add: `stress_V`, `width_code`, `pulses_to_bd` (or `N_max`), `censor`
-(`exact` | `right` | `left_at_first_pulse` | `settling`), `reads_n`,
+`tddb`; one record = one candidate, one stress voltage, **one sub-combination**
+(geometry x sizing; the ratified unit of replication, never pooled across
+candidates, voltages, geometries or sizings). Per-cell rows keep the split tags
+and add: `stress_V`, `width_code`, `read_every_k`, `pulses_to_bd` (or `N_max`),
+`censor` (`exact` | `right` | `left_at_first_pulse` | `settling`), `reads_n`,
 `temp`, `compliance` and `r_post`. In the array `r_post` is **not measurable**
 (one-bit `RDATA`, OPEN-M1): the row carries `n/a_onebit`, and the
 compliance column carries the design's on-die limit as a recorded value or
@@ -88,32 +111,76 @@ No single sub-combination can hold 3 x 60 cells: sub-combinations have 88
 (Regions I, II) and 80 (Region III) cells, and two sub-combinations give 176 /
 176 / 160. Three voltages x 60 needs at least three sub-combinations of one
 region, so the TDDB population is stratified (sub-combination = stratum, a
-location term per stratum in the fit, slope and acceleration common). A
-candidate's TDDB block is never pooled with another candidate's.
+location term per stratum in the fit). A candidate's TDDB block is never pooled
+with another candidate's.
 
-| Option | TDDB cells per candidate | Strata | Cost against the ratified plan | Slope interval (95 %, §4) |
+**Pooling assumption, stated (applies to Options S, M and L).** The §4 fit
+shares one Weibull slope `beta` and one voltage acceleration `g` across the
+strata and gives each its own location. For strata that differ only in
+geometry this is the area-scaling assumption. For strata that differ in access
+sizing it is a stronger, physically separate assumption: the access device is
+in series with the capacitor, so a different sizing changes the voltage that
+reaches the oxide at a given `VPP` and changes the current the sense path
+compares against `I_ref`. That moves the apparent location, but it can also
+change the apparent acceleration (the divider is current-dependent) and the
+detection threshold on the time axis. `r_post` is `n/a_onebit` in the array, so
+the array cannot diagnose this. The common-parameter result is therefore reported
+only **alongside** the per-stratum results (location, and slope/acceleration
+where a stratum has enough cells), never in place of them; a likelihood-ratio
+comparison of stratum-specific against common slope/acceleration is part of the
+analysis (OPEN-T8). Its power at the §3 cell counts is not computed here. Where
+the strata differ in sizing, a shared-parameter fit is a model assumption, not a
+measured result, and an aggregate that averages across the sizing split is not
+a result of this plan.
+
+| Option | TDDB cells per candidate | Strata | Cost against the ratified plan (cells) | Slope interval (95 %, §4) |
 |---|---|---|---|---|
-| **S** | 3 x 28 = 84 | 1 sub-combination | uses almost one of four sub-combinations; no soak cells left in it | beta_hat/beta 0.86..1.21; g_hat/g 0.93..1.07 |
+| **S** | 3 x 28 = 84 | 1 sub-combination | one of four sub-combinations; no soak cells left in it | beta_hat/beta 0.86..1.21; g_hat/g 0.93..1.07 |
 | **M** | 3 x 40 = 120 | 2 (same geometry, both sizings) | 2 of 4 sub-combinations | 0.89..1.18; 0.94..1.07 |
 | **L** | 3 x 66 = 198 (22 per stratum per voltage) | 3 | 3 of 4 sub-combinations (264 of 352 / 264 of 352 / 240 of 320 cells) | 0.92..1.14; 0.95..1.04 |
-| **D** | none now | -- | none; deferred, see §7 | -- |
+| **D** | none now | -- | none; deferred, see §8 | -- |
 
-Option L meets "at least 3 voltages, at least 60 per voltage" and leaves 66
-cells of spare/excluded replacement. It consumes three quarters of a region, so
-that candidate keeps one sub-combination of ~17.6 cells per pulse condition for
-the ratified yield curve.
+**Cost in surviving ratified contrasts (N = 32).** The ratified geometry x
+sizing design has four sub-combinations per candidate and so a geometry
+contrast at each sizing, a sizing contrast at each geometry and their
+interaction. Cells given to TDDB leave the ratified yield-curve use:
 
-**Cell ledger per option** (Regions I/II, one candidate; sub-combination = 88
-cells; Region III has 80, so subtract 8 per sub-combination). Each cell is
-counted once. Soak cells are drawn only from the spare column; the yield-curve
-sub-combinations are not touched by soak.
+| Option | Sub-combinations left for the yield curve | Ratified contrasts surviving for that candidate |
+|---|---|---|
+| S | 3 of 4 | one geometry contrast (at the sizing whose pair is intact) and one sizing contrast (at the geometry whose pair is intact); interaction and the other two contrasts lost |
+| M | 2 of 4 (the other geometry, both sizings) | one sizing contrast; no geometry contrast, no interaction |
+| L | 1 of 4 | none; a single point, no contrast |
+| D | 4 of 4 | all |
 
-| Option | Sub-combos used by TDDB | TDDB cells | Spare in those strata | Soak cells (from spare) | Yield-curve sub-combos left | Spare left for excluded-cell replacement |
+Option L's TDDB block carries its own geometry contrast (§6) and sizing
+contrast, but those are TDDB-record contrasts at three stress voltages, not
+the ratified pulse-condition yield curve; they do not replace it.
+
+**Cell ledger per option, per region.** A sub-combination has 88 cells in
+Regions I and II and 80 in Region III (352 / 352 / 320 per region). Each cell
+is counted once. Soak cells are drawn only from the spare cells of the strata
+the TDDB block occupies; the yield-curve sub-combinations are not touched.
+Region III has 8 fewer cells per sub-combination, so its spare is smaller than
+in Regions I and II.
+
+| Option | Region | Sub-combos used (cells) | TDDB cells | Spare in those strata | Soak cells (4 classes) | Feasible? |
 |---|---|---|---|---|---|---|
-| S | 1 (88) | 84 | 4 | 0 (none fit) | 3 | 4 |
-| M | 2 (176) | 120 | 56 | up to 56 (4 classes x 14) | 2 | 0 if all spent |
-| L | 3 (264) | 198 | 66 | 64 of 66 (4 classes x 16) | 1 | 2 at this allocation |
-| D | 0 | 0 | -- | see §8 | 4 | -- |
+| S | I, II | 1 (88) | 84 | 4 | 0 (none fit) | soak not run |
+| S | III | 1 (80) | 84 | **-4** | -- | **No: 84 > 80; Option S needs 2 sub-combinations in Region III** |
+| M | I, II | 2 (176) | 120 | 56 | up to 56 (4 x 14) | yes, 0 spare left if all spent |
+| M | III | 2 (160) | 120 | 40 | up to 40 (4 x 10) | soak only at n = 10 per class (zero-failure bound 0.308) |
+| L | I, II | 3 (264) | 198 | 66 | 64 of 66 (4 x 16) | yes, 2 spare left |
+| L | III | 3 (240) | 198 | 42 | 40 of 42 (4 x 10) | soak only at n = 10 per class (bound 0.308); the §5 figure of 64 soak cells does not exist in Region III |
+| D | any | 0 | 0 | -- | see §8 | -- |
+
+The Option S row for Region III is infeasible as written in the table above:
+28 cells per voltage per stratum needs 84 cells and a Region III
+sub-combination has 80. Option S in Region III therefore needs 2
+sub-combinations (160 cells, 76 spare) or a smaller per-voltage count
+(3 x 26 = 78); either changes its cost and interval, and neither is computed
+here (OPEN-T3 carries the choice). The §4/§5 interval and bound figures for
+Options M and L apply as printed to Regions I and II only; Region III's soak
+bounds are those in the table above.
 
 Soak cells spent from the spare column are not available to replace excluded
 TDDB cells; the operator trades the two (OPEN-T2). A soak class must also be
@@ -129,6 +196,39 @@ cells is itself a yield outcome at (stress voltage, width) with n of 66 per
 voltage, provided the stress levels coincide with ratified pulse-condition
 voltages and widths; it would be a separate record, since one record is one
 measurement cell.
+
+### 3a. Restated against the minimum demo-size array (operator direction, 2026-11-29, #595)
+
+The operator has directed a minimum demo-size variant (about 0.25 mm², #595) as
+an additional target; the full-size N = 32 target above is unchanged. #595's
+array size is **not yet set** (its record `spec/run3-demo-variant.md` does not
+exist), so no demo-size cell count is asserted here. What can be stated is the
+arithmetic of §3 as a function of the cells per sub-combination `c`, from the
+ratified populations (88 / 88 / 80 per sub-combination at N = 32; cells scale
+with the array's cell count, and the region/column split at a smaller N is the
+ratified plan's to set, not this record's).
+
+- A TDDB block of `3 x n_v` cells per candidate needs at least `ceil(3 x n_v / c)`
+  sub-combinations in one region (and `4` is all there are). Options S/M/L
+  need 84 / 120 / 198 cells (§3).
+- Illustration only, at one quarter of the N = 32 populations (N = 16, 256
+  cells, which `spec/split-axis-plan.md` "Grid size N" rejected as the working
+  size): `c` is about 22 (Regions I, II) and 20 (Region III). Option S's 84
+  cells then exceed one sub-combination and need all four, about 88 cells in
+  Regions I and II, 80 in Region III; Region III's 80 cannot hold 84 at all.
+  Options M and L do not fit in any region. The yield-curve population for that
+  candidate is zero, not reduced: no ratified contrast survives.
+- So at a demo-size array a TDDB block and the ratified yield-curve contrasts
+  are mutually exclusive per candidate. Option D (defer to the full-size
+  target, §8) is then the only option that keeps every ratified contrast on the
+  demo, and the reduced-N soak classes (4 x n) cannot reach n of 14-16. If the
+  operator wants TDDB on the demo, it is a choice of one candidate (or a
+  reduced `n_v`, which widens the §4 intervals beyond those printed) at the
+  full cost of that candidate's yield curve on the demo.
+- Any region or axis the demo cannot carry must be named in `spec/run3-demo-variant.md`
+  (the grid is the experiment); this record neither selects the demo array
+  size nor ranks options for it. Re-stating §3 with the real demo `c` is
+  OPEN-T9.
 
 Which candidate gets a block, and whether more than one does, is the operator's
 decision; this record does not rank the candidates (open lead question, #127).
@@ -193,7 +293,9 @@ Zero-failure upper bounds (same script): n = 14: 0.232; 15: 0.218; 16: 0.206;
 22: 0.154; 30: 0.116; 60: 0.060; 100: 0.036. In the §3 ledger, Option L uses
 64 of its 66 spare cells for soak (4 classes of 16), giving an upper bound of
 0.206 per class. Option M uses all 56 spare cells (4 classes of 14), giving
-0.232 per class. A bound of 0.154 (n = 22 per class)
+0.232 per class. These are Regions I and II; Region III has fewer spare cells
+(§3 ledger: 42 for L, 40 for M), so its classes hold n = 10 and the zero-failure
+bound is 0.308. A bound of 0.154 (n = 22 per class)
 needs 88 soak cells, which Option L's ledger does not have unless the cells come
 from the yield-curve sub-combination at a cost the operator must accept, or
 from Option D's larger grid (§8).
@@ -269,7 +371,8 @@ already names N = 64 as available if replication is too thin (`spec/split-axis-p
 "Grid size N"). At N = 64 (4096 cells, about 1365 per region, about 340 per
 sub-combination) the Option L block (198 cells) is under 15 % of a region and
 leaves each yield pulse-condition replicate count about 4 times the N = 32 figure
-before the block is taken. Required counts for a deferred run: 3 voltages x 60
+before the block is taken. (For Region III, 1280 cells, the block is about
+15.5 %, so "under 15 %" holds for Regions I and II only.) Required counts for a deferred run: 3 voltages x 60
 cells per candidate for the intervals above, plus 4 soak classes x 30 cells
 per fraction pair per candidate for a 0.116 zero-failure bound.
 
@@ -288,8 +391,20 @@ per fraction pair per candidate for a 0.116 zero-failure bound.
   not in this record).
 - **OPEN-T6: pulsed-vs-continuous equivalence** (§2). Tested inside the array by
   the multi-width check; it can reject pulsed/continuous equivalence but cannot
-  prove equality with true DC stress, which has no venue (§7). Width codes and
-  the cell split are the operator's call.
+  prove equality with true DC stress. The only planned DC venue is the probed
+  structures of `docs/breakdown-vbd-sources.md` §5, not the array and not the
+  Run 3 instances (§7). Width codes, read cadences and the cell split are the
+  operator's call.
+
+- **OPEN-T7: read cadence *k*.** Levels of `read_every_k` and the bound on *k*
+  relative to the shortest expected `N` (§2). Unset.
+- **OPEN-T8: common-parameter check across strata.** Likelihood-ratio test of
+  stratum-specific against common slope/acceleration, and its power at the §3
+  cell counts (not computed here); decides whether a shared-parameter fit may be
+  reported where strata differ in sizing (§3).
+- **OPEN-T9: restate §3 at the demo-size array.** Needs the demo array's cells per
+  sub-combination from `spec/run3-demo-variant.md` (#595); §3a gives the
+  arithmetic only.
 
 ## References
 
