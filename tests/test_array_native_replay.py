@@ -227,15 +227,40 @@ class ArrayNativeReplayTest(unittest.TestCase):
                 self.assertEqual(replay["klayout_binary"], recorded["klayout_binary"])
                 self.assertEqual(replay["archive_total"], evidence["native_drc"][archived])
                 self.assertEqual(replay["archive_total"], recorded["archive"]["total"])
-                self.assertEqual(replay["status"], "current_reference")
+                self.assertEqual(replay["status"], "linux_capture")
+                self.assertEqual(replay["retained_capture_count"], 1)
+                self.assertTrue((ARRAY / name / replay["macos_captures"]).is_file())
 
-    def test_summaries_quote_the_replayed_totals(self):
-        parent = (ARRAY / "README.md").read_text()
-        for total in ("252", "258", "251", "244"):
-            self.assertIn(total, parent)
-        self.assertIn("replays/linux", parent)
-        self.assertIn("244", (ARRAY / "density/README.md").read_text())
-        self.assertIn("244", (ARRAY / "guard-spacing/README.md").read_text())
+    def test_full_macos_repeats_match_archive_or_lose_three_identical_shifter_markers(self):
+        folder = ARRAY / "replays/macos-arm64"
+        evidence = json.loads((folder / "evidence.json").read_text())
+        observed = {"density": [], "guard-spacing": []}
+        missing_sets = []
+        for run in evidence["captures"]:
+            target = run["target"]
+            archive = self.archive[target]
+            report = load(folder / run["report"])
+            with self.subTest(target=target, report=run["report"]):
+                self.assertEqual(report["provenance"]["input"]["content_hash"], run["input_sha256"])
+                self.assertEqual(run["input_sha256"], archive["provenance"]["input"]["content_hash"])
+                self.assertEqual(report["coverage_assertion"]["observed_names"],
+                                 archive["coverage_assertion"]["observed_names"])
+                self.assertEqual(report["violation_count"], run["total"])
+                observed[target].append(report["violation_count"])
+                captured, original = markers(report), markers(archive)
+                self.assertEqual(sum(captured.values()), run["total"])
+                self.assertEqual(captured - original, {})
+                self.assertEqual(run["extra_vs_archive"], 0)
+                missing = original - captured
+                self.assertEqual(sum(missing.values()), run["missing_vs_archive"])
+                if run["total"] == 255:
+                    self.assertEqual(sum(missing.values()), 3)
+                    self.assertEqual({m[:2] for m in missing}, {("MDP.4b", "ls_hv10")})
+                    missing_sets.append(missing)
+                else:
+                    self.assertEqual(missing, {})
+        self.assertEqual(observed, {"density": [255, 255, 258], "guard-spacing": [251]})
+        self.assertEqual(missing_sets[0], missing_sets[1])
 
 
 if __name__ == "__main__":

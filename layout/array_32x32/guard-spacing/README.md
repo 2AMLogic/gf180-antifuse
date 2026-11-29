@@ -8,9 +8,10 @@ Adding 15 µm to each of the five spaces between neighboring devices in `ls_hv10
 | Archived capture: MDP.4b | 3 | 0 |
 | Archived capture: all other findings | 250 | 250 |
 | Archived capture: total | 258 | 251 |
-| Linux replay: total, the current reference | 244 | 244 |
+| Linux replay total | 244 | 244 |
+| macOS replay totals | 255, 255, 258 | 251 |
 
-The archived capture credited the wider spacing with clearing seven markers: three MDN.5c and three MDP.4b in `ls_hv10` and one MDN.5c in `ldn20`. No replay demonstrates that change. On the replay host neither layout returns any MDN.10c, MDN.5c or MDP.4b marker, so the two spacings differ by nothing a fresh run can see, and the minimum clearing spacing that [issue #584](https://github.com/2AMLogic/gf180-antifuse/issues/584) asks for is unresolved. The archived counts stay in [evidence.json](evidence.json) as historical evidence; the [replay records](../README.md#native-mdn-and-mdp-replay) are the current reference.
+One macOS run at each endpoint reproduced every archived marker. The seven-marker difference comprises three MDN.5c and three MDP.4b findings in `ls_hv10` and one MDN.5c in `ldn20`. Two more macOS runs on the same 0 µm stream returned 255. The retained Linux capture at each endpoint returned the same 244. A minimum clearing spacing remains unresolved. [Raw reports and comparison](../README.md#same-input-variation-on-macos-arm64)
 
 The archived MDN.5c survivor sits at the 8 µm asymmetric NMOS access transistor in `cell_candidate2_A2x_Gmin`. The [Region II investigation](../../array_region_ii/README.md#native-mdn-replay) records the same marker on the standalone PDK cell in its original macOS report and in neither of its replays. The native deck evaluated all 763 expected rule categories. The [curated DRC run](curated-drc.json.gz) reports 16,849 markers on both filled views. The new spacing widens the level shifter's surroundings. Wafer.space treatment of the PCell contact and enclosure findings remains open in [issue #338](https://github.com/2AMLogic/gf180-antifuse/issues/338).
 

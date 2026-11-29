@@ -25,7 +25,9 @@
     "category_count": 763
   },
   "native_drc_replay": {
-    "status": "current_reference",
+    "status": "linux_capture",
+    "retained_capture_count": 1,
+    "macos_captures": "../replays/macos-arm64/evidence.json",
     "record": "../replays/linux/guard-spacing/evidence.json",
     "report": "../replays/linux/guard-spacing/klt.json.gz",
     "input_sha256": "a46d5775db2e4b10d9cef51558202f8f209205c60623059d0c659fdd3315b3aa",

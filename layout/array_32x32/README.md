@@ -45,7 +45,7 @@ source integrated. The representative Run 3 die and the signoff manifest
 continue to describe their existing inputs.
 [Bitcell geometry record](../../design/geometry-basis.json)
 
-The [standalone filled view](density/README.md) eliminates all eight full-array density findings while preserving the extracted devices, nets and pins. The [guard-spacing candidate](guard-spacing/README.md) keeps the same outline. Its archived capture credited the wider spacing with seven further native markers, which no replay has demonstrated; see [native MDN and MDP replay](#native-mdn-and-mdp-replay).
+The [standalone filled view](density/README.md) eliminates all eight full-array density findings while preserving the extracted devices, nets and pins. The [guard-spacing candidate](guard-spacing/README.md) keeps the same outline. Both the archived run and one macOS comparison observed seven fewer native markers at 15 µm. The 0 µm total varied when rerun on that host; see [native MDN and MDP replay](#native-mdn-and-mdp-replay).
 
 ## Level-shifter measurements
 
@@ -95,10 +95,7 @@ coordinates in gzip-compressed JSON. A new native report names the executable th
 
 ### Native MDN and MDP replay
 
-Three archived native reports carry MDN.10c, MDN.5c and MDP.4b markers that no
-fresh run returns. The archives stay as historical evidence. The reproducible
-totals below are the current reference, and the three rules remain open for
-signoff.
+The archived full-array reports and the new Linux and macOS runs use the same input digests. Linux returned 244 markers on both filled layouts. On macOS one run at each spacing reproduced the corresponding archive by rule, cell and bounding box. Two additional macOS runs on the identical 0 µm input each returned 255. MDN.10c, MDN.5c and MDP.4b remain open for signoff.
 
 | Archive | Commit | Host and executable | Raw RDB, run log | Package fingerprint | `ldnmos.rb` / `ldpmos.rb` hashes |
 | --- | --- | --- | --- | --- | --- |
@@ -118,7 +115,7 @@ pins. The disputed 14 markers are the same by cell in all three captures of
 the unfilled report, including its two earlier captures on wheel 0.30.13, and
 in both captures of the density-filled report.
 
-| Target | Input SHA-256 | Archived | Replayed | MDN.10c | MDN.5c | MDP.4b | Evidence |
+| Target | Input SHA-256 | Archived | Linux replay | MDN.10c | MDN.5c | MDP.4b | Evidence |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Unfilled | `7aca0710…` | 266 over 771 categories | 252 over 771 | 6 → 0 | 5 → 0 | 3 → 0 | [Record](replays/linux/unfilled/evidence.json) · [Raw RDB](replays/linux/unfilled/native.lyrdb.gz) · [Log](replays/linux/unfilled/native.log.gz) · [KLT JSON](replays/linux/unfilled/klt.json.gz) |
 | Density-filled, 0 µm | `a264fc6d…` | 258 over 763 categories | 244 over 763 | 6 → 0 | 5 → 0 | 3 → 0 | [Record](replays/linux/density/evidence.json) · [Raw RDB](replays/linux/density/native.lyrdb.gz) · [Log](replays/linux/density/native.log.gz) · [KLT JSON](replays/linux/density/klt.json.gz) |
@@ -150,23 +147,13 @@ the archives'. Each target ran the archive's own input stream; the
 guard-spaced stream was rebuilt from the generators and matched byte for
 byte. Each run declared the archive's category set, each raw database equals
 its KLT JSON marker for marker, and each log records MDN.10c, MDN.5c and
-MDP.4b executing to completion. The independent replay in the #584 sweep
-records (`f6b884d2`, standalone KLayout 0.30.12) and the Region II
-[replays](../array_region_ii/README.md#native-mdn-replay) on Linux and macOS
-agree. The original capture environment has not been recovered.
+MDP.4b executing to completion. The Linux spacing sweep also observed 244 at 0 µm and 15 µm. The original package hashes and raw logs remain unknown.
 
-Consequences:
+#### Same-input variation on macOS arm64
 
-- The current reference is 244 markers for each filled layout, not 258 and
-  251. The archived totals stay beside their reports and are not to be cited
-  as current results.
-- The archived MDN.5c 5 → 1 and MDP.4b 3 → 0 change belongs to the original
-  capture, not to the guard spacing. Both spacings replay to the same 244, so
-  no replay demonstrates the spacing clearing any marker and the minimum
-  clearing spacing in [issue #584](https://github.com/2AMLogic/gf180-antifuse/issues/584)
-  is still unresolved.
-- New addressed-array native reports name the executable that ran the deck
-  beside the report, and a spacing claim needs a replay that shows the delta.
+The standalone KLayout 0.30.12 executable (`227b0d4c…`) returned 255, 255 and 258 findings in three full-deck invocations on the identical 0 µm GDS (`a264fc6d…`) with the same PDK, arguments and host. The 258 run matches the full archive marker for marker. Each 255 run lacks exactly three MDP.4b markers in `ls_hv10`. At 15 µm, one run matched all 251 archived markers on `a46d5775…`. The KLT records retain the complete rule, cell and coordinate data for all four captures. [Individual runs and source hashes](replays/macos-arm64/evidence.json) · [Five-spacing sweep and isolated shifter repeats](guard-spacing/sweep/README.md#counterexample-same-input-different-result-on-macos-arm64)
+
+With the 0 µm capture at 258, changing the layout to 15 µm coincided with the archived seven-marker drop. Using either 255 capture gives a four-marker drop against the same 15 µm capture. Linux saw no difference at those endpoints. The runs leave the source of the three-marker variation and a portable minimum spacing unresolved. [Tool investigation](https://github.com/2AMLogic/gf180-antifuse/issues/585)
 
 **Repeat the capture.** From the repository root with `PDK_ROOT` set and the
 pinned PDK installed. The script runs the deck standalone through one explicit

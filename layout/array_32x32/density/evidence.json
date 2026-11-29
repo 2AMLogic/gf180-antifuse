@@ -134,7 +134,9 @@
     }
   },
   "native_drc_replay": {
-    "status": "current_reference",
+    "status": "linux_capture",
+    "retained_capture_count": 1,
+    "macos_captures": "../replays/macos-arm64/evidence.json",
     "record": "../replays/linux/density/evidence.json",
     "report": "../replays/linux/density/klt.json.gz",
     "input_sha256": "a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec",

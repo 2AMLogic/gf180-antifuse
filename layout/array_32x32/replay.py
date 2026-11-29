@@ -159,7 +159,7 @@ def capture(name, gds, scratch, destination, args, binary, archive, categories):
     with open(scratch / "native.log", "wb") as log:
         deck = subprocess.run([str(binary), "-b", "-r", str(deck_file), "-rd", f"input={GDS}",
                                "-rd", "report=native.lyrdb", *switches],
-                              cwd=scratch, stdout=log, stderr=subprocess.STDOUT)
+                              cwd=scratch, stdout=log, stderr=subprocess.STDOUT, timeout=int(TIMEOUT_S))
     deck_seconds = time.time() - started
     if deck.returncode:
         raise RuntimeError(f"{name}: the deck exited {deck.returncode}; see native.log")
