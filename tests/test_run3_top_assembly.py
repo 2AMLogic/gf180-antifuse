@@ -109,6 +109,17 @@ class Run3TopAssemblyTest(unittest.TestCase):
                 self.assertGreaterEqual(b["x"] - a["x"], asm.PAD_SIDE_UM,
                                         f"pads overlap at y={y}")
 
+    def test_l37_to_l48_have_one_edge_answer(self):
+        # Issue #454: slot_edge_index was a second, unused answer for where
+        # L37-L48 sit (right edge, bottom-up) that contradicted the bottom-
+        # edge mapping README.md records and pad_centre draws from. It is
+        # gone; the pad ring places all twelve on the bottom edge, at
+        # BOTTOM_PAD_X.
+        self.assertFalse(hasattr(asm, "slot_edge_index"))
+        placed = {p["pad"]: (p["x"], p["y"]) for p in self.pads}
+        for pad_id, x in asm.BOTTOM_PAD_X.items():
+            self.assertEqual(placed[pad_id], (x, asm.BUNDLE_PAD_Y), pad_id)
+
     def test_pad_ports_match_labelled_pads_on_each_strip(self):
         for strip_id, keep in asm.PADRING_STRIPS.items():
             with self.subTest(strip=strip_id):
