@@ -64,9 +64,10 @@ KLT = load_module(HERE.parent / "cell-device-characterization" / "klt" / "model.
 LEGACY_INPUT = "legacy_log"
 KLT_INPUT = "klt_run_report"
 INPUT_TYPES = (LEGACY_INPUT, KLT_INPUT)
-#: bench -> (per-region record suffix, requests, run-dir sub-config prefix)
+#: The bench names a klt_run_report selection carries (each a record id, run dir and pinned reports).
 KLT_BENCHES = ("access", "capacitor")
-KLT_REQS = {"access": ("ioff", "ron"), "capacitor": ("ilk", "cval")}
+#: klt/model.py's ``BENCH_REQS`` under this report's bench names (it calls the capacitor bench ``cv``).
+KLT_REQS = {"access": KLT.BENCH_REQS["access"], "capacitor": KLT.BENCH_REQS["cv"]}
 
 SCOPE_STATEMENT = (
     "This report covers antifuse cell DEVICE characterization only (access-device "
@@ -296,6 +297,7 @@ def load_klt_record(root: Path, manifest: dict, sel: dict, sup_map: dict):
     # --- the design netlist every run report must have simulated
     design = sel.get("design_netlist")
     design_sha = None
+    dp = None
     if design:
         dp = root / design
         if not dp.is_file():
