@@ -24,6 +24,32 @@
     },
     "category_count": 763
   },
+  "native_drc_replay": {
+    "status": "linux_capture",
+    "retained_capture_count": 1,
+    "macos_captures": "../replays/macos-arm64/evidence.json",
+    "record": "../replays/linux/guard-spacing/evidence.json",
+    "report": "../replays/linux/guard-spacing/klt.json.gz",
+    "input_sha256": "a46d5775db2e4b10d9cef51558202f8f209205c60623059d0c659fdd3315b3aa",
+    "archive_total": 251,
+    "total": 244,
+    "rule_counts": {
+      "CO.4": 210,
+      "DF.13_MV": 3,
+      "DF.6_MV": 14,
+      "MDN.17": 3,
+      "PL.4_MV": 14
+    },
+    "category_count": 763,
+    "klayout_binary": {
+      "path": "/usr/bin/klayout",
+      "version": "KLayout 0.30.12",
+      "sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+      "passed_to_klt": true,
+      "wheel_version": "0.30.14",
+      "note": "both deck runs used this standalone executable; provenance.klayout_version is the Python wheel"
+    }
+  },
   "curated_drc": {
     "markers": 16849,
     "checked_categories": 80
