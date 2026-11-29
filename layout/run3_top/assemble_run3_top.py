@@ -320,15 +320,6 @@ PADS: list[dict] = []
 
 
 # --- placement --------------------------------------------------------------
-def slot_edge_index(pad_id: str) -> tuple[str, int]:
-    """(edge, 0-based slot) of a logical pad id: L01..L24 left bottom-up,
-    L25..L48 right bottom-up."""
-    n = int(pad_id[1:])
-    if n <= SIGNAL_PADS_PER_EDGE:
-        return "L", n - 1
-    return "R", n - 1 - SIGNAL_PADS_PER_EDGE
-
-
 def pad_block(pad_signal: str, pads: list[dict]) -> str:
     """Which padring strip block carries a connected pad, by its signal."""
     for pad in pads:
