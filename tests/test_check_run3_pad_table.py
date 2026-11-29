@@ -29,6 +29,13 @@ def drawn_refs():
             for p in sorted((ROOT / "layout").glob("cell_*/lvs_reference.spice"))}
 
 
+def drawn_refs_with(cell: str, old: str, new: str) -> dict[str, str]:
+    """drawn_refs() with ``old`` -> ``new`` in ``cell``'s reference."""
+    refs = drawn_refs()
+    refs[cell] = refs[cell].replace(old, new)
+    return refs
+
+
 class CommittedArtifactsTests(unittest.TestCase):
     """The shipped artifacts must pass the check on a clean tree."""
 
@@ -163,6 +170,80 @@ class GeometrySeedMismatchTests(unittest.TestCase):
         self.assertNotEqual(bad, net)
         e = cr.check_geometry(bad, DECISION.read_text(), drawn_refs())
         self.assertTrue(any("cell_candidate2_G2x" in x for x in e), e)
+
+    # Drawn XC1 vs netlist XC1 (#597): the netlist's capacitor literals
+    # must equal the drawn ones, not only the ratified Decision table.
+    def test_drawn_capacitor_width_drift_rejected(self):
+        _, _, net = committed()
+        refs = drawn_refs_with("cell_candidate1",
+                               "c_width=1.0u c_length=0.28u",
+                               "c_width=1.1u c_length=0.28u")
+        self.assertNotEqual(refs["cell_candidate1"],
+                            drawn_refs()["cell_candidate1"])
+        e = cr.check_geometry(net, DECISION.read_text(), refs)
+        self.assertTrue(any("cell_candidate1" in x and "capacitor" in x for x in e), e)
+
+    def test_drawn_capacitor_length_drift_rejected(self):
+        _, _, net = committed()
+        refs = drawn_refs_with("cell_candidate3_Amin_G2x",
+                               "c_width=2.0u c_length=0.28u",
+                               "c_width=2.0u c_length=0.30u")
+        self.assertNotEqual(refs["cell_candidate3_Amin_G2x"],
+                            drawn_refs()["cell_candidate3_Amin_G2x"])
+        e = cr.check_geometry(net, DECISION.read_text(), refs)
+        self.assertTrue(any("cell_candidate3_Amin_G2x" in x and "capacitor" in x
+                            for x in e), e)
+
+    def test_drawn_capacitor_device_drift_rejected(self):
+        _, _, net = committed()
+        refs = drawn_refs_with("cell_candidate1", "cap_nmos_03v3", "cap_pmos_03v3")
+        self.assertNotEqual(refs["cell_candidate1"],
+                            drawn_refs()["cell_candidate1"])
+        e = cr.check_geometry(net, DECISION.read_text(), refs)
+        self.assertTrue(any("cell_candidate1" in x and "capacitor device" in x
+                            for x in e), e)
+
+    def test_drawn_capacitor_other_param_drift_rejected(self):
+        # Every param the drawn line carries is compared, not only W/L.
+        _, _, net = committed()
+        refs = drawn_refs_with("cell_candidate1",
+                               "c_length=0.28u m=1", "c_length=0.28u m=2")
+        self.assertNotEqual(refs["cell_candidate1"],
+                            drawn_refs()["cell_candidate1"])
+        e = cr.check_geometry(net, DECISION.read_text(), refs)
+        self.assertTrue(any("cell_candidate1" in x and "capacitor m=" in x for x in e), e)
+
+    def test_drawn_reference_without_xc1_rejected(self):
+        _, _, net = committed()
+        refs = drawn_refs()
+        refs["cell_candidate1"] = "\n".join(
+            l for l in refs["cell_candidate1"].splitlines()
+            if not l.startswith("XC1 "))
+        self.assertNotEqual(refs["cell_candidate1"],
+                            drawn_refs()["cell_candidate1"])
+        e = cr.check_geometry(net, DECISION.read_text(), refs)
+        self.assertTrue(any("cell_candidate1" in x and "XC1" in x
+                            and "drawn reference" in x for x in e), e)
+
+    def test_netlist_xc1_without_drawn_param_rejected(self):
+        # A param the drawn line carries must be present in the netlist.
+        _, _, net = committed()
+        bad = net.replace("c_width=1.0u c_length=0.28u m=1",
+                          "c_width=1.0u m=1", 1)
+        self.assertNotEqual(bad, net)
+        e = cr.check_geometry(bad, DECISION.read_text(), drawn_refs())
+        self.assertTrue(any("cell_candidate1" in x and "c_length" in x
+                            and "drawn" in x for x in e), e)
+
+    def test_fallback_and_array_only_xc1_stay_unchecked(self):
+        # Skips unchanged: a drifted drawn XC1 in a cell with no chip
+        # subckt (fallback #372, A2x array-only masters) is not this check's.
+        _, _, net = committed()
+        refs = drawn_refs()
+        for cell in ("cell_candidate2_fallback", "cell_candidate2_A2x_Gmin"):
+            refs[cell] = refs[cell].replace("c_width=1.0u", "c_width=9.9u")
+            self.assertNotEqual(refs[cell], drawn_refs()[cell])
+        self.assertEqual(cr.check_geometry(net, DECISION.read_text(), refs), [])
 
 
 class CliTests(unittest.TestCase):
