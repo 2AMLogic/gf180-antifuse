@@ -11,7 +11,7 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`supply-domains-decision.md`](supply-domains-decision.md) — supply-domain inventory (supply and return nets, domain-crossing rule, open items)
 - [`pdk-pin-decision.md`](pdk-pin-decision.md) — open_pdks pin and fail-visible PDK revision check
 - [`candidate3-read-bias-decision.md`](candidate3-read-bias-decision.md) — Candidate 3 (Region III) read bias: n-well tied to the read rail
-- [`run3-demo-variant.md`](run3-demo-variant.md) — minimum SPI-addressed demo selected for the Run 3 attempt (floorplan revision proposed for operator ratification)
+- [`run3-demo-variant.md`](run3-demo-variant.md) — nine-bit (3 × 3) SPI-addressed demo selected for the Run 3 attempt (floorplan revision proposed for operator ratification)
 - [`run3-test-chip-floorplan.md`](run3-test-chip-floorplan.md) — earlier direct-pad quarter-slot proposal and its instance, pad and core-area budgets
 - [`run3-bench-plan.md`](run3-bench-plan.md) — Run 3 test chip bench plan: V_bd, resistance and read-margin extraction for direct-pad cells (proposed)
 - [`run3-bench-fixture-requirements.md`](run3-bench-fixture-requirements.md) — Run 3 bench fixture needs on the pad ring, delivery form (open) and measurement route (proposed)

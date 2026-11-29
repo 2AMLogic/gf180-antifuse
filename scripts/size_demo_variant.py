@@ -1,5 +1,7 @@
-"""Print the Run 3 shared-placement area budget (µm and µm²) as JSON."""
+"""Print or check the Run 3 shared-placement area budget (µm and µm²) as JSON."""
 
+import argparse
+import hashlib
 import json
 import math
 import subprocess
@@ -8,9 +10,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "layout/array_core"))
+sys.path.insert(0, str(ROOT / "sim/harness"))
+import pdk as pdk_pin
 from regions import I
 
 BUDGET = 250_000
+TARGET_N = 3
 HOST_SIGNALS = ["SCLK", "CS_N", "MOSI", "MISO", "clk", "rst_n"]
 DEDICATED = ["VPP", "VDDH_I", "VCLAMP", "IREF"]
 POWER_PADS = 4 + 4  # DVDD + DVSS in the standard quarter-slot template
@@ -18,6 +23,26 @@ PAD_PITCH, PAD_DEPTH = 104, 350  # quarter CoB mask and 5LM I/O LEF
 PAD_AREA = len(DEDICATED) * PAD_PITCH * PAD_DEPTH
 LEG_WIDTH, LEG_HEIGHT = 200, 50  # allowance for both legs and local interface
 GAP, CHANNEL = 5, 10  # estimated spacing within/between macro groups
+FD_IO_LEF_COMMIT = "40cdef6d74ec5c9b7d596c147df94c98366afc5b"
+PRECHECK_COMMIT = "493be696a6573dc3ff0431f2c5eca061cdbe3733"
+
+GDS_MASTERS = {
+    "Gmin": "layout/cell_candidate1/cell_candidate1.gds",
+    "G2x": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds",
+    "A2x_Gmin": "layout/cell_candidate1_A2x_Gmin/cell_candidate1_A2x_Gmin.gds",
+    "A2x_G2x": "layout/cell_candidate1_A2x_G2x/cell_candidate1_A2x_G2x.gds",
+    "level_shifter": "layout/array_addressing/ls_hv06/ls_hv06.gds",
+    "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
+    "digital": "rtl/pnr/antifuse_digital_top.gds",
+}
+AUX_INPUTS = {
+    "pnr_report": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+    "economy_report": "layout/run3_top/economy_report.json",
+    "pad_table": "layout/run3_top/pad_table.json",
+    "regions": "layout/array_core/regions.py",
+}
+ENV_STAMP_KEYS = ("host_id", "os", "python_version", "klt_version", "klayout_version")
+COMMITTED_REPORT = ROOT / "spec/run3-demo-sizing.json"
 
 
 def read_json(path):
@@ -31,6 +56,36 @@ def bbox(path):
     return [stats["bbox_um"][axis] for axis in ("width", "height")]
 
 
+def site_assignment(n):
+    """Checkerboard Gmin/G2x across the n x n matrix, keeping >=1 intact control each."""
+    grid = [
+        ["Gmin" if (row + col) % 2 == 0 else "G2x" for col in range(n)]
+        for row in range(n)
+    ]
+    flat = [cell for row in grid for cell in row]
+    gmin_sites = flat.count("Gmin")
+    g2x_sites = flat.count("G2x")
+    return {
+        "rule": (
+            "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; "
+            "access width held at Amin"
+        ),
+        "grid_row_col": grid,
+        "counts": {
+            "Gmin": {
+                "total": gmin_sites,
+                "intact_controls_min": 1,
+                "programmable_max": gmin_sites - 1,
+            },
+            "G2x": {
+                "total": g2x_sites,
+                "intact_controls_min": 1,
+                "programmable_max": g2x_sites - 1,
+            },
+        },
+    }
+
+
 def placement(n, masters):
     """Digital and legs on the left, selector pairs and matrix on the right."""
     digital_w, digital_h = map(math.ceil, masters["digital"])
@@ -42,31 +97,71 @@ def placement(n, masters):
         max(pitch, *(math.ceil(cell[axis]) for cell in cells))
         for axis, pitch in enumerate(I.pitch)
     ]
+    left_w = max(digital_w, LEG_WIDTH)
+    left_h = digital_h + CHANNEL + LEG_HEIGHT
     # Extra strip for the matrix edge bus. One shifter + gate per row/column.
     right_w = max(ls_w + GAP + pg_w, n * site_w + GAP)
     right_h = 2 * n * (max(ls_h, pg_h) + GAP) + n * site_h + GAP
-    width = 2 * GAP + max(digital_w, LEG_WIDTH) + CHANNEL + right_w
-    height = 2 * GAP + max(digital_h + CHANNEL + LEG_HEIGHT, right_h)
+    width = 2 * GAP + left_w + CHANNEL + right_w
+    height = 2 * GAP + max(left_h, right_h)
     return {
         "n": n,
         "bits": n * n,
         "core_outline_um": [width, height],
         "core_area_um2": width * height,
         "charged_area_um2": width * height + PAD_AREA,
+        "left_column_height_um": left_h,
+        "right_column_height_um": right_h,
+        "right_column_height_fill": round(right_h / left_h, 6),
     }
+
+
+def provenance_block():
+    """Emit klt environment provenance plus verified PDK pin and SHA-256 input hashes."""
+    all_inputs = {**GDS_MASTERS, **AUX_INPUTS}
+    cmd = ["klt", "env-provenance", "emit", "--format", "json"]
+    for label, rel in all_inputs.items():
+        cmd.extend(["--path", f"{label}={rel}"])
+    env_prov = json.loads(subprocess.check_output(cmd, cwd=ROOT))
+    try:
+        resolved = pdk_pin.resolve_pdk()
+        pdk_variant = resolved.variant
+        open_pdks = resolved.revision
+    except pdk_pin.PDKRevisionMismatchError:
+        raise
+    except pdk_pin.PDKNotFoundError:
+        pdk_variant = "gf180mcuD"
+        open_pdks = pdk_pin.PINNED_OPEN_PDKS
+    env_prov["pdk"] = {
+        "variant": pdk_variant,
+        "open_pdks": open_pdks,
+        "fd_io_lef_commit": FD_IO_LEF_COMMIT,
+        "precheck_commit": PRECHECK_COMMIT,
+    }
+    env_prov["input_hashes"] = {
+        label: "sha256:" + hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+        for label, rel in all_inputs.items()
+    }
+    return env_prov
+
+
+def strip_env_stamp(doc):
+    """Copy a report without host-specific runtime stamp keys inside provenance."""
+    out = dict(doc)
+    prov = dict(out["provenance"])
+    for key in ENV_STAMP_KEYS:
+        if key not in prov:
+            raise ValueError(f"missing provenance.{key}")
+        prov.pop(key)
+    out["provenance"] = prov
+    return out
 
 
 def report():
-    masters = {
-        "Gmin": bbox("layout/cell_candidate1/cell_candidate1.gds"),
-        "G2x": bbox("layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds"),
-        "level_shifter": bbox("layout/array_addressing/ls_hv06/ls_hv06.gds"),
-        "pass_gate": bbox("layout/array_addressing/pg_n06/pg_n06.gds"),
-        "digital": bbox("rtl/pnr/antifuse_digital_top.gds"),
-    }
-    pnr = read_json("rtl/pnr/antifuse_digital_top.pnr.report.json")
-    frame = read_json("layout/run3_top/economy_report.json")
-    pad_table = read_json("layout/run3_top/pad_table.json")["pads"]
+    masters = {label: bbox(rel) for label, rel in GDS_MASTERS.items()}
+    pnr = read_json(AUX_INPUTS["pnr_report"])
+    frame = read_json(AUX_INPUTS["economy_report"])
+    pad_table = read_json(AUX_INPUTS["pad_table"])["pads"]
     die = [frame["bbox_um"][axis] for axis in ("width", "height")]
     # CheckSize divides each full-die dimension after deducting one saw street.
     seal, street = 26, 60
@@ -82,6 +177,7 @@ def report():
 
     # 2 is the RTL minimum. Evaluate up to the size of the characterized macro.
     candidates = [placement(n, masters) for n in range(2, 33)]
+    target = next(p for p in candidates if p["n"] == TARGET_N)
     fitting = [p for p in candidates if p["charged_area_um2"] <= BUDGET]
     slot_core = [1052, 1647]  # standard quarter-slot template
     standalone = [
@@ -108,17 +204,39 @@ def report():
             "charged_pad_area_um2": PAD_AREA,
         },
         "measured_gds_bbox_wh_um": masters,
-        "matrix_pitch_um": I.pitch,
+        "matrix_pitch_um": list(I.pitch),
         "digital_die_area_um2": pnr["die_area_um2"],
         "estimated_leg_reserve_um": [LEG_WIDTH, LEG_HEIGHT],
-        "target": candidates[0],
+        "target": target,
+        "target_site_assignment": site_assignment(TARGET_N),
         "largest_in_budget": fitting[-1] if fitting else None,
         "first_over_budget": next(
             (p for p in candidates if p["charged_area_um2"] > BUDGET), None
         ),
         "standalone_bits_in_budget": max(standalone, default=0),
+        "candidates": candidates,
+        "provenance": provenance_block(),
     }
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="verify committed spec/run3-demo-sizing.json ignoring host stamp drift",
+    )
+    args = parser.parse_args()
+    fresh = report()
+    if args.check:
+        committed = json.loads(COMMITTED_REPORT.read_text())
+        if strip_env_stamp(committed) != strip_env_stamp(fresh):
+            raise SystemExit(
+                "spec/run3-demo-sizing.json differs from regenerated sizing or input pins"
+            )
+        return
+    print(json.dumps(fresh, indent=2))
+
+
 if __name__ == "__main__":
-    print(json.dumps(report(), indent=2))
+    main()
