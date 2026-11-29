@@ -81,9 +81,12 @@ def _no_klt(*_a, **_k):
 class AnalyzeReportWritesNothing(unittest.TestCase):
     def run_main(self, *extra):
         """Run RB.main() --analyze-report against the tmp checkout and return
-        its return value. Asserts, whichever way the call ends, that the tmp
-        evidence tree is byte-identical across it, that the live append-only
-        evidence tree is too, and that no klt sim is submitted."""
+        its return value, discarding main()'s stdout (the grading table and
+        its `criteria violations` summary line) so a `unittest discover` run
+        over this directory prints only the unittest summary. Asserts,
+        whichever way the call ends, that the tmp evidence tree is
+        byte-identical across it, that the live append-only evidence tree is
+        too, and that no klt sim is submitted."""
         real_before = tree_state(EVIDENCE_DIRS, REPO)
         old_argv, old_klt = sys.argv, RB.run_klt
         RB.run_klt = _no_klt
@@ -92,7 +95,8 @@ class AnalyzeReportWritesNothing(unittest.TestCase):
             with tmp_checkout() as (dirs, root):
                 before = tree_state(dirs, root)
                 try:
-                    return RB.main()
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        return RB.main()
                 finally:
                     self.assertEqual(tree_state(dirs, root), before,
                                      "main() wrote into the tmp copy despite --analyze-report")
@@ -127,6 +131,18 @@ class AnalyzeReportWritesNothing(unittest.TestCase):
         self.assertEqual(cm.exception.code, 2)
         self.assertIn("--analyze-report", err.getvalue())
         self.assertIn("full-band", err.getvalue())
+
+    def test_run_main_prints_nothing_to_stdout(self):
+        """`unittest discover` over this directory is a CI gate step, so only
+        the unittest summary may reach stdout: main()'s grading table and its
+        `criteria violations` summary line (run_bench.py's normal CLI output,
+        which stays) must not escape run_main(), the one way this file calls
+        main(). Pinned by capturing what gets past run_main() itself."""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = self.run_main("--slice", "slice_i_ii")
+        self.assertEqual(rc, 3)
+        self.assertEqual(out.getvalue(), "")
 
 
 if __name__ == "__main__":
