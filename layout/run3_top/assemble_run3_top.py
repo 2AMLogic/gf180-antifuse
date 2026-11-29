@@ -6,7 +6,7 @@ Reads two committed inputs beside this script:
   pad_table.json   the 48 logical pad slots (issue #275 artifact) -- the pad
                    ring is built from it, signal for signal;
   the instance table in generate_run3_top.py (imported) -- one placement per
-  instance row; the one geometry point with no drawn cell
+  instance row; the geometry point awaiting direct-pad integration
   (``cell_candidate2_Amin_G2x``) is reported, not placed, and its five
   instances are excluded from the assembly and from the LVS reference.
 
@@ -56,8 +56,14 @@ anything.
 Usage:  assemble_run3_top.py            write both artifacts
         assemble_run3_top.py --check    byte-compare vs committed, write nothing
 
-Requires ``klt`` on PATH. Run with ``uvx --from klayout-tools==X.Y.Z klt`` to
-pin. The evidence verbs (``klt drc`` / ``klt lvs`` / ``klt erc``) are run
+Requires ``klt`` on PATH. The committed artifacts are the ``klt 0.9.2`` stream
+(compose_report.json ``provenance.klt_version``); ``--check`` stops under any
+other release -- a development suffix included -- before composing anything.
+Run it from the repository root under the recorded release:
+
+    uvx --from klayout-tools==0.9.2 python -I layout/run3_top/assemble_run3_top.py --check
+
+The evidence verbs (``klt drc`` / ``klt lvs`` / ``klt erc``) are run
 separately; see README.md.
 """
 from __future__ import annotations
@@ -119,20 +125,24 @@ COL_X_RIGHT = 1000.0  # instances whose pad is on the right edge (L25..L48)
 # landed_on_block assertion below and by the LVS compare.
 # Regenerated cells must keep these or the plate-route alignment below
 # breaks (the compose asserts it).
+# The 31-instance GDS still omits this five-sample split. Its complete-array
+# Region II master needs independent integration and verification on this die.
+PENDING_ASSEMBLY = {"cell_candidate2_Amin_G2x"}
+
 PIN_OFFSET_UM = {
-    "cell_candidate1": {"PL": (0.64, 1.96), "BL": (5.69, 0.21),
+    "cell_candidate1": {"PL": (0.21, 0.36), "BL": (5.69, 0.21),
                         "WL": (5.05, 1.38), "VB": (1.99, 3.385)},
-    "cell_candidate1_A2x_G2x": {"PL": (0.64, 2.96), "BL": (5.69, 0.42),
+    "cell_candidate1_A2x_G2x": {"PL": (0.21, 0.36), "BL": (5.69, 0.42),
                                 "WL": (5.05, 1.80), "VB": (1.99, 4.385)},
-    "cell_candidate1_A2x_Gmin": {"PL": (0.64, 1.96), "BL": (5.69, 0.42),
+    "cell_candidate1_A2x_Gmin": {"PL": (0.21, 0.36), "BL": (5.69, 0.42),
                                  "WL": (5.05, 1.80), "VB": (1.99, 3.385)},
-    "cell_candidate1_Amin_G2x": {"PL": (0.64, 2.96), "BL": (5.69, 0.21),
+    "cell_candidate1_Amin_G2x": {"PL": (0.21, 0.36), "BL": (5.69, 0.21),
                                  "WL": (5.05, 1.38), "VB": (1.99, 4.385)},
-    "cell_candidate2": {"PL": (6.35, 2.75), "BL": (0.00, 0.00),
+    "cell_candidate2": {"PL": (5.71, 1.0), "BL": (0.00, 0.00),
                         "WL": (0.00, 2.91), "VB": (3.99, 2.99)},
-    "cell_candidate3": {"PL": (6.23, 1.96), "BL": (0.21, 0.21),
+    "cell_candidate3": {"PL": (5.8, 0.36), "BL": (0.21, 0.21),
                         "WL": (0.775, 1.38), "VB": (2.655, 3.595)},
-    "cell_candidate3_Amin_G2x": {"PL": (6.23, 2.96), "BL": (0.21, 0.21),
+    "cell_candidate3_Amin_G2x": {"PL": (5.8, 0.36), "BL": (0.21, 0.21),
                                  "WL": (0.775, 1.38), "VB": (3.50, 4.385)},
 }
 
@@ -162,26 +172,27 @@ PIN_LADDER_CLEAR_UM = 3.3  # pad-leg run y sits this far below the lowest pin
 PL_ROUTE_WIDTH_UM = 5.0
 PAD_ROUTE_PORT_WIDTH_UM = 5.0  # port width drives the own-block escape margin
 
-# Shared-net trunk x per bundle net (um) and its pad position on the bottom
-# edge. Physical mapping of L37..L45 (pad id -> bottom-edge centre x):
-#   L37 BL_C1_Amin 540 | L38 BL_C1_A2x 450 | L39 BL_C2_Amin 360
-#   L40 BL_C3_Amin 760 | L41 WL_C1_Amin 270 | L42 WL_C1_A2x 180
-#   L43 WL_C2_Amin  90 | L44 WL_C3_Amin 880 | L45 VBW_C3 640
+# Shared-net trunk x per bundle net (um). Each net lands on the bottom-edge
+# pad labelled with its signal; the pad's position is read from the drawn pad
+# records (BOTTOM_PAD_X), never restated here. Pad id -> net:
+#   L37 BL_C1_Amin | L38 BL_C1_A2x | L39 BL_C2_Amin
+#   L40 BL_C3_Amin | L41 WL_C1_Amin | L42 WL_C1_A2x
+#   L43 WL_C2_Amin | L44 WL_C3_Amin | L45 VBW_C3
 # Left-driven groups connect their trunk at the group's lowest pin; the C3
 # trunks (right column) are the pads' own verticals rising to the group's
 # highest pin. Trunk x per metal keeps same-plane paths keep-clear (the
 # constructor asserts every pair below).
 BUNDLE_NETS = {
-    # signal: (route role, trunk x, pad centre x, connects-at)
-    "BL_C1_Amin": ("metal4", 615.0, 540.0, "low"),
-    "BL_C1_A2x": ("metal4", 615.0, 450.0, "low"),
-    "BL_C2_Amin": ("metal4", 588.0, 360.0, "low"),
-    "BL_C3_Amin": ("metal4", 760.0, 760.0, "high"),
-    "WL_C1_Amin": ("metal3", 617.0, 270.0, "low"),
-    "WL_C1_A2x": ("metal3", 617.0, 180.0, "low"),
-    "WL_C2_Amin": ("metal3", 586.0, 90.0, "low"),
-    "WL_C3_Amin": ("metal3", 880.0, 880.0, "high"),
-    "VBW_C3": ("metal2", 640.0, 640.0, "high"),
+    # signal: (route role, trunk x, connects-at)
+    "BL_C1_Amin": ("metal4", 615.0, "low"),
+    "BL_C1_A2x": ("metal4", 615.0, "low"),
+    "BL_C2_Amin": ("metal4", 588.0, "low"),
+    "BL_C3_Amin": ("metal4", 760.0, "high"),
+    "WL_C1_Amin": ("metal3", 617.0, "low"),
+    "WL_C1_A2x": ("metal3", 617.0, "low"),
+    "WL_C2_Amin": ("metal3", 586.0, "low"),
+    "WL_C3_Amin": ("metal3", 880.0, "high"),
+    "VBW_C3": ("metal2", 640.0, "high"),
 }
 SUBSTRATE_NET = gen.SUBSTRATE_NET          # VSS_ANALOG (generator placeholder)
 SUBSTRATE_TRUNK_X = 570.0                  # metal2, left of the left column
@@ -208,7 +219,7 @@ MT1_PATCH_HALF_W_UM = 2.5     # 5 um patch width == the PL route width
 #
 # The precheck's gating antenna stage reports the shared WL trunks over the
 # ANT.16_ii_ANT.4 limit (Metal3 perimeter area vs thick gate oxide area,
-# 400): measured ratios 428-1034 at gf180mcuD. The deck's diode filtering
+# 400): measured ratios 429-1035 at gf180mcuD. The deck's diode filtering
 # divides the ratio by (gate + 15*(n_diode + p_diode + nwell))
 # (antenna.rb, antenna_check_gf180mcu), so one n-diode per WL net would
 # clear every violation: the worst net needs >= 0.245 um^2 of diode area --
@@ -225,8 +236,8 @@ MT1_PATCH_HALF_W_UM = 2.5     # 5 um patch width == the PL route width
 # beside the C3 column. Per the #210 record's standard for the HV program
 # legs, whether a junction may hang on a program pad is an operator
 # decision, not a layout edit (README.md, "Precheck applicability"); the
-# findings are recorded in drc_antenna_report.json with the private-plate
-# Metal5 group (ANT.16_i/ii_ANT.6, ratios 2028-7820), not waived.
+# findings are recorded in drc_antenna_report.json on the shared WL trunks.
+# The private pad on capacitor diffusion has zero markers after #539.
 DIODE_COMP_UM = 0.6            # sizes the substrate tap body (and the
 DIODE_ENC_UM = 0.16            # evaluated, unapplied WL diode remedy above)
 DIODE_CONTACT_UM = 0.22        # the PDK contact square
@@ -348,14 +359,23 @@ def pad_centre(pad_id: str) -> tuple[float, float]:
     return BOTTOM_PAD_X[pad_id], BUNDLE_PAD_Y
 
 
+def bundle_pad(net: str, pads: list[dict]) -> dict:
+    """The pad record a bundle net lands on: the pad labelled with the net's
+    signal. The landing patch and the pad leg take the pad's position from
+    here, so a BOTTOM_PAD_X edit moves the pad and its patch together."""
+    found = [p for p in pads if p["label"] == net]
+    assert len(found) == 1, net
+    return found[0]
+
+
 def build_placement() -> list[dict]:
     """One row per instance-table instance: the placed ones carry their cell,
-    column origin and the pad-aligned plate pin; the five rows whose cell has
-    no drawn GDS are carried as excluded, never placed."""
+    column origin and the pad-aligned plate pin; the five rows whose cell
+    awaits integration into this direct-pad assembly are carried as excluded."""
     rows: list[dict] = []
     for inst in gen.build_instances():
         cell = gen.cell_name(inst["candidate"], inst["access"], inst["capacitor"])
-        row = dict(inst, cell=cell, placed=cell not in gen.NO_DRAWN_CELL)
+        row = dict(inst, cell=cell, placed=cell not in PENDING_ASSEMBLY)
         if row["placed"]:
             px, py = PIN_OFFSET_UM[cell]["PL"]
             pad_x, pad_y = pad_centre(inst["pad"])
@@ -387,7 +407,7 @@ def c3_tap_branch(rows: list[dict]) -> dict:
     group's highest pin, the Metal2 branch y above the C3 group's top stub,
     and the left-column VB pin the branch lands on -- the highest one below
     the branch whose descent corridor is free of other cells."""
-    _role, trunk_x, _pad_x, _connect_at = BUNDLE_NETS["WL_C3_Amin"]
+    _role, trunk_x, _connect_at = BUNDLE_NETS["WL_C3_Amin"]
     pins = [(r, p) for r, p in instance_ports(rows, "WL")
             if r["group"] == GROUP_OF_NET["WL_C3_Amin"]
             and r["origin"][0] == COL_X_RIGHT]
@@ -410,7 +430,7 @@ def c3_tap_branch(rows: list[dict]) -> dict:
             "block": vbx_row["name"], "pin": vbx_pt}
 
 
-def mt1_fixup_script(gds: Path, rows: list[dict]) -> str:
+def mt1_fixup_script(gds: Path, rows: list[dict], pads: list[dict]) -> str:
     """The in-place MetalTop landing fixup as a headless KLayout script: one
     Metal5 overshoot rect per via-ladder top that lands on Metal5 (the 36
     private-plate pin ladders and the 9 bundle pad legs), merged into the
@@ -425,7 +445,8 @@ def mt1_fixup_script(gds: Path, rows: list[dict]) -> str:
         rects.append([round(px - 0.5, 4), round(py - MT1_PATCH_HALF_W_UM, 4),
                       round(px + MT1_PATCH_OVERSHOOT_UM, 4),
                       round(py + MT1_PATCH_HALF_W_UM, 4)])
-    for net, (role, trunk_x, pad_x, connect_at) in BUNDLE_NETS.items():
+    for net in BUNDLE_NETS:
+        pad_x = bundle_pad(net, pads)["x"]
         y = BUNDLE_PAD_Y + PAD_SIDE_UM / 2.0
         rects.append([round(pad_x - MT1_PATCH_HALF_W_UM, 4), round(y - 2.0, 4),
                       round(pad_x + MT1_PATCH_HALF_W_UM, 4), round(y + 1.0, 4)])
@@ -445,10 +466,11 @@ def mt1_fixup_script(gds: Path, rows: list[dict]) -> str:
     )
 
 
-def apply_mt1_fixup(gds: Path, rows: list[dict], workdir: Path) -> None:
+def apply_mt1_fixup(gds: Path, rows: list[dict], pads: list[dict],
+                    workdir: Path) -> None:
     """Run the MT.1 fixup script on the composed layout, in place."""
     script = workdir / "mt1_fixup.py"
-    script.write_text(mt1_fixup_script(gds, rows))
+    script.write_text(mt1_fixup_script(gds, rows, pads))
     r = subprocess.run(["klayout", "-b", "-r", str(script)],
                        capture_output=True, text=True)
     if r.returncode != 0:
@@ -479,40 +501,15 @@ def _seg(x1, y1, x2, y2):
     return (x1, y1, x2, y2)
 
 
-def _orient(seg):
-    x1, y1, x2, y2 = seg
-    if y1 == y2:
-        return ("H", y1, min(x1, x2), max(x1, x2))
-    assert x1 == x2, seg
-    return ("V", x1, min(y1, y2), max(y1, y2))
-
-
-def _pt_seg(p, seg) -> float:
-    (px, py), (x1, y1, x2, y2) = p, seg
-    o, v, lo, hi = _orient(seg)
-    if o == "H":
-        cx = max(lo, min(hi, px))
-        return ((px - cx) ** 2 + (py - v) ** 2) ** 0.5
-    cy = max(lo, min(hi, py))
-    return ((px - v) ** 2 + (py - cy) ** 2) ** 0.5
-
-
 def _seg_dist(a, b) -> float:
-    """Exact minimum distance between two axis-aligned closed segments."""
-    oa, va, lo_a, hi_a = _orient(a)
-    ob, vb, lo_b, hi_b = _orient(b)
-    if oa == "H" and ob == "V":
-        if lo_a <= vb <= hi_a and lo_b <= va <= hi_b:
-            return 0.0
-    if oa == "V" and ob == "H":
-        if lo_b <= va <= hi_b and lo_a <= vb <= hi_a:
-            return 0.0
-    best = float("inf")
-    for p in ((a[0], a[1]), (a[2], a[3])):
-        best = min(best, _pt_seg(p, b))
-    for p in ((b[0], b[1]), (b[2], b[3])):
-        best = min(best, _pt_seg(p, a))
-    return best
+    """Exact minimum distance between two axis-aligned closed segments:
+    the Euclidean length of the x-interval gap and the y-interval gap
+    (zero on an axis where the intervals overlap or touch)."""
+    for x1, y1, x2, y2 in (a, b):
+        assert x1 == x2 or y1 == y2, (x1, y1, x2, y2)
+    gx = max(min(a[0], a[2]), min(b[0], b[2])) - min(max(a[0], a[2]), max(b[0], b[2]))
+    gy = max(min(a[1], a[3]), min(b[1], b[3])) - min(max(a[1], a[3]), max(b[1], b[3]))
+    return (max(gx, 0) ** 2 + max(gy, 0) ** 2) ** 0.5
 
 
 def check_keep_clear(paths: dict[str, list], width_um: float, margin_um: float) -> None:
@@ -538,14 +535,16 @@ def check_keep_clear(paths: dict[str, list], width_um: float, margin_um: float) 
 
 
 def build_connectivity(rows: list[dict],
-                       pads: list[dict]) -> tuple[list[dict], dict[str, dict]]:
+                       pads: list[dict]) -> tuple[list[dict], dict[str, dict], dict]:
     """The full net list: 31 straight plate routes + the shared/tie bundles
     with explicitly waypointed legs. Returns (connectivity entries, paths for
-    the keep-clear assertion)."""
+    the keep-clear assertion, the escape-direction overrides for the pins the
+    low-end pad legs leave from)."""
     global PADS
     PADS = pads
     nets: list[dict] = []
     paths: dict[str, dict[str, list]] = {}
+    facing: dict[tuple[str, str], int] = {}
 
     # -- private plates: one straight Metal5 run per instance, pad-y aligned --
     for row in rows:
@@ -579,7 +578,7 @@ def build_connectivity(rows: list[dict],
             pins.sort(key=lambda p: -p[1][1])
             near = pins[0]
             far = pins[-1]
-        pad_x = BUNDLE_NETS[net][2]
+        pad_x = bundle_pad(net, PADS)["x"]
         legs = []
         segs = []
         for (row_a, p_a), (row_b, p_b) in zip(pins, pins[1:]):
@@ -612,6 +611,7 @@ def build_connectivity(rows: list[dict],
                 "to_pin": pad_ref,
                 "waypoints_um": [[climb_x, y_join], [trunk_x, y_join]],
             })
+            facing[(near[0]["name"], port)] = NEAR_PIN_FACING
             segs += [_seg(near[1][0], near[1][1], climb_x, near[1][1]),
                      _seg(climb_x, near[1][1], climb_x, y_join),
                      _seg(climb_x, y_join, trunk_x, y_join),
@@ -624,7 +624,7 @@ def build_connectivity(rows: list[dict],
                      "layer_role": role, "width_um": BUNDLE_WIDTH_UM})
         paths[net] = {role: segs}
 
-    for net, (role, trunk_x, pad_x, connect_at) in BUNDLE_NETS.items():
+    for net, (role, trunk_x, connect_at) in BUNDLE_NETS.items():
         port = "VB" if net == "VBW_C3" else ("BL" if net.startswith("BL_") else "WL")
         col_x = COL_X_RIGHT if net.split("_")[1] == "C3" else COL_X_LEFT
         emit(net, port, trunk_x, net, connect_at, col_x)
@@ -674,7 +674,7 @@ def build_connectivity(rows: list[dict],
     ])
 
     check_keep_clear(paths, BUNDLE_WIDTH_UM, margin_um=3.0)
-    return nets, paths
+    return nets, paths, facing
 
 
 # --- request assembly -------------------------------------------------------
@@ -727,8 +727,7 @@ PADRING_STRIPS = {
 }
 
 
-def padring_block(pads: list[dict], strip_id: str) -> dict:
-    strip_pads = [pad for pad in pads if PADRING_STRIPS[strip_id](pad)]
+def padring_block(strip_pads: list[dict], strip_id: str) -> dict:
     # this strip's piece of the die outline (quarter-slot template border):
     # four slim bars, one per strip, so no block ever spans the whole die
     bars = {"pads_left": [0.0, 0.0, 10.0, DIE_H_UM],
@@ -780,33 +779,24 @@ def compose_request(rows: list[dict], pads: list[dict],
     blocks = []
     order = []
     origins = {}
-    for strip_id in PADRING_STRIPS:
+    for strip_id, keep in PADRING_STRIPS.items():
+        strip_pads = [pad for pad in pads if keep(pad)]
         pads_gds = workdir / f"{strip_id}.gds"
-        draw_req = padring_block(pads, strip_id)
+        draw_req = padring_block(strip_pads, strip_id)
         r = subprocess.run(
             ["klt", "draw", "--params", json.dumps(draw_req),
              "--cell-name", strip_id, "-o", str(pads_gds), "--format", "json"],
             capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"klt draw failed ({r.returncode}):\n{r.stdout}{r.stderr}")
-        ports = padring_ports(pads)
+        ports = padring_ports(strip_pads)
         blocks.append({"id": strip_id,
                        "cell": {"gds_path": str(pads_gds),
                                 "cell_name": strip_id,
                                 "ports": ports}})
         order.append(strip_id)
         origins[strip_id] = {"x": 0.0, "y": 0.0}
-    facing = {}
-    for net, (role, trunk_x, pad_x, connect_at) in BUNDLE_NETS.items():
-        if connect_at != "low":
-            continue
-        port = net.split("_")[0]
-        pins = instance_ports(rows, port)
-        pins = [(r, pt) for r, pt in pins
-                if r["group"] == GROUP_OF_NET[net] and r["origin"][0] == COL_X_LEFT]
-        assert pins, net
-        pins.sort(key=lambda rp: rp[1][1])
-        facing[(pins[0][0]["name"], port)] = NEAR_PIN_FACING
+    nets, _, facing = build_connectivity(rows, pads)
     for row in rows:
         if row["placed"] and row["origin"][0] == COL_X_LEFT:
             facing[(row["name"], "VB")] = SUBSTRATE_FACING
@@ -846,7 +836,6 @@ def compose_request(rows: list[dict], pads: list[dict],
     origins["substrate_tap_c3"] = {"x": round(br["tap_x"] - 0.5, 4),
                                    "y": round(br["tap_y"] - 0.5, 4)}
 
-    nets, _ = build_connectivity(rows, pads)
     out = workdir / "run3_top.gds"
     req = {
         "schema": "klt.gen_compose.request/1",
@@ -909,13 +898,15 @@ def emit_lvs_reference(rows: list[dict]) -> str:
     ports = [p for p in all_ports if p not in excluded_ports]
     assert len(ports) == 40, ports
 
+    # Keep the dated reference byte-for-byte with the retained 31-cell LVS.
+    # The newer 32 x 32 matrix now supplies the missing master.
     out = [
         "* LVS reference for layout/run3_top/run3_top.gds -- DERIVED, do not edit.",
         "* Generated by layout/run3_top/assemble_run3_top.py from the #275",
         "* generator's tables (import generate_run3_top), restricted to the",
         "* instances this assembly can place:",
         "*",
-        f"*   excluded (no drawn cell, {gen.NO_DRAWN_CELL}, #296/#299):",
+        f"*   excluded (no drawn cell, {PENDING_ASSEMBLY}, #296/#299):",
     ]
     for r in excluded:
         out.append(f"*     {r['name']}  pad {r['pad']}  port {r['signal']}")
@@ -931,7 +922,8 @@ def emit_lvs_reference(rows: list[dict]) -> str:
         "* ---- per-geometry cell subcircuits (7 drawn points) ----",
         "",
     ]
-    placed_cells = sorted({r["cell"] for r in rows if r["placed"]})
+    placed = [r for r in rows if r["placed"]]
+    placed_cells = sorted({r["cell"] for r in placed})
     for cand, acc, cap in gen._geometry_points():
         name = gen.cell_name(cand, acc, cap)
         if name in placed_cells:
@@ -940,21 +932,7 @@ def emit_lvs_reference(rows: list[dict]) -> str:
     out.append("* ---- top: 31 placed instances, 40 connected ports ----")
     out.append("")
     out.append(".subckt run3_top " + " ".join(ports))
-    last_group = None
-    for row in rows:
-        if not row["placed"]:
-            continue
-        if row["group"] != last_group:
-            cand = row["candidate"]
-            sub = "A2x" if row["access"] == "A2x" else "Amin"
-            bl = f"BL_C1_{sub}" if cand == "C1" else f"BL_{cand}_Amin"
-            wl = bl.replace("BL_", "WL_")
-            vb = gen.VBW_NET if cand == "C3" else SUBSTRATE_NET
-            out.append(f"* Group {row['group']}: shared {bl} / {wl}, private PL"
-                       f" per instance, bodies to {vb}.")
-            last_group = row["group"]
-        vb = gen.VBW_NET if row["candidate"] == "C3" else SUBSTRATE_NET
-        out.append(f"{row['name']} {bl} {wl} {row['signal']} {vb} {row['cell']}")
+    out.extend(gen.format_instance_lines(placed))
     out.append(".ends")
     out.append("")
     return "\n".join(out)
@@ -1081,11 +1059,71 @@ def fill_density(gds: Path, pads: list[dict], workdir: Path) -> Path:
     return final
 
 
+PINNED_CHECK_COMMAND = ("uvx --from {klt_reinstall_spec} python -I "
+                        "layout/run3_top/assemble_run3_top.py --check")
+
+
+def recorded_klt_release() -> tuple[str, str]:
+    """(klt_version, klt_reinstall_spec) from the committed compose report's
+    provenance: the release the committed artifacts are the stream of, and
+    the install spec that puts it on PATH."""
+    report = HERE / "compose_report.json"
+    try:
+        provenance = json.loads(report.read_text())["provenance"]
+        for field in ("klt_version", "klt_reinstall_spec"):
+            value = provenance[field]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be a nonblank string")
+        return provenance["klt_version"], provenance["klt_reinstall_spec"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        sys.exit(f"cannot name the recorded klt release: --check reads it from "
+                 f"{report}'s provenance.klt_version and "
+                 f"provenance.klt_reinstall_spec ({e!r}); nothing was composed "
+                 f"or compared")
+
+
+def klt_version_on_path() -> str:
+    """The full version the ``klt`` on PATH reports for itself: the rest of
+    ``klt --version``'s first line after the ``klt`` name, a development
+    suffix included. Empty when no version could be read."""
+    try:
+        r = subprocess.run(["klt", "--version"], capture_output=True, text=True)
+    except FileNotFoundError:
+        return ""
+    if r.returncode != 0:
+        return ""
+    first = r.stdout.strip().splitlines()[:1]
+    return first[0].removeprefix("klt").strip() if first else ""
+
+
+def check_klt_release() -> None:
+    """Require the recorded klt release to reproduce the artifact check under
+    the toolchain that generated the committed files (#568). Other builds
+    may produce identical or different bytes for the same request."""
+    version, spec = recorded_klt_release()
+    found = klt_version_on_path()
+    if found == version:
+        return
+    on_path = f"`klt {found}`" if found else "no klt"
+    sys.exit(
+        f"wrong klt release: {on_path} on PATH, but the committed "
+        f"{' and '.join(ARTIFACTS)} were generated with `klt {version}` "
+        f"(compose_report.json provenance.klt_version; the full version is "
+        f"compared, so a development suffix is a different release). Nothing "
+        f"was composed or compared. Rerun the check under the recorded release "
+        f"(provenance.klt_reinstall_spec) from the repository root:\n"
+        f"  {PINNED_CHECK_COMMAND.format(klt_reinstall_spec=spec)}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
-                    help="byte-compare against the committed artifacts, write nothing")
+                    help="byte-compare against the committed artifacts under "
+                         "the recorded klt release, write nothing")
     args = ap.parse_args()
+
+    if args.check:
+        check_klt_release()
 
     pad_table = json.loads((HERE / "pad_table.json").read_text())
     rows = build_placement()
@@ -1096,7 +1134,13 @@ def main() -> None:
         req, out_gds = compose_request(rows, pads, workdir)
         response = run_klt_compose(req, workdir)
         resp = assert_composed(response, rows, req)
-        apply_mt1_fixup(out_gds, rows, workdir)
+        # Record portable names for the compose-stage stream and its inputs.
+        resp["gds_path"] = out_gds.name
+        for block in resp["blocks"]:
+            source = Path(block["source_path"])
+            block["source_path"] = (source.name if source.is_relative_to(workdir)
+                                    else str(source.relative_to(HERE.parents[1])))
+        apply_mt1_fixup(out_gds, rows, pads, workdir)
         filled = fill_density(out_gds, pads, workdir)
         reference = emit_lvs_reference(rows)
         new = {"run3_top.gds": filled.read_bytes(),
@@ -1126,7 +1170,7 @@ def main() -> None:
     for fname in ARTIFACTS + ("compose_report.json",):
         print(f"wrote {HERE / fname} sha256 {sha((HERE / fname).read_bytes())}")
     excluded = ", ".join(r["name"] for r in rows if not r["placed"])
-    print(f"placed 31 instances; excluded (no drawn cell): {excluded}")
+    print(f"placed 31 instances; awaiting direct-pad integration: {excluded}")
 
 
 if __name__ == "__main__":

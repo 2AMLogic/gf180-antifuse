@@ -2,6 +2,10 @@
   "block": "gf180-antifuse",
   "kind": "mixed-signal",
   "evidence": {
+    "2.analog": {
+      "file": "layout/array_32x32/layout.attest.json",
+      "content_hash": "sha256:7aca07104fcc644950bdacc48dff0416ec7b671bfb38616a17452571c885a0c5"
+    },
     "2.digital": {
       "file": "rtl/pnr/antifuse_digital_top.attest.json",
       "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
@@ -20,25 +24,47 @@
     },
     "3.analog": {
       "file": "layout/cell_candidate1/drc_native_report.json",
-      "content_hash": "sha256:d31a786ed748a9e3bf6e46dcec4d59ccdd3cd095ddace86714574e624d3305cd"
+      "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
     },
     "4.analog": {
       "file": "layout/cell_candidate1/lvs_report.json",
-      "content_hash": "sha256:d31a786ed748a9e3bf6e46dcec4d59ccdd3cd095ddace86714574e624d3305cd"
+      "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
     },
     "11.analog": [
       {
         "file": "layout/cell_candidate1/erc_report.json",
-        "content_hash": "sha256:d31a786ed748a9e3bf6e46dcec4d59ccdd3cd095ddace86714574e624d3305cd"
+        "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
       },
       {
         "file": "layout/cell_candidate1/lvs_report.json",
-        "content_hash": "sha256:d31a786ed748a9e3bf6e46dcec4d59ccdd3cd095ddace86714574e624d3305cd"
+        "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
       }
     ],
     "9.digital": {
       "file": "signoff/attestations/item-9-digital.json",
       "content_hash": "sha256:9de9885208fb24ea0c535002f1ff8fd768026e6c4278e325362fdd321745b619"
+    },
+    "1.analog": {
+      "file": "signoff/attestations/item-1-analog.json",
+      "content_hash": "sha256:4f28d8277d630738c21d5504ea5da167c63b787d2e6ccf87e42e29b3bbe8ab1c"
+    },
+    "9.analog": {
+      "file": "signoff/attestations/item-9-analog.json",
+      "content_hash": "sha256:cb1aeea225c7bb04b37b62b1bd0143fcb32ba755e0fcb874cbbd2e2e5efff7d1"
+    },
+    "7.digital": {
+      "file": "verification/cocotb/report_digital_top_sdf.json",
+      "content_hash": "sha256:3103a1b715c4f14c416062ac5d161f69c1ab1bb7c2978c2515d37be2e81ed79d",
+      "source_hash_order": [
+        1,
+        0,
+        2
+      ],
+      "sdf_sha256": "9c28984e9baa42bb08bd5f65cc146de01a2f9f6e9c3aef066ceeac033ec46e04"
+    },
+    "8.digital": {
+      "file": "signoff/attestations/item-8-digital.json",
+      "content_hash": "sha256:14bb5035fc06aeba9eb88e1ee7dd1431d80abeb7f545101ae6a7455bfa7f7aec"
     }
   },
   "supporting_evidence": [
@@ -207,8 +233,98 @@
     {
       "file": "verification/cocotb/report_digital_top.json",
       "kind": "functional-verification",
-      "content_hash": "sha256:3b1918f54dbf236bedacac9c6f2f66c595bdae3efc341c3fa6652683b26d1e69",
-      "backs": "zero-delay gate-level klt functional-verification of the routed antifuse_digital_top netlist with PDK cell models, N=32: 21/21 tests pass (SPI registers plus row/column decoder one-hot coverage through ports only); the SDF-annotated leg fails functionally (klayout-tools#6991) so 7.digital is unmet; see rtl/README.md"
+      "content_hash": "sha256:8d2488d31aaa6ea58aa943009e0abd2b273fffc9c1cd5073c49ec28044df80c6",
+      "backs": "zero-delay gate-level klt functional-verification of the routed antifuse_digital_top netlist with PDK cell models, N=32: 21/21 tests pass (SPI registers plus row/column decoder one-hot coverage through ports only); the separate SDF-annotated report is cited under 7.digital."
+    },
+    {
+      "file": "layout/cell_candidate1/pex/pex_report.json",
+      "kind": "pex",
+      "content_hash": "sha256:47215526a4572ebd274a885ccbeac9977cdc3ac7e37cf5524f797f19e400a55d",
+      "backs": "klt pex --extract-only probe of the drawn cell_candidate1 bitcell, pinned to the GDS sha256 (issue #447); see layout/cell_candidate1/pex/README.md"
+    },
+    {
+      "file": "layout/cell_candidate3/pex/pex_report.json",
+      "kind": "pex",
+      "content_hash": "sha256:f1ea3dbe217b8b77c3e2a2361caba551326a19e4f10c570dc0b2ef12a7b79eb2",
+      "backs": "klt pex --extract-only probe of the drawn cell_candidate3 bitcell, pinned to the GDS sha256 (issue #447); see layout/cell_candidate3/pex/README.md"
+    },
+    {
+      "file": "layout/cell_candidate2/pex/pex_report.json",
+      "kind": "pex",
+      "content_hash": "sha256:bcbce20a14a9ead57765b301fa0129d64f3cca8867684c6db8e5cc29d7adc218",
+      "backs": "klt pex --extract-only probe of the drawn cell_candidate2 bitcell, pinned to the GDS sha256 (issue #447); see layout/cell_candidate2/pex/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c1_schematic/ioff/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:5e782f265b69c008b36213efc08905d2b3490073f973a97b9999464ca7ea5280",
+      "backs": "post-layout access-device probe, candidate 1 schematic leg, ioff bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c1_schematic/ron/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:65442da303ef693fe83a320d8df8af1819edc98fcd5561ec7c31398b7fbb8633",
+      "backs": "post-layout access-device probe, candidate 1 schematic leg, ron bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c1_extracted/ioff/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:7c6543078380bc734102a4a9f548d24bc90ec5db5ca0fdedf98dd9309bb85db1",
+      "backs": "post-layout access-device probe, candidate 1 extracted leg, ioff bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c1_extracted/ron/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:d8759f5be4809f34e3ddf44225c28c2f3383305e6428a505058f310bc65d75af",
+      "backs": "post-layout access-device probe, candidate 1 extracted leg, ron bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c3_schematic/ioff/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:5aef48d19979d8c7d1b863a41f068a2e19f5f100517046a5e16888b312652c97",
+      "backs": "post-layout access-device probe, candidate 3 schematic leg, ioff bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c3_schematic/ron/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:67054086ecb26de1bd0448d4d56c6495bb19c354623053edac6e6a63ab948084",
+      "backs": "post-layout access-device probe, candidate 3 schematic leg, ron bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c3_extracted/ioff/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:00a9563513f3d2a56e85054943757219c30798983c138561722f75aaabe557b9",
+      "backs": "post-layout access-device probe, candidate 3 extracted leg, ioff bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c3_extracted/ron/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:e2cbc57480e36c7eaa771910148b758256b96f89bdc285894ba0711473947ee5",
+      "backs": "post-layout access-device probe, candidate 3 extracted leg, ron bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c2_schematic/ioff/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:544c58071da389abd4c209dd69bc56a3268ef68c4a507be8f72093464f91e649",
+      "backs": "post-layout access-device probe, candidate 2 schematic leg, ioff bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c2_schematic/ron/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:59fbbc39ebbbd12f7e397790f3f0364b0e5306f8f9074fd955d57a769c15b879",
+      "backs": "post-layout access-device probe, candidate 2 schematic leg, ron bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c2_extracted/ioff/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:391371c7145e7c2c1a762d1cf87f76839573a48046deace77e88a7274a5c5991",
+      "backs": "post-layout access-device probe, candidate 2 extracted leg, ioff bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
+    },
+    {
+      "file": "sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/c2_extracted/ron/report.json",
+      "kind": "sim",
+      "content_hash": "sha256:edfa7f06a986d88dfbafff6a6260a81a4d50dfacfe9f81acffd0ce67129e91bb",
+      "backs": "post-layout access-device probe, candidate 2 extracted leg, ron bound corner on the signed #539 layout; see sim/cell-device-characterization/klt/post-layout/README.md"
     }
   ]
 }

@@ -52,7 +52,7 @@ command -v python3 >/dev/null 2>&1 || fail "python3 is not on PATH"
 
 # 1. Citation hygiene: every citation pinned, every cited file present.
 python3 - "$manifest" "$repo_root" "$committed_report" <<'PY'
-import json, os, re, sys
+import json, os, re, subprocess, sys
 
 manifest_path, repo_root, report_path = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(manifest_path) as fh:
@@ -110,6 +110,15 @@ for item, where, entry in checks:
         cited = os.path.join(repo_root, entry["file"])
         if not os.path.isfile(cited):
             problems.append(f"{where} cites {entry['file']!r}, which is not in the tree")
+        elif item == "7.digital":
+            from pathlib import Path
+            sys.path.insert(0, os.path.join(repo_root, "scripts"))
+            from check_signoff_pins import verify_routed_sdf
+            try:
+                with open(cited) as report:
+                    verify_routed_sdf(entry, json.load(report))
+            except (ValueError, OSError) as exc:
+                problems.append(f"{where}: {exc}")
     elif "command" not in entry:
         problems.append(f"{where} has neither a 'file' nor a 'command'")
 
@@ -133,6 +142,10 @@ if problems:
     for problem in problems:
         print(f"signoff/verify.sh: {problem}", file=sys.stderr)
     sys.exit(1)
+
+# Recompute a cited digital characterization from its actual measurements.
+if "8.digital" in manifest.get("evidence", {}):
+    subprocess.run([sys.executable, os.path.join(repo_root, "rtl/characterization/report.py")], check=True)
 PY
 
 # 2 + 3. Re-grade and compare against the committed verdict.

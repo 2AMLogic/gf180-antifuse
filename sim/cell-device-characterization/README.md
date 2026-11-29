@@ -256,6 +256,23 @@ as the shared candidate/parameter library that
 fresh run id and never overwrites existing evidence, per `sim/README.md`'s
 append-only rule.
 
+## Layout
+
+```
+sim/cell-device-characterization/
+  run_experiment.py            library: candidate table, grid constants and bias-level helpers (loaded by
+                               sim/cell-breakdown-model as CHAR); the legacy local-ngspice driver is retired (#158)
+  klt/mk_klt_requests.py       generates klt/requests/ (deterministic; the result is checked in)
+  klt/model.py                 library: report decoding, grid reduction, legacy reproduction check, compute_summary
+  klt/render.py                library: the per-region Markdown record (render_record)
+  klt/run_klt_campaign.py      CLI driver: submits via harness.klt, ingests through model.py + render.py; library
+                               facade re-exporting model.py + render.py (klt/post-layout loads it as RK)
+  klt/requests/                the checked-in `klt sim` request set, one ioff/ron pair per sub-configuration
+  klt/runs/<run-id>/           per-request report.json (+ .sha256), submit-errors*.txt, summary.json (append-only)
+  klt/post-layout/             the paired schematic-vs-extracted probe (issue #447; own README and runner)
+  testbench/, corners/, netlist-snapshots/, records/   legacy harness evidence and every record (append-only)
+```
+
 ## klt sim campaign (issue #63)
 
 The access-device bench (sections 1 and 2 above: `I_off`, `R_on`) is also
@@ -389,3 +406,14 @@ not an average across regions or sub-configurations. No absolute floor was
 needed: every legacy value is far above zero (gmin-floor-limited I_off,
 >= 1e-13 A scale, compared relatively). The capacitor C-V bench remains
 unmigrated.
+
+## Post-layout probe (issue #447)
+
+`klt/post-layout/` re-runs the same bench (I_off, R_on, at the two named bound
+corners only) as **paired** `klt sim` requests: one leg on the cell's
+fixed-geometry `layout/<cell>/lvs_reference.spice`, one leg on the
+`klt pex`-extracted netlist of the drawn GDS (`layout/<cell>/pex/`). It is a
+separate probe with its own README, request generator and run records -- see
+`klt/post-layout/README.md` (this section is only the pointer). Nothing in it
+grades or cites a T1 row; it exists to find out whether the item-7 route works
+for these devices at all.
