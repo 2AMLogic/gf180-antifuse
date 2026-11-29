@@ -121,13 +121,13 @@ in both captures of the density-filled report.
 | Density-filled, 0 µm | `a264fc6d…` | 258 over 763 categories | 244 over 763 | 6 → 0 | 5 → 0 | 3 → 0 | [Record](replays/linux/density/evidence.json) · [Raw RDB](replays/linux/density/native.lyrdb.gz) · [Log](replays/linux/density/native.log.gz) · [KLT JSON](replays/linux/density/klt.json.gz) |
 | Guard-spaced, 15 µm | `a46d5775…` | 251 over 763 categories | 244 over 763 | 6 → 0 | 1 → 0 | 0 → 0 | [Record](replays/linux/guard-spacing/evidence.json) · [Raw RDB](replays/linux/guard-spacing/native.lyrdb.gz) · [Log](replays/linux/guard-spacing/native.log.gz) · [KLT JSON](replays/linux/guard-spacing/klt.json.gz) |
 
-| Rule | Cell | Unfilled archive | Density archive | Guard-spaced archive | Every replay |
-| --- | --- | ---: | ---: | ---: | ---: |
-| MDN.10c | `cell_candidate2`, `cell_candidate2_A2x_G2x`, `cell_candidate2_A2x_Gmin`, `cell_candidate2_Amin_G2x`, `ldn20`, `ldn25` | 1 each | 1 each | 1 each | 0 |
-| MDN.5c | `ls_hv10` | 3 | 3 | 0 | 0 |
-| MDN.5c | `ldn20` | 1 | 1 | 0 | 0 |
-| MDN.5c | `cell_candidate2_A2x_Gmin` | 1 | 1 | 1 | 0 |
-| MDP.4b | `ls_hv10` | 3 | 3 | 0 | 0 |
+| Rule | Cell | Unfilled archive | Density archive | Guard-spaced archive | Every Linux replay | macOS 0 µm (runs 1 / 2 / 3) | macOS 15 µm |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| MDN.10c | `cell_candidate2`, `cell_candidate2_A2x_G2x`, `cell_candidate2_A2x_Gmin`, `cell_candidate2_Amin_G2x`, `ldn20`, `ldn25` | 1 each | 1 each | 1 each | 0 | 1 / 1 / 1 each | 1 each |
+| MDN.5c | `ls_hv10` | 3 | 3 | 0 | 0 | 3 / 3 / 3 | 0 |
+| MDN.5c | `ldn20` | 1 | 1 | 0 | 0 | 1 / 1 / 1 | 0 |
+| MDN.5c | `cell_candidate2_A2x_Gmin` | 1 | 1 | 1 | 0 | 1 / 1 / 1 | 1 |
+| MDP.4b | `ls_hv10` | 3 | 3 | 0 | 0 | 0 / 0 / 3 | 0 |
 
 The five common rules account for the other 244 markers of each filled
 layout: CO.4 210, DF.13_MV 3, DF.6_MV 14, MDN.17 3 and PL.4_MV 14. They match
