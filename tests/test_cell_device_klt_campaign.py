@@ -554,6 +554,7 @@ class CommittedRecordRegression(CampaignTestCase):
         pf.assert_called_once_with()
         self.assertIn("- **PDK revision**: open_pdks `deadbeef`; fleet runner image", out)
         self.assertIn("- **Timestamp / author**: 2026-11-06T04:21:41Z, agent-builder", out)
+        self.assertIn("- **Supersedes**: (none)", out)
 
     def test_legacy_id_comes_from_the_summary_without_rescanning_records(self):
         rid, n = REQUALIFIED[0]

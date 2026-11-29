@@ -602,6 +602,14 @@ class KltInputTests(unittest.TestCase):
         self.assertEqual(rep["status"], "incomplete")
         self.assertEqual(self.fx.region(rep, "I")["record_status"], "ok")
 
+    def test_selection_without_a_design_netlist_has_no_netlist_defaults(self):
+        sel = self.fx.manifest["records"][0]
+        del sel["design_netlist"]
+        region, _ = B.load_klt_record(self.fx.root, self.fx.manifest, sel, {})
+        self.assertEqual(region["record_status"], "ok")
+        self.assertIsNone(region["netlist_defaults"])
+        self.assertIsNone(region["provenance"]["design_netlist"])
+
     def test_errored_report_rejects_the_record(self):
         self.fx.rewrite_report("I", "access-min_cap-min", "ioff", lambda d: d.update(errored=True))
         self.fx.pin()
