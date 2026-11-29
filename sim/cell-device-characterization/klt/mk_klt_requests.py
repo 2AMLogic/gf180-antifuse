@@ -4,9 +4,10 @@ characterization PVT campaign (issue #63).
 
     python3 sim/cell-device-characterization/klt/mk_klt_requests.py
 
-Writes `requests/c<N>_access-<s>_cap-<g>/{body.spice,ioff.json,ron.json}`
-(3 candidates x 2 access sizings x 2 capacitor geometries = 12 sub-
-configurations, 2 requests each = 24 requests) plus `requests/design.ngspice`
+Writes `requests/c<N>_access-<s>_cap-<g>/{body.spice,ioff.json,ron.json,
+body_cv.spice,ilk.json,cval.json}` (3 candidates x 2 access sizings x 2
+capacitor geometries = 12 sub-configurations, 4 requests each = 48 requests)
+plus `requests/design.ngspice`
 (a verbatim copy of the PDK's global-switch include, staged with the request
 because off-host klt does not expand $PDK_ROOT in a netlist; staged only when
 absent, since the committed copy is what the run reports pin -- issue #608).
