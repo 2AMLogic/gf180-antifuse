@@ -9,8 +9,9 @@ DRC sweep itself is in
 
 One extraction record per spacing under `pex/<point>/` (`evidence.json`,
 the klt report and the extracted netlist); `pex/rc.csv` holds the same rows.
-No row pools spacings. There is no minimum clearing spacing to compare
-against (the sweep did not resolve one), so every point is listed.
+No row pools spacings. The Linux replay did not resolve a minimum
+clearing spacing, and that is not a portable result (see the counterexample in
+the sweep README), so every point is listed.
 
 ## Extractor and rule deck
 

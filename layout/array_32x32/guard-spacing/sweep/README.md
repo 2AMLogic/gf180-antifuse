@@ -182,6 +182,8 @@ uv run --script layout/array_32x32/guard-spacing/sweep/sweep.py --records "$RUNN
 uv run --script layout/array_32x32/guard-spacing/sweep/sweep.py --annotate --records "$RUNNER_TEMP/records"
 uv run --script layout/array_32x32/guard-spacing/sweep/mechanism.py --output "$RUNNER_TEMP/mechanism"
 uv run --script layout/array_32x32/guard-spacing/sweep/pex.py --output "$RUNNER_TEMP/pex"
+python3 layout/array_32x32/guard-spacing/sweep/check.py --records "$RUNNER_TEMP/records" \
+  --mechanism "$RUNNER_TEMP/mechanism" --pex "$RUNNER_TEMP/pex"
 ```
 
 `--klayout-binary` on `sweep.py` and `--klayout` on `mechanism.py` select the
