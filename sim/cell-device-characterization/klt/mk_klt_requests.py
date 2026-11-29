@@ -8,7 +8,8 @@ Writes `requests/c<N>_access-<s>_cap-<g>/{body.spice,ioff.json,ron.json}`
 (3 candidates x 2 access sizings x 2 capacitor geometries = 12 sub-
 configurations, 2 requests each = 24 requests) plus `requests/design.ngspice`
 (a verbatim copy of the PDK's global-switch include, staged with the request
-because off-host klt does not expand $PDK_ROOT in a netlist).
+because off-host klt does not expand $PDK_ROOT in a netlist; staged only when
+absent, since the committed copy is what the run reports pin -- issue #608).
 
 The cell DUT is the committed `design/netlists/cell_candidateN.spice`,
 `.include`d unchanged. The corner axes are expressed natively:
@@ -43,6 +44,7 @@ capacitor bias points on vpl in the bench's sign convention V(PL) = -bias.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -232,10 +234,30 @@ def cv_ac_request(cand) -> dict:
     return req
 
 
+def stage_design_ngspice(staged: Path, source: Path) -> str | None:
+    """Copy the PDK's global-switch include into the request set, once.
+
+    ``staged`` is pinned by sha256 inside every run report's
+    ``environment.netlist_closure``, so a copy that is already present stays
+    authoritative whatever the host's PDK build looks like: it is written only
+    when absent, and a differing one is reported, never rewritten. Returns the
+    line to print, or None when there is nothing to report.
+    """
+    src = source.read_bytes()
+    if not staged.exists():
+        staged.write_bytes(src)
+        return f"staged {staged} from {source} (sha256 {hashlib.sha256(src).hexdigest()})"
+    have = staged.read_bytes()
+    if have == src:
+        return None
+    return (f"kept {staged} (sha256 {hashlib.sha256(have).hexdigest()}): it differs from the resolved PDK's "
+            f"{source} (sha256 {hashlib.sha256(src).hexdigest()}) and is pinned by the run reports; not rewritten")
+
+
 def main() -> int:
     pdk = P.resolve_pdk()
     REQ_DIR.mkdir(parents=True, exist_ok=True)
-    (REQ_DIR / "design.ngspice").write_text(pdk.design_ngspice.read_text())
+    note = stage_design_ngspice(REQ_DIR / "design.ngspice", pdk.design_ngspice)
     n = 0
     for cand in RE.CANDIDATES:
         d = RE.parse_defaults(REPO / "design" / "netlists" / cand.netlist)
@@ -253,6 +275,8 @@ def main() -> int:
                 (sd / "cval.json").write_text(json.dumps(cv_ac_request(cand), indent=2) + "\n")
                 n += 4
     print(f"wrote {n} requests under {REQ_DIR}")
+    if note:
+        print(note)
     return 0
 
 

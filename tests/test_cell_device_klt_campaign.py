@@ -22,11 +22,20 @@ request pair, ``cv_leak_points`` / ``cv_cap_points`` decoding,
 ``compute_cv_summary`` / ``render_cv_record`` and the ``-cv`` records); the
 ``CvBenchTest`` and ``CommittedCv*Regression`` classes pin it the same way.
 
+Issue #608 made ``mk_klt_requests.py`` stage ``requests/design.ngspice`` only
+when it is absent: the committed copy is what every run report's
+``netlist_closure`` pins by sha256, so a regeneration must not rewrite it from
+the host's PDK build. ``RequestGeneratorTest`` regenerates into a temporary
+request directory, with no host PDK, and pins that no-op.
+
 Stdlib unittest (``tests/`` is discovered by ``npm run check:ci``).
 """
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import io
 import json
 import math
 import os
@@ -36,6 +45,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 SIM = Path(__file__).resolve().parent.parent / "sim"
@@ -51,6 +61,9 @@ EXP = SIM / "cell-device-characterization"
 CAMPAIGN = EXP / "klt" / "run_klt_campaign.py"
 RUNS = EXP / "klt" / "runs"
 RECORDS = EXP / "records"
+MK_REQUESTS = EXP / "klt" / "mk_klt_requests.py"
+REQUESTS = EXP / "klt" / "requests"
+DESIGN_NGSPICE = Path("design.ngspice")
 
 #: (run id, candidates) of the committed klt runs whose ``summary.json`` the
 #: model must reproduce byte-for-byte -- complete runs and the 20261009 run,
@@ -624,6 +637,78 @@ class CommittedCvRecordRegression(CampaignTestCase):
         scan.assert_called_once_with(1)
         self.assertIn("**Reproduction check against the legacy harness** (`legacy-id`)", out)
         self.assertIn(f"# Record {CV_RUN}-c1-cv", out)
+
+
+class RequestGeneratorTest(CampaignTestCase):
+    """`mk_klt_requests.py` regeneration is a no-op for the committed set (#608):
+    `requests/design.ngspice` is pinned by sha256 in every run report's
+    `netlist_closure`, so it is staged only when absent and never rewritten from
+    the host's PDK copy."""
+
+    #: A resolved PDK `design.ngspice` that differs from the committed, report-pinned copy.
+    HOST_PDK = b"* host PDK copy\ncosmetically different from the committed one\n.param sw_stat_global=0\n"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mk = load_module(MK_REQUESTS, "cdc_klt_mk_requests_test")
+        cls.committed = {p.relative_to(REQUESTS): p.read_bytes() for p in REQUESTS.rglob("*") if p.is_file()}
+
+    def _generate(self, pdk_text: bytes, seeded: bytes | None):
+        """Run the generator into a temporary REQ_DIR whose `design.ngspice` is
+        ``seeded`` (None: absent), with the resolved PDK's copy replaced by
+        ``pdk_text``. A seeded file is given epoch mtime, so a rewrite shows.
+        Returns (rc, stdout, staged path, {relative path: bytes})."""
+        req = self.tmp / "requests"
+        req.mkdir()
+        staged = req / DESIGN_NGSPICE
+        if seeded is not None:
+            staged.write_bytes(seeded)
+            os.utime(staged, ns=(1, 1))
+        pdk_design = self.tmp / "pdk" / DESIGN_NGSPICE
+        pdk_design.parent.mkdir()
+        pdk_design.write_bytes(pdk_text)
+        fake_pdk = SimpleNamespace(design_ngspice=pdk_design)
+        out = io.StringIO()
+        with mock.patch.object(self.mk, "REQ_DIR", req), \
+                mock.patch.object(self.mk.P, "resolve_pdk", return_value=fake_pdk), \
+                contextlib.redirect_stdout(out):
+            rc = self.mk.main()
+        generated = {p.relative_to(req): p.read_bytes() for p in req.rglob("*") if p.is_file()}
+        return rc, out.getvalue(), staged, generated
+
+    def _assert_requests_match_committed(self, generated: dict):
+        """Every file but the staged `design.ngspice` is byte-identical to the
+        committed set, and neither set has a file the other lacks."""
+        self.assertEqual(set(generated), set(self.committed))
+        self.assertEqual(len(generated), 73)   # 12 sub-configurations x (2 bodies + 4 requests) + design.ngspice
+        for rel, data in self.committed.items():
+            if rel != DESIGN_NGSPICE:
+                self.assertEqual(generated[rel], data, rel)
+
+    def test_differing_staged_design_ngspice_is_kept_and_the_requests_reproduce_the_committed_set(self):
+        pinned = self.committed[DESIGN_NGSPICE]
+        self.assertNotEqual(pinned, self.HOST_PDK)
+        rc, out, staged, generated = self._generate(self.HOST_PDK, pinned)
+        self.assertEqual(rc, 0)
+        self.assertEqual(staged.read_bytes(), pinned)
+        self.assertEqual(staged.stat().st_mtime_ns, 1)   # never rewritten
+        self._assert_requests_match_committed(generated)
+        pinned_sha, pdk_sha = (hashlib.sha256(b).hexdigest() for b in (pinned, self.HOST_PDK))
+        self.assertEqual(len([l for l in out.splitlines() if pinned_sha in l and pdk_sha in l]), 1)
+
+    def test_absent_design_ngspice_is_staged_verbatim_from_the_resolved_pdk(self):
+        rc, out, staged, generated = self._generate(self.HOST_PDK, None)
+        self.assertEqual(rc, 0)
+        self.assertEqual(staged.read_bytes(), self.HOST_PDK)
+        self._assert_requests_match_committed(generated)
+
+    def test_identical_staged_design_ngspice_is_neither_rewritten_nor_reported(self):
+        rc, out, staged, generated = self._generate(self.HOST_PDK, self.HOST_PDK)
+        self.assertEqual(rc, 0)
+        self.assertEqual(staged.read_bytes(), self.HOST_PDK)
+        self.assertEqual(staged.stat().st_mtime_ns, 1)
+        self.assertNotIn(hashlib.sha256(self.HOST_PDK).hexdigest(), out)
+        self._assert_requests_match_committed(generated)
 
 
 if __name__ == "__main__":
