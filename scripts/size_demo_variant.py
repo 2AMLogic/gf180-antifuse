@@ -1,0 +1,124 @@
+"""Print the Run 3 shared-placement area budget (µm and µm²) as JSON."""
+
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "layout/array_core"))
+from regions import I
+
+BUDGET = 250_000
+HOST_SIGNALS = ["SCLK", "CS_N", "MOSI", "MISO", "clk", "rst_n"]
+DEDICATED = ["VPP", "VDDH_I", "VCLAMP", "IREF"]
+POWER_PADS = 4 + 4  # DVDD + DVSS in the standard quarter-slot template
+PAD_PITCH, PAD_DEPTH = 104, 350  # quarter CoB mask and 5LM I/O LEF
+PAD_AREA = len(DEDICATED) * PAD_PITCH * PAD_DEPTH
+LEG_WIDTH, LEG_HEIGHT = 200, 50  # allowance for both legs and local interface
+GAP, CHANNEL = 5, 10  # estimated spacing within/between macro groups
+
+
+def read_json(path):
+    return json.loads((ROOT / path).read_text())
+
+
+def bbox(path):
+    stats = json.loads(
+        subprocess.check_output(["klt", "stats", "--format", "json", path], cwd=ROOT)
+    )
+    return [stats["bbox_um"][axis] for axis in ("width", "height")]
+
+
+def placement(n, masters):
+    """Digital and legs on the left, selector pairs and matrix on the right."""
+    digital_w, digital_h = map(math.ceil, masters["digital"])
+    ls_w, ls_h = map(math.ceil, masters["level_shifter"])
+    pg_w, pg_h = map(math.ceil, masters["pass_gate"])
+    # Each matrix site covers its largest retained leaf and the Region I pitch.
+    cells = [masters["Gmin"], masters["G2x"]]
+    site_w, site_h = [
+        max(pitch, *(math.ceil(cell[axis]) for cell in cells))
+        for axis, pitch in enumerate(I.pitch)
+    ]
+    # Extra strip for the matrix edge bus. One shifter + gate per row/column.
+    right_w = max(ls_w + GAP + pg_w, n * site_w + GAP)
+    right_h = 2 * n * (max(ls_h, pg_h) + GAP) + n * site_h + GAP
+    width = 2 * GAP + max(digital_w, LEG_WIDTH) + CHANNEL + right_w
+    height = 2 * GAP + max(digital_h + CHANNEL + LEG_HEIGHT, right_h)
+    return {
+        "n": n,
+        "bits": n * n,
+        "core_outline_um": [width, height],
+        "core_area_um2": width * height,
+        "charged_area_um2": width * height + PAD_AREA,
+    }
+
+
+def report():
+    masters = {
+        "Gmin": bbox("layout/cell_candidate1/cell_candidate1.gds"),
+        "G2x": bbox("layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds"),
+        "level_shifter": bbox("layout/array_addressing/ls_hv06/ls_hv06.gds"),
+        "pass_gate": bbox("layout/array_addressing/pg_n06/pg_n06.gds"),
+        "digital": bbox("rtl/pnr/antifuse_digital_top.gds"),
+    }
+    pnr = read_json("rtl/pnr/antifuse_digital_top.pnr.report.json")
+    frame = read_json("layout/run3_top/economy_report.json")
+    pad_table = read_json("layout/run3_top/pad_table.json")["pads"]
+    die = [frame["bbox_um"][axis] for axis in ("width", "height")]
+    # CheckSize divides each full-die dimension after deducting one saw street.
+    seal, street = 26, 60
+    smallest_slot = [(side + 2 * seal - street) / 2 for side in (3880, 5070)]
+    if die != smallest_slot:
+        raise ValueError(
+            f"reference outline {die} differs from CheckSize {smallest_slot}"
+        )
+    if not math.isclose(
+        math.prod(masters["digital"]), pnr["die_area_um2"], abs_tol=0.05
+    ):
+        raise ValueError("digital GDS differs from the routed die area")
+
+    # 2 is the RTL minimum. Evaluate up to the size of the characterized macro.
+    candidates = [placement(n, masters) for n in range(2, 33)]
+    fitting = [p for p in candidates if p["charged_area_um2"] <= BUDGET]
+    slot_core = [1052, 1647]  # standard quarter-slot template
+    standalone = [
+        p["bits"]
+        for p in candidates
+        if math.prod(die) <= BUDGET
+        and all(size <= limit for size, limit in zip(p["core_outline_um"], slot_core))
+    ]
+    return {
+        "budget_um2": BUDGET,
+        "standard_quarter_slot": {
+            "outline_um": die,
+            "die_area_um2": math.prod(die),
+            "core_outline_um": slot_core,
+            "seal_per_edge_um": seal,
+            "physical_pads": len(pad_table) + POWER_PADS,
+        },
+        "demo_pads": {
+            "dedicated": DEDICATED,
+            "host_signals": HOST_SIGNALS,
+            "host_power_pads": POWER_PADS,
+            "used_physical_pads": len(DEDICATED) + len(HOST_SIGNALS) + POWER_PADS,
+            "charged_site_um": [PAD_PITCH, PAD_DEPTH],
+            "charged_pad_area_um2": PAD_AREA,
+        },
+        "measured_gds_bbox_wh_um": masters,
+        "matrix_pitch_um": I.pitch,
+        "digital_die_area_um2": pnr["die_area_um2"],
+        "estimated_leg_reserve_um": [LEG_WIDTH, LEG_HEIGHT],
+        "target": candidates[0],
+        "largest_in_budget": fitting[-1] if fitting else None,
+        "first_over_budget": next(
+            (p for p in candidates if p["charged_area_um2"] > BUDGET), None
+        ),
+        "standalone_bits_in_budget": max(standalone, default=0),
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(report(), indent=2))

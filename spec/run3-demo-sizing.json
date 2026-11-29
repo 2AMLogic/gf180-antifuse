@@ -1,0 +1,101 @@
+{
+  "budget_um2": 250000,
+  "standard_quarter_slot": {
+    "outline_um": [
+      1936.0,
+      2531.0
+    ],
+    "die_area_um2": 4900016.0,
+    "core_outline_um": [
+      1052,
+      1647
+    ],
+    "seal_per_edge_um": 26,
+    "physical_pads": 56
+  },
+  "demo_pads": {
+    "dedicated": [
+      "VPP",
+      "VDDH_I",
+      "VCLAMP",
+      "IREF"
+    ],
+    "host_signals": [
+      "SCLK",
+      "CS_N",
+      "MOSI",
+      "MISO",
+      "clk",
+      "rst_n"
+    ],
+    "host_power_pads": 8,
+    "used_physical_pads": 18,
+    "charged_site_um": [
+      104,
+      350
+    ],
+    "charged_pad_area_um2": 145600
+  },
+  "measured_gds_bbox_wh_um": {
+    "Gmin": [
+      8.36,
+      4.88
+    ],
+    "G2x": [
+      8.36,
+      5.88
+    ],
+    "level_shifter": [
+      41.78,
+      23.59
+    ],
+    "pass_gate": [
+      6.96,
+      29.84
+    ],
+    "digital": [
+      233.095,
+      233.095
+    ]
+  },
+  "matrix_pitch_um": [
+    12,
+    9
+  ],
+  "digital_die_area_um2": 54333.3,
+  "estimated_leg_reserve_um": [
+    200,
+    50
+  ],
+  "target": {
+    "n": 2,
+    "bits": 4,
+    "core_outline_um": [
+      308,
+      304
+    ],
+    "core_area_um2": 93632,
+    "charged_area_um2": 239232
+  },
+  "largest_in_budget": {
+    "n": 4,
+    "bits": 16,
+    "core_outline_um": [
+      308,
+      331
+    ],
+    "core_area_um2": 101948,
+    "charged_area_um2": 247548
+  },
+  "first_over_budget": {
+    "n": 5,
+    "bits": 25,
+    "core_outline_um": [
+      319,
+      410
+    ],
+    "core_area_um2": 130790,
+    "charged_area_um2": 276390
+  },
+  "standalone_bits_in_budget": 0
+}
