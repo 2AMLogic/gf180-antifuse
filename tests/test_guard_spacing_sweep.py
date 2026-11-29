@@ -21,6 +21,7 @@ class GuardSpacingSweepTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.check = load("check")
+        cls.mechanism = load("mechanism")
 
     def test_records_match_their_reports(self):
         self.assertEqual(self.check.problems_found(), [])
@@ -52,6 +53,33 @@ class GuardSpacingSweepTest(unittest.TestCase):
                 self.assertEqual(summary["mdn5c"]["error_edges_flat"], [])
                 self.assertEqual(summary["mdn5c"]["error_edges_deep"], [])
                 self.assertEqual(summary["mdp4b"]["error_edges_flat"], [])
+
+    def _summary(self, pairs, centers):
+        flat = {"MDN.5c": {"ncompsd_extents": [{"bbox": [0, 0, 1, 1]}], "centers": centers,
+                           "separation_pairs_ncompsd_pcomp": pairs, "final": []},
+                "MDP.4b": {"centers": centers, "separation_pairs_dnwell_pcomp": pairs, "final": []}}
+        cell = {"status": "ok", "violation_count": 0, "rule_counts": {},
+                "provenance": {"klt_version": "0.9.2"}}
+        return self.mechanism.summarize({"rules": flat, "klayout_version": "x"},
+                                        {"rules": flat}, cell, 0.0)
+
+    def test_mechanism_replay_completes_when_edges_have_no_distance(self):
+        centers = [[0, 0, 0, 4], [1, 0, 1, 4], [0, 4, 1, 4]]
+        pair = {"first": [0, 0, 0, 4], "second": [-2, 0, -2, 4], "dist": 2.0}
+        for label, pairs, nulls in (("all null", [], 3), ("partial", [pair], 2)):
+            with self.subTest(case=label):
+                summary = self._summary(pairs, centers)
+                table = summary["mdn5c"]["edge_table"]
+                self.assertEqual([row["distance_um"] is None for row in table].count(True), nulls)
+                self.assertEqual([row["edge"] for row in table], centers)  # coordinates preserved
+                for row in table:
+                    if row["distance_um"] is None:
+                        self.assertIsNone(row["nearest_pplus_edge"])
+                        self.assertFalse(row["within_limit"])
+                self.assertEqual(len(summary["mdn5c"]["edges_without_tap_within_limit"]), nulls)
+                line = self.mechanism.progress_line(summary)  # raised TypeError before
+                self.assertIn(f"(null): {nulls}", line)
+        self.assertIn("nearest tap none", self.mechanism.progress_line(self._summary([], centers)))
 
     def test_parasitic_table_matches_rc_csv(self):
         table = {}

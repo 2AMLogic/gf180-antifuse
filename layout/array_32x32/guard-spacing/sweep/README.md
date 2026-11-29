@@ -38,8 +38,10 @@ the Python wheel, not the executable that ran the deck
 On a fresh run `MDN.5c` and `MDP.4b` are both 0 at every swept point,
 including 0 µm. The first swept point where both counts are 0 is therefore
 0 µm, but that is not a clearing: the seven `ls_hv10` markers that the gap
-supposedly removes do not appear in any fresh run at any spacing, so this
-sweep cannot measure the spacing that removes them. The grid resolution
+supposedly removes do not appear in any fresh Linux run at any spacing, so
+those runs cannot measure the spacing that removes them. The macOS replay
+below does see markers that vary with the gap, so this is a statement about
+the Linux runs, not about the deck. The grid resolution
 (2.5 µm below 5 µm) is not the limiting uncertainty; the limiting fact is
 that the markers themselves do not reproduce.
 
@@ -75,7 +77,12 @@ reproduces; it cannot be attributed to the geometry change on this evidence.
 The standalone KLayout version is not the cause: 0.30.13 and 0.30.14 binaries
 give the same 252-marker unfilled 0 µm result as 0.30.12.
 
-## Mechanism: refuted
+## Mechanism: not supported by the Linux replay
+
+Scope: everything in this section comes from the published Linux runs (standalone
+KLayout 0.30.12, `/usr/bin/klayout`). It is not a portable refutation of the
+DRC mechanism; see [Counterexample](#counterexample-same-input-different-result-on-macos-arm64)
+below.
 
 The suspected mechanism was that closely abutted 10 V devices merge
 guard/tap geometry so that some NCOMP edges have no substrate tab within
@@ -103,8 +110,8 @@ PCOMP, and flags what remains inside NCOMP and inside a PCOMP enclosure.
 | `MDP.4b` error edges, flat / deep | none / none | none / none |
 | Deck on the standalone cell (klt, deep) | `MDN.17` ×3 only | `MDN.17` ×3 only |
 
-No NCOMP edge lacks a substrate tap within 15 µm at 0 µm, and nothing clears
-at 15 µm. Each 10 V device carries its own closed P+ ring 0.40 µm from its
+In the Linux replay no NCOMP edge lacks a substrate tap within 15 µm at 0 µm,
+and nothing clears at 15 µm. Each 10 V device carries its own closed P+ ring 0.40 µm from its
 N+ regions; the leaf cells are identical at every spacing and the gap only
 moves the devices apart, so the rule's intermediate geometry is the same at
 every point up to translation. The `MDN.17` ×3 in `ldp8` is the pre-existing
@@ -117,6 +124,45 @@ left, top and bottom DNWELL edges of the second `ldp8`. In the rule replica
 each of these edges lies 0.40 µm, 1.50 µm or 2.50 µm from the device's own
 P+ and is excluded. [0 µm](mechanism/0um/summary.json) ·
 [15 µm](mechanism/15um/summary.json)
+
+## Counterexample: same input, different result on macOS arm64
+
+An independent replay of the submitted generators, the full native deck at all
+five points and the instrument (macOS arm64, KLayout 0.30.12, binary SHA-256
+`227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf`, klt
+0.9.2, open_pdks `f6eeac7d`) reproduced all five GDS hashes and all 35 rows of
+numeric parasitics. The marker counts differ from the Linux runs, which give
+244 at every spacing. The values below are the reviewer's observations from
+that replay, kept alongside the Linux measurements and not merged with them:
+
+| Gap (µm) | Filled-array total | Array MDN.5c / MDP.4b | Isolated shifter MDN.5c / MDP.4b | NCOMP edge distances returned as null |
+|---:|---:|---:|---:|---:|
+| 0 | 255 | 5 / 0 | 4 / 3 | 4 |
+| 2.5 | 253 | 3 / 0 | 2 / 0 | 2 |
+| 5 | 255 | 2 / 3 | 1 / 3 | 1 |
+| 10 | 252 | 2 / 0 | 1 / 0 | 1 |
+| 15 | 251 | 1 / 0 | 0 / 0 | 0 |
+
+The native check is not repeatable on that machine. Three runs on the exact
+0 µm stream (one thread, same executable and options, all 763 categories)
+gave 255, 255 and 258 markers with equal provenance; the third adds three
+`MDP.4b` markers inside `ls_hv10`. Eight fresh processes on the 0 µm shifter
+alone alternated between 8 and 11 findings on the LDNMOS/LDPMOS subset. The
+engine investigation is tracked in
+[#585](https://github.com/2AMLogic/gf180-antifuse/issues/585).
+
+What this does and does not establish:
+
+- The placement and parasitic costs of the gap are established; they do not
+  depend on the DRC engine.
+- A portable minimum clearing gap is not established, and the mechanism
+  conclusion above is not a general refutation. It holds for the Linux runs.
+- Null edge distances (an NCOMP edge with no facing P+ pair) occur in the
+  macOS runs. `mechanism.py` keeps them as `null` with the edge coordinates,
+  counts them in its progress line and still completes all five points.
+  When validating a fresh capture, check the summary against its raw output
+  even when an edge has no pair or the native deck reported a finding; a
+  summary row with a null distance is not evidence that the edge is clear.
 
 ## Route parasitics
 

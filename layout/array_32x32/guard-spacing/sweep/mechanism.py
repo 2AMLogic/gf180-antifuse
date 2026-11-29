@@ -108,6 +108,18 @@ def summarize(instrument_flat, instrument_deep, cell_report, spacing):
     }
 
 
+def progress_line(summary):
+    """One-line report for a spacing; edges with no facing P+ edge keep a null distance."""
+    mdn = summary["mdn5c"]
+    distances = [row["distance_um"] for row in mdn["edge_table"] if row["distance_um"] is not None]
+    unmatched = len(mdn["edge_table"]) - len(distances)
+    nearest = f"{min(distances)} µm" if distances else "none"
+    return (f"{summary['guard_spacing_um']:g} µm: NCOMP edges {len(mdn['edge_table'])}, without tap within "
+            f"{LIMIT_UM:g} µm: {len(mdn['edges_without_tap_within_limit'])}, edges with no distance "
+            f"(null): {unmatched}, nearest tap {nearest}; MDN.5c/MDP.4b cell-native "
+            f"{summary['cell_native_drc']['tracked_counts']}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--spacing", type=float, action="append", metavar="UM",
@@ -153,11 +165,7 @@ def main():
             write_json(destination / "cell-native-drc.json.gz", scrub(cell_report))
             summary = summarize(outputs["flat"], outputs["deep"], cell_report, spacing)
             (destination / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-            mdn = summary["mdn5c"]
-            print(f"{spacing:g} µm: NCOMP edges {len(mdn['edge_table'])}, without tap within "
-                  f"{LIMIT_UM:g} µm: {len(mdn['edges_without_tap_within_limit'])}, nearest tap "
-                  f"{min(r['distance_um'] for r in mdn['edge_table'])} µm; MDN.5c/MDP.4b cell-native "
-                  f"{summary['cell_native_drc']['tracked_counts']}", flush=True)
+            print(progress_line(summary), flush=True)
 
 
 if __name__ == "__main__":
