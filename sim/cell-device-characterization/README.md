@@ -256,6 +256,23 @@ as the shared candidate/parameter library that
 fresh run id and never overwrites existing evidence, per `sim/README.md`'s
 append-only rule.
 
+## Layout
+
+```
+sim/cell-device-characterization/
+  run_experiment.py            library: candidate table, grid constants and bias-level helpers (loaded by
+                               sim/cell-breakdown-model as CHAR); the legacy local-ngspice driver is retired (#158)
+  klt/mk_klt_requests.py       generates klt/requests/ (deterministic; the result is checked in)
+  klt/model.py                 library: report decoding, grid reduction, legacy reproduction check, compute_summary
+  klt/render.py                library: the per-region Markdown record (render_record)
+  klt/run_klt_campaign.py      CLI driver: submits via harness.klt, ingests through model.py + render.py; library
+                               facade re-exporting model.py + render.py (klt/post-layout loads it as RK)
+  klt/requests/                the checked-in `klt sim` request set, one ioff/ron pair per sub-configuration
+  klt/runs/<run-id>/           per-request report.json (+ .sha256), submit-errors*.txt, summary.json (append-only)
+  klt/post-layout/             the paired schematic-vs-extracted probe (issue #447; own README and runner)
+  testbench/, corners/, netlist-snapshots/, records/   legacy harness evidence and every record (append-only)
+```
+
 ## klt sim campaign (issue #63)
 
 The access-device bench (sections 1 and 2 above: `I_off`, `R_on`) is also

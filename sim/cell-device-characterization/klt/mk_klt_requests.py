@@ -36,7 +36,6 @@ The capacitor C-V bench is NOT migrated (see README).
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 from pathlib import Path
 

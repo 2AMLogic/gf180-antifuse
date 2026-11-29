@@ -6,8 +6,9 @@
     python3 sim/cell-device-characterization/klt/post-layout/run_post_layout_campaign.py --resume <rundir>
 
 Submission: one `klt sim` per request (12 requests: 3 cells x 2 legs x 2
-metrics) through the parent campaign's shared submission helper
-(`run_klt_campaign.submit_request` -> `sim/harness/klt.py`): a fleet refusal
+metrics) through the parent campaign's shared submission helpers
+(`run_klt_campaign.submit_request` -> `sim/harness/klt.py`, batched by
+`run_klt_campaign.submit_jobs`): a fleet refusal
 (concurrency cap / no capacity) is retried as the SAME request, bounded by
 `K.BACKOFF`, and a failed submit is never replayed locally.  The backend is
 whatever the environment selects (`KLT_SIM_BACKEND`; on the dispatch workers
@@ -34,7 +35,6 @@ import json
 import os
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # .../klt/post-layout
@@ -55,7 +55,7 @@ REQ_DIR = HERE / "requests"
 RUNS_DIR = HERE / "runs"
 PROBE_ORDER = (1, 3, 2)
 CAPACITY_WAIT_S = "600"
-CANDS = {1: "I", 2: "II", 3: "III"}
+CANDS = RK.CANDS
 MODEL_NOTE = {
     1: "nfet_06v0 (0.42 x 0.70 um, 1 finger)",
     3: "pfet_06v0 (0.42 x 0.55 um, 1 finger)",
@@ -90,17 +90,7 @@ def submit_all(rundir: Path, parallel: int, only_missing: bool = False) -> None:
             for n, f in blocked.items():
                 fh.write(f"== c{n}: NOT SUBMITTED, extraction unusable: {'; '.join(f)}\n")
         jobs = [(s_, w) for s_, w in jobs if int(s_[1]) not in blocked]
-    if only_missing:
-        jobs = [(s, w) for s, w in jobs if RK.load_report(rundir, s, w) is None]
-    errs = []
-    with ThreadPoolExecutor(max_workers=parallel) as pool:
-        for sub, w, ok, detail in pool.map(lambda j: submit_one(rundir, *j), jobs):
-            print(f"{sub}/{w}: klt sim {'ok' if ok else 'FAILED'}", flush=True)
-            if not ok:
-                errs.append(f"== {sub}/{w}: klt sim failed\n{detail}\n")
-    if errs:
-        with open(rundir / "submit-errors.txt", "a") as fh:
-            fh.write("".join(errs))
+    RK.submit_jobs(rundir, jobs, parallel, submit_one, only_missing=only_missing)
 
 
 # ---------------------------------------------------------------------------
@@ -196,8 +186,7 @@ def delta(a, b):
     return b - a
 
 
-def sci(v):
-    return NF.sci(v)
+sci = NF.sci
 
 
 def collect(rundir: Path) -> dict:
