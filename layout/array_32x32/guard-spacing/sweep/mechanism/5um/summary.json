@@ -1,0 +1,304 @@
+{
+  "guard_spacing_um": 5.0,
+  "mdn5c": {
+    "ncomp_clusters": [
+      [
+        24.740000000000002,
+        3.36,
+        28.560000000000002,
+        13.36
+      ],
+      [
+        38.480000000000004,
+        3.36,
+        42.300000000000004,
+        13.36
+      ]
+    ],
+    "edge_table": [
+      {
+        "edge": [
+          24.740000000000002,
+          3.41,
+          24.740000000000002,
+          13.31
+        ],
+        "nearest_pplus_edge": [
+          24.34,
+          14.86,
+          24.34,
+          1.86
+        ],
+        "distance_um": 0.4,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          24.759,
+          13.36,
+          28.541,
+          13.36
+        ],
+        "nearest_pplus_edge": [
+          28.96,
+          14.86,
+          24.34,
+          14.86
+        ],
+        "distance_um": 1.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          28.560000000000002,
+          13.31,
+          28.560000000000002,
+          3.41
+        ],
+        "nearest_pplus_edge": [
+          28.96,
+          1.86,
+          28.96,
+          14.86
+        ],
+        "distance_um": 0.4,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          28.541,
+          3.36,
+          24.759,
+          3.36
+        ],
+        "nearest_pplus_edge": [
+          24.34,
+          1.86,
+          28.96,
+          1.86
+        ],
+        "distance_um": 1.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          38.480000000000004,
+          3.41,
+          38.480000000000004,
+          13.31
+        ],
+        "nearest_pplus_edge": [
+          38.08,
+          14.86,
+          38.08,
+          1.86
+        ],
+        "distance_um": 0.4,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          38.499,
+          13.36,
+          42.281,
+          13.36
+        ],
+        "nearest_pplus_edge": [
+          42.7,
+          14.86,
+          38.08,
+          14.86
+        ],
+        "distance_um": 1.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          42.300000000000004,
+          13.31,
+          42.300000000000004,
+          3.41
+        ],
+        "nearest_pplus_edge": [
+          42.7,
+          1.86,
+          42.7,
+          14.86
+        ],
+        "distance_um": 0.4,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          42.281,
+          3.36,
+          38.499,
+          3.36
+        ],
+        "nearest_pplus_edge": [
+          38.08,
+          1.86,
+          42.7,
+          1.86
+        ],
+        "distance_um": 1.5,
+        "within_limit": true
+      }
+    ],
+    "edges_without_tap_within_limit": [],
+    "error_edges_flat": [],
+    "error_edges_deep": []
+  },
+  "mdp4b": {
+    "edge_table": [
+      {
+        "edge": [
+          54.32,
+          4.408,
+          54.32,
+          13.952
+        ],
+        "nearest_pplus_edge": [
+          51.82,
+          16.5,
+          51.82,
+          1.86
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          54.353,
+          14.0,
+          60.947,
+          14.0
+        ],
+        "nearest_pplus_edge": [
+          63.480000000000004,
+          16.5,
+          51.82,
+          16.5
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          60.980000000000004,
+          13.952,
+          60.980000000000004,
+          4.408
+        ],
+        "nearest_pplus_edge": [
+          63.480000000000004,
+          1.86,
+          63.480000000000004,
+          16.5
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          60.947,
+          4.36,
+          54.353,
+          4.36
+        ],
+        "nearest_pplus_edge": [
+          51.82,
+          1.86,
+          63.480000000000004,
+          1.86
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          75.10000000000001,
+          4.408,
+          75.10000000000001,
+          13.952
+        ],
+        "nearest_pplus_edge": [
+          72.60000000000001,
+          16.5,
+          72.60000000000001,
+          1.86
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          75.133,
+          14.0,
+          81.727,
+          14.0
+        ],
+        "nearest_pplus_edge": [
+          84.26,
+          16.5,
+          72.60000000000001,
+          16.5
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          81.76,
+          13.952,
+          81.76,
+          4.408
+        ],
+        "nearest_pplus_edge": [
+          84.26,
+          1.86,
+          84.26,
+          16.5
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      },
+      {
+        "edge": [
+          81.727,
+          4.36,
+          75.133,
+          4.36
+        ],
+        "nearest_pplus_edge": [
+          72.60000000000001,
+          1.86,
+          84.26,
+          1.86
+        ],
+        "distance_um": 2.5,
+        "within_limit": true
+      }
+    ],
+    "error_edges_flat": [],
+    "error_edges_deep": []
+  },
+  "cell_native_drc": {
+    "report": "cell-native-drc.json.gz",
+    "status": "violations",
+    "violation_count": 3,
+    "rule_counts": {
+      "MDN.17": 3
+    },
+    "tracked_counts": {
+      "MDN.5c": 0,
+      "MDP.4b": 0
+    },
+    "klt_version": "0.9.2"
+  },
+  "instrument": {
+    "flat": "instrument-flat.json.gz",
+    "deep": "instrument-deep.json.gz",
+    "klayout_version": "KLayout 0.30.12"
+  }
+}

@@ -3,8 +3,62 @@
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 
+### 2026-11-27
+
+- **Issue #577** (closed): HV pad --smoke exits successfully when ngspice reports a corner error
+- **PR #579**: fix: return nonzero exit status from HV pad smoke on failed corners
+- **Issue #575** (closed): Split sim/hv-pad-protection/run_experiment.py (385 LOC) into model, render, and CLI modules and remove dead code
+- **PR #576**: refactor(sim): extract the HV pad model and record renderer
+- **Issue #568** (closed): Name the klt release that reproduces the committed Run 3 GDS in the assembler's --check
+- **PR #571**: fix: stop run3_top --check under the wrong klt release
+
+### 2026-11-26
+
+- **Issue #566** (closed): Use the routed bundle pin to set its escape direction in the Run 3 assembler
+- **PR #569**: refactor: derive the Run 3 near-pin facing from the bundle pad leg
+- **PR #567**: Clear the full-array GF180D density findings on the addressed macro
+- **PR #565**: Clear the addressed antifuse array’s 948 gate antenna findings
+- **Issue #563** (closed): Derive Run 3 bundle landing patches from the drawn pad coordinates
+- **PR #564**: refactor: read the Run 3 bundle pad x from the drawn pad records
+- **PR #554**: Cite reproducible full-array GDS for analog layout item 2
+- **PR #553**: Assemble and verify the addressed 1,024-cell GF180 analog array
+- **PR #559**: docs: point the Run 3 layout READMEs at the drawn C2-Amin-G2x master
+- **Issue #556** (closed): Reconcile Region II MDN.10c and MDN.5c native DRC markers across replays
+- **PR #557**: docs: record native Region II DRC replays on Linux and macOS
+- **Issue #555** (closed): Update Run 3 layout documentation for the available C2-Amin-G2x master
+- **PR #551**: Complete the 352-cell asymmetric Region II matrix
+- **PR #550**: Route and verify the 320-cell Region III PMOS array
+- **PR #549**: Route the 352-cell Region I antifuse array core
+- **PR #548**: Require real contacts in analog substrate and well tie ERC
+- **Issue #547** (closed): Require physical contacts in analog substrate and well tie ERC
+- **PR #546**: refactor(cell-breakdown): move convergence-record renderer into render_conv.py
+- **Issue #544** (closed): Move the cell-breakdown convergence report into its own renderer
+- **PR #545**: fix: declare Run 3 pad ports on their own strips
+- **Issue #543** (closed): Remove 120 unused pad-port declarations from the Run 3 assembly request
+- **PR #542**: feat(signoff): characterize the routed digital macro across 15 corners
+- **Issue #541** (closed): Characterize the routed digital macro across all 15 PVT corners and SPI contract rows for T1 item 8
+- **PR #540**: Correct signed MOS capacitor routing and verify the Run 3 assembly
+- **Issue #539** (closed): Correct signed MOS-capacitor gate/body connectivity in the three drawn antifuse cells
+- **PR #538**: feat(signoff): verify routed logic with SDF at the 50 ns constraint
+- **PR #537**: feat(erc): verify digital supply islands and well contact polarity
+- **PR #535**: refactor: share SPICE instance formatter across Run 3 netlists
+- **Issue #533** (closed): Share Run 3 SPICE instance formatting between the full and drawn references
+- **PR #530**: refactor: compute Run 3 route clearance from interval gaps
+- **Issue #527** (closed): Simplify the Run 3 route clearance calculation using interval gaps
+- **PR #529**: refactor: reuse shared open_pdks pin and reader in C3 diagnosis runner
+- **Issue #528** (closed): Reuse the shared open_pdks pin and SOURCES reader in C3 diagnosis
+- **PR #347**: docs: sourced wafer.space Run 3 precheck reading (would-reject verdict)
+- **PR #15**: ci: run reproducible design netlist and signoff checks on Ubuntu
+- **Issue #14** (closed): CI: bootstrap a PR-blocking workflow, routed to the self-hosted runner (2am#525 AC4)
+
 ### 2026-11-25
 
+- **Issue #524** (closed): Split sim/integrated-transition/run_bench.py (520 LOC) into render and CLI modules and remove dead code
+- **PR #525**: refactor: split integrated-transition renderers into render.py and drop dead code
+- **Issue #531** (closed): Split sim/cell-breakdown-model/model.py (1,076 LOC) into benches.py and model.py
+- **PR #532**: refactor: split cell-breakdown deck builders into benches.py
+- **Issue #521** (closed): Re-check #338's nfet_10v0_asym DF.6_MV / PL.4_MV findings against the upstream deck fix (fd_pv#42, merged 2026-11-02)
+- **PR #523**: docs: record native DRC on fd_pv#42 deck for nfet_10v0_asym findings
 - **PR #518**: Restore Apache-2.0 licence ahead of going public
 - **PR #519**: refactor: split array-slice-bench runner into model, render, and CLI modules
 - **Issue #517** (closed): Split sim/array-slice-bench/run_bench.py (590 LOC) into model, render, and CLI modules
@@ -419,15 +473,6 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 - **PR #56**: docs: embed fleet burndown chart and fleet-ops firewall carve-out (#46)
 - **Issue #46** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-09-25
-
-- **PR #55**: fix: use POSIX bracket expression instead of GNU \s in ngspice error grep
-- **PR #54**: fix: make netlist path normalization portable to BSD/macOS sed
-- **PR #51**: refactor: extract shared PDK_ROOT resolution into design/lib-pdk-root.sh
-- **Issue #53** (closed): check-netlists.sh error detection uses GNU-only \s in grep -E, likely silently misses indented ngspice errors on macOS
-- **Issue #52** (closed): regen-netlists.sh fails on macOS: sed -i needs a backup suffix for BSD sed
-- **Issue #50** (closed): Remove duplicated PDK_ROOT resolution: consolidate check-netlists.sh and regen-netlists.sh
 
 ## Archives
 

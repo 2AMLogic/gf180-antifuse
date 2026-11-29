@@ -17,14 +17,13 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#14**: CI: bootstrap a PR-blocking workflow, routed to the self-hosted runner (2am#525 AC4)
 - **#203**: wafer.space Run 3 quarter slot (space not yet secured; GDS 2026-12-16 only if obtained): cut-down antifuse breakdown test chip
 
 ## Ready
 
 Human-approved issues ready for implementation (`loom:issue`).
 
-- **#14**: CI: bootstrap a PR-blocking workflow, routed to the self-hosted runner (2am#525 AC4)
+_None._
 
 ## In Progress
 
@@ -32,13 +31,13 @@ Issues currently being built (`loom:building`).
 
 - **#176**: T1 item 4 (LVS clean, digital partition): klt lvs against the gate-level netlist with power_connectivity
 - **#255**: Measurement plan: constant-voltage time-to-breakdown statistics (Weibull slope, voltage acceleration) and a sub-programming soak
-- **#521**: Re-check #338's nfet_10v0_asym DF.6_MV / PL.4_MV findings against the upstream deck fix (fd_pv#42, merged 2026-11-02)
+- **#577**: HV pad --smoke exits successfully when ngspice reports a corner error
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#347**: docs: sourced wafer.space Run 3 precheck reading (would-reject verdict)
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -51,18 +50,20 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 Issues carrying `loom:curated`.
 
 - **#12**: Champion: Merge-Risk Hold Digest *(curated)*
-- **#14**: CI: bootstrap a PR-blocking workflow, routed to the self-hosted runner (2am#525 AC4) *(curated)*
 - **#99**: Re-qualify reference sim records under open_pdks f6eeac7 as new records *(curated)*
+- **#118**: T1 item 10: attest repo hygiene once the PR-blocking CI workflow lands *(curated)*
 - **#176**: T1 item 4 (LVS clean, digital partition): klt lvs against the gate-level netlist with power_connectivity *(curated)*
 - **#255**: Measurement plan: constant-voltage time-to-breakdown statistics (Weibull slope, voltage acceleration) and a sub-programming soak *(curated)*
 - **#313**: sim/program-read-legs: capacity_wait_s spends the same per-submit subprocess budget as the run, and a subprocess timeout is not retried *(curated)*
 - **#316**: Follow-on: establish the foreign-host re-run byte-identity evidence for the shared report scrubber (PR #309 / #285 step 5) *(curated)*
 - **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)*
-- **#521**: Re-check #338's nfet_10v0_asym DF.6_MV / PL.4_MV findings against the upstream deck fix (fd_pv#42, merged 2026-11-02) *(curated)*
+- **#558**: run3_top README geometry basis still says the netlist disagrees with the drawn cells until #296 lands *(curated)*
+- **#577**: HV pad --smoke exits successfully when ngspice reports a corner error *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#454**: Remove the unused Run 3 pad helper that puts L37–L48 on the wrong edge *(hermit)*
+- **#560**: Draw each Run 3 top-edge power pad in a single strip *(hermit)*
 
 ## Epics
 
@@ -75,13 +76,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 2 |
-| Ready (`loom:issue`) | 1 |
+| Important | 1 |
+| Ready (`loom:issue`) | 0 |
 | In Progress (`loom:building`) | 3 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 9 |
-| Architect / Hermit proposals | 1 |
+| Curated | 10 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
 

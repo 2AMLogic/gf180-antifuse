@@ -1,0 +1,49 @@
+{
+  "platform": "arm64",
+  "macOS": "27.2.1",
+  "executable_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+  "version": "KLayout 0.30.12",
+  "raw_artifact_sha256": "f471976e4d7498ebe05ddf4aed7a44a29d9f4a9513dfa821a7ffecd5f307bfad",
+  "captures": [
+    {
+      "target": "density",
+      "report": "density-1.json.gz",
+      "source_member": "array-repeats/array-0-1.json.gz",
+      "source_sha256": "fbf7082a373e945b3d6e1a22ee685aa84d3ea6f518cf2085fb1c71eadd7f4a60",
+      "input_sha256": "sha256:a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec",
+      "total": 255,
+      "extra_vs_archive": 0,
+      "missing_vs_archive": 3
+    },
+    {
+      "target": "density",
+      "report": "density-2.json.gz",
+      "source_member": "array-repeats/array-0-2.json.gz",
+      "source_sha256": "d451658a90d918d65f97b7ddd0a90e851708d7b56f12b0577f5e16062642237c",
+      "input_sha256": "sha256:a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec",
+      "total": 255,
+      "extra_vs_archive": 0,
+      "missing_vs_archive": 3
+    },
+    {
+      "target": "density",
+      "report": "density-3.json.gz",
+      "source_member": "array-repeats/array-0-3.json.gz",
+      "source_sha256": "dcbf225d6435b2eba688ee03926367b583dbf989229dbcec1e6e099208ba9252",
+      "input_sha256": "sha256:a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec",
+      "total": 258,
+      "extra_vs_archive": 0,
+      "missing_vs_archive": 0
+    },
+    {
+      "target": "guard-spacing",
+      "report": "guard-spacing-1.json.gz",
+      "source_member": "points/15um/native-drc.json.gz",
+      "source_sha256": "d8c592f0ce8545d25a1a07566291737b714ef8f1f25255b46fcde0c2c87d85ee",
+      "input_sha256": "sha256:a46d5775db2e4b10d9cef51558202f8f209205c60623059d0c659fdd3315b3aa",
+      "total": 251,
+      "extra_vs_archive": 0,
+      "missing_vs_archive": 0
+    }
+  ]
+}
