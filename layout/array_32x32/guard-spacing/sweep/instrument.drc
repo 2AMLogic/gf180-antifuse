@@ -1,0 +1,101 @@
+# Instrumented replica of the GF180D MDN.5c / MDP.4b statements on one layout.
+#
+# klayout -b -r instrument.drc -rd input=<gds> -rd topcell=<cell> \
+#   -rd deck_dir=<pdk>/libs.tech/klayout/tech/drc -rd json=<out.json> -rd run_mode=flat|deep
+#
+# The layer derivations are the deck's own (generic_layers.rb); each rule
+# statement is copied verbatim from rule_decks/ldnmos.rb and ldpmos.rb, with
+# every intermediate region written to the JSON instead of only the markers.
+require 'logger'
+require 'json'
+require 'set'
+
+$deck_dir or raise 'need -rd deck_dir='
+require File.join($deck_dir, 'rule_framework')
+Object.const_set(:GF180_DRC_REGISTRY, RuleFramework::Registry.new)
+require File.join($deck_dir, 'generic_layers')
+require File.join($deck_dir, 'options')
+require File.join($deck_dir, 'connectivity')
+require File.join($deck_dir, 'helper')
+Dir[File.join($deck_dir, 'rule_decks', '*.{rb}')].each { |p| load p }
+
+logger = Logger.new($stdout)
+source($input.to_s, $topcell)
+threads(1)
+case $run_mode
+when 'deep' then deep
+when 'flat' then flat
+else raise "run_mode must be flat or deep, got #{$run_mode}"
+end
+raw_params = { help: nil, input: $input, report: $json + '.lyrdb', topcell: $topcell, verbose: false,
+               workers: 1, threads: 1, run_mode: $run_mode, variant: 'D', mim_option: 'A',
+               metal_top: '11K', metal_level: '5LM', decks: 'ldnmos,ldpmos' }
+opts = GF180DRC::Options.from_klayout_params(raw_params: raw_params, registry: GF180_DRC_REGISTRY)
+opts.log_to(logger)
+ctx = RuleFramework::Context.new(drc_engine: self, logger: logger, options: opts)
+ctx.extend(GF180DRC::OptionHelpers)
+GF180DRC::GenericLayers.generate_generic_layers(ctx)
+report('', $json + '.lyrdb')
+
+def poly_json(r)
+  out = []
+  r.each do |p|
+    hull = []; p.each_point_hull { |pt| hull << [pt.x, pt.y] }
+    holes = []
+    (0...p.holes).each { |i| hole = []; p.each_point_hole(i) { |pt| hole << [pt.x, pt.y] }; holes << hole }
+    out << { hull: hull, holes: holes, bbox: [p.bbox.left, p.bbox.bottom, p.bbox.right, p.bbox.top] }
+  end
+  out
+end
+
+def edge_json(e)
+  out = []
+  e.each { |x| out << [x.x1, x.y1, x.x2, x.y2] }
+  out
+end
+
+def pair_json(ep)
+  out = []
+  ep.each do |x|
+    out << { first: [x.first.x1, x.first.y1, x.first.x2, x.first.y2],
+             second: [x.second.x1, x.second.y1, x.second.x2, x.second.y2], dist: x.distance }
+  end
+  out
+end
+
+env = RuleFramework::DeckEnv.new(ctx)
+result = { input: File.basename($input.to_s), topcell: $topcell, run_mode: $run_mode, dbu: dbu,
+           klayout_version: RBA::Application.instance.version, layers: {}, rules: {} }
+%w[ncomp pcomp mvsd mvpsd dnwell ldmos_xtor dualgate nplus pplus].each do |l|
+  result[:layers][l] = poly_json(env.ctx[l.to_sym])
+end
+result[:layers]['pcomp_holes'] = poly_json(env.ctx[:pcomp].holes)
+
+env.instance_exec do
+  ncomp_mdn = ncomp.and(ldmos_xtor).and(dualgate)
+  pcomp_holes = pcomp.holes
+  mdn_5c_ncompsd = ncomp_mdn.interacting(mvsd).sized(0.36.um).sized(-0.36.um).extents
+  mdn_5c_error_exclude = mdn_5c_ncompsd.drc(separation(pcomp, euclidian) <= 15.um).polygons(0.001.um)
+  mdn_5c_error = mdn_5c_ncompsd.edges.centers(0, 0.99).not_interacting(mdn_5c_error_exclude)
+  mdn5c_l1 = mdn_5c_error.and(ncomp).and(pcomp_holes)
+  mdp4b_dnwell_edges = dnwell.inside(ldmos_xtor).inside(dualgate).edges.centers(0, 0.99)
+  mdp4b_pcomp = pcomp.inside(ldmos_xtor.interacting(mvpsd)).inside(dualgate).not_interacting(mvpsd)
+  mdp4b_not_error = dnwell.drc(separation(mdp4b_pcomp, euclidian) <= 15.um).polygons(0.001.um)
+  mdp4b_l1 = mdp4b_dnwell_edges.not_interacting(mdp4b_not_error).and(pcomp.holes)
+
+  result[:rules]['MDN.5c'] = {
+    ncomp_mdn: poly_json(ncomp_mdn), ncompsd_extents: poly_json(mdn_5c_ncompsd),
+    exclude: poly_json(mdn_5c_error_exclude), centers: edge_json(mdn_5c_ncompsd.edges.centers(0, 0.99)),
+    error_before_ncomp_holes: edge_json(mdn_5c_error), final: edge_json(mdn5c_l1),
+    separation_pairs_ncompsd_pcomp: pair_json(mdn_5c_ncompsd.separation(pcomp, 15.um, euclidian)),
+  }
+  result[:rules]['MDP.4b'] = {
+    mdp4b_pcomp: poly_json(mdp4b_pcomp), dnwell_in_marks: poly_json(dnwell.inside(ldmos_xtor).inside(dualgate)),
+    centers: edge_json(mdp4b_dnwell_edges), exclude: poly_json(mdp4b_not_error),
+    error_before_holes: edge_json(mdp4b_dnwell_edges.not_interacting(mdp4b_not_error)),
+    final: edge_json(mdp4b_l1),
+    separation_pairs_dnwell_pcomp: pair_json(dnwell.separation(mdp4b_pcomp, 15.um, euclidian)),
+  }
+end
+File.write($json, JSON.pretty_generate(result))
+logger.info("wrote #{$json}")
