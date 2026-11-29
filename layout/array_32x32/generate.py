@@ -29,9 +29,9 @@ def master_path(name):
     return LAYOUT / "array_addressing" / name if name in CONTROLS else LAYOUT / name
 
 
-def import_master(layout, name):
+def import_master(layout, name, directory):
     original = db.Layout()
-    original.read(str(master_path(name) / (name + ".gds")))
+    original.read(str(directory / (name + ".gds")))
     src = original.top_cell()
     if original.dbu != layout.dbu or src.name != name:
         raise ValueError(f"Different grid or master name in {name}")
@@ -82,7 +82,7 @@ def selectors(source):
     return calls
 
 
-def draw(destination):
+def draw(destination, hv10_directory=None):
     source = SOURCE.read_text()
     public = spice_interface(source, TOP)
     layout = db.Layout()
@@ -93,8 +93,9 @@ def draw(destination):
     references = []
     names = ["array_region_" + b.lower() for b in BANDS] + list(CONTROLS)
     for name in names:
-        masters[name], terminals[name] = import_master(layout, name)
-        references.append((master_path(name) / "reference.spice").read_text().strip())
+        directory = hv10_directory if name == "ls_hv10" and hv10_directory else master_path(name)
+        masters[name], terminals[name] = import_master(layout, name, directory)
+        references.append((directory / "reference.spice").read_text().strip())
     interfaces = {name: spice_interface(text, name) for name, text in zip(names, references)}
     for name, pins in interfaces.items():
         if set(pins) != set(terminals[name]):
@@ -228,11 +229,17 @@ def draw(destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--output", type=Path, help="Write a separate assembled view")
+    parser.add_argument("--hv10-directory", type=Path, help="Alternate ls_hv10 GDS and reference")
     args = parser.parse_args()
+    if args.hv10_directory and not args.output:
+        parser.error("--hv10-directory requires --output")
     with tempfile.TemporaryDirectory() as temp:
-        dest = Path(temp) if args.check else HERE
-        draw(dest)
+        dest = Path(temp) if args.check else args.output or HERE
+        dest.mkdir(parents=True, exist_ok=True)
+        draw(dest, args.hv10_directory)
         for item in (TOP + ".gds", "reference.spice"):
             if args.check and (dest / item).read_bytes() != (HERE / item).read_bytes():
                 raise SystemExit(f"Regeneration differs for {item}")

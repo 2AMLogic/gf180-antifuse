@@ -111,7 +111,7 @@ def device_terminals(kind, work, pins):
     return terminals
 
 
-def draw(name, work, destination):
+def draw(name, work, destination, guard_spacing_um=0.0):
     lines = (ROOT / "design/netlists" / (name + ".spice")).read_text().splitlines()
     interface = next(line for line in lines if line.startswith(".subckt")).split()[2:]
     ports = [token for token in interface if "=" not in token]
@@ -134,7 +134,9 @@ def draw(name, work, destination):
             raise ValueError(f"Unexpected schematic model for {name}: {call}")
         cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"))
         bounds = cell.dbbox()
-        x, y = right - bounds.left + 1.2, 1.0 - bounds.bottom
+        # Add room between neighboring devices for the native 10 V guard/tap checks.
+        guard_gap = guard_spacing_um if endpoints else 0.0
+        x, y = right - bounds.left + 1.2 + guard_gap, 1.0 - bounds.bottom
         right = x + bounds.right + 1.2
         top.insert(db.DCellInstArray(cell.cell_index(), db.DTrans(db.DVector(x, y))))
         for net, px, py, lane in device_terminals(kind, work, call[1:5]):
@@ -192,11 +194,23 @@ def check_stream(expected, generated):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--spaced-hv10-output", type=Path, metavar="DIR",
+                       help="Write the guard-spaced ls_hv10 candidate under DIR/ls_hv10")
+    parser.add_argument("--guard-spacing-um", type=float, default=15.0, metavar="UM",
+                        help="Guard gap added between neighboring ls_hv10 devices "
+                             "(default 15; requires --spaced-hv10-output)")
     args = parser.parse_args()
+    if args.guard_spacing_um < 0 or (args.guard_spacing_um != 15.0 and not args.spaced_hv10_output):
+        parser.error("--guard-spacing-um must be >= 0 and needs --spaced-hv10-output")
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         generate_devices(work)
+        if args.spaced_hv10_output:
+            args.spaced_hv10_output.mkdir(parents=True, exist_ok=True)
+            draw("ls_hv10", work, args.spaced_hv10_output, guard_spacing_um=args.guard_spacing_um)
+            return
         destination = work if args.check else HERE
         for name in CELLS:
             draw(name, work, destination)

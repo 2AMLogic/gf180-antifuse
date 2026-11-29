@@ -1,0 +1,322 @@
+{
+  "regions": {
+    "1": {
+      "complete": true,
+      "legacy_record": "20260909-232140-b6035cb",
+      "n_compared": 180,
+      "max_dev_cap": "2.96e-05",
+      "grid_ok": true,
+      "tolerance_rel": 0.01,
+      "sub_configs": {
+        "access-min_cap-min": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 2.070061249307874e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -3.3
+          ],
+          "c_max_f": 4.3813000369480396e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-min_cap-2x": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 4.140030564731944e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -3.3
+          ],
+          "c_max_f": 8.762600069561441e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-2x_cap-min": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 2.070061249307874e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -3.3
+          ],
+          "c_max_f": 4.3813000369233735e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-2x_cap-2x": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 4.140030564719707e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -3.3
+          ],
+          "c_max_f": 8.762600069511074e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        }
+      }
+    },
+    "2": {
+      "complete": true,
+      "legacy_record": "20260909-232141-b6035cb",
+      "n_compared": 180,
+      "max_dev_cap": "1.14e-05",
+      "grid_ok": true,
+      "tolerance_rel": 0.01,
+      "sub_configs": {
+        "access-min_cap-min": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 3.3300380216566076e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -6.0
+          ],
+          "c_max_f": 2.3947000283504236e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.0
+          ],
+          "max_abs_leak_a": 6e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -6.0
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-min_cap-2x": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 6.660018993504245e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -6.0
+          ],
+          "c_max_f": 4.789400048767609e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.0
+          ],
+          "max_abs_leak_a": 6e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -6.0
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-2x_cap-min": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 3.3300380216566076e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -6.0
+          ],
+          "c_max_f": 2.3947000283501653e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.0
+          ],
+          "max_abs_leak_a": 6e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -6.0
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-2x_cap-2x": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 6.660018993504245e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            -6.0
+          ],
+          "c_max_f": 4.789400048767093e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            3.0
+          ],
+          "max_abs_leak_a": 6e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -6.0
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        }
+      }
+    },
+    "3": {
+      "complete": true,
+      "legacy_record": "20260909-232143-b6035cb",
+      "n_compared": 180,
+      "max_dev_cap": "1.08e-05",
+      "grid_ok": true,
+      "tolerance_rel": 0.01,
+      "sub_configs": {
+        "access-min_cap-min": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 3.420037072229285e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            1.65
+          ],
+          "c_max_f": 4.35379997290421e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            -3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-min_cap-2x": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 6.840018436786095e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            1.65
+          ],
+          "c_max_f": 8.707599941488547e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            -3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-2x_cap-min": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 3.4200370721700333e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            1.65
+          ],
+          "c_max_f": 4.3537999727661596e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            -3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        },
+        "access-2x_cap-2x": {
+          "resolved": true,
+          "unresolved": 0,
+          "missing": 0,
+          "c_min_f": 6.840018436660184e-17,
+          "c_min_at": [
+            "moscap_ff",
+            -40,
+            1.65
+          ],
+          "c_max_f": 8.707599941181693e-15,
+          "c_max_at": [
+            "moscap_ss",
+            125,
+            -3.3
+          ],
+          "max_abs_leak_a": 3.3e-15,
+          "max_abs_leak_at": [
+            "moscap_typical",
+            -40,
+            -3.3
+          ],
+          "legacy_max_abs_leak_a": 0.0
+        }
+      }
+    }
+  }
+}

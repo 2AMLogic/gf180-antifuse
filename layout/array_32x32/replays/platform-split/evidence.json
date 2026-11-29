@@ -1,0 +1,748 @@
+{
+  "record": "platform-split",
+  "purpose": "Controlled comparison for the engine-dependent MDN.5c / MDP.4b markers. One 464-byte two-layer GDS and a self-contained rule expression, run in fresh single-threaded processes on two KLayout 0.30.12 builds, give different marker counts on identical input bytes. It reproduces the platform split that the full-array replays show; it does not identify the engine cause or establish a spacing limit.",
+  "expression": {
+    "file": "separation.drc",
+    "sha256": "b1270dac9614b550c7e9f8ac0bb3fe55e8216197a38b198d67579e17dff92773",
+    "threads": 1,
+    "mode": "flat",
+    "needs_pdk": false,
+    "rule": "exc = well.drc(separation(guard, euclidian) <= 15.um).polygons(0.001.um); markers = well.edges.centers(0, 0.99).not_interacting(exc).and(guard.holes)",
+    "note": "The deck is copied byte for byte from both artifact archives. Its report database is declared but receives no output; the JSON file holds the exclusion bounds and marker edges."
+  },
+  "inputs": {
+    "guard-pair": {
+      "file": "guard-pair.gds",
+      "sha256": "c746f75407ecbfc6b08218f82d6c9350609e5de0b51fb02c033d655b915c1129",
+      "bytes": 464,
+      "top_cell": "guard_pair",
+      "dbu_um": 0.001,
+      "layers": [
+        "1/0",
+        "2/0"
+      ],
+      "relation": "pair",
+      "change": {
+        "op": "none",
+        "note": "the recorded pair"
+      },
+      "wells_um": [
+        [
+          34.32,
+          4.36,
+          40.98,
+          14.0
+        ],
+        [
+          50.1,
+          4.36,
+          56.76,
+          14.0
+        ]
+      ],
+      "ring_outer_um": [
+        [
+          31.46,
+          1.5,
+          43.84,
+          16.86
+        ],
+        [
+          47.24,
+          1.5,
+          59.62,
+          16.86
+        ]
+      ],
+      "ring_inner_um": [
+        [
+          31.82,
+          1.86,
+          43.48,
+          16.5
+        ],
+        [
+          47.6,
+          1.86,
+          59.26,
+          16.5
+        ]
+      ]
+    },
+    "left": {
+      "file": "controls/left.gds",
+      "sha256": "d0018027ab89ffacd2a32c48f61b960b400494478c16941454f0514b9ddc07de",
+      "bytes": 288,
+      "top_cell": "guard_pair",
+      "dbu_um": 0.001,
+      "layers": [
+        "1/0",
+        "2/0"
+      ],
+      "relation": "singleton",
+      "change": {
+        "op": "keep",
+        "indexes": [
+          0
+        ]
+      },
+      "wells_um": [
+        [
+          34.32,
+          4.36,
+          40.98,
+          14.0
+        ]
+      ],
+      "ring_outer_um": [
+        [
+          31.46,
+          1.5,
+          43.84,
+          16.86
+        ]
+      ],
+      "ring_inner_um": [
+        [
+          31.82,
+          1.86,
+          43.48,
+          16.5
+        ]
+      ]
+    },
+    "right": {
+      "file": "controls/right.gds",
+      "sha256": "96956df4819383bed9f43ca890ba8f25d2b6b5d1c10e7588fd35c9a6abba91ec",
+      "bytes": 288,
+      "top_cell": "guard_pair",
+      "dbu_um": 0.001,
+      "layers": [
+        "1/0",
+        "2/0"
+      ],
+      "relation": "singleton",
+      "change": {
+        "op": "keep",
+        "indexes": [
+          1
+        ]
+      },
+      "wells_um": [
+        [
+          50.1,
+          4.36,
+          56.76,
+          14.0
+        ]
+      ],
+      "ring_outer_um": [
+        [
+          47.24,
+          1.5,
+          59.62,
+          16.86
+        ]
+      ],
+      "ring_inner_um": [
+        [
+          47.6,
+          1.86,
+          59.26,
+          16.5
+        ]
+      ]
+    },
+    "mirrored": {
+      "file": "controls/mirrored.gds",
+      "sha256": "8a4f8f327c48857aa67ec15cbe4a48e81fba4ed9bda6ece5552dfbcce932c448",
+      "bytes": 464,
+      "top_cell": "guard_pair",
+      "dbu_um": 0.001,
+      "layers": [
+        "1/0",
+        "2/0"
+      ],
+      "relation": "transform",
+      "change": {
+        "op": "mirror-x"
+      },
+      "wells_um": [
+        [
+          -40.98,
+          4.36,
+          -34.32,
+          14.0
+        ],
+        [
+          -56.76,
+          4.36,
+          -50.1,
+          14.0
+        ]
+      ],
+      "ring_outer_um": [
+        [
+          -43.84,
+          1.5,
+          -31.46,
+          16.86
+        ],
+        [
+          -59.62,
+          1.5,
+          -47.24,
+          16.86
+        ]
+      ],
+      "ring_inner_um": [
+        [
+          -43.48,
+          1.86,
+          -31.82,
+          16.5
+        ],
+        [
+          -59.26,
+          1.86,
+          -47.6,
+          16.5
+        ]
+      ]
+    },
+    "translated": {
+      "file": "controls/translated.gds",
+      "sha256": "e38a7e7861b72bc21db92bfcc6a09d15a8b7d7ea84a31e2cf669e5eb158eaf2a",
+      "bytes": 464,
+      "top_cell": "guard_pair",
+      "dbu_um": 0.001,
+      "layers": [
+        "1/0",
+        "2/0"
+      ],
+      "relation": "transform",
+      "change": {
+        "op": "translate",
+        "dx_um": 240,
+        "dy_um": 43
+      },
+      "wells_um": [
+        [
+          274.32,
+          47.36,
+          280.98,
+          57.0
+        ],
+        [
+          290.1,
+          47.36,
+          296.76,
+          57.0
+        ]
+      ],
+      "ring_outer_um": [
+        [
+          271.46,
+          44.5,
+          283.84,
+          59.86
+        ],
+        [
+          287.24,
+          44.5,
+          299.62,
+          59.86
+        ]
+      ],
+      "ring_inner_um": [
+        [
+          271.82,
+          44.86,
+          283.48,
+          59.5
+        ],
+        [
+          287.6,
+          44.86,
+          299.26,
+          59.5
+        ]
+      ]
+    },
+    "reverse": {
+      "file": "controls/reverse.gds",
+      "sha256": "ca92438695d3111fa0c8a72e5768158b2263b01d58816ff621927ad4ade5b2f4",
+      "bytes": 464,
+      "top_cell": "guard_pair",
+      "dbu_um": 0.001,
+      "layers": [
+        "1/0",
+        "2/0"
+      ],
+      "relation": "transform",
+      "change": {
+        "op": "reverse-insertion-order"
+      },
+      "wells_um": [
+        [
+          50.1,
+          4.36,
+          56.76,
+          14.0
+        ],
+        [
+          34.32,
+          4.36,
+          40.98,
+          14.0
+        ]
+      ],
+      "ring_outer_um": [
+        [
+          47.24,
+          1.5,
+          59.62,
+          16.86
+        ],
+        [
+          31.46,
+          1.5,
+          43.84,
+          16.86
+        ]
+      ],
+      "ring_inner_um": [
+        [
+          47.6,
+          1.86,
+          59.26,
+          16.5
+        ],
+        [
+          31.82,
+          1.86,
+          43.48,
+          16.5
+        ]
+      ]
+    }
+  },
+  "executables": {
+    "linux": {
+      "version": "KLayout 0.30.12",
+      "sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+      "threads": 1,
+      "host": "x86-64 Linux container on Apple Silicon; the executable equals the full-array Linux replay's",
+      "package": {
+        "name": "klayout 0.30.12-1 amd64 (Ubuntu 24)",
+        "sha256": "23480767fec91bc9a15e075a9bd6906ba85cd7fdda8b4040dde4ffc95c26a742",
+        "deb_fingerprint": "23480767fec91bc9a15e075a9bd6906ba85cd7fdda8b4040dde4ffc95c26a742  klayout.deb\n",
+        "fingerprint": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395  pkg/usr/bin/klayout\n3ca71b02daff5ecd09fa1f37835a969dd723ad2cdb0c6aab4e60aa32a36379d2  pkg/usr/lib/klayout/libklayout_drc.so.0.30.12\n1fdfa3437b0d2f0f76820819d0750235fce6659057e940720c20eb23b0bb53eb  pkg/usr/lib/klayout/libklayout_rdb.so.0.30.12\n09419e04d3f86708b1a200cf95487cecc06c353df2bc605026d349070c48266f  pkg/usr/lib/klayout/libklayout_db.so.0.30.12\n",
+        "native_libraries": {
+          "pkg/usr/bin/klayout": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+          "pkg/usr/lib/klayout/libklayout_drc.so.0.30.12": "3ca71b02daff5ecd09fa1f37835a969dd723ad2cdb0c6aab4e60aa32a36379d2",
+          "pkg/usr/lib/klayout/libklayout_rdb.so.0.30.12": "1fdfa3437b0d2f0f76820819d0750235fce6659057e940720c20eb23b0bb53eb",
+          "pkg/usr/lib/klayout/libklayout_db.so.0.30.12": "09419e04d3f86708b1a200cf95487cecc06c353df2bc605026d349070c48266f"
+        },
+        "image": "sha256:3ae7d9c2e8074a62726c6c6d07d5ce17112a4d6e012d8f11ea41447ce996879e",
+        "container_image_sha256": "3ae7d9c2e8074a62726c6c6d07d5ce17112a4d6e012d8f11ea41447ce996879e"
+      }
+    },
+    "macos-arm64": {
+      "version": "KLayout 0.30.12",
+      "sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "threads": 1,
+      "host": "Apple Silicon, macOS 27.2.1; the executable equals the full-array macOS captures'"
+    }
+  },
+  "runs": {
+    "file": "runs.json",
+    "sha256": "9659cd1b6429e2bef1619959c5c51ec1d4226f3d3e58d5df4ba44cde8e291cdf",
+    "count": {
+      "guard-pair": {
+        "linux": 8,
+        "macos-arm64": 24
+      },
+      "left": {
+        "linux": 8,
+        "macos-arm64": 8
+      },
+      "right": {
+        "linux": 8,
+        "macos-arm64": 8
+      },
+      "mirrored": {
+        "linux": 8,
+        "macos-arm64": 8
+      },
+      "translated": {
+        "linux": 8,
+        "macos-arm64": 8
+      },
+      "reverse": {
+        "linux": 8,
+        "macos-arm64": 8
+      }
+    },
+    "source_members": {
+      "guard-pair": {
+        "macos-arm64": "reduced/<n>.json (artifact macos-reduction)",
+        "linux": "linux/guard-pair-<n>.json (artifact linux-macos)"
+      },
+      "left": {
+        "macos-arm64": "controls/left/<n>.json (artifact macos-reduction)",
+        "linux": "linux/left-<n>.json (artifact linux-macos)"
+      },
+      "right": {
+        "macos-arm64": "controls/right/<n>.json (artifact macos-reduction)",
+        "linux": "linux/right-<n>.json (artifact linux-macos)"
+      },
+      "mirrored": {
+        "macos-arm64": "controls/mirrored/<n>.json (artifact macos-reduction)",
+        "linux": "linux/mirrored-<n>.json (artifact linux-macos)"
+      },
+      "translated": {
+        "macos-arm64": "controls/translated/<n>.json (artifact macos-reduction)",
+        "linux": "linux/translated-<n>.json (artifact linux-macos)"
+      },
+      "reverse": {
+        "macos-arm64": "controls/reverse/<n>.json (artifact macos-reduction)",
+        "linux": "linux/reverse-<n>.json (artifact linux-macos)"
+      }
+    },
+    "note": "Each entry is the JSON the deck wrote for one process, in trial order."
+  },
+  "results": {
+    "guard-pair": {
+      "linux": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            31.819,
+            1.859,
+            43.481,
+            16.501
+          ],
+          [
+            47.599000000000004,
+            1.859,
+            59.261,
+            16.501
+          ]
+        ]
+      },
+      "macos-arm64": {
+        "markers_per_run": {
+          "3": 24
+        },
+        "markers": [
+          [
+            50.1,
+            4.408,
+            50.1,
+            13.952
+          ],
+          [
+            50.133,
+            14.0,
+            56.727000000000004,
+            14.0
+          ],
+          [
+            56.727000000000004,
+            4.36,
+            50.133,
+            4.36
+          ]
+        ],
+        "exclusion_bounds": [
+          [
+            31.819,
+            1.859,
+            43.481,
+            16.501
+          ],
+          [
+            56.759,
+            1.859,
+            59.261,
+            16.501
+          ]
+        ]
+      }
+    },
+    "left": {
+      "linux": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            31.819,
+            1.859,
+            43.481,
+            16.501
+          ]
+        ]
+      },
+      "macos-arm64": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            31.819,
+            1.859,
+            43.481,
+            16.501
+          ]
+        ]
+      }
+    },
+    "right": {
+      "linux": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            47.599000000000004,
+            1.859,
+            59.261,
+            16.501
+          ]
+        ]
+      },
+      "macos-arm64": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            47.599000000000004,
+            1.859,
+            59.261,
+            16.501
+          ]
+        ]
+      }
+    },
+    "mirrored": {
+      "linux": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            -59.261,
+            1.859,
+            -47.599000000000004,
+            16.501
+          ],
+          [
+            -43.481,
+            1.859,
+            -31.819,
+            16.501
+          ]
+        ]
+      },
+      "macos-arm64": {
+        "markers_per_run": {
+          "3": 8
+        },
+        "markers": [
+          [
+            -40.980000000000004,
+            4.408,
+            -40.980000000000004,
+            13.952
+          ],
+          [
+            -40.947,
+            14.0,
+            -34.353,
+            14.0
+          ],
+          [
+            -34.353,
+            4.36,
+            -40.947,
+            4.36
+          ]
+        ],
+        "exclusion_bounds": [
+          [
+            -59.261,
+            1.859,
+            -47.599000000000004,
+            16.501
+          ],
+          [
+            -34.321,
+            1.859,
+            -31.819,
+            16.501
+          ]
+        ]
+      }
+    },
+    "translated": {
+      "linux": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            271.819,
+            44.859,
+            283.481,
+            59.501000000000005
+          ],
+          [
+            287.599,
+            44.859,
+            299.261,
+            59.501000000000005
+          ]
+        ]
+      },
+      "macos-arm64": {
+        "markers_per_run": {
+          "3": 8
+        },
+        "markers": [
+          [
+            290.1,
+            47.408,
+            290.1,
+            56.952
+          ],
+          [
+            290.133,
+            57.0,
+            296.72700000000003,
+            57.0
+          ],
+          [
+            296.72700000000003,
+            47.36,
+            290.133,
+            47.36
+          ]
+        ],
+        "exclusion_bounds": [
+          [
+            271.819,
+            44.859,
+            283.481,
+            59.501000000000005
+          ],
+          [
+            296.759,
+            44.859,
+            299.261,
+            59.501000000000005
+          ]
+        ]
+      }
+    },
+    "reverse": {
+      "linux": {
+        "markers_per_run": {
+          "0": 8
+        },
+        "markers": [],
+        "exclusion_bounds": [
+          [
+            31.819,
+            1.859,
+            43.481,
+            16.501
+          ],
+          [
+            47.599000000000004,
+            1.859,
+            59.261,
+            16.501
+          ]
+        ]
+      },
+      "macos-arm64": {
+        "markers_per_run": {
+          "3": 8
+        },
+        "markers": [
+          [
+            50.1,
+            4.408,
+            50.1,
+            13.952
+          ],
+          [
+            50.133,
+            14.0,
+            56.727000000000004,
+            14.0
+          ],
+          [
+            56.727000000000004,
+            4.36,
+            50.133,
+            4.36
+          ]
+        ],
+        "exclusion_bounds": [
+          [
+            31.819,
+            1.859,
+            43.481,
+            16.501
+          ],
+          [
+            56.759,
+            1.859,
+            59.261,
+            16.501
+          ]
+        ]
+      }
+    }
+  },
+  "divergence": "Both builds agree on the first exclusion polygon. For the second, the Linux build returns the full ring interior (47.599..59.261) and the macOS build only its east strip (56.759..59.261), so the west, north and south edges of the east well survive as three markers. The marker set is the same central 99% of those three edges in every macOS run of the pair and of each transformed pair; each singleton gives zero on both builds.",
+  "live_replay": {
+    "date": "2026-11-29",
+    "host_class": "Ubuntu 24.04 x86-64",
+    "executable_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+    "runs": 48,
+    "byte_identical_to_archive": 48,
+    "macos": "not replayed by the Builder; no macOS build was available"
+  },
+  "artifacts": {
+    "macos-reduction": {
+      "sha256": "e6da6c28eb19ad814d331d2da4cb9164885272226b64e79ca1006e1ca0baec78",
+      "bytes": 108492,
+      "filename": "antifuse-mdp4b-separation.tar.gz",
+      "retrieve": "klt artifact get e6da6c28eb19ad814d331d2da4cb9164885272226b64e79ca1006e1ca0baec78 --repo 2AMLogic/gf180-antifuse -o antifuse-mdp4b-separation.tar.gz",
+      "holds": "88 macOS processes: instrumented shifter (deep and flat), reduced pair, singleton and transform controls"
+    },
+    "linux-macos": {
+      "sha256": "e1cc5de0d0bbe30fcd11074b04337acfd9dbb09e70c6706e11fcdd73df0faba9",
+      "bytes": 247464,
+      "filename": "antifuse-guard-linux-macos.tar.gz",
+      "retrieve": "klt artifact get e1cc5de0d0bbe30fcd11074b04337acfd9dbb09e70c6706e11fcdd73df0faba9 --repo 2AMLogic/gf180-antifuse -o antifuse-guard-linux-macos.tar.gz",
+      "holds": "72 Ubuntu processes and the 88 earlier macOS reports, with replay.sh and both hosts' geometry signatures"
+    }
+  },
+  "upstream_issue": "https://github.com/2AMLogic/klayout-tools/issues/8141",
+  "upstream_title": "drc --engine klayout: a separation check returns 0 or 3 markers on byte-identical input depending on the KLayout 0.30.12 build, and varies across repeated runs on macOS"
+}

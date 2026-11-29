@@ -246,6 +246,7 @@ fresh shell, `klt` defaults to `local`):
 export KLT_SIM_BACKEND=batch
 python3 sim/cell-device-characterization/klt/run_klt_campaign.py
 python3 sim/cell-device-characterization/klt/run_klt_campaign.py --candidates 1,2,3
+python3 sim/cell-device-characterization/klt/run_klt_campaign.py --bench cv   # the capacitor C-V bench (issue #603)
 ```
 
 The legacy local-ngspice driver (one `ngspice -b` per corner, `-j 8`) was
@@ -255,6 +256,27 @@ as the shared candidate/parameter library that
 `sim/cell-breakdown-model/run_experiment.py` loads. Every klt run mints a
 fresh run id and never overwrites existing evidence, per `sim/README.md`'s
 append-only rule.
+
+## Layout
+
+```
+sim/cell-device-characterization/
+  run_experiment.py            library: candidate table, grid constants and bias-level helpers (loaded by
+                               sim/cell-breakdown-model as CHAR); the legacy local-ngspice driver is retired (#158)
+  klt/mk_klt_requests.py       generates klt/requests/ (deterministic; the result is checked in)
+  klt/model.py                 library: report decoding (access and C-V), grid reduction, legacy reproduction check,
+                               compute_summary / compute_cv_summary
+  klt/render.py                library: the per-region Markdown record (render_record, render_cv_record)
+  klt/run_klt_campaign.py      CLI driver: submits via harness.klt, ingests through model.py + render.py; library
+                               facade re-exporting model.py + render.py (klt/post-layout loads it as RK);
+                               --bench cv runs the capacitor C-V pair (issue #603)
+  klt/requests/                the checked-in `klt sim` request set: an ioff/ron pair (body.spice) and an
+                               ilk/cval C-V pair (body_cv.spice) per sub-configuration
+  klt/runs/<run-id>/           per-request report.json (+ .sha256), submit-errors*.txt, summary.json (append-only)
+  klt/post-layout/             the paired schematic-vs-extracted probe (issue #447; own README and runner)
+  testbench/, corners/, netlist-snapshots/, records/   legacy harness evidence and every record (append-only);
+                               klt records are records/<run-id>-c<N>.md (access bench) and <run-id>-c<N>-cv.md (C-V)
+```
 
 ## klt sim campaign (issue #63)
 
@@ -304,9 +326,17 @@ submits nothing.
   first and abandoned: on the batch backend the fleet runner rejected every
   multi-unit request using it (single-unit passed), so the `.meas` form is
   used.
-- **Capacitor C-V bench (section 3) is not migrated.** It needs two analyses
-  (`op` + `ac`) per point and five swept bias points; it remains in the legacy
-  harness.
+- **Capacitor C-V bench (section 3)** is its own `klt sim` request pair per
+  sub-configuration since issue #603: `body_cv.spice` (BL fixed at 0 V, WL at
+  the candidate's moscap "fully on" bias, AC 1 on vpl), `ilk.json` (a
+  single-point `dc` sweep of the fixed 0 V BL source standing in for `.op`,
+  `.meas dc ipl MAX i(vpl)`, 45 units) and `cval.json` (`ac lin 1 1e3 1e3`,
+  raw `vr` / `vi` of the vpl branch current, 45 units). The corner axes are
+  the moscap section (the access device's own section stays `typical`),
+  temperature and the five capacitor bias points on vpl in the bench's sign
+  convention `V(PL) = -bias`; `|I_lk|` and `C = |I(vpl)| / (2 pi f)` are
+  computed at ingest. Their 60 s per-unit timeout keeps the job bound under the
+  fleet's 3600 s ceiling. See "Capacitor C-V campaign" below.
 - **Output**: a new run directory `klt/runs/<run-id>/<sub-config>/<ioff|ron>/report.json`
   (the `-o` klt report, with its `coverage.checked` / `coverage.inapplicable` id
   lists replaced by their counts -- `harness.report.elide_coverage`; every
@@ -387,8 +417,58 @@ Candidate 2 from `20261013-170230-b0bb935`). These are the named fast/hot and
 slow/cold corners, maximised within each region only; not a global maximum and
 not an average across regions or sub-configurations. No absolute floor was
 needed: every legacy value is far above zero (gmin-floor-limited I_off,
->= 1e-13 A scale, compared relatively). The capacitor C-V bench remains
-unmigrated.
+>= 1e-13 A scale, compared relatively).
+
+### Capacitor C-V campaign (issue #603)
+
+The capacitor bench (section 3) runs the same way, as its own request pair:
+
+```bash
+python3 sim/cell-device-characterization/klt/run_klt_campaign.py --bench cv              # submit + ingest
+python3 sim/cell-device-characterization/klt/run_klt_campaign.py --bench cv --resume klt/runs/<run-id>   # re-submit only requests with no report
+python3 sim/cell-device-characterization/klt/run_klt_campaign.py --bench cv --ingest-only klt/runs/<run-id>  # re-ingest, submit nothing
+```
+
+The campaign passes `--backend` (default: whatever `KLT_SIM_BACKEND`
+selects) through to every `klt sim`, and `--wait-for-capacity` (default
+600 s, the fleet's standing rule for batch submits) whenever that backend is
+batch -- never to a local one, which klt refuses. Its
+ingest writes `records/<run-id>-c<N>-cv.md` (one per region; `--bench` selects
+which record an ingest renders) and compares every
+klt capacitance against the legacy harness's `cval_n` logs
+(`corners/<legacy record>/<sub-config>/moscap_<p>_<t>c_nosupply.log`) at the
+same process / temperature / bias.
+
+**Result of run `20261129-205033-429d0c3`** (client klt 0.9.3.dev, fleet runner
+klt 0.9.0, ngspice 47, worker PDK stamp `f6eeac7d`; all 24 requests submitted
+to the batch backend with `--wait-for-capacity 600`, every one on its first
+attempt):
+
+| Region / candidate | reports (45 corners each) | compared C values | max relative deviation vs legacy | within 1 % |
+|---|---|---|---|---|
+| I / 1 | ilk 4 x 45/45, cval 4 x 45/45 | 180 | 2.96e-05 | yes |
+| II / 2 | ilk 4 x 45/45, cval 4 x 45/45 | 180 | 1.14e-05 | yes |
+| III / 3 | ilk 4 x 45/45, cval 4 x 45/45 | 180 | 1.08e-05 | yes |
+
+The residual is the ~1e-15 S real conductance ngspice 47 reports across the
+stock expression-valued capacitor (it adds ~2e-5 relative to the 1 kHz
+magnitude at the tanh floor, where the capacitive current is smallest); the
+capacitance itself is unchanged from the legacy ngspice-46 run.
+
+**Leakage caveat, carried from the record.** The legacy harness printed
+`ilk_n = 0` at every point (the stock `cap_*` model has no DC branch). Under
+ngspice 47 the same element reports `|I(vpl)| = 1e-15 S x |V(PL)|` -- 1.65e-15
+to 6e-15 A over the bias range, and ~1e-30 A at V(PL) = 0 -- at every process
+and temperature corner. This is a structural conductance of the model element
+(verified on a bare `c='...'` capacitor deck under both `.op` and the dc
+stand-in), not oxide leakage; it is recorded, not omitted, as the zero-order
+comparison point for a future breakdown-augmented model's leakage branch. The
+legacy `ilk_n` values are therefore reported but not compared.
+
+No local fallback was run for any request. Per-sub-configuration values,
+batch job ids and the reproduction check are in
+`records/20261129-205033-429d0c3-c{1,2,3}-cv.md`; `sim/characterization-report/`
+consumes these reports as its capacitor input (its `klt_run_report` type).
 
 ## Post-layout probe (issue #447)
 

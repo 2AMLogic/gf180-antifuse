@@ -1,0 +1,176 @@
+* extracted by klt extract --deck gf180mcu
+* parasitic model (--parasitics):
+* - capacitance: net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net
+* - coupling: vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled
+* - resistance: single lumped series resistance per net, distributed as a star across that net's device terminals (issue #592) -- not a per-segment, distributed RC ladder, *unless* `--distributed-rc` names this net via `--critical-net` (issue #977, Epic #709 Phase 2b): then the net's terminals are ordered along their approximate physical spread and its total R/C is broken into a chain of per-segment resistors (segment length proportional to inter-terminal distance) with a ground capacitor at each terminal node (proportional to its adjacent segment length/2), instead of one star hub -- still an approximation (terminal position is a device-placement proxy, not true per-segment routing geometry), but a strictly finer-grained one than the single-hub star
+* - frequency: quasi-static -- one frequency-independent R and C per net; no skin effect, no distributed transmission-line behavior
+* - substrate tie: 1e+12 ohm to ground -- the substrate is capacitively floating in transient analysis (DC reference only); see --substrate-tie-ohms
+.GLOBAL vsubs
+
+* cell ls_hv10
+* pin IN
+* pin OUT
+* pin OUTB
+* pin VDDH
+* pin VDDL
+* pin VSS
+.SUBCKT ls_hv10 IN OUT OUTB VDDH VDDL VSS
+* device instance $1 r0 *1 3.07,3.23 nfet
+X$1 \$3__t2 IN__t0 VSS__t0 VSS__t3 nfet_03v3 L=0.28U W=2U AS=1P AD=1P PS=5U
++ PD=5U
+* device instance $2 r0 *1 14.21,4.23 pfet
+X$2 \$3__t3 IN__t1 VDDL__t0 VDDL__t1 pfet_03v3 L=0.28U W=4U AS=2P AD=2P PS=9U
++ PD=9U
+* device instance $3 r0 *1 25.48,8.36 nfet
+X$3 OUTB__t0 IN__t3 VSS__t1 VSS__t4 nfet_10v0_asym L=0.6U W=10U AS=4.4P AD=4P
++ PS=20.88U PD=20.8U
+* device instance $4 r0 *1 27.82,8.36 nfet
+X$4 OUTB__t4 IN__t2 VSS__t8 VSS__t6 nfet_10v0_asym L=0.6U W=10U AS=4.4P AD=4P
++ PS=20.88U PD=20.8U
+* device instance $5 r0 *1 39.22,8.36 nfet
+X$5 OUT__t3 \$3__t0 VSS__t2 VSS__t5 nfet_10v0_asym L=0.6U W=10U AS=4.4P AD=4P
++ PS=20.88U PD=20.8U
+* device instance $6 r0 *1 41.56,8.36 nfet
+X$6 OUT__t4 \$3__t1 VSS__t9 VSS__t7 nfet_10v0_asym L=0.6U W=10U AS=4.4P AD=4P
++ PS=20.88U PD=20.8U
+* device instance $7 r0 *1 56.48,9.18 pfet
+X$7 OUT__t0 OUTB__t1 VDDH__t0 \$9 pfet_10v0_asym L=0.6U W=4U AS=1.76P AD=1.6P
++ PS=8.88U PD=8.8U
+* device instance $8 r0 *1 58.82,9.18 pfet
+X$8 OUT__t5 OUTB__t2 VDDH__t2 \$9 pfet_10v0_asym L=0.6U W=4U AS=1.76P AD=1.6P
++ PS=8.88U PD=8.8U
+* device instance $9 r0 *1 77.26,9.18 pfet
+X$9 OUTB__t3 OUT__t2 VDDH__t1 \$8 pfet_10v0_asym L=0.6U W=4U AS=1.76P AD=1.6P
++ PS=8.88U PD=8.8U
+* device instance $10 r0 *1 79.6,9.18 pfet
+X$10 OUTB__t5 OUT__t1 VDDH__t3 \$8 pfet_10v0_asym L=0.6U W=4U AS=1.76P AD=1.6P
++ PS=8.88U PD=8.8U
+* device instance _3_t0 r0 *1 0,0 
+R_3_t0 \$3__t0 \$3 78.1267554854
+* device instance _3_t1 r0 *1 0,0 
+R_3_t1 \$3__t1 \$3 90.2785649185
+* device instance _3_t2 r0 *1 0,0 
+R_3_t2 \$3__t2 \$3 113.515294591
+* device instance _3_t3 r0 *1 0,0 
+R_3_t3 \$3__t3 \$3 54.9161850051
+* device instance _3 r0 *1 0,0 
+C_3 \$3 vsubs 1.6140015e-14
+* device instance IN_t0 r0 *1 0,0 
+RIN_t0 IN__t0 IN 154.987102033
+* device instance IN_t1 r0 *1 0,0 
+RIN_t1 IN__t1 IN 40.5628546394
+* device instance IN_t2 r0 *1 0,0 
+RIN_t2 IN__t2 IN 108.950179663
+* device instance IN_t3 r0 *1 0,0 
+RIN_t3 IN__t3 IN 85.2998636649
+* device instance IN r0 *1 0,0 
+CIN IN vsubs 1.3648504e-14
+* device instance OUT_t0 r0 *1 0,0 
+ROUT_t0 OUT__t0 OUT 5.37819932668
+* device instance OUT_t1 r0 *1 0,0 
+ROUT_t1 OUT__t1 OUT 47.3676434447
+* device instance OUT_t2 r0 *1 0,0 
+ROUT_t2 OUT__t2 OUT 42.0337806957
+* device instance OUT_t3 r0 *1 0,0 
+ROUT_t3 OUT__t3 OUT 44.7061274036
+* device instance OUT_t4 r0 *1 0,0 
+ROUT_t4 OUT__t4 OUT 39.3740982431
+* device instance OUT_t5 r0 *1 0,0 
+ROUT_t5 OUT__t5 OUT 0.623150886218
+* device instance OUT r0 *1 0,0 
+COUT OUT vsubs 1.1021181e-14
+* device instance OUTB_t0 r0 *1 0,0 
+ROUTB_t0 OUTB__t0 OUTB 47.8116868727
+* device instance OUTB_t1 r0 *1 0,0 
+ROUTB_t1 OUTB__t1 OUTB 3.7448691158
+* device instance OUTB_t2 r0 *1 0,0 
+ROUTB_t2 OUTB__t2 OUTB 7.61971747363
+* device instance OUTB_t3 r0 *1 0,0 
+ROUTB_t3 OUTB__t3 OUTB 38.2551121036
+* device instance OUTB_t4 r0 *1 0,0 
+ROUTB_t4 OUTB__t4 OUTB 43.9235018731
+* device instance OUTB_t5 r0 *1 0,0 
+ROUTB_t5 OUTB__t5 OUTB 42.1438125612
+* device instance OUTB r0 *1 0,0 
+COUTB OUTB vsubs 1.2264537e-14
+* device instance VDDH_t0 r0 *1 0,0 
+RVDDH_t0 VDDH__t0 VDDH 12.474452743
+* device instance VDDH_t1 r0 *1 0,0 
+RVDDH_t1 VDDH__t1 VDDH 9.94934725698
+* device instance VDDH_t2 r0 *1 0,0 
+RVDDH_t2 VDDH__t2 VDDH 9.94934725698
+* device instance VDDH_t3 r0 *1 0,0 
+RVDDH_t3 VDDH__t3 VDDH 12.474452743
+* device instance VDDH r0 *1 0,0 
+CVDDH VDDH vsubs 1.5692963e-14
+* device instance VDDL_t0 r0 *1 0,0 
+RVDDL_t0 VDDL__t0 VDDL 14.20715
+* device instance VDDL_t1 r0 *1 0,0 
+RVDDL_t1 VDDL__t1 VDDL 14.20715
+* device instance VDDL r0 *1 0,0 
+CVDDL VDDL vsubs 9.534374e-15
+* device instance VSS_t0 r0 *1 0,0 
+RVSS_t0 VSS__t0 VSS 24.7238410653
+* device instance VSS_t1 r0 *1 0,0 
+RVSS_t1 VSS__t1 VSS 2.20527969235
+* device instance VSS_t2 r0 *1 0,0 
+RVSS_t2 VSS__t2 VSS 11.8444050795
+* device instance VSS_t3 r0 *1 0,0 
+RVSS_t3 VSS__t3 VSS 24.7238410653
+* device instance VSS_t4 r0 *1 0,0 
+RVSS_t4 VSS__t4 VSS 2.20527969235
+* device instance VSS_t5 r0 *1 0,0 
+RVSS_t5 VSS__t5 VSS 11.8444050795
+* device instance VSS_t6 r0 *1 0,0 
+RVSS_t6 VSS__t6 VSS 1.09853612499
+* device instance VSS_t7 r0 *1 0,0 
+RVSS_t7 VSS__t7 VSS 14.1789880379
+* device instance VSS_t8 r0 *1 0,0 
+RVSS_t8 VSS__t8 VSS 1.09853612499
+* device instance VSS_t9 r0 *1 0,0 
+RVSS_t9 VSS__t9 VSS 14.1789880379
+* device instance VSS r0 *1 0,0 
+CVSS VSS vsubs 3.8144765e-14
+* device instance cc__3_IN r0 *1 0,0 
+Ccc__3_IN \$3 IN 4.1649e-17
+* device instance cc__3_OUT r0 *1 0,0 
+Ccc__3_OUT \$3 OUT 1.0412e-17
+* device instance cc__3_OUTB r0 *1 0,0 
+Ccc__3_OUTB \$3 OUTB 2.0825e-17
+* device instance cc__3_VDDL r0 *1 0,0 
+Ccc__3_VDDL \$3 VDDL 4.1649e-17
+* device instance cc__3_VSS r0 *1 0,0 
+Ccc__3_VSS \$3 VSS 6.9912e-17
+* device instance cc_IN_OUT r0 *1 0,0 
+Ccc_IN_OUT IN OUT 4.1649e-17
+* device instance cc_IN_OUTB r0 *1 0,0 
+Ccc_IN_OUTB IN OUTB 4.1649e-17
+* device instance cc_IN_VDDH r0 *1 0,0 
+Ccc_IN_VDDH IN VDDH 6.2474e-17
+* device instance cc_IN_VDDL r0 *1 0,0 
+Ccc_IN_VDDL IN VDDL 3.1237e-17
+* device instance cc_IN_VSS r0 *1 0,0 
+Ccc_IN_VSS IN VSS 1.11561e-16
+* device instance cc_OUT_OUTB r0 *1 0,0 
+Ccc_OUT_OUTB OUT OUTB 3.1237e-17
+* device instance cc_OUT_VDDH r0 *1 0,0 
+Ccc_OUT_VDDH OUT VDDH 8.9249e-17
+* device instance cc_OUT_VDDL r0 *1 0,0 
+Ccc_OUT_VDDL OUT VDDL 4.1649e-17
+* device instance cc_OUT_VSS r0 *1 0,0 
+Ccc_OUT_VSS OUT VSS 7.7349e-17
+* device instance cc_OUTB_VDDH r0 *1 0,0 
+Ccc_OUTB_VDDH OUTB VDDH 8.9249e-17
+* device instance cc_OUTB_VDDL r0 *1 0,0 
+Ccc_OUTB_VDDL OUTB VDDL 4.1649e-17
+* device instance cc_OUTB_VSS r0 *1 0,0 
+Ccc_OUTB_VSS OUTB VSS 7.7349e-17
+* device instance cc_VDDH_VDDL r0 *1 0,0 
+Ccc_VDDH_VDDL VDDH VDDL 6.2474e-17
+* device instance cc_VDDH_VSS r0 *1 0,0 
+Ccc_VDDH_VSS VDDH VSS 1.16023e-16
+* device instance cc_VDDL_VSS r0 *1 0,0 
+Ccc_VDDL_VSS VDDL VSS 8.3299e-17
+* device instance vsubs_dctie r0 *1 0,0 
+Rvsubs_dctie vsubs 0 1e+12
+.ENDS ls_hv10
