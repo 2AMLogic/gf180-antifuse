@@ -45,7 +45,7 @@ source integrated. The representative Run 3 die and the signoff manifest
 continue to describe their existing inputs.
 [Bitcell geometry record](../../design/geometry-basis.json)
 
-The [standalone filled view](density/README.md) eliminates all eight full-array density findings while preserving the extracted devices, nets and pins. The [guard-spacing candidate](guard-spacing/README.md) keeps the same outline. Both the archived run and one macOS comparison observed seven fewer native markers at 15 µm. The 0 µm total varied when rerun on that host; see [native MDN and MDP replay](#native-mdn-and-mdp-replay).
+The [standalone filled view](density/README.md) eliminates all eight full-array density findings while preserving the extracted devices, nets and pins. The [guard-spacing candidate](guard-spacing/README.md) keeps the same outline. The archived run and one macOS comparison show seven fewer native markers at 15 µm, all in rules that depend on the KLayout build; the Linux replays return the same count at both spacings, so the difference is not credited to the geometry. The 0 µm total also varied between runs on that host; see [reference count per claim](#reference-count-per-claim).
 
 ## Level-shifter measurements
 
@@ -154,6 +154,29 @@ MDP.4b executing to completion. The Linux spacing sweep also observed 244 at 0 �
 The standalone KLayout 0.30.12 executable (`227b0d4c…`) returned 255, 255 and 258 findings in three full-deck invocations on the identical 0 µm GDS (`a264fc6d…`) with the same PDK, arguments and host. The 258 run matches the full archive marker for marker. Each 255 run lacks exactly three MDP.4b markers in `ls_hv10`. At 15 µm, one run matched all 251 archived markers on `a46d5775…`. The KLT records retain the complete rule, cell and coordinate data for all four captures. [Individual runs and source hashes](replays/macos-arm64/evidence.json) · [Five-spacing sweep and isolated shifter repeats](guard-spacing/sweep/README.md#counterexample-same-input-different-result-on-macos-arm64)
 
 With the 0 µm capture at 258, changing the layout to 15 µm coincided with the archived seven-marker drop. Using either 255 capture gives a four-marker drop against the same 15 µm capture. Linux saw no difference at those endpoints. The runs leave the source of the three-marker variation and a portable minimum spacing unresolved. [Tool investigation](https://github.com/2AMLogic/gf180-antifuse/issues/585)
+
+#### Reference count per claim
+
+The two builds that produced the captures disagree only on `MDN.10c`, `MDN.5c` and `MDP.4b`. A 464-byte two-layer input and a 17-line expression with no PDK reproduce that split in isolation: on the recorded macOS executable the separation check returns three markers in 24 of 24 single-threaded runs, on the recorded Ubuntu executable zero in 8 of 8, with the input bytes identical. Each rectangle on its own returns zero on both. The Linux half was replayed again on Ubuntu with the byte-identical executable; the macOS half has not been replayed since capture. [Reduced reproducer, per-build digests and run records](replays/platform-split/README.md)
+
+Each count below is the reference for its own claim. No array-level total is a baseline.
+
+| Claim | Reference | Why |
+| --- | --- | --- |
+| `CO.4` 210, `DF.13_MV` 3, `DF.6_MV` 14, `MDN.17` 3, `PL.4_MV` 14 at both filled anchors, and the eight density findings cleared by the fill | 244 at 0 µm and at 15 µm | Portable: identical by rule, cell and bounding box in the archives, every Linux replay and every macOS capture. |
+| Linux total at either filled anchor | 244 | A reproducible-capture figure, not a spacing effect. The three disputed rules return zero at every swept spacing, so 244 carries no spacing information. |
+| `MDN.10c`, `MDN.5c`, `MDP.4b` | No reference count. Open for signoff. | Engine-dependent: present in every archive and macOS capture, absent in every Linux replay, and variable between repeated macOS runs of one input. |
+| Seven fewer markers at 15 µm, and the archived `MDN.5c` 5 → 1 and `MDP.4b` 3 → 0 | Not credited to the geometry. | The whole delta sits in the three engine-dependent rules. Crediting it needs a replay that demonstrates it on one build; none does. Linux returns the same 244 at both anchors. |
+
+The per-platform ranges of the three rules, from the committed captures:
+
+| Rule | Archived 0 µm / 15 µm | Linux replays | macOS captures, 0 µm | macOS captures, 15 µm |
+| --- | --- | --- | --- | --- |
+| `MDN.10c` | 6 / 6 | 0 | 6, 6, 6 | 6 |
+| `MDN.5c` | 5 / 1 | 0 | 5, 5, 5 | 1 |
+| `MDP.4b` | 3 / 0 | 0 | 0, 0, 3 | 0 |
+
+On the isolated shifter the same two rules vary further between repeated macOS runs of the instrumented deck: `MDP.4b` 0 or 3 in both deep and flat mode, `MDN.5c` 5 in every deep run and 1 to 9 flat, while Ubuntu returned zero in every mode. Those runs are kept in the artifact archives cited from the reproducer README. The engine behaviour is reported as [klayout-tools#8141](https://github.com/2AMLogic/klayout-tools/issues/8141).
 
 **Repeat the capture.** From the repository root with `PDK_ROOT` set and the
 pinned PDK installed. The script runs the deck standalone through one explicit
