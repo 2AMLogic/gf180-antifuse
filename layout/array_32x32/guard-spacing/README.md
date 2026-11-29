@@ -35,4 +35,6 @@ native=(--engine klayout --pdk gf180mcuD --pdk-root "$PDK_ROOT" --deck-var varia
   --expect-rule-categories-file "$w/categories.txt" --format json > "$w/native-drc.json"
 ```
 
-The last command reports remaining DRC violations and returns a failing status. Compare its coverage, rule counts and coordinates with the archived report. Programming behavior and the parasitics of the revised routes require separate characterization.
+The last command reports remaining DRC violations and returns a failing status. Compare its coverage, rule counts and coordinates with the archived report. Programming behavior requires separate characterization.
+
+The [guard-spacing sweep](sweep/README.md) sweeps the gap at 0 / 2.5 / 5 / 10 / 15 µm. On a fresh run both anchors rebuild byte for byte, but the `MDN.10c`, `MDN.5c` and `MDP.4b` markers of the two archived reports do not appear at any spacing, so the sweep resolves no minimum spacing and the suspected tap-merging mechanism is refuted by the instrumented rule. The parasitics of the revised routes are recorded in [`measurements/guard-spacing-sweep`](../../../measurements/guard-spacing-sweep/README.md).
