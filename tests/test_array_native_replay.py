@@ -6,12 +6,16 @@ import gzip
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
 
 ARRAY = Path(__file__).resolve().parents[1] / "layout/array_32x32"
 REPLAY = ARRAY / "replays/linux"
+SPLIT = ARRAY / "replays/platform-split"
 DISPUTED = ("MDN.10c", "MDN.5c", "MDP.4b")
 DENSITY = ("DCF.1b", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT.3")
 COMMON = ["CO.4", "DF.13_MV", "DF.6_MV", "MDN.17", "PL.4_MV"]
@@ -261,6 +265,258 @@ class ArrayNativeReplayTest(unittest.TestCase):
                     self.assertEqual(missing, {})
         self.assertEqual(observed, {"density": [255, 255, 258], "guard-spacing": [251]})
         self.assertEqual(missing_sets[0], missing_sets[1])
+
+
+PAIR = "guard-pair"
+SINGLETONS = ("left", "right")
+TRANSFORMS = ("mirrored", "translated", "reverse")
+CONTROLS = SINGLETONS + TRANSFORMS
+CASES = (PAIR,) + CONTROLS
+PLATFORMS = ("linux", "macos-arm64")
+KLAYOUT = shutil.which("klayout")
+UPSTREAM = re.compile(r"https://github\.com/2AMLogic/klayout-tools/issues/\d+")
+
+
+def digest(path):
+    return sha256(Path(path).read_bytes()).hexdigest()
+
+
+def nm(values):
+    return tuple(round(v, 3) for v in values)
+
+
+def edge(edge):
+    return tuple(sorted((nm(edge[:2]), nm(edge[2:]))))
+
+
+def uncovered_edges(well):
+    """The central 99% of a well's west, north and south edges, as `edges.centers(0, 0.99)` keeps them."""
+    left, bottom, right, top = well
+    cut_y, cut_x = round(0.005 * (top - bottom), 3), round(0.005 * (right - left), 3)
+    return {edge([left, bottom + cut_y, left, top - cut_y]), edge([left + cut_x, top, right - cut_x, top]),
+            edge([right - cut_x, bottom, left + cut_x, bottom])}
+
+
+class PlatformSplitReproducerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.evidence = json.loads((SPLIT / "evidence.json").read_text())
+        cls.runs = json.loads((SPLIT / cls.evidence["runs"]["file"]).read_text())
+
+    def case(self, name, platform):
+        return self.evidence["results"][name][platform]
+
+    def test_inputs_match_the_recorded_bytes(self):
+        inputs = self.evidence["inputs"]
+        self.assertEqual(sorted(inputs), sorted(CASES))
+        self.assertEqual(len({v["sha256"] for v in inputs.values()}), len(CASES))
+        for name, record in inputs.items():
+            with self.subTest(case=name):
+                path = SPLIT / record["file"]
+                self.assertEqual(digest(path), record["sha256"])
+                self.assertEqual(path.stat().st_size, record["bytes"])
+                self.assertEqual((record["top_cell"], record["dbu_um"], record["layers"]),
+                                 ("guard_pair", 0.001, ["1/0", "2/0"]))
+                if name == PAIR:
+                    self.assertEqual(record["relation"], "pair")
+                self.assertEqual(len(record["wells_um"]), len(record["ring_outer_um"]))
+                self.assertEqual(len(record["wells_um"]), 1 if name in SINGLETONS else 2)
+        self.assertEqual(inputs[PAIR]["bytes"], 464)
+
+    def test_every_well_sits_2_5_um_inside_its_ring(self):
+        for name, record in self.evidence["inputs"].items():
+            for well, outer, inner in zip(record["wells_um"], record["ring_outer_um"], record["ring_inner_um"]):
+                with self.subTest(case=name, well=well):
+                    self.assertEqual(nm((well[0] - inner[0], well[1] - inner[1], inner[2] - well[2], inner[3] - well[3])),
+                                     (2.5, 2.5, 2.5, 2.5))
+                    self.assertEqual(nm((inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3])),
+                                     (0.36, 0.36, 0.36, 0.36))
+
+    def test_controls_derive_from_the_pair_by_the_recorded_transform(self):
+        pair = self.evidence["inputs"][PAIR]
+        for name in CONTROLS:
+            with self.subTest(control=name):
+                control, change = self.evidence["inputs"][name], self.evidence["inputs"][name]["change"]
+                if change["op"] == "keep":
+                    indexes, shift, flip = change["indexes"], (0, 0), False
+                else:
+                    self.assertIn(change["op"], ("translate", "mirror-x", "reverse-insertion-order"))
+                    indexes = [1, 0] if change["op"] == "reverse-insertion-order" else [0, 1]
+                    shift = (change.get("dx_um", 0), change.get("dy_um", 0))
+                    flip = change["op"] == "mirror-x"
+
+                def moved(box):
+                    left, bottom, right, top = box
+                    left, right = (-right, -left) if flip else (left, right)
+                    return nm((left + shift[0], bottom + shift[1], right + shift[0], top + shift[1]))
+                for key in ("wells_um", "ring_outer_um", "ring_inner_um"):
+                    self.assertEqual([nm(box) for box in control[key]], [moved(pair[key][i]) for i in indexes])
+
+    def test_reduced_expression_is_self_contained_and_single_threaded(self):
+        deck = self.evidence["expression"]
+        path = SPLIT / deck["file"]
+        self.assertEqual(digest(path), deck["sha256"])
+        text = path.read_text()
+        self.assertEqual(re.findall(r"^\s*require\s+'([^']+)'", text, re.M), ["json"])
+        for statement in ("threads(1)", "flat", "source($input, 'guard_pair')", "well = input(1, 0)", "guard = input(2, 0)",
+                          "well.edges.centers(0, 0.99)", "separation(guard, euclidian) <= 15.um",
+                          "mid.not_interacting(exc).and(guard.holes)", ".polygons(0.001.um)"):
+            self.assertIn(statement, text)
+        self.assertFalse(deck["needs_pdk"])
+        for pdk_hook in ("deck_dir", "$PDK", "#{", "rule_decks"):
+            self.assertNotIn(pdk_hook, text)
+
+    def test_runs_file_is_bound_and_complete(self):
+        runs = self.evidence["runs"]
+        self.assertEqual(digest(SPLIT / runs["file"]), runs["sha256"])
+        self.assertEqual(sorted(self.runs), sorted(CASES))
+        self.assertEqual(sorted(runs["count"]), sorted(CASES))
+        for name in CASES:
+            self.assertEqual(sorted(self.runs[name]), sorted(PLATFORMS))
+            for platform in PLATFORMS:
+                with self.subTest(case=name, platform=platform):
+                    self.assertEqual(len(self.runs[name][platform]), runs["count"][name][platform])
+        self.assertEqual(runs["count"][PAIR], {"linux": 8, "macos-arm64": 24})
+        for name in CONTROLS:
+            self.assertEqual(runs["count"][name], {"linux": 8, "macos-arm64": 8})
+
+    def test_recorded_results_are_recounted_from_the_runs(self):
+        for name in CASES:
+            for platform in PLATFORMS:
+                with self.subTest(case=name, platform=platform):
+                    observed, recorded = self.runs[name][platform], self.case(name, platform)
+                    self.assertEqual({int(k): v for k, v in recorded["markers_per_run"].items()},
+                                     Counter(len(r["markers"]) for r in observed))
+                    self.assertEqual(sum(recorded["markers_per_run"].values()), len(observed))
+                    self.assertEqual({json.dumps(r["markers"], sort_keys=True) for r in observed},
+                                     {json.dumps(recorded["markers"], sort_keys=True)})
+                    self.assertEqual({json.dumps(r["exclusion_bounds"], sort_keys=True) for r in observed},
+                                     {json.dumps(recorded["exclusion_bounds"], sort_keys=True)})
+
+    def test_pair_splits_the_two_builds_on_identical_input(self):
+        linux, macos = self.case(PAIR, "linux"), self.case(PAIR, "macos-arm64")
+        self.assertEqual(linux["markers_per_run"], {"0": 8})
+        self.assertEqual(macos["markers_per_run"], {"3": 24})
+        self.assertEqual(linux["markers"], [])
+        self.assertEqual(len(macos["markers"]), 3)
+        west, east = linux["exclusion_bounds"], macos["exclusion_bounds"]
+        self.assertEqual(west[0], east[0])
+        self.assertEqual(west[1][1:], east[1][1:])
+        wells, inner = self.evidence["inputs"][PAIR]["wells_um"], self.evidence["inputs"][PAIR]["ring_inner_um"]
+        clearance = round(wells[1][0] - inner[1][0], 3)
+        self.assertEqual(clearance, 2.5)
+        def opened(box):
+            return nm((box[0] - 0.001, box[1] - 0.001, box[2] + 0.001, box[3] + 0.001))
+        self.assertEqual(nm(west[0]), opened(inner[0]))
+        self.assertEqual(nm(west[1]), opened(inner[1]))
+        self.assertEqual(nm(east[1]), nm((inner[1][2] + 0.001 - clearance - 0.002, *east[1][1:])))
+
+    def test_build_markers_are_the_uncovered_edges_of_the_east_well(self):
+        inputs = self.evidence["inputs"]
+        for name in CASES:
+            for platform in PLATFORMS:
+                with self.subTest(case=name, platform=platform):
+                    recorded = self.case(name, platform)
+                    expected = set()
+                    if len(inputs[name]["wells_um"]) == 2 and platform == "macos-arm64":
+                        expected = uncovered_edges(max(inputs[name]["wells_um"]))
+                    self.assertEqual({edge(e) for e in recorded["markers"]}, expected)
+        self.assertEqual(self.case(PAIR, "macos-arm64")["markers_per_run"], {"3": 24})
+        self.assertEqual(self.case("mirrored", "macos-arm64")["markers_per_run"], {"3": 8})
+        self.assertEqual(self.case("translated", "macos-arm64")["markers_per_run"], {"3": 8})
+        self.assertEqual(self.case("reverse", "macos-arm64")["markers_per_run"], {"3": 8})
+        for name in SINGLETONS:
+            self.assertEqual(self.case(name, "linux")["markers_per_run"], {"0": 8})
+            self.assertEqual(self.case(name, "macos-arm64")["markers_per_run"], {"0": 8})
+
+    def test_transform_invariants_hold_on_both_builds(self):
+        pair = {edge(e) for e in self.case(PAIR, "macos-arm64")["markers"]}
+        change = self.evidence["inputs"]["translated"]["change"]
+        dx, dy = change["dx_um"], change["dy_um"]
+        self.assertEqual({edge([p[0] + dx, p[1] + dy, q[0] + dx, q[1] + dy]) for p, q in pair},
+                         {edge(e) for e in self.case("translated", "macos-arm64")["markers"]})
+        self.assertEqual(self.case("reverse", "macos-arm64")["markers"], self.case(PAIR, "macos-arm64")["markers"])
+        self.assertEqual(self.case("reverse", "linux")["exclusion_bounds"], self.case(PAIR, "linux")["exclusion_bounds"])
+        self.assertEqual(self.case("reverse", "macos-arm64")["exclusion_bounds"],
+                         self.case(PAIR, "macos-arm64")["exclusion_bounds"])
+        for name in (PAIR, "mirrored", "translated", "reverse"):
+            strip = self.case(name, "macos-arm64")["exclusion_bounds"][-1]
+            self.assertEqual(round(strip[2] - strip[0], 3), 2.502, f"{name} east strip width")
+        for name, index in (("left", 0), ("right", 1)):
+            for platform in PLATFORMS:
+                with self.subTest(singleton=name, platform=platform):
+                    self.assertEqual(nm(self.case(name, platform)["exclusion_bounds"][0]),
+                                     nm(self.case(PAIR, "linux")["exclusion_bounds"][index]))
+
+    def test_executables_are_the_full_array_replay_executables(self):
+        executables = self.evidence["executables"]
+        linux = json.loads((REPLAY / "density/evidence.json").read_text())["klayout_binary"]
+        macos = json.loads((ARRAY / "replays/macos-arm64/evidence.json").read_text())
+        self.assertEqual(executables["linux"]["sha256"], linux["sha256"])
+        self.assertEqual(executables["linux"]["version"], linux["version"])
+        self.assertEqual(executables["macos-arm64"]["sha256"], macos["executable_sha256"])
+        self.assertEqual(executables["macos-arm64"]["version"], macos["version"])
+        for platform in PLATFORMS:
+            self.assertRegex(executables[platform]["sha256"], r"^[0-9a-f]{64}$")
+            self.assertRegex(executables[platform]["version"], r"^KLayout \d+\.\d+\.\d+$")
+            self.assertEqual(executables[platform]["threads"], 1)
+        self.assertNotEqual(executables["linux"]["sha256"], executables["macos-arm64"]["sha256"])
+        package = executables["linux"]["package"]
+        self.assertEqual(package["native_libraries"]["pkg/usr/bin/klayout"], executables["linux"]["sha256"])
+        self.assertEqual(sorted(package["native_libraries"]), [
+            "pkg/usr/bin/klayout", "pkg/usr/lib/klayout/libklayout_db.so.0.30.12",
+            "pkg/usr/lib/klayout/libklayout_drc.so.0.30.12", "pkg/usr/lib/klayout/libklayout_rdb.so.0.30.12"])
+        self.assertEqual(package["fingerprint"], "".join(f"{v}  {k}\n" for k, v in package["native_libraries"].items()))
+        self.assertEqual(package["deb_fingerprint"], f"{package['sha256']}  klayout.deb\n")
+        self.assertIn("klayout 0.30.12-1", package["name"])
+        self.assertEqual(package["image"], "sha256:" + package["container_image_sha256"])
+
+    def test_artifacts_and_upstream_issue_are_recorded(self):
+        artifacts = self.evidence["artifacts"]
+        self.assertEqual(sorted(artifacts), ["linux-macos", "macos-reduction"])
+        for name, artifact in artifacts.items():
+            with self.subTest(artifact=name):
+                self.assertRegex(artifact["sha256"], r"^[0-9a-f]{64}$")
+                self.assertRegex(artifact["filename"], r"\.tar\.gz$")
+                self.assertIn(f"{artifact['sha256']} --repo 2AMLogic/gf180-antifuse -o {artifact['filename']}",
+                              artifact["retrieve"])
+                self.assertGreater(artifact["bytes"], 0)
+        self.assertNotEqual(artifacts["linux-macos"]["sha256"], artifacts["macos-reduction"]["sha256"])
+        self.assertRegex(self.evidence["upstream_issue"], UPSTREAM)
+        for banned in ("antifuse", "gf180-antifuse", "shifter", "ls_hv10", "DNWELL", "array"):
+            self.assertNotIn(banned, self.evidence["upstream_title"].lower())
+
+    def test_readme_states_the_reference_per_claim(self):
+        readme = (ARRAY / "README.md").read_text()
+        split = (SPLIT / "README.md").read_text()
+        for text in (readme, split):
+            self.assertRegex(text, UPSTREAM)
+        self.assertIn("replays/platform-split/", readme)
+        self.assertIn(self.evidence["upstream_issue"], split)
+        for claim in ("244", "open for signoff", "not a spacing effect", "portable"):
+            self.assertIn(claim, readme)
+        self.assertIn(self.evidence["live_replay"]["host_class"], split)
+
+    @unittest.skipIf(KLAYOUT is None, "klayout binary not on PATH; live pair replay cannot run")
+    def test_live_pair_replay_matches_the_recorded_build(self):
+        recorded = {v["sha256"]: (p, v) for p, v in self.evidence["executables"].items()}
+        found = digest(KLAYOUT)
+        if found not in recorded:
+            self.skipTest(f"klayout {found[:12]} is not a recorded build; nothing to assert against")
+        platform, build = recorded[found]
+        version = subprocess.run([KLAYOUT, "-v"], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(version, build["version"])
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out)
+        for name in CASES:
+            with self.subTest(case=name):
+                subprocess.run([KLAYOUT, "-b", "-r", str(SPLIT / self.evidence["expression"]["file"]), "-rd",
+                                f"input={SPLIT / self.evidence['inputs'][name]['file']}", "-rd", f"json={out / name}.json"],
+                               check=True, capture_output=True)
+                result = json.loads((out / f"{name}.json").read_text())
+                self.assertEqual(sorted(map(nm, result["markers"])), sorted(map(nm, self.case(name, platform)["markers"])))
+                self.assertEqual(sorted(map(nm, result["exclusion_bounds"])),
+                                 sorted(map(nm, self.case(name, platform)["exclusion_bounds"])))
 
 
 if __name__ == "__main__":
