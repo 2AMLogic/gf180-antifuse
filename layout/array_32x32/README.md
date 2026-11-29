@@ -35,7 +35,7 @@ recognizes only the 320 PMOS capacitors.
 | 10 V shifter size | The official LDPMOS PCell draws two 4 µm fingers at minimum. Native LVS matches 8 µm total and rejects the original 5 µm source width. |
 | KLT 0.9.2 LVS | The released deck finds 3,511 devices on each side with fingers separate. It leaves 86 additional body nets on the 43 asymmetric shifters. Its LVS remains mismatched. |
 | Curated DRC | 16,849 markers. The report assigns every marker to an asymmetric device or cell master. |
-| Native GF180D DRC | All 771 expected categories were checked. The parent reports 948 antenna markers. The regenerated macro reports zero in two runs. There are 263–266 other markers on both layouts; three MDP.4b markers in the imported ls_hv10 master vary between repeats. The archived report contains 266. No waiver is applied. |
+| Native GF180D DRC | All 771 expected categories were checked. The parent reports 948 antenna markers. The regenerated macro reports zero in two runs. There are 263–266 other markers on both layouts; three MDP.4b markers in the imported ls_hv10 master vary between repeats. The archived report contains 266. A Linux replay of the same stream returns 252: none of the 14 archived MDN.10c, MDN.5c and MDP.4b markers reproduces. No waiver is applied. |
 
 The native comparison uses the twelve as-drawn bitcell geometries. Twenty-four
 drawn-versus-simulated bitcell dimensions still differ. The shifter's 5/8 µm
@@ -45,7 +45,7 @@ source integrated. The representative Run 3 die and the signoff manifest
 continue to describe their existing inputs.
 [Bitcell geometry record](../../design/geometry-basis.json)
 
-The [standalone filled view](density/README.md) eliminates all eight full-array density findings while preserving the extracted devices, nets and pins. The [guard-spacing candidate](guard-spacing/README.md) clears seven further native markers inside the existing array outline.
+The [standalone filled view](density/README.md) eliminates all eight full-array density findings while preserving the extracted devices, nets and pins. The [guard-spacing candidate](guard-spacing/README.md) keeps the same outline. Its archived capture credited the wider spacing with seven further native markers, which no replay has demonstrated; see [native MDN and MDP replay](#native-mdn-and-mdp-replay).
 
 ## Level-shifter measurements
 
@@ -63,11 +63,13 @@ margin, and oxide-antifuse behavior require separate measurements.
 ## Reproduction
 
 Set `PDK_ROOT` to open_pdks revision
-`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The native runs used KLayout
-CLI 0.30.14 and the comparison database was read with Python KLayout 0.30.13.
-The native deck uses Linux `pmap` for its memory-usage log. This macOS run
-supplied process RSS from `ps` for that log field.
-The shifter bench used the repository's ngspice 47p1 build.
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The unfilled archive committed at
+`cd3d66dd` was captured on macOS with KLayout CLI 0.30.14, and its comparison
+database was read with Python KLayout 0.30.13. The native deck uses Linux
+`pmap` for its memory-usage log. That macOS run supplied process RSS from
+`ps` for this log field. The sentence covers that capture alone: the two
+filled archives record neither a host nor an executable. The shifter bench
+used the repository's ngspice 47p1 build.
 
 ```sh
 uv run --no-project --script layout/array_addressing/generate.py --check
@@ -79,12 +81,102 @@ python3 layout/array_addressing/check_shifter.py \
 cd layout/array_32x32
 uvx --from klayout-tools==0.9.2 klt lvs lvs_request.json --format json
 uvx --from klayout-tools==0.9.2 klt drc array_32x32.gds --deck gf180mcu --top array_32x32 --format json
+klayout -v > klayout-version.txt
 uvx --from klayout-tools==0.9.2 klt drc array_32x32.gds --engine klayout --pdk gf180mcuD --top array_32x32 \
-  --deck-var variant=D --deck-var decks=all --deck-var threads=1 \
+  --klayout-binary "$(command -v klayout)" --deck-var variant=D --deck-var decks=all --deck-var threads=1 \
   --expect-rule-categories-file native_drc_categories.txt --format json
 ```
 
 `native_results.json` records strict pin matching and the native verdict
 separately for each control. The native inventory contains the 763 base categories and eight data-dependent
 density categories observed on both versions of this macro. Both DRC reports retain their complete marker
-coordinates in gzip-compressed JSON.
+coordinates in gzip-compressed JSON. A new native report names the executable that ran the deck beside it;
+`replay.py` below does this for all three streams and keeps the raw database and log.
+
+### Native MDN and MDP replay
+
+Three archived native reports carry MDN.10c, MDN.5c and MDP.4b markers that no
+fresh run returns. The archives stay as historical evidence. The reproducible
+totals below are the current reference, and the three rules remain open for
+signoff.
+
+| Archive | Commit | Host and executable | Raw RDB, run log | Package fingerprint | `ldnmos.rb` / `ldpmos.rb` hashes |
+| --- | --- | --- | --- | --- | --- |
+| Unfilled, `drc_native_report.json.gz` | `cd3d66dd`, after `9589b35e` and `9668cf58` | macOS with CLI 0.30.14, per the reproduction note above, which entered in the same commit; the report embeds a `/Users/rwalters` deck path | Not kept | None | Unknown |
+| Density-filled, `density/native-drc.json.gz` | `96e7fd2d`, after `f3c71c25` | Unknown; deck path already scrubbed | Not kept | None | Unknown |
+| Guard-spaced, `guard-spacing/native-drc.json.gz` | `0af17736` | Unknown; deck path already scrubbed | Not kept | None | Unknown |
+
+Sources checked: none of the six trees carries a `.lyrdb`, deck log or
+package record for this macro; the only such files in them belong to the
+Region II replays and `run3_top/`. Each report's own `provenance` block
+records klt 0.9.2, Python KLayout 0.30.14, deck entry `e7c7d259…`, six-file
+tree `8af3b487…`, and no executable, because klt stamps the wheel version
+([klayout-tools#8133](https://github.com/2AMLogic/klayout-tools/issues/8133)).
+The tree hash pins `gf180mcu.drc` and the five framework files it requires;
+the deck loads the 41 `rule_decks/*.rb` files through a glob that no archive
+pins. The disputed 14 markers are the same by cell in all three captures of
+the unfilled report, including its two earlier captures on wheel 0.30.13, and
+in both captures of the density-filled report.
+
+| Target | Input SHA-256 | Archived | Replayed | MDN.10c | MDN.5c | MDP.4b | Evidence |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Unfilled | `7aca0710…` | 266 over 771 categories | 252 over 771 | 6 → 0 | 5 → 0 | 3 → 0 | [Record](replays/linux/unfilled/evidence.json) · [Raw RDB](replays/linux/unfilled/native.lyrdb.gz) · [Log](replays/linux/unfilled/native.log.gz) · [KLT JSON](replays/linux/unfilled/klt.json.gz) |
+| Density-filled, 0 µm | `a264fc6d…` | 258 over 763 categories | 244 over 763 | 6 → 0 | 5 → 0 | 3 → 0 | [Record](replays/linux/density/evidence.json) · [Raw RDB](replays/linux/density/native.lyrdb.gz) · [Log](replays/linux/density/native.log.gz) · [KLT JSON](replays/linux/density/klt.json.gz) |
+| Guard-spaced, 15 µm | `a46d5775…` | 251 over 763 categories | 244 over 763 | 6 → 0 | 1 → 0 | 0 → 0 | [Record](replays/linux/guard-spacing/evidence.json) · [Raw RDB](replays/linux/guard-spacing/native.lyrdb.gz) · [Log](replays/linux/guard-spacing/native.log.gz) · [KLT JSON](replays/linux/guard-spacing/klt.json.gz) |
+
+| Rule | Cell | Unfilled archive | Density archive | Guard-spaced archive | Every replay |
+| --- | --- | ---: | ---: | ---: | ---: |
+| MDN.10c | `cell_candidate2`, `cell_candidate2_A2x_G2x`, `cell_candidate2_A2x_Gmin`, `cell_candidate2_Amin_G2x`, `ldn20`, `ldn25` | 1 each | 1 each | 1 each | 0 |
+| MDN.5c | `ls_hv10` | 3 | 3 | 0 | 0 |
+| MDN.5c | `ldn20` | 1 | 1 | 0 | 0 |
+| MDN.5c | `cell_candidate2_A2x_Gmin` | 1 | 1 | 1 | 0 |
+| MDP.4b | `ls_hv10` | 3 | 3 | 0 | 0 |
+
+The five common rules account for the other 244 markers of each filled
+layout: CO.4 210, DF.13_MV 3, DF.6_MV 14, MDN.17 3 and PL.4_MV 14. They match
+the archives by rule, cell and bounding box, and so do the unfilled array's
+eight density markers. The unfilled replay is kept apart from the filled
+anchors: its archive carries 771 categories because the eight density
+categories are declared only when their failures are detected.
+
+The replay host ran Ubuntu 24.04.5 on x86-64 with `/usr/bin/klayout`, KLayout
+0.30.12 from package `klayout 0.30.12-1 amd64` (SHA-256 `1e67b171…`, Ruby
+3.2.3 in the deck log), klt 0.9.2 on the Python KLayout 0.30.14 wheel and
+open_pdks `f6eeac7d` with `rule_decks/ldnmos.rb` `f026a12c…` and
+`rule_decks/ldpmos.rb` `fb7da818…`. [Package fingerprint](replays/linux/package.txt)
+The executable was passed to klt explicitly and its own `-v` output is
+recorded beside each report, separate from the wheel version, which equals
+the archives'. Each target ran the archive's own input stream; the
+guard-spaced stream was rebuilt from the generators and matched byte for
+byte. Each run declared the archive's category set, each raw database equals
+its KLT JSON marker for marker, and each log records MDN.10c, MDN.5c and
+MDP.4b executing to completion. The independent replay in the #584 sweep
+records (`f6b884d2`, standalone KLayout 0.30.12) and the Region II
+[replays](../array_region_ii/README.md#native-mdn-replay) on Linux and macOS
+agree. The original capture environment has not been recovered.
+
+Consequences:
+
+- The current reference is 244 markers for each filled layout, not 258 and
+  251. The archived totals stay beside their reports and are not to be cited
+  as current results.
+- The archived MDN.5c 5 → 1 and MDP.4b 3 → 0 change belongs to the original
+  capture, not to the guard spacing. Both spacings replay to the same 244, so
+  no replay demonstrates the spacing clearing any marker and the minimum
+  clearing spacing in [issue #584](https://github.com/2AMLogic/gf180-antifuse/issues/584)
+  is still unresolved.
+- New addressed-array native reports name the executable that ran the deck
+  beside the report, and a spacing claim needs a replay that shows the delta.
+
+**Repeat the capture.** From the repository root with `PDK_ROOT` set and the
+pinned PDK installed. The script runs the deck standalone through one explicit
+executable, keeping the raw database and log, then runs klt with the same
+executable and the archive's category assertion. It refuses to overwrite an
+existing record.
+
+```sh
+KLAYOUT_BIN=$(command -v klayout)
+"$KLAYOUT_BIN" -v
+uv run --script layout/array_32x32/replay.py --klayout-binary "$KLAYOUT_BIN" --output "$(mktemp -d)/linux"
+python3 -m unittest discover -s tests -p 'test_array_native_replay.py'
+```
