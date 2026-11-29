@@ -1,19 +1,34 @@
 #!/usr/bin/env python3
 """Deterministic per-split characterization report (T1 item 8 groundwork).
 
-Pure post-processing: reads the committed, append-only records, netlist
-snapshots and raw ngspice logs named in ``inputs.json``, verifies them against
-the hashes pinned there, and emits a content-addressed bundle
-(``bundles/<bundle-id>/report.json`` + ``report.md``). No simulation is run.
+Pure post-processing: reads the committed, append-only evidence named in
+``inputs.json``, verifies it against the hashes pinned there, and emits a
+content-addressed bundle (``bundles/<bundle-id>/report.json`` + ``report.md``).
+No simulation is run.
+
+Two input types, selected per record by ``input_type``:
+
+* ``legacy_log`` -- the retired local-ngspice harness's record, netlist
+  snapshot and raw ``corners/<rid>/*.log`` files (#97).
+* ``klt_run_report`` (#603) -- the ``klt sim`` campaign's per-region records
+  and the ``klt/runs/<run-id>/<sub-config>/<request>/report.json`` files they
+  summarise: the access-device ``ioff`` / ``ron`` pair and the capacitor C-V
+  ``ilk`` / ``cval`` pair. Per-corner decoding is the campaign's own
+  (``klt/model.py``: ``ioff_points``, ``ron_points``, ``cv_leak_points``,
+  ``cv_cap_points``), every corner keeps its klt status, and every value's
+  locator names the report and the ``corner_id`` it came from. The design
+  netlist is checked against the sha256 each report's ``netlist_closure``
+  recorded for it, and the PDK against the worker's executed stamp.
 
 Rules this generator enforces (see README.md in this directory):
 
 * Input selection is explicit: only records listed in ``inputs.json`` are
-  read, and each is pinned by sha256 (record file, netlist snapshot, and a
-  digest over every raw log it covers).
+  read, and each is pinned by sha256 (legacy: record file, netlist snapshot,
+  and a digest over every raw log it covers; klt: record file and every
+  run report it selects).
 * Split populations are never pooled: every value is keyed by region
   (candidate), access-sizing x capacitor-geometry sub-configuration and corner,
-  and carries a source locator (log path + measurement name).
+  and carries a source locator (file path + measurement name).
 * Missing, hash-mismatched, superseded, incompatible and failed inputs are
   disclosed, and any disclosure forces ``status`` != ``complete``.
 * Programming yield, full sense margin and retention are always emitted as
@@ -36,11 +51,22 @@ import re
 import sys
 from pathlib import Path
 
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 HERE = Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent))
 from harness import numfmt  # noqa: E402
+from harness.modload import load_module  # noqa: E402
+
+#: The klt campaign's decoding library, loaded by path (its directory name has a hyphen).
+KLT = load_module(HERE.parent / "cell-device-characterization" / "klt" / "model.py", "sim_cdc_klt_model")
+
+LEGACY_INPUT = "legacy_log"
+KLT_INPUT = "klt_run_report"
+INPUT_TYPES = (LEGACY_INPUT, KLT_INPUT)
+#: bench -> (per-region record suffix, requests, run-dir sub-config prefix)
+KLT_BENCHES = ("access", "capacitor")
+KLT_REQS = {"access": ("ioff", "ron"), "capacitor": ("ilk", "cval")}
 
 SCOPE_STATEMENT = (
     "This report covers antifuse cell DEVICE characterization only (access-device "
@@ -72,15 +98,19 @@ UNMEASURED = [
 ]
 
 SELECTION_POLICY = (
-    "Only records listed in inputs.json are consumed (no directory globbing). Each is "
-    "pinned by sha256 of its record file, its netlist snapshot, and a digest over all "
-    "raw logs under its corners/ directory. A pin mismatch means the committed evidence "
-    "moved after selection: the record is excluded and disclosed as hash_mismatch."
+    "Only records listed in inputs.json are consumed (no directory globbing). A legacy_log "
+    "input is pinned by sha256 of its record file, its netlist snapshot, and a digest over all "
+    "raw logs under its corners/ directory. A klt_run_report input is pinned by sha256 of its "
+    "access and capacitor record files and of every klt run report it selects; each report's "
+    "recorded netlist_closure sha256 must equal the current design netlist and its executed PDK "
+    "stamp the pinned revision. A pin mismatch means the committed evidence moved after "
+    "selection: the record is excluded and disclosed as hash_mismatch."
 )
 SUPERSESSION_POLICY = (
     "A selected record is stale if any committed record in the experiment's records/ "
-    "directory names it in its 'Supersedes' field, or if its netlist snapshot no longer "
-    "matches the current design netlist. Stale records are excluded and disclosed; the "
+    "directory names it in its 'Supersedes' field, or if its netlist snapshot (legacy_log) or "
+    "the design-netlist sha256 recorded in its run reports' netlist_closure (klt_run_report) no "
+    "longer matches the current design netlist. Stale records are excluded and disclosed; the "
     "replacement must be selected explicitly by a new inputs.json (new bundle id). "
     "Newer same-region records that do not name the selected record are listed as "
     "informational 'unselected_same_region' notes, never silently preferred."
@@ -142,6 +172,24 @@ def superseders(root: Path, records_dir: str) -> dict[str, list[str]]:
     return out
 
 
+KLT_RECORD_ID = r"\d{8}-\d{6}-[0-9a-f]+-c\d+(?:-cv)?"
+
+
+def klt_superseders(root: Path, records_dir: str) -> dict[str, list[str]]:
+    """Map klt record-id (``<run-id>-c<N>`` access, ``<run-id>-c<N>-cv`` capacitor)
+    -> committed klt records whose Supersedes field names it."""
+    out: dict[str, list[str]] = {}
+    d = root / records_dir
+    if not d.is_dir():
+        return out
+    for p in sorted(d.glob("2*-c*.md")):
+        text = p.read_text()
+        sup = read_field(text, "Supersedes") or ""
+        for rid in re.findall(KLT_RECORD_ID, sup):
+            out.setdefault(rid, []).append(p.stem)
+    return out
+
+
 def expected_corners(grid: dict):
     access = [
         (p, t, s)
@@ -151,6 +199,349 @@ def expected_corners(grid: dict):
     ]
     cap = [(p, t) for p in grid["moscap_process"] for t in grid["temps_c"]]
     return access, cap
+
+
+def _record_incompatibility(text: str, rid: str, sel: dict, manifest: dict):
+    """None when a record file is compatible with the selection, else the detail why not."""
+    pdk = re.search(r"open_pdks `([0-9a-f]+)`", text)
+    pdk_rev = pdk.group(1) if pdk else None
+    if pdk_rev != manifest["pdk_revision"]:
+        return f"PDK revision {pdk_rev} != pinned {manifest['pdk_revision']}"
+    if read_field(text, "Record ID") != rid:
+        return "record file's Record ID field does not match its filename"
+    claim = read_field(text, "Claim") or ""
+    if f"Region {sel['region']} / Candidate {sel['candidate']}" not in claim:
+        return "record's Claim does not name the selected region/candidate"
+    return None
+
+
+def klt_report_path(run_dir: str, cand: int, sub_id: str, req: str) -> str:
+    return f"{run_dir}/c{cand}_{sub_id}/{req}/report.json"
+
+
+def _report_incompatibility(rep: dict, design: str | None, design_sha: str | None, manifest: dict):
+    """(status, detail) when a klt run report cannot be consumed, else None."""
+    version = ((rep.get("provenance") or {}).get("pdk") or {}).get("version") or ""
+    pdk = re.search(r"open_pdks ([0-9a-f]+)", version)
+    pdk_rev = pdk.group(1) if pdk else None
+    if pdk_rev != manifest["pdk_revision"]:
+        return "incompatible", f"report PDK revision {pdk_rev} != pinned {manifest['pdk_revision']}"
+    env = rep.get("environment") or {}
+    stamp = (((env.get("remote") or {}).get("worker_environment") or {}).get("pdk") or {}).get("stamp_text") or ""
+    m = re.search(r"open_pdks ([0-9a-f]+)", stamp)
+    if m and m.group(1) != manifest["pdk_revision"]:
+        return "incompatible", f"executed worker PDK stamp {m.group(1)} != pinned {manifest['pdk_revision']}"
+    if design and design_sha is not None:
+        closure = {e.get("path"): e.get("sha256") for e in env.get("netlist_closure") or []}
+        if closure.get(design) != design_sha:
+            return "stale", f"report's netlist_closure sha256 for {design} no longer matches the current file"
+    if not isinstance(rep, dict) or "corners" not in rep or rep.get("errored"):
+        return "failed", "klt run report carries no corner results or is errored"
+    return None
+
+
+def load_klt_record(root: Path, manifest: dict, sel: dict, sup_map: dict):
+    """A ``klt_run_report`` selection -> (region_report, disclosures).
+
+    Hard rejections (whole record excluded, like the legacy loader): a missing or
+    re-pinned record / report file, a superseded record, a PDK revision off the
+    pin, a report whose recorded design-netlist sha256 is not the current one, an
+    errored report. Soft (per corner, disclosed): a corner the reports do not
+    carry (``missing_corner``) or carry with a non-pass klt status (``failed_corner``).
+    """
+    grid = manifest["grid"]
+    exp_dir = manifest["experiment_dir"]
+    cand = sel["candidate"]
+    rid = sel["record_id"]
+    region = {
+        "region": sel["region"],
+        "candidate": cand,
+        "record_id": rid,
+        "input_type": KLT_INPUT,
+        "record_status": "ok",
+        "inputs": {"record": f"{exp_dir}/records/{rid}.md"},
+        "provenance": {},
+        "sub_configs": {},
+    }
+    disc: list[dict] = []
+
+    def reject(status: str, detail: str):
+        region["record_status"] = status
+        disc.append({"kind": status, "region": sel["region"], "record_id": rid, "detail": detail})
+        return region, disc
+
+    # --- the two per-region record files: presence, pins, supersession, compatibility
+    texts: dict[str, str] = {}
+    record_pins: dict[str, str] = {}
+    for bench in KLT_BENCHES:
+        b = sel[bench]
+        bpath = f"{exp_dir}/records/{b['record_id']}.md"
+        if not (root / bpath).is_file():
+            return reject("missing", f"{bench} record file {bpath} not found")
+        got = sha256_file(root / bpath)
+        if got != b.get("record_sha256"):
+            return reject("hash_mismatch", f"pinned hash differs for the {bench} record_sha256 "
+                        "(committed evidence changed after selection; values excluded)")
+        text = (root / bpath).read_text()
+        why = _record_incompatibility(text, b["record_id"], sel, manifest)
+        if why:
+            return reject("incompatible", f"{bench} record: {why}")
+        newer = sup_map.get(b["record_id"], [])
+        if newer:
+            return reject("superseded", f"{bench} record superseded by committed record(s) {', '.join(newer)}")
+        texts[bench] = text
+        record_pins[bench] = got
+        region["inputs"][bench] = {"record": bpath, "run_dir": b["run_dir"]}
+
+    # --- the design netlist every run report must have simulated
+    design = sel.get("design_netlist")
+    design_sha = None
+    if design:
+        dp = root / design
+        if not dp.is_file():
+            return reject("stale", f"current design netlist {design} not found")
+        design_sha = sha256_file(dp)
+
+    # --- every selected run report: presence, pin, PDK / netlist-closure compatibility
+    reports: dict = {bench: {} for bench in KLT_BENCHES}
+    report_pins: dict = {bench: {} for bench in KLT_BENCHES}
+    for bench in KLT_BENCHES:
+        b = sel[bench]
+        for sub_id, reqs in b["reports"].items():
+            for req, pin in reqs.items():
+                rel = klt_report_path(b["run_dir"], cand, sub_id, req)
+                if not (root / rel).is_file():
+                    return reject("missing", f"klt run report {rel} not found")
+                got = sha256_file(root / rel)
+                if got != pin:
+                    return reject("hash_mismatch", f"pinned hash differs for klt run report {rel} "
+                                "(committed evidence changed after selection; values excluded)")
+                rep = json.loads((root / rel).read_text())
+                bad = _report_incompatibility(rep, design, design_sha, manifest)
+                if bad:
+                    return reject(bad[0], f"{rel}: {bad[1]}")
+                reports[bench].setdefault(sub_id, {})[req] = rep
+                report_pins[bench].setdefault(sub_id, {})[req] = got
+
+    run_provenance: dict = {bench: {} for bench in KLT_BENCHES}
+    for bench in KLT_BENCHES:
+        for sub_id, reqs in reports[bench].items():
+            for req, rep in reqs.items():
+                env = rep.get("environment") or {}
+                remote = env.get("remote") or {}
+                run_provenance[bench].setdefault(sub_id, {})[req] = {
+                    "path": klt_report_path(sel[bench]["run_dir"], cand, sub_id, req),
+                    "backend": (env.get("backend") or {}).get("resolved"),
+                    "job_id": remote.get("job_id"),
+                    "runner_klt_version": remote.get("runner_klt_version"),
+                    "client_klt_version": remote.get("client_klt_version"),
+                    "engine_version": env.get("engine_version"),
+                }
+    region["provenance"] = {
+        "pins": {"record_sha256": record_pins, "reports": report_pins},
+        "pdk_revision": manifest["pdk_revision"],
+        "netlist_provenance": read_field(texts["access"], "Netlist provenance"),
+        "timestamp_author": {b: read_field(t, "Timestamp / author") for b, t in texts.items()},
+        "supersedes": {b: read_field(t, "Supersedes") for b, t in texts.items()},
+        "design_netlist": design,
+        "design_netlist_sha256": design_sha,
+        "run_reports": run_provenance,
+    }
+
+    # --- geometry from the design netlist the reports' closure pinned
+    keys = ("wcap", "lcap", "wacc", "lacc")
+    d = numfmt.parse_defaults(dp.read_text(), raw=True) if dp is not None else {}
+    region["netlist_defaults"] = {k: d[k] for k in keys} if set(keys) <= d.keys() else None
+    region["geometry_note"] = (
+        "Levels 'min' and '2x' are the committed netlist's subcircuit-parameter defaults "
+        "and a x2 width; they are placeholders, NOT the ratified split-axis levels."
+    )
+
+    stim = manifest["stimulus"][str(cand)]
+    access_expected, cap_expected = expected_corners(grid)
+    failed_total = 0
+    for sizing in grid["sizing_levels"]:
+        for geometry in grid["geometry_levels"]:
+            sub_id = f"access-{sizing}_cap-{geometry}"
+            sub = {
+                "access_sizing": sizing,
+                "cap_geometry": geometry,
+                "width_multipliers": {"access_wacc_x": 1 if sizing == "min" else 2,
+                                      "cap_wcap_x": 1 if geometry == "min" else 2},
+                "access_corners": {},
+                "cap_corners": {},
+            }
+            for proc, temp, sup in access_expected:
+                cid = f"{proc}_{temp}c_{sup}"
+                entry = _klt_access_corner(reports["access"].get(sub_id, {}), proc, temp, supply_volts(sup), stim,
+                                           sel["access"]["run_dir"], cand, sub_id)
+                if entry["status"] != "ok":
+                    failed_total += 1
+                    disc.append({"kind": "failed_corner" if entry["status"] == "failed" else "missing_corner",
+                                 "region": sel["region"], "record_id": rid,
+                                 "detail": f"{sub_id}/{cid}: {entry['status']}" + (
+                                     f" ({entry['detail']})" if entry.get("detail") else ""),
+                                 "locator": entry["locator"]})
+                entry.update({"process": proc, "temp_c": temp, "supply": sup, "vread_v": supply_volts(sup)})
+                sub["access_corners"][cid] = entry
+            for proc, temp in cap_expected:
+                cid = f"{proc}_{temp}c_nosupply"
+                entry = _klt_cap_corner(reports["capacitor"].get(sub_id, {}), proc, temp, stim,
+                                        sel["capacitor"]["run_dir"], cand, sub_id)
+                if entry["status"] != "ok":
+                    failed_total += 1
+                    disc.append({"kind": "failed_corner" if entry["status"] == "failed" else "missing_corner",
+                                 "region": sel["region"], "record_id": rid,
+                                 "detail": f"{sub_id}/{cid}: {entry['status']}" + (
+                                     f" ({entry['detail']})" if entry.get("detail") else ""),
+                                 "locator": entry["locator"]})
+                entry.update({"process": proc, "temp_c": temp})
+                sub["cap_corners"][cid] = entry
+            sub["worst_case"] = _worst_case(sub, grid)
+            region["sub_configs"][sub_id] = sub
+    if failed_total:
+        region["record_status"] = "failed"
+
+    _klt_cross_check(region, texts["access"], grid, disc, sel)
+    return region, disc
+
+
+def _klt_access_corner(reps: dict, proc: str, temp: int, vread: float, stim: dict,
+                       run_dir: str, cand: int, sub_id: str) -> dict:
+    """One access corner off the ``ioff`` / ``ron`` reports, decoded by klt/model.py's
+    ``ioff_points`` / ``ron_points`` (which walk ``report["corners"]`` in order, so each
+    point zips with its corner for the ``corner_id`` locator)."""
+    rel = {req: klt_report_path(run_dir, cand, sub_id, req) for req in KLT_REQS["access"]}
+    ioff_rep, ron_rep = reps.get("ioff"), reps.get("ron")
+    ioffs = {}
+    if ioff_rep is not None:
+        for c, p in zip(ioff_rep["corners"], KLT.ioff_points(ioff_rep)):
+            ioffs[(p["process"], p["temp"], round(p["vread"], 6), round(p["voff"], 6))] = (c["corner_id"], p)
+    rons = {}
+    if ron_rep is not None:
+        for c, p in zip(ron_rep["corners"], KLT.ron_points(ron_rep)):
+            rons[(p["process"], p["temp"], round(p["vread"], 6))] = (c["corner_id"], p)
+    kread = round(vread, 6)
+    hits = [(b, ioffs.get((proc, temp, kread, round(b, 6)))) for b in stim["off_gate_bias_v"]]
+    ron = rons.get((proc, temp, kread))
+    found = [h for _, h in hits] + [ron]
+    if all(h is None for h in found):
+        return {"status": "missing", "locator": rel,
+                "klt_status": {"ioff": None if ioff_rep is None else "corner_absent",
+                               "ron": None if ron_rep is None else "corner_absent"}}
+    problems = []
+    if ioff_rep is None:
+        problems.append("ioff report not selected")
+    if ron_rep is None:
+        problems.append("ron report not selected")
+    for b, h in hits:
+        if h is None:
+            problems.append(f"ioff at gate bias {b:+g} V absent")
+        elif h[1]["status"] != "pass" or h[1]["ioff"] is None:
+            problems.append(f"ioff at gate bias {b:+g} V klt status {h[1]['status']}")
+    if ron is None:
+        problems.append("ron point absent")
+    elif ron[1]["status"] != "pass" or ron[1]["ron"] is None:
+        problems.append(f"ron klt status {ron[1]['status']}")
+    if problems:
+        return {"status": "failed", "locator": rel, "detail": "; ".join(problems),
+                "klt_status": {"ioff": sorted({h[1]["status"] for _, h in hits if h}),
+                               "ron": ron[1]["status"] if ron else None}}
+    return {
+        "status": "ok", "locator": rel, "klt_status": {"ioff": "pass", "ron": "pass"},
+        "ioff_a": {f"{b:+g}V": {"value": h[1]["ioff"], "gate_bias_v": b,
+                                "source": f"{rel['ioff']}#corners[{h[0]}].ibl"}
+                   for b, h in hits},
+        "ron_ohm": {"value": ron[1]["ron"], "on_gate_bias_v": stim["on_gate_bias_v"],
+                    "source": f"{rel['ron']}#corners[{ron[0]}].ire,iim,vre,vim"},
+    }
+
+
+def _klt_cap_corner(reps: dict, proc: str, temp: int, stim: dict,
+                    run_dir: str, cand: int, sub_id: str) -> dict:
+    """One capacitor corner off the ``ilk`` / ``cval`` reports (klt/model.py's
+    ``cv_leak_points`` / ``cv_cap_points``); the bias is -V(PL), the bench's sign convention."""
+    rel = {req: klt_report_path(run_dir, cand, sub_id, req) for req in KLT_REQS["capacitor"]}
+    ilk_rep, cval_rep = reps.get("ilk"), reps.get("cval")
+    leaks, caps = {}, {}
+    if ilk_rep is not None:
+        for c, p in zip(ilk_rep["corners"], KLT.cv_leak_points(ilk_rep)):
+            leaks[(p["process"], p["temp"], round(p["bias"], 6))] = (c["corner_id"], p)
+    if cval_rep is not None:
+        for c, p in zip(cval_rep["corners"], KLT.cv_cap_points(cval_rep)):
+            caps[(p["process"], p["temp"], round(p["bias"], 6))] = (c["corner_id"], p)
+    hits = [(b, leaks.get((proc, temp, round(b, 6))), caps.get((proc, temp, round(b, 6))))
+            for b in stim["cv_bias_v"]]
+    found = [x for _, l, c in hits for x in (l, c)]
+    if all(h is None for h in found):
+        return {"status": "missing", "locator": rel,
+                "klt_status": {"ilk": None if ilk_rep is None else "corner_absent",
+                               "cval": None if cval_rep is None else "corner_absent"}}
+    problems = []
+    if ilk_rep is None:
+        problems.append("ilk report not selected")
+    if cval_rep is None:
+        problems.append("cval report not selected")
+    for b, l, c in hits:
+        if l is None:
+            problems.append(f"leakage at bias {b:+g} V absent")
+        elif l[1]["status"] != "pass" or l[1]["leak"] is None:
+            problems.append(f"leakage at bias {b:+g} V klt status {l[1]['status']}")
+        if c is None:
+            problems.append(f"capacitance at bias {b:+g} V absent")
+        elif c[1]["status"] != "pass" or c[1]["cap"] is None:
+            problems.append(f"capacitance at bias {b:+g} V klt status {c[1]['status']}")
+    if problems:
+        return {"status": "failed", "locator": rel, "detail": "; ".join(problems),
+                "klt_status": {"ilk": sorted({l[1]["status"] for _, l, _ in hits if l}),
+                               "cval": sorted({c[1]["status"] for _, _, c in hits if c})}}
+    return {
+        "status": "ok", "locator": rel, "klt_status": {"ilk": "pass", "cval": "pass"},
+        "capacitance_f": {f"{b:+g}V": {"value": c[1]["cap"], "vpl_v": c[1]["vpl"],
+                                       "source": f"{rel['cval']}#corners[{c[0]}].ire,iim"}
+                          for b, _, c in hits},
+        "leakage_a": {f"{b:+g}V": {"value": l[1]["leak"], "vpl_v": l[1]["vpl"],
+                                   "source": f"{rel['ilk']}#corners[{l[0]}].ipl"}
+                      for b, l, _ in hits},
+    }
+
+
+def _klt_cross_check(region: dict, text: str, grid: dict, disc: list, sel: dict):
+    """Recompute each sub-configuration's fast/hot worst |I_off| and slow/cold R_on from
+    the run reports and compare with the klt access record's own per-sub-configuration
+    lines (the record prints 4 significant digits). Mismatch is an inconsistency disclosure."""
+    fh, sc = grid["fast_hot_corner"], grid["slow_cold_corner"]
+    parts = re.split(r"\n  - \*\*(access-[^*\n]+)\*\*\n", text)
+    blocks = dict(zip(parts[1::2], parts[2::2]))
+    checks: dict = {}
+    for sub_id, sub in region["sub_configs"].items():
+        block = blocks.get(sub_id, "")
+        ioff_e = sub["access_corners"].get(fh, {})
+        ron_e = sub["access_corners"].get(sc, {})
+        got_i = max((v["value"] for v in ioff_e.get("ioff_a", {}).values()), default=None)
+        got_r = ron_e.get("ron_ohm", {}).get("value")
+        res = {}
+        for name, got, pattern in (("fast_hot_worst_ioff_a", got_i, r"worst \|I_off\| over OFF-gate biases = ([0-9.e+-]+) A"),
+                                   ("slow_cold_worst_ron_ohm", got_r, r"R_on = ([0-9.e+-]+) ohm")):
+            m = re.search(pattern, block)
+            if m is None or got is None:
+                res[name] = "not_checkable"
+                continue
+            want = float(m.group(1))
+            ok = abs(got - want) <= 6e-5 * abs(want)  # record prints 4 significant digits
+            res[name] = "consistent" if ok else "inconsistent"
+            if not ok:
+                disc.append({"kind": "inconsistent_record_headline", "region": sel["region"],
+                             "record_id": region["record_id"],
+                             "detail": f"{sub_id} {name}: recomputed {got:.4e} vs record text {want:.4e}"})
+        checks[sub_id] = res
+    region["record_headline_cross_check"] = {
+        "corners": {"fast_hot": fh, "slow_cold": sc},
+        "note": "the klt access record's per-sub-configuration fast/hot |I_off| and slow/cold R_on "
+                "lines, recomputed from the same run reports; a consistency check on the record "
+                "text only, not a reported pooled value",
+        "result": checks,
+    }
 
 
 def load_record(root: Path, manifest: dict, sel: dict, sup_map: dict):
@@ -165,6 +556,7 @@ def load_record(root: Path, manifest: dict, sel: dict, sup_map: dict):
         "region": sel["region"],
         "candidate": sel["candidate"],
         "record_id": rid,
+        "input_type": LEGACY_INPUT,
         "record_status": "ok",
         "inputs": {"record": rec_path, "netlist_snapshot": snap_path, "logs": logs_path},
         "provenance": {},
@@ -389,10 +781,16 @@ def build(root: Path, manifest_path: Path) -> tuple[dict, str, str]:
                          f"!= generator {GENERATOR_VERSION}")
     manifest_sha = sha256_bytes(raw)
     bundle_id = manifest_sha[:12]
-    sup_map = superseders(root, f"{manifest['experiment_dir']}/records")
+    records_dir = f"{manifest['experiment_dir']}/records"
+    legacy_sup = superseders(root, records_dir)
+    klt_sup = klt_superseders(root, records_dir)
     regions, disclosures = [], []
     for sel in manifest["records"]:
-        r, d = load_record(root, manifest, sel, sup_map)
+        kind = sel.get("input_type", LEGACY_INPUT)
+        if kind not in INPUT_TYPES:
+            raise SystemExit(f"inputs.json: unknown input_type {kind!r} on record {sel.get('record_id')!r}")
+        r, d = (load_record(root, manifest, sel, legacy_sup) if kind == LEGACY_INPUT
+                else load_klt_record(root, manifest, sel, klt_sup))
         regions.append(r)
         disclosures.extend(d)
     blocking = [d for d in disclosures if d["kind"] not in ("provenance_caveat", "unselected_same_region")]
@@ -447,9 +845,9 @@ def render_md(rep: dict) -> str:
     a("**Item 8 contract: NOT met.** " + rep["item_8_contract"]["reason"] + ".\n")
     a("Generated by `sim/characterization-report/build_report.py` from "
       f"`{rep['inputs_manifest']['path']}` (sha256 `{rep['inputs_manifest']['sha256']}`). "
-      "No simulation was run; every value below is read from a committed raw log and "
-      "carries its locator in `report.json`. Populations are never pooled: each row is one "
-      "region x sub-configuration x corner.\n")
+      "No simulation was run; every value below is read from a committed raw log or klt run "
+      "report and carries its locator in `report.json`. Populations are never pooled: each row "
+      "is one region x sub-configuration x corner.\n")
     a("## Unmeasured\n")
     a("| Quantity | Status | Reason |\n|---|---|---|")
     for u in rep["unmeasured"]:
@@ -470,6 +868,12 @@ def render_md(rep: dict) -> str:
         for d in rep["disclosures"]:
             a(f"| {d['kind']} | {d.get('region', '')} | {d.get('record_id', '')} | {d['detail']} |")
         a("")
+    def _prov(value, label: str) -> str:
+        """A scalar provenance field as-is; a per-bench dict as `access ...; capacitor ...`."""
+        if isinstance(value, dict):
+            return "; ".join(f"{b} {label}: {v}" for b, v in value.items())
+        return f"{label}: {value}"
+
     for r in rep["regions"]:
         a(f"## Region {r['region']} / Candidate {r['candidate']} (record {r['record_id']}, "
           f"record status: {r['record_status']})\n")
@@ -478,9 +882,16 @@ def render_md(rep: dict) -> str:
             continue
         p = r["provenance"]
         a(f"Provenance: PDK open_pdks `{p.get('pdk_revision')}`; netlist: {p.get('netlist_provenance')}; "
-          f"run: {p.get('timestamp_author')}; supersedes: {p.get('supersedes')}.  ")
-        a(f"Record `{r['inputs']['record']}`, snapshot `{r['inputs']['netlist_snapshot']}`, "
-          f"logs `{r['inputs']['logs']}/`.\n")
+          f"{_prov(p.get('timestamp_author'), 'run')}; {_prov(p.get('supersedes'), 'supersedes')}.  ")
+        if r.get("input_type") == KLT_INPUT:
+            inp = r["inputs"]
+            a(f"Input type `klt_run_report`: access record `{inp['access']['record']}` (run "
+              f"`{inp['access']['run_dir']}/`), capacitor record `{inp['capacitor']['record']}` (run "
+              f"`{inp['capacitor']['run_dir']}/`); every run report is pinned and its batch job id is in "
+              "`report.json` under `provenance.run_reports`.\n")
+        else:
+            a(f"Record `{r['inputs']['record']}`, snapshot `{r['inputs']['netlist_snapshot']}`, "
+              f"logs `{r['inputs']['logs']}/`.\n")
         d = r["netlist_defaults"] or {}
         a(f"### Geometry and access sizing (netlist defaults: {d})\n")
         a(r["geometry_note"] + "\n")
@@ -558,8 +969,23 @@ def main(argv=None) -> int:
         ed = manifest["experiment_dir"]
         for sel in manifest["records"]:
             rid = sel["record_id"]
+            if sel.get("input_type", LEGACY_INPUT) == KLT_INPUT:
+                out = {"record_id": rid, "input_type": KLT_INPUT}
+                for bench in KLT_BENCHES:
+                    b = sel[bench]
+                    out[bench] = {
+                        "record_id": b["record_id"],
+                        "record_sha256": sha256_file(root / ed / "records" / f"{b['record_id']}.md"),
+                        "run_dir": b["run_dir"],
+                        "reports": {sub: {req: sha256_file(root / klt_report_path(b["run_dir"], sel["candidate"], sub, req))
+                                          for req in reqs}
+                                    for sub, reqs in b["reports"].items()},
+                    }
+                print(json.dumps(out, indent=2))
+                continue
             print(json.dumps({
                 "record_id": rid,
+                "input_type": LEGACY_INPUT,
                 "record_sha256": sha256_file(root / ed / "records" / f"{rid}.md"),
                 "snapshot_sha256": sha256_file(root / ed / "netlist-snapshots" / f"{rid}.spice"),
                 "logs_tree_sha256": logs_tree_digest(root, root / ed / "corners" / rid),
