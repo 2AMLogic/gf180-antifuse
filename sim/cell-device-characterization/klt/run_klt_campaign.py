@@ -10,7 +10,9 @@ per request, through the shared `sim/harness/klt.py` wrapper: a fleet refusal
 (concurrency cap / no capacity) is retried as the SAME request, bounded by
 `K.BACKOFF`, and a failed submit is never replayed locally. The backend is
 whatever the environment selects (`KLT_SIM_BACKEND`; on the dispatch workers
-that is `batch`, i.e. the Spot fleet). `KLT_CMD` overrides the klt launcher,
+that is `batch`, i.e. the Spot fleet) unless `--backend` says otherwise, and
+`--wait-for-capacity` (default 600 s, the fleet's standing rule) is passed to
+`klt sim` whenever that backend is batch. `KLT_CMD` overrides the klt launcher,
 e.g. `KLT_CMD='uvx --from klayout-tools==0.7.0 klt'` to match the fleet
 runner's klt version (the runner refuses a newer client). A request whose
 submit still fails keeps its evidence in the per-request `report.json` (the
@@ -23,6 +25,13 @@ Ingest: builds one append-only per-region (= per-candidate) Markdown record
 listed separately -- nothing is averaged across sub-configurations or
 regions. A reproduction check compares every klt corner value against the
 legacy harness's committed raw logs and the legacy record's headline numbers.
+
+`--bench cv` (issue #603) runs the capacitor C-V bench instead: the same
+sub-configuration directories' `ilk.json` / `cval.json` pair (operating-point
+leakage at PL and 1 kHz small-signal capacitance; see mk_klt_requests.py),
+ingested as `records/<run-id>-c<N>-cv.md` with its own reproduction check
+against the legacy C-V logs. Both benches share the submit / resume /
+ingest-only paths.
 
 The library itself lives in the sibling model.py (report decoding, grid
 reduction, the legacy reproduction check and `compute_summary`) and render.py
@@ -43,6 +52,7 @@ import os
 import shlex
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -116,9 +126,11 @@ def submit_request(req: Path, out: Path, *, backend: str | None = None,
     return False, detail
 
 
-def submit_one(rundir: Path, sub: str, which: str) -> tuple[str, str, bool, str]:
+def submit_one(rundir: Path, sub: str, which: str, *, backend: str | None = None,
+               capacity_wait_s: int | str | None = None) -> tuple[str, str, bool, str]:
     """Submit one of this campaign's requests; persistence per `submit_request`."""
-    ok, detail = submit_request(REQ_DIR / sub / f"{which}.json", rundir / sub / which)
+    ok, detail = submit_request(REQ_DIR / sub / f"{which}.json", rundir / sub / which,
+                                backend=backend, capacity_wait_s=capacity_wait_s)
     return sub, which, ok, detail
 
 
@@ -145,9 +157,12 @@ def submit_jobs(rundir: Path, jobs: list[tuple[str, str]], parallel: int, submit
             fh.write("".join(errs))
 
 
-def submit_all(rundir: Path, cands: list[int], parallel: int, only_missing: bool = False) -> None:
-    jobs = [(sub, w) for n in cands for sub in M.sub_names(n) for w in ("ioff", "ron")]
-    submit_jobs(rundir, jobs, parallel, submit_one, only_missing)
+def submit_all(rundir: Path, cands: list[int], parallel: int, only_missing: bool = False, *,
+               bench: str = "access", backend: str | None = None,
+               capacity_wait_s: int | str | None = None) -> None:
+    jobs = [(sub, w) for n in cands for sub in M.sub_names(n) for w in M.BENCH_REQS[bench]]
+    submit_jobs(rundir, jobs, parallel,
+                partial(submit_one, backend=backend, capacity_wait_s=capacity_wait_s), only_missing)
 
 
 def ingest(rundir: Path, cands: list[int]) -> None:
@@ -160,25 +175,52 @@ def ingest(rundir: Path, cands: list[int]) -> None:
               f"grid_ok={summary['regions'][str(n)]['grid_ok']}")
 
 
+def ingest_cv(rundir: Path, cands: list[int]) -> None:
+    """The capacitor C-V bench's ingest: `summary.json` + `records/<run-id>-c<N>-cv.md`."""
+    run_id = rundir.name
+    summary = M.compute_cv_summary(rundir, cands)
+    R.write_once(rundir / "summary.json", json.dumps(summary, indent=2) + "\n")
+    for n in cands:
+        R.write_once(EXP / "records" / f"{run_id}-c{n}-cv.md", RENDER.render_cv_record(rundir, run_id, n, summary))
+        print(f"record: records/{run_id}-c{n}-cv.md  grid_ok={summary['regions'][str(n)]['grid_ok']}")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--candidates", default="1,2,3")
+    ap.add_argument("--bench", choices=tuple(M.BENCH_REQS), default="access",
+                    help="access: the ioff/ron pair (default); cv: the capacitor C-V ilk/cval pair (issue #603)")
     ap.add_argument("--parallel", type=int, default=2, help="concurrent klt submits (each is a fleet job, not local ngspice)")
+    ap.add_argument("--backend", default=None,
+                    help="passed to klt sim as --backend (default: whatever KLT_SIM_BACKEND selects)")
+    ap.add_argument("--wait-for-capacity", type=int, default=600, metavar="SECONDS",
+                    help="passed to klt sim as --wait-for-capacity when the backend is batch (an explicit "
+                         "--backend batch, else KLT_SIM_BACKEND=batch) -- the fleet's standing rule for batch "
+                         "submits; never passed to a non-batch backend, which klt refuses (default 600; 0 = one attempt)")
     ap.add_argument("--ingest-only", metavar="RUNDIR", help="skip submission; ingest an existing run directory")
     ap.add_argument("--resume", metavar="RUNDIR", help="re-submit only requests with no report in RUNDIR, then ingest")
     args = ap.parse_args(argv)
     cands = [int(x) for x in args.candidates.split(",") if x.strip()]
+    # `--wait-for-capacity` is a batch-only klt flag (klt refuses it by name on
+    # any other backend): pass it only when the backend resolves to batch.
+    backend = args.backend or os.environ.get("KLT_SIM_BACKEND")
+    wait = args.wait_for_capacity if backend == "batch" else None
     if args.ingest_only:
         rundir = Path(args.ingest_only).resolve()
     elif args.resume:
         rundir = Path(args.resume).resolve()
-        submit_all(rundir, cands, args.parallel, only_missing=True)
+        submit_all(rundir, cands, args.parallel, only_missing=True, bench=args.bench,
+                   backend=args.backend, capacity_wait_s=wait)
     else:
         run_id = R.allocate_record_id(EXP, REPO)
         rundir = RUNS_DIR / run_id
         rundir.mkdir(parents=True)
-        submit_all(rundir, cands, args.parallel)
-    ingest(rundir, cands)
+        submit_all(rundir, cands, args.parallel, bench=args.bench,
+                   backend=args.backend, capacity_wait_s=wait)
+    if args.bench == "cv":
+        ingest_cv(rundir, cands)
+    else:
+        ingest(rundir, cands)
     return 0
 
 
