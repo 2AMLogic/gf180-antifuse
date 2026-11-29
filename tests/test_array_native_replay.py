@@ -107,7 +107,7 @@ class ArrayNativeReplayTest(unittest.TestCase):
                 self.assertEqual(report["violation_count"], evidence["replay"]["total"])
                 self.assertEqual(report["engine"], "klayout")
 
-    def test_disputed_rules_vanish_and_common_rules_are_identical(self):
+    def test_linux_replays_drop_the_disputed_rules_and_match_the_common_markers(self):
         for name, (path, total, _, delta) in TARGETS.items():
             with self.subTest(target=name):
                 archive, report, comparison = self.archive[name], self.report[name], self.evidence[name]["comparison"]
@@ -212,7 +212,7 @@ class ArrayNativeReplayTest(unittest.TestCase):
         self.assertNotIn("/home/", self.package + json.dumps(self.evidence))
         self.assertNotIn("/Users/", self.package + json.dumps(self.evidence))
 
-    def test_archive_evidence_links_the_replay_as_the_current_reference(self):
+    def test_archive_evidence_links_the_linux_capture(self):
         for name, key, archived in (("density", "delivered_gds_sha256", "after_markers"),
                                     ("guard-spacing", "filled_sha256", "after")):
             with self.subTest(target=name):
