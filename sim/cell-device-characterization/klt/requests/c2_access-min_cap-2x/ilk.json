@@ -1,0 +1,79 @@
+{
+  "netlist": "body_cv.spice",
+  "engine": "ngspice",
+  "netlist_source": "schematic",
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "options": {
+    "timeout_s": 60,
+    "keep_artifacts": false,
+    "stage_model_inputs": false,
+    "ngspice_init": [
+      "set measureprec=7"
+    ]
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "moscap_typical",
+        "sections": [
+          "typical",
+          {
+            "lib": "libs.tech/ngspice/smbb000149.ngspice",
+            "section": "typical"
+          },
+          "moscap_typical"
+        ]
+      },
+      {
+        "name": "moscap_ff",
+        "sections": [
+          "typical",
+          {
+            "lib": "libs.tech/ngspice/smbb000149.ngspice",
+            "section": "typical"
+          },
+          "moscap_ff"
+        ]
+      },
+      {
+        "name": "moscap_ss",
+        "sections": [
+          "typical",
+          {
+            "lib": "libs.tech/ngspice/smbb000149.ngspice",
+            "section": "typical"
+          },
+          "moscap_ss"
+        ]
+      }
+    ],
+    "supply_v": {
+      "vpl": [
+        6.0,
+        3.0,
+        0.0,
+        -3.0,
+        -6.0
+      ]
+    },
+    "temperature_c": [
+      -40,
+      27,
+      125
+    ]
+  },
+  "analysis": {
+    "kind": "dc",
+    "args": "vbl 0 0 1"
+  },
+  "measurements": [
+    {
+      "name": "ipl",
+      "spice": ".meas dc ipl MAX i(vpl)",
+      "unit": "A"
+    }
+  ]
+}

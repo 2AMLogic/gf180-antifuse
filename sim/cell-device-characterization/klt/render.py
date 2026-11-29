@@ -125,3 +125,124 @@ def render_record(rundir: Path, run_id: str, n: int, summary: dict, *,
     L.append(f"- **Supersedes**: {('`' + prior + '`') if prior else '(none)'} (PDK re-pin, open_pdks `c6d73a3...` -> `{PDK.PINNED_OPEN_PDKS[:8]}...`; that record is unchanged). Legacy reproduction baseline `{leg_id}` (driver retired, #158) is still compared against above.")
     L.append("")
     return "\n".join(L)
+
+
+def render_cv_record(rundir: Path, run_id: str, n: int, summary: dict, *,
+                     pdk_text: str | None = None, timestamp: str | None = None) -> str:
+    """Markdown text of `records/<run_id>-c<n>-cv.md`, the capacitor C-V bench (issue #603).
+
+    Same inputs and defaults as ``render_record`` (``pdk_text``, ``timestamp``,
+    the prior-record lookup pinned through ``model.prior_cv_record``).
+    """
+    region = M.CANDS[n]
+    sc = summary["regions"].get(str(n), {})
+    leg_id = sc.get("legacy_record")
+    if leg_id is None:
+        leg_id = M.legacy_record_for(n)[0]
+    pdk_text = M.pdk_field() if pdk_text is None else pdk_text
+    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if timestamp is None else timestamp
+    cand = next(c for c in M.RE.CANDIDATES if c.n == n)
+    biases = M.RE.cv_bias_points(cand)
+    def lab(b: float) -> str:
+        return f"{b:+g} V"
+
+    L = []
+    rid = f"{run_id}-c{n}-cv"
+    L.append(f"# Record {rid}")
+    L.append("")
+    L.append(f"- **Record ID**: {rid}")
+    L.append(
+        "- **Claim**: `spec/architecture.md#3-sneak-path-analysis-partially-programmed-array` (the "
+        "unprogrammed-cell current floor) and `spec/cell-candidates.md`'s flagged post-breakdown-model gap "
+        "(no stock leakage branch exists to characterize; this bench measures what the stock model actually has). "
+        f"Region {region} / Candidate {n} (`spec/split-axis-plan.md`, `spec/cell-candidates.md`). Capacitor C-V bench "
+        "(pre-breakdown capacitance and leakage through the committed 1T1C cell) re-expressed as a `klt sim` "
+        "request set (issue #603); the access-device bench is NOT part of this record."
+    )
+    L.append(f"- **PDK revision**: {pdk_text}; fleet runner image bakes the same revision (2AMLogic/2am#6871)")
+    L.append(f"- **Netlist provenance**: schematic (`design/netlists/cell_candidate{n}.spice`, included unchanged)")
+    L.append("- **Corner matrix run** (every axis below is a `klt sim` request axis except geometry/sizing):")
+    L.append("  - Capacitor moscap process: moscap_typical, moscap_ff, moscap_ss; the access device's own MOS "
+             "section is fixed at `typical` (its ON conduction is not the quantity under test here)")
+    L.append("  - Temperature: -40, 27, 125 degC")
+    L.append(f"  - Capacitor gate(CN)-to-plate(PL) bias: {' / '.join(f'{b:+g}' for b in biases)} V, driven on PL as "
+             "V(PL) = -bias with BL held at 0 V (the bench's sign convention, see README); corner naming is "
+             "`nosupply` -- the swept quantity is the capacitor's own bias, not a rail")
+    L.append("  - Access-device sizing x capacitor geometry: min/2x x min/2x -- one request pair per "
+             "sub-configuration (not a klt corner axis; see README). **Values used are the committed "
+             "netlist-default geometry and its doublings, NOT the ratified split-axis levels** "
+             "(unchanged caveat from the legacy record).")
+    L.append(f"  - Requests: `sim/cell-device-characterization/klt/requests/c{n}_access-*/{{ilk,cval}}.json` "
+             "(`ilk`: single-point `dc` standing in for `.op`, |I(vpl)| at ingest; `cval`: `ac` at 1 kHz with "
+             "AC 1 on vpl, C = |I(vpl)| / (2 pi f) at ingest)")
+    L.append("- **Result** (one block per sub-configuration; nothing is averaged across sub-configurations):")
+    for sub in M.sub_names(n):
+        rl, rc = M.load_report(rundir, sub, "ilk"), M.load_report(rundir, sub, "cval")
+        s = sub.split("_", 1)[1]
+        L.append(f"  - **{s}**")
+        if rl is None or rc is None or rl["errored"] or rc["errored"]:
+            L.append("    - NOT RESOLVED: the klt submit for this sub-configuration produced no usable report "
+                     "(see `submit-errors*.txt` and the per-request `report.json` in the run directory). No local fallback was run.")
+            for w, rep_ in (("ilk", rl), ("cval", rc)):
+                if rep_ is not None:
+                    msgs = sorted({d["message"] for c in rep_["corners"] for d in c["diagnostics"]})
+                    for m in msgs[:2]:
+                        L.append(f"      - `{w}` report diagnostic (verbatim): {m}")
+            continue
+        pl, pc = M.cv_leak_points(rl), M.cv_cap_points(rc)
+        bad = (sum(1 for p in pl if p["status"] != "pass" or p["leak"] is None)
+               + sum(1 for p in pc if p["status"] != "pass" or p["cap"] is None))
+        expected = {(proc, t, round(b, 6)) for proc in M.MOSCAP for t in M.TEMPS for b in biases}
+        missing = len(expected - {M.cv_key(p) for p in pl}) + len(expected - {M.cv_key(p) for p in pc})
+        rem_l = (rl.get("environment") or {}).get("remote") or {}
+        rem_c = (rc.get("environment") or {}).get("remote") or {}
+        L.append(f"    - klt corners: ilk {rl['corner_count']} (pass {rl['passed']}), cval {rc['corner_count']} "
+                 f"(pass {rc['passed']}); unresolved: {bad}; missing from the expected grid: {missing}; "
+                 f"batch jobs `{rem_l.get('job_id')}` / `{rem_c.get('job_id')}`")
+        caps = [p for p in pc if p["cap"] is not None]
+        leaks = [p for p in pl if p["leak"] is not None]
+        for label, pick in (("C min", min), ("C max", max)):
+            if caps:
+                e = pick(caps, key=lambda p: p["cap"])
+                L.append(f"    - {label} = {sci(e['cap'])} F at `{e['process']}_{e['temp']}c_nosupply`, bias {lab(e['bias'])}")
+        if leaks:
+            e = max(leaks, key=lambda p: p["leak"])
+            L.append(f"    - max |I_lk| = {sci(e['leak'])} A at `{e['process']}_{e['temp']}c_nosupply`, bias {lab(e['bias'])}")
+        kc = {M.cv_key(p): p["cap"] for p in caps}
+        kl = {M.cv_key(p): p["leak"] for p in leaks}
+        L.append("    - full grid (C at 1 kHz, F / |I_lk|, A); columns are the capacitor bias V(CN)-V(PL):")
+        L.append("")
+        head = " | ".join(f"{b:+g} V C / abs I_lk" for b in biases)
+        L.append(f"      | process | temp | {head} |")
+        L.append("      |---|---|" + "---|" * len(biases))
+        for proc in M.MOSCAP:
+            for t in M.TEMPS:
+                cells = []
+                for b in biases:
+                    k = (proc, t, round(b, 6))
+                    cells.append(f"{sci(kc.get(k))} / {sci(kl.get(k))}")
+                L.append(f"      | {proc} | {t} | " + " | ".join(cells) + " |")
+        L.append("")
+    resolved = [v for v in sc.get("sub_configs", {}).values() if v.get("resolved")]
+    leg_l_max = max((v["legacy_max_abs_leak_a"] or 0.0) for v in resolved) if resolved else None
+    L.append(f"  - **Reproduction check against the legacy harness** (`{leg_id}`): stated tolerance {M.TOL_REL*100:.0f}% relative; "
+             f"max relative deviation over {sc.get('n_compared', 0)} compared capacitance values: C "
+             f"**{sc.get('max_dev_cap', 'n/a')}**; all grid values within tolerance: **{sc.get('grid_ok')}**. "
+             f"The legacy `ilk_n` values are the stock model's structural zero (max magnitude {sci(leg_l_max)} A) "
+             "and are not compared; the klt leakage is reported above as measured.")
+    L.append("  - Capacitor leakage caveat: the stock `cap_*` subcircuit is a single voltage-dependent capacitance "
+             "with no DC branch (`spec/cell-candidates.md`), so every |I_lk| above is a model-structural / numerical "
+             "floor value, not a measurement of oxide leakage. It is recorded, not omitted, as the zero-order "
+             "comparison point for a future breakdown-augmented model's leakage branch. Capacitance values are "
+             "pre-breakdown, stock-model results at rated-voltage validity; the bias points are this experiment's "
+             "placeholder stimulus, not ratified spec numbers.")
+    L.append("- **Links**:")
+    L.append("  - Request set + generator: `sim/cell-device-characterization/klt/` (`mk_klt_requests.py`)")
+    L.append(f"  - klt reports: `sim/cell-device-characterization/klt/runs/{run_id}/`")
+    L.append(f"- **Timestamp / author**: {timestamp}, agent-builder")
+    prior = M.prior_cv_record(n, rid)
+    L.append(f"- **Supersedes**: {('`' + prior + '`') if prior else '(none)'} (first `klt sim` expression of the "
+             f"capacitor C-V bench, issue #603). Legacy reproduction baseline `{leg_id}` (driver retired, #158) "
+             "is compared against above.")
+    L.append("")
+    return "\n".join(L)
