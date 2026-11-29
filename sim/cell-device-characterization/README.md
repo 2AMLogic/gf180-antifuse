@@ -237,12 +237,14 @@ Per candidate (= per `spec/split-axis-plan.md` region):
 
 ## Running it
 
-The PVT grid runs as a `klt sim` campaign (next section); on a dispatch worker
-it goes to the Spot batch fleet and is never looped locally:
+The PVT grid runs as a `klt sim` campaign (next section); with
+`KLT_SIM_BACKEND=batch` exported (as on a dispatch worker), it goes to the Spot
+batch fleet and is never looped locally (with `KLT_SIM_BACKEND` unset on a
+fresh shell, `klt` defaults to `local`):
 
 ```bash
-python3 sim/run_corners.py cell-device-characterization
-# equivalently
+export KLT_SIM_BACKEND=batch
+python3 sim/cell-device-characterization/klt/run_klt_campaign.py
 python3 sim/cell-device-characterization/klt/run_klt_campaign.py --candidates 1,2,3
 ```
 
@@ -253,6 +255,23 @@ as the shared candidate/parameter library that
 `sim/cell-breakdown-model/run_experiment.py` loads. Every klt run mints a
 fresh run id and never overwrites existing evidence, per `sim/README.md`'s
 append-only rule.
+
+## Layout
+
+```
+sim/cell-device-characterization/
+  run_experiment.py            library: candidate table, grid constants and bias-level helpers (loaded by
+                               sim/cell-breakdown-model as CHAR); the legacy local-ngspice driver is retired (#158)
+  klt/mk_klt_requests.py       generates klt/requests/ (deterministic; the result is checked in)
+  klt/model.py                 library: report decoding, grid reduction, legacy reproduction check, compute_summary
+  klt/render.py                library: the per-region Markdown record (render_record)
+  klt/run_klt_campaign.py      CLI driver: submits via harness.klt, ingests through model.py + render.py; library
+                               facade re-exporting model.py + render.py (klt/post-layout loads it as RK)
+  klt/requests/                the checked-in `klt sim` request set, one ioff/ron pair per sub-configuration
+  klt/runs/<run-id>/           per-request report.json (+ .sha256), submit-errors*.txt, summary.json (append-only)
+  klt/post-layout/             the paired schematic-vs-extracted probe (issue #447; own README and runner)
+  testbench/, corners/, netlist-snapshots/, records/   legacy harness evidence and every record (append-only)
+```
 
 ## klt sim campaign (issue #63)
 
@@ -266,9 +285,18 @@ append-only reproduction baseline.
 ```bash
 python3 sim/cell-device-characterization/klt/mk_klt_requests.py        # regenerate klt/requests/ (deterministic)
 python3 sim/cell-device-characterization/klt/run_klt_campaign.py       # submit (backend from $KLT_SIM_BACKEND) + ingest
-python3 sim/cell-device-characterization/klt/run_klt_campaign.py --resume klt/runs/<run-id> --candidates 1,3   # re-submit only requests with no report
+python3 sim/cell-device-characterization/klt/run_klt_campaign.py --resume klt/runs/<run-id> --candidates 1,3   # re-submit only requests with no usable report
 python3 sim/cell-device-characterization/klt/run_klt_campaign.py --ingest-only klt/runs/<run-id>
 ```
+
+Submissions go through the shared `sim/harness/klt.py` wrapper: while the
+campaign is still running, a fleet refusal (`BATCH_MAX_CONCURRENT_INSTANCES`,
+`batch_no_capacity`) is retried as the same request with bounded backoff
+(`K.BACKOFF`), never replayed locally. If the run is interrupted anyway (or
+the retry budget runs out), `--resume` re-submits only the requests whose run
+directory holds no usable report -- completed reports and their sidecars are
+kept as committed, and ingest reuses the same run ID. `--ingest-only`
+submits nothing.
 
 - **Requests**: `klt/requests/c<N>_access-<sizing>_cap-<geometry>/{body.spice,ioff.json,ron.json}`.
   The cell is the committed `design/netlists/cell_candidate<N>.spice`,
@@ -378,3 +406,14 @@ not an average across regions or sub-configurations. No absolute floor was
 needed: every legacy value is far above zero (gmin-floor-limited I_off,
 >= 1e-13 A scale, compared relatively). The capacitor C-V bench remains
 unmigrated.
+
+## Post-layout probe (issue #447)
+
+`klt/post-layout/` re-runs the same bench (I_off, R_on, at the two named bound
+corners only) as **paired** `klt sim` requests: one leg on the cell's
+fixed-geometry `layout/<cell>/lvs_reference.spice`, one leg on the
+`klt pex`-extracted netlist of the drawn GDS (`layout/<cell>/pex/`). It is a
+separate probe with its own README, request generator and run records -- see
+`klt/post-layout/README.md` (this section is only the pointer). Nothing in it
+grades or cites a T1 row; it exists to find out whether the item-7 route works
+for these devices at all.

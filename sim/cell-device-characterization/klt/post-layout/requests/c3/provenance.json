@@ -1,0 +1,55 @@
+{
+  "cell": "cell_candidate3",
+  "gds": "layout/cell_candidate3/cell_candidate3.gds",
+  "gds_sha256": "sha256:a388126da5fb2220a6c4595872dc16f03295fc5a78cd493933d56560be9b1610",
+  "bench_nets": [
+    "BL",
+    "WL",
+    "PL",
+    "VB"
+  ],
+  "schematic": {
+    "leg": "schematic",
+    "dut": "layout/cell_candidate3/lvs_reference.spice",
+    "dut_sha256": "sha256:c385fa9855ce420855f8f5c8f2bfb0bffb4110ada7f6d54b500ec24fb29e9566",
+    "subckt_pin_order": [
+      "BL",
+      "WL",
+      "PL",
+      "VB"
+    ]
+  },
+  "extracted": {
+    "leg": "extracted",
+    "dut": "layout/cell_candidate3/pex/extracted.spice",
+    "dut_sha256": "sha256:b1361a90e71e0bb58f6e2db179a0a8ab32da567c68c3e7df9d16b044f6e9c50f",
+    "subckt_pin_order": [
+      "BL",
+      "PL",
+      "VB",
+      "WL"
+    ]
+  },
+  "extracted_pin_map": [
+    {
+      "position": 1,
+      "extracted_pin": "BL",
+      "bench_net": "BL"
+    },
+    {
+      "position": 2,
+      "extracted_pin": "PL",
+      "bench_net": "PL"
+    },
+    {
+      "position": 3,
+      "extracted_pin": "VB",
+      "bench_net": "VB"
+    },
+    {
+      "position": 4,
+      "extracted_pin": "WL",
+      "bench_net": "WL"
+    }
+  ]
+}

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """sim/program-read-legs -- program-leg / read-leg benches and margin tables.
 
-Run through the shared entry point:
+Run directly:
 
-    python3 sim/run_corners.py program-read-legs [--benches ...] [--probe]
+    python3 sim/program-read-legs/run_experiment.py [--benches ...] [--probe]
 
-Unlike sim/cell-device-characterization (which drives ngspice itself), this
-experiment expresses every grid as a ``klt sim`` request (corners axes), so a
-multi-corner sweep goes to whichever backend ``KLT_SIM_BACKEND`` / ``--backend``
-selects -- the Spot batch fleet on the dispatch hosts. This script never loops
-over ngspice itself. ``--probe`` runs ONE typical corner on the ``local``
-backend, as a debug aid only; its output is not evidence and is not recorded.
+Every grid in this experiment is expressed as a ``klt sim`` request (corners
+axes), so a multi-corner sweep goes to whichever backend ``KLT_SIM_BACKEND`` /
+``--backend`` selects -- export ``KLT_SIM_BACKEND=batch`` for the Spot batch
+fleet (the dispatch-host default); when unset, ``klt`` defaults to ``local``.
+This script never loops over ngspice itself. ``--probe`` runs ONE typical
+corner on the ``local`` backend, as a debug aid only; its output is not
+evidence and is not recorded.
 
 Benches (see README.md):
     exclusion        PROG_EN/READ_EN states x VPP x bit-line level, both legs
@@ -24,7 +25,7 @@ Stdlib only (klt is the only external tool; set KLT to override its path).
 The library itself lives in the siblings model.py (constants, request/bench
 builders, analysis and statistics) and render.py (the record renderers);
 this file is the CLI driver and re-exports their surface, so loading
-run_experiment.py as a library (as sim/run_corners.py and the tests do)
+run_experiment.py as a library (as the tests do)
 keeps every attribute unchanged.
 """
 
@@ -45,7 +46,7 @@ sys.path.insert(0, str(SIM_DIR))
 
 from harness import evidence_store as ES  # noqa: E402
 from harness import klt as K  # noqa: E402
-from harness.modload import load_module  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
 
@@ -86,16 +87,8 @@ render_record = RENDER.render_record
 WORK = THIS_DIR / ".work"          # git-ignored scratch (host-specific paths)
 
 
-def __getattr__(name: str):
-    """Re-export model.py's and render.py's library surface under this module,
-    so `load_module(.../run_experiment.py)` callers see the attribute set the
-    pre-split single file had."""
-    for src in (M, RENDER):
-        try:
-            return getattr(src, name)
-        except AttributeError:
-            continue
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
+__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
 # ---------------------------------------------------------------------------

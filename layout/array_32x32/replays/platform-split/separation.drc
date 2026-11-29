@@ -1,0 +1,17 @@
+# Evaluate the foundry rule's separation/exclusion calculation on its two
+# recorded input regions. No PDK helper, device recognition or hierarchy is used.
+require 'json'
+source($input, 'guard_pair')
+threads(1)
+flat
+report('guard-pair', $json + '.lyrdb')
+well = input(1, 0)
+guard = input(2, 0)
+mid = well.edges.centers(0, 0.99)
+exc = well.drc(separation(guard, euclidian) <= 15.um).polygons(0.001.um)
+errors = mid.not_interacting(exc).and(guard.holes)
+bounds = []
+exc.each { |p| bounds << [p.bbox.left, p.bbox.bottom, p.bbox.right, p.bbox.top] }
+edges = []
+errors.each { |e| edges << [e.x1, e.y1, e.x2, e.y2] }
+File.write($json, JSON.generate({ exclusion_bounds: bounds.sort, markers: edges.sort }))

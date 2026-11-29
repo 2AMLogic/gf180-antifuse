@@ -13,7 +13,7 @@
   "gates": [
     {
       "gate_id": "gate0",
-      "net": "PL",
+      "net": null,
       "gate_area_um2": 0.56,
       "antenna_verdict": "unchecked",
       "levels": [
@@ -270,11 +270,11 @@
     "pdk": null,
     "deck": null,
     "input": {
-      "content_hash": "sha256:eeba35dcb209f2a9c41123f34435b8b82f0168a595e02de2861b0ff7b8fa2d00",
+      "content_hash": "sha256:977bf49d703ba0a5402a7e9210ac0acb41be92fdc0b065e49d57f7ce76a65799",
       "role": "layout"
     },
     "spec": {
-      "content_hash": "sha256:41392d197eac6b8a6ce3fbf248a1b4abc5ef8a03ea59acbaddebf411bd4b354e"
+      "content_hash": "sha256:bfb39429818cf49a278dc80b38b9ea7df7d4d2813cc18a675fd6e828c175ed00"
     },
     "devices": [],
     "net_exclusions": [],

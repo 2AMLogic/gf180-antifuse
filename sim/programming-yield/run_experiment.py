@@ -22,8 +22,8 @@ workarounds are identical by construction.
 The library itself lives in the siblings model.py (campaign constants, deck
 and request builders, statistical analysis, saved-report loaders) and
 render.py (the record renderer); this file is the CLI driver and re-exports
-their surface, so loading run_experiment.py as a library (as
-sim/run_corners.py does) keeps every attribute unchanged.
+their surface, so loading run_experiment.py as a library
+keeps every attribute unchanged.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness import evidence_store as ES  # noqa: E402
-from harness.modload import load_module  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
 
@@ -58,18 +58,8 @@ CHECK = M.CHECK
 BD_DIR = M.BD_DIR
 
 
-def __getattr__(name: str):
-    """Re-export model.py's and render.py's library surface under this module,
-    so `load_module(.../run_experiment.py)` callers see the attribute set the
-    pre-split single file had. Dynamic on purpose: module state that the CLI
-    mutates in place (`PARAMS`, updated by main) must be read through to the
-    owning module, not frozen at load time."""
-    for src in (M, RENDER):
-        try:
-            return getattr(src, name)
-        except AttributeError:
-            continue
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
+__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
 # ---------------------------------------------------------------------------
