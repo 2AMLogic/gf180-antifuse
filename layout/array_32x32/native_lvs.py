@@ -46,9 +46,9 @@ def native_reference(source, original_pullup=False):
     return "\n".join(lines) + "\n"
 
 
-def physical_fault(source, kind, dest):
+def physical_fault(source, kind, dest, hv10_directory=None):
     if kind in ("select_open", "row_short"):
-        sites, _ = probe(source)
+        sites, _ = probe(source, hv10_directory=hv10_directory)
         fault_copy(source, "open" if kind == "select_open" else "short", sites, dest)
         return
     layout = db.Layout()
@@ -111,20 +111,22 @@ def read_xref(path):
             "layout_devices": dict(sorted(devices.items()))}
 
 
-def run(case, out, native, array_layout):
-    folder = HERE if case in CASES[:4] else SHIFT
-    source = array_layout if folder == HERE else folder / (folder.name + ".gds")
+def run(case, out, native, array_layout, hv10_directory=None):
+    is_array = case in CASES[:4]
+    folder = HERE if is_array else (hv10_directory or SHIFT)
+    top = HERE.name if is_array else SHIFT.name
+    source = array_layout if is_array else folder / (top + ".gds")
     ref = folder / "reference.spice"
     work = out / case
     work.mkdir(exist_ok=True, parents=True)
     layout = source
     if case in ("select_open", "row_short", "missing_pwell", "body_open"):
         layout = work / "fault.gds"
-        physical_fault(source, case, layout)
+        physical_fault(source, case, layout, hv10_directory)
     cdl = work / "reference.cdl"
     cdl.write_text(native_reference(ref, original_pullup=case == "schematic_pullup"))
     argv = [sys.executable, str(native / "run_lvs.py"), "--layout=" + str(layout),
-            "--netlist=" + str(cdl), "--variant=D", "--topcell=" + folder.name,
+            "--netlist=" + str(cdl), "--variant=D", "--topcell=" + top,
             "--run_dir=" + str(work), "--run_mode=flat", "--top_lvl_pins",
             "--combine", "--purge", "--purge_nets"]
     with (work / "run.log").open("w") as log:
@@ -145,10 +147,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", choices=CASES, action="append")
     parser.add_argument("--array-layout", type=Path, default=HERE / "array_32x32.gds")
+    parser.add_argument("--hv10-directory", type=Path, help="ls_hv10 master used by the assembled array")
     args = parser.parse_args()
     native = Path(os.environ["PDK_ROOT"]).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
     for case in args.case or CASES:
-        run(case, args.output.resolve(), native, args.array_layout.resolve())
+        run(case, args.output.resolve(), native, args.array_layout.resolve(), args.hv10_directory)
 
 
 if __name__ == "__main__":
