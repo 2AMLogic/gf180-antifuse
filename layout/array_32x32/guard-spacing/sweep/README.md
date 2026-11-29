@@ -52,8 +52,8 @@ The archived reports carry it at both anchors.
 
 | Point | Archived report | Archived total | Fresh total | Filled GDS | Rule delta, fresh minus archived |
 |---|---|---:|---:|---|---|
-| 0 µm | [`density/native-drc.json.gz`](../density/native-drc.json.gz) | 258 | 244 | identical (`a264fc6d…`) | `MDN.10c` −6, `MDN.5c` −5, `MDP.4b` −3 |
-| 15 µm | [`native-drc.json.gz`](native-drc.json.gz) | 251 | 244 | identical (`a46d5775…`) | `MDN.10c` −6, `MDN.5c` −1 |
+| 0 µm | [`density/native-drc.json.gz`](../../density/native-drc.json.gz) | 258 | 244 | identical (`a264fc6d…`) | `MDN.10c` −6, `MDN.5c` −5, `MDP.4b` −3 |
+| 15 µm | [`native-drc.json.gz`](../native-drc.json.gz) | 251 | 244 | identical (`a46d5775…`) | `MDN.10c` −6, `MDN.5c` −1 |
 
 The harness reproduces both anchor layouts byte for byte: the 0 µm filled
 GDS is the committed density baseline, its shifter is the committed
@@ -65,7 +65,7 @@ at both anchors. The entire difference is the three rules `MDN.10c`,
 missing here, at both anchors and at the three interior points.
 
 This is the same gap the repository already records for
-[`array_region_ii`](../../array_region_ii/README.md#native-mdn-replay): its
+[`array_region_ii`](../../../array_region_ii/README.md#native-mdn-replay): its
 original macOS capture lists `MDN.10c` and `MDN.5c` markers that fresh Linux
 and macOS replays both return without, and the cause of the original
 capture's extra markers remains open. The archived `ls_hv10` delta
