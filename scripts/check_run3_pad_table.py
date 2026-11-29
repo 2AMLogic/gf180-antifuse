@@ -14,10 +14,13 @@ Against the committed files (issue #275), verifies that:
   3. the netlist's per-cell geometry matches the source that binds each
      half -- capacitor W/L against the Decision table of
      spec/capacitor-geometry-decision.md (binding), access W/L against the
-     drawn XM1 literals of the committed layout/cell_*/lvs_reference.spice.
+     drawn XM1 literals of the committed layout/cell_*/lvs_reference.spice,
+     and the netlist XC1 (device and every drawn param) against the drawn
+     XC1 of each drawn cell that has a chip cell.
 
-The capacitor half deliberately disagrees with all seven committed drawn
-cells until #296 lands; that expected disagreement is NOT checked here.
+The capacitor half is checked against the ratified Decision table, not
+against the drawn cells' XC1 lines; the two have agreed since #296 redrew
+the capacitor at the ratified levels (closed 2026-11-17).
 design/check-geometry-basis.py owns the design <-> layout geometry boundary.
 
 Stdlib only. Exit 0 clean, 1 on any failure.
@@ -311,6 +314,38 @@ def check_geometry(netlist_text: str, decision_text: str,
                                 f"(layout/{name}/lvs_reference.spice)")
             except ValueError:
                 errs.append(f"{name}: unparsable access {param} ({a} vs {b})")
+
+    # --- capacitor-vs-drawn half: the netlist's XC1 literals against the
+    # drawn XC1 of every drawn cell that has a chip cell. The ratified half
+    # above binds the netlist to the Decision table; this one binds it to
+    # the committed layout (#597). ---
+    for name in sorted(drawn_cells):
+        if name in FALLBACK_CELLS:
+            continue  # bare-capacitor fallback (#372): no chip cell yet
+        drawn = parse_netlist(drawn_cells[name],
+                              require_top=False)["cells"].get(name)
+        if drawn is None or name not in chip_cells:
+            continue  # reported (or array-only-skipped) by the access half
+        got, ref = chip_cells[name]["xc1"], drawn["xc1"]
+        if got is None or ref is None:
+            errs.append(f"{name}: missing XC1 capacitor line "
+                        f"({'netlist' if got is None else 'drawn reference'})")
+            continue
+        if got["device"] != ref["device"]:
+            errs.append(f"{name}: capacitor device '{got['device']}' != drawn "
+                        f"'{ref['device']}' (layout/{name}/lvs_reference.spice)")
+        for param in sorted(ref["params"]):
+            a, b = got["params"].get(param), ref["params"][param]
+            if a is None:
+                errs.append(f"{name}: capacitor XC1 missing {param}= "
+                            f"(netlist: {a}, drawn: {b})")
+                continue
+            try:
+                if _num(a) != _num(b):
+                    errs.append(f"{name}: capacitor {param}={a} != drawn "
+                                f"{param}={b} (layout/{name}/lvs_reference.spice)")
+            except ValueError:
+                errs.append(f"{name}: unparsable capacitor {param} ({a} vs {b})")
 
     unbacked = sorted(set(chip_cells) - set(drawn_cells))
     if unbacked:
