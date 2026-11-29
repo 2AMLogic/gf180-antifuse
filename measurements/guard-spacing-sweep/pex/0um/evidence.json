@@ -1,0 +1,141 @@
+{
+  "guard_spacing_um": "0",
+  "layout_sha256": "e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
+  "reference_sha256": "ffe3916a4a4f5b3281e60240b28d38979a3d9dc67ff82064669605ef28514589",
+  "netlist_sha256": "9c33e8436eff8b8c6be1fa56449e4721a92a2c252227cf0c4a1a5c240f29fa90",
+  "report": "pex_report.json.gz",
+  "netlist": "extracted.spice",
+  "extractor": {
+    "klt_version": "0.9.2",
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "1k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": false
+      },
+      "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
+    },
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "--pdk-root flag",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "klayout_wheel_version": "0.30.14"
+  },
+  "status": "not_checked",
+  "device_count": 10,
+  "net_count": 9,
+  "parasitic_integrity": {
+    "nets_checked": 7,
+    "nets_with_findings": 0,
+    "open_nets": 0,
+    "orphan_nodes": 0
+  },
+  "body_bias": {
+    "status": "unbiased",
+    "unbiased_device_count": 4,
+    "unbiased_nets": [
+      "\\$8",
+      "\\$9"
+    ],
+    "unbiased_pmos_body_nets": [
+      {
+        "device": "$10",
+        "net": "\\$8"
+      },
+      {
+        "device": "$7",
+        "net": "\\$9"
+      },
+      {
+        "device": "$8",
+        "net": "\\$9"
+      },
+      {
+        "device": "$9",
+        "net": "\\$8"
+      }
+    ]
+  },
+  "model_mismatch_kind": "count_only",
+  "rows": [
+    {
+      "spacing_um": "0",
+      "net": "IN",
+      "legs": 4,
+      "sum_r_ohm": "384.443",
+      "max_leg_r_ohm": "145.919",
+      "min_leg_r_ohm": "47.164",
+      "c_ground_ff": "12.0415",
+      "c_coupling_ff": "0.3302"
+    },
+    {
+      "spacing_um": "0",
+      "net": "OUT",
+      "legs": 6,
+      "sum_r_ohm": "177.340",
+      "max_leg_r_ohm": "47.638",
+      "min_leg_r_ohm": "0.825",
+      "c_ground_ff": "10.3784",
+      "c_coupling_ff": "0.2915"
+    },
+    {
+      "spacing_um": "0",
+      "net": "OUTB",
+      "legs": 6,
+      "sum_r_ohm": "180.284",
+      "max_leg_r_ohm": "47.767",
+      "min_leg_r_ohm": "1.477",
+      "c_ground_ff": "11.3003",
+      "c_coupling_ff": "0.3020"
+    },
+    {
+      "spacing_um": "0",
+      "net": "VDDH",
+      "legs": 4,
+      "sum_r_ohm": "43.776",
+      "max_leg_r_ohm": "12.567",
+      "min_leg_r_ohm": "9.321",
+      "c_ground_ff": "15.3716",
+      "c_coupling_ff": "0.4195"
+    },
+    {
+      "spacing_um": "0",
+      "net": "VDDL",
+      "legs": 2,
+      "sum_r_ohm": "24.129",
+      "max_leg_r_ohm": "12.064",
+      "min_leg_r_ohm": "12.064",
+      "c_ground_ff": "8.2487",
+      "c_coupling_ff": "0.3020"
+    },
+    {
+      "spacing_um": "0",
+      "net": "VSS",
+      "legs": 10,
+      "sum_r_ohm": "102.745",
+      "max_leg_r_ohm": "22.375",
+      "min_leg_r_ohm": "1.644",
+      "c_ground_ff": "36.5377",
+      "c_coupling_ff": "0.5355"
+    },
+    {
+      "spacing_um": "0",
+      "net": "\\$3",
+      "legs": 4,
+      "sum_r_ohm": "331.480",
+      "max_leg_r_ohm": "108.815",
+      "min_leg_r_ohm": "56.918",
+      "c_ground_ff": "14.5330",
+      "c_coupling_ff": "0.1844"
+    }
+  ]
+}

@@ -12,6 +12,9 @@ retention), their pass/fail criteria, SPI sequences and required fields live in
 - `records/<record-id>.md` — one file per record (create the file; the
   directory is kept by `records/.gitkeep`).
 - `TEMPLATE-run3.md` — template for the Run 3 direct-pad chip (no SPI path).
+- `guard-spacing-sweep/` — layout extraction record of the 10 V level shifter's
+  route parasitics across the `ls_hv10` guard-spacing sweep (issue #584). Not
+  silicon: one `klt pex` record per spacing point, no pooled row.
 - `run3/records/<record-id>.md` — one file per Run 3 record, one record per
   measurement cell M1..M8 and quantity (V_bd yield, resistance, read margin),
   keyed by PL pad name. Defined in `spec/run3-bench-plan.md`; the format check

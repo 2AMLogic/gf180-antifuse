@@ -1,0 +1,93 @@
+{
+  "guard_spacing_um": 15.0,
+  "shifter_sha256": "1dfa1c3f422082a22fe2364d20049f47e2738ed041944d2bbd1b15405f2c8456",
+  "unfilled_sha256": "423f6f647616694a6b06b7d3529085f80d6f6d314d7b71d09701b676b22dd994",
+  "filled_sha256": "a46d5775db2e4b10d9cef51558202f8f209205c60623059d0c659fdd3315b3aa",
+  "extent_um": [
+    8.75,
+    13.64,
+    2777.91,
+    1866.63
+  ],
+  "native_drc": {
+    "total": 244,
+    "rule_counts": {
+      "CO.4": 210,
+      "DF.13_MV": 3,
+      "DF.6_MV": 14,
+      "MDN.17": 3,
+      "PL.4_MV": 14
+    },
+    "tracked_counts": {
+      "MDN.5c": 0,
+      "MDP.4b": 0
+    },
+    "tracked_markers": [],
+    "shifter_tracked_markers": [],
+    "surviving_mdn5c_marker": false,
+    "category_count": 763,
+    "coverage_satisfied": true,
+    "klt_exit_status": 3,
+    "report": "native-drc.json.gz"
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "--pdk-root flag",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "gf180mcu.drc",
+      "content_hash": "sha256:e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "released": false,
+      "options": {
+        "variant": "D",
+        "decks": "all",
+        "threads": "1"
+      },
+      "tree": {
+        "file_count": 6,
+        "content_hash": "sha256:8af3b4875893f3ffbff639bd7e2966c5e3b9b27f70d03e86d6da46ca9510fbc4",
+        "release": null
+      }
+    },
+    "input": {
+      "content_hash": "sha256:a46d5775db2e4b10d9cef51558202f8f209205c60623059d0c659fdd3315b3aa",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": true
+  },
+  "klayout_binary": {
+    "path": "/usr/bin/klayout",
+    "version": "KLayout 0.30.12",
+    "note": "klt runs this standalone executable; provenance.klayout_version is the Python wheel"
+  },
+  "elapsed_s": 118.2,
+  "extent_size_um": [
+    2769.16,
+    1852.99
+  ],
+  "anchor_comparison": {
+    "archive": "layout/array_32x32/guard-spacing/native-drc.json.gz",
+    "archive_layout_sha256": "a46d5775db2e4b10d9cef51558202f8f209205c60623059d0c659fdd3315b3aa",
+    "layout_reproduces": true,
+    "archive_total": 251,
+    "replay_total": 244,
+    "rule_delta_replay_minus_archive": {
+      "MDN.10c": -6,
+      "MDN.5c": -1
+    },
+    "unchanged_rules": [
+      "CO.4",
+      "DF.13_MV",
+      "DF.6_MV",
+      "MDN.17",
+      "PL.4_MV"
+    ],
+    "counts_reproduce": false
+  }
+}
