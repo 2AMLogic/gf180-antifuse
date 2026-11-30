@@ -4,6 +4,8 @@ The [Region I array core](array_region_i/README.md) routes all 352 Candidate 1 b
 
 The [3 × 3 demo array](array_3x3/README.md) draws rows 0–2 and columns 0–2 of the same array with their three row and three column selection pairs, from the same generators (#633).
 
+The Run 3 demo's [program and read legs](demo_legs/README.md) are drawn from the committed leg schematics as one routed block with a single `VPP` pin, verified on both LVS decks, measured against the PR #599 allowance and extracted for the [post-layout record](../sim/demo-legs-post-layout/README.md).
+
 Layout and DRC/LVS signoff via klayout-tools.
 
 **Capacitor geometry levels (2026-11-17).** Every moscap in this directory is

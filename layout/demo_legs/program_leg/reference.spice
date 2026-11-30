@@ -1,0 +1,22 @@
+.subckt program_leg PROG_EN READ_EN VDD VSS BL VPP
+XIL_MN1 IL_PENB PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP1 IL_PENB PROG_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN2 IL_RENB READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP2 IL_RENB READ_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP3a IL_3_MID IL_PENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP3b PON READ_EN IL_3_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN3a PON IL_PENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MN3b PON READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP4a IL_4_MID IL_RENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP4b RON_nc PROG_EN IL_4_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN4a RON_nc IL_RENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MN4b RON_nc PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMN5 PONB PON VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMP5 PONB PON VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMLSP1 PG PGB VPP VPP pfet_06v0 L=0.7u W=0.5u nf=1 m=1
+XMLSP2 PGB PG VPP VPP pfet_06v0 L=0.7u W=0.5u nf=1 m=1
+XMLSN1 PG PON VSS VSS nfet_06v0 L=0.7u W=2u nf=1 m=1
+XMLSN2 PGB PONB VSS VSS nfet_06v0 L=0.7u W=2u nf=1 m=1
+XMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u nf=5 m=1
+XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1
+.ends
