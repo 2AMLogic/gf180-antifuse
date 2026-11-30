@@ -16,9 +16,12 @@ supply native corner envelopes and yield curves; neither is required here).
 | Path | Role |
 |---|---|
 | `inputs.json` | The explicit input manifest: selected record ids with an `input_type` per record (`legacy_log` or `klt_run_report`), per-record sha256 pins (legacy: record file, netlist snapshot, digest over every raw log; klt: the access and capacitor record files and every selected klt run report), the expected PVT/sub-configuration grid, stimulus levels, and the pinned PDK revision. |
-| `build_report.py` | The generator. |
+| `build_report.py` | The CLI driver and library facade: `build`, `main` and a module `__getattr__` / `__dir__` re-exporting the three siblings below, so `import build_report as B` keeps every attribute unchanged. |
+| `model.py` | Schema and policies with no sibling imports: the constants every bundle carries, hashing and record-text helpers, `record_pins`, the `Supersedes` scanner, record / run-report compatibility and design-netlist staleness checks, and the grid reduction and record-headline verdict both loaders share. |
+| `loaders.py` | The `legacy_log` (`load_record`) and `klt_run_report` (`load_klt_record`) evidence loaders -- the latter decoding each sub-configuration's run reports once through the campaign's own `klt/model.py` -- and `assemble_report`. Imports `model.py` one-way. |
+| `render.py` | `render_md` (the bundle's `report.md`) and the T1 item-8 `envelope_for`. Imports `model.py` one-way. |
 | `bundles/<bundle-id>/report.json`, `report.md` | The emitted bundle. `bundle-id` is the first 12 hex digits of the sha256 of `inputs.json`; content is deterministic (no timestamps). |
-| `tests/test_build_report.py` | Unit tests on synthetic trees (two regions with different values, missing/failed/stale/superseded/incompatible/hash-mismatch inputs) for both input types, plus a byte-for-byte check of the committed bundle. |
+| `tests/test_build_report.py` | Unit tests on synthetic trees (two regions with different values, missing/failed/stale/superseded/incompatible/hash-mismatch inputs) for both input types, the facade `dir()` / `getattr()` parity over the three siblings, plus a byte-for-byte check of the committed bundle. |
 
 ## Use
 
