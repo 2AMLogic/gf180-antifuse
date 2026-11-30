@@ -7,6 +7,19 @@ every `sim/` record uses (process typical / ff / ss / fs / sf, -40 / 27 /
 125 C, `VDD` 2.97 / 3.30 / 3.63 V with `VCLAMP` tracking at 1.62 / 1.80 /
 1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
 
+## STATUS: no 45-corner record yet (fleet capacity, 2026-11-30)
+
+The first submission, `20261130-221823-69d10df`, was refused by the Spot
+fleet: four of five shards of the first deck were lost to `batch_no_capacity`
+(256 vCPU already running against `BATCH_MAX_VCPU = 224`; the 1800 s capacity
+wait exhausted after nine launch attempts). It is kept under `corners/` as
+failed evidence with its record stub under `records/`; it claims no result.
+The remaining six decks were not submitted and no local grid was run. Every
+bench passed a single-corner local `--probe` (typical / 27 C / 3.30 V) before
+submission; those probe values are debug aids, quoted nowhere as evidence.
+Resume the record with `--resume 20261130-221823-69d10df` once the fleet has
+capacity.
+
 ## What the decks hold
 
 - **Legs**: the extracted netlist (lumped series R per net terminal,
