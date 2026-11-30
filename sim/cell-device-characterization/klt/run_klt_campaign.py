@@ -62,23 +62,14 @@ sys.path.insert(0, str(EXP.parent))
 
 from harness import klt as K  # noqa: E402
 from harness import report as R  # noqa: E402
-from harness.modload import load_module  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 
 M = load_module(HERE / "model.py", "sim_cdc_klt_model")
 RENDER = load_module(HERE / "render.py", "sim_cdc_klt_render")
 
 
-def __getattr__(name: str):
-    for module in (M, RENDER):
-        try:
-            return getattr(module, name)
-        except AttributeError:
-            continue
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-def __dir__() -> list[str]:
-    return sorted(set(globals()) | {n for n in dir(M) + dir(RENDER) if not n.startswith("_")})
+# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
+__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
 REQ_DIR = HERE / "requests"
