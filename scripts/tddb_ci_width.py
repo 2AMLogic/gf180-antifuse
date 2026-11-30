@@ -161,6 +161,51 @@ def main():
     print("# zero-failure upper bound, exact two-sided 95% (k=0 of n)")
     for n in (14, 15, 16, 22, 30, 60, 100):
         print(f"n={n}: <= {1 - 0.025 ** (1.0 / n):.3f}")
+    closed_form_terms()
+
+
+def phi(x):
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def closed_form_terms():
+    """Deterministic closed-form terms (no Monte Carlo, no seed).
+
+    (a) Power of the in-array pulse-width equivalence check (spec section 2):
+        complete samples, known beta, location-only difference between two
+        width codes, two-sided 5 % z test. For the smallest-extreme-value
+        model the location information is 1/sigma^2 per cell with
+        sigma = 1/beta, so sd(diff) = (1/beta) * sqrt(2/n_per_code).
+        Censoring only lowers the power.
+    (b) Attenuation of the apparent slope by extra per-cell log-time scatter
+        (voltage error, cell-to-cell oxide variation). Moment form:
+        Var(ln t) = pi^2/(6 beta^2) + s^2, beta_app = (pi/sqrt(6))/sd.
+        An approximation to the direction and size of the bias, not the MLE.
+        s = (ln-time per volt) * sigma_V; ln-time per volt = LN10 * gamma /
+        (tox [cm] * 1e6), gamma = 3 decades per (MV/cm) (assumed).
+    """
+    beta = 1.5
+    shift = 0.2 * LN10  # a 0.2-decade width effect, in ln-time
+    print("# (a) width-equivalence check power, beta=1.5, shift=0.2 decade,"
+          " two-sided 5 % (complete-sample, known-beta)")
+    for n in (33, 17, 11, 6):
+        sd = (1.0 / beta) * math.sqrt(2.0 / n)
+        z = shift / sd
+        pw = phi(z - 1.96) + phi(-z - 1.96)
+        print(f"n/code={n}: sd(diff)={sd:.3f} ln ({sd / LN10:.3f} dec), "
+              f"shift={z:.1f} sd, power={pw:.2f}")
+    print("# (b) apparent beta under extra per-cell log-time scatter"
+          " (moment approximation)")
+    for tox_nm, label in ((8.0, "thin 8 nm"), (15.2, "thick 15.2 nm")):
+        per_volt = LN10 * 3.0 / (tox_nm * 1e-7 * 1e6)
+        for sigma_v in (0.01, 0.03, 0.10):
+            s = per_volt * sigma_v
+            row = []
+            for b in (1.5, 3.2, 6.08):
+                sd = math.sqrt((math.pi ** 2 / 6.0) / b ** 2 + s ** 2)
+                row.append(f"{b}->{(math.pi / math.sqrt(6.0)) / sd:.2f}")
+            print(f"{label}: {per_volt:.2f} ln/V, sigma_V={sigma_v:.2f} V "
+                  f"(s={s:.2f} ln): beta_app " + ", ".join(row))
 
 
 if __name__ == "__main__":

@@ -4,9 +4,12 @@
 relaxes a ratified spec. Ratified region map, replicate counts and split axes
 (`spec/split-axis-plan.md`, `spec/measurement-matrix.md`) are unchanged; the cell
 budget below is drawn from them and its cost is stated, not applied. The
-ratified unit of replication (one sub-combination, `spec/measurement-matrix.md`
-§1) is kept as the unit of every `tddb` record; any fit that shares parameters
-across sub-combinations is a labelled analysis model (§2, §4), not a record.
+ratified unit of replication is the **measurement cell** (one sub-combination
+x one pulse condition, `spec/measurement-matrix.md` §1). A `tddb` record keeps
+its no-pooling rule: one candidate, one sub-combination, one stress voltage (the
+stress voltage takes the place of the pulse condition). Any fit that shares
+parameters across sub-combinations is a labelled analysis model (§2, §4), not a
+record.
 Returns the ratification decision to the operator.
 **Date**: 2026-11-10
 **Scope**: Issue #255. Antifuse physics, array and measurement-record content
@@ -49,6 +52,25 @@ Assumptions this makes, each to be checked, none asserted:
   breakdown that stays below `I_ref` is not seen. The threshold is recorded.
 - Every read adds read-bias exposure (no certified safe read-disturb limit
   exists; `spec/run3-bench-plan.md` §3). The read count per cell is recorded.
+- **The read-1 can come from the access path, not only the oxide.** The series
+  thick-oxide access device sees the same up to `N_max` (about 1e4) pulses at
+  program voltage, and its ratings are already called marginal at *one* pulse
+  (`spec/run3-bench-plan.md` §10, citing the HV-pad and program-bias records).
+  With `r_post` = `n/a_onebit` the one-bit read cannot tell access-path wear or
+  failure from oxide breakdown: a path that degrades to a leak could read 1 in
+  an unbroken cell, and one that opens would read 0 in a broken cell, which is
+  then wrongly kept as right-censored. `pulses_to_bd` is therefore the time to a
+  comparator event on the whole path, not proven oxide breakdown. The array has
+  one discriminator, the ratified sizing contrast: an access-limited event
+  moves with access sizing, an oxide event with oxide area. It is a contrast of
+  locations at the cell counts of §3 and cannot isolate the cause. An
+  access-device-free reference exists only in the C2-fallback variant of Run 3
+  (`spec/run3-bench-plan.md` §9), as a ramp rather than a hold. Stated as a
+  limit; not closed (OPEN-T10).
+- A repeated-pulse run is a retry campaign in the sense of
+  `spec/measurement-matrix.md` §2 (retrying confounds the condition with the
+  attempt count). It is a `tddb` record, never a programming-yield record, and
+  the ratified one-pulse yield records are unaffected.
 
 **Read cadence (decouples read exposure from stress time).** If one read
 followed every pulse, the read count would equal the pulse count, and at fixed
@@ -58,8 +80,13 @@ read-bias exposure, for which no certified safe limit exists. So a read follows
 every *k*-th pulse, and *k* is assigned independently of the width code
 (round-robin over a *k* x width grid within the stratum and voltage, *k* = 1
 as the finest level). Then read count at fixed stress time and fixed width
-varies with *k* alone, and the fit carries `reads_n` as a covariate whose
-coefficient is identified. `N` becomes interval-censored `(N-k, N]`; *k* is
+varies with *k* alone. The identified contrasts are on the randomized design
+levels (*k* and the width code), not on `reads_n`: `reads_n` is about `N/k`, a
+function of the response `N`, so it is not a regressor and a coefficient on it
+is not separately identified from the time scale (substituting gives
+`(1-a) ln t = mu - g*k_V - a ln(width*k)`, the same combination the width
+contrast uses). Cumulative read damage, if modelled, is a time-varying hazard
+term driven by the randomized *k*. `N` becomes interval-censored `(N-k, N]`; *k* is
 chosen so that `k` stays at or below about a tenth of the shortest expected
 `N` (OPEN-T7), which keeps the censoring interval small against the 4-decade
 window. Cost: the *k* levels split the same cells again (see below).
@@ -74,11 +101,30 @@ recovery or duty-cycle effects show as a width-dependent `t` (a location shift
 between codes in the fit). This tests pulsed-vs-pulsed consistency, so it can
 reject the equivalence but cannot by itself prove it equals true DC stress; that
 residual limit is stated, not closed. Cost: the width codes and read cadences split the cells of
-that one voltage level (about 33 per width code at Option L's 66, about 16-17 per
-width-by-*k* cell), and the width-by-voltage cells must stay on the ratified
+that one voltage level, and the width-by-voltage cells must stay on the ratified
 `PULSE_WIDTH` codes. `N` is recorded as interval-censored `(N-k, N]`; the
 effect is negligible at the planned window (`N_max / N_min` about 1e4) for the
-*k* bound above. The §4 intervals assume no such split inside a voltage level;
+*k* bound above.
+
+*Power, stated.* Cells per width code depend on how the check is fitted. With a
+width coefficient shared across the three Option L strata the pool is 33 cells
+per code (about 16-17 per width-by-*k* cell); with the check kept inside one
+stratum, as specified, it is 11 per code (5-6 per width-by-*k* cell). At
+beta = 1.5 (`assumed`, complete samples, known beta, two-sided 5 %), the sd of
+the location difference between two codes is 0.164 ln-units (0.071 decade) at 33
+cells per code, 0.284 (0.123 decade) at 11 and 0.385 (0.167 decade) at 6. A
+0.2-decade width effect (the size of a 2x-area shift) is then 2.8 sd, 1.6 sd and
+1.2 sd, with power 0.80, 0.37 and 0.22 (`scripts/tddb_ci_width.py`, section
+(a)); censoring lowers it further. Within one stratum the check is weak: a null
+result there does not support the equivalence, and effects below about 0.3
+decade are not excluded.
+
+*Temperature.* The plan has no temperature axis: every `tddb` record carries one
+`temp`, and trap recovery, duty-cycle effects and the voltage acceleration `g`
+are temperature dependent. The equivalence check and the fitted `g` therefore
+hold at the recorded temperature only. A second temperature would split the same
+cells again and is not priced here (OPEN-T11; the retention temperatures are
+OPEN-R1 of `spec/measurement-matrix.md`). The §4 intervals assume no such split inside a voltage level;
 the width/*k* split is a separate, lower-power contrast and is not part of them.
 
 **Voltage levels.** At least three stress voltages per candidate, chosen so the
@@ -92,8 +138,9 @@ round-robin within each stratum, as the ratified pulse-condition axis is.
 
 **Record fields (additive to `spec/measurement-matrix.md` §5).** Quantity
 `tddb`; one record = one candidate, one stress voltage, **one sub-combination**
-(geometry x sizing; the ratified unit of replication, never pooled across
-candidates, voltages, geometries or sizings). Per-cell rows keep the split tags
+(geometry x sizing). This is the analogue of the ratified measurement cell
+(`spec/measurement-matrix.md` §1: sub-combination x pulse condition); like it, a
+record is never pooled across candidates, voltages, geometries or sizings. Per-cell rows keep the split tags
 and add: `stress_V`, `width_code`, `read_every_k`, `pulses_to_bd` (or `N_max`),
 `censor` (`exact` | `right` | `left_at_first_pulse` | `settling`), `reads_n`,
 `temp`, `compliance` and `r_post`. In the array `r_post` is **not measurable**
@@ -192,10 +239,12 @@ class definition holds, and *adjacent* soak is read only after the neighbouring
 TDDB cells have broken down while *isolated* soak is run on spare cells away
 from them. If the layout cannot do both, one class is dropped and the
 remaining classes get larger n. Partial offset: the first-pulse outcome of the TDDB
-cells is itself a yield outcome at (stress voltage, width) with n of 66 per
-voltage, provided the stress levels coincide with ratified pulse-condition
-voltages and widths; it would be a separate record, since one record is one
-measurement cell.
+cells is itself a one-pulse yield outcome at (stress voltage, width), provided
+the stress levels coincide with ratified pulse-condition voltages and widths.
+It is 22 cells per voltage in each of the three sub-combinations, never 66:
+`spec/measurement-matrix.md` §1 forbids a record pooling across geometries or
+sizings, so each sub-combination is its own yield record (n = 22 against the
+ratified about 17.6), and the 66 exists only as an analysis total of §4.
 
 ### 3a. Restated against the minimum demo-size array (operator direction, 2026-11-29, #595)
 
@@ -257,6 +306,37 @@ Assumed inputs (all `assumed`, none sourced): beta = 1.5 (`bd_beta`; 3.2 and
 4-decade window, identical cells within a stratum, voltages known exactly,
 no cell-to-cell variation beyond the Weibull shape, no recovery.
 
+Support for the spacing: `sim/programming-yield/README.md` gives one-pulse yield
+0.010 / 0.513 / 1.000 at 0.96 / 1.00 / 1.04 x V_bd (Region I, `min`), a
+simulation under the same assumed `gamma` and `bd_beta`; it is a consistency
+check of those assumptions against each other, not a measurement.
+
+**Error terms the table leaves out.** The sampling ranges above hold for
+identical cells at exactly known voltages. Two array terms are not in them and
+can exceed them:
+
+1. *Voltage error.* The oxide voltage is `VPP` less the access-device drop, and
+   the drop depends on the access sizing and on current (§3). A per-cell or
+   per-stratum error `sigma_V` is a log-time scatter of `ln-time-per-volt x
+   sigma_V` (8.63 per V thin oxide, 4.54 per V thick, from `gamma` and the
+   oxide thickness, `assumed`). That scatter is unseparable from the Weibull
+   shape and pulls the apparent slope down. Moment approximation
+   (`scripts/tddb_ci_width.py`, section (b); direction and size only): thin
+   oxide, beta 3.2: 3.13 / 2.69 / 1.35 at `sigma_V` = 0.01 / 0.03 / 0.10 V;
+   beta 6.08: 5.63 / 3.84 / 1.44; thick oxide, beta 3.2: 3.18 / 3.03 / 2.12.
+   At 30 mV the apparent slope of a steep distribution is already off by 16 %
+   (thin), more than the +-12 % of the L block.
+2. *Extra cell-to-cell scatter and a shifted detection threshold.* Oxide
+   thickness and area variation between cells enters as the same kind of
+   log-time scatter (so the same attenuation), and an access-path term (§2)
+   moves the location of a stratum with sizing. A scatter sd `s` in ln-time
+   replaces the Weibull variance by `pi^2/(6 beta^2) + s^2`; the fit absorbs it
+   into a smaller `beta`.
+
+Neither is bounded by this plan. The shared-slope fit across strata (§3) and
+the common-parameter test (OPEN-T8) are where it would show up, and a measured
+`sigma_V` (OPEN-T12) is the input needed to bound it.
+
 Sensitivity of Option L (3 x 66, 3 strata), same method:
 
 | Departure from assumption | Censored fraction | beta_hat/beta | g_hat/g |
@@ -299,6 +379,19 @@ bound is 0.308. A bound of 0.154 (n = 22 per class)
 needs 88 soak cells, which Option L's ledger does not have unless the cells come
 from the yield-curve sub-combination at a cost the operator must accept, or
 from Option D's larger grid (§8).
+
+Bias condition of the soak. `VPP` fractions are fractions of a programming
+voltage that is not ratified (`spec/program-voltage-decision.md`); the stress
+that matters is the oxide voltage, which is the fraction of `VPP` less the
+access-device drop. Each soak record states `VPP`, the fraction, the width and
+the oxide voltage and whether it lies above or below the rated no-disturb limit
+of the cell oxide (3.3 V Candidates 1 and 3, 6.0 V Candidate 2;
+`spec/hv-pad-protection-decision.md`). A fraction above the rated limit is an
+overstress screen of the oxide, not a test of a neighbour's real bias; a fraction
+at or below it is the neighbour condition. The soak also puts the same `m`
+pulses through the access device, with the §2 caveat: a read-1 in a soak cell
+may be an access-path event. Which fractions fall on which side is not known
+until `VPP` is measured (OPEN-T2).
 
 Limit stated plainly: under the assumed E-model (`gamma` = 3 decades per MV/cm,
 `assumed`) halving the voltage lengthens the time by many orders of magnitude,
@@ -402,6 +495,14 @@ per fraction pair per candidate for a 0.116 zero-failure bound.
   stratum-specific against common slope/acceleration, and its power at the §3
   cell counts (not computed here); decides whether a shared-parameter fit may be
   reported where strata differ in sizing (§3).
+- **OPEN-T10: access-path contribution.** Whether the read-1 event can be
+  attributed to the oxide rather than the series device (§2); only the sizing
+  contrast is available in the array.
+- **OPEN-T11: temperature.** The plan has one recorded `temp` per record and no
+  temperature axis (§2); the temperature set is an operator decision tied to
+  OPEN-R1 of the ratified measurement matrix.
+- **OPEN-T12: voltage error.** `sigma_V` at the oxide per stratum (§4); needed
+  to bound the slope attenuation.
 - **OPEN-T9: restate §3 at the demo-size array.** Needs the demo array's cells per
   sub-combination from `spec/run3-demo-variant.md` (#595); §3a gives the
   arithmetic only.
