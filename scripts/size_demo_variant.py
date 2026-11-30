@@ -116,6 +116,44 @@ def placement(n, masters):
     }
 
 
+def pl_driven_10v_placement(n, masters, driver, inhibit):
+    """Same model with the PL-driven fix at the 10 V tier (V_bd = 8.0 V > 6 V).
+
+    Each row gains one active PL driver of the ls_hv10 footprint beside its
+    ls_hv06 selector, and each column gains one pg_n10-sized inhibit switch.
+    Not part of the committed sizing report; reproduced by the unit test.
+    """
+    ls_w, ls_h = map(math.ceil, masters["level_shifter"])
+    pg_w, pg_h = map(math.ceil, masters["pass_gate"])
+    drv_w, drv_h = map(math.ceil, driver)
+    inh_w, inh_h = map(math.ceil, inhibit)
+    base = placement(n, masters)
+    site_w, site_h = (
+        max(pitch, *(math.ceil(masters[c][a]) for c in ("Gmin", "G2x")))
+        for a, pitch in enumerate(I.pitch)
+    )
+    right_w = max(
+        ls_w + GAP + drv_w,
+        ls_w + GAP + pg_w + GAP + inh_w,
+        n * site_w + GAP,
+    )
+    right_h = (
+        n * (max(ls_h, drv_h) + GAP)
+        + n * (max(ls_h, pg_h, inh_h) + GAP)
+        + n * site_h
+        + GAP
+    )
+    left_w = max(math.ceil(masters["digital"][0]), LEG_WIDTH)
+    width = 2 * GAP + left_w + CHANNEL + right_w
+    height = 2 * GAP + max(base["left_column_height_um"], right_h)
+    return {
+        "core_outline_um": [width, height],
+        "core_area_um2": width * height,
+        "charged_area_um2": width * height + PAD_AREA,
+        "over_budget_um2": width * height + PAD_AREA - BUDGET,
+    }
+
+
 def provenance_block():
     """Emit klt environment provenance plus verified PDK pin and SHA-256 input hashes."""
     all_inputs = {**GDS_MASTERS, **AUX_INPUTS}

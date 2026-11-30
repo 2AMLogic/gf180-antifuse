@@ -107,6 +107,24 @@ class DemoSizing(unittest.TestCase):
         self.assertLessEqual(capacity["charged_area_um2"], report["budget_um2"])
         self.assertGreater(outside["charged_area_um2"], report["budget_um2"])
 
+    @unittest.skipUnless(shutil.which("klt"), "needs klt")
+    def test_pl_driven_10v_fix_exceeds_budget(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import size_demo_variant as sdv
+
+        def wh(cell):
+            return sdv.bbox(f"layout/array_addressing/{cell}/{cell}.gds")
+
+        masters = self.report["measured_gds_bbox_wh_um"]
+        fix = sdv.pl_driven_10v_placement(3, masters, wh("ls_hv10"), wh("pg_n10"))
+        self.assertEqual(fix["core_outline_um"], [363, 304])
+        self.assertEqual(fix["core_area_um2"], 110352)
+        self.assertEqual(fix["charged_area_um2"], 255952)
+        self.assertEqual(fix["over_budget_um2"], 5952)
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        self.assertIn("363 × 304", record)
+        self.assertIn("0.255952 mm²", record)
+
     def test_provenance_pins_and_input_hashes(self):
         prov = self.report["provenance"]
         self.assertEqual(prov["schema_version"], 1)

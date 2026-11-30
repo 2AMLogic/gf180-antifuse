@@ -130,9 +130,23 @@ rating), the repo's program-bias study (`20261015-100043-ff07fee`) found:
 this C1 program-bias and compliance path.** At `N = 3`, `52 µm` of right-column
 vertical slack (`242 / 294 µm`), `34 µm` of width slack beside the `200 ×
 50 µm` leg strip under the `234 µm` digital macro, and `10,768 µm²` (`+35 µm`
-of core height at `308 µm` width) remain inside `0.25 mm²` — enough for 6 V
-row-driver growth and ballast lengthening only if `GATE_BIAS` requires no fifth
-dedicated pad and `VPP` stays within a 6 V/cascode switch path. Neither layout
+of core height at `308 µm` width) remain inside `0.25 mm²`. That headroom
+covers only a 6 V-tier row-driver change (`~3,024 µm²`) and ballast
+lengthening, and only if `GATE_BIAS` needs no fifth dedicated pad. It does
+**not** cover the fix the assumed `V_bd = 8.0 V` requires: `VPP > 6 V` puts
+the row `PL` drivers at the 10 V tier, so each of the three rows takes an
+`ls_hv10`-footprint driver (`62 × 27 µm`) beside its `ls_hv06`, and each of
+the three columns takes a `pg_n10`-sized inhibit switch (`9 × 24 µm`). The
+placement model (`pl_driven_10v_placement` in `scripts/size_demo_variant.py`,
+checked by `tests/test_size_demo_variant.py`) gives a right column `109 µm`
+wide (was `54 µm`) and a `363 × 304 µm` core (`110,352 µm²`), so the charged
+area is **`0.255952 mm²`, `5,952 µm²` over `0.25 mm²`**, with the four
+dedicated pads unchanged. The record therefore claims `0.239232 mm²` and four
+pads only for the baseline BL-driven count, not for a compliant program path.
+Closing compliance at `V_bd = 8.0 V` needs at least `5,952 µm²` recovered
+elsewhere (for example a narrower 10 V driver than `ls_hv10`), or a lower-`V_bd`
+cell. The model is first-order (side by side, no routing), so this is a
+lower-bound estimate. Neither layout
 nor PVT verification of that modified path exists yet.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
