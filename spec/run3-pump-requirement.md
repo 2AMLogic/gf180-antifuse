@@ -97,14 +97,15 @@ numbers at that commit). Copied here so the calculation runs on `main`.
 |---|---|---|
 | 6 V tier (`nfet_06v0` / `pfet_06v0`) | 6.0 V | `spec/cell-candidates.md` |
 | 10 V tier (`nfet_10v0_asym` / `pfet_10v0_asym`) | 10 V | `spec/cell-candidates.md` |
-| Stock `cap_nmos_03v3` C(V) | `c = corner · l · w · (0.002003 + 0.00198 · tanh(6.25 · v − 3.9375))` F, l and w in m; corner 0.9 / 1.0 / 1.1 | `sm141064.ngspice`, moscap lib, at the `spec/cell-candidates.md` pin |
-| MIM usable at the output voltage | `cap_mim_1f0fF`, 1.0 fF/µm², ≤ 20 V (the 2.0 fF/µm² variant is ≤ 6 V) | `sm141064.ngspice` lines 89–91 |
+| Stock `cap_nmos_03v3` C(V) | `c = corner · l · w · (0.002003 + 0.00198 · tanh(6.25 · v − 3.9375))` F, l and w in m, **`v = v(1,2)` signed**; the netlist connects `XC1 CN PL` (`design/netlists/cell_candidate1.spice:10`), so `v = V(CN) − V(PL)`, which is **−V for the PL-driven cell** (CN at 0 V, PL at +V). Corners: **ff 0.9, typ 1.0, ss 1.1** (`.lib moscap_ff` / `moscap_typical` / `moscap_ss`) | `sm141064.ngspice` (subckt `cap_nmos_03v3`; moscap libs), at the `spec/cell-candidates.md` pin |
+| MIM usable at the output voltage | `cap_mim_1f0fF`, 1.0 fF/µm², ≤ 20 V, is listed in the SPICE file (`sm141064.ngspice` lines 89–91) but **is not confirmed as a shuttle option**: the pinned gf180mcuD Magic deck extracts only `cap_mim_2f0_m4m5_noshield` and its PCell menu offers only `cap_mim_2p0fF`. The 2.0 fF/µm² variant is ≤ 6 V, so a voltage-rated alternative is **two 2.0 fF/µm² plates in series: 0.5 fF/µm² net**. Every capacitor area below is conditional on this (§3.6, §4.3) | `sm141064.ngspice`; `gf180mcuD.tech`, `gf180mcuD.tcl` |
 | Standard pad cell `gf180mcu_fd_io__asig_5p0` | rail clamps hold the pad near `DVDD` + 1 V; characterised to 5.50 V | `spec/hv-pad-protection-decision.md` |
 | VPP / PL net capacitance | **100 fF place-holder** | `sim/program-bias-scheme/README.md` `C_PL_SHUNT`, a numerical place-holder, not an extraction |
 | Bench pulse edge | 100 ns | record `20261015-100043-ff07fee` |
 | Intact-cell DC load | **10 µA place-holder** | not modelled by the stock macro or the breakdown element; replaced by the #639 bench |
 | Tight regulation band | **0.1 V place-holder** | pre-breakdown, leakage-only load |
-| Loose regulation band | **1.0 V place-holder** (10.6 % of target) | post-breakdown; a droop lowers the compliance current, which the ballast bound already covers |
+| Loose regulation band | **1.0 V place-holder** (about 10 % of the set point) | post-breakdown; a droop lowers the compliance current, which the ballast bound already covers |
+| Coverage | the **median typical C1 cell** breaks down inside the shortest legal pulse (1 cycle); the 99.9 % cell is the upper set point | operator-selectable; changing it re-derives §2.3 with the script |
 
 ## 2. Loaded VPP envelope at the program-leg input
 
@@ -133,57 +134,76 @@ changes in the leg.
 
 | Phase | Cell stress | Path drop |
 |---|---|---|
-| Pre-breakdown, DC | `V_cell = V_VPP − I_leak · R_B` | `10 µA · 5476 Ω = 55 mV` at the lowest `R_B` (place-holder leak) |
-| Pre-breakdown, edge | `V_cell(t) = V_VPP · (1 − e^(−t/τ))`, `τ = R_B · C_PL` | 0.55 ns (ff) to 1.09 ns (ss) at 100 fF + 2.45 fF cell |
-| Post-breakdown | `V_PL = V_VPP − I_prog · R_B` | hard short 9.40 V (PL falls to 0 V); −3σ filament 7.68 V (PL 1.72 V); median 4.13 V (PL 5.27 V); +3σ 1.08 V (PL 8.32 V) |
+| Pre-breakdown, DC | `V_cell = V_pin − I_leak · R_B` | `10 µA · 5476 Ω = 55 mV` at the lowest `R_B`, **`10 µA · 10,610 Ω = 0.106 V` at the highest** (place-holder leak); the highest is the one the envelope uses |
+| Pre-breakdown, edge | `V_cell(t) = V_pin · (1 − e^(−t/τ))`, `τ = R_B · C_PL` | 0.55 ns (ff) to 1.06 ns (ss) at 100 fF + 0.014 fF cell (PL-driven polarity, §3.2) |
+| Post-breakdown | `V_PL = V_pin − I_prog · R_B` | at 9.85 V: hard short drop 9.85 V (PL falls to 0 V); −3σ filament 8.05 V (PL 1.80 V); median 4.33 V (PL 5.52 V); +3σ 1.13 V (PL 8.72 V) |
 
-So the drop that matters for breakdown is the leakage drop, under 0.1 V at
-the place-holder, and **the loaded voltage the pump must hold at the leg
-input equals the oxide voltage the cell needs**. Post-breakdown drops are
-across the ballast and are the compliance mechanism, not a loss.
+In the PL-driven placement the oxide sits between `PL_r` and `CN`, so the
+drop that matters for breakdown is the leakage drop across the ballast.
+**The cell endpoint of §2.3 is not the pin requirement.** The guaranteed
+loaded pin voltage is the cell requirement **plus** the leakage drop at the
+largest ballast **plus** the lower regulation edge (§2.3). Post-breakdown
+drops are across the ballast and are the compliance mechanism, not a loss.
 
-### 2.3 Oxide endpoints: demo and wider candidate set
+### 2.3 Oxide endpoints and the derived loaded pin range
 
-`V_bd(t) = V_bd(1 µs) + (tox / γ) · ln(t / 1 µs)` with `tox / γ = 0.116 V`
-per e-fold for C1 (from `bd_gam`, `c1_bd_tox`; a +0.347 V shift at 50 ns
-and −0.295 V at 12.75 µs), Weibull quantile
-`tq = (ln(1/(1−u)) / ln 2)^(1/β)`: `+0.18 V` at u = 0.999, `−0.51 V` at
-u = 0.001.
+`V_bd(t) = V_bd(1 µs) − (tox / γ) · ln(t / 1 µs)` with `tox / γ = 0.116 V`
+per e-fold for C1 (from `bd_gam`, `c1_bd_tox`): a shorter pulse needs a
+higher voltage, **+0.347 V at 50 ns** and **−0.295 V at 12.75 µs**
+(substituting 50 ns gives 7.347 V for the 7 V point and 9.347 V for the 9 V
+point). Weibull quantile `tq = (ln(1/(1−u)) / ln 2)^(1/β)`: `+0.18 V` at
+u = 0.999, `−0.51 V` at u = 0.001.
 
 | Point (V at the cell) | 1 µs | 50 ns (1 cycle) | 12.75 µs (255 cycles) | Relevance |
 |---|---:|---:|---:|---|
-| C1 floor, median | 7.00 | **7.35** | 6.71 | **demo lower endpoint** |
-| C1 typ, median | 9.00 | **9.35** | 8.71 | **demo upper endpoint** |
-| C1 typ, u = 0.999 | — | **9.53** | — | demo, if the assumed spread is covered |
-| C1 floor, u = 0.001 | — | 6.84 | — | demo, easiest cell |
+| C1 floor, median | 7.00 | 7.35 | 6.71 | easiest cell median; oxide endpoint only, **not a pump requirement** |
+| C1 typ, median | 9.00 | **9.35** | 8.71 | typical-cell coverage endpoint |
+| C1 typ, u = 0.999 | — | **9.53** | — | 99.9 % coverage endpoint |
+| C1 floor, u = 0.001 | — | 6.84 | — | easiest cell |
 | C3 floor / typ, median | 7.00 / 8.80 | 7.34 / 9.14 | 6.71 / 8.51 | wider set only (not in the demo) |
 | C2 floor / typ, median | 12.00 / 16.00 | 12.66 / 16.66 | 11.44 / 15.44 | wider set only; above the 10 V tier |
 
-**Evidence per endpoint.** Lower: the PDK `BVox` floor for the 3.3 V gate
-oxide (7 V), read at 1 µs, shifted by the E-model to the shortest legal
-pulse -- the hardest case, because a shorter pulse needs a higher field for
-the same damage. Upper: the `BVox` typical (9 V) shifted the same way, plus
-the assumed Weibull 99.9 % quantile (9.53 V) if the operator wants the
-spread inside the pump's range. The 32 × 32 die's C2 and C3 points are
-listed for completeness; the demo populates C1 only, and C2's 12.7–16.7 V
-is beyond every device in the leg.
+**Evidence per endpoint.** The PDK `BVox` floor (7 V) and typical (9 V) for
+the 3.3 V gate oxide, read at 1 µs and shifted by the E-model to the
+shortest legal pulse -- the hardest case. The 32 × 32 die's C2 and C3 points
+are listed for completeness; the demo populates C1 only.
 
-What the endpoints buy, from the same model at the nominal 9.4 V:
+**Derivation of the guaranteed loaded pin range** (script `loaded_envelope()`).
+Coverage selected (§1.4): the median typical cell breaks down inside the
+1-cycle pulse; the 99.9 % cell sets the upper set point. The pulse time that
+counts is 50 ns less the 90 % settle of the PL node at the worst corner
+(`2.303 · τ_ss`), 47.56 ns.
 
-| Cell | Time to breakdown at 9.4 V | Cycles at 20 MHz |
+| Quantity | Typical-cell coverage | 99.9 % coverage |
 |---|---:|---:|
-| C1 floor, median | < 1 ps (model saturates) | 0 |
-| C1 typ, median | 31.7 ns | 0.6 |
-| C1 typ, u = 0.999 | 147 ns | 2.9 |
+| Cell voltage required at 47.56 ns | 9.353 V | 9.531 V |
+| + intact-cell leakage drop, largest ballast (10 µA · 10,610 Ω) | 0.106 V | 0.106 V |
+| + lower regulation edge | 0.1 V | 0.1 V |
+| = nominal needed | 9.559 V | 9.737 V |
+| **Nominal set point** (rounded up to 0.05 V) | **9.60 V** | **9.75 V** |
+| **Guaranteed loaded pin range, light load** (nominal ± 0.1 V) | **9.50 V to 9.70 V** | **9.65 V to 9.85 V** |
+| Lowest cell voltage delivered (range minimum − leakage drop) | 9.394 V | 9.544 V |
+| Headroom to the 10.0 V clamp above the range | 0.30 V | 0.15 V |
+
+What the set points buy, from the same model at the lowest cell voltage
+each delivers:
+
+| Cell | Time to breakdown | Cycles at 20 MHz |
+|---|---:|---:|
+| C1 typ, median, at the 9.60 V set point's lowest cell voltage | 33.5 ns | 0.7 |
+| C1 typ, u = 0.999, at the 9.60 V set point | 155.0 ns | 3.1 |
+| C1 typ, u = 0.999, at the 9.75 V set point | 42.5 ns | 0.9 |
+| C1 typ, median, at a 9.4 V nominal (the superseded figure, same drops) | 187.8 ns | 3.8 -- longer than the 50 ns pulse |
 | C1 typ at the 7.35 V floor voltage | 1.56 s | never inside 255 cycles |
 
 So a pump that reaches only the floor voltage programs floor cells but not
-typical ones; 9.4 V programs the typical cell inside the 1-cycle pulse and
-the 99.9 % quantile in 3 cycles. This is the model speaking, not a
-programming-yield claim.
+typical ones, and the earlier 9.4 V nominal did not cover the typical cell
+once the leakage drop and the regulation band are charged. This is the model
+speaking, not a programming-yield claim.
 
-**Demo envelope at the program-leg input: 7.35 V to 9.35 V loaded, nominal
-9.4 V, with 9.53 V as the upper set point if the spread is covered.**
+**Demo loaded envelope at the program-leg input: 9.50 V to 9.70 V (nominal
+9.60 V) for typical-cell coverage; 9.65 V to 9.85 V (nominal 9.75 V) if the
+99.9 % cell is covered; transient clamp ≤ 10.0 V.**
 
 ### 2.4 What the implemented switch, shifter and ballast tolerate
 
@@ -196,13 +216,14 @@ programming-yield claim.
 
 The implemented leg therefore tolerates **`VPP ≤ 6.0 V`**, and the ballast's
 rating above its area designation is open. A pump at the demo envelope puts
-1.35 V to 3.35 V more than 6.0 V on the switch and shifter, and up to the
-full output across the ballast after breakdown.
+3.5 V to 4.0 V more than 6.0 V on the switch and shifter (9.50 V minimum to
+the 10.0 V clamp), and up to the full output across the ballast after
+breakdown.
 
 ### 2.5 The intervals do not overlap
 
-`[6.0 V]` (implemented switch and shifter) ∩ `[7.35 V, 9.35 V]` (demo) is
-**empty; the gap at the floor end is 1.35 V.** Limitation, stated plainly:
+`[6.0 V]` (implemented switch and shifter) ∩ `[9.50 V, 9.70 V]` (demo) is
+**empty; the gap at the low end is 3.50 V.** Limitation, stated plainly:
 
 - A pump that meets the demo envelope **cannot** drive the committed
   `program_leg`. The PL-driven path the #599 8 V estimate costs is the
@@ -214,10 +235,10 @@ full output across the ballast after breakdown.
 - The ballast is above its area designation after breakdown at any `VPP`
   > 6 V unless an off-die or additional series element takes the rest of the
   drop (OI-5 open). Its rating must be closed before it is relied on.
-- The 1 mA compliance assumption is a **6 V example**. At 9.4 V the chosen
-  7.5 µm ballast allows `(9.4 − 1.0) / 5476 Ω = 1.53 mA` at ff/125 °C;
-  holding 1 mA there needs `8.4 kΩ`, about `rb_l = 11.5 µm` by the record's
-  own scaling (tens of µm² inside the leg reserve).
+- The 1 mA compliance assumption is a **6 V example**. At the 9.85 V upper
+  edge the chosen 7.5 µm ballast allows `(9.85 − 1.0) / 5476 Ω = 1.62 mA`
+  at ff/125 °C; holding 1 mA there needs `8.85 kΩ`, about `rb_l = 12.1 µm`
+  by the record's own scaling (tens of µm² inside the leg reserve).
 
 ## 3. Load by phase
 
@@ -229,22 +250,33 @@ full output across the ballast after breakdown.
 
 `PULSE_WIDTH` counts from the `FIRE` commit; the pump's own start-up is
 before the `ARM` (§3.5) and never inside the counted width. Each `FIRE`
-needs a preceding `CTRL` arm frame, so the shortest repetition is two
-frames = 256 clk = 12.8 µs between pulses at the fastest `SCLK`.
+needs a preceding `CTRL` arm frame. Writes are rejected while `BUSY`, but
+`BUSY` is checked when a frame **commits** (`rtl/antifuse_spi_regs.v:167-171`),
+so the next `ARM` frame can be clocked in **during** the previous pulse and
+commit as soon as it ends; the `FIRE` frame that follows then takes one
+further frame. The shortest legal off-time is therefore **one frame,
+128 clk = 6.4 µs at the fastest `SCLK`**, not two frames. The review of #640
+measured this with Icarus and the existing SPI bench tasks at 20 MHz,
+`sh=4` (`PW` = 255, `ARM`, `FIRE`, `tick(120)`, `ARM`, `FIRE`): 12,750 ns on,
+7,650 ns off, 12,750 ns on, two pulses, `protocol_error = 0`; the 7,650 ns
+includes that bench's own idle, so 6.4 µs is the bound a faster driver can
+reach. Maximum duty is `12.75 / (12.75 + 6.4)` = **66.6 %**, and the pump's
+recovery after a load release must fit inside **6.4 µs**.
 
 ### 3.2 Ramp load on an intact cell
 
 | Quantity | Value | Derivation |
-|---|---|---|---|
-| Cell capacitance, accumulation | 1.12 fF (`Gmin`), 2.23 fF (`G2x`); 1.23 / 2.45 fF at the ff corner | `1.0e-6 · 0.28e-6 · 0.003983` F from the stock C(V) at ≥ 7 V |
+|---|---|---|
+| Cell capacitance, **PL-driven polarity** (`v = V(CN) − V(PL) = −9.6 V`) | **0.0064 fF** (`Gmin`), **0.0129 fF** (`G2x`) typ; 0.0058 / 0.0116 fF ff; 0.0071 / 0.0142 fF ss | `tanh` saturates at −1: `0.002003 − 0.00198 = 2.3e-5` F/m² times `l · w` (§1.4); corners ff 0.9, ss 1.1 |
+| Cell capacitance, opposite polarity (accumulation) -- **upper bound only** | 1.12 / 2.23 fF typ; 1.23 / 2.45 fF ss | the BL-driven polarity, not the model result for the PL-driven cell |
 | Net capacitance on the pumped node | 100 fF place-holder | `C_PL_SHUNT`; extraction pending |
-| Start-up current into the net | 0.94 µA over a 1 µs rise, 9.4 µA over 100 ns | `C · dV/dt` at 9.4 V |
-| Switch-on inrush through `R_B` | peak `V_VPP / R_B,min = 1.72 mA`, charge `0.96 pC`, `τ = 0.56` ns (ff) to 1.09 ns (ss) | `C_PL · V_VPP`, `R_B · C_PL` on 102.45 fF |
-| Intact hold | leakage only, 10 µA place-holder | not modelled; ballast drop 55 mV |
+| Start-up current into the net | 0.96 µA over a 1 µs rise, 9.6 µA over 100 ns | `C · dV/dt` at the 9.60 V nominal |
+| Switch-on inrush through `R_B` | peak `V_pin,max / R_B,min = 1.80 mA` (9.85 V), charge `0.99 pC`, `τ = 0.55` ns (ff) to 1.06 ns (ss) | `C_PL · V`, `R_B · C_PL` on 100.014 fF |
+| Intact hold | leakage only, 10 µA place-holder | not modelled; ballast drop 55 mV (ff) to 106 mV (ss) |
 
 The bounding corner for the inrush is the **lowest ballast resistance,
 ff/125 °C**, because the intact cell is a capacitor until breakdown; the
-cell capacitance itself is 2 % of the net and never bounds.
+PL-driven cell capacitance itself is 0.01 % of the net and never bounds.
 
 PL settle against the pulse: time above 90 % of `V_VPP` is `t_pw − 2.303 τ`.
 
@@ -261,7 +293,7 @@ capacitance do (#634, #639).
 ### 3.3 Transient at breakdown
 
 The filament completes in `bd_tcomp = 10 ns`, so the load steps from
-leakage to `I_prog` in 10 ns: `dI/dt` up to `1.72 mA / 10 ns = 0.17 mA/ns`.
+leakage to `I_prog` in 10 ns: `dI/dt` up to `1.80 mA / 10 ns = 0.18 mA/ns`.
 At the same moment `PL` falls by `I_prog · R_B` (§2.2) and the pump's
 output sees the full step; nothing between the pump and the ballast limits
 it.
@@ -272,20 +304,22 @@ it.
 can only lower the result; at `WL = 3.3 V` the single-cell bench measured
 78–97 µA saturation current, at `VDDH_I = 5.0 V` not simulated).
 
-| Case | `R_B` | `R_f` | `I_prog` at 9.4 V | Charge over 255 cycles |
+| Case | `R_B` | `R_f` | `I_prog` at 9.85 V | Charge over 255 cycles |
 |---|---:|---:|---:|---:|
-| **Hard short (bound)** | 5476 Ω ff/125 °C | 0 | **1.72 mA** | 21.9 nC |
-| Filament −3σ | 5476 Ω ff/125 °C | 1.22 kΩ | 1.40 mA | 17.9 nC |
-| Filament median | 7838 Ω typ | 10 kΩ | 0.53 mA | 6.7 nC |
-| Filament +3σ | 10610 Ω ss/−40 °C | 81.7 kΩ | 0.10 mA | 1.3 nC |
+| **Hard short (bound)** | 5476 Ω ff/125 °C | 0 | **1.80 mA** | 22.9 nC |
+| Filament −3σ | 5476 Ω ff/125 °C | 1.22 kΩ | 1.47 mA | 18.7 nC |
+| Filament median | 7838 Ω typ | 10 kΩ | 0.55 mA | 7.0 nC |
+| Filament +3σ | 10610 Ω ss/−40 °C | 81.7 kΩ | 0.11 mA | 1.4 nC |
 
+The current is taken at the **highest steady-state pin voltage, 9.85 V**
+(the upper edge of the 99.9 % range, §2.3), which bounds every set point.
 Bounding corner: **lowest `R_B` (ff, 125 °C) with the lowest filament
 resistance**, duration **12.75 µs** (255 cycles) less the breakdown time,
-which is at most 147 ns for the covered cells. The hard short is the number
+which is at most 155 ns for the covered cells. The hard short is the number
 to design the pump against; the −3σ filament is the number the assumed
-distribution supports. **Specification: 1.8 mA DC (9.53 V set point gives
-1.74 mA), 12.75 µs, ≤ 23 nC per pulse.** A resized ballast that holds
-1 mA (§2.5) lowers this to 1 mA plus margin.
+distribution supports. **Specification: 1.8 mA DC (the 9.70 V upper edge of
+the typical-coverage range gives 1.77 mA), 12.75 µs, ≤ 23 nC per pulse.** A
+resized ballast that holds 1 mA (§2.5) lowers this to 1 mA plus margin.
 
 ### 3.5 Enable-to-settle, loaded voltage during the pulse, discharge before read
 
@@ -300,40 +334,58 @@ constraint entirely. #639 owns the choice; both bounds are in §6.
 only, so the output must sit within **±0.1 V** of the set point (the
 place-holder tight band) for the whole 12.75 µs so the cell sees §2.3.
 Post-breakdown the load is `I_prog`; a droop only lowers the compliance
-current, so the band relaxes to **1.0 V**. The pump must keep regulating
-through the pulse -- §3.6 shows why a passive reservoir cannot carry it.
+current, so the band relaxes to **1.0 V**. After a load release the output
+must be back within ±0.1 V inside **6.4 µs**, the shortest legal off-time
+(§3.1). The pump must keep regulating through the pulse -- §3.6 shows why a
+passive reservoir cannot carry it.
 
 **Discharge before read.** The leg opens at pulse end and isolates the
 array from `VPP`, so the pump has **no discharge-before-read requirement**;
 its output may stay at the set point through `READ_SETTLE` (400 ns) and the
 next read. What must discharge is the PL node, through the row driver's
-active pull-down, inside `READ_SETTLE`: `R_pd · C_PL · ln(V_PL / V_read) ≤
-400 ns` gives `R_pd ≤ 1.0 MΩ` at 100 fF from 5.27 V to 0.1 V (#634, #639).
+active pull-down, inside `READ_SETTLE`: `R_pd · C_PL · ln(V_0 / V_read) ≤
+400 ns`. An intact cell can finish a pulse at the set point and the clamp is
+10.0 V, so the limit is bounded from the **highest supported plate voltage**
+(the clamp; the limit only tightens as `V_0` rises) to `V_read` = 0.1 V, for
+each supported net capacitance:
+
+| `C_PL` | `R_pd` limit from 10.0 V | from 9.85 V | from 9.60 V |
+|---|---:|---:|---:|
+| 100 fF | **868.6 kΩ** | 871.4 kΩ | 876.4 kΩ |
+| 1 pF | **86.9 kΩ** | 87.1 kΩ | 87.6 kΩ |
+| 10 pF | **8.7 kΩ** | 8.7 kΩ | 8.8 kΩ |
+
+The earlier 1 MΩ figure assumed a median programmed cell at 5.27 V and is
+withdrawn: 1 MΩ at 100 fF leaves `10.0 V · e^(−4)` = 0.183 V at the
+deadline, above the 0.1 V target (#634, #639).
 The one idle constraint on the pump is from the leg: with EN low the output
 settles to **at least the logic rail**, never to 0 V (§1.2).
 
 ### 3.6 Output capacitance the hold current implies
 
-`C = I · T / ΔV` on the output, area at 1.0 fF/µm² (the 20 V MIM variant;
-the 2.0 fF/µm² variant is limited to 6 V across the plate):
+`C = I · T / ΔV` on the output, area at 1.0 fF/µm² (the `cap_mim_1f0fF`
+variant of the SPICE file, **conditional: not confirmed as a shuttle option**,
+§1.4; the stacked 2.0 fF/µm² alternative is 0.5 fF/µm², twice the area):
 
 | Case | `I` | T = 50 ns, ΔV 0.1 V | T = 50 ns, ΔV 1 V | T = 5 ns, ΔV 0.1 V | T = 5 ns, ΔV 1 V |
 |---|---:|---:|---:|---:|---:|
-| Hard short | 1.72 mA | 858 pF / 858,000 µm² | 86 pF / 86,000 µm² | 86 pF / 86,000 µm² | 9 pF / 9,000 µm² |
-| Filament −3σ | 1.40 mA | 701 pF / 701,000 µm² | 70 pF / 70,000 µm² | 70 pF / 70,000 µm² | 7 pF / 7,000 µm² |
-| Filament median | 0.53 mA | 263 pF / 263,000 µm² | 26 pF / 26,000 µm² | 26 pF / 26,000 µm² | 3 pF / 3,000 µm² |
-| Filament +3σ | 0.10 mA | 51 pF / 51,000 µm² | 5 pF / 5,000 µm² | 5 pF / 5,000 µm² | 1 pF / 1,000 µm² |
+| Hard short | 1.80 mA | 899 pF / 899,000 µm² | 90 pF / 90,000 µm² | 90 pF / 90,000 µm² | 9 pF / 9,000 µm² |
+| Filament −3σ | 1.47 mA | 735 pF / 735,000 µm² | 74 pF / 74,000 µm² | 74 pF / 74,000 µm² | 7 pF / 7,000 µm² |
+| Filament median | 0.55 mA | 276 pF / 276,000 µm² | 28 pF / 28,000 µm² | 28 pF / 28,000 µm² | 3 pF / 3,000 µm² |
+| Filament +3σ | 0.11 mA | 53 pF / 53,000 µm² | 5 pF / 5,000 µm² | 5 pF / 5,000 µm² | 1 pF / 1,000 µm² |
 
 A reservoir that carried the whole 12.75 µs pulse without recharge would be
-`21.9 nC / 0.5 V = 43.8 nF` (43.8 mm²), and the 20 MHz ripple bound at the
-hard-short current is **858 pF = 0.86 mm²**: both are far outside §4. Read
-against the 30,448 µm² budget, the pump fits at the hard-short current only
-in the 5 ns / 1 V corner (9 pF); at a 50 ns period it fits nowhere at the
-hard-short or −3σ current in either band, and fits the median current only
-with the 1.0 V band (26 pF). So the pump must keep regulating through the
-pulse at a period well under 50 ns or be allowed the 1.0 V post-breakdown
-band, and in the latter case the post-breakdown current has to be held
-near the median (resized ballast or access-device saturation).
+`22.9 nC / 0.5 V = 45.9 nF` (45.9 mm²), and the 20 MHz ripple bound at the
+hard-short current is **899 pF = 0.90 mm²**: both are far outside §4. Read
+against the 30,448 µm² budget at 1.0 fF/µm², the pump fits at the hard-short
+current only in the 5 ns / 1 V corner (9 pF, 8,994 µm²; **17,988 µm² with the
+two-plate 6 V stack**); at a 50 ns period it fits nowhere at the hard-short
+or −3σ current in either band, and fits the median current only with the
+1.0 V band (28 pF, 27,609 µm² at 1.0 fF/µm², **55,218 µm² with the stack,
+which does not fit**). So the pump must keep regulating through the pulse
+at a period well under 50 ns or be allowed the 1.0 V post-breakdown band, and
+in the latter case the post-breakdown current has to be held near the median
+(resized ballast or access-device saturation).
 
 ## 4. Pump footprint
 
@@ -387,16 +439,24 @@ therefore the margin:
 | PL-driven, pump, fallback pad kept | −5,952 / 34,648 µm² | at full pitch the 4-pad PL design is over budget before the pump |
 | BL-driven, pump, pad dropped | 47,168 / 77,618 µm² | not reachable: the 6 V leg cannot take the envelope (§2.5) |
 
+**The 0.030 mm² target assumes the `VPP` pad is dropped.** It is the
+"pad dropped" row only. The recommended fallback (§5.2, F1) keeps a bonded
+pad: the full-pitch budget is then **−5,952 µm²**, i.e. the PL-driven design
+is **5,952 µm² over budget at full pitch before any pump area is added**, and
+only the LEF convention leaves 34,648 µm². The footprint ceiling in §6 and in
+the amendment is therefore conditional on that choice.
+
 The budget is shared with the `XMSW`/shifter redesign, the integration
 interface and routing, none of which is in the core figures, so the pump's
 own ceiling should sit under 30,448 µm². The only component this record can
 estimate is the output capacitance (§3.6): at the 5 ns / 1 V corner it is
-9,000 µm² for the hard short; at 50 ns / 0.1 V it is 858,000 µm² and the
-pump does not fit at any current in the table. Order of magnitude: the
-supplier's 1 mA, 5 V demo core is 0.147 mm² (`2AMLogic/gf180-charge-pump`,
-`spec/run3-demo-variant.md`, read 2026-11-30), five times this budget, so
-**a pump designed for the hard-short current will not fit**; one designed
-for the median-class current with a sub-50 ns period may.
+9,000 µm² for the hard short at 1.0 fF/µm² (17,988 µm² with the two-plate
+6 V stack, §1.4); at 50 ns / 0.1 V it is 899,000 µm² and the pump does not
+fit at any current in the table. The supplier's own figure of 0.147415 mm² is
+a first-order estimate for its different, 5 V design; it is not transferable
+to this requirement. **Whether a pump for this requirement fits the budget is
+open**: this record supplies the budget and a capacitor-limited lower bound,
+not a feasibility claim, and the capacitor option itself is unconfirmed.
 
 ## 5. Fallback
 
@@ -423,7 +483,8 @@ OPEN-B1, R1, R4).
 assembly. It is the cheapest fallback that keeps the **packaged** demo able
 to program, and it needs no on-die change beyond the pad the #599 baseline
 already carries. Its cost is exactly the pad the pump was meant to remove,
-so with F1 the pump **adds** `A_pump` and saves nothing in area; its value
+so with F1 the pump **adds** `A_pump` and saves nothing in area (at full
+pitch the PL-driven design is already 5,952 µm² over budget before it, §4.3); its value
 is then the second reason in #637 (a host ring that offers no pad above its
 rails), not area.
 
@@ -458,22 +519,24 @@ output; voltages are at the output.
 | Item | Requirement |
 |---|---|
 | Input | Logic rail, 3.3 V class |
-| **Loaded output** | Nominal **9.4 V**. Must reach ≥ **7.35 V**; settable over 7.35 V to **9.53 V** if adjustment exists. Clamp **≤ 10.0 V** including start-up, load-step and overshoot transients (the load path's device rating). |
+| **Loaded output** | Nominal **9.60 V**, regulated to ±0.1 V at light load: loaded output **9.50 V to 9.70 V**. Settable up to a nominal **9.75 V** (**9.65 V to 9.85 V**) if adjustment exists. Clamp **≤ 10.0 V** including start-up, load-step and overshoot transients (the load path's device rating). |
 | Regulation, light load (≤ 10 µA) | Within ±0.1 V of the set point |
-| Regulation, switched load (0 to 1.8 mA step) | Within 1.0 V of the set point for up to 12.75 µs; back to ±0.1 V within 12.8 µs of load release |
+| Regulation, switched load (0 to 1.8 mA step) | Within 1.0 V of the set point for up to 12.75 µs; back to ±0.1 V within **6.4 µs** of load release |
 | Standby (EN low) | Output settles to ≥ VIN, never to 0 V; standby current stated per corner. With EN low the output **withstands an external 10.0 V source** and draws ≤ 50 µA from it. |
 | Enable to settled | ≤ **6.4 µs** from EN high to inside the light-load window; or ≤ **204.8 µs** if a settled flag is provided |
-| Load by phase | Standby: leakage (stated). Start-up: ≈ 0.1 pF of load capacitance, 0.94 µA over a 1 µs rise. Switch-on inrush: ≤ 1.8 mA for ≈ 1 ns, 0.96 pC. Light-load hold: ≤ 10 µA for up to 204.8 µs. Switched hold: 0 → 1.8 mA in ≤ 10 ns, held up to **12.75 µs**, charge ≤ 23 nC. |
-| Repetition | Switched hold at up to 50 % duty (12.75 µs on, 12.8 µs off) for the length of a test |
+| Load by phase | Standby: leakage (stated). Start-up: ≈ 0.1 pF of load capacitance, 0.96 µA over a 1 µs rise. Switch-on inrush: ≤ 1.8 mA for ≈ 1 ns, 0.99 pC. Light-load hold: ≤ 10 µA for up to 204.8 µs. Switched hold: 0 → 1.8 mA in ≤ 10 ns, held up to **12.75 µs**, charge ≤ 23 nC. |
+| Repetition | Switched hold at up to 67 % duty (12.75 µs on, 6.4 µs off) for the length of a test |
 | Output capacitance seen by the pump | ≈ 0.1 pF (place-holder; extracted value to follow) |
-| Footprint | **≤ 0.030 mm²** including reservoir, switches and any output isolation; state the reservoir share |
+| Footprint | **≤ 0.030 mm²** including reservoir, switches and any output isolation, **when the variant replaces an external high-voltage supply input**; the ceiling is lower if that input is retained. State the reservoir share, the capacitor type and its rated voltage. |
 | Clock | A 20 MHz clock is available; the variant may use its own |
 | Not required | Discharge to 0 V on disable; any particular topology |
 
 **Reading the footprint.** A reservoir sized to carry the 1.8 mA hold
 without recharging is tens of nF and does not fit; the variant is expected
 to keep regulating through the hold at a period well under 50 ns, and is
-allowed the 1.0 V band while the switched load is on.
+allowed the 1.0 V band while the switched load is on. Capacitor area depends
+on the process capacitor options and their voltage ratings; a plate rated
+below the output must be stacked, which doubles its area.
 <!-- loom:supplier-block-end -->
 
 ## 7. Review and publication record
@@ -494,10 +557,18 @@ If ratification is withheld, the draft stays local and nothing is posted.
 
 - **Non-overlap (§2.5)**: the committed 6 V leg cannot take the demo
   envelope; the 10 V-tier switch and shifter redesign has no footprint yet.
-- **Ballast rating (OI-5)** and its resize for 1 mA at 9.4 V (`rb_l` ≈
-  11.5 µm) are open; the hard-short current is specified until then.
-- **Pump area**: no measurement; §4.3 gives the budget and the order of
-  magnitude. The pump may cost more than the pad it removes.
+- **Ballast rating (OI-5)** and its resize for 1 mA at 9.85 V (`rb_l` ≈
+  12.1 µm) are open; the hard-short current is specified until then.
+- **Pump area**: no measurement; §4.3 gives the budget. Feasibility of the
+  pump inside it is open; the supplier's 0.147415 mm² is a first-order
+  estimate for its 5 V design. The pump may cost more than the pad it removes.
+- **Capacitor option**: the 1.0 fF/µm² MIM is in the SPICE file but the Magic
+  deck offers only the 2.0 fF/µm² plate (≤ 6 V); confirm the shuttle's option
+  or use the stacked 0.5 fF/µm² areas.
+- **Hard-short bound vs the PL-driven runs**: the 1.8 mA load current is the
+  ballast-only bound; the EE-key review of #640 notes the 45-corner PL-driven
+  C1 evidence places the post-breakdown current well below it. Not reconciled
+  in this revision.
 - **Net capacitance, intact-cell leakage, regulation bands**: place-holders
   (§1.4), replaced by extraction and the #639 bench.
 - **Host accounting convention** (full pitch vs LEF) and the charge for a

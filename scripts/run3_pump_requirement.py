@@ -76,20 +76,36 @@ VBD_TYP_1US = {"c1": 9.0, "c2": 16.0, "c3": 8.8}
 # Device and place-holder inputs.
 # ---------------------------------------------------------------------------
 CAP_CVAR = (0.002003, 0.00198, 6.25, -3.9375)   # cap_nmos_03v3, sm141064.ngspice (moscap lib)
-CAP_CORNER_FF = 1.1
+# Corner multipliers of the PDK moscap libs: moscap_ff = 0.9, moscap_typical = 1.0,
+# moscap_ss = 1.1 (sm141064.ngspice, .lib moscap_ff / moscap_ss).
+CAP_CORNER = {"ff": 0.9, "typ": 1.0, "ss": 1.1}
 CELL_CAP_UM = {"Gmin": (1.0, 0.28), "G2x": (2.0, 0.28)}   # run3-demo-variant.md:53-54
 C_NET_PLACEHOLDER_F = 100e-15  # sim/program-bias-scheme C_PL_SHUNT (numerical place-holder)
 EDGE_NS = 100                  # bench pulse edge (record 20261015-100043-ff07fee)
-MIM_20V_FF_PER_UM2 = 1.0       # cap_mim_1f0fF, usable <= 20 V (sm141064.ngspice:90)
+MIM_20V_FF_PER_UM2 = 1.0       # cap_mim_1f0fF, usable <= 20 V (sm141064.ngspice:90); NOT
+                               # confirmed as a shuttle option: the Magic deck only offers the 2.0 fF PCell
 MIM_6V_FF_PER_UM2 = 2.0        # cap_mim_2f0fF, usable <= 6 V (sm141064.ngspice:91)
+# Two equal 6 V-rated MIM capacitors in series (each sees half the output, <= 5 V)
+# need 2C each for a net C: the net density is a quarter of the plate density.
+MIM_6V_STACK_FF_PER_UM2 = MIM_6V_FF_PER_UM2 / 4.0
 PL_TIER_V = 10.0               # nfet_10v0_asym / pfet_10v0_asym rating (cell-candidates.md)
 
-# Derived requirement points.
-V_TARGET_V = 9.4               # ceil(V_bd,typ at 50 ns = 9.347 V) to 0.1 V
+# Requirement points. The loaded pin range is DERIVED (loaded_envelope()), not chosen.
+SETPOINT_STEP_V = 0.05         # set points are rounded up to this step
+PRIOR_NOMINAL_V = 9.4          # superseded nominal, kept only for the cross-check above
+V_CLAMP_V = 10.0               # transient clamp: 10 V-tier device rating
+COVER_TYPICAL_U = 0.5          # coverage: the median typical cell ...
+COVER_HIGH_U = 0.999           # ... and, as the upper set point, the 99.9 % cell
 HOLD_DROOP_V = 0.5             # place-holder: droop if a reservoir carried the whole pulse
 RIPPLE_V = 0.1                 # place-holder: tight (pre-breakdown, leakage-only) regulation
-POST_DROOP_V = 1.0             # place-holder: loose (post-breakdown) regulation, 10.6 % of target
+POST_DROOP_V = 1.0             # place-holder: loose (post-breakdown) regulation
 I_LEAK_PLACEHOLDER_A = 10e-6   # place-holder: intact-cell / off-state DC load
+V_READ_RESIDUAL_V = 0.1        # PL node must be at or below this at the end of READ_SETTLE
+# Legal-traffic repetition (rtl/antifuse_spi_regs.v:167-171, 229-233): all writes are
+# rejected while BUSY, so the next ARM frame commits no earlier than the pulse end and
+# the FIRE frame that follows is one further SPI frame at the fastest SCLK.
+BENCH_ON_NS = 12750            # Icarus, sh=4, PW=255, back-to-back ARM/FIRE (review of #640)
+BENCH_OFF_NS = 7650            # same run; includes the bench's own inter-frame idle
 
 SUPPLIER_BEGIN = "<!-- loom:supplier-block-begin -->"
 SUPPLIER_END = "<!-- loom:supplier-block-end -->"
@@ -148,10 +164,16 @@ def iprog_a(vpp: float, rb: float, z: float | None) -> float:
 
 
 def cell_cap_f(l_um: float, w_um: float, v: float, corner: float = 1.0) -> float:
-    """Stock cap_nmos_03v3 C(V) at |v| across the oxide."""
+    """Stock cap_nmos_03v3 C(V) at the SIGNED v = v(1,2) = V(CN) - V(PL).
+
+    The PDK model (sm141064.ngspice, subckt cap_nmos_03v3) uses the signed
+    v(1,2), and the netlist connects ``XC1 CN PL`` (terminal 1 = CN). A
+    PL-driven cell at CN = 0 V, PL = +V therefore has v = -V (depletion, a
+    few aF); the BL-driven polarity has v = +V (accumulation, ~1 fF).
+    """
     cvar1, cvar2, cvar3, cvar4 = CAP_CVAR
     return corner * l_um * 1e-6 * w_um * 1e-6 * (
-        cvar1 + cvar2 * math.tanh(cvar3 * abs(v) + cvar4))
+        cvar1 + cvar2 * math.tanh(cvar3 * v + cvar4))
 
 
 def mim_area_um2(cap_f: float, density_ff_per_um2: float = MIM_20V_FF_PER_UM2) -> float:
@@ -171,6 +193,57 @@ def pl_tau_s(rb: float, c_pl: float) -> float:
 def effective_stress_s(cycles: int, rb: float, c_pl: float) -> float:
     """Pulse time left after the PL node has reached 90 % of VPP (2.303 tau)."""
     return pulse_width_s(cycles) - 2.303 * pl_tau_s(rb, c_pl)
+
+
+def discharge_limit_ohm(c_f: float, v0: float, v_end: float = V_READ_RESIDUAL_V,
+                        t_s: float = READ_SETTLE_S) -> float:
+    """Largest pull-down resistance that takes c_f from v0 to v_end within t_s."""
+    return t_s / (c_f * math.log(v0 / v_end))
+
+
+def _ceil_step(x: float, step: float = SETPOINT_STEP_V) -> float:
+    return round(math.ceil(x / step - 1e-9) * step, 6)
+
+
+def loaded_envelope() -> dict:
+    """Guaranteed loaded pin range from coverage, path drop and regulation band.
+
+    Coverage: the median typical cell (u = 0.5) must break down inside the
+    shortest legal pulse; the 99.9 % cell is the upper set point. The cell sees
+    the pin voltage minus the intact-cell leakage drop across the largest
+    ballast, minus the lower regulation edge; the pulse time that counts is the
+    shortest pulse less the 90 % settle of the PL node (worst corner: ss ballast,
+    ss cell capacitance, the net place-holder).
+    """
+    rb_max = max(BALLAST_OHM.values())
+    c_cell_ss = max(cell_cap_f(l, w, -V_CLAMP_V, CAP_CORNER["ss"]) for l, w in CELL_CAP_UM.values())
+    c_pl = C_NET_PLACEHOLDER_F + c_cell_ss
+    t_eff = pulse_width_s(PULSE_MIN) - 2.303 * pl_tau_s(rb_max, c_pl)
+    drop = I_LEAK_PLACEHOLDER_A * rb_max
+    v_cell_typ = vbd_median(t_eff, VBD_TYP_1US["c1"])
+    v_cell_high = vbd_quantile(t_eff, VBD_TYP_1US["c1"], COVER_HIGH_U)
+    exact_typ = v_cell_typ + drop + RIPPLE_V
+    exact_high = v_cell_high + drop + RIPPLE_V
+    nom = _ceil_step(exact_typ)
+    nom_high = _ceil_step(exact_high)
+    return {
+        "t_eff_ns": t_eff * 1e9,
+        "leak_drop_v": drop,
+        "cell_req_typ_v": v_cell_typ,
+        "cell_req_high_v": v_cell_high,
+        "pin_min_exact_typ_v": exact_typ,
+        "pin_min_exact_high_v": exact_high,
+        "v_nom_v": nom,
+        "v_pin_lo_v": round(nom - RIPPLE_V, 6),
+        "v_pin_hi_v": round(nom + RIPPLE_V, 6),
+        "v_nom_high_v": nom_high,
+        "v_pin_lo_high_v": round(nom_high - RIPPLE_V, 6),
+        "v_pin_max_ss_v": round(nom_high + RIPPLE_V, 6),
+        "v_clamp_v": V_CLAMP_V,
+        "overshoot_margin_v": round(V_CLAMP_V - (nom_high + RIPPLE_V), 6),
+        "cell_min_typ_v": nom - RIPPLE_V - drop,
+        "cell_min_high_v": nom_high - RIPPLE_V - drop,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -225,6 +298,9 @@ def area_table() -> dict:
 # ---------------------------------------------------------------------------
 def report() -> dict:
     t_short, t_long = pulse_width_s(PULSE_MIN), pulse_width_s(PULSE_MAX)
+    lo = loaded_envelope()
+    v_nom = lo["v_nom_v"]
+    v_bound = lo["v_pin_max_ss_v"]   # highest steady-state pin voltage: bounds every load
     env = {}
     for cand in ("c1", "c2", "c3"):
         env[cand] = {
@@ -238,21 +314,26 @@ def report() -> dict:
         }
     env["c1"]["typ_p999_50ns_v"] = round(vbd_quantile(t_short, VBD_TYP_1US["c1"], 0.999), 3)
     env["c1"]["floor_p001_50ns_v"] = round(vbd_quantile(t_short, VBD_FLOOR_1US["c1"], 0.001), 3)
-    env["c1"]["tbd_typ_at_target_ns"] = round(tbd_s(V_TARGET_V, VBD_TYP_1US["c1"]) * 1e9, 1)
-    env["c1"]["tbd_typ_p999_at_target_ns"] = round(
-        tbd_s(V_TARGET_V, VBD_TYP_1US["c1"], 0.999) * 1e9, 1)
-    env["c1"]["tbd_floor_median_at_target_s"] = tbd_s(V_TARGET_V, VBD_FLOOR_1US["c1"])
+    # Time to breakdown at the GUARANTEED lowest cell voltage of each set point.
+    env["c1"]["tbd_typ_at_min_ns"] = round(tbd_s(lo["cell_min_typ_v"], VBD_TYP_1US["c1"]) * 1e9, 1)
+    env["c1"]["tbd_typ_p999_at_min_ns"] = round(
+        tbd_s(lo["cell_min_typ_v"], VBD_TYP_1US["c1"], COVER_HIGH_U) * 1e9, 1)
+    env["c1"]["tbd_typ_p999_at_min_high_ns"] = round(
+        tbd_s(lo["cell_min_high_v"], VBD_TYP_1US["c1"], COVER_HIGH_U) * 1e9, 1)
+    # Cross-check of the superseded 9.4 V nominal (cell endpoint taken as the pin value).
+    env["c1"]["tbd_typ_at_prior_nominal_ns"] = round(tbd_s(
+        PRIOR_NOMINAL_V - RIPPLE_V - lo["leak_drop_v"], VBD_TYP_1US["c1"]) * 1e9, 1)
     env["c1"]["tbd_typ_at_floor_50ns_s"] = tbd_s(env["c1"]["floor_50ns_v"], VBD_TYP_1US["c1"])
 
     rb_min = min(BALLAST_OHM.values())
     rb_max = max(BALLAST_OHM.values())
     bound_corner = min(BALLAST_OHM, key=BALLAST_OHM.get)
     current = {
-        "v_target_v": V_TARGET_V,
-        "hard_short_max_a": iprog_a(V_TARGET_V, rb_min, None),
-        "filament_m3s_max_a": iprog_a(V_TARGET_V, rb_min, -3),
-        "filament_median_typ_a": iprog_a(V_TARGET_V, BALLAST_OHM["typ_27C"], 0),
-        "filament_p3s_min_a": iprog_a(V_TARGET_V, rb_max, 3),
+        "v_bound_v": v_bound,
+        "hard_short_max_a": iprog_a(v_bound, rb_min, None),
+        "filament_m3s_max_a": iprog_a(v_bound, rb_min, -3),
+        "filament_median_typ_a": iprog_a(v_bound, BALLAST_OHM["typ_27C"], 0),
+        "filament_p3s_min_a": iprog_a(v_bound, rb_max, 3),
         "filament_m3s_ohm": filament_ohm(-3),
         "filament_p3s_ohm": filament_ohm(3),
         "bound_corner": bound_corner,
@@ -288,26 +369,36 @@ def report() -> dict:
                 })
     hold["trade"] = trade
     i6 = (LEG_EXAMPLE_VPP_V - LEG_EXAMPLE_VCOMP_V) / rb_min
-    i_t = (V_TARGET_V - LEG_EXAMPLE_VCOMP_V) / rb_min
-    rb_needed = (V_TARGET_V - LEG_EXAMPLE_VCOMP_V) / LEG_EXAMPLE_ITARGET_A
+    i_t = (v_bound - LEG_EXAMPLE_VCOMP_V) / rb_min
+    rb_needed = (v_bound - LEG_EXAMPLE_VCOMP_V) / LEG_EXAMPLE_ITARGET_A
     sizing = {
         "i_max_at_6v_ff_ma": i6 * 1e3,
         "i_max_at_target_ff_ma": i_t * 1e3,
         "rb_needed_ohm": rb_needed,
         "rb_l_needed_um": BALLAST_RB_L_UM * rb_needed / rb_min,
     }
-    c_cells = {k: cell_cap_f(v[0], v[1], V_TARGET_V) for k, v in CELL_CAP_UM.items()}
-    c_cells_ff = {k: cell_cap_f(v[0], v[1], V_TARGET_V, CAP_CORNER_FF) for k, v in CELL_CAP_UM.items()}
-    c_pl = C_NET_PLACEHOLDER_F + max(c_cells_ff.values())
+    # PL-driven polarity: v(1,2) = V(CN) - V(PL) = -V. The opposite polarity (BL-driven,
+    # accumulation) is kept only as a separately labelled upper bound.
+    def _caps(v, corner):
+        return {k: cell_cap_f(l, w, v, CAP_CORNER[corner]) for k, (l, w) in CELL_CAP_UM.items()}
+    c_cells = _caps(-v_nom, "typ")
+    c_cells_ff = _caps(-v_nom, "ff")
+    c_cells_ss = _caps(-v_nom, "ss")
+    c_cells_accum = _caps(+v_nom, "typ")
+    c_cells_accum_ss = _caps(+v_nom, "ss")
+    c_pl = C_NET_PLACEHOLDER_F + max(c_cells_ss.values())
     ramp = {
         "c_cell_f": c_cells,
         "c_cell_ff_f": c_cells_ff,
+        "c_cell_ss_f": c_cells_ss,
+        "c_cell_accum_f": c_cells_accum,
+        "c_cell_accum_ss_f": c_cells_accum_ss,
         "c_net_placeholder_f": C_NET_PLACEHOLDER_F,
         "c_pl_f": c_pl,
-        "startup_i_1us_a": C_NET_PLACEHOLDER_F * V_TARGET_V / 1e-6,
-        "startup_i_100ns_a": C_NET_PLACEHOLDER_F * V_TARGET_V / (EDGE_NS * 1e-9),
-        "inrush_peak_a": V_TARGET_V / rb_min,
-        "inrush_charge_pc": c_pl * V_TARGET_V * 1e12,
+        "startup_i_1us_a": C_NET_PLACEHOLDER_F * v_nom / 1e-6,
+        "startup_i_100ns_a": C_NET_PLACEHOLDER_F * v_nom / (EDGE_NS * 1e-9),
+        "inrush_peak_a": v_bound / rb_min,
+        "inrush_charge_pc": c_pl * v_bound * 1e12,
         "inrush_tau_ff_ns": pl_tau_s(rb_min, c_pl) * 1e9,
         "inrush_tau_ss_ns": pl_tau_s(rb_max, c_pl) * 1e9,
         "i_leak_placeholder_a": I_LEAK_PLACEHOLDER_A,
@@ -323,7 +414,56 @@ def report() -> dict:
             "eff_20cyc_ss_ns": effective_stress_s(20, rb_max, c) * 1e9,
             "min_cycles_90pct_half_ss": 2 * 2.303 * pl_tau_s(rb_max, c) / T_CLK,
         }
+    # Discharge of the PL node inside READ_SETTLE: the limit tightens monotonically with
+    # the initial voltage, so the clamp (the highest supported plate voltage) bounds all.
+    discharge = {}
+    for label, c in (("100 fF", 100e-15), ("1 pF", 1e-12), ("10 pF", 10e-12)):
+        discharge[label] = {
+            "c_f": c,
+            "r_max_at_clamp_ohm": discharge_limit_ohm(c, V_CLAMP_V),
+            "r_max_at_bound_ohm": discharge_limit_ohm(c, v_bound),
+            "r_max_at_nominal_ohm": discharge_limit_ohm(c, v_nom),
+        }
+    discharge["residual_1mohm_100ff_at_clamp_v"] = V_CLAMP_V * math.exp(
+        -READ_SETTLE_S / (1e6 * 100e-15))
+    # Output-capacitance footprint at the supplier-relevant corners, by MIM option.
+    cap_hard = {"5ns_1v": cap_for(current["hard_short_max_a"], 5e-9, POST_DROOP_V),
+                "50ns_1v": cap_for(current["hard_short_max_a"], 50e-9, POST_DROOP_V)}
+    mim = {}
+    for key, c in cap_hard.items():
+        mim[key] = {
+            "c_pf": c * 1e12,
+            "area_1f0_um2": mim_area_um2(c, MIM_20V_FF_PER_UM2),
+            "area_2f0_stack_um2": mim_area_um2(c, MIM_6V_STACK_FF_PER_UM2),
+        }
+    # Repetition under legal traffic.
+    min_off_s = SPI_FRAME_S
+    repetition = {
+        "min_off_us": min_off_s * 1e6,
+        "on_us": t_long * 1e6,
+        "max_duty": t_long / (t_long + min_off_s),
+        "bench_on_ns": BENCH_ON_NS,
+        "bench_off_ns": BENCH_OFF_NS,
+    }
+    requirement = {
+        "v_nom_v": v_nom,
+        "v_pin_lo_v": lo["v_pin_lo_v"],
+        "v_pin_hi_v": lo["v_pin_hi_v"],
+        "v_nom_high_v": lo["v_nom_high_v"],
+        "v_pin_lo_high_v": lo["v_pin_lo_high_v"],
+        "v_pin_max_ss_v": lo["v_pin_max_ss_v"],
+        "v_clamp_v": V_CLAMP_V,
+        "i_hold_ma": 1.8,
+        "q_hold_nc": 23,
+        "recovery_us": repetition["min_off_us"],
+        "footprint_mm2": 0.030,
+    }
     return {
+        "loaded": lo,
+        "discharge": discharge,
+        "mim": mim,
+        "repetition": repetition,
+        "requirement": requirement,
         "timing": {
             "t_clk_ns": T_CLK * 1e9,
             "pulse_1_ns": t_short * 1e9,
@@ -338,8 +478,9 @@ def report() -> dict:
             "ballast_rating": "OPEN (6.0 V area designation, spec/leg-design-record.md section 3)",
             "demo_floor_v": env["c1"]["floor_50ns_v"],
             "demo_typ_v": env["c1"]["typ_50ns_v"],
-            "gap_v": round(env["c1"]["floor_50ns_v"] - LEG_TIER_V, 3),
-            "overlap": env["c1"]["floor_50ns_v"] <= LEG_TIER_V,
+            "loaded_min_v": lo["v_pin_lo_v"],
+            "gap_v": round(lo["v_pin_lo_v"] - LEG_TIER_V, 3),
+            "overlap": lo["v_pin_lo_v"] <= LEG_TIER_V,
             "pl_tier_v": PL_TIER_V,
         },
         "current": current,
@@ -380,6 +521,19 @@ def render_markdown(rep: dict) -> str:
         out.append(f"| {cyc} | {w * 1e9:.0f} ns |" if w < 1e-6 else f"| {cyc} | {w * 1e6:.2f} µs |")
     out.append(f"\nREAD_SETTLE = {t['read_settle_ns']:.0f} ns; ARM_TIMEOUT = {t['arm_timeout_us']:.1f} µs; "
                f"one SPI frame at f_SCLK = f_clk/8 = {t['spi_frame_us']:.1f} µs.\n")
+    lo = rep["loaded"]
+    out.append("## Loaded pin range (derived)\n")
+    out.append("| Quantity | Typical-cell coverage | 99.9 % coverage |")
+    out.append("|---|---:|---:|")
+    out.append(f"| Effective pulse after the 90 % PL settle (ss) | {lo['t_eff_ns']:.2f} ns | {lo['t_eff_ns']:.2f} ns |")
+    out.append(f"| Cell voltage required at that time | {lo['cell_req_typ_v']:.3f} V | {lo['cell_req_high_v']:.3f} V |")
+    out.append(f"| + intact-cell leakage drop, largest ballast ({I_LEAK_PLACEHOLDER_A * 1e6:.0f} µA) | {lo['leak_drop_v']:.4f} V | {lo['leak_drop_v']:.4f} V |")
+    out.append(f"| + lower regulation edge ({RIPPLE_V} V) = nominal needed | {lo['pin_min_exact_typ_v']:.3f} V | {lo['pin_min_exact_high_v']:.3f} V |")
+    out.append(f"| Nominal set point (up to {SETPOINT_STEP_V} V step) | **{lo['v_nom_v']:.2f} V** | **{lo['v_nom_high_v']:.2f} V** |")
+    out.append(f"| Guaranteed loaded pin range, light load | {lo['v_pin_lo_v']:.2f} to {lo['v_pin_hi_v']:.2f} V | {lo['v_pin_lo_high_v']:.2f} to {lo['v_pin_max_ss_v']:.2f} V |")
+    out.append(f"| Lowest cell voltage delivered | {lo['cell_min_typ_v']:.4f} V | {lo['cell_min_high_v']:.4f} V |")
+    out.append(f"| Clamp / headroom above the range | {lo['v_clamp_v']:.1f} V / {lo['v_clamp_v'] - lo['v_pin_hi_v']:.2f} V | {lo['v_clamp_v']:.1f} V / {lo['overshoot_margin_v']:.2f} V |\n")
+    out.append(f"Superseded 9.4 V nominal with the same drops: typical cell needs {c1['tbd_typ_at_prior_nominal_ns']:.1f} ns.\n")
     out.append("## Oxide envelope at the pulse edges (V at the cell)\n")
     out.append("| Point | 1 µs | 50 ns | 12.75 µs |")
     out.append("|---|---:|---:|---:|")
@@ -394,7 +548,7 @@ def render_markdown(rep: dict) -> str:
     out.append("## Load (reproduced)\n")
     out.append("| Quantity | Value |")
     out.append("|---|---:|")
-    out.append(f"| V_target | {cur['v_target_v']:.1f} V |")
+    out.append(f"| Highest steady-state pin voltage (bounds every load) | {cur['v_bound_v']:.2f} V |")
     out.append(f"| I hard-short, R_B,min ({cur['bound_corner']}) | {cur['hard_short_max_a'] * 1e3:.2f} mA |")
     out.append(f"| I filament -3σ, R_B,min | {cur['filament_m3s_max_a'] * 1e3:.2f} mA |")
     out.append(f"| I filament median, R_B,typ | {cur['filament_median_typ_a'] * 1e3:.2f} mA |")
@@ -403,9 +557,29 @@ def render_markdown(rep: dict) -> str:
     out.append(f"| Reservoir to carry the whole pulse, no recharge ({HOLD_DROOP_V} V) | {hold['reservoir_hold_nf']:.1f} nF = {hold['reservoir_hold_area_um2'] / 1e6:.1f} mm² |")
     out.append(f"| Reservoir, hard short, T_clk ripple ({RIPPLE_V} V) | {hold['reservoir_ripple_pf']:.0f} pF = {hold['reservoir_ripple_area_um2'] / 1e6:.2f} mm² |")
     out.append(f"| Inrush peak / charge / τ(ff..ss) | {ramp['inrush_peak_a'] * 1e3:.2f} mA / {ramp['inrush_charge_pc']:.2f} pC / {ramp['inrush_tau_ff_ns']:.2f}..{ramp['inrush_tau_ss_ns']:.2f} ns |")
-    out.append(f"| Cell cap Gmin / G2x (typ, ff) | {ramp['c_cell_f']['Gmin'] * 1e15:.2f} / {ramp['c_cell_f']['G2x'] * 1e15:.2f} fF ({ramp['c_cell_ff_f']['Gmin'] * 1e15:.2f} / {ramp['c_cell_ff_f']['G2x'] * 1e15:.2f} fF) |")
-    out.append(f"| R_B needed for 1 mA at target (ff) | {siz['rb_needed_ohm'] / 1e3:.1f} kΩ ≈ rb_l {siz['rb_l_needed_um']:.1f} µm |\n")
-    out.append("## Output capacitance C = I × T / ΔV (area at 1 fF/µm², the 20 V MIM variant)\n")
+    out.append(f"| Cell cap Gmin / G2x, PL-driven polarity, typ (ff / ss) | {ramp['c_cell_f']['Gmin'] * 1e15:.5f} / {ramp['c_cell_f']['G2x'] * 1e15:.5f} fF ({ramp['c_cell_ff_f']['Gmin'] * 1e15:.5f} / {ramp['c_cell_ff_f']['G2x'] * 1e15:.5f} fF; {ramp['c_cell_ss_f']['Gmin'] * 1e15:.5f} / {ramp['c_cell_ss_f']['G2x'] * 1e15:.5f} fF) |")
+    out.append(f"| Cell cap Gmin / G2x, opposite (accumulation) polarity, upper bound only, typ (ss) | {ramp['c_cell_accum_f']['Gmin'] * 1e15:.2f} / {ramp['c_cell_accum_f']['G2x'] * 1e15:.2f} fF ({ramp['c_cell_accum_ss_f']['Gmin'] * 1e15:.2f} / {ramp['c_cell_accum_ss_f']['G2x'] * 1e15:.2f} fF) |")
+    out.append(f"| R_B needed for 1 mA at the highest pin voltage (ff) | {siz['rb_needed_ohm'] / 1e3:.2f} kΩ ≈ rb_l {siz['rb_l_needed_um']:.1f} µm |\n")
+    out.append("## PL discharge inside READ_SETTLE: largest pull-down resistance\n")
+    out.append("| C_PL | from the clamp (10.0 V) to 0.1 V | from the highest set point | from nominal |")
+    out.append("|---|---:|---:|---:|")
+    dis = rep["discharge"]
+    for label in ("100 fF", "1 pF", "10 pF"):
+        d = dis[label]
+        out.append(f"| {label} | {d['r_max_at_clamp_ohm'] / 1e3:.1f} kΩ | {d['r_max_at_bound_ohm'] / 1e3:.1f} kΩ | {d['r_max_at_nominal_ohm'] / 1e3:.1f} kΩ |")
+    out.append(f"\n1 MΩ at 100 fF leaves {dis['residual_1mohm_100ff_at_clamp_v']:.3f} V after READ_SETTLE from the clamp, above the 0.1 V target.\n")
+    mim, rp = rep["mim"], rep["repetition"]
+    out.append("## Output capacitance footprint by MIM option (hard-short current, 1 V band)\n")
+    out.append("| Corner | C | 1.0 fF/µm² 20 V option (shuttle option NOT confirmed) | two 2.0 fF/µm² 6 V plates in series (0.5 fF/µm²) |")
+    out.append("|---|---:|---:|---:|")
+    for key, label in (("5ns_1v", "5 ns / 1 V"), ("50ns_1v", "50 ns / 1 V")):
+        m = mim[key]
+        out.append(f"| {label} | {m['c_pf']:.1f} pF | {m['area_1f0_um2']:,.0f} µm² | {m['area_2f0_stack_um2']:,.0f} µm² |")
+    out.append("")
+    out.append("## Repetition under legal traffic\n")
+    out.append(f"Minimum off-time = one SPI frame at the fastest SCLK = {rp['min_off_us']:.1f} µs; on-time {rp['on_us']:.2f} µs; maximum duty {rp['max_duty'] * 100:.1f} %. "
+               f"Icarus bench (sh=4): {rp['bench_on_ns']} ns on, {rp['bench_off_ns']} ns off.\n")
+    out.append("## Output capacitance C = I × T / ΔV (area at 1 fF/µm², the 20 V MIM variant, conditional)\n")
     out.append("| Case | I | T = 50 ns, ΔV 0.1 V | T = 50 ns, ΔV 1 V | T = 5 ns, ΔV 0.1 V | T = 5 ns, ΔV 1 V |")
     out.append("|---|---:|---:|---:|---:|---:|")
     for label in ("hard short", "filament -3s", "filament median", "filament +3s"):
