@@ -113,8 +113,27 @@ class DemoSizing(unittest.TestCase):
         self.assertLessEqual(capacity["charged_area_um2"], report["budget_um2"])
         self.assertGreater(outside["charged_area_um2"], report["budget_um2"])
 
+    def test_lef_footprint_capacity(self):
+        pads = self.report["demo_pads"]
+        self.assertEqual(pads["charged_site_um"], [104, 350])
+        self.assertEqual(pads["lef_cell_um"], [75, 350])
+        cell_area = math.prod(pads["lef_cell_um"])
+        four_cells = len(pads["dedicated"]) * cell_area
+        budget = self.report["budget_um2"]
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        fitting = [
+            c["n"]
+            for c in self.report["candidates"]
+            if c["core_area_um2"] + four_cells <= budget
+        ]
+        self.assertEqual(fitting, [2, 3, 4, 5])
+        for c in self.report["candidates"]:
+            if c["n"] in (3, 5, 6):
+                area = c["core_area_um2"] + four_cells
+                self.assertIn(f"{area / 1e6:.6f} mm²", record)
+
     @unittest.skipUnless(shutil.which("klt"), "needs klt")
-    def test_pl_driven_10v_fix_exceeds_budget(self):
+    def test_program_path_pad_budget_sensitivity(self):
         def wh(cell):
             return sdv.bbox(f"layout/array_addressing/{cell}/{cell}.gds")
 
@@ -126,18 +145,24 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(fix["over_budget_um2"], 5952)
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
         self.assertIn("363 × 304", record)
-        self.assertIn("0.255952 mm²", record)
-        five_pad_area = fix["core_area_um2"] + 5 * math.prod(
-            self.report["demo_pads"]["charged_site_um"]
-        )
         program_path, pad_allocation = record.split(
             "## Pad allocation and shuttle floor"
         )
-        self.assertIn(f"{five_pad_area / 1e6:.6f} mm²", program_path)
-        self.assertIn(
-            f"{five_pad_area - self.report['budget_um2']:,} µm²", program_path
-        )
-        self.assertIn("0.275632 mm²", pad_allocation)
+        pads = self.report["demo_pads"]
+        for count in (4, 5):
+            cells = []
+            for dimensions in (pads["charged_site_um"], pads["lef_cell_um"]):
+                area = fix["core_area_um2"] + count * math.prod(dimensions)
+                delta = area - self.report["budget_um2"]
+                direction = "over" if delta > 0 else "under"
+                cells.append(f"{area / 1e6:.6f} mm² ({abs(delta):,} µm² {direction})")
+            self.assertIn(" | ".join(cells), program_path)
+        for basis, direction in (("charged_site_um", "over"), ("lef_cell_um", "under")):
+            area = self.report["target"]["core_area_um2"] + 5 * math.prod(pads[basis])
+            margin = abs(self.report["budget_um2"] - area)
+            self.assertIn(
+                f"`{area / 1e6:.6f} mm²` ({margin:,} µm² {direction})", pad_allocation
+            )
 
     def test_provenance_pins_and_input_hashes(self):
         prov = self.report["provenance"]
@@ -203,6 +228,21 @@ class DemoSizing(unittest.TestCase):
                 self.assertEqual(wrong["local_pdk"]["variant"], "gf180mcuC")
                 with self.assertRaisesRegex(ValueError, "declared pin"):
                     sdv.strip_env_stamp({"provenance": wrong})
+                mismatch = subprocess.run(
+                    [
+                        sys.executable,
+                        "-I",
+                        str(ROOT / "scripts/size_demo_variant.py"),
+                        "--check",
+                    ],
+                    env={**os.environ, "GF180_PDK_PATH": str(c)},
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(mismatch.returncode, 1)
+                self.assertIn("differs from the declared pin", mismatch.stderr)
+                self.assertNotIn("Traceback", mismatch.stderr)
                 # A directory that does not name a variant leaves it unverified.
                 with patch.dict(os.environ, {"GF180_PDK_PATH": str(other)}):
                     unnamed = sdv.provenance_block()

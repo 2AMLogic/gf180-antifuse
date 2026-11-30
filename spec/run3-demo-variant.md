@@ -13,10 +13,21 @@ under #203.
 [Operator ruling on #595](https://github.com/2AMLogic/gf180-antifuse/issues/595#issuecomment-7260832405) ·
 [Operator ruling on PR #599](https://github.com/2AMLogic/gf180-antifuse/pull/599#issuecomment-7262266503)
 
-**Request a 3 × 3 Region I array, nine bits (`N = 3`).** Allow **308 × 304 µm
-of core** (`93,632 µm²`) and **four dedicated pad sites** (`145,600 µm²`),
-totaling **0.239232 mm²** (`26,581 µm²/bit` charged, `10,404 µm²/bit` core) if
-the host supplies the six digital connections and eight power pads below:
+**Request a 3 × 3 Region I array, nine bits (`N = 3`).** The first-order,
+unrouted BL-driven baseline uses **308 × 304 µm of core** (`93,632 µm²`).
+For the host request, reserve one full ring position per dedicated pad. A
+pad consumes a bond position on the fixed-pitch mask, so the host cannot
+assign a second pad in the 29 µm between adjacent 75 µm cells on a 104 µm
+pitch. Using the larger edge pitch and the 350 µm LEF cell depth charges
+36,400 µm² per site. Four sites bring the total to **0.239232 mm²**
+(`26,581 µm²/bit` charged, `10,404 µm²/bit` core). This assumes the host
+supplies six digital connections and eight power pads, and the demo can
+share the word-line bias as described below.
+
+If the host absorbs the inter-pad spacing and charges only the LEF cell
+footprint, each site costs 75 × 350 = 26,250 µm². That brings the same baseline
+to **0.198632 mm²**, a difference of 40,600 µm² across four pads (16.2% of
+the 250,000 µm² budget). The host's charging convention is open.
 
 - **Why 3 × 3 over 2 × 2 (`N = 2`, 4 bits):** `N = 2` is the RTL minimum, not
   an area minimum. Because the `294 µm` digital-plus-leg left column sets core
@@ -26,11 +37,13 @@ the host supplies the six digital connections and eight power pads below:
   fill) to **`242 / 294 µm` (`82.3%` height fill, `52 µm` vertical slack)**
   while adding five addressable sites at zero area cost.
 - **Why 3 × 3 over 4 × 4 (`N = 4`, 16 bits):** `4 × 4` is the largest square
-  fitting `0.25 mm²` in this model (`308 × 331 µm` core, `0.247548 mm²`,
+  fitting `0.25 mm²` with full ring positions (`308 × 331 µm` core, `0.247548 mm²`,
   `15,472 µm²/bit`), where the right-column stack (`321 / 294 µm`, `109.2%`)
   overtakes the left column and leaves only `2,452 µm²` (`1.0%` of budget)
   against an unrouted leg reserve and open program-scheme changes, versus
-  `10,768 µm²` (`4.3%`) plus `52 µm` right-column slack at `3 × 3`.
+  `10,768 µm²` (`4.3%`) plus `52 µm` right-column slack at `3 × 3`. With
+  LEF-cell charging, the largest BL-driven square is 5 × 5 (25 bits,
+  0.235790 mm²). The next square, 6 × 6, takes 0.266859 mm².
 - **Standalone die floor:** A standalone die fitting `0.25 mm²` carries **zero
   bits** under the published slot rule; the smallest physical submission
   outline is **1,936 × 2,531 µm (4.900016 mm²)**. [Sizing report](run3-demo-sizing.json)
@@ -73,7 +86,8 @@ worst-case STA `Fmax = 20.26 MHz` at `ss_125C_1v62`, `65.81 MHz` at
 16-edge frame down to `f_SCLK >= f_clk / 200`). `PULSE_WIDTH` counts `1..255`
 `clk` cycles (`50 ns` to `12.75 µs` at `20 MHz`, reset `0x01`, `0x00`
 rejected), and `READ_STROBE` holds `read_en` for `READ_SETTLE = 8` `clk`
-cycles (`400 ns` at `20 MHz`) before sampling synchronized `sense_in`. Analog
+cycles (`400 ns` at `20 MHz`) before sampling synchronized `sense_in`. The
+proposed N=3 digital build needs its own timing verification. Analog
 program voltage, target pulse recipe, analog sense settling margin, programming
 yield, read margin and retention are not established by this revision.
 [Architecture §5 and amendment A1](architecture.md#5-spi-slave-register-map) ·
@@ -88,77 +102,86 @@ and three column `ls_hv06` / `pg_n06` selector pairs, one `program_leg`
 and `2 × 7.5 µm` `ppolyf_u_2k_6p0` ballast) and one interlocked `read_leg`
 feeding `sense_in`. That baseline is the **BL-driven** topology of the
 integrated slice (`VPP` switched onto `BL`, `PL` returned to `VSS`). At the
-assumed Candidate 1 breakdown (`V_bd = 8.0 V` vs the `6.0 V` `nfet_06v0`
-rating), the repo's program-bias study (`20261015-100043-ff07fee`) found:
+assumed Candidate 1 breakdown (`V_bd = 8.0 V`, access-device rating `6.0 V`),
+the historical single-cell study used a 1 × 1 µm capacitor, an ideal 16 kΩ
+ballast and `open_pdks c6d73a35`. The demo uses 0.28 µm capacitor length, a
+physical ballast estimated at 7.84 kΩ typical and design pin `f6eeac7d`.
+[Candidate 1 bench record](../sim/program-bias-scheme/records/20261015-100043-ff07fee.md) ·
+[Bench netlist](../sim/program-bias-scheme/netlist-snapshots/20261015-100043-ff07fee.spice)
 
-1. **BL-driven** overstresses **5 of 6** access-device terminal pairs (`cj`
+1. **BL-driven single-cell bench.** Driving WL at `3.3 V + VPP(t)`
+   overstressed **5 of 6** access-device terminal pairs (`cj`
    `8.00 V`, `bj` `8.00 V`, `wc` `9.41 V`, `gb` `11.30 V`).
-2. **PL-driven (return-side VPP)** — applying `VPP` through switch and ballast
-   to `PL` with `BL = 0 V` and static `WL` on-bias — eliminates all
+2. **PL-driven single-cell bench.** Applying `VPP` through the ideal ballast
+   to `PL` with `BL = 0 V` and static `WL = 3.3 V` eliminated all
    pre-breakdown overstress (`0` pairs `> 6 V` before breakdown) and all
-   gate-pair overstress (`wc`, `wb`, `gb ≤ 3.31 V`), **but still leaves 2
+   gate-pair overstress at `1.0× V_bd` (`wc`, `wb`, `gb ≤ 3.31 V`). It left **2
    post-breakdown pairs (`bc`, `cj` at `6.44 V` at `1.0× V_bd`, `7.31 V` at
-   `1.1× V_bd`) above `6.0 V`** from `I_prog × R_on(Amin)` raising `CN`, and
-   exposes the `2` unselected cells sharing an active row `PL` to oxide stress
-   up to `VPP` if real `n+/p-sub` junction leakage pulls floating `CN` to
-   `0 V`.
-3. **Switch, pad and area changes required to adopt PL-driven and close
-   compliance:**
-   - *Row `PL` driver stage:* Moving the single `program_leg` from `BLG` to
-     `PLG` is not a `1:1` leg swap at `V_bd = 8.0 V`. The shared `program_leg`
+   `1.1× V_bd`) above `6.0 V`** as the program current raised `CN`.
+   The integrated Region I bench instead drives selected WL from
+   `VDDH_I` (5.0 V nominal). Compliance at the demo geometry, ballast and
+   operating bias needs a selected-cell run at the intended PVT corners.
+3. **Changes costed for a possible PL-driven path at 8 V**
+
+   - *Row `PL` driver stage.* Moving the single `program_leg` from `BLG` to
+     `PLG` at `V_bd = 8.0 V` requires a shared-switch redesign. The `program_leg`
      high-side switch `XMSW` (`pfet_06v0`) has its source at `VPP` and its gate
      on the VPP-referenced shifter output `PG`, which is pulled toward `VSS`
      while programming. That puts about `8 V` across gate-source of a `6 V`
      device, and `spec/leg-design-record.md` limits the leg to the `6 V` tier.
      Moving the leg to `PLG` leaves this connection intact. Its replacement or
      protection (a 10 V-tier switch with a matching shifter, or cascode
-     protection) is **not estimated here**, and every area total below carries
-     that dependency. In addition, the three row `pg_n06` NMOS pass-gates
-     (`6.96 × 29.84 µm`) cannot pass `VPP` onto the selected `PL_r` without
+     protection) has an unknown footprint. The three row `pg_n06` NMOS
+     pass-gates (`6.96 × 29.84 µm`) cannot pass `VPP` onto the selected `PL_r` without
      `V_GS > 6 V` gate overstress or threshold drop while holding unselected
      `PL_r` rows actively at `0 V`. Replacing them requires three active
      high-side/low-side row `PL` drivers with VPP-referenced shifters
      (`~3×` an `ls_hv06` footprint, `~3 × 42 × 24 = 3,024 µm²` at 6 V tier, or
      cascode / 10 V `ls_hv10` stages if `VPP > 6 V`).
-   - *Unselected-column disturb inhibit:* Preventing junction-leakage oxide
-     stress on the `2` unselected columns of a pulsed row `PL` adds three
-     column `BL_c` inhibit pull-up switches to precharge/hold unselected bit
-     lines at an intermediate rail (such as `VDDH_I`) during `PROG_EN`.
+   - *Unselected-column disturb.* The two neighbors on the pulsed row see
+     both asserted WL and pulsed PL. Their capacitor stress is
+     `|PL − CN|`. Each neighbor's CN depends on its BL bias, the access
+     NMOS threshold and body effect, leakage and pulse timing. The 45
+     historical `plu_st` cases held WL and BL at 0 V on a single cell.
+     The area estimate reserves one inhibit switch per column. Using
+     `VDDH_I` for inhibit would also couple the BL precharge level to the
+     selected WL drive. Verify the inhibit scheme in a row transient across
+     PVT with WL asserted, the selected BL grounded and the two neighboring
+     BLs inhibited. Check oxide and access-terminal stress for both
+     geometries before counting on either reserved control surviving.
    - *Post-breakdown compliance lever (`R_ballast` / `A2x` / `GATE_BIAS`):*
      Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
      still open) adds tens of `µm²` inside the `200 × 50 µm` leg reserve, and
      substituting `A2x` (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
-     `GATE_BIAS` (supply inventory row 9) needs a fifth dedicated pad, the
-     10 V PL-driven core below occupies `110,352 µm²` and the five pad sites
-     occupy `5 × 104 × 350 = 182,000 µm²`. The total, before any shared-switch
-     replacement, is **`0.292352 mm²`**,
-     or **`42,352 µm²`** over the `0.25 mm²` budget.
+     `GATE_BIAS` (supply inventory row 9) needs independent bench control,
+     include a fifth dedicated pad and a separate WL bias path. The table
+     below costs the pad. The bias circuitry remains to be sized.
 
-**The `0.239232 mm²` area and four-dedicated-pad budget is open on resolving
-this C1 program-bias and compliance path.** At `N = 3`, `52 µm` of right-column
+**The four-pad BL-driven estimate leaves program compliance open.** At
+`N = 3`, `52 µm` of right-column
 vertical slack (`242 / 294 µm`), `34 µm` of width slack beside the `200 ×
 50 µm` leg strip under the `234 µm` digital macro, and `10,768 µm²` (`+35 µm`
-of core height at `308 µm` width) remain inside `0.25 mm²`. That headroom
-covers only a 6 V-tier row-driver change (`~3,024 µm²`) and ballast
-lengthening, and only if `GATE_BIAS` needs no fifth dedicated pad. It does
-**not** cover the fix the assumed `V_bd = 8.0 V` requires: `VPP > 6 V` puts
-the row `PL` drivers at the 10 V tier, so each of the three rows takes an
+of core height at `308 µm` width) remain inside `0.25 mm²` under the full-pitch
+convention. At the assumed `V_bd = 8.0 V`, the model budgets 10 V-tier row
+`PL` drivers. Each of the three rows takes an
 `ls_hv10`-footprint driver (`62 × 27 µm`) beside its `ls_hv06`, and each of
 the three columns takes a `pg_n10`-sized inhibit switch (`9 × 24 µm`). The
 placement model (`pl_driven_10v_placement` in `scripts/size_demo_variant.py`,
 checked by `tests/test_size_demo_variant.py`) gives a right column `109 µm`
-wide (was `54 µm`) and a `363 × 304 µm` core (`110,352 µm²`), so the charged
-area is **`0.255952 mm²`, `5,952 µm²` over `0.25 mm²`**, with the four
-dedicated pads unchanged. The `0.255952 mm²` and `0.292352 mm²` totals also exclude the shared
-`program_leg` switch and shifter replacement above, which reuses the
-`200 × 50 µm` leg reserve unchanged; they are lower bounds on that account
-as well. The record therefore claims `0.239232 mm²` and four
-pads only for the baseline BL-driven count, not for a compliant program path.
-With four pads, closing compliance at `V_bd = 8.0 V` needs at least
-`5,952 µm²` recovered elsewhere (for example a narrower 10 V driver than
-`ls_hv10`), or a lower-`V_bd` cell. The model is first-order (side by side,
-no routing), so this is a lower-bound estimate. Layout and PVT verification
-of that modified path are pending.
+wide (was `54 µm`) and a `363 × 304 µm` core (`110,352 µm²`). Adding pads
+to that core gives the following totals and margins against 0.25 mm².
+
+| 10 V PL-driven placement | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
+| --- | ---: | ---: |
+| Four pads, shared WL bias | 0.255952 mm² (5,952 µm² over) | 0.215352 mm² (34,648 µm² under) |
+| Five pads, separate `GATE_BIAS` | 0.292352 mm² (42,352 µm² over) | 0.241602 mm² (8,398 µm² under) |
+
+With four full ring positions, fitting even these costed components requires
+recovering 5,952 µm². Under LEF-cell charging, 34,648 µm² remains for omitted
+work. Both columns use the original leg reserve and exclude the shared
+high-side switch and shifter redesign, any independent bias circuitry and
+detailed routing. Final area, disturb margin and electrical compliance at
+8 V are open under both conventions.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
 [Analog legs](leg-design-record.md)
@@ -179,7 +202,7 @@ only. [Direct-pad floorplan](run3-test-chip-floorplan.md) ·
 ## Pad allocation and shuttle floor
 
 Use the standard quarter-slot frame as the host reference. Of its 56 physical
-pads, the demo uses **18** under this proposal. The host must provide
+pads, the four-pad baseline uses **18**. The host must provide
 exclusive SPI access during the measurement, a free-running clock and reset,
 and compatible logic power and return.
 
@@ -187,15 +210,22 @@ and compatible logic power and return.
 | --- | ---: | --- |
 | Host signal pads | 6 | Five inputs (SCLK, CS_N, MOSI, sequencer `clk`, `rst_n`) and one bidirectional site for MISO with its output enable. Reuse the host pads in test mode. |
 | Host power pads | 8 | Standard frame's four DVDD and four DVSS pads. VDDL and the low-voltage analog supply share compatible host power. The plate and substrate returns reach VSS. |
-| Dedicated bias pads | 3 | VDDH_I for the Region I shifters, VCLAMP and IREF for the read leg. Keep VDDH_I independent of VPP so the bench can step WL gate bias (`GATE_BIAS`, inventory row 9) between program and read without a fifth dedicated pad. Its pad must tolerate the bias relative to host DVDD. |
+| Dedicated bias pads | 3 | VDDH_I for the Region I shifters, VCLAMP and IREF for the read leg. The four-pad case assumes the WL compliance bias can follow the shifter supply in both program and read. The pad must tolerate this bias relative to host DVDD. |
 | Dedicated program pad | 1 | VPP from the bench. Reserve a bare, isolated bond site. Permission to bypass a standard I/O clamp and the electrical rating remain open. |
 
-Sharing is a condition of the placement request. Without it, charging ten
-signal/bias/program sites at 104 × 350 µm already takes 0.364 mm² before
-power or core. For the BL-driven baseline, a fifth pad for private CS or
-`GATE_BIAS` adds 0.036400 mm². The baseline core of 93,632 µm² plus five
-pads totals `0.275632 mm²`, exceeding the budget by 25,632 µm². The host
-also owns the corners, seal, existing frame infrastructure and routes to the block.
+The supply inventory distinguishes the shifter high-side rail (row 6) and
+the tunable WL compliance bias (row 9, OI-8). Varying `VDDH_I` changes both
+row and column select drive in the committed band. Four pads are conditional
+on one bias meeting both functions across program and read. If independent
+control is needed, budget five pads (19 physical sites with host sharing).
+
+Without host signal sharing, ten signal/bias/program sites consume 0.364 mm²
+at full pitch or 0.262500 mm² at LEF footprint before power or core. For the
+BL-driven baseline with five pads (including private CS or `GATE_BIAS`),
+the 93,632 µm² core plus the pads totals `0.275632 mm²` (25,632 µm² over) at full pitch or
+`0.224882 mm²` (25,118 µm² under) at LEF footprint. The host also owns the
+corners, seal, existing frame infrastructure and routes to the block.
+[Region I shifter connections](../design/netlists/band_i.spice) ·
 [Digital ports](../rtl/antifuse_digital_top.v) · [Supply inventory](supply-domains-decision.md) ·
 [HV pad dependency](hv-pad-protection-decision.md)
 
@@ -239,12 +269,12 @@ python3 -I scripts/size_demo_variant.py --check
 python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
 ```
 
-| Square array | Core estimate (µm) | Core (µm²) | Four pad sites (µm²) | Charged area (mm²) | Right-column height fill |
+| BL-driven square array | Core estimate (µm) | Core (µm²) | Four full ring positions (µm²) | Total at full pitch (mm²) | Right-column height fill |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2 × 2 RTL floor (4 bits) | 308 × 304 | 93,632 | 145,600 | 0.239232 | 163 / 294 µm (55.4%) |
 | 3 × 3 target (9 bits) | 308 × 304 | 93,632 | 145,600 | 0.239232 | 242 / 294 µm (82.3%) |
-| 4 × 4 largest fit in this model (16 bits) | 308 × 331 | 101,948 | 145,600 | 0.247548 | 321 / 294 µm (109.2%) |
-| 5 × 5 first over budget (25 bits) | 319 × 410 | 130,790 | 145,600 | 0.276390 | 400 / 294 µm (136.1%) |
+| 4 × 4 largest fit at full pitch (16 bits) | 308 × 331 | 101,948 | 145,600 | 0.247548 | 321 / 294 µm (109.2%) |
+| 5 × 5 first over budget at full pitch (25 bits) | 319 × 410 | 130,790 | 145,600 | 0.276390 | 400 / 294 µm (136.1%) |
 
 - **Measured core inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
   measure 8.36 × 4.88 µm (`Gmin` / `A2x_Gmin`) and 8.36 × 5.88 µm (`G2x` /
@@ -259,9 +289,13 @@ python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
   [Region I pitch](../layout/array_region_i/README.md) · [Routed digital report](../rtl/characterization/REPORT.md)
 - **Measured pad inputs.** The quarter-slot CoB mask has 60 µm square openings
   at 104 µm pitch on the horizontal edges and 102 µm on the vertical edges
-  (layer 37/0). Charge the larger pitch times the 350 µm depth of the 75 µm
-  wide GF180 analog pad LEF to each of the four dedicated sites, including
-  VPP. The prior assembly's 80 µm metal pad and 85 µm private-plate pitch
+  (layer 37/0). The 60 µm dimension describes the bond opening. The LEF gives
+  the 75 × 350 µm cell footprint. In the sizing report,
+  `demo_pads.charged_site_um` and all `charged_area_um2` values use the full
+  104 µm ring pitch for a host reservation, including VPP. To reproduce the
+  LEF-footprint sensitivity for any square, add four times the area of
+  `demo_pads.lef_cell_um` to the candidate's `core_area_um2`. The prior
+  assembly's 80 µm metal pad and 85 µm private-plate pitch
   describe that layout. The CoB option additionally checks the public mask.
   [Quarter-slot mask](https://github.com/wafer-space/gf180mcu-precheck/blob/493be696a6573dc3ff0431f2c5eca061cdbe3733/assets/golden_masks/mask_0p5x0p5.gds) ·
   [CoB check](https://github.com/wafer-space/gf180mcu-precheck/blob/493be696a6573dc3ff0431f2c5eca061cdbe3733/precheck.py#L594-L598) ·

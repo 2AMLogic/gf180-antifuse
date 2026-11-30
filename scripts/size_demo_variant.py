@@ -21,8 +21,10 @@ VARIANT_DIR_RE = re.compile(r"gf180mcu[A-Z]")
 HOST_SIGNALS = ["SCLK", "CS_N", "MOSI", "MISO", "clk", "rst_n"]
 DEDICATED = ["VPP", "VDDH_I", "VCLAMP", "IREF"]
 POWER_PADS = 4 + 4  # DVDD + DVSS in the standard quarter-slot template
-PAD_PITCH, PAD_DEPTH = 104, 350  # quarter CoB mask and 5LM I/O LEF
-PAD_AREA = len(DEDICATED) * PAD_PITCH * PAD_DEPTH
+RING_PITCH = 104  # larger of the quarter-slot CoB mask's two edge pitches (µm)
+PAD_WIDTH, PAD_DEPTH = 75, 350  # asig_5p0 5LM LEF cell dimensions (µm)
+# Reserve one full ring position per dedicated pad in the host allocation.
+PAD_AREA = len(DEDICATED) * RING_PITCH * PAD_DEPTH
 LEG_WIDTH, LEG_HEIGHT = 200, 50  # allowance for both legs and local interface
 GAP, CHANNEL = 5, 10  # estimated spacing within/between macro groups
 FD_IO_LEF_COMMIT = "40cdef6d74ec5c9b7d596c147df94c98366afc5b"
@@ -119,7 +121,7 @@ def placement(n, masters):
 
 
 def pl_driven_10v_placement(n, masters, driver, inhibit):
-    """Same model with the PL-driven fix at the 10 V tier (V_bd = 8.0 V > 6 V).
+    """Estimate the 10 V PL driver and column inhibit footprints at assumed V_bd = 8 V.
 
     Each row gains one active PL driver of the ls_hv10 footprint beside its
     ls_hv06 selector, and each column gains one pg_n10-sized inhibit switch.
@@ -254,7 +256,9 @@ def report():
             "host_signals": HOST_SIGNALS,
             "host_power_pads": POWER_PADS,
             "used_physical_pads": len(DEDICATED) + len(HOST_SIGNALS) + POWER_PADS,
-            "charged_site_um": [PAD_PITCH, PAD_DEPTH],
+            "charge_basis": "one full CoB ring pitch per dedicated site, at LEF cell depth",
+            "charged_site_um": [RING_PITCH, PAD_DEPTH],
+            "lef_cell_um": [PAD_WIDTH, PAD_DEPTH],
             "charged_pad_area_um2": PAD_AREA,
         },
         "measured_gds_bbox_wh_um": masters,
@@ -305,4 +309,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, pdk_pin.PDKRevisionMismatchError) as exc:
+        sys.exit(str(exc))

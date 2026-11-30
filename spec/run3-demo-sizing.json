@@ -30,8 +30,13 @@
     ],
     "host_power_pads": 8,
     "used_physical_pads": 18,
+    "charge_basis": "one full CoB ring pitch per dedicated site, at LEF cell depth",
     "charged_site_um": [
       104,
+      350
+    ],
+    "lef_cell_um": [
+      75,
       350
     ],
     "charged_pad_area_um2": 145600
