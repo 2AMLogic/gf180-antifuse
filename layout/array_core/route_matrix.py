@@ -7,7 +7,7 @@ from pathlib import Path
 
 import klayout.db as db
 
-from regions import I, II, III, LAYOUT
+from regions import II, LAYOUT
 
 sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(LAYOUT / "run3_top"))

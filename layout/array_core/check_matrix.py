@@ -10,7 +10,7 @@ from pathlib import Path
 
 import klayout.db as db
 
-from regions import I, I3, II, III, LAYOUT
+from regions import I, I3, LAYOUT
 KLT = Path(sys.executable).with_name("klt")
 METALS = (34, 36, 42, 46, 81)
 VIAS = (35, 38, 40, 41)
