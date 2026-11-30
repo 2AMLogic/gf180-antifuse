@@ -7,6 +7,7 @@ rendered text is byte-identical to the committed measurement files.
 """
 import datetime as dt
 import inspect
+import re
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,16 @@ from harness.modload import load_module  # noqa: E402
 IT = ROOT / "sim" / "integrated-transition"
 RB = load_module(IT / "run_bench.py", "it_facade_run_bench")
 RID = "20261016-054944-66fb0003"
+
+
+def _row_cells(line):
+    """Cells of a GFM table row, split on unescaped pipes only."""
+    parts = [p.strip() for p in re.split(r"(?<!\\)\|", line)]
+    if line.lstrip().startswith("|"):
+        parts = parts[1:]
+    if line.rstrip().endswith("|") and not line.rstrip().endswith("\\|"):
+        parts = parts[:-1]
+    return parts
 
 
 class Facade(unittest.TestCase):
@@ -39,6 +50,19 @@ class Facade(unittest.TestCase):
         self.assertNotIn("report_paths", inspect.signature(RB.write_records).parameters)
         self.assertNotIn("hashlib", (IT / "run_bench.py").read_text())
         self.assertNotIn("defaultdict", (IT / "analyze.py").read_text())
+
+
+class TableShape(unittest.TestCase):
+    def test_table_pulse_header_escapes_abs_value_pipes(self):
+        header, delim = RB.table_pulse([])[:2]
+        self.assertEqual(len(_row_cells(header)), len(_row_cells(delim)))
+        self.assertEqual(header.count("max \\|avg\\| (A)"), 2)
+        self.assertNotIn("max |avg|", header)
+
+    def test_every_table_block_header_matches_its_delimiter_row(self):
+        for name, lines in RB.build_blocks([], {}).items():
+            with self.subTest(block=name):
+                self.assertEqual(len(_row_cells(lines[0])), len(_row_cells(lines[1])))
 
 
 @unittest.skipUnless((IT / "reports" / RID).is_dir(), "committed report archives not staged")

@@ -82,7 +82,7 @@ def table_armed(rows):
 
 def table_pulse(rows):
     out = ["| Region | Cap level | Access level | filament | points | RON max (V) | sense exc max (V) | RDATA exc max (V) | "
-           "program-leg DC current on the pulse flat top, max |avg| (A) | read-leg current on the pulse flat top, max |avg| (A) | points failing a pulse check |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+           "program-leg DC current on the pulse flat top, max \\|avg\\| (A) | read-leg current on the pulse flat top, max \\|avg\\| (A) | points failing a pulse check |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     keyf = lambda r: (*sub(r), "unprogrammed" if r["var"] == "unprog" else "assumed R_prog")
     for k, rs in sorted(group(rows, keyf).items(), key=lambda kv: (BANDS.index(kv[0][0]), *kv[0][1:])):
         bad = sum(1 for r in rs if not (r["chk"]["pulse_read_off"] and r["chk"]["pulse_sense"]))

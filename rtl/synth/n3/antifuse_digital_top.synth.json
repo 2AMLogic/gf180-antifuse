@@ -1,0 +1,7 @@
+{
+  "engine": "yosys",
+  "sources": ["../../antifuse_spi_regs.v", "../../antifuse_decode.v", "../../antifuse_digital_top.v"],
+  "hdl_toplevel": "antifuse_digital_top",
+  "parameters": {"N": 3},
+  "pdk": {"cell_library": "gf180mcu_fd_sc_mcu7t5v0"}
+}
