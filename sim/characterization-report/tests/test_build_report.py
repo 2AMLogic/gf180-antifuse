@@ -6,7 +6,6 @@ evidence tree in a temp dir (no ngspice, no PDK). Run:
 
 import json
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -82,10 +81,7 @@ class Fixture:
 
     def pin(self):
         for sel in self.manifest["records"]:
-            rid = sel["record_id"]
-            sel["record_sha256"] = B.sha256_file(self.root / f"{EXP}/records/{rid}.md")
-            sel["snapshot_sha256"] = B.sha256_file(self.root / f"{EXP}/netlist-snapshots/{rid}.spice")
-            sel["logs_tree_sha256"] = B.logs_tree_digest(self.root, self.root / f"{EXP}/corners/{rid}")
+            sel.update(B.record_pins(self.root, EXP, sel))
         self.path = self.root / "sim/characterization-report/inputs.json"
         write(self.path, json.dumps(self.manifest, indent=2) + "\n")
 
@@ -310,7 +306,7 @@ def cv_corners(proc, temp, caps, leak_s):
     return ilk, cval
 
 
-def klt_record_text(rid, region, cand, ioff_hi, ron, subs, pdk=PDK, supersedes="(none)", cv=False):
+def klt_record_text(rid, region, cand, subs, pdk=PDK, supersedes="(none)", cv=False):
     L = [f"# Record {rid}", "",
          f"- **Record ID**: {rid}",
          f"- **Claim**: `spec/architecture.md#3-x`. Region {region} / Candidate {cand} (`spec/split-axis-plan.md`).",
@@ -352,9 +348,9 @@ class KltFixture:
                 cvsub = f"{EXP}/klt/runs/{CV_RUN}/c{n}_{sub}"
                 for w, corners, job in (("ilk", lc, "klt-sim-cc"), ("cval", cc, "klt-sim-dd")):
                     write(tmp / cvsub / w / "report.json", json.dumps(klt_report(corners, design, dsha, job)))
-            write(tmp / f"{EXP}/records/{run}-c{n}.md", klt_record_text(f"{run}-c{n}", reg, n, 0, 0, subs))
+            write(tmp / f"{EXP}/records/{run}-c{n}.md", klt_record_text(f"{run}-c{n}", reg, n, subs))
             write(tmp / f"{EXP}/records/{CV_RUN}-c{n}-cv.md",
-                  klt_record_text(f"{CV_RUN}-c{n}-cv", reg, n, 0, 0, {}, cv=True))
+                  klt_record_text(f"{CV_RUN}-c{n}-cv", reg, n, {}, cv=True))
             recs.append({
                 "input_type": "klt_run_report", "record_id": f"{run}-c{n}", "region": reg, "candidate": n,
                 "design_netlist": design,
@@ -377,12 +373,8 @@ class KltFixture:
 
     def pin(self):
         for sel in self.manifest["records"]:
-            for bench in ("access", "capacitor"):
-                b = sel[bench]
-                b["record_sha256"] = B.sha256_file(self.root / f"{EXP}/records/{b['record_id']}.md")
-                for sub, reqs in b["reports"].items():
-                    for req in reqs:
-                        reqs[req] = B.sha256_file(self.root / B.klt_report_path(b["run_dir"], sel["candidate"], sub, req))
+            for bench, pins in B.record_pins(self.root, EXP, sel).items():
+                sel[bench].update(pins)
         self.path = self.root / "sim/characterization-report/inputs.json"
         write(self.path, json.dumps(self.manifest, indent=2) + "\n")
 
@@ -565,7 +557,7 @@ class KltInputTests(unittest.TestCase):
         run = self.fx.runs["I"]
         newer = "20261201-000000-ddddddd-c1"
         write(self.fx.root / f"{EXP}/records/{newer}.md",
-              klt_record_text(newer, "I", 1, 0, 0, {}, supersedes=f"`{run}-c1` (re-run)"))
+              klt_record_text(newer, "I", 1, {}, supersedes=f"`{run}-c1` (re-run)"))
         rep, _ = self.fx.build()
         r = self.fx.region(rep, "I")
         self.assertEqual(r["record_status"], "superseded")
@@ -573,7 +565,7 @@ class KltInputTests(unittest.TestCase):
         # a capacitor record supersedes only capacitor records
         newer_cv = "20261201-000000-ddddddd-c2-cv"
         write(self.fx.root / f"{EXP}/records/{newer_cv}.md",
-              klt_record_text(newer_cv, "II", 2, 0, 0, {}, supersedes=f"`{CV_RUN}-c2-cv`", cv=True))
+              klt_record_text(newer_cv, "II", 2, {}, supersedes=f"`{CV_RUN}-c2-cv`", cv=True))
         rep, _ = self.fx.build()
         self.assertEqual(self.fx.region(rep, "II")["record_status"], "superseded")
 
@@ -771,6 +763,65 @@ class CommittedBundleTests(unittest.TestCase):
                         self.assertEqual(klt["environment"]["remote"]["job_id"], rp["job_id"])
             self.assertEqual({v for res in r["record_headline_cross_check"]["result"].values()
                               for v in res.values()}, {"consistent"})
+
+
+# ---------------------------------------------------------------------------
+# Facade introspection (#622): build_report.py is the CLI over model.py + loaders.py + render.py
+# ---------------------------------------------------------------------------
+
+SOURCES = (B.M, B.LOADERS, B.RENDER)
+
+
+class DirParity(unittest.TestCase):
+    """The facade re-exports the three siblings' surface through a module ``__getattr__``
+    (plus a subset eagerly at import). ``dir()`` does not consult ``__getattr__``, so the
+    facade also defines ``__dir__``: these tests pin that parity -- every public name of the
+    three library modules is visible to ``dir()`` and resolves by ``getattr`` through the
+    facade, and the facade's own names stay listed."""
+
+    def test_dir_does_not_raise_and_is_sorted(self):
+        d = dir(B)
+        self.assertIsInstance(d, list)
+        self.assertEqual(d, sorted(d))
+
+    def test_dir_lists_reexported_library_names(self):
+        d = dir(B)
+        for n in ("record_pins", "superseders", "klt_superseders", "GENERATOR_VERSION",   # model.py
+                  "KLT_REQS", "load_klt_record", "load_record", "assemble_report",         # loaders.py
+                  "render_md", "envelope_for"):                                           # render.py
+            self.assertIn(n, d, n)
+
+    def test_every_public_sibling_name_is_listed_and_resolves(self):
+        d = dir(B)
+        for src in SOURCES:
+            for n in dir(src):
+                if n.startswith("_"):
+                    continue
+                self.assertIn(n, d, n)
+                self.assertTrue(hasattr(B, n), n)
+
+    def test_every_sibling_name_resolves_to_the_first_sibling_defining_it(self):
+        """Public and private alike (the loaders' ``_parse_access`` and model.py's
+        ``_populate_sub_configs`` stay reachable as ``B.<name>``): the facade forwards a
+        name to the first sibling defining it; its own names win."""
+        own = set(vars(B))
+        for n in {n for src in SOURCES for n in vars(src) if not n.startswith("__")} - own:
+            first = next(src for src in SOURCES if n in vars(src))
+            self.assertIs(getattr(B, n), vars(first)[n], n)
+
+    def test_own_facade_names_stay_listed_and_local(self):
+        for n in ("build", "main", "HERE", "DEFAULT_ROOT", "M", "LOADERS", "RENDER"):
+            self.assertIn(n, dir(B), n)
+            self.assertIn(n, vars(B), n)
+
+    def test_siblings_share_one_model_and_model_imports_no_sibling(self):
+        """The import graph is {loaders.py, render.py} -> model.py: both siblings reuse the
+        facade's already-loaded model, and model.py defines nothing from theirs."""
+        self.assertIs(B.LOADERS.M, B.M)
+        self.assertIs(B.RENDER.M, B.M)
+        self.assertIs(sys.modules["sim_cr_model"], B.M)
+        for n in ("load_record", "load_klt_record", "assemble_report", "render_md", "envelope_for", "KLT"):
+            self.assertFalse(hasattr(B.M, n), n)
 
 
 if __name__ == "__main__":
