@@ -163,6 +163,13 @@ waypointed and pairwise keep-clear checked before the request is written, and
 the compose response is asserted all-routed / all-landed before anything is
 written; it is committed as `compose_report.json`.
 
+The assembler is split by concern: `assemble_run3_top.py` is the CLI and
+compose driver, re-exporting its siblings' public names (`from
+assemble_run3_top import PIN_OFFSET_UM` in `layout/array_core/route_matrix.py`
+keeps working); `floorplan.py` holds the slot geometry, pad ring, pin/bundle
+tables and placement, `routing.py` the net list and the pairwise keep-clear
+check, and `postprocess.py` the MetalTop landing patches and the density fill.
+
 ### Template provenance
 
 Quarter slot `0p5x0p5_def_all` of the shuttle template page
@@ -276,7 +283,7 @@ Measured dispositions, per group:
    own `n_diode` definition); the deck's diode filtering divides the ratio
    by `gate + 15·(n_diode + p_diode + nwell)`, so a 0.6 µm COMP body clears
    the worst net (needs ≥ 0.245 µm²) with margin — evaluated in
-   `assemble_run3_top.py`'s constant block and **measured** in the #416
+   `floorplan.py`'s constant block and **measured** in the #416
    round that drew the clamps (`9f5dc932`, superseded when the clamp was
    un-drawn for deferral): that round's report is re-committed as
    `drc_antenna_after_wl_diode_clamp_report.json` — its input is the earlier, pre-#539
