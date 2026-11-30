@@ -1,5 +1,5 @@
 {
-  "generator_version": 1,
+  "generator_version": 2,
   "experiment_dir": "sim/cell-device-characterization",
   "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
   "required_regions": [
@@ -89,9 +89,11 @@
       ]
     }
   },
+  "input_note": "Every record is a klt_run_report selection (#603): the access-device bench (ioff/ron) from the re-qualified PDK f6eeac7d runs and the capacitor C-V bench (ilk/cval) from run 20261129-205033-429d0c3, each run report pinned by sha256. The September legacy_log inputs (bundle b96b46d29e4f) are superseded and left in place as evidence.",
   "measurement_notes": [
     "I_off is a gmin-floor-limited upper bound (gmin = 1e-13 S), set jointly by true device leakage and the numerical floor; it is not a resolved subthreshold current.",
-    "Capacitor leakage comes from the stock cap model, which has no DC branch; it is a model-structural value, not a measurement of oxide leakage.",
+    "Capacitor leakage comes from the stock cap model, which has no DC branch; it is a model-structural value, not a measurement of oxide leakage. ngspice 47 loads the stock expression-valued capacitor with a 1e-15 S conductance, so |I_lk| = 1e-15 S x |V(PL)| at every point; the legacy ngspice-46 harness printed exactly 0.",
+    "Capacitance is the 1 kHz small-signal value C = |I(vpl)| / (2 pi f) with AC 1 on PL, BL held at 0 V and the access device on; the bias is V(CN)-V(PL) = -V(PL). The ngspice-47 klt run (20261129-205033-429d0c3) reproduces the legacy ngspice-46 C-V logs within 3e-5 relative at all 180 compared values per region.",
     "R_on is the real part of the small-signal impedance at 10 MHz; it carries a single-digit-percent to ~10% capacitor-geometry sensitivity, so it is reported per sub-configuration.",
     "At the sf process corner Candidate 3's fixed gate overdrive is not fully on (R_on in the MOhm range); those values are reported as measured, not filtered.",
     "Sizing and geometry levels are the netlist defaults and a x2 width, not the ratified split-axis levels.",
@@ -99,31 +101,163 @@
   ],
   "records": [
     {
-      "record_id": "20260909-232140-b6035cb",
+      "input_type": "klt_run_report",
+      "record_id": "20261106-041630-f3fc70a-c1",
       "region": "I",
       "candidate": 1,
       "design_netlist": "design/netlists/cell_candidate1.spice",
-      "record_sha256": "7fe988dbebc6539cd0931af86b9329b8a7c1c2c121c534b02a3c926dc9780e4e",
-      "snapshot_sha256": "c71b479ce58eacae695b566a632385d2efcf8f8974eefc2dd2b5f2294ef2098c",
-      "logs_tree_sha256": "75e45ad5651295c2858d8857ba557ed47cfff96be964868b39700f2f73c40762"
+      "access": {
+        "record_id": "20261106-041630-f3fc70a-c1",
+        "record_sha256": "99966c9ec6f25a4f9257711d8dcccd8c83f2777dba7520038569200bc00b7a19",
+        "run_dir": "sim/cell-device-characterization/klt/runs/20261106-041630-f3fc70a",
+        "reports": {
+          "access-min_cap-min": {
+            "ioff": "7add37961dc123680385ee421b9148577a56df9b6292c0b8dc8ad0800c0f4a63",
+            "ron": "fa0fac7f4687ddbfaaa495d8ec4331080e1a26424d6eb6d21d93ba46562fced0"
+          },
+          "access-min_cap-2x": {
+            "ioff": "f20f6e121841d4834ad6202fddab91877cde6a7adadb4641b295f4efd9f2a6f1",
+            "ron": "cbbcc3697805b2df9de2d1d52b3f097b697bd104fe5a55b564663305a52054f7"
+          },
+          "access-2x_cap-min": {
+            "ioff": "603ce8daedd66428c29f2e5263ae91f97484ed34436c569dfa4ef1830c1631f4",
+            "ron": "49b0cd8b228f820602da088c5a63bc39fb5eed9c8fe922e7ca95379e9be35303"
+          },
+          "access-2x_cap-2x": {
+            "ioff": "fce327962e7abe6c6b4bbc6273a0ba9e7884e433f16bbec9075ca27aa01efbc2",
+            "ron": "ac68af5d45082889fb562f93222dcaeec5d8afb54293b727638fd8e5140c929a"
+          }
+        }
+      },
+      "capacitor": {
+        "record_id": "20261129-205033-429d0c3-c1-cv",
+        "record_sha256": "20eb3656c24bc73a190dc5c4b92d847c73a2332d6b8adbed61512f3311cace86",
+        "run_dir": "sim/cell-device-characterization/klt/runs/20261129-205033-429d0c3",
+        "reports": {
+          "access-min_cap-min": {
+            "ilk": "f9c200b2e858fe9e0f75c56d8986de08826d7da1abaa7f731a0a2d1bd5b1695c",
+            "cval": "8dc7c414a60cccefcdafdfc8b447cd2e1146320b12fc053dd2b4b30c2bb23750"
+          },
+          "access-min_cap-2x": {
+            "ilk": "e0b57d1b6802e96b9c97cdc0469e7b9a73fec95f2a11987bf1b83e1639831e53",
+            "cval": "d7a9db8530f7a5739aaa084bcf3608ef702a747ce05b0da4b7b3deebd58d9c87"
+          },
+          "access-2x_cap-min": {
+            "ilk": "d7c00866039a8b1b7aa1b2234b14fe47f8da38144a39b8d4d6cc7de9aaf6b4f5",
+            "cval": "4e7ec154abd08f14ebec5a972d15d989055a754bc9eb561889a34994f8a4bc48"
+          },
+          "access-2x_cap-2x": {
+            "ilk": "20416139cbdcec1e3add5119d09150f11540e556053182af5f78b647e382b930",
+            "cval": "fee30d946de02757e2dba5b34604d88df44e0f5ab9f95ecf534c953eee8e291b"
+          }
+        }
+      }
     },
     {
-      "record_id": "20260909-232141-b6035cb",
+      "input_type": "klt_run_report",
+      "record_id": "20261106-042521-f3fc70a-c2",
       "region": "II",
       "candidate": 2,
       "design_netlist": "design/netlists/cell_candidate2.spice",
-      "record_sha256": "fe02a788db191b5e4a35ab421ab70350033a1dc0c496f66997772663fc0c692b",
-      "snapshot_sha256": "04ef71e089c2db0920bcad47f882148ba49327043c123522b64a1bac6c3e83b6",
-      "logs_tree_sha256": "bd7aa60f84df94e6e5c78feff2c82a621de417292e8785d79c0fb3edb6b743e8"
+      "access": {
+        "record_id": "20261106-042521-f3fc70a-c2",
+        "record_sha256": "f2c0a9703c56e22df647edf1d97f2a1ccb9b55bda1bf42d3815bb1fc5011165c",
+        "run_dir": "sim/cell-device-characterization/klt/runs/20261106-042521-f3fc70a",
+        "reports": {
+          "access-min_cap-min": {
+            "ioff": "e84076af992b4cd245aef07cd3649c96929670fd3d6d01b7c5a2240f89baffae",
+            "ron": "4e5dc9af006cd746f8336140a4e7b18703d05eac95f826f2772510e52a18dda2"
+          },
+          "access-min_cap-2x": {
+            "ioff": "1e042cf6e99117b4d45c128ca1d24315769e237d79102b3b478ee2cfe26db82c",
+            "ron": "30bd776a4bff5f33fd1df16b8186f2e5486be7a43bcaf9049896b6ff475ac24c"
+          },
+          "access-2x_cap-min": {
+            "ioff": "6e6d547e376404975763e43b187d1c4e2b9e2831d137dd6f963a0c59cfa67080",
+            "ron": "bc0dd8d15e551a75392e28338c73108646c889cff75c87c78b8d4ca9eb5a193d"
+          },
+          "access-2x_cap-2x": {
+            "ioff": "698f2f35e2f5c519ebc2d49a796574631f33d387eaf3d73e9a0fa9c210672a0f",
+            "ron": "5e86693720da2eaf46710680ea827c6150c805ac1c71a362501f7b1d590e67ee"
+          }
+        }
+      },
+      "capacitor": {
+        "record_id": "20261129-205033-429d0c3-c2-cv",
+        "record_sha256": "790bfd5ac5905461e76f7b9a7c1a1dedd88d61d35d992128651146398230d397",
+        "run_dir": "sim/cell-device-characterization/klt/runs/20261129-205033-429d0c3",
+        "reports": {
+          "access-min_cap-min": {
+            "ilk": "f7ac32af560709b0ac444eedec66b9d1ec4a87d4e6fad992b7c5890d79455570",
+            "cval": "06ec5f567565dd78b52ba01d79aa5e0730938e44f6577bfe11284b7b68d0003b"
+          },
+          "access-min_cap-2x": {
+            "ilk": "b6925522e49078f0b3b8e3eddf8b22531ca2648c1ab63cea9ab4c47a55e27a45",
+            "cval": "ffe5500b4824228fbb8a7fb013a2e76fb05fee079ee4251ce2a1994a5a8e3009"
+          },
+          "access-2x_cap-min": {
+            "ilk": "8bc779edeae6fe6c3569519d16d080417a96e75e2478c3190275aa9597a92630",
+            "cval": "2bdb965a24c4016191daf231bdd8cc61978d6a37765e84256081e832aab695b4"
+          },
+          "access-2x_cap-2x": {
+            "ilk": "58f0db2e6875fae3844a5b4c86b44e3963a654db97e7ff0ce1f082d617df2bf2",
+            "cval": "bc885bec4f2e499375ee427641551d376b8fff7e032447c7db16f659927346bc"
+          }
+        }
+      }
     },
     {
-      "record_id": "20260909-232143-b6035cb",
+      "input_type": "klt_run_report",
+      "record_id": "20261106-042145-f3fc70a-c3",
       "region": "III",
       "candidate": 3,
       "design_netlist": "design/netlists/cell_candidate3.spice",
-      "record_sha256": "853dced7d072b0fd88f7d5da2d2145eedf606dfbd9c5870560efd5687e5f7ebc",
-      "snapshot_sha256": "386b3e0526635d98201eb4057f722a46ce823bb51e4a3dd37914031efbe2ff63",
-      "logs_tree_sha256": "be888721658335a367e691df0d2286a9274291d873ba293e9cede8a647e38613"
+      "access": {
+        "record_id": "20261106-042145-f3fc70a-c3",
+        "record_sha256": "f7bf84590902b23af386a5ecead5f04d0b7b9d386a6355b94c1e9866e5ab734a",
+        "run_dir": "sim/cell-device-characterization/klt/runs/20261106-042145-f3fc70a",
+        "reports": {
+          "access-min_cap-min": {
+            "ioff": "78e353359406e44a814096eea3c484f8aa970432b24d1ceaef7b9024675d87e2",
+            "ron": "e141158b59dfe2ff973b390c28181920f83bf7ba88901181fb8df85bf2a7b855"
+          },
+          "access-min_cap-2x": {
+            "ioff": "23dba98dc1568679a21906b3b83d703abec7a389cdcb0c9430c8b613202a7d6a",
+            "ron": "47dc6f2a9c5a255ba1d07849a907fdacad3111a3ebd8654cd4437eb9d8894ef7"
+          },
+          "access-2x_cap-min": {
+            "ioff": "92a476acc00b00f01c0d4d6817c95c3308f334503be94167215b2a1f9c90e000",
+            "ron": "dfd30264b6e3146b6320d953d894af9a72efc512f3b3b0fac18cf770b30836bc"
+          },
+          "access-2x_cap-2x": {
+            "ioff": "716645a9838bd517f75f03f9745b9df58b56f0463eeca264d92c8c763aa411b0",
+            "ron": "e1f80c5d1780e9d68676f89d90d61c73d70cd7a7249c8a6bb2a0af008bddea89"
+          }
+        }
+      },
+      "capacitor": {
+        "record_id": "20261129-205033-429d0c3-c3-cv",
+        "record_sha256": "42a28f1c1829eb45c7c2d72623b913da8ba8037c6d1eee56c9c599eccf55c7e9",
+        "run_dir": "sim/cell-device-characterization/klt/runs/20261129-205033-429d0c3",
+        "reports": {
+          "access-min_cap-min": {
+            "ilk": "49672b21e184c916294aa1a07c6a905d3f201fcef760eee9a658c90fdf953d8c",
+            "cval": "b4c4855c47341f25e2baace084d2d194ed59b2505bac8306f02005fbc28147f6"
+          },
+          "access-min_cap-2x": {
+            "ilk": "4b74351d91dab319cc02c82da9af4f9d5b48769c43074d4d711a5706cfb71d44",
+            "cval": "64050832235fce545ff68f53ec6bdf5dbc5ebc5fff18a4d4f92c3fe9afe84a09"
+          },
+          "access-2x_cap-min": {
+            "ilk": "aeb49b893d6954d49f8e1b2e1b64b2a5dade7f1aa7d89d69792e5db12f7e07af",
+            "cval": "36dc7d6f72bcd618a9e2f8afa0416fd48ed704bb7f2644c08af11315a0acd890"
+          },
+          "access-2x_cap-2x": {
+            "ilk": "87ea973c15fea012f7b19964dfb838212ed37439f8c9a6f2229134b6883c8afa",
+            "cval": "5360a0696eb8080b0682640de9147f55c005f917de04c7b11ff344c1a2c01218"
+          }
+        }
+      }
     }
   ]
 }

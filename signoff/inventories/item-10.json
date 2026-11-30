@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 10,
+  "description": "T1 item 10 (Repo hygiene), both partitions: the README, license, CI workflow and the four spec documents the README's table cites, each present; and the three offline checks the workflow's required job runs, each passing from the repository root.",
+  "hygiene": [
+    "README.md",
+    "LICENSE",
+    ".github/workflows/ci.yml",
+    "spec/cell-candidates.md",
+    "spec/split-axis-plan.md",
+    "spec/architecture.md",
+    "spec/program-voltage-decision.md"
+  ],
+  "checks": [
+    {"name": "repository", "argv": ["npm", "run", "check:ci"]},
+    {"name": "signoff", "argv": ["./signoff/verify.sh"]},
+    {"name": "netlists", "argv": ["./design/check-netlists.sh"]}
+  ]
+}

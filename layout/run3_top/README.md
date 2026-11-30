@@ -61,17 +61,19 @@ Stated here once: **capacitor W/L** comes from the ratified
 `XM1` literals of the committed `layout/cell_*/lvs_reference.spice` (the
 access-device sizing axis is unratified — the decision record explicitly
 leaves it "untouched" — so the drawn literals are the only committed physical
-basis). The netlist therefore holds exactly the geometry the post-#296 die
-will contain: #296 redraws the capacitor only, so this artifact **leads**
-#296 rather than needing regeneration when it lands.
+basis).
 
-**The capacitor half knowingly disagrees with all seven committed drawn
-cells** (which still carry the superseded 0.42/0.84 µm levels) until #296
-lands. That is the expected state, not drift: `design/check-geometry-basis.py`
-with `design/geometry-basis.json` (landed with #292) owns the
-design ↔ layout geometry divergence record; this issue does not re-check it,
-and `scripts/check_run3_pad_table.py` keys each half to its own binding
-source instead.
+#296 redrew the capacitor only, at the ratified levels, and closed
+2026-11-17. This artifact had carried those levels since it was first
+generated, so it **led** #296 and needed no regeneration when it landed.
+With the redrawn capacitor at those levels, the netlist's `XM1` and `XC1`
+literals now equal the drawn `lvs_reference.spice` literals on both halves.
+
+`design/check-geometry-basis.py` with `design/geometry-basis.json` (landed
+with #292) owns the separate design ↔ layout geometry divergence record
+(simulated netlist defaults against drawn cells), which this generator does
+not re-check; `scripts/check_run3_pad_table.py` keys each half of this
+netlist to its own binding source instead.
 
 ## The one geometry point pending direct-pad integration
 
@@ -160,6 +162,13 @@ Stdlib only; geometry comes from calling `klt draw` (pad ring, outline) and
 waypointed and pairwise keep-clear checked before the request is written, and
 the compose response is asserted all-routed / all-landed before anything is
 written; it is committed as `compose_report.json`.
+
+The assembler is split by concern: `assemble_run3_top.py` is the CLI and
+compose driver, re-exporting its siblings' public names (`from
+assemble_run3_top import PIN_OFFSET_UM` in `layout/array_core/route_matrix.py`
+keeps working); `floorplan.py` holds the slot geometry, pad ring, pin/bundle
+tables and placement, `routing.py` the net list and the pairwise keep-clear
+check, and `postprocess.py` the MetalTop landing patches and the density fill.
 
 ### Template provenance
 
@@ -274,7 +283,7 @@ Measured dispositions, per group:
    own `n_diode` definition); the deck's diode filtering divides the ratio
    by `gate + 15·(n_diode + p_diode + nwell)`, so a 0.6 µm COMP body clears
    the worst net (needs ≥ 0.245 µm²) with margin — evaluated in
-   `assemble_run3_top.py`'s constant block and **measured** in the #416
+   `floorplan.py`'s constant block and **measured** in the #416
    round that drew the clamps (`9f5dc932`, superseded when the clamp was
    un-drawn for deferral): that round's report is re-committed as
    `drc_antenna_after_wl_diode_clamp_report.json` — its input is the earlier, pre-#539

@@ -71,7 +71,7 @@ doc) or on any drift from the committed report.
 
 ## Current verdict
 
-`tier: null` — **11 of 22 T1 items met** (five analog and six digital),
+`tier: null` — **13 of 22 T1 items met** (six analog and seven digital),
 graded against `design-evidence-tiers.md` at
 `sha256:a26b90262320d0fbd32b3f549a02b6300832706041797a559d8bf6bdb62efdc7`
 (the copy bundled in klayout-tools `0.8.0`, which is the
@@ -93,6 +93,8 @@ changes either, this paragraph moves with it.
 | 7.digital Post-layout simulation | met | `verification/cocotb/report_digital_top_sdf.json`, 21/21 on the routed netlist with partial SDF annotation at TT/25 °C/1.8 V and a 50 ns clock. See the [dropped arcs and rerun instructions](../rtl/README.md#post-route-simulation-with-sdf-timing). |
 | 9.digital Testbenches shipped | met | `signoff/attestations/item-9-digital.json`, a `klt signoff --attest 9` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-9-digital.json`; the manifest pins the inventory's sha256. Covers the digital partition only: the single attested `cold_start` is `verification/run_digital_cold_start.sh` (SPI register bench, decoder bench, cocotb request). `9.analog` is `met` since issue #117 (see the next row). Attested on loom-worker-2 with iverilog 13.0, cocotb 2.1.0, klt 0.8.0, PDK pin from `spec/pdk-pin-decision.md`. The mutation runs are listed as a testbench file, not run. |
 | 9.analog Testbenches shipped | met | `signoff/attestations/item-9-analog.json`, a `klt signoff --attest 9` envelope (`status: pass`, 151/151 checks) over `signoff/inventories/item-9-analog.json`; the manifest pins the inventory's sha256. Covers the analog partition: the 148 committed bench decks and `klt sim` request manifests under `sim/*/testbench/` (array-slice-bench, cell-device-characterization, integrated-transition) and `design/tb/`. Disclosed gap: the five `sim/` experiments that generate their benches at run time from committed Python -- `cell-breakdown-model`, `hv-pad-protection`, `program-bias-scheme`, `program-read-legs`, `programming-yield`, each driven by its `run_experiment.py` -- have no `testbench/` directory, so their generated benches are not cited; what the tree keeps of them are per-run records, not cited benches: generated corner decks under `corners/<record-id>/` (`cell-breakdown-model`, `program-bias-scheme`, `programming-yield`, each as a `body.spice` + `request.json` pair; the per-corner `.cir` expansions that `cell-breakdown-model` and `program-bias-scheme` also keep `.include` a netlist from the ephemeral job directory of the run that produced them), `netlist-snapshots/` (DUT netlists for those three; the snapshotted benches themselves for `program-read-legs`), and for `hv-pad-protection` only `records/*.md`. The attested `cold_start` is `design/run_analog_cold_start.sh` (typical-corner elaboration and mechanism checks only, `local_only`: needs ngspice + the pinned PDK, no xschem, no grid). Pins: gf180mcu @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (from `design/lib-pdk-root.sh` / `spec/pdk-pin-decision.md`), klt 0.8.0, ngspice 47. See "Items 1 and 9 (analog)" below. |
+| 10.analog Repo hygiene | met | `signoff/attestations/item-10.json`, a `klt signoff --attest 10` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-10.json`; the manifest pins the inventory's sha256. Repo-level evidence, cited once per partition: seven `hygiene` files present and sha256-pinned in the envelope (`README.md`, `LICENSE`, `.github/workflows/ci.yml` and the four spec documents `README.md`'s table cites) and three `audit` commands passing from the repository root -- `npm run check:ci`, `./signoff/verify.sh`, `./design/check-netlists.sh` -- the same offline checks the workflow's `design netlist checks` job runs. See "Item 10 (both partitions)" below. |
+| 10.digital Repo hygiene | met | The same envelope and inventory pin as `10.analog`: `signoff/attestations/item-10.json`. |
 | 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.8.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
@@ -354,7 +356,10 @@ klt signoff --attest 1 --inventory signoff/inventories/item-1-digital.json \
   bump happened and no row was re-rendered.)
 - **Not byte-freshness of the sources:** the attestation records each source's
   sha256 but only the synthesize `--rerun` checks them against the netlists.
-- **CI:** adding `--check` to a workflow is blocked on #14; nothing wired yet.
+- **CI:** the attestation `--check` replay is not wired into the workflow. CI
+  runs `./signoff/verify.sh`, which grades the cited envelope and checks its
+  inventory pin but does not re-run the synthesize `--rerun` freshness checks
+  (see "CI" below).
 - **Item 9 (digital)**: was `unmet` before issue #173 (the bench emits
   `RESULT:` lines, not a `klt` envelope). #173 replaced that with a
   `klt signoff --attest 9` envelope over the digital benches, so `9.digital`
@@ -435,6 +440,59 @@ is not in the form the tier grader can check, so it cannot be mechanically
 re-verified and cannot roll up into the fleet view. Closing that gap means
 producing `klt`-native evidence (or, for item 8 only, a generic envelope),
 not re-arguing the checkboxes.
+
+## Item 10 (both partitions): the repo hygiene attestation (issue #118)
+
+`10.analog` and `10.digital` are cited from one `klt signoff --attest 10`
+envelope over `signoff/inventories/item-10.json`. Item 10 is repo-level
+evidence with no partition boundary, so both rows cite the same file and the
+same inventory pin. The inventory has two parts:
+
+- `hygiene` -- seven repository-relative paths, each checked present and
+  sha256-pinned in the envelope: `README.md`, `LICENSE`,
+  `.github/workflows/ci.yml`, and the four spec documents `README.md`'s table
+  cites (`spec/cell-candidates.md`, `spec/split-axis-plan.md`,
+  `spec/architecture.md`, `spec/program-voltage-decision.md`).
+- `checks` -- three commands run from the repository root, each recorded under
+  a unique `name` (the `0.8.0` validator rejects a check without one):
+  `repository` = `npm run check:ci` (the unit suites under `tests/` and
+  `sim/`, plus the stdlib check scripts under `scripts/`), `signoff` =
+  `./signoff/verify.sh` (re-grade and byte-compare `signoff/report.json`),
+  and `netlists` = `./design/check-netlists.sh` (re-export every committed
+  netlist through `klt netlist` and run the seven design checks). These are
+  the same offline checks the workflow's `design netlist checks` job runs
+  (see "CI" below).
+
+Regenerate and re-check (producer from a venv holding
+`klayout-tools==0.8.0`, invoked by absolute path so the `klt` the checks see
+on `PATH` is one with `klt netlist --output-dir` -- the same wrinkle as
+`1.analog` above; the workflow uses the exporter commit recorded in
+`.github/workflows/ci.yml`):
+
+```sh
+"$KLT_080" signoff --attest 10 --inventory signoff/inventories/item-10.json \
+    --output signoff/attestations/item-10.json
+"$KLT_080" signoff --attest 10 --inventory signoff/inventories/item-10.json \
+    --check signoff/attestations/item-10.json     # exit 0 = still true
+```
+
+- **What the 10 checks say:** every listed hygiene file exists, and the three
+  audit commands exit 0 on the tree the envelope was produced against.
+  Presence is not a review: nothing grades whether `README.md`'s text is
+  accurate or complete, and a passing offline check says nothing about the
+  simulation evidence behind items 5-8 -- those rows keep their own verdicts.
+- **Rows moved:** `10.analog` and `10.digital` `unmet`/`no_evidence` -> `met`
+  (11 -> 13 of 22). No other row's status, reason, `text` or `notes` moved --
+  same `0.8.0` build, same checklist hash; only the two rows and
+  `t1_met_count` changed in `report.json`.
+- **Freshness:** the grader (`verify.sh`) checks only that the manifest's pin
+  equals the envelope's `provenance.input.content_hash` and the inventory
+  bytes. `--check` is stricter: it re-hashes the seven hygiene files and
+  re-runs the three commands, so any later edit to `README.md`, `LICENSE`,
+  the workflow or one of the four spec documents is drift and needs a
+  re-attest. The attestation was replayed on the final tree, after the
+  citations and the regenerated report were in place, so its embedded
+  `verify.sh` graded the manifest that cites it.
 
 ## Block kind: `mixed-signal`
 
@@ -589,15 +647,50 @@ to be read out of the citation and stated in this file.
 
 ## CI
 
-`verify.sh` is the command CI should run. This repo has no
-`.github/workflows/` on `main` yet — bootstrapping it is issue #14, with PR
-#15 open against it — so this check is not yet wired to a PR-blocking job. It
-is written to be dropped straight into that workflow (or into
-`package.json`'s `check:ci` hook, which #15 also touches) with no
-adaptation: it needs only `uv` and `python3` (it runs the pinned
-`klayout-tools==0.8.0` through `uvx`; `KLT_CMD` overrides the launcher), reads
-no evidence outside the repo, and prints the exact remediation command on
-failure.
+`.github/workflows/ci.yml` (issue #14) is the repo's one workflow. It runs on
+every pull request and on every push to `main`, as a single job named
+`design netlist checks` (Ubuntu 24.04, 30-minute timeout). Whether that job
+is a *required* status is branch-protection configuration, which is
+operator-owned and lives outside this repository's files; this section
+describes what the job runs, not what GitHub enforces.
+
+The job runs the three offline checks the item 10 attestation cites:
+
+- `npm run check:ci` and `./signoff/verify.sh`, in its "Check repository and
+  signoff evidence" step. `verify.sh` needs only `uv` and `python3` (it runs
+  the pinned `klayout-tools==0.8.0` through `uvx`; `KLT_CMD` overrides the
+  launcher), reads no evidence outside the repo, and prints the exact
+  remediation command on failure.
+- `./design/check-netlists.sh`, in its "Regenerate netlists and run the seven
+  design checks" step, against the PDK pin and the netlist-exporter commit
+  the workflow installs.
+
+The job also runs checks the attestation does not cite: the analog
+tap-contact check (`scripts/check_analog_tap_contacts.py`), the three
+array-region rebuild-and-check pairs, the 32 x 32 array and addressing
+layout checks (generator `--check`, attestation `--check`, `check.py`, and
+the density build compared byte-for-byte against the committed GDS), and a
+10 V level shifter smoke simulation (`check_shifter.py --smoke`).
+`check-netlists.sh` itself elaborates the committed netlists in ngspice at
+the typical corner; those are smoke runs, not corner results.
+
+**What the job deliberately does not run.** The heavier simulations stay
+outside it and are recorded as separate, append-only evidence:
+
+- the PVT corner grids, Monte Carlo programming-yield runs and post-layout
+  extracted campaigns under `sim/` (`klt sim` requests run on the batch
+  fleet; their reports are recorded under `sim/`),
+- the digital implementation re-runs -- place-and-route
+  (`rtl/pnr/run_pnr.sh`), STA (`rtl/sta/run_sta.sh`) and the 15-corner
+  characterization under `rtl/characterization/` (`verify.sh` only
+  recomputes that report from the committed measurements,
+  `rtl/characterization/report.py`),
+- the post-layout SDF cocotb run under `verification/cocotb/`,
+- the two cold-start scripts (`design/run_analog_cold_start.sh`,
+  `verification/run_digital_cold_start.sh`), and
+- the `klt signoff --attest <item> --check` replays: CI grades the cited
+  envelopes and checks their inventory pins through `verify.sh`; it does not
+  re-run the attestations' own command checks.
 
 `npm run check:ci` also runs `scripts/check_signoff_pins.py` (issue #443): a
 stdlib-only guard that needs no `klt` and checks, for every `evidence`

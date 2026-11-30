@@ -41,7 +41,6 @@ on both legs.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -53,26 +52,24 @@ HERE = Path(__file__).resolve().parent          # .../klt/post-layout
 KLT = HERE.parent                                # .../klt
 EXP = KLT.parent                                 # .../cell-device-characterization
 REPO = EXP.parent.parent
-sys.path.insert(0, str(KLT))
-sys.path.insert(0, str(EXP))
-sys.path.insert(0, str(EXP.parent))
+sys.path.insert(0, str(REPO / "sim"))
 
-import mk_klt_requests as MK  # noqa: E402
-sys.path.insert(0, str(HERE))
-from extraction_check import check_extraction  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
+XC = sys.modules.get("extraction_check") or load_module(HERE / "extraction_check.py", "extraction_check")
+MK = sys.modules.get("mk_klt_requests") or load_module(KLT / "mk_klt_requests.py", "mk_klt_requests")
+M = sys.modules.get("sim_cdc_klt_postlayout_model") or load_module(HERE / "model.py", "sim_cdc_klt_postlayout_model")
 RE = load_module(EXP / "run_experiment.py", "run_experiment")
 
 REQ_DIR = HERE / "requests"
-PROBE_ORDER = (1, 3, 2)      # issue #447's table order
+PROBE_ORDER = M.PROBE_ORDER
 IOFF_BOUND = ("ff", 125, 1.1)
 RON_BOUND = ("ss", -40, 0.9)
 
 
 def sha256(path: Path) -> str:
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    return "sha256:" + XC.sha256_hex(path)
 
 
 def subckt_pins(netlist: Path, top: str) -> list[str]:
@@ -154,7 +151,7 @@ def main() -> int:
     for cand in RE.CANDIDATES:
         if cand.n not in PROBE_ORDER:
             continue
-        findings = check_extraction(REPO, cand.n)
+        findings = XC.check_extraction(REPO, cand.n)
         pd = REQ_DIR / f"c{cand.n}"
         pd.mkdir(parents=True, exist_ok=True)
         if findings:
