@@ -99,3 +99,6 @@ jobs:
 
       - name: Regenerate netlists and run the seven design checks
         run: ./design/check-netlists.sh
+
+      - name: Check the Run 3 demo legs regenerate byte for byte
+        run: uv run --no-project --script layout/demo_legs/generate.py --check
