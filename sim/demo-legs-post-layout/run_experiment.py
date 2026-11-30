@@ -58,8 +58,6 @@ ADDRESSES = {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (
 # `ride`: the program-bias study's convention -- pass-gate gates and the
 # selected WL ride on VPP with the on-bias added, so every NMOS gate keeps
 # its read-time Vgs while its source is at VPP.
-GATE_DRIVE = {"vdd": "VDDH_I = VDD (read on-bias) held through the pulse",
-              "ride": "VDDH_I = VDD + VPP during the pulse (program-bias study convention)"}
 
 # --- demo bias and assumptions (each is repeated in the record) -------------
 VPP_DEMO = 6.0          # V, top of the 6 V device tier (PR #599, BL-driven baseline)
@@ -78,7 +76,6 @@ ACCESS_DRAWN = "lcap=0.28u wacc=0.42u lacc=0.70u"
 R_PROG_ASSUMED = {"p10k": 10e3, "p100k": 100e3}   # ohm, ASSUMED filament (no breakdown model)
 I_TARGET_MAX_ASSUMED = 1e-3                      # A, spec/leg-design-record.md section 2 (assumed)
 RATING_V = CB.ACCESS_RATING_V[1]                 # 6.0 V, nfet_06v0 / pfet_06v0
-DRIVE_THRESHOLD = 1e-6                           # A, a leg "drives" the line above this (exclusion)
 PROCESSES = (("typical", "typical", "moscap_typical", "res_typical"),
              ("ff", "ff", "moscap_ff", "res_ff"),
              ("ss", "ss", "moscap_ss", "res_ss"),
@@ -116,10 +113,6 @@ def extracted_text():
 def hub(node):
     """The net's hub name behind a star-resistor terminal (BLG_I__t3 -> BLG_I)."""
     return node.replace("\\", "").split("__")[0]
-
-
-def esc(name):
-    return name.replace("$", "\\$")
 
 
 def cards(text):
@@ -196,9 +189,6 @@ def leg_nodes(devices, cards_text):
 # ---------------------------------------------------------------------------
 # Decks
 # ---------------------------------------------------------------------------
-
-LEG_PINS = "BLG_I IREF PROG_EN RDATA READ_EN VCLAMP VDD VPP VSS"
-
 
 def header(title, body_dir, pdk, lib_root):
     lines = [CB.body_header(pdk, body_dir, title, CANDIDATE, "progc", lib_root).rstrip()]
@@ -282,11 +272,10 @@ LEG_PAIRS = (("sw_ds", "RB_TOP", "VPP"), ("sw_gs", "PG", "VPP"), ("sw_gd", "PG",
              ("lsn2_ds", "PGB", "VSS"), ("lsn2_gd", "PONB", "PGB"), ("lsn2_gs", "PONB", "VSS"),
              ("rsw_ds", "CS", "BLG_I"), ("rsw_gs", "RON", "BLG_I"), ("rsw_gd", "RON", "CS"),
              ("rsw_gb", "RON", "VSS"))
+
+
 # The block's ports are not internal nodes; each is the top-level node it is tied to.
-PORTS = {"VPP": "vpp", "VSS": "0"}
-
-
-def leg_pairs(meas, nodes, instance, blg, prefix):
+def leg_pairs(meas, nodes, blg, prefix):
     lines = []
     for key, a, b in LEG_PAIRS:
         def ref(net):
@@ -346,7 +335,7 @@ def prog_body(pdk, nodes, body_dir, lib_root, bench, variant):
             L += cell_pairs(tag, cells[r, cc], meas)
             find(meas, f"{tag}_vbl_mid", f"v({cells[r, cc]['bl']})", TMID, "V")
             find(meas, f"{tag}_vcn_mid", f"v({cells[r, cc]['cn']})", TMID, "V")
-    L += leg_pairs(meas, nodes, "xmleg", "mblg", "xmleg")
+    L += leg_pairs(meas, nodes, "mblg", "xmleg")
     if variant != "st":
         find(meas, "st_end", f"v(xmc{r}{c}.xbd.st)", CB.TRIG_TMEAS, "1")
     return "\n".join(L) + "\n", meas
