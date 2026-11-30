@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
+# ///
 """Assemble the run3 test chip layout: run3_top.gds (issue #211, part of #203).
 
 Reads two committed inputs beside this script:
@@ -63,6 +66,13 @@ other release -- a development suffix included -- before composing anything.
 Run it from the repository root under the recorded release:
 
     uvx --from klayout-tools==0.9.2 python -I layout/run3_top/assemble_run3_top.py --check
+
+The PEP-723 header pins that release and KLayout (compose_report.json
+``provenance.klt_reinstall_spec`` / ``provenance.klayout_version``), which is
+how CI runs the check from the repository root, whatever ``klt`` the host has
+on PATH:
+
+    uv run --no-project --script layout/run3_top/assemble_run3_top.py --check
 
 The evidence verbs (``klt drc`` / ``klt lvs`` / ``klt erc``) are run
 separately; see README.md.

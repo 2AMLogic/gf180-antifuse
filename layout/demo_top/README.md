@@ -29,8 +29,16 @@ python3 -I layout/demo_top/generate_demo_top.py --check  # byte-compare, write n
 Both need `klt` 0.9.2 on PATH (the committed stream's release; `--klt` names a
 launcher, e.g. `uvx --from klayout-tools==0.9.2 klt`) and the `klayout` binary
 for the post-compose check. Like `layout/run3_top/`, `--check` stops under any
-other release before composing. `tests/test_demo_top.py` checks the placement
-model and the table offline.
+other release before composing. The script's PEP-723 header pins that release
+(`KLT_RELEASE`), so the form `.github/workflows/ci.yml` runs needs only the
+`klayout` binary, whatever `klt` the host has on PATH:
+
+```sh
+uv run --no-project --script layout/demo_top/generate_demo_top.py --check
+```
+
+`tests/test_demo_top.py` checks the placement model and the table offline, and
+that the header's pin and the CI step name this release.
 
 ## What is in the core
 

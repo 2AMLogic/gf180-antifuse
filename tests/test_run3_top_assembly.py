@@ -33,6 +33,7 @@ import json
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -47,6 +48,14 @@ import assemble_run3_top as asm  # noqa: E402
 import floorplan  # noqa: E402
 import postprocess  # noqa: E402
 import routing  # noqa: E402
+
+
+def pep723_metadata(path):
+    """A script's PEP-723 ``# /// script`` block, parsed as TOML."""
+    lines = Path(path).read_text().splitlines()
+    start = lines.index("# /// script")
+    end = lines.index("# ///", start + 1)
+    return tomllib.loads("\n".join(line[1:] for line in lines[start + 1:end]))
 
 
 class Run3TopAssemblyTest(unittest.TestCase):
@@ -459,6 +468,7 @@ class CheckKltReleaseTests(unittest.TestCase):
         cls.release = provenance["klt_version"]
         cls.command = asm.PINNED_CHECK_COMMAND.format(
             klt_reinstall_spec=provenance["klt_reinstall_spec"])
+        cls.provenance = provenance
 
     def run_check(self, klt_on_path, drift=("", "")):
         """Run ``main(['--check'])`` with ``klt --version`` answering
@@ -599,6 +609,15 @@ class CheckKltReleaseTests(unittest.TestCase):
         self.assertIn(self.command,
                       (ROOT / "layout/run3_top/README.md").read_text())
         self.assertIn(self.command, asm.__doc__)
+
+    def test_pep723_header_pins_the_recorded_release(self):
+        """The script's PEP-723 header (issue #652) is what lets ``uv run
+        --no-project --script ... --check`` pin its own klt and KLayout
+        whatever the host has on PATH; CI's rebuild relies on it, so it must
+        name the recorded release and nothing else."""
+        deps = pep723_metadata(asm.__file__)["dependencies"]
+        self.assertEqual(deps, [f"klayout=={self.provenance['klayout_version']}",
+                                self.provenance["klt_reinstall_spec"]])
 
 
 if __name__ == "__main__":
