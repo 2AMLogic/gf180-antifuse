@@ -175,6 +175,7 @@ def run(case, out, native, klayout, base):
                   deck_sha256=digest(native / "gf180mcu.lvs"), poly_res="2k")
     (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     print(case, json.dumps(result), flush=True)
+    return result
 
 
 def main():
@@ -182,11 +183,20 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--directory", type=Path, default=HERE, help="Directory holding the generated streams")
     parser.add_argument("--case", choices=CASES, action="append")
+    parser.add_argument("--summary", type=Path, default=HERE / "native_results.json",
+                        help="Write every case's result under one record")
     args = parser.parse_args()
     native = Path(os.environ["PDK_ROOT"]).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
     klayout = os.environ.get("KLAYOUT_BINARY") or "klayout"
+    results = {}
     for case in args.case or CASES:
-        run(case, args.output.resolve(), native, klayout, args.directory.resolve())
+        results[case] = run(case, args.output.resolve(), native, klayout, args.directory.resolve())
+    pin = next(line.split()[1] for line in (native.parents[3] / "SOURCES").read_text().splitlines()
+               if line.startswith("open_pdks"))
+    version = subprocess.run([klayout, "-v"], capture_output=True, text=True).stdout.strip()
+    args.summary.write_text(json.dumps({"open_pdks": pin, "klayout_cli": version.split()[-1],
+                                        "klayout_python": db.__version__, "variant": "D", "poly_res": "2k",
+                                        "cases": results}, indent=1, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":
