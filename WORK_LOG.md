@@ -5,6 +5,14 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-11-30
 
+- **Issue #313** (closed): sim/program-read-legs: capacity_wait_s spends the same per-submit subprocess budget as the run, and a subprocess timeout is not retried
+- **Issue #625** (closed): Split sim/cell-device-characterization/klt/post-layout/run_post_layout_campaign.py (385 LOC) into model, render, and CLI modules and deduplicate helpers
+- **PR #628**: refactor(sim): split the post-layout campaign runner into model, render, and CLI facade
+- **Issue #623** (closed): Split layout/run3_top/assemble_run3_top.py (1,168 LOC) into floorplan, routing, postprocess, and CLI modules and remove dead code
+- **PR #626**: refactor: split assemble_run3_top.py into sibling modules
+- **Issue #622** (closed): Split sim/characterization-report/build_report.py (1,027 LOC) into model, loaders, render, and CLI modules and deduplicate loaders
+- **PR #627**: refactor: split characterization-report into model/loaders/render
+- **PR #613**: docs: read the Run 3 precheck against the nine-bit Candidate 1 demo
 - **Issue #600** (closed): Three simulation runners still carry their own facade __getattr__/__dir__ copies after modload.facade_hooks landed
 - **PR #602**: refactor: bind the remaining facade runners to modload.facade_hooks
 - **PR #610**: feat(sim): program-read-legs margin1 record 20261129-212237-1f18403 (first sharded fleet run, remote.hosts=5)
