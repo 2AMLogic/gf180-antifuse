@@ -107,7 +107,7 @@ class Array3x3ReportsTest(unittest.TestCase):
         self.assertEqual((report["top"], report["reference_top"]), ("array_3x3", "ARRAY_3X3"))
         for category in ("nets", "devices", "pins"):
             counts = report["counts"][category]
-            self.assertEqual(set(counts.values()), {counts["reference"]}), category
+            self.assertEqual(set(counts.values()), {counts["reference"]}, category)
         self.assertEqual(report["counts"]["pins"]["reference"], len(PORTS))
         public = {(p["layout"], p["reference"]) for p in report["net_correspondence"] if p["pin"]}
         self.assertEqual(public, {(p, p) for p in PORTS})

@@ -22,7 +22,7 @@ TOP = "array_3x3"
 REPORTS = ("lvs_report.json", "drc_report.json", "drc_native_report.json")
 # Flattened populations of design/netlists/array_3x3.spice: eleven public
 # nets, eighteen selector and line nets and fifteen leaf-internal nodes.
-NETS, DEVICES, PINS, PAIRS = 44, 60, 11, 12
+NETS, DEVICES, PINS, SELECTOR_CALLS = 44, 60, 11, 12
 OPEN_NET = "CSEL_2"
 SHORT_NETS = ("RSEL_0", "RSEL_1")
 
@@ -40,7 +40,7 @@ addressed = load("addressed_check", LAYOUT / "array_32x32" / "check.py")
 def target(directory):
     """The 3 x 3 as the shared probe sees it: the Region I master is the
     generator's own output, and the controls cut CSEL_2 and bridge RSEL_0/1."""
-    return addressed.Target(source=I3.source, top=TOP, selector_calls=PAIRS, public_pins=PINS,
+    return addressed.Target(source=I3.source, top=TOP, selector_calls=SELECTOR_CALLS, public_pins=PINS,
                             cells_per_band={"I": 9}, region_cells={"I": I3.top},
                             region_directory=lambda band: directory,
                             open_net=OPEN_NET, short_nets=SHORT_NETS)
@@ -112,7 +112,7 @@ def main():
         route_matrix.draw(I3, masters)
         probe = target(masters)
         sites, count = addressed.probe(gds, target=probe)
-        print(f"{PINS} pins, {PAIRS} selector macros, one 3 x 3 Region I, {count} distinct interface nets")
+        print(f"{PINS} pins, {SELECTOR_CALLS} selector macros, one 3 x 3 Region I, {count} distinct interface nets")
         counts = lvs(gds, work, True)
         if committed["status"] != "match" or committed["error_count"] or counts != committed["counts"]:
             raise ValueError("Committed LVS differs from the fresh comparison")
