@@ -461,3 +461,31 @@ the report's SDF SHA-256 can be reproduced. The item 7.digital citation in
 compare it with the simulator's reported digest. A live replay also compares
 the generated SDF bytes with the pin. In a checkout with two PDK
 installations, set `PDK_ROOT` to the pinned Ciel tree to select it explicitly.
+
+## N = 3: the nine-bit demo macro
+
+`antifuse_digital_top` is also built at **N = 3**, the nine-bit (3 × 3) Run 3
+demo size, through the same flow, library and requests as N = 32; only `N` and
+the netlist path differ. Its artifacts live apart from the hash-bound N = 32
+set, which they leave untouched: `synth/n3/`, `pnr/n3/`, `sta/n3/` and the
+`*_n3` cocotb files. The measured record, with every figure stated next to the
+N = 32 one and at its corner, is
+[`characterization/REPORT_N3.md`](characterization/REPORT_N3.md) (generated
+by `characterization/report_n3.py`; `--write` after a re-run). It includes
+one result that is not clean: post-route setup fails at `ss_125C_1v62` by
+0.429 ns on 3 paths, recorded as measured.
+
+```sh
+rtl/synth/n3/run_synth.sh          # klt synthesize with parameters.N = 3
+rtl/synth/n3/prove_decode.sh       # Yosys SAT: decoder index 3 selects nothing
+rtl/pnr/run_pnr.sh --n3            # same place-and-route, under pnr/n3
+rtl/sta/run_sta.sh --n3            # SPEF extraction + 15-corner STA, under sta/n3
+PDK_ROOT=~/.ciel rtl/run_gate_sim_n3.sh [--sdf]   # 21/21 port-level cases
+```
+
+Each takes `--check` (no OpenROAD, no simulator). The suite is
+`verification/cocotb/test_antifuse_digital_top_n3.py`: the N = 32 suite is a
+pinned input of the committed N = 32 SDF campaign, so it is imported rather
+than parameterized in place; `tests/test_cocotb_suite_parity.py` fails on any
+case-name drift between the two. The macro is placed, with the 3 × 3 array and
+its selectors, by [`layout/demo_top`](../layout/demo_top/README.md).
