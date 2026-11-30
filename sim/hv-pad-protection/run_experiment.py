@@ -43,23 +43,14 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import evidence_store as ES  # noqa: E402
 from harness import report as R  # noqa: E402
-from harness.modload import load_module  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 
 M = load_module(THIS_DIR / "model.py", "sim_hv_model")
 RENDER = load_module(THIS_DIR / "render.py", "sim_hv_render")
 
 
-def __getattr__(name: str):
-    for module in (M, RENDER):
-        try:
-            return getattr(module, name)
-        except AttributeError:
-            continue
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-def __dir__() -> list[str]:
-    return sorted(set(globals()) | {n for n in dir(M) + dir(RENDER) if not n.startswith("_")})
+# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
+__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
 def smoke(spec: str) -> int:

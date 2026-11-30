@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 """sim/cell-device-characterization/klt/model.py -- the klt campaign's library.
 
-Report decoding (``load_report``, ``meas``, ``ioff_points``, ``ron_points``),
-the grid reductions (``worst_ioff``, ``grid_ioff``, ``grid_ron``), the read-only
-legacy harness comparison (``legacy_record_for``, ``legacy_scalar``,
-``legacy_grid``) and ``compute_summary`` behind ``klt/runs/<run-id>/summary.json``.
-The Markdown record renderer is the sibling render.py; the CLI entry point is
-run_klt_campaign.py, which loads this module (and render.py) via
-harness.modload and re-exports this surface, so consumers keep loading
-run_klt_campaign as the library (klt/post-layout/run_post_layout_campaign.py
-does, as ``RK``). render.py imports one-way from this module; nothing here
-imports it or the CLI.
+Report decoding (``load_report``, ``meas``, ``ioff_points``, ``ron_points``;
+for the capacitor C-V bench ``cv_leak_points``, ``cv_cap_points``), the grid
+reductions (``worst_ioff``, ``grid_ioff``, ``grid_ron``), the read-only legacy
+harness comparison (``legacy_record_for``, ``legacy_scalar``, ``legacy_grid``,
+``legacy_cv_grid``) and ``compute_summary`` / ``compute_cv_summary`` behind
+``klt/runs/<run-id>/summary.json``. The Markdown record renderer is the
+sibling render.py; the CLI entry point is run_klt_campaign.py, which loads
+this module (and render.py) via harness.modload and re-exports this surface,
+so consumers keep loading run_klt_campaign as the library
+(klt/post-layout/run_post_layout_campaign.py does, as ``RK``). render.py
+imports one-way from this module; nothing here imports it or the CLI.
 
 The grid axes are not restated here: process and temperature come from
-``harness.corners``; N_GRID, the sizing and geometry levels and the candidate
-table come from ``../run_experiment.py``, the library the retired legacy
-harness left behind -- so the klt campaign and the committed legacy logs it
-compares against cannot drift apart.
+``harness.corners``; N_GRID, the sizing and geometry levels, the candidate
+table and the C-V bias points come from ``../run_experiment.py``, the library
+the retired legacy harness left behind -- so the klt campaign and the
+committed legacy logs it compares against cannot drift apart.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -41,11 +43,15 @@ SIZING = RE.SIZING_LEVELS
 GEOM = RE.GEOM_LEVELS
 CANDS = {c.n: c.region for c in RE.CANDIDATES}
 MOS = C.MOS_CORNERS
+MOSCAP = C.MOSCAP_CORNERS
 TEMPS = C.TEMPS_C
 N_GRID = RE.N_GRID
 TOL_REL = 1e-2   # stated reproduction tolerance (relative), see README
 FAST_HOT = ("ff", 125, 1.1)
 SLOW_COLD = ("ss", -40, 0.9)
+#: The request pair each bench submits per sub-configuration.
+BENCH_REQS = {"access": ("ioff", "ron"), "cv": ("ilk", "cval")}
+CV_AC_HZ = 1e3   # tb_moscap_cv.spice's `ac lin 1 1e3 1e3`, AC 1 on vpl
 
 close = NF.close
 
@@ -123,6 +129,50 @@ def grid_ron(points):
 
 
 # ---------------------------------------------------------------------------
+# Capacitor C-V bench (issue #603): report decoding
+# ---------------------------------------------------------------------------
+
+
+def cv_bias(c: dict) -> float:
+    """The capacitor's gate(CN)-to-plate(PL) bias of a C-V corner: with BL at
+    0 V and the access device on, V(CN)-V(PL) ~= -V(PL)."""
+    return -c["supply_v"]["vpl"]
+
+
+def cv_leak_points(rep) -> list[dict]:
+    """-> [{process,temp,vpl,bias,leak,status}]; `leak` is |I(vpl)| at the operating point."""
+    out = []
+    for c in rep["corners"]:
+        v = meas(c).get("ipl")
+        out.append({
+            "process": c["process"], "temp": c["temperature_c"],
+            "vpl": c["supply_v"]["vpl"], "bias": cv_bias(c),
+            "leak": None if v is None else abs(v), "status": c["status"],
+        })
+    return out
+
+
+def cv_cap_points(rep) -> list[dict]:
+    """-> [{process,temp,vpl,bias,cap,status}]; C = |I(vpl)| / (2 pi f) at CV_AC_HZ, AC 1 on vpl."""
+    out = []
+    for c in rep["corners"]:
+        m = meas(c)
+        cap = None
+        if None not in (m.get("ire"), m.get("iim")):
+            cap = math.hypot(m["ire"], m["iim"]) / (2 * math.pi * CV_AC_HZ)
+        out.append({
+            "process": c["process"], "temp": c["temperature_c"],
+            "vpl": c["supply_v"]["vpl"], "bias": cv_bias(c),
+            "cap": cap, "status": c["status"],
+        })
+    return out
+
+
+def cv_key(p):
+    return (p["process"], p["temp"], round(p["bias"], 6))
+
+
+# ---------------------------------------------------------------------------
 # Legacy harness values (read-only)
 # ---------------------------------------------------------------------------
 
@@ -139,6 +189,12 @@ def pdk_field() -> str:
 def prior_klt_record(n: int, rid: str):
     """Latest earlier klt-campaign record for candidate n (the one this run re-qualifies)."""
     prior = sorted(r.stem for r in (EXP / "records").glob(f"2*-c{n}.md") if r.stem != rid)
+    return prior[-1] if prior else None
+
+
+def prior_cv_record(n: int, rid: str):
+    """Latest earlier capacitor C-V record for candidate n (the one this run supersedes)."""
+    prior = sorted(r.stem for r in (EXP / "records").glob(f"2*-c{n}-cv.md") if r.stem != rid)
     return prior[-1] if prior else None
 
 
@@ -174,6 +230,24 @@ def legacy_grid(rec_id: str, sub: str):
                 if r is not None:
                     rg[(proc, t, v)] = r
     return ig, rg
+
+
+def legacy_cv_grid(rec_id: str, sub: str):
+    """sub like c1_access-min_cap-min -> ({(proc,temp): [C at the five biases, F]},
+    {(proc,temp): [leakage at the five biases, A]}) off the legacy C-V logs."""
+    s = sub.split("_", 1)[1]
+    d = EXP / "corners" / rec_id / s
+    cg, lg = {}, {}
+    for proc in MOSCAP:
+        for t in TEMPS:
+            log = d / f"{C.corner_id(proc, t, 'nosupply')}.log"
+            caps = [legacy_scalar(log, f"cval_{i}") for i in range(1, 6)]
+            if None not in caps:
+                cg[(proc, t)] = caps
+            lk = [legacy_scalar(log, f"ilk_{i}") for i in range(1, 6)]
+            if None not in lk:
+                lg[(proc, t)] = lk
+    return cg, lg
 
 
 def compute_summary(rundir: Path, cands: list[int]) -> dict:
@@ -223,5 +297,74 @@ def compute_summary(rundir: Path, cands: list[int]) -> dict:
             "max_dev_ioff": f"{max(devi):.2e}" if devi else "n/a",
             "max_dev_ron": f"{max(devr):.2e}" if devr else "n/a",
             "headline_ok": bool(head_ok), "grid_ok": bool(grid_ok), "tolerance_rel": TOL_REL,
+        }
+    return summary
+
+
+def _extreme(points, key, pick):
+    best = pick(points, key=lambda p: p[key]) if points else None
+    if best is None:
+        return None, None
+    return best[key], [best["process"], best["temp"], best["bias"]]
+
+
+def compute_cv_summary(rundir: Path, cands: list[int]) -> dict:
+    """`klt/runs/<run-id>/summary.json` of a capacitor C-V run (issue #603).
+
+    Per region and per sub-configuration: the smallest and largest 1 kHz
+    capacitance and the largest operating-point leakage, each naming its
+    corner and bias -- nothing is averaged. The reproduction check compares
+    every klt capacitance with the legacy harness's `cval_n` at the same
+    process / temperature / bias; the legacy leakage is not compared (every
+    legacy `ilk_n` is the stock model's structural zero) but its largest
+    magnitude is reported beside the klt one.
+    """
+    summary = {"regions": {}}
+    for n in cands:
+        cand = next(c for c in RE.CANDIDATES if c.n == n)
+        leg_id, _ = legacy_record_for(n)
+        devc, ncmp, complete = [], 0, True
+        subs = {}
+        for sub in sub_names(n):
+            rl, rc = load_report(rundir, sub, "ilk"), load_report(rundir, sub, "cval")
+            s = sub.split("_", 1)[1]
+            if rl is None or rc is None or rl["errored"] or rc["errored"]:
+                complete = False
+                subs[s] = {"resolved": False}
+                continue
+            pl, pc = cv_leak_points(rl), cv_cap_points(rc)
+            expected = {(proc, t, round(b, 6)) for proc in MOSCAP for t in TEMPS
+                        for b in RE.cv_bias_points(cand)}
+            bad = (sum(1 for p in pl if p["status"] != "pass" or p["leak"] is None)
+                   + sum(1 for p in pc if p["status"] != "pass" or p["cap"] is None))
+            missing = len(expected - {cv_key(p) for p in pl}) + len(expected - {cv_key(p) for p in pc})
+            if bad or missing:
+                complete = False
+            caps = [p for p in pc if p["cap"] is not None]
+            leaks = [p for p in pl if p["leak"] is not None]
+            leg_c, leg_l = legacy_cv_grid(leg_id, sub)
+            kc = {cv_key(p): p["cap"] for p in caps}
+            for (proc, temp), lv in leg_c.items():
+                for i, b in enumerate(RE.cv_bias_points(cand)):
+                    k = (proc, temp, round(b, 6))
+                    if k in kc and lv[i]:
+                        ncmp += 1
+                        devc.append(abs(kc[k] - lv[i]) / lv[i])
+            cmin, cmin_at = _extreme(caps, "cap", min)
+            cmax, cmax_at = _extreme(caps, "cap", max)
+            lmax, lmax_at = _extreme(leaks, "leak", max)
+            subs[s] = {
+                "resolved": True, "unresolved": bad, "missing": missing,
+                "c_min_f": cmin, "c_min_at": cmin_at,
+                "c_max_f": cmax, "c_max_at": cmax_at,
+                "max_abs_leak_a": lmax, "max_abs_leak_at": lmax_at,
+                "legacy_max_abs_leak_a": max(abs(x) for v in leg_l.values() for x in v) if leg_l else None,
+            }
+        grid_ok = complete and bool(devc) and max(devc) <= TOL_REL
+        summary["regions"][str(n)] = {
+            "complete": complete, "legacy_record": leg_id, "n_compared": ncmp,
+            "max_dev_cap": f"{max(devc):.2e}" if devc else "n/a",
+            "grid_ok": bool(grid_ok), "tolerance_rel": TOL_REL,
+            "sub_configs": subs,
         }
     return summary
