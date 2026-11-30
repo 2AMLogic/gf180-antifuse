@@ -56,9 +56,10 @@ DRIVERS=("${CELLS_DIR}/cell_library.sch" "${CELLS_DIR}/leg_library.sch")
 ARRAY_DRIVER="${DESIGN_DIR}/array/array_library.sch"
 
 CELLS=(cell_candidate1 cell_candidate2 cell_candidate3 leg_interlock program_leg read_leg)
-# Netlists exported from ARRAY_DRIVER. array_32x32 and the slices are generated
-# schematics; the ls_/pg_ cells are the addressing-stage building blocks.
-ARRAY_NETLISTS=(ls_hv06 ls_hv10 pg_n06 pg_n10 array_32x32 slice_i_ii slice_ii_iii band_i band_ii band_iii)
+# Netlists exported from ARRAY_DRIVER. array_32x32, the slices and array_3x3
+# are generated schematics; the ls_/pg_ cells are the addressing-stage building
+# blocks.
+ARRAY_NETLISTS=(ls_hv06 ls_hv10 pg_n06 pg_n10 array_32x32 array_3x3 slice_i_ii slice_ii_iii band_i band_ii band_iii)
 
 CHECK_ONLY=0
 case "${1:-}" in

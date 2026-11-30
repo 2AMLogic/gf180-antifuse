@@ -10,16 +10,19 @@ from pathlib import Path
 
 import klayout.db as db
 
-from regions import I, II, III, LAYOUT
+from regions import I, I3, LAYOUT
 KLT = Path(sys.executable).with_name("klt")
 METALS = (34, 36, 42, 46, 81)
 VIAS = (35, 38, 40, 41)
+# Region I bit-line controls: the first of two adjacent bit lines joined by a
+# Metal4 bridge, and the row whose bit line is cut below it.
+BL_FAULTS = {I: (3, 16), I3: (0, 1)}
 
 
 def source_cells(region):
     """Use the xschem top's ordered BL/WL/PL/VB arguments for each cell."""
     result = {}
-    spice = (LAYOUT.parent / "design/netlists/array_32x32.spice").read_text()
+    spice = region.source.read_text()
     for line in spice.splitlines():
         words = line.split()
         if words[:1] and words[0].startswith("Xc_") and words[5] == region.candidate:
@@ -29,7 +32,7 @@ def source_cells(region):
             drawn_access_nm = {"0.30u": 420, "0.6u": 840, "25u": 4000, "50u": 8000}[params["wacc"]]
             access_length_nm = round(float(params["lacc"].removesuffix("u")) * 1000)
             pins = dict(zip(("BL", "WL", "PL", "VB"), words[1:5]))
-            result[int(row), int(col)] = (pins, (700 if region == II else 280, cap_nm, access_length_nm, drawn_access_nm))
+            result[int(row), int(col)] = (pins, (700 if region.name == "II" else 280, cap_nm, access_length_nm, drawn_access_nm))
     return result
 
 
@@ -122,11 +125,15 @@ def probe(region, gds, fault=None):
             ports[label.string] = island(metal, db.Point(label.x, label.y))
     cells = source_cells(region)
     all_ports = {name for pins, _ in cells.values() for name in pins.values()}
-    if set(ports) != all_ports or len(ports) != len(region.columns) + 65:
+    if set(ports) != all_ports or len(ports) != len(region.columns) + 2 * len(region.rows) + 1:
         raise ValueError("Core ports differ from the source schematic")
     aliases = {frozenset(name for name in ports if ports[name] == net) for net in ports.values()}
     aliases = {group for group in aliases if len(group) > 1}
-    shorted = ("BL_3", "BL_4") if region == I else (f"WL_7_{region.name}", f"WL_8_{region.name}")
+    if region.name == "I":
+        column, _ = BL_FAULTS[region]
+        shorted = (f"BL_{column}", f"BL_{column + 1}")
+    else:
+        shorted = (f"WL_7_{region.name}", f"WL_8_{region.name}")
     expected_aliases = {frozenset(shorted)} if fault == "short" else set()
     if aliases != expected_aliases:
         raise ValueError(f"Unexpected physical aliases: {aliases}")
@@ -138,7 +145,7 @@ def probe(region, gds, fault=None):
         placements[point.x, point.y] = inst
     xs = sorted({x for x, _ in placements})
     ys = sorted({y for _, y in placements})
-    if (len(xs), len(ys), len(placements)) != (len(region.columns), 32, 32 * len(region.columns)):
+    if (len(xs), len(ys), len(placements)) != (len(region.columns), len(region.rows), len(region.rows) * len(region.columns)):
         raise ValueError(f"Incomplete Region {region.name} placement")
     masters = {inst.cell.name: inst.cell for inst in placements.values()}
     locations = {name: original_pins(layout, leaf) for name, leaf in masters.items()}
@@ -150,7 +157,7 @@ def probe(region, gds, fault=None):
         capacitor, *fingers = channels[inst.cell.name]
         def size(box):
             return tuple(round(n * layout.dbu * 1000) for n in (box.width(), box.height()))
-        if (len(fingers) != (2 if region == II else 1) or size(capacitor) != split[:2]
+        if (len(fingers) != (2 if region.name == "II" else 1) or size(capacitor) != split[:2]
                 or any(size(finger) != split[2:] for finger in fingers)):
             raise ValueError(f"Wrong drawn device geometry at ({row}, {col})")
         terminals = {}
@@ -171,7 +178,7 @@ def probe(region, gds, fault=None):
                     island(22, inst.trans * right))
 
         plate_l, storage, plate_r = electrodes(capacitor)
-        if region == II:
+        if region.name == "II":
             # The two access gates surround a central drift-extended drain
             # (BL). Both outer diffusion stripes are shorted to the private CN.
             first, last = fingers
@@ -184,7 +191,7 @@ def probe(region, gds, fault=None):
                 raise ValueError(f"Independent LDNMOS fingers disagree at ({row}, {col})")
         else:
             left, word, right = electrodes(fingers[0])
-            bitline, internal = (right, left) if region == I else (left, right)
+            bitline, internal = (right, left) if region.name == "I" else (left, right)
         if ((plate_l, plate_r, word, bitline, internal) !=
                 (terminals["PL"], terminals["PL"], terminals["WL"], terminals["BL"], storage)
                 or storage in storage_nodes or storage in ports.values() or storage in terminals.values()):
@@ -192,8 +199,9 @@ def probe(region, gds, fault=None):
         storage_nodes.add(storage)
     expected_opens = set()
     if fault == "open":
-        if region == I:
-            expected_opens = {(r, 3, "BL") for r in range(16, 32)}
+        if region.name == "I":
+            column, row = BL_FAULTS[region]
+            expected_opens = {(r, column, "BL") for r in range(row, region.rows.stop)}
         else:
             expected_opens = {(7, col, "PL") for col in region.columns[5:]}
     if set(disconnected) != expected_opens or len(set(disconnected.values())) != (1 if expected_opens else 0):
@@ -205,14 +213,15 @@ def fault_layout(region, source, kind, dest):
     layout = db.Layout()
     layout.read(str(source))
     top = layout.top_cell()
-    if region == I:
-        # Metal4 bitline between rows 15 and 16.
-        layer, x, y = 46, 3 * 12 + 5.69, 15 * 9 + 7
+    if region.name == "I":
+        # Metal4 bit line between rows row - 1 and row.
+        column, row = BL_FAULTS[region]
+        layer, x, y = 46, column * 12 + 5.69, (row - 1) * 9 + 7
         bridge = db.DBox(x, y - 0.25, x + 12, y + 0.25)
     elif kind == "open":
         # Row 7 plate split after the fifth local column.
         pitch_x, pitch_y = region.pitch
-        plate_x, plate_y = (5.71, 1.0) if region == II else (5.8, 0.36)
+        plate_x, plate_y = (5.71, 1.0) if region.name == "II" else (5.8, 0.36)
         layer, x, y = 81, 4.5 * pitch_x + plate_x, 7 * pitch_y + plate_y
     else:
         # Join the Metal3 word lines of rows 7 and 8 between two cells.
@@ -230,10 +239,11 @@ def fault_layout(region, source, kind, dest):
     layout.write(str(dest))
 
 
-def lvs(region, gds, work, intact):
-    request = json.loads((region.directory / "lvs_request.json").read_text())
+def lvs(region, gds, work, intact, directory=None):
+    directory = directory or region.directory
+    request = json.loads((directory / "lvs_request.json").read_text())
     request["layout"]["file"] = str(gds)
-    request["reference"]["netlist"] = str(region.directory / "reference.spice")
+    request["reference"]["netlist"] = str(directory / "reference.spice")
     path = work / "check.json"
     path.write_text(json.dumps(request))
     run = subprocess.run([KLT, "lvs", path, "--format", "json"], capture_output=True, text=True)
@@ -241,12 +251,12 @@ def lvs(region, gds, work, intact):
         raise ValueError(f"LVS exit {run.returncode}: {run.stdout[:380]} {run.stderr}")
     report = json.loads(run.stdout)
     counts = report["counts"]
-    placements = 32 * len(region.columns)
-    ports = len(region.columns) + 65
+    placements = len(region.rows) * len(region.columns)
+    ports = len(region.columns) + 2 * len(region.rows) + 1
     nets = placements + ports
     if intact:
         if report["status"] != "match" or report["error_count"] or any(
-            set(counts[k].values()) != {n} for k, n in (("nets", nets), ("devices", (3 if region == II else 2) * placements), ("pins", ports))
+            set(counts[k].values()) != {n} for k, n in (("nets", nets), ("devices", (3 if region.name == "II" else 2) * placements), ("pins", ports))
         ):
             raise ValueError(f"Incomplete comparison: {counts}")
         public = {(p["layout"], p["reference"]) for p in report["net_correspondence"] if p["pin"]}
@@ -264,11 +274,11 @@ def main(region):
     gds = region.directory / (region.top + ".gds")
     digest = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
     reports = ["lvs_report.json", "drc_report.json", "drc_native_report.json"]
-    if region in (II, III):
+    if region.name in ("II", "III"):
         reports.append("erc_report.json")
     for name in reports:
         path = region.directory / name
-        if region == II and name in ("drc_report.json", "erc_report.json"):
+        if region.name == "II" and name in ("drc_report.json", "erc_report.json"):
             report = json.loads(gzip.decompress(path.with_suffix(".json.gz").read_bytes()))
         else:
             report = json.loads(path.read_text())
