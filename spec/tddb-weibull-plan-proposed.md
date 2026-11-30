@@ -285,9 +285,9 @@ Each additional candidate costs the same again.
 
 ## 4. Expected interval width (method and assumptions)
 
-To reproduce the Monte Carlo results, run `python3 -I scripts/tddb_ci_width.py --reps 200`
-with NumPy and SciPy installed (default seed 255, about 16 s). The
-maximum-likelihood fit uses `ln t = mu_stratum - g*k + (1/beta) w`,
+To reproduce the Monte Carlo results with the default seed of 255, run
+`uvx --from numpy --with scipy python -I scripts/tddb_ci_width.py --reps 200`.
+The maximum-likelihood fit uses `ln t = mu_stratum - g*k + (1/beta) w`,
 where `w` follows a smallest-extreme-value distribution, with
 left/right censoring at the window edges. The table gives the central 95 % range
 of the estimator over 200 simulated experiments, as a ratio to the true value.
@@ -369,8 +369,13 @@ already broken down supply those neighbours). The neighbour definition
 
 Result per record: `k` failures of `n` with the exact two-sided 95 %
 Clopper-Pearson interval, computed per record as in `spec/run3-bench-plan.md`.
-Zero-failure upper bounds (same script): n = 14: 0.232; 15: 0.218; 16: 0.206;
-22: 0.154; 30: 0.116; 60: 0.060; 100: 0.036. In the §3 ledger, Option L uses
+The script in §4 gives these upper bounds when a soak class has zero failures.
+
+| Cells in class (`n`) | 10 | 14 | 15 | 16 | 22 | 30 | 60 | 100 |
+|---|---|---|---|---|---|---|---|---|
+| Upper bound | 0.308 | 0.232 | 0.218 | 0.206 | 0.154 | 0.116 | 0.060 | 0.036 |
+
+In the §3 ledger, Option L uses
 64 of its 66 spare cells for soak (4 classes of 16), giving an upper bound of
 0.206 per class. Option M uses all 56 spare cells (4 classes of 14), giving
 0.232 per class. These are Regions I and II; Region III has fewer spare cells
@@ -488,13 +493,15 @@ per fraction pair per candidate for a 0.116 zero-failure bound.
   structures of `docs/breakdown-vbd-sources.md` §5, not the array and not the
   Run 3 instances (§7). Width codes, read cadences and the cell split are the
   operator's call.
-
 - **OPEN-T7: read cadence *k*.** Levels of `read_every_k` and the bound on *k*
   relative to the shortest expected `N` (§2). Unset.
 - **OPEN-T8: common-parameter check across strata.** Likelihood-ratio test of
   stratum-specific against common slope/acceleration, and its power at the §3
   cell counts (not computed here); decides whether a shared-parameter fit may be
   reported where strata differ in sizing (§3).
+- **OPEN-T9: restate §3 at the demo-size array.** Needs the demo array's cells per
+  sub-combination from `spec/run3-demo-variant.md` (#595); §3a gives the
+  arithmetic only.
 - **OPEN-T10: access-path contribution.** Whether the read-1 event can be
   attributed to the oxide rather than the series device (§2); only the sizing
   contrast is available in the array.
@@ -503,9 +510,6 @@ per fraction pair per candidate for a 0.116 zero-failure bound.
   OPEN-R1 of the ratified measurement matrix.
 - **OPEN-T12: voltage error.** `sigma_V` at the oxide per stratum (§4); needed
   to bound the slope attenuation.
-- **OPEN-T9: restate §3 at the demo-size array.** Needs the demo array's cells per
-  sub-combination from `spec/run3-demo-variant.md` (#595); §3a gives the
-  arithmetic only.
 
 ## References
 
@@ -516,6 +520,7 @@ per fraction pair per candidate for a 0.116 zero-failure bound.
 
 ## Decision requested
 
-Choose option S, M, L or D (§3) and the candidate(s) for any block, and rule on
-OPEN-T1 to OPEN-T6. Until then nothing in the ratified plan changes. The Run 3
-decision of §7 is proposed as stated.
+Choose option S, M, L or D and the candidates for any TDDB block (§3).
+For OPEN-T1 through OPEN-T12 (§9), specify which settings to adopt and which
+items need pilot data, layout details or follow-up work. Confirm whether Run 3
+should keep the ramp as its only stimulus (§7).
