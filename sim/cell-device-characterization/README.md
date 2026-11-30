@@ -273,7 +273,16 @@ sim/cell-device-characterization/
   klt/requests/                the checked-in `klt sim` request set: an ioff/ron pair (body.spice) and an
                                ilk/cval C-V pair (body_cv.spice) per sub-configuration
   klt/runs/<run-id>/           per-request report.json (+ .sha256), submit-errors*.txt, summary.json (append-only)
-  klt/post-layout/             the paired schematic-vs-extracted probe (issue #447; own README and runner)
+  klt/post-layout/             the paired schematic-vs-extracted probe (issue #447; own README):
+  klt/post-layout/extraction_check.py   gate: validates a retained `klt pex` report (GDS / netlist sha256 pins,
+                               body bias, signed topology) before a pair is generated, submitted or ingested
+  klt/post-layout/mk_post_layout_requests.py   generates klt/post-layout/requests/ (one bound-corner pair per
+                               cell and leg; deterministic, the result is checked in)
+  klt/post-layout/model.py     library: DUT / bound-point validation, leg decoding and `collect`
+                               (runs/<run-id>/summary.json)
+  klt/post-layout/render.py    library: the results README (render_readme)
+  klt/post-layout/run_post_layout_campaign.py   CLI driver: submits through run_klt_campaign.py's shared helpers,
+                               ingests through model.py + render.py; library facade re-exporting both
   testbench/, corners/, netlist-snapshots/, records/   legacy harness evidence and every record (append-only);
                                klt records are records/<run-id>-c<N>.md (access bench) and <run-id>-c<N>-cv.md (C-V)
 ```
