@@ -3,6 +3,49 @@
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 
+### 2026-11-29
+
+- **Issue #616** (closed): Wire sim/array-slice-bench into the CI test gate once its discovery stdout is quieted
+- **PR #619**: test: silence array-slice-bench stdout and wire its suite into CI
+- **Issue #615** (closed): mk_klt_requests.py's module docstring still reports 24 requests and omits the C-V files; the generator writes 48
+- **PR #617**: docs: correct mk_klt_requests.py docstring: 6 files, 48 requests
+- **Issue #97** (closed): Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
+- **Issue #454** (closed): Remove the unused Run 3 pad helper that puts L37–L48 on the wrong edge
+- **PR #605**: refactor(run3_top): drop the unused slot_edge_index pad-edge helper
+- **Issue #607** (closed): CI does not run sim/characterization-report/tests, so a stale characterization bundle can land unnoticed
+- **PR #614**: ci: discover the sim/ unit suites in check:ci, check:all and test
+- **Issue #609** (closed): Two small cleanups in the #603 klt_run_report loader: unbound dp guard, and a test assertion dropped without reason
+- **PR #612**: fix(characterization-report): initialise the klt design-netlist path before its None guard
+- **Issue #601** (closed): Reconcile the check_run3_pad_table docstring once PRs #594 and #598 are both on main
+- **PR #604**: docs: reconcile the capacitor-half docstring in check_run3_pad_table
+- **Issue #608** (closed): mk_klt_requests.py rewrites the committed, report-pinned requests/design.ngspice, so the generator is not idempotent
+- **PR #611**: fix(cell-device-characterization): stage design.ngspice if absent
+- **Issue #316** (closed): Follow-on: establish the foreign-host re-run byte-identity evidence for the shared report scrubber (PR #309 / #285 step 5)
+- **Issue #603** (closed): characterization-report: klt run-report input and C-V klt request set for new bundle (split from #99)
+- **PR #606**: feat: migrate the capacitor C-V bench to klt sim and rebuild the characterization bundle from klt run reports
+- **Issue #99** (closed): Re-qualify reference sim records under open_pdks f6eeac7 as new records
+- **Issue #558** (closed): run3_top README geometry basis still says the netlist disagrees with the drawn cells until #296 lands
+- **PR #594**: docs(run3_top): bring the geometry basis up to date now that #296 has landed
+- **Issue #597** (closed): Nothing compares run3_top.spice XC1 against the drawn cells' XC1, so the README's new equality claim is unenforced
+- **PR #598**: feat(run3_top): check the netlist XC1 against the drawn lvs_reference literals
+- **Issue #526** (closed): Share module attribute lookup and dir() across five simulation runners
+- **PR #596**: refactor(sim): share module attribute lookup and dir() across five simulation runners
+- **Issue #592** (closed): Live check: replay the guard pair on the recorded macOS KLayout 0.30.12 build and confirm 3 markers per run
+- **Issue #590** (closed): Two native-replay test names state claims the suite no longer asserts
+- **PR #591**: test: rename native-replay tests to state their Linux scope
+- **Issue #585** (closed): Addressed-array native DRC: the archived MDN.10c / MDN.5c / MDP.4b markers do not reproduce in fresh runs
+- **PR #593**: test: commit the two-build DRC separation reproducer and bind its runs
+- **PR #587**: docs(layout): record native DRC replays for the addressed array and scope the filled totals to their captures
+- **Issue #588** (closed): Split sim/cell-device-characterization/klt/run_klt_campaign.py (443 LOC) into model, render, and CLI modules and deduplicate campaign helpers
+- **PR #589**: refactor(sim): split the klt campaign into model, render, and CLI facade
+- **Issue #584** (closed): Characterize the 10 V shifter guard-spacing axis: minimum clearing spacing and the route-parasitic cost
+- **PR #586**: feat: sweep the ls_hv10 guard spacing with per-point native DRC, rule instrumentation and route parasitics
+- **PR #583**: Clear seven native 10 V guard findings within the existing 32 × 32 array
+
+### 2026-11-28
+
+- **PR #581**: chore: resync installed Loom surfaces
+
 ### 2026-11-27
 
 - **Issue #577** (closed): HV pad --smoke exits successfully when ngspice reports a corner error
