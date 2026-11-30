@@ -252,8 +252,8 @@ def matrix(prefix, selected, variant):
             geom = "Gmin" if (rr + cc) % 2 == 0 else "G2x"
             geo = f"{GEOMETRY[geom]} {ACCESS_DRAWN}"
             name, bl, chosen = f"{prefix}C{rr}{cc}", f"{p}bl{cc}", (rr, cc) == selected
-            if chosen and variant == "st":
-                # ammeter in series with the selected cell's bit line
+            if chosen:
+                # ammeter in series with the selected cell's bit line, in every variant
                 lines.append(f"V{prefix}AMC {p}bl{cc} {p}blc DC 0")
                 bl = f"{p}blc"
             if chosen and variant != "st":
@@ -330,10 +330,10 @@ def prog_body(pdk, nodes, body_dir, lib_root, bench, variant):
                            ("vbl_mid", f"v({sel['bl']})"), ("vpl_mid", f"v({sel['pl']})"),
                            ("vwl_mid", f"v({sel['wl']})"), ("vcn_mid", f"v({cn})")):
         find(meas, name, quantity, TMID, "V")
-    # Selected-cell current: the series ammeter, or the ballast's BLG_I terminal in the wrapper variant.
+    # Selected-cell current: the series ammeter in the selected cell's bit line (every variant).
     L.append(f"BIPG ipg 0 V = '{current('xmleg', 'mblg', nodes['PROG_CURRENT'])}'")
     L.append(f"BIRD ird 0 V = '{current('xmleg', 'mblg', nodes['READ_CURRENT'])}'")
-    sel_i = "i(vmamc)" if variant == "st" else "v(ipg)"
+    sel_i = "i(vmamc)"
     meas.append({"name": "isel_mx", "spice": f".meas tran isel_mx MAX {sel_i}", "unit": "A"})
     meas.append({"name": "isel_mn", "spice": f".meas tran isel_mn MIN {sel_i}", "unit": "A"})
     find(meas, "isel_mid", sel_i, TMID, "A")
