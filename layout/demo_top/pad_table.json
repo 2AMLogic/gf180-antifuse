@@ -1,14 +1,47 @@
 {
   "area": {
     "budget_um2": 250000,
-    "conventions": {
+    "measured_with_array_3x3": {
+      "core_area_um2": 220383,
+      "core_outline_um": [
+        423,
+        521
+      ],
       "full_ring_pitch": {
         "pad_area_um2": 145600,
         "pad_um": [
           104,
           350
         ],
-        "pads": 4,
+        "total_mm2": 0.365983,
+        "total_um2": 365983
+      },
+      "lef_cell_footprint": {
+        "pad_area_um2": 105000,
+        "pad_um": [
+          75,
+          350
+        ],
+        "total_mm2": 0.325383,
+        "total_um2": 325383
+      },
+      "within_budget": {
+        "full_ring_pitch": false,
+        "lef_cell_footprint": false
+      }
+    },
+    "pr599_model_with_n3_macro": {
+      "core_area_um2": 80652,
+      "core_outline_um": [
+        286,
+        282
+      ],
+      "full_ring_pitch": {
+        "pad_area_um2": 145600,
+        "pad_um": [
+          104,
+          350
+        ],
         "total_mm2": 0.226252,
         "total_um2": 226252
       },
@@ -18,10 +51,10 @@
           75,
           350
         ],
-        "pads": 4,
         "total_mm2": 0.185652,
         "total_um2": 185652
-      }
+      },
+      "note": "PR #599's placement model with the N = 3 digital macro: the six selector pairs assumed to pack into a 54 x 242 um column. array_3x3 as drawn is not that shape, so this core cannot be built from the committed macro."
     },
     "pr599_with_n32_macro": {
       "branch": "feature/issue-595",
@@ -37,23 +70,47 @@
       ],
       "full_ring_pitch_mm2": 0.239232,
       "lef_cell_footprint_mm2": 0.198632,
-      "note": "PR #599 budgeted the N = 32 macro (234 um) at every N and took no credit for a smaller digital route; this top places the measured N = 3 macro, so its core is smaller.",
+      "note": "PR #599 budgeted the N = 32 macro (234 um) at every N and a compact selector stack; neither assumption survives the committed N = 3 route and array_3x3.",
       "on_main": false,
       "pr": 599,
       "status": "open under a champion ratification hold when this generator was written; cited, not ratified"
     }
   },
+  "array_macro": {
+    "bbox_wh_um": [
+      190.63,
+      510.36
+    ],
+    "note": "placed as drawn, selectors in six 80 um strips; its README's outline is what this top must place",
+    "outline": "layout/array_3x3/outline.json",
+    "path": "layout/array_3x3/array_3x3.gds",
+    "pins": [
+      "RSEL_0",
+      "RSEL_1",
+      "RSEL_2",
+      "CSEL_0",
+      "CSEL_1",
+      "CSEL_2",
+      "BLG_I",
+      "PLG_I",
+      "VDDH_I",
+      "VDDL",
+      "VSS"
+    ],
+    "source": "issue #633, PR #641: rows 0-2 x columns 0-2 of Region I with their six selector pairs, LVS-matched and physically probed on its own"
+  },
   "core": {
-    "core_area_um2": 80652,
+    "core_area_um2": 220383,
     "core_outline_um": [
-      286,
-      282
+      423,
+      521
     ],
     "left_column_height_um": 272,
-    "right_column_height_um": 242
+    "right_column_height_um": 511
   },
   "corner_basis": {
-    "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent.",
+    "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
+    "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
     "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
     "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at ss_125C_1v62 (interconnect corner nom). Timing per corner: rtl/characterization/REPORT_N3.md.",
     "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites."
@@ -218,6 +275,10 @@
       8.36,
       4.88
     ],
+    "array_3x3": [
+      190.63,
+      510.36
+    ],
     "digital_n3": [
       211.19,
       211.19
@@ -232,7 +293,7 @@
     ]
   },
   "not_claimed": [
-    "No routing: the pads, the macro, the matrix and the selectors are placed, not connected.",
+    "No routing: the pads, the digital macro and the array are placed, not connected.",
     "The program and read legs are a reserved allowance, not a layout.",
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
     "No chip-level DRC or LVS of this top (follow-up issue).",
@@ -240,10 +301,14 @@
     "PR #599's figures are a citation from its branch, not a ratified sizing."
   ],
   "placement": {
-    "core_area_um2": 80652,
+    "array_macro_bbox_target_um": [
+      232,
+      5
+    ],
+    "core_area_um2": 220383,
     "core_outline_um": [
-      286,
-      282
+      423,
+      521
     ],
     "digital_macro_bbox_target_um": [
       5,
@@ -256,95 +321,14 @@
       211,
       55
     ],
-    "matrix_origin_um": [
-      232,
-      5
-    ],
-    "right_column_height_um": 242,
-    "selector_pairs": [
-      {
-        "axis": "row",
-        "index": 0,
-        "level_shifter_bbox_target_um": [
-          232,
-          32
-        ],
-        "pass_gate_bbox_target_um": [
-          279,
-          32
-        ]
-      },
-      {
-        "axis": "row",
-        "index": 1,
-        "level_shifter_bbox_target_um": [
-          232,
-          67
-        ],
-        "pass_gate_bbox_target_um": [
-          279,
-          67
-        ]
-      },
-      {
-        "axis": "row",
-        "index": 2,
-        "level_shifter_bbox_target_um": [
-          232,
-          102
-        ],
-        "pass_gate_bbox_target_um": [
-          279,
-          102
-        ]
-      },
-      {
-        "axis": "col",
-        "index": 0,
-        "level_shifter_bbox_target_um": [
-          232,
-          137
-        ],
-        "pass_gate_bbox_target_um": [
-          279,
-          137
-        ]
-      },
-      {
-        "axis": "col",
-        "index": 1,
-        "level_shifter_bbox_target_um": [
-          232,
-          172
-        ],
-        "pass_gate_bbox_target_um": [
-          279,
-          172
-        ]
-      },
-      {
-        "axis": "col",
-        "index": 2,
-        "level_shifter_bbox_target_um": [
-          232,
-          207
-        ],
-        "pass_gate_bbox_target_um": [
-          279,
-          207
-        ]
-      }
-    ],
-    "site_pitch_um": [
-      12,
-      9
-    ]
+    "right_column_height_um": 511
   },
   "provenance": {
     "geometry_basis": "capacitor W/L: spec/capacitor-geometry-decision.md; access W/L: the drawn XM1 literals of layout/cell_*/lvs_reference.spice (layout/run3_top/generate_run3_top.py)",
     "input_hashes": {
       "G2x": "sha256:c291881ec1a5908a1f290a28c914d191f9230b12eb9dfdb1937e1f2cf3736dc3",
       "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+      "array_3x3": "sha256:6fc0967cb5a4f67e0197ec7336ba44042d2f59f3e9df25fb28a3da55414838ab",
       "digital_n3": "sha256:c4d8273b225ce94bfb194e9e2439249e539af2892e5c14af8d6cd93fffb17714",
       "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
       "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4"
@@ -365,23 +349,6 @@
         "total": 5
       }
     },
-    "grid_row_col": [
-      [
-        "cell_candidate1",
-        "cell_candidate1_Amin_G2x",
-        "cell_candidate1"
-      ],
-      [
-        "cell_candidate1_Amin_G2x",
-        "cell_candidate1",
-        "cell_candidate1_Amin_G2x"
-      ],
-      [
-        "cell_candidate1",
-        "cell_candidate1_Amin_G2x",
-        "cell_candidate1"
-      ]
-    ],
     "rule": "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin",
     "sites": [
       {
@@ -398,7 +365,10 @@
           "1.0",
           "0.28"
         ],
-        "cell": "cell_candidate1",
+        "cell_um": [
+          80,
+          20
+        ],
         "col": 0,
         "row": 0
       },
@@ -416,7 +386,10 @@
           "2.0",
           "0.28"
         ],
-        "cell": "cell_candidate1_Amin_G2x",
+        "cell_um": [
+          92,
+          20
+        ],
         "col": 1,
         "row": 0
       },
@@ -434,7 +407,10 @@
           "1.0",
           "0.28"
         ],
-        "cell": "cell_candidate1",
+        "cell_um": [
+          104,
+          20
+        ],
         "col": 2,
         "row": 0
       },
@@ -452,7 +428,10 @@
           "2.0",
           "0.28"
         ],
-        "cell": "cell_candidate1_Amin_G2x",
+        "cell_um": [
+          80,
+          29
+        ],
         "col": 0,
         "row": 1
       },
@@ -470,7 +449,10 @@
           "1.0",
           "0.28"
         ],
-        "cell": "cell_candidate1",
+        "cell_um": [
+          92,
+          29
+        ],
         "col": 1,
         "row": 1
       },
@@ -488,7 +470,10 @@
           "2.0",
           "0.28"
         ],
-        "cell": "cell_candidate1_Amin_G2x",
+        "cell_um": [
+          104,
+          29
+        ],
         "col": 2,
         "row": 1
       },
@@ -506,7 +491,10 @@
           "1.0",
           "0.28"
         ],
-        "cell": "cell_candidate1",
+        "cell_um": [
+          80,
+          38
+        ],
         "col": 0,
         "row": 2
       },
@@ -524,7 +512,10 @@
           "2.0",
           "0.28"
         ],
-        "cell": "cell_candidate1_Amin_G2x",
+        "cell_um": [
+          92,
+          38
+        ],
         "col": 1,
         "row": 2
       },
@@ -542,7 +533,10 @@
           "1.0",
           "0.28"
         ],
-        "cell": "cell_candidate1",
+        "cell_um": [
+          104,
+          38
+        ],
         "col": 2,
         "row": 2
       }
@@ -557,12 +551,12 @@
   },
   "top_cell": "demo_top",
   "verification": {
-    "instances": 22,
+    "instances": 2,
     "top_bbox_um": [
       0,
       -360,
-      416,
-      282
+      423,
+      521
     ]
   }
 }

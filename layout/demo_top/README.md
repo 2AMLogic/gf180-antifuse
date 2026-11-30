@@ -8,10 +8,16 @@ follows is PR #599 (`feature/issue-595` @ `5a79b9e7`), which was open under a
 ratification hold and not on `main` when this was generated: its pad counts
 and charging conventions are cited from that branch, not restated as ratified.
 
+**Measured result: with the array as drawn, the demo does not fit the
+0.25 mm² budget.** The core is 423 × 521 µm and the four dedicated pads bring
+that to 0.365983 mm² at full ring pitch or 0.325383 mm² at LEF cell footprint.
+PR #599's 0.239232 / 0.198632 mm² assumed both the N = 32 digital macro and a
+compact selector stack that the committed `array_3x3` does not have.
+
 Generated — do not edit:
 
-- `demo_top.gds` — top cell `demo_top` (klt 0.9.2 stream): core 286 × 282 µm,
-  overall extent 416 × 642 µm including the reserved pad strip.
+- `demo_top.gds` — top cell `demo_top` (klt 0.9.2 stream): core 423 × 521 µm,
+  overall extent 423 × 881 µm including the reserved pad strip.
 - `pad_table.json` — the machine-readable pad table, placement, per-site split
   axes and area under both pad-charging conventions.
 
@@ -34,14 +40,13 @@ Coordinates are µm in the top cell, origin at the core's lower-left corner.
 |---|---|---|
 | `antifuse_digital_top` at N = 3 | x 5, y 65 → 211.19 µm square | The routed nine-bit macro, `rtl/pnr/n3/antifuse_digital_top.gds`; measured and characterized in [`rtl/characterization/REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md). |
 | Leg reserve | x 11–211, y 5–55 (200 × 50 µm) | Reserved, **unrouted** space for the program leg, the read leg, their interlock and the local interface. No leg GDS exists (schematics and netlists only); this is PR #599's allowance, drawn as an outline. |
-| Bit-cell matrix | x 232–264, y 5–32 | Nine cells at the Region I pitch of 12 × 9 µm: `cell_candidate1` (Gmin) on even `row + col`, `cell_candidate1_Amin_G2x` (G2x) on odd; access width held at Amin. Each site's split levels are recorded in `site_assignment.sites`; nothing is averaged. |
-| Selectors | x 232–286, y 32–237 | One `ls_hv06` / `pg_n06` pair per row (indices 0–2) and per column (0–2), stacked at 35 µm pitch above the matrix. |
+| `array_3x3` | x 232, y 5 → 190.63 × 510.36 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
 | Dedicated pad sites | y −360 → −10, x 0–416 | Four bare pads (Metal5, 60 µm opening, label) at the template footprint, one per 104 × 350 µm ring position, unconnected. |
 
 The composed stream is verified after every run by reading it back with
-KLayout: every placed cell lies inside the core, no two overlap, the macro and
-the nine sites sit where the table says, and the extent is 416 × 642 µm
-(`verification` in the pad table).
+KLayout: both blocks lie inside the core without overlapping, each sits where
+the table says, and the extent is 423 × 881 µm (`verification` in the pad
+table).
 
 ## Pad table
 
@@ -69,19 +74,23 @@ count drops to 3; the 14 host-shared pads are unchanged.
 ## Area under both conventions
 
 Area is geometry (PVT-independent); the one corner-dependent input is the
-digital route's optimization corner, `ss_125C_1v62`. The digital footprint is
-the measured N = 3 route; PR #599 budgeted the N = 32 macro (234 µm) at every
-N and took no credit for a smaller route.
+digital route's optimization corner, `ss_125C_1v62`.
 
-| | Core (µm²) | Per dedicated pad (µm²) | Total (mm²) | PR #599, N = 32 macro (mm²) |
-|---|---:|---:|---:|---:|
-| Full ring pitch, 104 × 350 | 80,652 (286 × 282) | 36,400 | **0.226252** | 0.239232 |
-| LEF cell footprint, 75 × 350 | 80,652 | 26,250 | **0.185652** | 0.198632 |
+| Core | Core (µm²) | Full ring pitch, 4 × 104 × 350 (mm²) | LEF footprint, 4 × 75 × 350 (mm²) | Within 0.25 mm² |
+|---|---:|---:|---:|---|
+| **Measured: N = 3 macro + `array_3x3` as drawn** (423 × 521) | 220,383 | **0.365983** | **0.325383** | no / no |
+| PR #599's model with the N = 3 macro (286 × 282) | 80,652 | 0.226252 | 0.185652 | yes / yes |
+| PR #599, N = 32 macro (308 × 304) | 93,632 | 0.239232 | 0.198632 | yes / yes |
 
-Both are inside the 0.25 mm² budget. The 12,980 µm² difference from PR #599 is
-the smaller digital macro; nothing else in the placement model changed, and the
-same model reproduces PR #599's 308 × 304 µm core when fed the N = 32 footprint
-(`tests/test_demo_top.py`).
+The second row is what the sizing model predicts if the six selector pairs
+pack into a 54 × 242 µm column at their cell footprints; `array_3x3` as drawn
+is 190.63 × 510.36 µm (its selectors sit in six 80 µm strips inherited from
+the 32 × 32 generator), so that core cannot be built from the committed macro.
+The same model reproduces PR #599's 308 × 304 µm core when fed the N = 32
+footprint (`tests/test_demo_top.py`). Closing the 115,983 / 75,383 µm² gap to
+the budget is a sizing decision for PR #599 and the array generator
+(`layout/array_3x3/README.md`, "Outline against the sizing proposal"), not
+something this top can do by placement.
 
 ## Not claimed
 
