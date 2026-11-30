@@ -187,3 +187,47 @@ as an experimental variable rather than fixing it to one on-die-generated
 value — not a permanent ruling-out of on-die generation. Re-open per the
 "Reconsideration triggers" above once the measurement campaign this die
 exists to run produces the data this record currently lacks.
+
+## Demo-only amendment (Run 3 nine-bit demo) — Status: proposed
+
+**Status: proposed** — for operator ratification through the normal PR hold
+(`ratification-ee`, `ratification-market`). Not ratified. It amends the
+"Answer" above **for the Run 3 nine-bit demo only**; every ratified line
+above continues to govern the 32 × 32 characterization die, whose `VPP`
+stays bench-supplied through a dedicated pad, and nothing above is relaxed.
+
+- **Generation, demo: on-die, conditionally.** The demo may generate its
+  program voltage on die with a high-voltage variant of the gf180 charge
+  pump, feeding the same `VPP` rail the ratified switching path already
+  expects, so a dedicated program-voltage pad is no longer the demo's only
+  way to program. The
+  requirement the generator must meet — loaded `VPP` of **7.35 V to 9.35 V
+  at the program-leg input (nominal 9.4 V; 9.53 V with the assumed spread),
+  clamp ≤ 10.0 V, 1.8 mA for 12.75 µs after breakdown, footprint
+  ≤ 0.030 mm²** — and the exact supplier text are in
+  [`run3-pump-requirement.md`](run3-pump-requirement.md). Those are the
+  Region I oxide sensitivity points shifted to the shortest legal pulse;
+  they establish no silicon programming threshold.
+- **Why this is a "reconsideration trigger" case, not a reversal.** The
+  trigger "a future test-vehicle iteration scoped as something other than a
+  first-pass characterization die" is met by the demo (a nine-bit
+  addressing test vehicle, #599). The rationale in Evidence 1 and 3 still
+  holds for the 32 × 32 die and is why that die is untouched.
+- **Consequence the ratifier must accept.** The committed program leg
+  (6 V-tier `pfet_06v0` switch and `VPP`-referenced shifter,
+  `spec/leg-design-record.md` §1) tolerates `VPP ≤ 6.0 V`, so the demo
+  envelope and the implemented leg **do not overlap** (gap 1.35 V). The
+  pump is usable only with the 10 V-tier leg redesign the #599 8 V estimate
+  assumes, whose shared switch and shifter footprint is unknown, and the
+  ballast rating (OI-5) stays open.
+- **Switching: unchanged.** On-die, per the ratified "Answer".
+- **Fallback.** Keep a bare `VPP` pad as a bond option so the packaged demo
+  still programs from a bench if the pump misses its voltage; with a
+  probe-only pad or none, an under-voltage pump leaves the packaged demo
+  unable to program. A standard rail-clamped I/O pad is not a fallback.
+  Costs under both #599 accounting conventions are in the requirement
+  record §4–§5.
+- **Publication.** Only after explicit operator ratification of the exact
+  supplier text may it be posted to the public supplier tracker; the
+  review dispositions, operator outcome and permalink are recorded in the
+  requirement record §7.
