@@ -5,6 +5,8 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-11-30
 
+- **Issue #118** (closed): Attest T1 item 10 repo hygiene for the analog and digital partitions
+- **PR #630**: feat(signoff): attest T1 item 10 repo hygiene for both partitions
 - **Issue #313** (closed): sim/program-read-legs: capacity_wait_s spends the same per-submit subprocess budget as the run, and a subprocess timeout is not retried
 - **Issue #625** (closed): Split sim/cell-device-characterization/klt/post-layout/run_post_layout_campaign.py (385 LOC) into model, render, and CLI modules and deduplicate helpers
 - **PR #628**: refactor(sim): split the post-layout campaign runner into model, render, and CLI facade

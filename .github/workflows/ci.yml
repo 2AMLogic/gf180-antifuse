@@ -97,6 +97,11 @@ jobs:
             --native-cir layout/array_addressing/ls_hv10/native.cir \
             --output "$RUNNER_TEMP/shifter.csv"
 
+      - name: Check the 3 by 3 demo array
+        run: |
+          uv run --no-project --script layout/array_3x3/generate.py --check
+          uv run --no-project --script layout/array_3x3/check.py
+
       - name: Regenerate netlists and run the seven design checks
         run: ./design/check-netlists.sh
 

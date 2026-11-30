@@ -1,10 +1,11 @@
 # /// script
 # dependencies = ["klayout==0.30.13"]
 # ///
-"""Compose the three physical memory bands and their 128 selection pairs."""
+"""Compose the physical memory bands and their selection pairs."""
 import argparse
 import tempfile
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import klayout.db as db
@@ -15,6 +16,26 @@ SOURCE = LAYOUT.parent / "design/netlists/array_32x32.spice"
 TOP = "array_32x32"
 BANDS = ("I", "II", "III")
 CONTROLS = ("ls_hv06", "ls_hv10", "pg_n06", "pg_n10")
+
+
+@dataclass(frozen=True)
+class Assembly:
+    """One addressed-array stream: its netlist, top cell and band masters.
+
+    The defaults are the 32 x 32 array, whose band masters are the committed
+    array_region_* directories. A smaller stream (layout/array_3x3) names its
+    own source and supplies each band's master from a generated directory.
+    """
+    source: Path = SOURCE
+    top: str = TOP
+    bands: tuple = BANDS
+    regions: dict = field(default_factory=dict)  # band -> (master cell, directory)
+
+    def region(self, band):
+        if self.regions:
+            return self.regions[band]
+        name = "array_region_" + band.lower()
+        return name, LAYOUT / name
 
 
 def spice_interface(text, name):
@@ -66,15 +87,33 @@ def box_wire(layout, top, layer, x, y, end_x, end_y, width=0.5):
     top.shapes(layout.layer(layer, 0)).insert(box)
 
 
-def selectors(source):
-    calls = []
+def band_cells(source):
+    """Cell calls per band, read from each call's word-line net."""
+    counts = defaultdict(int)
     for line in source.splitlines():
         words = line.split()
-        if words and words[0].startswith(("XLC_", "XPC_", "XLR_", "XPR_")):
+        if words and words[0].startswith("Xc_"):
+            counts[words[2].rsplit("_", 1)[1]] += 1
+    return counts
+
+
+def selectors(source):
+    calls = []
+    served = defaultdict(set)
+    for line in source.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if words[0].startswith(("XLC_", "XPC_", "XLR_", "XPR_")):
             call = [token for token in words if "=" not in token]
             calls.append((call[0], call[-1], call[1:-1]))
-    if len(calls) != 256:
-        raise ValueError(f"Expected 128 row/column selection pairs, found {len(calls)} calls")
+        elif words[0].startswith("Xc_"):
+            served["WL"].add(words[2])
+            served["BL"].add(words[1])
+    # Every word-line segment and bit line has one level shifter and one pass gate.
+    expected = 2 * (len(served["WL"]) + len(served["BL"]))
+    if len(calls) != expected:
+        raise ValueError(f"Expected {expected // 2} row/column selection pairs, found {len(calls)} calls")
     for first, second in zip(calls[::2], calls[1::2]):
         if (first[0].replace("XL", "XP", 1) != second[0] or
                 not first[1].startswith("ls_") or not second[1].startswith("pg_")):
@@ -82,25 +121,33 @@ def selectors(source):
     return calls
 
 
-def draw(destination, hv10_directory=None):
-    source = SOURCE.read_text()
-    public = spice_interface(source, TOP)
+def draw(destination, hv10_directory=None, assembly=None):
+    array = assembly or Assembly()
+    source = array.source.read_text()
+    public = spice_interface(source, array.top)
+    calls = selectors(source)
+    cells = band_cells(source)
+    regions = {band: array.region(band) for band in array.bands}
     layout = db.Layout()
     layout.dbu = 0.001
-    top = layout.create_cell(TOP)
+    top = layout.create_cell(array.top)
     masters = {}
     terminals = {}
     references = []
-    names = ["array_region_" + b.lower() for b in BANDS] + list(CONTROLS)
+    used = {name for _, name, _ in calls}
+    names = [regions[band][0] for band in array.bands] + [name for name in CONTROLS if name in used]
+    directories = {regions[band][0]: directory for band, (_, directory) in regions.items()}
     for name in names:
-        directory = hv10_directory if name == "ls_hv10" and hv10_directory else master_path(name)
+        directory = directories.get(name, master_path(name))
+        if name == "ls_hv10" and hv10_directory:
+            directory = hv10_directory
         masters[name], terminals[name] = import_master(layout, name, directory)
         references.append((directory / "reference.spice").read_text().strip())
     interfaces = {name: spice_interface(text, name) for name, text in zip(names, references)}
     for name, pins in interfaces.items():
         if set(pins) != set(terminals[name]):
             raise ValueError(f"{name} terminals differ from its SPICE interface")
-    references.append(".subckt " + TOP + " " + " ".join(public))
+    references.append(".subckt " + array.top + " " + " ".join(public))
     endpoints = defaultdict(list)
 
     def place(name, instance, x, y):
@@ -117,7 +164,7 @@ def draw(destination, hv10_directory=None):
         wire(cut, x, y, x, y, 0.26)
         wire(46, x, y, x, y)
 
-    def add_capacitor_wells(master, x, y):
+    def add_capacitor_wells(master, x, y, expected):
         # The non-DNWELL GF180 cap_nmos PCell draws LVPWELL exactly on the
         # capacitor active island (draw_cap_mos.py, cap_mos_inst). Native LVS
         # requires its P2 plate on that layer. Preserve all imported masks.
@@ -127,7 +174,7 @@ def draw(destination, hv10_directory=None):
         active = polygons(22)
         gate = active & polygons(30) & polygons(166, 5)
         body = active.interacting(gate)
-        if body.count() != 352 or not (body & (polygons(21) | polygons(12))).is_empty():
+        if body.count() != expected or not (body & (polygons(21) | polygons(12))).is_empty():
             raise ValueError(f"Unexpected non-DNWELL NMOS capacitor population in {master.name}")
         shift = db.Trans(round(x / layout.dbu), round(y / layout.dbu))
         # Region iterators also traverse a platform-dependent spatial tree.
@@ -135,14 +182,14 @@ def draw(destination, hv10_directory=None):
             top.shapes(layout.layer(204, 0)).insert(polygon.transformed(shift))
 
     left = 0.
-    for band in BANDS:
-        name = "array_region_" + band.lower()
+    for band in array.bands:
+        name = regions[band][0]
         origin = left + 80.
         bottom = 20.
         instance = "Xregion_" + band
         place(name, instance, origin, bottom)
         if band in ("I", "II"):
-            add_capacitor_wells(masters[name], origin, bottom)
+            add_capacitor_wells(masters[name], origin, bottom, cells[band])
         references.append(" ".join([instance, *interfaces[name], name]))
         for pin in interfaces[name]:
             metal, local_x, local_y = terminals[name][pin]
@@ -161,7 +208,6 @@ def draw(destination, hv10_directory=None):
 
     # Each 16-pair bank has a dedicated external Metal4 lane for each local
     # terminal. Pass gates and their level shifters occupy separate y strips.
-    calls = selectors(source)
     for pair_index in range(len(calls) // 2):
         bank, row = divmod(pair_index, 16)
         base_x, base_y = left + 250 * bank, 20. + 80 * row
@@ -224,7 +270,8 @@ def draw(destination, hv10_directory=None):
     (destination / "reference.spice").write_text("\n".join(references) + "\n")
     opts = db.SaveLayoutOptions()
     opts.gds2_write_timestamps = False
-    layout.write(str(destination / (TOP + ".gds")), opts)
+    layout.write(str(destination / (array.top + ".gds")), opts)
+    return layout
 
 
 def main():
