@@ -9,8 +9,9 @@
 #
 # The report pins the extracted SPICE and the routed Verilog by hash, not the
 # GDS (the layout input is a pre-extracted netlist). The GDS pin is therefore
-# recorded here, in $GDS.lvs.sha256 beside the GDS, written at extract time and
-# checked by --check: a missing, unreadable or re-routed GDS fails the check.
+# recorded here, in $GDS.lvs.sha256 beside the GDS: the digest of the GDS as it
+# was before extraction, written only if it is unchanged at publish time, and
+# checked by --check (and by signoff/verify.sh and scripts/check_signoff_pins.py): a missing, unreadable or re-routed GDS fails the check.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 KLT=${KLT_CMD:?set KLT_CMD to the klt launcher (see header)}
@@ -26,9 +27,18 @@ if [ "${1:-}" = --check ]; then
     echo "run_lvs.sh: $GDS no longer matches the GDS the LVS report was extracted from (drifted); re-run rtl/pnr/run_lvs.sh" >&2; exit 3; }
   exec $KLT lvs --check "$REPORT"
 fi
+# Pin the GDS this run extracts from: hash it before extraction, and refuse to
+# publish if its bytes changed by the time the result is ready. The pin records
+# this input digest, never a re-hash of whatever is on disk afterwards.
+gds_sha() { sha256sum "$GDS" | cut -d' ' -f1; }
+[ -f "$GDS" ] || { echo "run_lvs.sh: routed GDS $GDS is missing" >&2; exit 4; }
+H0=$(gds_sha)
 $KLT extract $GDS --deck gf180mcu --pdk gf180mcuD \
   --abstract-cells 'gf180mcu_fd_sc_mcu7t5v0__*' --def-net-names \
   --top antifuse_digital_top -o $D/antifuse_digital_top.gate.spice --format json >/dev/null
 $KLT lvs "$REQ" --format json > "$REPORT.tmp"
+[ "$(gds_sha)" = "$H0" ] || {
+  rm -f "$REPORT.tmp"
+  echo "run_lvs.sh: $GDS changed while LVS was running; nothing published, re-run" >&2; exit 3; }
 mv "$REPORT.tmp" "$REPORT"
-printf '%s  %s\n' "$(sha256sum "$GDS" | cut -d' ' -f1)" "$(basename "$GDS")" > "$PIN"
+printf '%s  %s\n' "$H0" "$(basename "$GDS")" > "$PIN"
