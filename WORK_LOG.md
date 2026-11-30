@@ -3,6 +3,14 @@
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 
+### 2026-11-30
+
+- **Issue #600** (closed): Three simulation runners still carry their own facade __getattr__/__dir__ copies after modload.facade_hooks landed
+- **PR #602**: refactor: bind the remaining facade runners to modload.facade_hooks
+- **PR #610**: feat(sim): program-read-legs margin1 record 20261129-212237-1f18403 (first sharded fleet run, remote.hosts=5)
+- **Issue #618** (closed): Collapse duplicated check:ci / check:all / test command chains in package.json
+- **PR #620**: build: collapse check:ci/check:all chains to delegate to npm run test
+
 ### 2026-11-29
 
 - **Issue #616** (closed): Wire sim/array-slice-bench into the CI test gate once its discovery stdout is quieted
