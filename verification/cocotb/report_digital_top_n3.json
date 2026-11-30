@@ -13,31 +13,31 @@
       "name": "arm_timeout_boundary",
       "status": "passed",
       "sim_time_ns": 797490.0,
-      "real_time_s": 2.444
+      "real_time_s": 2.545
     },
     {
       "name": "arm_timeout_expires",
       "status": "passed",
       "sim_time_ns": 55480.0,
-      "real_time_s": 0.179
+      "real_time_s": 0.181
     },
     {
       "name": "ctrl_arm_disarm_and_reserved",
       "status": "passed",
       "sim_time_ns": 54520.0,
-      "real_time_s": 0.163
+      "real_time_s": 0.159
     },
     {
       "name": "fire_unarmed_rejected",
       "status": "passed",
       "sim_time_ns": 17240.0,
-      "real_time_s": 0.05
+      "real_time_s": 0.051
     },
     {
       "name": "fire_with_other_command_bytes_never_pulses",
       "status": "passed",
       "sim_time_ns": 42320.0,
-      "real_time_s": 0.127
+      "real_time_s": 0.136
     },
     {
       "name": "miso_enable_follows_cs",
@@ -49,19 +49,19 @@
       "name": "overlong_fire_frame_never_pulses",
       "status": "passed",
       "sim_time_ns": 14120.0,
-      "real_time_s": 0.043
+      "real_time_s": 0.047
     },
     {
       "name": "pulse_width_cycle_counts",
       "status": "passed",
       "sim_time_ns": 71050.0,
-      "real_time_s": 0.212
+      "real_time_s": 0.208
     },
     {
       "name": "read_only_and_unknown_addresses",
       "status": "passed",
       "sim_time_ns": 40920.0,
-      "real_time_s": 0.111
+      "real_time_s": 0.117
     },
     {
       "name": "read_settle_cycle_count_and_data",
@@ -79,25 +79,25 @@
       "name": "reset_values_and_idle_outputs",
       "status": "passed",
       "sim_time_ns": 16440.0,
-      "real_time_s": 0.045
+      "real_time_s": 0.046
     },
     {
       "name": "row_col_pw_read_write",
       "status": "passed",
       "sim_time_ns": 57240.0,
-      "real_time_s": 0.165
+      "real_time_s": 0.167
     },
     {
       "name": "onehot_idle_while_sel_changes",
       "status": "passed",
       "sim_time_ns": 22000.0,
-      "real_time_s": 0.064
+      "real_time_s": 0.062
     },
     {
       "name": "out_of_range_row_col_rejected",
       "status": "passed",
       "sim_time_ns": 51800.0,
-      "real_time_s": 0.151
+      "real_time_s": 0.146
     },
     {
       "name": "status_read_clears_protocol_error",
@@ -109,31 +109,31 @@
       "name": "program_full_sequence",
       "status": "passed",
       "sim_time_ns": 19230.0,
-      "real_time_s": 0.063
+      "real_time_s": 0.059
     },
     {
       "name": "decoder_onehot_all_indices",
       "status": "passed",
       "sim_time_ns": 68360.0,
-      "real_time_s": 0.205
+      "real_time_s": 0.206
     },
     {
       "name": "fire_while_busy_rejected",
       "status": "passed",
       "sim_time_ns": 24300.0,
-      "real_time_s": 0.077
+      "real_time_s": 0.073
     },
     {
       "name": "bad_frame_length_sets_protocol_error",
       "status": "passed",
       "sim_time_ns": 47800.0,
-      "real_time_s": 0.146
+      "real_time_s": 0.139
     },
     {
       "name": "truncated_and_overlong_writes_do_not_commit",
       "status": "passed",
       "sim_time_ns": 16440.0,
-      "real_time_s": 0.048
+      "real_time_s": 0.046
     }
   ],
   "coverage": null,
@@ -146,12 +146,12 @@
     "results_xml": {
       "path": "verification/cocotb/.klt/functional-verification/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:ad5ac840fad64782fbf00678a29298345ef8e58f9e34e7b7fb8e5a8f56129b27"
+      "sha256": "sha256:ab97a0ab50befe37c31c0f47dc2036300b182c4235aa8afc19f5ecbd73097165"
     },
     "test_log": {
       "path": "verification/cocotb/.klt/functional-verification/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:986cb32ef47c4e01fa53e3d4c74d58e5af61616529fba63cc9414d0a1f87f3ae"
+      "sha256": "sha256:3835bd126e5cbce0ff58108f30437e530d675282db7f64a111b5904e18a7f914"
     },
     "build_log": {
       "path": "verification/cocotb/.klt/functional-verification/build_icarus.log",

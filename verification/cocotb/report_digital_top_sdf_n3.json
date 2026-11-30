@@ -13,31 +13,31 @@
       "name": "arm_timeout_boundary",
       "status": "passed",
       "sim_time_ns": 3987450.0,
-      "real_time_s": 9.484
+      "real_time_s": 9.697
     },
     {
       "name": "arm_timeout_expires",
       "status": "passed",
       "sim_time_ns": 277400.0,
-      "real_time_s": 0.637
+      "real_time_s": 0.648
     },
     {
       "name": "ctrl_arm_disarm_and_reserved",
       "status": "passed",
       "sim_time_ns": 272600.0,
-      "real_time_s": 0.621
+      "real_time_s": 0.663
     },
     {
       "name": "fire_unarmed_rejected",
       "status": "passed",
       "sim_time_ns": 86200.0,
-      "real_time_s": 0.193
+      "real_time_s": 0.197
     },
     {
       "name": "fire_with_other_command_bytes_never_pulses",
       "status": "passed",
       "sim_time_ns": 211600.0,
-      "real_time_s": 0.501
+      "real_time_s": 0.568
     },
     {
       "name": "miso_enable_follows_cs",
@@ -49,91 +49,91 @@
       "name": "overlong_fire_frame_never_pulses",
       "status": "passed",
       "sim_time_ns": 70600.0,
-      "real_time_s": 0.163
+      "real_time_s": 0.174
     },
     {
       "name": "pulse_width_cycle_counts",
       "status": "passed",
       "sim_time_ns": 355150.0,
-      "real_time_s": 0.837
+      "real_time_s": 0.826
     },
     {
       "name": "read_only_and_unknown_addresses",
       "status": "passed",
       "sim_time_ns": 204600.0,
-      "real_time_s": 0.447
+      "real_time_s": 0.475
     },
     {
       "name": "read_settle_cycle_count_and_data",
       "status": "passed",
       "sim_time_ns": 83100.0,
-      "real_time_s": 0.179
+      "real_time_s": 0.201
     },
     {
       "name": "read_while_armed_rejected",
       "status": "passed",
       "sim_time_ns": 41400.0,
-      "real_time_s": 0.094
+      "real_time_s": 0.101
     },
     {
       "name": "reset_values_and_idle_outputs",
       "status": "passed",
       "sim_time_ns": 82200.0,
-      "real_time_s": 0.18
+      "real_time_s": 0.187
     },
     {
       "name": "row_col_pw_read_write",
       "status": "passed",
       "sim_time_ns": 286200.0,
-      "real_time_s": 0.626
+      "real_time_s": 0.672
     },
     {
       "name": "onehot_idle_while_sel_changes",
       "status": "passed",
       "sim_time_ns": 110000.0,
-      "real_time_s": 0.24
+      "real_time_s": 0.248
     },
     {
       "name": "out_of_range_row_col_rejected",
       "status": "passed",
       "sim_time_ns": 259000.0,
-      "real_time_s": 0.56
+      "real_time_s": 0.599
     },
     {
       "name": "status_read_clears_protocol_error",
       "status": "passed",
       "sim_time_ns": 41400.0,
-      "real_time_s": 0.089
+      "real_time_s": 0.095
     },
     {
       "name": "program_full_sequence",
       "status": "passed",
       "sim_time_ns": 96100.0,
-      "real_time_s": 0.216
+      "real_time_s": 0.23
     },
     {
       "name": "decoder_onehot_all_indices",
       "status": "passed",
       "sim_time_ns": 341500.0,
-      "real_time_s": 0.786
+      "real_time_s": 0.898
     },
     {
       "name": "fire_while_busy_rejected",
       "status": "passed",
       "sim_time_ns": 121400.0,
-      "real_time_s": 0.312
+      "real_time_s": 0.324
     },
     {
       "name": "bad_frame_length_sets_protocol_error",
       "status": "passed",
       "sim_time_ns": 239000.0,
-      "real_time_s": 0.537
+      "real_time_s": 0.595
     },
     {
       "name": "truncated_and_overlong_writes_do_not_commit",
       "status": "passed",
       "sim_time_ns": 82200.0,
-      "real_time_s": 0.181
+      "real_time_s": 0.194
     }
   ],
   "coverage": null,
@@ -146,12 +146,12 @@
     "results_xml": {
       "path": "verification/cocotb/.klt/n3-sdf/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:f54ca423930a76e31b3eede891466a44daf24a533a8ea37d874502b2cf7d441d"
+      "sha256": "sha256:52409c2e68ec920c9f4d3dc18414be43731cbceaa01e855f5ab44af206b8e7e5"
     },
     "test_log": {
       "path": "verification/cocotb/.klt/n3-sdf/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:94fd055baf01b4959933dfe60e455f3e276119d7c93ddb00eb415c0cf7cff467"
+      "sha256": "sha256:65da530c22cc6806612a26455e265e78ba7608a18c6bd9493c03ea2991aca99d"
     },
     "build_log": {
       "path": "verification/cocotb/.klt/n3-sdf/build_icarus.log",

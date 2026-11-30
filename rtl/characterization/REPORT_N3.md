@@ -63,11 +63,11 @@ The SDF run is partial annotation, the same scope as the N = 32 nominal run: Ica
 | `rtl/sta/n3/antifuse_digital_top.sta.report.json` | `ed1dd03870b1cbbe14f91ceb0fe4ca91c1c58f80eff6c45cd8a6eccb345c8a78` |
 | `rtl/sta/n3/antifuse_digital_top.sta.json` | `0b6fa616549d1e4268a8e3ba17ad236e4a3a80ef925b41e2b3fa0c9eb10180c3` |
 | `rtl/sta/n3/antifuse_digital_top.sdf.json` | `6589f7e7ac41cea7581b499a12b974fb834f2e61bbc922ead88e803c5e5663c0` |
-| `verification/cocotb/report_digital_top_n3.json` | `6141c9fb61ec38e143180705028daa07c9980dd87ba3bcba033caf2a96690a43` |
+| `verification/cocotb/report_digital_top_n3.json` | `e8e1874f694ddf53c60bfe4549bcacae2b4f6c457349afc813dc7e53acf01fe8` |
 | `verification/cocotb/request_digital_top_n3.json` | `eecd27b3751caa49387de4d352dcb6387c89d8448d4d39a249ba0f9c937db032` |
-| `verification/cocotb/report_digital_top_sdf_n3.json` | `d5447de9c896fb6502c20978bef4a0037031ce13a1d874480c93672faad43cfd` |
+| `verification/cocotb/report_digital_top_sdf_n3.json` | `10766afe8bc3462151fed9cc592c9d3dc617a21ba8b88b68fb2767d96cf2d92b` |
 | `verification/cocotb/request_digital_top_sdf_n3.json` | `d049a0de1bbbeeb7d041bac592a0abb491d8b92510ee2b782daf7f50c472b9a7` |
-| `verification/cocotb/test_antifuse_digital_top_n3.py` | `2c7dca2c6cbe5fbbee7e3f6093f17e3f64f0f0b14309d96afe564faecf8fd65d` |
+| `verification/cocotb/test_antifuse_digital_top_n3.py` | `49692263ff5803d1f7bb3794f2514a71d1e7eec53542a0cc61d1393a30611e51` |
 | `rtl/pnr/n3/antifuse_digital_top.gds` | `c4d8273b225ce94bfb194e9e2439249e539af2892e5c14af8d6cd93fffb17714` |
 | `rtl/pnr/n3/antifuse_digital_top.def` | `187a0544c206be661a2f319082c6791c0e7d6f85a9ee4323156e99eae8f62a75` |
 | `rtl/pnr/n3/antifuse_digital_top_routed.v` | `6f040fa6cf4639ff9a25763384586912fe1fd490c9cc5dc5c736cbc1d07e2164` |

@@ -24,7 +24,6 @@ the gate netlist by rtl/synth/n3/prove_decode.sh and at RTL by
 verification/run_decode.sh (N = 3 configuration).
 """
 import cocotb
-from cocotb.triggers import RisingEdge
 
 from test_antifuse_digital_top import (  # noqa: F401  imported cases are discovered
     A_COL, A_CTRL, A_FIRE, A_PW, A_RD, A_ROW, A_ST, ARM_TIMEOUT, READ_SETTLE, SH,
