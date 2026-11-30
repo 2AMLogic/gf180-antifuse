@@ -91,11 +91,14 @@ def submit_all(rundir: Path, parallel: int, only_missing: bool = False) -> None:
     RK.submit_jobs(rundir, jobs, parallel, submit_one, only_missing=only_missing)
 
 
-def render_readme(rundir: Path, summary: dict, **kw) -> str:
+def render_readme(rundir: Path, summary: dict, *, timestamp: str | None = None,
+                  status_fn=None) -> str:
     """render.py's renderer, with `body_bias_status` read off this facade's
-    namespace when it has been patched there (as before the split)."""
-    return RENDER.render_readme(rundir, summary,
-                                status_fn=globals().get("body_bias_status", M.body_bias_status), **kw)
+    namespace when it has been patched there (as before the split); an explicit
+    `status_fn` wins."""
+    if status_fn is None:
+        status_fn = globals().get("body_bias_status", M.body_bias_status)
+    return RENDER.render_readme(rundir, summary, timestamp=timestamp, status_fn=status_fn)
 
 
 def write_summary(rundir: Path, summary: dict) -> Path:

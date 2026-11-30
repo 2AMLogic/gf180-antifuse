@@ -428,9 +428,11 @@ class CommittedRunRegression(unittest.TestCase):
         with mock.patch("time.gmtime", return_value=frozen):
             out = C.render_readme(RUN, self.summary)
         self.assertEqual(out, (PL / "README.md").read_text())
-        self.assertEqual(f"- **Timestamp**: {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}",
-                         next(l for l in C.render_readme(RUN, self.summary).splitlines()
-                              if l.startswith("- **Timestamp**: ")))
+        before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        line = next(l for l in C.render_readme(RUN, self.summary).splitlines()
+                    if l.startswith("- **Timestamp**: "))
+        after = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self.assertIn(line, {f"- **Timestamp**: {before}", f"- **Timestamp**: {after}"})
 
     def test_without_a_status_fn_the_model_lookup_is_used(self):
         with mock.patch.object(C.M, "body_bias_status", return_value="unbiased") as st:
@@ -453,6 +455,10 @@ class CommittedRunRegression(unittest.TestCase):
         with mock.patch.object(C.RENDER, "render_readme", return_value="X") as rr:
             self.assertEqual(C.render_readme(RUN, self.summary, timestamp="T"), "X")
         rr.assert_called_once_with(RUN, self.summary, status_fn=C.M.body_bias_status, timestamp="T")
+
+    def test_wrapper_respects_an_explicit_status_fn(self):
+        out = C.render_readme(RUN, self.summary, timestamp=README_TIMESTAMP, status_fn=lambda n: "explicit")
+        self.assertIn("`body_bias.status` per cell: C1 `explicit`, C3 `explicit`, C2 `explicit`", out)
 
 
 if __name__ == "__main__":
