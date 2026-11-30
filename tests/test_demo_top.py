@@ -8,6 +8,7 @@ compose itself is checked by ``generate_demo_top.py --check``.
 import hashlib
 import json
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,19 @@ import generate_demo_top as demo  # noqa: E402
 
 TABLE = json.loads((ROOT / "layout/demo_top/pad_table.json").read_text())
 MASTERS = TABLE["measured_gds_bbox_wh_um"]
+
+CI_CHECK_COMMANDS = (
+    "uv run --no-project --script layout/demo_top/generate_demo_top.py --check",
+    "uv run --no-project --script layout/run3_top/assemble_run3_top.py --check",
+)
+
+
+def pep723_metadata(path: Path) -> dict:
+    """A script's PEP-723 ``# /// script`` block, parsed as TOML."""
+    lines = Path(path).read_text().splitlines()
+    start = lines.index("# /// script")
+    end = lines.index("# ///", start + 1)
+    return tomllib.loads("\n".join(line[1:] for line in lines[start + 1:end]))
 
 
 def rebuild(**overrides):
@@ -137,6 +151,22 @@ class DemoTopModel(unittest.TestCase):
     def test_gds_present_and_verified(self):
         self.assertGreater((ROOT / "layout/demo_top/demo_top.gds").stat().st_size, 0)
         self.assertEqual(TABLE["verification"], {"instances": 2, "top_bbox_um": [0, -360, 423, 521]})
+
+
+class PinnedReleaseTests(unittest.TestCase):
+    """The generator's PEP-723 header (issue #652) is what lets ``uv run
+    --no-project --script ... --check`` pin its own klt release whatever the
+    host has on PATH, and CI relies on that form to rebuild the stream."""
+
+    def test_header_pins_the_recorded_klt_release(self):
+        deps = pep723_metadata(demo.__file__)["dependencies"]
+        self.assertIn(f"klayout-tools=={demo.KLT_RELEASE}", deps)
+        self.assertIn("klayout==0.30.13", deps)  # the PyPI wheel, as every sibling header pins it
+
+    def test_ci_rebuilds_and_checks_both_composed_tops(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        for command in CI_CHECK_COMMANDS:
+            self.assertIn(command, ci)
 
 
 if __name__ == "__main__":

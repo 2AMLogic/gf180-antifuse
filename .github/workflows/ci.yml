@@ -102,5 +102,10 @@ jobs:
           uv run --no-project --script layout/array_3x3/generate.py --check
           uv run --no-project --script layout/array_3x3/check.py
 
+      - name: Rebuild and check the composed tops (demo_top, run3_top)
+        run: |
+          uv run --no-project --script layout/demo_top/generate_demo_top.py --check
+          uv run --no-project --script layout/run3_top/assemble_run3_top.py --check
+
       - name: Regenerate netlists and run the seven design checks
         run: ./design/check-netlists.sh

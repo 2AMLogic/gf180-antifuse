@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
+# ///
 """Generate the nine-bit Run 3 demo top: demo_top.gds and its pad table (issue #635).
 
 One core, top cell ``demo_top``, holding what the 3 x 3 SPI demo needs between
@@ -27,6 +30,12 @@ Writes two committed artifacts beside this script:
 ``--check`` regenerates both into a scratch directory and byte-compares them
 against the committed copies; like layout/run3_top/assemble_run3_top.py it
 stops under any klt release other than the recorded one before composing.
+The PEP-723 header pins that release (``KLT_RELEASE``), so
+
+    uv run --no-project --script layout/demo_top/generate_demo_top.py --check
+
+runs under it whatever ``klt`` the host has on PATH -- the form CI runs; the
+read-back check below still needs the ``klayout`` binary.
 
 Where the numbers come from. Pad counts and the two charging conventions follow
 PR #599 (``feature/issue-595`` at the commit recorded in ``PR599``), which was
@@ -469,7 +478,7 @@ def main(argv=None) -> int:
     version = klt_version(klt)
     if version != KLT_RELEASE:
         sys.exit(f"recorded stream is klt {KLT_RELEASE}; PATH reports {version}. "
-                 f"Run under: uvx --from klayout-tools=={KLT_RELEASE} {Path(sys.argv[0]).name} --check")
+                 "Run under: uv run --no-project --script layout/demo_top/generate_demo_top.py --check")
     with tempfile.TemporaryDirectory() as tmp:
         gds, table = generate(klt, Path(tmp))
         fresh = {"demo_top.gds": gds.read_bytes(), "pad_table.json": table.encode()}
