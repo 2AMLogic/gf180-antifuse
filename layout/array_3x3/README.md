@@ -104,7 +104,7 @@ edited here; the measured outline above is the input for its correction.
 Public pins are Metal5 (81/10) text at these coordinates in µm:
 
 | Pin | x | y | Pin | x | y |
-| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| --- | ---: | ---: | --- | ---: | ---: |
 | `RSEL_0` | 228.13 | 518.88 | `CSEL_0` | 198.13 | 506.38 |
 | `RSEL_1` | 238.13 | 520.13 | `CSEL_1` | 208.13 | 507.63 |
 | `RSEL_2` | 248.13 | 521.38 | `CSEL_2` | 218.13 | 508.88 |
