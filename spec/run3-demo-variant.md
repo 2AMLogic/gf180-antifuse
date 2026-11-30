@@ -105,7 +105,15 @@ rating), the repo's program-bias study (`20261015-100043-ff07fee`) found:
 3. **Switch, pad and area changes required to adopt PL-driven and close
    compliance:**
    - *Row `PL` driver stage:* Moving the single `program_leg` from `BLG` to
-     `PLG` is a `1:1` leg swap, **but** the three row `pg_n06` NMOS pass-gates
+     `PLG` is not a `1:1` leg swap at `V_bd = 8.0 V`. The shared `program_leg`
+     high-side switch `XMSW` (`pfet_06v0`) has its source at `VPP` and its gate
+     on the VPP-referenced shifter output `PG`, which is pulled toward `VSS`
+     while programming. That puts about `8 V` across gate-source of a `6 V`
+     device, and `spec/leg-design-record.md` limits the leg to the `6 V` tier.
+     Moving the leg to `PLG` leaves this connection intact. Its replacement or
+     protection (a 10 V-tier switch with a matching shifter, or cascode
+     protection) is **not estimated here**, and every area total below carries
+     that dependency. In addition, the three row `pg_n06` NMOS pass-gates
      (`6.96 × 29.84 µm`) cannot pass `VPP` onto the selected `PL_r` without
      `V_GS > 6 V` gate overstress or threshold drop while holding unselected
      `PL_r` rows actively at `0 V`. Replacing them requires three active
@@ -122,7 +130,8 @@ rating), the repo's program-bias study (`20261015-100043-ff07fee`) found:
      substituting `A2x` (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
      `GATE_BIAS` (supply inventory row 9) needs a fifth dedicated pad, the
      10 V PL-driven core below occupies `110,352 µm²` and the five pad sites
-     occupy `5 × 104 × 350 = 182,000 µm²`. The total is **`0.292352 mm²`**,
+     occupy `5 × 104 × 350 = 182,000 µm²`. The total, before any shared-switch
+     replacement, is **`0.292352 mm²`**,
      or **`42,352 µm²`** over the `0.25 mm²` budget.
 
 **The `0.239232 mm²` area and four-dedicated-pad budget is open on resolving
@@ -140,7 +149,10 @@ placement model (`pl_driven_10v_placement` in `scripts/size_demo_variant.py`,
 checked by `tests/test_size_demo_variant.py`) gives a right column `109 µm`
 wide (was `54 µm`) and a `363 × 304 µm` core (`110,352 µm²`), so the charged
 area is **`0.255952 mm²`, `5,952 µm²` over `0.25 mm²`**, with the four
-dedicated pads unchanged. The record therefore claims `0.239232 mm²` and four
+dedicated pads unchanged. The `0.255952 mm²` and `0.292352 mm²` totals also exclude the shared
+`program_leg` switch and shifter replacement above, which reuses the
+`200 × 50 µm` leg reserve unchanged; they are lower bounds on that account
+as well. The record therefore claims `0.239232 mm²` and four
 pads only for the baseline BL-driven count, not for a compliant program path.
 With four pads, closing compliance at `V_bd = 8.0 V` needs at least
 `5,952 µm²` recovered elsewhere (for example a narrower 10 V driver than
@@ -209,14 +221,17 @@ Run from the repo root with Python 3 and `klt`. The script measures the
 committed GDS and emits all computed `N = 2..32` candidates.
 `provenance.pdk` records the design's declared `gf180mcuD` variant and
 `open_pdks` pin from the simulation harness. When the local models are
-available, `provenance.local_pdk` records the resolver's configured variant
-and the revision it verified from the installation's `SOURCES` file.
+available, `provenance.local_pdk` records the variant named by the directory the
+resolver actually read (`null` if that name is not `gf180mcu<letter>`) and the
+revision it verified from the installation's `SOURCES` file. The `PDK`
+setting is not used as evidence of the installed variant.
 When the models are unavailable, this field is `null` and GDS sizing still runs.
 
 `--check` compares sizing values, repo-relative paths, declared pins and
 SHA-256 input hashes across hosts. It reports whether the local PDK was
-verified on this run. A mismatched resolved variant or revision fails the
-check. The host stamp from `klt env-provenance emit` and local installation
+verified on this run. A mismatched observed variant or revision fails the
+check; a directory whose name does not identify a variant reports the revision
+as verified and the variant as unverified. The host stamp from `klt env-provenance emit` and local installation
 availability can differ between runs.
 
 ```sh

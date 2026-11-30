@@ -178,29 +178,41 @@ class DemoSizing(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("klt"), "provenance needs klt")
     def test_local_pdk_observation(self):
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.dict(os.environ, {"GF180_PDK_PATH": tmp, "PDK": "gf180mcuD"}),
-        ):
-            models = Path(tmp) / "libs.tech/ngspice"
+        def install(root, name):
+            base = Path(root) / name
+            models = base / "libs.tech/ngspice"
             models.mkdir(parents=True)
-            for name in ("design.ngspice", "sm141064.ngspice", "smbb000149.ngspice"):
-                (models / name).touch()
-            sources = Path(tmp) / "SOURCES"
-            sources.write_text(f"open_pdks {pdk_pin.PINNED_OPEN_PDKS}\n")
-            prov = sdv.provenance_block()
-            self.assertEqual(
-                prov["local_pdk"],
-                {"variant": "gf180mcuD", "open_pdks": pdk_pin.PINNED_OPEN_PDKS},
-            )
-            with patch.dict(os.environ, {"PDK": "gf180mcuC"}):
-                other = sdv.provenance_block()
-                self.assertEqual(other["local_pdk"]["variant"], "gf180mcuC")
+            for model in ("design.ngspice", "sm141064.ngspice", "smbb000149.ngspice"):
+                (models / model).touch()
+            (base / "SOURCES").write_text(f"open_pdks {pdk_pin.PINNED_OPEN_PDKS}\n")
+            return base
+
+        pinned = pdk_pin.PINNED_OPEN_PDKS
+        with tempfile.TemporaryDirectory() as tmp:
+            d = install(tmp, "gf180mcuD")
+            c = install(tmp, "gf180mcuC")
+            other = install(tmp, "stray")
+            with patch.dict(os.environ, {"GF180_PDK_PATH": str(d), "PDK": "gf180mcuD"}):
+                prov = sdv.provenance_block()
+                self.assertEqual(
+                    prov["local_pdk"], {"variant": "gf180mcuD", "open_pdks": pinned}
+                )
+                # PDK setting alone must not relabel the directory actually read.
+                with patch.dict(os.environ, {"GF180_PDK_PATH": str(c)}):
+                    wrong = sdv.provenance_block()
+                self.assertEqual(wrong["local_pdk"]["variant"], "gf180mcuC")
                 with self.assertRaisesRegex(ValueError, "declared pin"):
-                    sdv.strip_env_stamp({"provenance": other})
-            sources.write_text("open_pdks wrong-revision\n")
-            with self.assertRaises(pdk_pin.PDKRevisionMismatchError):
-                sdv.provenance_block()
+                    sdv.strip_env_stamp({"provenance": wrong})
+                # A directory that does not name a variant leaves it unverified.
+                with patch.dict(os.environ, {"GF180_PDK_PATH": str(other)}):
+                    unnamed = sdv.provenance_block()
+                self.assertEqual(
+                    unnamed["local_pdk"], {"variant": None, "open_pdks": pinned}
+                )
+                sdv.strip_env_stamp({"provenance": unnamed})
+                (d / "SOURCES").write_text("open_pdks wrong-revision\n")
+                with self.assertRaises(pdk_pin.PDKRevisionMismatchError):
+                    sdv.provenance_block()
 
     @unittest.skipUnless(shutil.which("klt"), "regeneration needs klt")
     def test_regenerate_from_committed_gds(self):

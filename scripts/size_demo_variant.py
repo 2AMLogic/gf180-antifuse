@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ from regions import I
 
 BUDGET = 250_000
 TARGET_N = 3
+VARIANT_DIR_RE = re.compile(r"gf180mcu[A-Z]")
 HOST_SIGNALS = ["SCLK", "CS_N", "MOSI", "MISO", "clk", "rst_n"]
 DEDICATED = ["VPP", "VDDH_I", "VCLAMP", "IREF"]
 POWER_PADS = 4 + 4  # DVDD + DVSS in the standard quarter-slot template
@@ -168,8 +170,11 @@ def provenance_block():
     except pdk_pin.PDKNotFoundError:
         env_prov["local_pdk"] = None
     else:
+        # The resolver's `variant` comes from the PDK setting, not from the
+        # directory it read; report the directory's own name instead.
+        observed = resolved.variant_dir.resolve().name
         env_prov["local_pdk"] = {
-            "variant": resolved.variant,
+            "variant": observed if VARIANT_DIR_RE.fullmatch(observed) else None,
             "open_pdks": resolved.revision,
         }
     env_prov["pdk"] = {
@@ -195,10 +200,13 @@ def strip_env_stamp(doc):
         prov.pop(key)
     local_pdk = prov.pop("local_pdk")
     declared = {key: prov["pdk"][key] for key in ("variant", "open_pdks")}
-    if local_pdk is not None and local_pdk != declared:
-        raise ValueError(
-            f"local PDK {local_pdk} differs from the declared pin {declared}"
-        )
+    if local_pdk is not None:
+        # A null variant means the directory name did not identify the variant.
+        compared = {k: v for k, v in local_pdk.items() if v is not None}
+        if compared != {k: declared[k] for k in compared}:
+            raise ValueError(
+                f"local PDK {local_pdk} differs from the declared pin {declared}"
+            )
     out["provenance"] = prov
     return out
 
@@ -282,11 +290,13 @@ def main():
             )
         prov = fresh["provenance"]
         pin = prov["pdk"]
-        status = (
-            "unverified (models unavailable)"
-            if prov["local_pdk"] is None
-            else "verified"
-        )
+        local = prov["local_pdk"]
+        if local is None:
+            status = "unverified (models unavailable)"
+        elif local["variant"] is None:
+            status = "revision verified; variant unverified (directory name is not a variant)"
+        else:
+            status = "verified"
         print(
             f"Sizing matches. Declared {pin['variant']} open_pdks {pin['open_pdks']}. Local PDK {status}."
         )
