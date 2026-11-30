@@ -16,12 +16,17 @@ import json
 from pathlib import Path
 
 
-def _sha(path: Path) -> str:
+def sha256_hex(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _bare(h):
+def bare_sha256(h):
+    """The hex digest of a `sha256:<hex>` pin (a bare digest passes through)."""
     return h.split(":", 1)[-1] if isinstance(h, str) else None
+
+
+_sha = sha256_hex
+_bare = bare_sha256
 
 
 def signed_connectivity(reference: str, extracted: str) -> list[str]:
@@ -112,12 +117,12 @@ def check_extraction(repo: Path, n: int | str) -> list[str]:
     except json.JSONDecodeError as e:
         return [f"unreadable PEX report: {e}"]
     out = []
-    got = _bare(((r.get("provenance") or {}).get("input") or {}).get("content_hash"))
-    if got != _sha(gds):
-        out.append(f"stale GDS: report pins {got}, current GDS is {_sha(gds)}")
-    if _bare(r.get("reference_netlist_sha256")) != _sha(ref):
+    got = bare_sha256(((r.get("provenance") or {}).get("input") or {}).get("content_hash"))
+    if got != sha256_hex(gds):
+        out.append(f"stale GDS: report pins {got}, current GDS is {sha256_hex(gds)}")
+    if bare_sha256(r.get("reference_netlist_sha256")) != sha256_hex(ref):
         out.append("reference netlist hash differs from the report's reference_netlist_sha256")
-    if _bare((r.get("extraction") or {}).get("netlist_sha256")) != _sha(ext):
+    if bare_sha256((r.get("extraction") or {}).get("netlist_sha256")) != sha256_hex(ext):
         out.append("extracted.spice hash differs from the report's extraction.netlist_sha256")
     bb = r.get("body_bias") or {}
     if bb.get("status") != "biased":
