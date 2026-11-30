@@ -155,7 +155,7 @@ def pl_driven_10v_placement(n, masters, driver, inhibit):
 
 
 def provenance_block():
-    """Emit klt environment provenance plus verified PDK pin and SHA-256 input hashes."""
+    """Record input hashes, project pins and any PDK the host resolver found."""
     all_inputs = {**GDS_MASTERS, **AUX_INPUTS}
     cmd = ["klt", "env-provenance", "emit", "--format", "json"]
     for label, rel in all_inputs.items():
@@ -163,16 +163,18 @@ def provenance_block():
     env_prov = json.loads(subprocess.check_output(cmd, cwd=ROOT))
     try:
         resolved = pdk_pin.resolve_pdk()
-        pdk_variant = resolved.variant
-        open_pdks = resolved.revision
     except pdk_pin.PDKRevisionMismatchError:
         raise
     except pdk_pin.PDKNotFoundError:
-        pdk_variant = "gf180mcuD"
-        open_pdks = pdk_pin.PINNED_OPEN_PDKS
+        env_prov["local_pdk"] = None
+    else:
+        env_prov["local_pdk"] = {
+            "variant": resolved.variant,
+            "open_pdks": resolved.revision,
+        }
     env_prov["pdk"] = {
-        "variant": pdk_variant,
-        "open_pdks": open_pdks,
+        "variant": "gf180mcuD",
+        "open_pdks": pdk_pin.PINNED_OPEN_PDKS,
         "fd_io_lef_commit": FD_IO_LEF_COMMIT,
         "precheck_commit": PRECHECK_COMMIT,
     }
@@ -191,6 +193,12 @@ def strip_env_stamp(doc):
         if key not in prov:
             raise ValueError(f"missing provenance.{key}")
         prov.pop(key)
+    local_pdk = prov.pop("local_pdk")
+    declared = {key: prov["pdk"][key] for key in ("variant", "open_pdks")}
+    if local_pdk is not None and local_pdk != declared:
+        raise ValueError(
+            f"local PDK {local_pdk} differs from the declared pin {declared}"
+        )
     out["provenance"] = prov
     return out
 
@@ -272,6 +280,16 @@ def main():
             raise SystemExit(
                 "spec/run3-demo-sizing.json differs from regenerated sizing or input pins"
             )
+        prov = fresh["provenance"]
+        pin = prov["pdk"]
+        status = (
+            "unverified (models unavailable)"
+            if prov["local_pdk"] is None
+            else "verified"
+        )
+        print(
+            f"Sizing matches. Declared {pin['variant']} open_pdks {pin['open_pdks']}. Local PDK {status}."
+        )
         return
     print(json.dumps(fresh, indent=2))
 

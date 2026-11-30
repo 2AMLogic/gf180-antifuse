@@ -2,17 +2,23 @@
 
 import hashlib
 import json
+import math
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "spec/run3-demo-sizing.json"
 sys.path.insert(0, str(ROOT / "sim/harness"))
+sys.path.insert(0, str(ROOT / "scripts"))
 import pdk as pdk_pin
+import size_demo_variant as sdv
 
 ENV_STAMP_KEYS = {"host_id", "os", "python_version", "klt_version", "klayout_version"}
 SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -109,9 +115,6 @@ class DemoSizing(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("klt"), "needs klt")
     def test_pl_driven_10v_fix_exceeds_budget(self):
-        sys.path.insert(0, str(ROOT / "scripts"))
-        import size_demo_variant as sdv
-
         def wh(cell):
             return sdv.bbox(f"layout/array_addressing/{cell}/{cell}.gds")
 
@@ -124,6 +127,17 @@ class DemoSizing(unittest.TestCase):
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
         self.assertIn("363 × 304", record)
         self.assertIn("0.255952 mm²", record)
+        five_pad_area = fix["core_area_um2"] + 5 * math.prod(
+            self.report["demo_pads"]["charged_site_um"]
+        )
+        program_path, pad_allocation = record.split(
+            "## Pad allocation and shuttle floor"
+        )
+        self.assertIn(f"{five_pad_area / 1e6:.6f} mm²", program_path)
+        self.assertIn(
+            f"{five_pad_area - self.report['budget_um2']:,} µm²", program_path
+        )
+        self.assertIn("0.275632 mm²", pad_allocation)
 
     def test_provenance_pins_and_input_hashes(self):
         prov = self.report["provenance"]
@@ -162,26 +176,46 @@ class DemoSizing(unittest.TestCase):
             actual = "sha256:" + hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
             self.assertEqual(digest, actual, label)
 
+    @unittest.skipUnless(shutil.which("klt"), "provenance needs klt")
+    def test_local_pdk_observation(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, {"GF180_PDK_PATH": tmp, "PDK": "gf180mcuD"}),
+        ):
+            models = Path(tmp) / "libs.tech/ngspice"
+            models.mkdir(parents=True)
+            for name in ("design.ngspice", "sm141064.ngspice", "smbb000149.ngspice"):
+                (models / name).touch()
+            sources = Path(tmp) / "SOURCES"
+            sources.write_text(f"open_pdks {pdk_pin.PINNED_OPEN_PDKS}\n")
+            prov = sdv.provenance_block()
+            self.assertEqual(
+                prov["local_pdk"],
+                {"variant": "gf180mcuD", "open_pdks": pdk_pin.PINNED_OPEN_PDKS},
+            )
+            with patch.dict(os.environ, {"PDK": "gf180mcuC"}):
+                other = sdv.provenance_block()
+                self.assertEqual(other["local_pdk"]["variant"], "gf180mcuC")
+                with self.assertRaisesRegex(ValueError, "declared pin"):
+                    sdv.strip_env_stamp({"provenance": other})
+            sources.write_text("open_pdks wrong-revision\n")
+            with self.assertRaises(pdk_pin.PDKRevisionMismatchError):
+                sdv.provenance_block()
+
     @unittest.skipUnless(shutil.which("klt"), "regeneration needs klt")
     def test_regenerate_from_committed_gds(self):
-        subprocess.run(
-            [
-                sys.executable,
-                "-I",
-                str(ROOT / "scripts/size_demo_variant.py"),
-                "--check",
-            ],
-            cwd=ROOT,
-            check=True,
-        )
-        fresh = json.loads(
-            subprocess.check_output(
-                [sys.executable, "-I", str(ROOT / "scripts/size_demo_variant.py")],
-                cwd=ROOT,
+        cmd = [sys.executable, "-I", str(ROOT / "scripts/size_demo_variant.py")]
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "GF180_PDK_PATH": tmp, "PDK": "gf180mcuC"}
+            check = subprocess.check_output(
+                [*cmd, "--check"], cwd=ROOT, env=env, text=True
             )
-        )
+            fresh = json.loads(subprocess.check_output(cmd, cwd=ROOT, env=env))
+        self.assertIn("unverified", check)
+        self.assertIsNone(fresh["provenance"]["local_pdk"])
         committed = json.loads(REPORT.read_text())
         for doc in (committed, fresh):
+            doc["provenance"].pop("local_pdk")
             for key in ENV_STAMP_KEYS:
                 self.assertIn(key, doc["provenance"])
                 doc["provenance"].pop(key)

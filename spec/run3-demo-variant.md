@@ -119,12 +119,11 @@ rating), the repo's program-bias study (`20261015-100043-ff07fee`) found:
    - *Post-breakdown compliance lever (`R_ballast` / `A2x` / `GATE_BIAS`):*
      Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
      still open) adds tens of `µm²` inside the `200 × 50 µm` leg reserve, and
-     substituting `A2x` (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. By
-     contrast, adding a separate fifth dedicated analog pad (`104 × 350 =
-     36,400 µm²`) for `GATE_BIAS` (supply inventory row 9, active compliance
-     gate bias) instead of bench-stepping `VDDH_I` between program and read
-     raises charged area to **`0.275632 mm²`**, exceeding `0.25 mm²` by
-     `25,632 µm²`.
+     substituting `A2x` (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
+     `GATE_BIAS` (supply inventory row 9) needs a fifth dedicated pad, the
+     10 V PL-driven core below occupies `110,352 µm²` and the five pad sites
+     occupy `5 × 104 × 350 = 182,000 µm²`. The total is **`0.292352 mm²`**,
+     or **`42,352 µm²`** over the `0.25 mm²` budget.
 
 **The `0.239232 mm²` area and four-dedicated-pad budget is open on resolving
 this C1 program-bias and compliance path.** At `N = 3`, `52 µm` of right-column
@@ -143,11 +142,11 @@ wide (was `54 µm`) and a `363 × 304 µm` core (`110,352 µm²`), so the charge
 area is **`0.255952 mm²`, `5,952 µm²` over `0.25 mm²`**, with the four
 dedicated pads unchanged. The record therefore claims `0.239232 mm²` and four
 pads only for the baseline BL-driven count, not for a compliant program path.
-Closing compliance at `V_bd = 8.0 V` needs at least `5,952 µm²` recovered
-elsewhere (for example a narrower 10 V driver than `ls_hv10`), or a lower-`V_bd`
-cell. The model is first-order (side by side, no routing), so this is a
-lower-bound estimate. Neither layout
-nor PVT verification of that modified path exists yet.
+With four pads, closing compliance at `V_bd = 8.0 V` needs at least
+`5,952 µm²` recovered elsewhere (for example a narrower 10 V driver than
+`ls_hv10`), or a lower-`V_bd` cell. The model is first-order (side by side,
+no routing), so this is a lower-bound estimate. Layout and PVT verification
+of that modified path are pending.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
 [Analog legs](leg-design-record.md)
@@ -181,10 +180,10 @@ and compatible logic power and return.
 
 Sharing is a condition of the placement request. Without it, charging ten
 signal/bias/program sites at 104 × 350 µm already takes 0.364 mm² before
-power or core. An additional private CS or separate `GATE_BIAS` pad site alone
-would cost 0.036400 mm² and exhaust the nine-bit request's 0.010768 mm²
-headroom (`0.275632 mm²` total). The host also owns the corners, seal, existing
-frame infrastructure and routes to the block.
+power or core. For the BL-driven baseline, a fifth pad for private CS or
+`GATE_BIAS` adds 0.036400 mm². The baseline core of 93,632 µm² plus five
+pads totals `0.275632 mm²`, exceeding the budget by 25,632 µm². The host
+also owns the corners, seal, existing frame infrastructure and routes to the block.
 [Digital ports](../rtl/antifuse_digital_top.v) · [Supply inventory](supply-domains-decision.md) ·
 [HV pad dependency](hv-pad-protection-decision.md)
 
@@ -206,14 +205,19 @@ or terms for sharing a die. [Template](https://mith.ro/gf180mcu-project-template
 
 ## Reproduce the area budget
 
-Run from the repo root with Python 3 and `klt` (`klt stats` and
-`klt env-provenance emit`, recorded in `spec/run3-demo-sizing.json` under
-`provenance` together with the verified `open_pdks` pin and SHA-256 input
-hashes). `size_demo_variant.py` emits all computed `N = 2..32` candidates;
-`--check` verifies every sizing value, repo-relative path, PDK pin and SHA-256
-input digest across hosts while validating the `klt env-provenance emit`
-runtime stamp (and `python3 -I scripts/size_demo_variant.py | diff -u
-spec/run3-demo-sizing.json -` is byte-identical on the regenerating host).
+Run from the repo root with Python 3 and `klt`. The script measures the
+committed GDS and emits all computed `N = 2..32` candidates.
+`provenance.pdk` records the design's declared `gf180mcuD` variant and
+`open_pdks` pin from the simulation harness. When the local models are
+available, `provenance.local_pdk` records the resolver's configured variant
+and the revision it verified from the installation's `SOURCES` file.
+When the models are unavailable, this field is `null` and GDS sizing still runs.
+
+`--check` compares sizing values, repo-relative paths, declared pins and
+SHA-256 input hashes across hosts. It reports whether the local PDK was
+verified on this run. A mismatched resolved variant or revision fails the
+check. The host stamp from `klt env-provenance emit` and local installation
+availability can differ between runs.
 
 ```sh
 python3 -I scripts/size_demo_variant.py --check
