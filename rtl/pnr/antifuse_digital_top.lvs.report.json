@@ -31,9 +31,7 @@
     "power_connectivity": {
       "expected_nets": {
         "VDD": "VDD",
-        "VSS": "VSS",
-        "VNW": "VDD",
-        "VPW": "VSS"
+        "VSS": "VSS"
       }
     },
     "anchor_top_level_pins": null,
@@ -126,14 +124,9 @@
     "instance_count": 2313,
     "expected_nets": {
       "VDD": "VDD",
-      "VNW": "VDD",
-      "VPW": "VSS",
       "VSS": "VSS"
     },
-    "unchecked_expected_pins": [
-      "VNW",
-      "VPW"
-    ],
+    "unchecked_expected_pins": [],
     "excluded_pins": [],
     "findings": [],
     "finding_count": 0

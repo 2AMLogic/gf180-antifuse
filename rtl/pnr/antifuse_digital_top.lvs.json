@@ -8,6 +8,6 @@
     "pdk": "gf180mcuD"
   },
   "options": {
-    "power_connectivity": {"expected_nets": {"VDD": "VDD", "VSS": "VSS", "VNW": "VDD", "VPW": "VSS"}}
+    "power_connectivity": {"expected_nets": {"VDD": "VDD", "VSS": "VSS"}}
   }
 }

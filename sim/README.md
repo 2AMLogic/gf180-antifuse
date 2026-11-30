@@ -198,7 +198,7 @@ Commands are copyable from the repository root:
 |---|---|
 | [array-slice-bench](array-slice-bench/README.md) | `python3 sim/array-slice-bench/run_bench.py` |
 | [cell-breakdown-model](cell-breakdown-model/README.md) | `python3 sim/cell-breakdown-model/run_experiment.py` |
-| [cell-device-characterization](cell-device-characterization/README.md) | `python3 sim/cell-device-characterization/klt/run_klt_campaign.py` |
+| [cell-device-characterization](cell-device-characterization/README.md) | `python3 sim/cell-device-characterization/klt/run_klt_campaign.py` (`--bench cv` for the capacitor C-V bench) |
 | [hv-pad-protection](hv-pad-protection/README.md) | `python3 sim/hv-pad-protection/run_experiment.py` |
 | [integrated-transition](integrated-transition/README.md) | `python3 sim/integrated-transition/run_bench.py` |
 | [program-bias-scheme](program-bias-scheme/README.md) | `python3 sim/program-bias-scheme/run_experiment.py` |
@@ -219,4 +219,8 @@ its testbench design, and how to read its records.
 
 `sim/characterization-report/` holds a deterministic, hash-pinned generator that
 summarizes selected committed records per region and sub-configuration without
-editing them (see its README). Its bundles are append-only like records.
+editing them (see its README). Its bundles are append-only like records. It
+reads two input types: the retired legacy harness's raw logs (`legacy_log`)
+and the `klt sim` campaign's per-region records with the run reports they
+summarise (`klt_run_report`, #603) -- decoding a run report only through the
+campaign's own `klt/model.py`, so bundle and record cannot disagree.

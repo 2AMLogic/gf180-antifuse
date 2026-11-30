@@ -19,11 +19,15 @@ derived tables against the committed sources they must agree with.
      bounding boxes overlap (BL metal4 / WL metal3 / VB metal2 / PL metal5);
   6. --check's release guard (issue #568): the check stops before composing
      under any klt release but the recorded one, and still byte-compares
-     under it.
+     under it;
+  7. the module split (issue #623): the `assemble_run3_top` facade hands out
+     the `floorplan` / `routing` / `postprocess` siblings' own objects, and
+     the dead symbols the split removed stay gone.
 """
 import ast
 import contextlib
 import hashlib
+import inspect
 import io
 import json
 import re
@@ -40,6 +44,9 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "layout" / "run3_top"))
 
 import assemble_run3_top as asm  # noqa: E402
+import floorplan  # noqa: E402
+import postprocess  # noqa: E402
+import routing  # noqa: E402
 
 
 class Run3TopAssemblyTest(unittest.TestCase):
@@ -108,6 +115,17 @@ class Run3TopAssemblyTest(unittest.TestCase):
             for a, b in zip(group, group[1:]):
                 self.assertGreaterEqual(b["x"] - a["x"], asm.PAD_SIDE_UM,
                                         f"pads overlap at y={y}")
+
+    def test_l37_to_l48_have_one_edge_answer(self):
+        # Issue #454: slot_edge_index was a second, unused answer for where
+        # L37-L48 sit (right edge, bottom-up) that contradicted the bottom-
+        # edge mapping README.md records and pad_centre draws from. It is
+        # gone; the pad ring places all twelve on the bottom edge, at
+        # BOTTOM_PAD_X.
+        self.assertFalse(hasattr(asm, "slot_edge_index"))
+        placed = {p["pad"]: (p["x"], p["y"]) for p in self.pads}
+        for pad_id, x in asm.BOTTOM_PAD_X.items():
+            self.assertEqual(placed[pad_id], (x, asm.BUNDLE_PAD_Y), pad_id)
 
     def test_pad_ports_match_labelled_pads_on_each_strip(self):
         for strip_id, keep in asm.PADRING_STRIPS.items():
@@ -380,6 +398,52 @@ class Run3TopAssemblyTest(unittest.TestCase):
             text.encode("utf-8"),
             (ROOT / "layout/run3_top/lvs_reference_drawn.spice").read_bytes(),
         )
+
+
+class ModuleSplitFacadeTests(unittest.TestCase):
+    """The module split (issue #623): ``assemble_run3_top`` is a facade over
+    the ``floorplan``, ``routing`` and ``postprocess`` siblings. It must hand
+    out the siblings' own objects -- an in-memory edit through the facade
+    (``mock.patch.dict(asm.BOTTOM_PAD_X, ...)``) has to reach the code that
+    reads the name -- and the dead symbols the split removed must stay gone
+    from every module."""
+
+    def test_facade_reexports_the_sibling_modules_objects(self):
+        floorplan_names = ("BOTTOM_PAD_X", "PIN_OFFSET_UM", "BUNDLE_NETS",
+                           "PADRING_STRIPS", "build_pads", "build_placement",
+                           "pad_centre", "c3_tap_branch", "cell_block")
+        routing_names = ("build_connectivity", "check_keep_clear",
+                         "NEAR_PIN_FACING")
+        postprocess_names = ("mt1_fixup_script", "apply_mt1_fixup",
+                             "fill_density")
+        for mod, names in ((floorplan, floorplan_names),
+                           (routing, routing_names),
+                           (postprocess, postprocess_names)):
+            for name in names:
+                self.assertIs(getattr(asm, name), getattr(mod, name),
+                              f"{mod.__name__}.{name}")
+
+    def test_every_sibling_definition_is_on_the_facade(self):
+        # The facade promise is the whole public surface, not only the names
+        # the tests mock: every public name a sibling defines (its constants
+        # and functions, not what it imports) is reachable as asm.<name>.
+        for mod in (floorplan, routing, postprocess):
+            defined = {name for name, value in vars(mod).items()
+                       if not name.startswith("_")
+                       and inspect.getmodule(value) in (None, mod)}
+            self.assertTrue(defined, mod.__name__)
+            self.assertEqual(sorted(defined - set(vars(asm))), [],
+                             mod.__name__)
+
+    def test_removed_dead_symbols_stay_gone(self):
+        # Five constants that appeared nowhere but at their definition, the
+        # PADS module global build_connectivity used to stash its pads
+        # argument in, and the _seg tuple wrapper.
+        dead = ("CORE_W_UM", "CORE_H_UM", "UNUSED_PAD_XS", "PLANE_OF_PIN",
+                "NET_OF_PIN", "PADS", "_seg")
+        for mod in (asm, floorplan, routing, postprocess):
+            present = [name for name in dead if hasattr(mod, name)]
+            self.assertEqual(present, [], mod.__name__)
 
 
 class CheckKltReleaseTests(unittest.TestCase):

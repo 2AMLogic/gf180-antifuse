@@ -43,7 +43,7 @@ sys.path.insert(0, str(HERE.parents[1] / "sim"))
 from harness import evidence_store as ES  # noqa: E402
 from harness import klt as K  # noqa: E402
 from harness import report as R  # noqa: E402
-from harness.modload import load_module  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 
 # render.py is loaded once under a fixed unique name (never a bare `import`, which
 # would collide in sys.modules with other experiments' sibling modules).
@@ -54,17 +54,8 @@ summary_lines = RENDER.summary_lines
 write_records = RENDER.write_records
 
 
-def __getattr__(name: str):
-    """Re-export render.py's library surface under this module."""
-    try:
-        return getattr(RENDER, name)
-    except AttributeError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-
-
-def __dir__() -> list[str]:
-    """dir() parity: dir() does not consult __getattr__."""
-    return sorted(set(globals()) | {n for n in dir(RENDER) if not n.startswith("_")})
+# Library surface of render.py, read through live (see modload.facade_hooks).
+__getattr__, __dir__ = facade_hooks(globals(), RENDER)
 
 
 def git(*a):

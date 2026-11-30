@@ -5,15 +5,30 @@
 # KLT_CMD="uvx --from git+https://github.com/2AMLogic/klayout-tools@<sha> klt".
 #   rtl/pnr/run_lvs.sh          extract + compare, rewrite the committed report
 #   rtl/pnr/run_lvs.sh --check  cheap freshness check of the committed report
+#                               and of the routed GDS it was extracted from
+#
+# The report pins the extracted SPICE and the routed Verilog by hash, not the
+# GDS (the layout input is a pre-extracted netlist). The GDS pin is therefore
+# recorded here, in $GDS.lvs.sha256 beside the GDS, written at extract time and
+# checked by --check: a missing, unreadable or re-routed GDS fails the check.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 KLT=${KLT_CMD:?set KLT_CMD to the klt launcher (see header)}
 D=rtl/pnr
 REQ=$D/antifuse_digital_top.lvs.json
 REPORT=$D/antifuse_digital_top.lvs.report.json
-[ "${1:-}" != --check ] || exec $KLT lvs --check "$REPORT"
-$KLT extract $D/antifuse_digital_top.gds --deck gf180mcu --pdk gf180mcuD \
+GDS=$D/antifuse_digital_top.gds
+PIN=$GDS.lvs.sha256
+if [ "${1:-}" = --check ]; then
+  [ -f "$GDS" ] || { echo "run_lvs.sh: routed GDS $GDS is missing; LVS evidence cannot be shown fresh" >&2; exit 4; }
+  [ -f "$PIN" ] || { echo "run_lvs.sh: $PIN is missing; re-run rtl/pnr/run_lvs.sh" >&2; exit 4; }
+  [ "$(sha256sum "$GDS" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$PIN")" ] || {
+    echo "run_lvs.sh: $GDS no longer matches the GDS the LVS report was extracted from (drifted); re-run rtl/pnr/run_lvs.sh" >&2; exit 3; }
+  exec $KLT lvs --check "$REPORT"
+fi
+$KLT extract $GDS --deck gf180mcu --pdk gf180mcuD \
   --abstract-cells 'gf180mcu_fd_sc_mcu7t5v0__*' --def-net-names \
   --top antifuse_digital_top -o $D/antifuse_digital_top.gate.spice --format json >/dev/null
 $KLT lvs "$REQ" --format json > "$REPORT.tmp"
 mv "$REPORT.tmp" "$REPORT"
+printf '%s  %s\n' "$(sha256sum "$GDS" | cut -d' ' -f1)" "$(basename "$GDS")" > "$PIN"

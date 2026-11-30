@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 10,
+  "summary": "T1 item 10 (Repo hygiene): 10/10 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/inventories/item-10.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 10,
+    "passed_count": 10,
+    "checks": [
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/ci.yml",
+        "passed": true,
+        "content_hash": "sha256:916c64d54aff2d7a4aad98251a470bca598a0cbbf24b9b5df80215ac2d87500e"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "LICENSE",
+        "passed": true,
+        "content_hash": "sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "README.md",
+        "passed": true,
+        "content_hash": "sha256:d629b55229570c1b1b9c35e9d6a8b1f040943ed4d21e2f8b2769758ca8ba6363"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/architecture.md",
+        "passed": true,
+        "content_hash": "sha256:d9f3ca783bf3cefa888b639a218e9ebc2f06fa7f08cbb2a04e65aa90a27bb160"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/cell-candidates.md",
+        "passed": true,
+        "content_hash": "sha256:40f2fc365f807c682a8b7bf39c19dba0f60778b8e8a37081b0d41e584ca344ec"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/program-voltage-decision.md",
+        "passed": true,
+        "content_hash": "sha256:e31a3c8ff439c56cf07b60c71606c5b7885c206994616f33e41e7067590a413f"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/split-axis-plan.md",
+        "passed": true,
+        "content_hash": "sha256:524b4337a1443cea1c10b3d74a466736ef2ba65d2b4cae37b357d65a5d88c1fb"
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "repository",
+        "argv": [
+          "npm",
+          "run",
+          "check:ci"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "signoff",
+        "argv": [
+          "./signoff/verify.sh"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "netlists",
+        "argv": [
+          "./design/check-netlists.sh"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": null,
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "signoff/inventories/item-10.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
+    }
+  }
+}

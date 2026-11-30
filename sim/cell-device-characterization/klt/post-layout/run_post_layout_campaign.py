@@ -25,46 +25,44 @@ Ingest: nothing is averaged -- one row per cell, per metric, per leg, at the
 single bound corner.  Writes `<rundir>/summary.json` and renders the results
 table into `post-layout/README.md` (rewritten by the latest ingest; the run
 directories under `runs/` are the append-only evidence).
+
+The library itself lives in the sibling model.py (report validation, metric
+decoding and `collect`) and render.py (the results README); this file is the
+submission/CLI driver and re-exports their surface, so loading
+run_post_layout_campaign.py as a library (as the tests do) keeps every
+attribute unchanged.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # .../klt/post-layout
 KLT = HERE.parent
 EXP = KLT.parent
 REPO = EXP.parent.parent
-sys.path.insert(0, str(KLT))
-sys.path.insert(0, str(EXP))
-sys.path.insert(0, str(EXP.parent))
+sys.path.insert(0, str(REPO / "sim"))
 
-import run_klt_campaign as RK  # noqa: E402
 from harness import report as R  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
-sys.path.insert(0, str(HERE))
-from extraction_check import check_extraction  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 
-REQ_DIR = HERE / "requests"
+RK = load_module(KLT / "run_klt_campaign.py", "run_klt_campaign")
+M = load_module(HERE / "model.py", "sim_cdc_klt_postlayout_model")
+RENDER = load_module(HERE / "render.py", "sim_cdc_klt_postlayout_render")
+
+
+# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
+__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
+
+
+REQ_DIR = M.REQ_DIR
 RUNS_DIR = HERE / "runs"
-PROBE_ORDER = (1, 3, 2)
 CAPACITY_WAIT_S = "600"
-CANDS = RK.CANDS
-MODEL_NOTE = {
-    1: "nfet_06v0 (0.42 x 0.70 um, 1 finger)",
-    3: "pfet_06v0 (0.42 x 0.55 um, 1 finger)",
-    2: "nfet_10v0_asym (2 x 4 um fingers, total 8.0 x 0.60 um, drain on BL)",
-}
-
-
-def leg_names(n: int) -> list[str]:
-    return [f"c{n}_schematic", f"c{n}_extracted"]
 
 
 def submit_one(rundir: Path, sub: str, which: str) -> tuple[str, str, bool, str]:
@@ -82,8 +80,8 @@ def submit_one(rundir: Path, sub: str, which: str) -> tuple[str, str, bool, str]
 
 
 def submit_all(rundir: Path, parallel: int, only_missing: bool = False) -> None:
-    jobs = [(sub, w) for n in PROBE_ORDER for sub in leg_names(n) for w in ("ioff", "ron")]
-    blocked = {n: f for n in PROBE_ORDER if (f := check_extraction(REPO, n))}
+    jobs = [(sub, w) for n in M.PROBE_ORDER for sub in M.leg_names(n) for w in ("ioff", "ron")]
+    blocked = {n: f for n in M.PROBE_ORDER if (f := M.check_extraction(REPO, n))}
     if blocked:
         rundir.mkdir(parents=True, exist_ok=True)
         with open(rundir / "submit-errors.txt", "a") as fh:
@@ -93,243 +91,14 @@ def submit_all(rundir: Path, parallel: int, only_missing: bool = False) -> None:
     RK.submit_jobs(rundir, jobs, parallel, submit_one, only_missing=only_missing)
 
 
-# ---------------------------------------------------------------------------
-# Ingest
-# ---------------------------------------------------------------------------
-
-def expected_points(n: int, leg: str, which: str) -> list[tuple]:
-    """(process, temp_c, vbl, vwl) tuples the committed request asks for."""
-    q = json.loads((REQ_DIR / f"c{n}_{leg}" / f"{which}.json").read_text())["corners"]
-    sv = q["supply_v"]
-    return sorted((pr["name"], t, round(b, 6), round(w, 6))
-                  for pr in q["process"] for t in q["temperature_c"]
-                  for b, w in zip(sv["vbl"], sv["vwl"]))
-
-
-def points_error(rep, n: int, leg: str, which: str):
-    """None if the report's corners are exactly the request's expected points."""
-    got = sorted((c["process"], c["temperature_c"], round(c["supply_v"]["vbl"], 6),
-                  round(c["supply_v"]["vwl"], 6)) for c in rep["corners"])
-    want = expected_points(n, leg, which)
-    if got == want:
-        return None
-    miss = [w for w in want if w not in got]
-    extra = [g for g in got if g not in want]
-    return f"bound points mismatch (missing {miss}, unexpected {extra})"
-
-
-def dut_error(rep, n: int, leg: str):
-    """None if the report was produced from this leg's expected DUT.
-
-    The PVT points are identical on both legs by design, so they cannot say
-    which netlist ran.  `environment.netlist_closure` can: it must list the
-    leg's DUT path with the sha256 of the current file, and `netlist_source`
-    must name the leg."""
-    rel = "layout/cell_candidate{0}/{1}".format(
-        n, "lvs_reference.spice" if leg == "schematic" else "pex/extracted.spice")
-    path = REPO / rel
-    if not path.is_file():
-        return f"{leg} leg: expected DUT {rel} is missing"
-    want = hashlib.sha256(path.read_bytes()).hexdigest()
-    env = rep.get("environment") or {}
-    got = [e for e in (env.get("netlist_closure") or []) if e.get("path") == rel]
-    if not got:
-        return f"{leg} leg: report's netlist_closure does not include the expected DUT {rel}"
-    have = got[0].get("sha256") or ""
-    if have.split(":", 1)[-1] != want:
-        return (f"{leg} leg: DUT {rel} sha256 mismatch (report {have.split(':', 1)[-1][:12]}, "
-                f"expected {want[:12]})")
-    if env.get("netlist_source") not in (None, leg):
-        return f"{leg} leg: netlist_source is {env.get('netlist_source')!r}, expected {leg!r}"
-    return None
-
-
-def leg_ioff_worst(rundir: Path, n: int, leg: str):
-    """Worst |I_off| over the three OFF-gate biases at the bound corner."""
-    rep = RK.load_report(rundir, f"c{n}_{leg}", "ioff")
-    if rep is None:
-        return None, None, "no report (submit failed; see submit-errors.txt)"
-    perr = dut_error(rep, n, leg) or points_error(rep, n, leg, "ioff")
-    if perr:
-        return None, rep, perr
-    pts = RK.ioff_points(rep)
-    bad = [p for p in pts if p["status"] != "pass" or p["ioff"] is None]
-    vals = [p["ioff"] for p in pts if p["ioff"] is not None]
-    if bad or not vals:
-        return None, rep, f"{len(bad)}/{len(pts)} units failed or missing"
-    return max(vals), rep, None
-
-
-def leg_ron(rundir: Path, n: int, leg: str):
-    rep = RK.load_report(rundir, f"c{n}_{leg}", "ron")
-    if rep is None:
-        return None, None, None, "no report (submit failed; see submit-errors.txt)"
-    perr = dut_error(rep, n, leg) or points_error(rep, n, leg, "ron")
-    if perr:
-        return None, None, rep, perr
-    pts = RK.ron_points(rep)
-    bad = [p for p in pts if p["status"] != "pass" or p["ron"] is None]
-    if bad or not pts:
-        return None, None, None, f"{len(bad)}/{len(pts)} units failed or missing"
-    m = RK.meas(rep["corners"][0])
-    z = complex(m["vre"], m["vim"]) / (-complex(m["ire"], m["iim"]))
-    return pts[0]["ron"], z.imag, rep, None
-
-
-def job_id(rep) -> str:
-    return ((rep or {}).get("environment") or {}).get("remote", {}).get("job_id", "-")
-
-
-def delta(a, b):
-    if a is None or b is None:
-        return None
-    return b - a
-
-
-sci = NF.sci
-
-
-def collect(rundir: Path) -> dict:
-    out = {"run_id": rundir.name, "cells": {}}
-    for n in PROBE_ORDER:
-        i_s, ri_s, e_s = leg_ioff_worst(rundir, n, "schematic")
-        i_e, ri_e, e_e = leg_ioff_worst(rundir, n, "extracted")
-        r_s, zi_s, rr_s, re_s = leg_ron(rundir, n, "schematic")
-        r_e, zi_e, rr_e, re_e = leg_ron(rundir, n, "extracted")
-        finding = check_extraction(REPO, n)
-        if finding:
-            i_s = i_e = r_s = r_e = None
-            e_s = e_e = re_s = re_e = "extraction unusable: " + "; ".join(finding)
-        out["cells"][str(n)] = {
-            "extraction_findings": finding,
-            "ioff": {"schematic": i_s, "extracted": i_e, "delta": delta(i_s, i_e),
-                     "schematic_error": e_s, "extracted_error": e_e,
-                     "jobs": [job_id(ri_s), job_id(ri_e)]},
-            "ron": {"schematic": r_s, "extracted": r_e, "delta": delta(r_s, r_e),
-                    "schematic_error": re_s, "extracted_error": re_e,
-                    "z_imag_schematic_ohm": zi_s, "z_imag_extracted_ohm": zi_e,
-                    "model_mismatch_disclosed": bool(pex_report(n).get("model_mismatch")),
-                    "jobs": [job_id(rr_s), job_id(rr_e)]},
-        }
-    return out
-
-
-def fmt_val(v, err, unit):
-    if err:
-        return f"FAILED: {err}"
-    if v is None:
-        return "MISSING"
-    return f"{sci(v)} {unit}"
-
-
-def pex_report(n: int) -> dict:
-    try:
-        return json.loads((REPO / "layout" / f"cell_candidate{n}" / "pex" / "pex_report.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return {}
-
-
-def body_bias_status(n: int) -> str:
-    return (pex_report(n).get("body_bias") or {}).get("status", "unreadable")
-
-
-def render_readme(rundir: Path, summary: dict) -> str:
-    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    L = []
-    L.append("# Post-layout access-device probe (issue #447)")
-    L.append("")
-    L.append("Paired schematic-vs-extracted re-run of the access-device bench (I_off, R_on)")
-    L.append("on `klt pex` extractions of the three drawn bitcells.  This directory is the")
-    L.append("probe's bench half; the extraction half lives under `layout/<cell>/pex/`.")
-    L.append("Ungraded supporting evidence only -- `7.analog` is NOT cited from this probe")
-    L.append("(array-level post-layout verification stays with the array layout; see")
-    L.append("`signoff/README.md`).")
-    L.append("")
-    L.append(f"- **Run**: `runs/{summary['run_id']}/` (this README is rendered by the latest ingest)")
-    L.append(f"- **Timestamp**: {ts}")
-    L.append("- **Requests**: `requests/c<N>_{schematic,extracted}/{body.spice,ioff.json,ron.json}`,")
-    L.append("  generated by `mk_post_layout_requests.py`; corner/measurement builders reused")
-    L.append("  verbatim from `../mk_klt_requests.py`, axes cut to the bound corner:")
-    L.append("  I_off at `ff / 125 degC / vbl = 1.1 V` over the three OFF-gate biases;")
-    L.append("  R_on at `ss / -40 degC / vbl = 0.9 V` at the candidate's on-gate bias, 10 MHz.")
-    L.append("- **Legs**: schematic = the cell's fixed-geometry `lvs_reference.spice` (the same")
-    L.append("  netlist `klt pex --reference-netlist` used; drawn geometry, no sizing overrides);")
-    L.append("  extracted = `layout/<cell>/pex/extracted.spice` included verbatim, instantiated in")
-    L.append("  the emitted `.SUBCKT` pin order (see each `requests/c<N>/provenance.json` for the")
-    L.append("  ordered pin map and both DUT sha256s).  Supplies, body connection, model sections,")
-    L.append("  solver settings and measurements are identical on both legs; `netlist_source` is")
-    L.append("  `schematic` / `extracted`.")
-    L.append("- The extraction report in each cell records the klt and KLayout versions,")
-    L.append("  PDK revision and input GDS hash. The common command uses `--deck gf180mcu --pdk")
-    statuses = {n: body_bias_status(n) for n in PROBE_ORDER}
-    if all(v == "biased" for v in statuses.values()):
-        L.append("  gf180mcuD --extract-only`; `body_bias.status: \"biased\"` for all three cells")
-    else:
-        L.append("  gf180mcuD --extract-only`; `body_bias.status` per cell: " + ", ".join(
-            f"C{n} `{statuses[n]}`" for n in PROBE_ORDER))
-    L.append("  (full results in each `layout/<cell>/pex/pex_report.json`).")
-    L.append("- Each run report records the resolved simulation backend, ngspice version and DUT closure.")
-    L.append("  The signed topology check follows both nonlinear capacitor pins through the extracted")
-    L.append("  resistor network and verifies the access device terminals against the cell reference.")
-    L.append("- **gmin floor**: both legs keep `.options gmin=1e-13`; I_off remains a")
-    L.append("  gmin-floor-limited upper bound exactly as in the schematic campaign.")
-    L.append("")
-    L.append("## Results (per cell, per metric, at the bound corner; nothing is averaged)")
-    L.append("")
-    L.append("difference = extracted − schematic.")
-    L.append("")
-    for n in PROBE_ORDER:
-        c = summary["cells"][str(n)]
-        L.append(f"### Candidate {n} (Region {CANDS[n]}): {MODEL_NOTE[n]}")
-        L.append("")
-        L.append("| metric | corner | schematic | extracted | difference |")
-        L.append("|---|---|---|---|---|")
-        i, r = c["ioff"], c["ron"]
-        L.append(f"| I_off (worst \\|I(VBL)\\| over 3 OFF biases) | ff / 125 degC / vbl 1.1 V "
-                 f"| {fmt_val(i['schematic'], i['schematic_error'], 'A')} "
-                 f"| {fmt_val(i['extracted'], i['extracted_error'], 'A')} "
-                 f"| {fmt_val(delta(i['schematic'], i['extracted']) if not (i['schematic_error'] or i['extracted_error']) else None, None, 'A')} |")
-        if r["schematic_error"] or r["extracted_error"]:
-            diff = "MISSING"
-        else:
-            diff = fmt_val(delta(r["schematic"], r["extracted"]), None, "ohm")
-        L.append(f"| R_on (Re(VBL/-I(VBL)) at 10 MHz) | ss / -40 degC / vbl 0.9 V "
-                 f"| {fmt_val(r['schematic'], r['schematic_error'], 'ohm')} "
-                 f"| {fmt_val(r['extracted'], r['extracted_error'], 'ohm')} "
-                 f"| {diff} |")
-        L.append("")
-        if r["model_mismatch_disclosed"]:
-            L.append("  The PEX report's `model_mismatch` field describes the device-count or model difference.")
-            L.append("")
-        if c.get("extraction_findings"):
-            L.append("  - **Extraction unusable, pair suppressed**: " + "; ".join(c["extraction_findings"]))
-            L.append("")
-        if any(job != "-" for job in i["jobs"] + r["jobs"]):
-            L.append(f"Batch job IDs for I_off {i['jobs']} and R_on {r['jobs']} (schematic, extracted).")
-        L.append("")
-    L.append("## Dispositions")
-    L.append("")
-    usable = [n for n in PROBE_ORDER if not summary["cells"][str(n)].get("extraction_findings")]
-    if len(usable) == len(PROBE_ORDER):
-        L.append("- All three extractions are usable: access-device model, geometry and drain")
-        L.append("  orientation match the per-cell LVS reference (signed topology and netlist evidence per cell in")
-        L.append("  `layout/<cell>/pex/`); `body_bias.status` is `biased` everywhere;")
-        L.append("  parasitics present (per-net lumped R + substrate C, plus C2's coupling caps).")
-    else:
-        L.append("- Extractions usable: " + (", ".join(f"C{n}" for n in usable) or "none")
-                 + "; unusable (pair suppressed above): "
-                 + ", ".join(f"C{n}" for n in PROBE_ORDER if n not in usable) + ".")
-        for n in PROBE_ORDER:
-            f = summary["cells"][str(n)].get("extraction_findings")
-            if f:
-                L.append(f"  - C{n}: " + "; ".join(f))
-        L.append("  Usable cells' evidence is quoted in `layout/<cell>/pex/README.md`.")
-    L.append("- The cause of the C3 R_on difference remains open. The single-component")
-    L.append("  control in `diagnosis/` used the earlier linear-capacitor extraction in #447.")
-    L.append("- Numbers above cover exactly the drawn Minimum x Minimum split of each")
-    L.append("  candidate's GDS (one cell per candidate; no other splits, no averaging).")
-    L.append("")
-    return "\n".join(L)
+def render_readme(rundir: Path, summary: dict, *, timestamp: str | None = None,
+                  status_fn=None) -> str:
+    """render.py's renderer, with `body_bias_status` read off this facade's
+    namespace when it has been patched there (as before the split); an explicit
+    `status_fn` wins."""
+    if status_fn is None:
+        status_fn = globals().get("body_bias_status", M.body_bias_status)
+    return RENDER.render_readme(rundir, summary, timestamp=timestamp, status_fn=status_fn)
 
 
 def write_summary(rundir: Path, summary: dict) -> Path:
@@ -352,13 +121,13 @@ def write_summary(rundir: Path, summary: dict) -> Path:
 
 
 def ingest(rundir: Path) -> None:
-    summary = collect(rundir)
+    summary = M.collect(rundir)
     write_summary(rundir, summary)
     (HERE / "README.md").write_text(render_readme(rundir, summary))
-    for n in PROBE_ORDER:
+    for n in M.PROBE_ORDER:
         c = summary["cells"][str(n)]
-        print(f"c{n}: ioff {sci(c['ioff']['schematic'])} -> {sci(c['ioff']['extracted'])} A; "
-              f"ron {sci(c['ron']['schematic'])} -> {sci(c['ron']['extracted'])} ohm")
+        print(f"c{n}: ioff {NF.sci(c['ioff']['schematic'])} -> {NF.sci(c['ioff']['extracted'])} A; "
+              f"ron {NF.sci(c['ron']['schematic'])} -> {NF.sci(c['ron']['extracted'])} ohm")
 
 
 def main(argv=None) -> int:
