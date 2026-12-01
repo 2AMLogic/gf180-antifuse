@@ -3,6 +3,7 @@
 # ///
 """Compose the physical memory bands and their selection pairs."""
 import argparse
+import sys
 import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -16,6 +17,8 @@ SOURCE = LAYOUT.parent / "design/netlists/array_32x32.spice"
 TOP = "array_32x32"
 BANDS = ("I", "II", "III")
 CONTROLS = ("ls_hv06", "ls_hv10", "pg_n06", "pg_n10")
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import wire as box_wire, write_gds
 
 
 @dataclass(frozen=True)
@@ -76,15 +79,6 @@ def import_master(layout, name, directory):
         for placement, properties in instances:
             dest.insert(placement, properties)
     return dest, pins
-
-
-def box_wire(layout, top, layer, x, y, end_x, end_y, width=0.5):
-    if x != end_x and y != end_y:
-        raise ValueError("A routing segment must be orthogonal")
-    half = width / 2
-    box = db.DBox(min(x, end_x) - half, min(y, end_y) - half,
-                  max(x, end_x) + half, max(y, end_y) + half)
-    top.shapes(layout.layer(layer, 0)).insert(box)
 
 
 def band_cells(source):
@@ -268,9 +262,7 @@ def draw(destination, hv10_directory=None, assembly=None):
             top.shapes(layout.layer(81, 10)).insert(db.DText(net, min(xs), y))
     references.append(".ends")
     (destination / "reference.spice").write_text("\n".join(references) + "\n")
-    opts = db.SaveLayoutOptions()
-    opts.gds2_write_timestamps = False
-    layout.write(str(destination / (array.top + ".gds")), opts)
+    write_gds(layout, destination / (array.top + ".gds"))
     return layout
 
 

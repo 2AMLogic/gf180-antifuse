@@ -15,9 +15,7 @@ from assemble_run3_top import PIN_OFFSET_UM
 from candidate1_points import POINTS as C1_POINTS
 from candidate2_points import POINTS as C2_POINTS
 from candidate3_points import POINTS as C3_POINTS
-
-METALS = (34, 36, 42, 46, 81)
-VIAS = (35, 38, 40, 41)
+from gds_helpers import METALS, VIAS, wire as box_wire, write_gds
 
 # Region III wide-access cells sit outside the representative Run 3 assembly.
 # Their plate landing shares the existing diffusion strap, and each body
@@ -111,9 +109,7 @@ def draw(region, dest):
         (dest / "supplies.json").write_text(json.dumps(spec, separators=(",", ":")) + "\n")
 
     def wire(layer, x1, y1, x2, y2, width=0.50):
-        h = width / 2
-        box = db.DBox(min(x1, x2) - h, min(y1, y2) - h, max(x1, x2) + h, max(y1, y2) + h)
-        top.shapes(layout.layer(layer, 0)).insert(box)
+        box_wire(layout, top, layer, x1, y1, x2, y2, width)
 
     def ladder(x, y, lower, upper):
         for i in range(lower - 1, upper - 1):
@@ -161,10 +157,7 @@ def draw(region, dest):
     label(region.body, 46, region.spine_x, region.body_y)
     reference.append(".ends")
     (dest / "reference.spice").write_text("\n".join(reference) + "\n")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    options.dbu = 0.001  # Native GF180 runset grid; source GDS uses 0.0005.
-    layout.write(str(dest / (region.top + ".gds")), options)
+    write_gds(layout, dest / (region.top + ".gds"), dbu=0.001)  # Native GF180 runset grid; source GDS uses 0.0005.
 
 
 def main(region):

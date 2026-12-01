@@ -30,6 +30,7 @@ Writes demo_analog.gds, reference.spice and outline.json beside this script.
 import argparse
 import hashlib
 import json
+import sys
 import tempfile
 from pathlib import Path
 
@@ -55,14 +56,8 @@ STUB = 2.5        # um of Metal5 above the legs' top for the pins that stay loca
 WIDTH, PAD, CUT = 0.5, 0.5, 0.26     # um: Metal5 run, Metal5 pad over a Via4, Via4
 M5, VIA4, M4 = 81, 41, 46
 FILES = (f"{TOP}.gds", "reference.spice", "outline.json")
-
-
-def wire(layout, cell, layer, x, y, end_x, end_y, width=WIDTH):
-    if x != end_x and y != end_y:
-        raise ValueError("Routes must be orthogonal")
-    half = width / 2
-    cell.shapes(layout.layer(layer, 0)).insert(db.DBox(
-        min(x, end_x) - half, min(y, end_y) - half, max(x, end_x) + half, max(y, end_y) + half))
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import check_stream, wire, write_gds
 
 
 def sha256(path):
@@ -178,7 +173,7 @@ def draw(destination):
         if pin in ("BLG_I", "VSS"):
             continue
         start = leg_rise(pin)
-        wire(layout, top, M5, *start, start[0], stub_top)
+        wire(layout, top, M5, *start, start[0], stub_top, WIDTH)
         routes.append({"net": pin, "segments_um": [[start[0], start[1], start[0], stub_top]]})
         out_pins[pin] = (start[0], stub_top)
     # BLG_I and VSS: rise to the array's channel of the same name and join its west end.
@@ -186,8 +181,8 @@ def draw(destination):
         start = leg_rise(pin)
         end_y = at(ARRAY, pin)[1]
         join = channels[ARRAY][pin][0] + array_x
-        wire(layout, top, M5, start[0], start[1], start[0], end_y)
-        wire(layout, top, M5, start[0], end_y, join, end_y)
+        wire(layout, top, M5, start[0], start[1], start[0], end_y, WIDTH)
+        wire(layout, top, M5, start[0], end_y, join, end_y, WIDTH)
         routes.append({"net": pin, "segments_um": [[start[0], start[1], start[0], end_y], [start[0], end_y, join, end_y]]})
     # PLG_I -> VSS: one riser at the PLG_I channel's east end, which the VSS
     # channel (spanning to x = 257.13 in the array) already reaches.
@@ -197,7 +192,7 @@ def draw(destination):
     if not plg_east + array_x < vss_east + array_x:
         raise ValueError("The PLG_I riser would not land on the VSS channel")
     riser_x = plg_east + array_x
-    wire(layout, top, M5, riser_x, plg_y + array_y, riser_x, vss_y + array_y)
+    wire(layout, top, M5, riser_x, plg_y + array_y, riser_x, vss_y + array_y, WIDTH)
     routes.append({"net": "PLG_I", "segments_um": [[riser_x, plg_y + array_y, riser_x, vss_y + array_y]],
                    "note": "the selected row's plate return, tied to VSS"})
     # Public pins: the array's own keeps their coordinates relative to it.
@@ -219,9 +214,7 @@ def draw(destination):
     for name in (LEGS, ARRAY):
         reference += channel_text(REFERENCES[name].read_text(), name)
     (destination / "reference.spice").write_text("\n".join(reference) + "\n")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(destination / f"{TOP}.gds"), options)
+    write_gds(layout, destination / f"{TOP}.gds")
 
     box = top.dbbox()
     width, height = round(box.width(), 3), round(box.height(), 3)
@@ -252,18 +245,6 @@ def draw(destination):
         route["segments_um"] = [[round(v, 3) for v in seg] for seg in route["segments_um"]]
     (destination / "outline.json").write_text(json.dumps(outline, indent=2) + "\n")
     return outline
-
-
-def check_stream(expected, generated):
-    if expected.read_bytes() == generated.read_bytes():
-        return
-    first, second = db.Layout(), db.Layout()
-    first.read(str(expected))
-    second.read(str(generated))
-    if first.dbu == second.dbu and db.LayoutDiff().compare(first, second, db.LayoutDiff.WithMetaInfo, 0):
-        print(f"{expected.name}: identical hierarchy, masks and pin text in different record order")
-        return
-    raise ValueError(f"{expected.name}: hierarchy, shape properties or text differs")
 
 
 def main():

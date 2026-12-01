@@ -41,10 +41,11 @@ TOP = "demo_analog"
 # Flattened populations of the assembly's reference: seventeen public pins,
 # the two blocks' internal nets, and the legs' fifty and the array's sixty cards.
 NETS, DEVICES, PINS = 70, 110, 17
-METAL, VIA = (34, 36, 42, 46, 81), (35, 38, 40, 41)
 M5, M4 = 81, 46
 WIDTH = 0.5
 BLOCKS = {"demo_legs": (42, 46), "array_3x3": (81, 81)}     # pin text layer, conductor to probe
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import metal_stack_graph
 
 
 def outline():
@@ -75,27 +76,8 @@ def probe(gds):
     if layout.dbu != 0.001:
         raise ValueError(f"{gds} is not on the 1 nm grid")
     top = layout.cell(TOP)
-    graph = db.LayoutToNetlist(top.name, layout.dbu)
-    conductors = {}
-    for number in METAL:
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(layer, f"metal_{number}")
-        graph.connect(layer)
-        conductors[number] = layer
-    for i, number in enumerate(VIA):
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(layer, f"via_{number}")
-        graph.connect(layer)
-        graph.connect(conductors[METAL[i]], layer)
-        graph.connect(layer, conductors[METAL[i + 1]])
-    graph.extract_netlist()
+    _, _, island = metal_stack_graph(layout, top)
     texts = db.Texts(top.shapes(layout.layer(81, 10)))
-
-    def island(metal, point):
-        net = graph.probe_net(conductors[metal], point)
-        if net is None:
-            raise ValueError(f"No {metal}/0 conductor at {point} in {Path(gds).name}")
-        return net.cluster_id
 
     def pin(name):
         hits = [t for t in texts.each() if t.string == name]

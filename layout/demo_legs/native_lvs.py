@@ -17,6 +17,7 @@ from generate import INTERFACE  # noqa: E402
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from native_deck import digest, read_xref  # noqa: E402
+from gds_helpers import write_gds  # noqa: E402
 
 TOP = "demo_legs"
 LEGS = ("program_leg", "read_leg")
@@ -112,9 +113,7 @@ def physical_fault(base, kind, dest):
             raise ValueError(f"Expected to swap two enable labels, swapped {swapped}")
     else:
         raise ValueError(f"Unrecognized physical control {kind}")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(dest), options)
+    write_gds(layout, dest)
 
 
 def run(case, out, native, klayout, base):
