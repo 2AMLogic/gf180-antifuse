@@ -311,15 +311,9 @@ class Cli(unittest.TestCase):
 
 
 class FacadeParity(unittest.TestCase):
-    """run_post_layout_campaign.py is the CLI facade over model.py + render.py (#625):
-    ``dir()`` does not consult ``__getattr__``, so every public sibling name must
-    be listed by ``__dir__`` and resolve through the facade, as the pre-split
-    single file exposed all of them."""
-
-    def test_dir_does_not_raise_and_is_sorted(self):
-        d = dir(C)
-        self.assertIsInstance(d, list)
-        self.assertEqual(d, sorted(d))
+    """run_post_layout_campaign.py is the CLI facade over model.py + render.py (#625);
+    the ``dir()``/``__getattr__`` mechanism is tested once in
+    sim/harness/tests/test_modload.py, its binding in tests/test_runner_facades.py."""
 
     def test_dir_lists_the_pre_split_library_names(self):
         d = dir(C)
@@ -327,14 +321,6 @@ class FacadeParity(unittest.TestCase):
                   "dut_error", "leg_ioff_worst", "leg_ron", "job_id", "delta", "collect", "pex_report",
                   "body_bias_status", "check_extraction", "fmt_val", "sci"):
             self.assertIn(n, d, n)
-
-    def test_every_public_sibling_name_is_listed_and_resolves(self):
-        d = dir(C)
-        for n in dir(C.M) + dir(C.RENDER):
-            if n.startswith("_"):
-                continue
-            self.assertIn(n, d, n)
-            self.assertTrue(hasattr(C, n), n)
 
     def test_own_facade_names_stay_listed(self):
         for n in ("main", "ingest", "submit_one", "submit_all", "render_readme", "write_summary",

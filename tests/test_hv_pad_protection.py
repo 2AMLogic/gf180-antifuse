@@ -141,13 +141,7 @@ class RunnerTests(unittest.TestCase):
 
 
 class FacadeTests(unittest.TestCase):
-    def test_public_model_and_render_names_are_discoverable(self):
-        names = dir(RUN)
-        for module in (RUN.M, RUN.RENDER):
-            for name in dir(module):
-                if not name.startswith("_"):
-                    self.assertIn(name, names)
-                    self.assertTrue(hasattr(RUN, name), name)
+    def test_library_names_resolve_to_the_owning_sibling(self):
         self.assertIs(RUN.RENDER.M, RUN.M)
         self.assertIs(RUN.corner_id, RUN.M.corner_id)
         self.assertIs(RUN.render_bench, RUN.RENDER.render_bench)

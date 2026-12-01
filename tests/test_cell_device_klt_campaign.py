@@ -453,15 +453,9 @@ class CvBenchTest(CampaignTestCase):
 
 
 class FacadeParityTest(CampaignTestCase):
-    """run_klt_campaign.py is the CLI facade over model.py + render.py (#588):
-    ``dir()`` does not consult ``__getattr__``, so every public sibling name
-    must be listed by ``__dir__`` and resolve through the facade, as the
-    pre-split single file exposed all of them."""
-
-    def test_dir_does_not_raise_and_is_sorted(self):
-        d = dir(self.mod)
-        self.assertIsInstance(d, list)
-        self.assertEqual(d, sorted(d))
+    """run_klt_campaign.py is the CLI facade over model.py + render.py (#588); the
+    ``dir()``/``__getattr__`` mechanism is tested once in
+    sim/harness/tests/test_modload.py, its binding in tests/test_runner_facades.py."""
 
     def test_dir_lists_reexported_library_names(self):
         d = dir(self.mod)
@@ -471,14 +465,6 @@ class FacadeParityTest(CampaignTestCase):
                   "compute_cv_summary", "cv_leak_points", "cv_cap_points", "legacy_cv_grid",
                   "render_cv_record", "BENCH_REQS", "MOSCAP", "CV_AC_HZ"):
             self.assertIn(n, d, n)
-
-    def test_every_public_sibling_name_is_listed_and_resolves(self):
-        d = dir(self.mod)
-        for n in dir(self.mod.M) + dir(self.mod.RENDER):
-            if n.startswith("_"):
-                continue
-            self.assertIn(n, d, n)
-            self.assertTrue(hasattr(self.mod, n), n)
 
     def test_own_facade_names_stay_listed(self):
         for n in ("main", "ingest", "ingest_cv", "submit_request", "submit_jobs", "submit_one", "submit_all",

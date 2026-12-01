@@ -774,15 +774,8 @@ SOURCES = (B.M, B.LOADERS, B.RENDER)
 
 class DirParity(unittest.TestCase):
     """The facade re-exports the three siblings' surface through a module ``__getattr__``
-    (plus a subset eagerly at import). ``dir()`` does not consult ``__getattr__``, so the
-    facade also defines ``__dir__``: these tests pin that parity -- every public name of the
-    three library modules is visible to ``dir()`` and resolves by ``getattr`` through the
-    facade, and the facade's own names stay listed."""
-
-    def test_dir_does_not_raise_and_is_sorted(self):
-        d = dir(B)
-        self.assertIsInstance(d, list)
-        self.assertEqual(d, sorted(d))
+    (plus a subset eagerly at import); the ``dir()``/``__getattr__`` mechanism is tested
+    once in sim/harness/tests/test_modload.py, its binding in tests/test_runner_facades.py."""
 
     def test_dir_lists_reexported_library_names(self):
         d = dir(B)
@@ -790,15 +783,6 @@ class DirParity(unittest.TestCase):
                   "KLT_REQS", "load_klt_record", "load_record", "assemble_report",         # loaders.py
                   "render_md", "envelope_for"):                                           # render.py
             self.assertIn(n, d, n)
-
-    def test_every_public_sibling_name_is_listed_and_resolves(self):
-        d = dir(B)
-        for src in SOURCES:
-            for n in dir(src):
-                if n.startswith("_"):
-                    continue
-                self.assertIn(n, d, n)
-                self.assertTrue(hasattr(B, n), n)
 
     def test_every_sibling_name_resolves_to_the_first_sibling_defining_it(self):
         """Public and private alike (the loaders' ``_parse_access`` and model.py's

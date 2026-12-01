@@ -4,14 +4,14 @@ The #517 split moved the grading and aggregation library into model.py and
 the Markdown/CSV renderers into render.py, leaving run_bench.py as the CLI
 facade re-exporting both through a module ``__getattr__`` (plus a subset
 eagerly at import) -- the same decomposition #461, #466, #471 and #503
-applied to the sibling experiments. ``dir()`` does not consult
-``__getattr__``, so the facade also defines ``__dir__``: these tests pin
-that parity (every public name of the two library modules is visible to
-``dir()`` and resolves by ``getattr`` through the facade), that fullband.py
-shares -- not re-declares -- the selected-path thresholds from model.py and
-``REGION_NAME`` / the number formatter from render.py, and that the split
-retired the mutable module-global ``_CELLS`` cache and the unused
-``per_slice_summary`` plumbing. unittest; also runs under pytest. No
+applied to the sibling experiments. These tests pin the names the facade
+must keep listed, that fullband.py shares -- not re-declares -- the
+selected-path thresholds from model.py and ``REGION_NAME`` / the number
+formatter from render.py, and that the split retired the mutable
+module-global ``_CELLS`` cache and the unused ``per_slice_summary``
+plumbing. The ``dir()``/``__getattr__`` mechanism is tested once in
+sim/harness/tests/test_modload.py and its binding to every runner in
+tests/test_runner_facades.py. unittest; also runs under pytest. No
 simulator is invoked.
 """
 import inspect
@@ -34,11 +34,6 @@ RB = _load()
 
 
 class DirParity(unittest.TestCase):
-    def test_dir_does_not_raise_and_is_sorted(self):
-        d = dir(RB)
-        self.assertIsInstance(d, list)
-        self.assertEqual(d, sorted(d))
-
     def test_dir_lists_reexported_library_names(self):
         d = dir(RB)
         self.assertIn("grade_corner", d)        # model.py's grading
@@ -47,14 +42,6 @@ class DirParity(unittest.TestCase):
         self.assertIn("fmt_e", d)               # render.py's number formatter
         self.assertIn("REGION_NAME", d)         # render.py's region names
         self.assertIn("slice_section", d)       # render.py's slice renderer
-
-    def test_every_public_sibling_name_is_listed_and_resolves(self):
-        d = dir(RB)
-        for n in dir(RB.M) + dir(RB.RENDER):
-            if n.startswith("_"):
-                continue
-            self.assertIn(n, d, n)
-            self.assertTrue(hasattr(RB, n), n)
 
     def test_own_facade_names_stay_listed(self):
         for n in ("main", "run_full_band", "finish_full_band", "run_klt", "merge_reports",
