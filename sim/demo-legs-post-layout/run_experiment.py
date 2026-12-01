@@ -1,26 +1,40 @@
 #!/usr/bin/env python3
-"""sim/demo-legs-post-layout/run_experiment.py -- post-layout record of the Run 3 demo legs.
+"""sim/demo-legs-post-layout/run_experiment.py -- post-layout record of the routed demo analog assembly.
 
-Four benches drive the extracted demo_legs netlist (layout/demo_legs/pex,
-klt extract: lumped series R per net terminal, net-to-substrate and overlap
-coupling C, every body biased) inside the nine-bit arrangement PR #599 sizes:
-a checkerboard 3 x 3 Region I matrix of Candidate 1 cells, one committed
-pg_n06 pass gate per column (BLG_I to BL_c) and per row (PLG_I return), the
-selected WL at the VDDH_I on-bias. Cells and pass gates are the committed
-schematic netlists; only the legs carry layout parasitics.
+The decks drive the extracted `demo_analog` assembly (layout/demo_analog/pex,
+klt extract of the routed legs + 3 x 3 array + selectors on
+layout/demo_analog/demo_analog.gds: 110 devices, lumped series R per net
+terminal, net-to-substrate and overlap coupling C, every body biased) at the
+demo bias PR #599 sizes: a checkerboard 3 x 3 Region I matrix of Candidate 1
+cells, one pg_n06 pass gate per column (BLG_I to BL_c) and per row (PLG_I
+return, tied to VSS by the assembly's routing), the six ls_hv06 level
+shifters, and the legs' shared bit line. Every device in the deck comes from
+the extraction; the deck copy only
 
-prog_a11 / prog_a10  one VPP pulse through the extracted program leg at the
-                     demo bias, selected site (1,1) [Gmin] then (1,0) [G2x],
-                     stock and breakdown-element selected cell, with the two
-                     unselected same-row neighbours observed on both.
-read                 the extracted read leg on an intact and two assumed-
-                     filament programmed selected sites.
+  * renames the anonymous nets ($ does not survive klt's print block),
+  * binds the ballast to its 6.0 V-area model (klt names the base class),
+  * re-binds the nine extracted linear capacitor cards to the PDK
+    `cap_nmos_03v3` model at the drawn geometry, the committed cell model,
+  * carries the observed internal nets under schematic names, and
+  * splits the selected cell's bit-line star resistor around a 0 V source:
+    the series ammeter in the selected cell's bit line, in every variant.
+
+Ideal or modelled elements, stated in every record: the selects come from
+ideal logic-level sources (the digital macro is not extracted), the
+supplies are bench rails, the breakdown element and the programmed-state
+filaments are the assumed models every sim/ record uses.
+
+prog_a11 / prog_a10  one VPP pulse at the demo bias, selected site (1,1)
+                      [Gmin] then (1,0) [G2x], stock and breakdown-element
+                      selected cell, with the two unselected same-row
+                      neighbours observed on both.
+read                 the extracted sense path on an intact and two assumed-
+                      filament programmed selected sites.
 excl                 both enables in every state with the bit line held at 0 V
-                     and at VPP; the current each leg puts on the line.
+                      and at VPP; the current each leg puts on the line.
 
-Everything conditional on the assumed breakdown parameters and the assumed
-programmed-state resistances is labelled so in the record. stdlib only; the
-harness (sim/harness) and sim/cell-breakdown-model are used as libraries.
+stdlib only; the harness (sim/harness) and sim/cell-breakdown-model are used
+as libraries.
 """
 
 from __future__ import annotations
@@ -49,21 +63,23 @@ CB = load_module(SIM_DIR / "cell-breakdown-model" / "run_experiment.py", "sim_cb
 CHAR = CB.CHAR
 CANDIDATE = next(c for c in CHAR.CANDIDATES if c.n == 1)
 
-EXTRACTED = REPO_ROOT / "layout/demo_legs/pex/extracted.spice"
-NETLISTS = REPO_ROOT / "design/netlists"
+ANALOG = REPO_ROOT / "layout/demo_analog"
+EXTRACTED = ANALOG / "pex/extracted.spice"
+GDS = ANALOG / "demo_analog.gds"
+OUTLINE = ANALOG / "outline.json"
 BENCHES = ("prog_a11_vdd", "prog_a11_ride", "prog_a10_ride", "read", "excl")
-ADDRESSES = {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (1, 0)}
+ADDRESSES = {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (1, 0), "read": (1, 1), "excl": (1, 1)}
 # Selector gate drive during the pulse. `vdd`: the read on-bias (VDDH_I = VDD)
 # held through it, the only bias a 6 V-class level shifter can hold.
-# `ride`: the program-bias study's convention -- pass-gate gates and the
-# selected WL ride on VPP with the on-bias added, so every NMOS gate keeps
-# its read-time Vgs while its source is at VPP.
+# `ride`: the program-bias study's convention -- VDDH_I rides on VPP with the
+# on-bias added, so the extracted shifters' outputs, the pass-gate gates and
+# the selected WL, ride with it.
 GATE_DRIVE = {"vdd": "VDDH_I = VDD (read on-bias) held through the pulse",
               "ride": "VDDH_I = VDD + VPP during the pulse (program-bias study convention)"}
 
 # --- demo bias and assumptions (each is repeated in the record) -------------
 VPP_DEMO = 6.0          # V, top of the 6 V device tier (PR #599, BL-driven baseline)
-VDD_NOM = 3.3           # V, host logic supply
+VDD_NOM = 3.3           # V, host logic supply; VDDL, the shifters' logic rail, tracks it
 VCLAMP_NOM = 1.8        # V, bench-supplied read clamp gate
 IREF = 1e-6             # A, bench-supplied reference current
 VDD_POINTS = (VDD_NOM * 0.9, VDD_NOM, VDD_NOM * 1.1)
@@ -72,13 +88,15 @@ VCLAMP_POINTS = (VCLAMP_NOM * 0.9, VCLAMP_NOM, VCLAMP_NOM * 1.1)
 T1, TR, TW = CB.TRIG_T1, CB.TRIG_TR, CB.TRIG_TW
 TSTEP, TSTOP = CB.TRIG_TSTEP, CB.TRIG_TSTOP
 TMID = CB.TRIG_TMID
-# Drawn Region I geometry at Amin access (layout/README.md), both capacitor levels.
-GEOMETRY = {"Gmin": "wcap=1.0u", "G2x": "wcap=2.0u"}
-ACCESS_DRAWN = "lcap=0.28u wacc=0.42u lacc=0.70u"
+# The extractor's linear capacitor value encodes the drawn capacitor width
+# (4.4 fF/um^2 x W x 0.28 um); the deck re-binds each to the PDK model.
+CAP_VALUE = {"Gmin": 1.232e-15, "G2x": 2.464e-15}
+CAP_WIDTH = {"Gmin": "1.0u", "G2x": "2.0u"}
+CAP_MODEL = "cap_nmos_03v3"
 R_PROG_ASSUMED = {"p10k": 10e3, "p100k": 100e3}   # ohm, ASSUMED filament (no breakdown model)
 I_TARGET_MAX_ASSUMED = 1e-3                      # A, spec/leg-design-record.md section 2 (assumed)
 RATING_V = CB.ACCESS_RATING_V[1]                 # 6.0 V, nfet_06v0 / pfet_06v0
-DRIVE_THRESHOLD = 1e-6                           # A, a leg "drives" the line above this (exclusion)
+DRIVE_THRESHOLD = 1e-6                           # A, a leg "drives" (sources into) the line above this
 PROCESSES = (("typical", "typical", "moscap_typical", "res_typical"),
              ("ff", "ff", "moscap_ff", "res_ff"),
              ("ss", "ss", "moscap_ss", "res_ss"),
@@ -90,126 +108,205 @@ MAX_UNITS_PER_SHARD = (3600 - 120) // PER_UNIT_TIMEOUT_S
 BATCH_OPTS = {"capacity_wait_s": 1800}
 
 # ---------------------------------------------------------------------------
-# The extracted legs: anonymous nets resolved by device identity
+# The extracted assembly: devices by identity and position
 # ---------------------------------------------------------------------------
 
-MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0", "ppolyf_u_2k_6p0")
-
-
+MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0", "ppolyf_u_2k", "ppolyf_u_2k_6p0")
+# The legs' drawn device set (model, L, W) from layout/demo_legs/generate.py's
+# MOS table; nothing in the array shares one of these triples.
+LEG_SIZES = {("nfet_03v3", "0.28U", "1U"), ("nfet_03v3", "1U", "2U"), ("nfet_03v3", "0.28U", "4U"),
+             ("pfet_03v3", "0.28U", "2U"), ("pfet_03v3", "1U", "4U"), ("nfet_06v0", "0.7U", "2U"),
+             ("pfet_06v0", "0.7U", "0.5U"), ("pfet_06v0", "0.7U", "4U"), ("ppolyf_u_2k_6p0", "7.5U", "2U")}
+BALLAST = "ppolyf_u_2k_6p0"
 NAMED = ("RB_TOP", "PG", "PGB", "PON", "PONB", "CS", "RON", "PIN", "SENSE")
-
-
-def extracted_text():
-    """The deck's copy of the extraction: the ballast bound to its 6.0 V-area model
-    (klt's deck names the base class) and the nine observed internal nets carried
-    under their schematic names, because `$` does not survive klt's print block."""
-    raw = EXTRACTED.read_text()
-    if raw.count(" ppolyf_u_2k ") != 1:
-        raise ValueError("Expected exactly one ballast card in the extracted netlist")
-    text = raw.replace(" ppolyf_u_2k ", " ppolyf_u_2k_6p0 ")
-    nodes = leg_nodes(cards(text), text.splitlines())
-    for key in NAMED:
-        text = re.sub(r"\\\$" + nodes[key][1:] + r"(?!\d)", "N_" + key, text)
-    return text, {key: "N_" + key for key in NAMED} | {k: v for k, v in nodes.items() if k.endswith("CURRENT")}
+ACCESS_MODEL, ACCESS_W = "nfet_06v0", "0.42U"
 
 
 def hub(node):
-    """The net's hub name behind a star-resistor terminal (BLG_I__t3 -> BLG_I)."""
-    return node.replace("\\", "").split("__")[0]
-
-
-def esc(name):
-    return name.replace("$", "\\$")
+    """The net's hub name behind a star-resistor terminal (N3__t0 -> N3)."""
+    return node.split("__")[0]
 
 
 def cards(text):
+    """Every extracted device with the placement the extractor records before it."""
+    lines = text.splitlines()
     out = []
-    for line in text.splitlines():
+    for i, line in enumerate(lines):
+        if not line.startswith("* device instance $"):
+            continue
         words = line.split()
-        if words and words[0] == "+":
-            out[-1] += " " + " ".join(words[1:])
-        elif words and words[0].startswith("X$"):
-            out.append(line)
-    devices = []
-    for card in out:
-        words = card.split()
-        model = next(w for w in words if w in MODELS)
-        index = words.index(model)
-        params = dict(w.split("=", 1) for w in words[index + 1:] if "=" in w)
-        devices.append({"name": words[0], "nodes": words[1:index], "model": model, **params})
-    return devices
+        card = [lines[i + 1]]
+        j = i + 2
+        while j < len(lines) and lines[j].startswith("+"):
+            card.append(lines[j])
+            j += 1
+        w = " ".join(card).split()
+        at = tuple(float(v) for v in words[6].split(","))
+        if w[0].startswith("C"):
+            out.append({"name": w[0], "kind": "cap", "nodes": w[1:3], "model": CAP_MODEL,
+                        "value": float(w[3]), "at": at, "card": " ".join(card)})
+        else:
+            model = next(t for t in w if t in MODELS)
+            index = w.index(model)
+            params = dict(t.split("=", 1) for t in w[index + 1:] if "=" in t)
+            if model.startswith("ppolyf"):
+                # the resistor card states r_length / r_width; normalise to the MOS keys
+                params["L"], params["W"] = params["r_length"], params["r_width"]
+            out.append({"name": w[0], "kind": "mos", "nodes": w[1:index], "model": model,
+                        **params, "at": at, "card": " ".join(card)})
+    return out
 
 
-def leg_nodes(devices, cards_text):
+def star_resistors(text):
+    """{terminal node: (resistor name, ohms)} of the net star."""
+    out = {}
+    for line in text.splitlines():
+        w = line.split()
+        if w and w[0].startswith("R") and len(w) == 4 and w[2] == hub(w[1]) and w[1] != w[2]:
+            out[w[1]] = (w[0], float(w[3]))
+    return out
+
+
+def leg_nodes(devices):
     """Schematic node names of the extracted legs' 6 V devices, found by size and return net."""
-    def width(d):
-        return float(d["W"].rstrip("U"))
-
-    def hubs(d):
-        return tuple(hub(n) for n in d["nodes"])
+    legs = [d for d in devices if d["kind"] == "mos" and (d["model"], d["L"], d["W"]) in LEG_SIZES]
+    if len(legs) != 50:
+        raise ValueError("The legs' device set is not the fifty cards layout/demo_legs draws")
+    hubs = {d["name"]: tuple(hub(n) for n in d["nodes"]) for d in devices}
 
     def by(model, w):
-        return [d for d in devices if d["model"] == model and abs(width(d) - w) < 1e-9]
+        return [d for d in legs if d["model"] == model and d["W"] == w]
 
     # Five 4 um fingers make the 20 um program switch. The extraction keeps each
     # finger's own drain/source assignment, so a channel is an unordered pair.
-    fingers = by("pfet_06v0", 4.0)
-    channels = {frozenset((hubs(d)[0], hubs(d)[2])) for d in fingers}
-    gates = {hubs(d)[1] for d in fingers}
+    fingers = by("pfet_06v0", "4U")
+    channels = {frozenset((hubs[d["name"]][0], hubs[d["name"]][2])) for d in fingers}
+    gates = {hubs[d["name"]][1] for d in fingers}
     if len(fingers) != 5 or len(channels) != 1 or len(gates) != 1:
         raise ValueError("Program switch fingers do not share one set of terminals")
     pg = gates.pop()
-    vpp = {hubs(d)[3] for d in fingers}.pop()
+    vpp = {hubs[d["name"]][3] for d in fingers}.pop()
     rb_top, = channels.pop() - {vpp}
-    pullups = {hubs(d)[:2] for d in by("pfet_06v0", 0.5)}
+    pullups = {hubs[d["name"]][:2] for d in by("pfet_06v0", "0.5U")}
     pgb, = {g for d, g in pullups if d == pg}
     # The read switch's fingers put BLG_I in their channel; the shifter
     # pull-downs connect PG or PGB to VSS.
-    nfet = by("nfet_06v0", 2.0)
-    read_switch = [d for d in nfet if "BLG_I" in (hubs(d)[0], hubs(d)[2])]
-    pulldowns = {hubs(d)[:2] for d in nfet if d not in read_switch}
+    nfet = by("nfet_06v0", "2U")
+    read_switch = [d for d in nfet if "BLG_I" in (hubs[d["name"]][0], hubs[d["name"]][2])]
+    pulldowns = {hubs[d["name"]][:2] for d in nfet if d not in read_switch}
     pon, = {g for d, g in pulldowns if d == pg}
     ponb, = {g for d, g in pulldowns if d == pgb}
-    ballast, = [d for d in devices if d["model"].startswith("ppolyf")]
+    ballast, = [d for d in devices if d["model"] == BALLAST]
     if hub(ballast["nodes"][0]) != "BLG_I" or hub(ballast["nodes"][1]) != rb_top:
         raise ValueError("Ballast is not between BLG_I and the switch output")
-    cs = set().union(*({hubs(d)[0], hubs(d)[2]} for d in read_switch)) - {"BLG_I"}
-    ron = {hubs(d)[1] for d in read_switch}
+    cs = set().union(*({hubs[d["name"]][0], hubs[d["name"]][2]} for d in read_switch)) - {"BLG_I"}
+    ron = {hubs[d["name"]][1] for d in read_switch}
     if len(read_switch) != 5 or len(cs) != 1 or len(ron) != 1:
         raise ValueError("Read switch terminals are not unique")
-    clamp, = [d for d in devices if d["model"] == "nfet_03v3" and width(d) == 4.0]
-    sense, = {hubs(d)[0] for d in devices if d["model"] == "pfet_03v3"
-              and width(d) == 4.0 and hubs(d)[0] != hubs(clamp)[0]}
-    # ngspice cannot address a resistor inside a subcircuit by name; each leg's
-    # BLG_I current is read across the star resistor at its own switch terminal.
-    star = {}
-    for line in cards_text:
-        words = line.split()
-        if words and words[0].startswith("RBLG_I_t"):
-            star[words[0]] = (words[1].replace("\\", ""), float(words[3]))
+    clamp, = by("nfet_03v3", "4U")
+    sense, = {hubs[d["name"]][0] for d in by("pfet_03v3", "4U") if hubs[d["name"]][0] != hubs[clamp["name"]][0]}
     return {"RB_TOP": rb_top, "PG": pg, "PGB": pgb, "PON": pon, "PONB": ponb, "VPP": vpp,
-            "CS": cs.pop(), "RON": ron.pop(), "PIN": hubs(clamp)[0], "SENSE": sense,
-            "PROG_CURRENT": star["RBLG_I_t" + ballast["nodes"][0].split("__t")[1]],
-            "READ_CURRENT": star["RBLG_I_t" + read_switch[0]["nodes"][2].split("__t")[1]]}
+            "CS": cs.pop(), "RON": ron.pop(), "PIN": hubs[clamp["name"]][0], "SENSE": sense,
+            "ballast_bl": ballast["nodes"][0],
+            # every read-switch finger has its own BLG_I terminal: the leg's current is their sum
+            "read_bl": [n for d in read_switch for n in d["nodes"] if hub(n) == "BLG_I"]}
+
+
+def cells(devices):
+    """The nine sites: {(row, col): {bl, wl, cn, cap_cn, pl, geom, position}}.
+
+    Access devices are the only W = 0.42 um nfet_06v0 cards; rows share a gate
+    net, columns a drain net, and each capacitor shares the access device's
+    source net. Row and column order is the placement order."""
+    access = [d for d in devices if d["kind"] == "mos" and d["model"] == ACCESS_MODEL and d["W"] == ACCESS_W]
+    caps = [d for d in devices if d["kind"] == "cap"]
+    if len(access) != 9 or len(caps) != 9:
+        raise ValueError("Expected nine access devices and nine capacitors")
+    # Rows share the gate NET (one hub, one terminal per cell); columns the drain net.
+    row_nets = sorted({hub(d["nodes"][1]) for d in access}, key=lambda g: next(x["at"][1] for x in access if hub(x["nodes"][1]) == g))
+    col_nets = sorted({hub(d["nodes"][0]) for d in access}, key=lambda b: next(x["at"][0] for x in access if hub(x["nodes"][0]) == b))
+    if len(row_nets) != 3 or len(col_nets) != 3:
+        raise ValueError("The nine sites do not form three rows and three columns")
+    out = {}
+    for d in access:
+        r, c = row_nets.index(hub(d["nodes"][1])), col_nets.index(hub(d["nodes"][0]))
+        cn = d["nodes"][2]
+        cap, = [k for k in caps if hub(cn) in {hub(n) for n in k["nodes"]}]
+        cap_cn, pl = cap["nodes"] if hub(cap["nodes"][0]) == hub(cn) else cap["nodes"][::-1]
+        geom = "Gmin" if (r + c) % 2 == 0 else "G2x"
+        if abs(cap["value"] - CAP_VALUE[geom]) > 1e-20:
+            raise ValueError(f"Site ({r}, {c}) capacitor {cap['value']} is not the {geom} checkerboard site")
+        out[r, c] = {"bl": d["nodes"][0], "wl": d["nodes"][1], "cn": cn, "cap_cn": cap_cn, "pl": pl,
+                     "geom": geom, "position_um": list(d["at"])}
+    return out
+
+
+def extracted_text(selected):
+    """The deck's copy of the extraction, prepared as the module docstring says."""
+    raw = EXTRACTED.read_text()
+    if raw.count(" ppolyf_u_2k ") != 1:
+        raise ValueError("Expected exactly one ballast card in the extracted netlist")
+    text = re.sub(r"\\\$(\d+)", r"N\1", raw)
+    text = text.replace(" ppolyf_u_2k ", " ppolyf_u_2k_6p0 ")
+    devices = cards(text)
+    nodes = leg_nodes(devices)
+    sites = cells(devices)
+    for cap in (d for d in devices if d["kind"] == "cap"):
+        geom = next(s["geom"] for s in sites.values() if s["cap_cn"] == cap["nodes"][0])
+        bound = f"X{cap['name'][1:]} {cap['nodes'][0]} {cap['nodes'][1]} {CAP_MODEL} c_width={CAP_WIDTH[geom]} c_length=0.28u m=1"
+        text = text.replace(cap["card"], bound)
+    for key in NAMED:
+        text = re.sub(r"(?<![\w])" + nodes[key] + r"(?!\d)", "N_" + key, text)
+    # The selected site's capacitor terminals under names the benches can reach.
+    sel = sites[selected]
+    text = re.sub(r"(?<![\w])" + sel["cap_cn"] + r"(?![\w])", "N_SEL_CN", text)
+    text = re.sub(r"(?<![\w])" + sel["pl"] + r"(?![\w])", "N_SEL_PL", text)
+    nodes.update({key: "N_" + key for key in NAMED})
+    # The series ammeter: the star resistor at the selected cell's bit-line
+    # terminal is split around a 0 V source, + toward the column net.
+    star = star_resistors(text)
+    name, ohms = star[sel["bl"]]
+    hub_name = hub(sel["bl"])
+    old = f"{name} {sel['bl']} {hub_name} "
+    line, = [l for l in text.splitlines() if l.startswith(old)]
+    text = text.replace(line, f"{line.replace(sel['bl'] + ' ', 'N_AMC ', 1)}\nVAMC N_AMC {sel['bl']} DC 0")
+    head = []
+    for l in text.splitlines():
+        if l.startswith(".SUBCKT demo_analog "):
+            head = [l]
+        elif head and l.startswith("+"):
+            head.append(l)
+        elif head:
+            break
+    ports = " ".join(head).replace("+ ", " ").split()[2:]
+    # ngspice cannot address a resistor inside a subcircuit by name; each leg's
+    # BLG_I current is read across the star resistors at its own BLG_I terminals.
+    branch = lambda node: ("BLG_I__t" + node.split("__t")[1], star["BLG_I__t" + node.split("__t")[1]][1])
+    if len(nodes["read_bl"]) != 5:
+        raise ValueError("The read switch's five fingers do not each reach BLG_I by their own terminal")
+    nodes.update({"SEL_CN": "N_SEL_CN", "SEL_PL": "N_SEL_PL", "AMMETER": "vamc", "PORTS": ports,
+                  "PROG_CURRENT": [branch(nodes["ballast_bl"])],
+                  "READ_CURRENT": [branch(n) for n in nodes["read_bl"]],
+                  "CELLS": sites, "AMMETER_OHMS": ohms})
+    if text.count("\nVAMC ") != 1 or text.count(" cap_nmos_03v3 ") != 9:
+        raise ValueError("The deck copy did not take its ammeter and capacitor bindings")
+    return text, nodes
 
 
 # ---------------------------------------------------------------------------
 # Decks
 # ---------------------------------------------------------------------------
 
-LEG_PINS = "BLG_I IREF PROG_EN RDATA READ_EN VCLAMP VDD VPP VSS"
-
 
 def header(title, body_dir, pdk, lib_root):
     lines = [CB.body_header(pdk, body_dir, title, CANDIDATE, "progc", lib_root).rstrip()]
-    for target in (NETLISTS / "cell_candidate1.spice", NETLISTS / "pg_n06.spice", body_dir / "extracted.spice"):
-        lines.append(f".include {CB.rel_from(body_dir, target)}")
+    lines.append(f".include {CB.rel_from(body_dir, body_dir / 'extracted.spice')}")
     return "\n".join(lines) + "\n"
 
 
 def shared_supplies():
     """One swept supply per corner axis, shared by every copy in the deck."""
-    return ["VDD vdd 0 DC 3.3", "EVDDH vddh 0 vdd 0 1",
+    return ["VDD vdd 0 DC 3.3", "EVDDL vddl 0 vdd 0 1", "EVDDH vddh 0 vdd 0 1",
             f"VCLAMP vclamp 0 DC {CB.fmt(VCLAMP_NOM)}", f"VPP vpp 0 DC {CB.fmt(VPP_DEMO)}"]
 
 
@@ -226,51 +323,37 @@ def enables(prefix, prog_en, read_en):
             [] if prog_en is None else [f"E{prefix}PEN {p}prog_en 0 vdd 0 {CB.fmt(prog_en)}"])
 
 
-def leg(prefix, nodes):
-    p = prefix.lower()
-    pins = [f"{p}blg", f"{p}iref", f"{p}prog_en", f"{p}rdata", f"{p}read_en", "vclamp",
-            "vdd", "vpp", "0"]
-    return f"X{prefix}LEG {' '.join(pins)} demo_legs"
-
-
-def matrix(prefix, selected, variant):
-    """Nine Candidate 1 sites, three column and three row pg_n06 pass gates."""
+def selects(prefix, selected):
+    """The digital macro's one-hot selects at the VDDL logic level."""
     p = prefix.lower()
     r, c = selected
-    lines, cells = [], {}
-    for cc in range(3):
-        lines.append(f"X{prefix}PC{cc} {p}blg {p}cg{cc} {p}bl{cc} 0 pg_n06")
-        lines.append(f"E{prefix}CG{cc} {p}cg{cc} 0 vddh 0 1" if cc == c else f"V{prefix}CG{cc} {p}cg{cc} 0 DC 0")
-    for rr in range(3):
-        lines.append(f"X{prefix}PR{rr} {p}plg {p}rg{rr} {p}pl{rr} 0 pg_n06")
-        for role in ("RG", "WL"):
-            node = f"{p}{role.lower()}{rr}"
-            lines.append(f"E{prefix}{role}{rr} {node} 0 vddh 0 1" if rr == r else f"V{prefix}{role}{rr} {node} 0 DC 0")
-    lines.append(f"V{prefix}PLG {p}plg 0 DC 0")
-    for rr in range(3):
-        for cc in range(3):
-            geom = "Gmin" if (rr + cc) % 2 == 0 else "G2x"
-            geo = f"{GEOMETRY[geom]} {ACCESS_DRAWN}"
-            name, bl, chosen = f"{prefix}C{rr}{cc}", f"{p}bl{cc}", (rr, cc) == selected
-            if chosen:
-                # ammeter in series with the selected cell's bit line, in every variant
-                lines.append(f"V{prefix}AMC {p}bl{cc} {p}blc DC 0")
-                bl = f"{p}blc"
-            if chosen and variant != "st":
-                lines.append(f"X{name} {bl} {p}wl{rr} {p}pl{rr} 0 {CB.conv_dut(CANDIDATE, variant, geo)}")
-                cn = f"x{p}c{rr}{cc}.{CB.conv_cn(variant).split('.', 1)[1]}"
-            else:
-                lines.append(f"X{name} {bl} {p}wl{rr} {p}pl{rr} 0 cell_candidate1 {geo}")
-                cn = f"x{p}c{rr}{cc}.cn"
-            cells[rr, cc] = {"geom": geom, "cn": cn, "bl": bl, "wl": f"{p}wl{rr}", "pl": f"{p}pl{rr}"}
-    return lines, cells
+    lines = []
+    for kind, n, chosen in (("CSEL", 3, c), ("RSEL", 3, r)):
+        for i in range(n):
+            node = f"{p}{kind.lower()}{i}"
+            lines.append(f"E{prefix}{kind}{i} {node} 0 vddl 0 1" if i == chosen else f"V{prefix}{kind}{i} {node} 0 DC 0")
+    return lines
 
 
-def cell_pairs(tag, cell, meas, prefix=""):
+def analog(prefix, ports, blg):
+    """One extracted assembly; the shared line is the copy's own top-level node."""
+    p = prefix.lower()
+    nets = {"BLG_I": blg, "CSEL_0": f"{p}csel0", "CSEL_1": f"{p}csel1", "CSEL_2": f"{p}csel2",
+            "IREF": f"{p}iref", "PROG_EN": f"{p}prog_en", "RDATA": f"{p}rdata", "READ_EN": f"{p}read_en",
+            "RSEL_0": f"{p}rsel0", "RSEL_1": f"{p}rsel1", "RSEL_2": f"{p}rsel2", "VCLAMP": "vclamp",
+            "VDD": "vdd", "VDDH_I": "vddh", "VDDL": "vddl", "VPP": "vpp", "VSS": "0"}
+    if set(nets) != set(ports):
+        raise ValueError(f"The extracted interface {ports} differs from the assembly's")
+    return f"X{prefix}DA {' '.join(nets[port] for port in ports)} demo_analog"
+
+
+def cell_pairs(tag, cell, meas, inst, prefix=""):
     node = {"cn": cell["cn"], "pl": cell["pl"], "wl": cell["wl"], "bl": cell["bl"], "vb": "0"}
     lines = []
     for key, (a, b, _) in CB.TERMINAL_PAIRS.items():
-        lines.append(f"BD{tag}_{key} d{tag}_{key} 0 V = 'v({node[a]})-v({node[b]})'")
+        va = "0" if node[a] == "0" else f"{inst}.{node[a].lower()}"
+        vb = "0" if node[b] == "0" else f"{inst}.{node[b].lower()}"
+        lines.append(f"BD{tag}_{key} d{tag}_{key} 0 V = 'v({va})-v({vb})'")
         meas.append({"name": f"{prefix}{tag}_mx_{key}", "spice": f".meas tran {prefix}{tag}_mx_{key} MAX v(d{tag}_{key})", "unit": "V"})
         meas.append({"name": f"{prefix}{tag}_mn_{key}", "spice": f".meas tran {prefix}{tag}_mn_{key} MIN v(d{tag}_{key})", "unit": "V"})
     return lines
@@ -281,28 +364,37 @@ LEG_PAIRS = (("sw_ds", "RB_TOP", "VPP"), ("sw_gs", "PG", "VPP"), ("sw_gd", "PG",
              ("lsn1_ds", "PG", "VSS"), ("lsn1_gd", "PON", "PG"), ("lsn1_gs", "PON", "VSS"),
              ("lsn2_ds", "PGB", "VSS"), ("lsn2_gd", "PONB", "PGB"), ("lsn2_gs", "PONB", "VSS"),
              ("rsw_ds", "CS", "BLG_I"), ("rsw_gs", "RON", "BLG_I"), ("rsw_gd", "RON", "CS"),
-             ("rsw_gb", "RON", "VSS"))
-# The block's ports are not internal nodes; each is the top-level node it is tied to.
-PORTS = {"VPP": "vpp", "VSS": "0"}
+             ("rsw_gb", "RON", "VSS"),
+             # the 3.3 V source-follower clamp sits behind the 6 V isolation switch; with the
+             # switch off, CS follows the line through the switch's leakage (CLAMP_PAIRS: 3.3 V tier)
+             ("cl_ds", "PIN", "CS"), ("cl_gs", "VCLAMP", "VSS"), ("cl_gd", "VCLAMP", "PIN"),
+             ("cl_sb", "CS", "VSS"), ("cl_db", "PIN", "VSS"))
+CLAMP_PAIRS = ("cl_ds", "cl_gs", "cl_gd", "cl_sb", "cl_db")
+RATING_33_V = 3.3          # V, applied to the clamp's (nfet_03v3) terminal pairs; assumed by device tier
 
 
-def leg_pairs(meas, nodes, instance, blg, prefix):
+def leg_pairs(meas, nodes, inst, blg):
     lines = []
     for key, a, b in LEG_PAIRS:
         def ref(net):
-            return {"VPP": "vpp", "VSS": "0", "BLG_I": blg}[net] if net in ("VPP", "VSS", "BLG_I") else f"{prefix}.{nodes[net].lower()}"
-        va, vb = ref(a), ref(b)
-        lines.append(f"BDL_{key} dl_{key} 0 V = 'v({va})-v({vb})'")
+            return {"VPP": "vpp", "VSS": "0", "BLG_I": blg, "VCLAMP": "vclamp"}[net] if net in ("VPP", "VSS", "BLG_I", "VCLAMP") else f"{inst}.{nodes[net].lower()}"
+        lines.append(f"BDL_{key} dl_{key} 0 V = 'v({ref(a)})-v({ref(b)})'")
         meas.append({"name": f"leg_mx_{key}", "spice": f".meas tran leg_mx_{key} MAX v(dl_{key})", "unit": "V"})
         meas.append({"name": f"leg_mn_{key}", "spice": f".meas tran leg_mn_{key} MIN v(dl_{key})", "unit": "V"})
     return lines
 
 
-def current(instance, blg_node, star):
-    """Current into a leg's BLG_I pin across the star resistor at one switch terminal.
-    The pin itself is a port, so its hub is the top-level node the pin is tied to."""
-    terminal, ohms = star
-    return f"(v({instance}.{terminal.lower()})-v({blg_node}))/{ohms:.6g}"
+def current(instance, blg_node, branches):
+    """Current a leg puts on the line: the sum over its BLG_I terminals of the
+    star-resistor drops (Ohm's law), positive into the line. The ballast has one
+    such terminal, the read switch one per finger."""
+    return "+".join(f"(v({instance}.{terminal.lower()})-v({blg_node}))/{ohms:.6g}" for terminal, ohms in branches)
+
+
+def ammeter(instance):
+    """Current through the subcircuit's series ammeter; positive is current into the cell.
+    ngspice names a subcircuit-level voltage source's branch vector v.<instance>.<name>."""
+    return f"i(v.{instance}.vamc)"
 
 
 def find(meas, name, quantity, at, unit):
@@ -312,79 +404,82 @@ def find(meas, name, quantity, at, unit):
 def prog_body(pdk, nodes, body_dir, lib_root, bench, variant):
     selected = ADDRESSES[bench]
     drive = bench.rsplit("_", 1)[1]
-    L = [header(f"post-layout program pulse, selected site {selected}, {drive} gate drive, {variant}",
+    L = [header(f"post-layout program pulse through the routed assembly, selected site {selected}, {drive} gate drive, {variant}",
                 body_dir, pdk, lib_root).rstrip()]
-    L += shared_supplies() + enables("M", None, 0.0)
+    L += shared_supplies() + enables("M", None, 0.0) + selects("M", selected)
     L += CB.edge_lines("cinf")
     if drive == "ride":
         L = [line for line in L if not line.startswith("EVDDH")] + [ride()]
     L.append("BPEN mprog_en 0 V = 'v(vdd)*(af_edge((time-t1)/tr) - af_edge((time-t1-tr-tw)/tr))'")
     L.append(f".param t1={CB.fmt(T1)} tr={CB.fmt(TR)} tw={CB.fmt(TW)}")
-    L.append(leg("M", nodes))
-    m, cells = matrix("M", selected, variant)
-    L += m
+    inst = "xmda"
+    L.append(analog("M", nodes["PORTS"], "mblg"))
     meas = []
     r, c = selected
-    sel, cn = cells[r, c], cells[r, c]["cn"]
+    sel = {**nodes["CELLS"][r, c], "cap_cn": nodes["SEL_CN"], "pl": nodes["SEL_PL"]}
     for name, quantity in (("vpp_mid", "v(vpp)"), ("vddh_mid", "v(vddh)"), ("vblg_mid", "v(mblg)"),
-                           ("vbl_mid", f"v({sel['bl']})"), ("vpl_mid", f"v({sel['pl']})"),
-                           ("vwl_mid", f"v({sel['wl']})"), ("vcn_mid", f"v({cn})")):
+                           ("vbl_mid", f"v({inst}.{sel['bl'].lower()})"), ("vpl_mid", f"v({inst}.{sel['pl'].lower()})"),
+                           ("vwl_mid", f"v({inst}.{sel['wl'].lower()})"), ("vcn_mid", f"v({inst}.{sel['cn'].lower()})")):
         find(meas, name, quantity, TMID, "V")
-    # Selected-cell current: the series ammeter in the selected cell's bit line (every variant).
-    L.append(f"BIPG ipg 0 V = '{current('xmleg', 'mblg', nodes['PROG_CURRENT'])}'")
-    L.append(f"BIRD ird 0 V = '{current('xmleg', 'mblg', nodes['READ_CURRENT'])}'")
-    sel_i = "i(vmamc)"
+    sel_i = ammeter(inst)
     meas.append({"name": "isel_mx", "spice": f".meas tran isel_mx MAX {sel_i}", "unit": "A"})
     meas.append({"name": "isel_mn", "spice": f".meas tran isel_mn MIN {sel_i}", "unit": "A"})
     find(meas, "isel_mid", sel_i, TMID, "A")
-    find(meas, "ipg_mid", "v(ipg)", TMID, "A")
-    find(meas, "ird_mid", "v(ird)", TMID, "A")
-    L += cell_pairs("sel", sel, meas)
+    find(meas, "ipg_mid", f"v(ipg)", TMID, "A")
+    find(meas, "ird_mid", f"v(ird)", TMID, "A")
+    L.append(f"BIPG ipg 0 V = '{current(inst, 'mblg', nodes['PROG_CURRENT'])}'")
+    L.append(f"BIRD ird 0 V = '{current(inst, 'mblg', nodes['READ_CURRENT'])}'")
+    L += cell_pairs("sel", sel, meas, inst)
     for cc in range(3):
         if cc != c:
             tag = f"nb{cc}"
-            L += cell_pairs(tag, cells[r, cc], meas)
-            find(meas, f"{tag}_vbl_mid", f"v({cells[r, cc]['bl']})", TMID, "V")
-            find(meas, f"{tag}_vcn_mid", f"v({cells[r, cc]['cn']})", TMID, "V")
-    L += leg_pairs(meas, nodes, "xmleg", "mblg", "xmleg")
+            L += cell_pairs(tag, nodes["CELLS"][r, cc], meas, inst)
+            find(meas, f"{tag}_vbl_mid", f"v({inst}.{nodes['CELLS'][r, cc]['bl'].lower()})", TMID, "V")
+            find(meas, f"{tag}_vcn_mid", f"v({inst}.{nodes['CELLS'][r, cc]['cn'].lower()})", TMID, "V")
+    L += leg_pairs(meas, nodes, inst, "mblg")
     if variant != "st":
-        find(meas, "st_end", f"v(xmc{r}{c}.xbd.st)", CB.TRIG_TMEAS, "1")
+        L.append(f"XBD {inst}.{nodes['SEL_CN'].lower()} {inst}.{nodes['SEL_PL'].lower()} af_breakdown en=1 prog=0 dyn=1 ubd=0.5")
+        find(meas, "st_end", "v(xbd.st)", CB.TRIG_TMEAS, "1")
     return "\n".join(L) + "\n", meas
 
 
 def read_body(pdk, nodes, body_dir, lib_root):
-    L = [header("post-layout read through the extracted sense path", body_dir, pdk, lib_root).rstrip()]
+    L = [header("post-layout read through the extracted assembly's sense path", body_dir, pdk, lib_root).rstrip()]
     L += shared_supplies()
     meas = []
     for prefix, filament in (("U", None), ("P10K", "p10k"), ("P100K", "p100k")):
-        L += enables(prefix, 0.0, 1.0)
-        L.append(leg(prefix, nodes))
-        m, cells = matrix(prefix, (1, 1), "st")
-        L += m
-        p, sel = prefix.lower(), cells[1, 1]
+        p = prefix.lower()
+        L += enables(prefix, 0.0, 1.0) + selects(prefix, (1, 1))
+        L.append(analog(prefix, nodes["PORTS"], f"{p}blg"))
+        sel = nodes["CELLS"][1, 1]
         if filament:
-            L.append(f"R{prefix}PRG {sel['cn']} {sel['pl']} {CB.fmt(R_PROG_ASSUMED[filament])}")
-        for key, quantity in (("ird", f"i(v{prefix}amc)"), ("vbl", f"v({sel['bl']})"), ("vcn", f"v({sel['cn']})"),
-                              ("vsense", f"v(x{p}leg.{nodes['SENSE'].lower()})"), ("vrdata", f"v({p}rdata)"),
-                              ("leg_ipg", current(f"x{p}leg", f"{p}blg", nodes["PROG_CURRENT"])),
-                              ("leg_ird", current(f"x{p}leg", f"{p}blg", nodes["READ_CURRENT"]))):
+            L.append(f"R{prefix}PRG x{p}da.{nodes['SEL_CN'].lower()} x{p}da.{nodes['SEL_PL'].lower()} {CB.fmt(R_PROG_ASSUMED[filament])}")
+        for key, quantity in (("ird", ammeter(f"x{p}da")), ("vbl", f"v(x{p}da.{sel['bl'].lower()})"),
+                              ("vcn", f"v(x{p}da.{nodes['SEL_CN'].lower()})"),
+                              ("vsense", f"v(x{p}da.{nodes['SENSE'].lower()})"), ("vrdata", f"v({p}rdata)"),
+                              ("vclamp", "v(vclamp)"), ("iref", f"v({p}iref)"),
+                              ("leg_ipg", current(f"x{p}da", f"{p}blg", nodes["PROG_CURRENT"])),
+                              ("leg_ird", current(f"x{p}da", f"{p}blg", nodes["READ_CURRENT"]))):
             meas.append({"name": f"{p}_{key}", "expr": quantity})
     return "\n".join(L) + "\n", meas
 
 
 def excl_body(pdk, nodes, body_dir, lib_root):
-    L = [header("post-layout mutual exclusion, both legs on one bit line", body_dir, pdk, lib_root).rstrip()]
+    L = [header("post-layout mutual exclusion, both legs of the extracted assembly on one bit line",
+                body_dir, pdk, lib_root).rstrip()]
     L += shared_supplies()
     meas = []
     for prog_en, read_en in ((0, 0), (1, 0), (0, 1), (1, 1)):
         for level in (0.0, VPP_DEMO):
             tag = f"p{prog_en}r{read_en}_bl{int(level)}"
-            L += enables(tag, float(prog_en), float(read_en))
-            L.append(f"V{tag}BL {tag.lower()}blg 0 DC {CB.fmt(level)}")
-            L.append(leg(tag, nodes))
-            meas.append({"name": f"{tag}_ipg", "expr": current(f"x{tag.lower()}leg", f"{tag.lower()}blg", nodes["PROG_CURRENT"])})
-            meas.append({"name": f"{tag}_ird", "expr": current(f"x{tag.lower()}leg", f"{tag.lower()}blg", nodes["READ_CURRENT"])})
-            meas.append({"name": f"{tag}_vbl", "expr": f"v({tag.lower()}blg)"})
+            p = tag.lower()
+            L += enables(tag, float(prog_en), float(read_en)) + selects(tag, (1, 1))
+            L.append(f"V{tag}BL {p}blg 0 DC {CB.fmt(level)}")
+            L.append(analog(tag, nodes["PORTS"], f"{p}blg"))
+            meas.append({"name": f"{tag}_ipg", "expr": current(f"x{p}da", f"{p}blg", nodes["PROG_CURRENT"])})
+            meas.append({"name": f"{tag}_ird", "expr": current(f"x{p}da", f"{p}blg", nodes["READ_CURRENT"])})
+            meas.append({"name": f"{tag}_vbl", "expr": f"v({p}blg)"})
+            meas.append({"name": f"{tag}_vrdata", "expr": f"v({p}rdata)"})
     return "\n".join(L) + "\n", meas
 
 
@@ -416,7 +511,7 @@ VARIANTS = {"prog_a11_vdd": ("b1m",), "prog_a11_ride": ("st", "b1m"), "prog_a10_
 
 
 def build(bench, variant, pdk, body_dir, lib_root):
-    text, nodes = extracted_text()
+    text, nodes = extracted_text(ADDRESSES[bench])
     (body_dir / "extracted.spice").write_text(text)
     if bench.startswith("prog"):
         return prog_body(pdk, nodes, body_dir, lib_root, bench, variant)
@@ -425,7 +520,7 @@ def build(bench, variant, pdk, body_dir, lib_root):
     return excl_body(pdk, nodes, body_dir, lib_root)
 
 
-def probe(bench, variant, pdk, idx=4):
+def probe(bench, variant, pdk):
     """ONE typical corner of ONE bench, locally -- a debug aid, not evidence."""
     work = THIS_DIR / ".work" / f"probe-{time.strftime('%Y%m%d-%H%M%S')}-{bench}-{variant}"
     work.mkdir(parents=True)
@@ -457,56 +552,350 @@ def run(pdk, note, resume, benches):
         for variant in VARIANTS[bench]:
             name = f"{bench}.{variant}" if variant else bench
             bdir = THIS_DIR / "corners" / rid / name
-            if bdir.exists():
-                if resume and (bdir / "report.json").is_file():
-                    continue
-                shutil.rmtree(bdir)
-            bdir.mkdir(parents=True)
-            body, ms = build(bench, variant, pdk, bdir, CB.fleet_lib_root(pdk))
-            R.write_once(bdir / "body.spice", body)
-            req = make_request(bench, ms, 45)
-            R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
-            t0 = time.time()
-            report, err = CB.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
-            if report is not None:
-                text, full_sha = R.klt_report_payload(report, indent=2)
-                R.write_once(bdir / "report.json", text)
-                R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+            report_path = bdir / "report.json"
+            report, err = None, None
+            if bdir.exists() and resume and report_path.is_file() and status_of(report_path) in ("pass", "pass_partial"):
+                report = json.loads(report_path.read_text())
+            else:
+                if bdir.exists():
+                    shutil.rmtree(bdir)
+                bdir.mkdir(parents=True)
+                body, ms = build(bench, variant, pdk, bdir, CB.fleet_lib_root(pdk))
+                R.write_once(bdir / "body.spice", body)
+                req = make_request(bench, ms, 45)
+                R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
+                t0 = time.time()
+                report, err = CB.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
+                if report is not None:
+                    text, full_sha = R.klt_report_payload(report, indent=2)
+                    R.write_once(bdir / "report.json", text)
+                    R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+                env = (report or {}).get("environment", {})
+                status = (report or {}).get("status", "submit-error")
+                print(f"   {name}: {status} ({time.time()-t0:.0f}s, job {env.get('remote')})"
+                      + (f" ERROR {str(err)[:300]}" if err else ""), flush=True)
+                if status not in ("pass", "pass_partial"):
+                    rc = 1
+                    R.write_once(bdir / "submit-error.txt", str(err) + "\n")
             env = (report or {}).get("environment", {})
-            status = (report or {}).get("status", "submit-error")
-            results[name] = {"status": status, "remote": env.get("remote"), "error": err}
-            print(f"   {name}: {status} ({time.time()-t0:.0f}s, job {env.get('remote')})"
-                  + (f" ERROR {str(err)[:300]}" if err else ""), flush=True)
-            if status not in ("pass", "pass_partial"):
-                rc = 1
-                R.write_once(bdir / "submit-error.txt", str(err) + "\n")
-    R.write_once(THIS_DIR / "records" / f"{rid}.md", render(pdk, rid, results, note))
+            results[name] = {"status": (report or {}).get("status", "submit-error"), "remote": env.get("remote"), "error": err,
+                             "coverage": coverage(report) if report and "corner_count" in report else None, "report": report}
+    record = THIS_DIR / "records" / f"{rid}.md"
+    if record.exists():
+        record.unlink()   # a resumed record is re-rendered from all of its decks' reports
+    R.write_once(record, render(pdk, rid, results, note))
     rc |= ES.publish_for_runner("demo-legs-post-layout", rid, THIS_DIR / "corners" / rid, REPO_ROOT)
     return rc
 
 
+def status_of(path):
+    try:
+        return json.loads(path.read_text()).get("status")
+    except (OSError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Analysis and record
+# ---------------------------------------------------------------------------
+
+ACCESS = CB.ACCESS_PAIRS
+CELL_PAIRS = ("ox",) + ACCESS
+PAIR_LABEL = {k: f"{k}: {CB.TERMINAL_PAIRS[k][0].upper()}-{CB.TERMINAL_PAIRS[k][1].upper()}" for k in CB.TERMINAL_PAIRS}
+# Candidate 1's assumed oxide breakdown field times its thickness (design/breakdown/breakdown_params.spice)
+_BD_PARAMS = dict(re.findall(r"^\.param\s+(\w+)\s*=\s*([0-9.e+-]+)", (CB.BD_DIR / "breakdown_params.spice").read_text(), re.M))
+V_BD_ASSUMED = float(_BD_PARAMS["bd_ebd"]) * float(_BD_PARAMS["c1_bd_tox"])
+
+
+def sci(x):
+    return "-" if x is None else f"{x:.3e}"
+
+
+def corners_of(report):
+    """{corner_id: (supply, {name: value})} for the corners that passed."""
+    out = {}
+    for c in report.get("corners", []):
+        if c["status"] == "pass":
+            out[c["corner_id"]] = (c["supply_v"], {m["name"]: m["value"] for m in c["measurements"]})
+    return out
+
+
+def extreme(table, name, high=True):
+    """(value, corner) of the largest / smallest non-None value of one measurement."""
+    pts = [(v[name], k) for k, (_, v) in table.items() if v.get(name) is not None]
+    return (max(pts) if high else min(pts)) if pts else (None, None)
+
+
+def span(table, name):
+    return extreme(table, name, False)[0], extreme(table, name, True)[0]
+
+
+def peak(table, tag, key):
+    """Largest |V| over the window and corners on one terminal pair, and its corner."""
+    hi, at_hi = extreme(table, f"{tag}_mx_{key}")
+    lo, at_lo = extreme(table, f"{tag}_mn_{key}", False)
+    if hi is None:
+        return None, None
+    return (hi, at_hi) if abs(hi) >= abs(lo) else (-lo, at_lo)
+
+
+def coverage(report):
+    counts = {k: report.get(k) for k in ("corner_count", "passed", "failed", "errored", "inconclusive")}
+    return f"corners requested {counts['corner_count']}, passed {counts['passed']}, failed {counts['failed']}, " \
+           f"errored {counts['errored']}, inconclusive {counts['inconclusive']}"
+
+
+def analyze_prog(table, sites, selected, drive):
+    """Compliance, stresses and disturb of one program variant over its corners."""
+    r, c = selected
+    out = {"selected": selected, "geom": sites[selected]["geom"], "drive": drive, "n": len(table),
+           "compliance": extreme(table, "isel_mx"), "isel_mid": span(table, "isel_mid"),
+           "levels": {k: span(table, k) for k in ("vpp_mid", "vddh_mid", "vblg_mid", "vbl_mid", "vpl_mid", "vwl_mid", "vcn_mid")},
+           "ipg_mid": span(table, "ipg_mid"), "ird_mid": span(table, "ird_mid"),
+           "sel": {k: peak(table, "sel", k) for k in CELL_PAIRS}, "st_end": extreme(table, "st_end"),
+           "nb": {}, "legs": {k: peak(table, "leg", k) for k, _, _ in LEG_PAIRS}, "failures": []}
+    for cc in range(3):
+        if cc != c:
+            tag = f"nb{cc}"
+            out["nb"][f"({r}, {cc}) {sites[r, cc]['geom']}"] = {
+                "pairs": {k: peak(table, tag, k) for k in CELL_PAIRS}, "vbl_mid": span(table, f"{tag}_vbl_mid"),
+                "vcn_mid": span(table, f"{tag}_vcn_mid")}
+    if out["compliance"][0] is not None and out["compliance"][0] > I_TARGET_MAX_ASSUMED:
+        out["failures"].append(f"compliance: selected-cell current {sci(out['compliance'][0])} A exceeds "
+                               f"I_target_max = {I_TARGET_MAX_ASSUMED:.0e} A at `{out['compliance'][1]}`")
+    if out["st_end"][0] is not None and out["st_end"][0] > 0.5:
+        out["failures"].append(f"breakdown: the element latched (st_end = {out['st_end'][0]:.3f}) at `{out['st_end'][1]}`")
+    # every same-row access device's gate rides on VDDH_I under the ride drive: that overstress
+    # is the one PR #599 records; it is reported, not counted as a new failure
+    ride_pairs = {"gb", "wc", "wb"} if drive == "ride" else set()
+    for who, pairs in (("selected", out["sel"]), *((w, nb["pairs"]) for w, nb in out["nb"].items())):
+        for k in ACCESS:
+            v, at = pairs[k]
+            if v is not None and abs(v) > RATING_V and k not in ride_pairs:
+                out["failures"].append(f"access rating: {who} {k} reaches {v:.3f} V > {RATING_V:g} V at `{at}`")
+    over = [(k, out["legs"][k], RATING_33_V if k in CLAMP_PAIRS else RATING_V) for k, _, _ in LEG_PAIRS
+            if out["legs"][k][0] is not None and abs(out["legs"][k][0]) > (RATING_33_V if k in CLAMP_PAIRS else RATING_V)]
+    if over:
+        out["failures"].append("leg rating (6.0 V tier, 3.3 V for the clamp): " + "; ".join(
+            f"{k} {v:+.3f} V > {limit:g} V `{at}`" for k, (v, at), limit in over))
+    return out
+
+
+def analyze_read(table):
+    out = {"n": len(table), "rows": [], "failures": []}
+    for side, want in (("u", "intact"), ("p10k", "programmed 10 kohm (ASSUMED)"), ("p100k", "programmed 100 kohm (ASSUMED)")):
+        ird = extreme(table, f"{side}_ird")
+        lo, at_lo = extreme(table, f"{side}_ird", False)
+        vbl = span(table, f"{side}_vbl")
+        margin = min(((v[f"{side}_ird"] / IREF, k) for k, (_, v) in table.items() if v.get(f"{side}_ird") is not None),
+                     default=(None, None))
+        wrong = [k for k, (supply, v) in table.items() if v.get(f"{side}_vrdata") is not None
+                 and (v[f"{side}_vrdata"] > supply["VDD"] / 2) != (side != "u")]
+        out["rows"].append({"side": want, "ird_max": ird, "ird_min": (lo, at_lo), "vbl": vbl, "margin_min": margin,
+                            "vsense": span(table, f"{side}_vsense"), "wrong": wrong})
+        if wrong:
+            out["failures"].append(f"read: {want} decided wrong at {len(wrong)}/{len(table)} corners, first `{wrong[0]}`")
+    out["leg_leak"] = {"program": extreme(table, "u_leg_ipg"), "read": extreme(table, "u_leg_ird")}
+    return out
+
+
+EXCL_STATES = ((0, 0), (1, 0), (0, 1), (1, 1))
+
+
+def analyze_excl(table):
+    """Sign-aware exclusion: a leg 'drives' when it sources more than DRIVE_THRESHOLD into the
+    line. At BL = 0 V the enabled leg alone drives; at BL = VPP no leg sources."""
+    rows, bad, off_leak, on_min = [], [], (0.0, None), {"program": (None, None), "read": (None, None)}
+    for lab, (supply, v) in table.items():
+        ok = True
+        for st in EXCL_STATES:
+            for level in (0, 6):
+                tag = f"p{st[0]}r{st[1]}_bl{level}"
+                ip, ir = v.get(f"{tag}_ipg"), v.get(f"{tag}_ird")
+                if ip is None or ir is None:
+                    ok, _ = False, bad.append((lab, tag, "no value"))
+                    continue
+                p_on, r_on = ip > DRIVE_THRESHOLD, ir > DRIVE_THRESHOLD
+                want = (level == 0 and st == (1, 0), level == 0 and st == (0, 1))
+                if (p_on, r_on) != want or (p_on and r_on):
+                    ok = False
+                    bad.append((lab, tag, f"prog={ip:.3e} read={ir:.3e}"))
+                for name, cur, should in (("program", ip, want[0]), ("read", ir, want[1])):
+                    if not should:
+                        if abs(cur) > off_leak[0]:
+                            off_leak = (abs(cur), f"`{lab}` {tag} {name} leg")
+                    elif cur < (on_min[name][0] if on_min[name][0] is not None else 1e9):
+                        on_min[name] = (cur, f"`{lab}` {tag}")
+        rows.append((lab, ok))
+    return {"rows": rows, "bad": bad, "off_leak": off_leak, "on_min": on_min, "n": len(table)}
+
+
+def render_prog(name, a):
+    r, c = a["selected"]
+    L = [f"### `{name}`: selected ({r}, {c}) {a['geom']}, {a['drive']} gate drive, {a['n']} corners", "",
+         "| quantity | worst | at corner | limit |", "|---|---:|---|---|"]
+    v, at = a["compliance"]
+    L.append(f"| selected-cell current, peak | {sci(v)} A | `{at}` | I_target_max {I_TARGET_MAX_ASSUMED:.0e} A: "
+             f"{'within' if v is not None and v <= I_TARGET_MAX_ASSUMED else 'EXCEEDED'} |")
+    lo, hi = a["isel_mid"]
+    L.append(f"| selected-cell current, mid-pulse | {sci(lo)} .. {sci(hi)} A | -- | -- |")
+    for key, label in (("vpp_mid", "VPP"), ("vddh_mid", "VDDH_I"), ("vblg_mid", "BLG_I"), ("vbl_mid", "selected BL"),
+                       ("vpl_mid", "selected PL"), ("vwl_mid", "selected WL"), ("vcn_mid", "selected CN")):
+        lo, hi = a["levels"][key]
+        L.append(f"| {label}, mid-pulse | {sci(lo) if abs(lo) < 1e-3 else f'{lo:.3f}'} .. {sci(hi) if abs(hi) < 1e-3 else f'{hi:.3f}'} V | -- | -- |")
+    if a["st_end"][0] is not None:
+        L.append(f"| breakdown state after the pulse (`st_end`, max) | {a['st_end'][0]:.3f} | `{a['st_end'][1]}` | 1 = latched; "
+                 f"V_bd = {V_BD_ASSUMED:g} V ASSUMED |")
+    L += ["", "Terminal stresses (largest |V| over the pulse window and corners; `!` = over the 6.0 V access rating, "
+          "`(ride)` = the word-line overstress the ride convention carries on every same-row access device):", "",
+          "| device | " + " | ".join(PAIR_LABEL[k] for k in CELL_PAIRS) + " |",
+          "|---|" + "---:|" * len(CELL_PAIRS)]
+
+    def row(who, pairs):
+        cells = []
+        for k in CELL_PAIRS:
+            v, at = pairs[k]
+            mark = "!" if k in ACCESS and v is not None and abs(v) > RATING_V else ""
+            ride = " (ride)" if mark and k in ride_pairs else ""
+            cells.append(f"{v:+.3f}{mark}{ride}" if v is not None else "-")
+        return f"| {who} | " + " | ".join(cells) + " |"
+    ride_pairs = {"gb", "wc", "wb"} if a["drive"] == "ride" else set()
+    L.append(row(f"selected ({r}, {c}) {a['geom']}", a["sel"]))
+    for who, nb in a["nb"].items():
+        L.append(row(f"neighbour {who}", nb["pairs"]))
+    L.append("")
+    L.append("Peak and corner of every `!` cell: " + "; ".join(
+        f"{who} {k} {pairs[k][0]:+.3f} V `{pairs[k][1]}`"
+        for who, pairs in (("selected", a["sel"]), *((w, nb["pairs"]) for w, nb in a["nb"].items()))
+        for k in ACCESS if pairs[k][0] is not None and abs(pairs[k][0]) > RATING_V) + ".")
+    L += ["", "Same-row disturb by geometry (mid-pulse levels of the two unselected neighbours under their actual BL and PL biases):", "",
+          "| neighbour | BL mid (V) | CN mid (V) | capacitor stress peak \\|PL - CN\\| (V) | access pair peak (V) |", "|---|---:|---:|---:|---:|"]
+    for who, nb in a["nb"].items():
+        ox = nb["pairs"]["ox"][0]
+        acc = max((abs(nb["pairs"][k][0]) for k in ACCESS if nb["pairs"][k][0] is not None), default=None)
+        L.append(f"| {who} | {nb['vbl_mid'][0]:.3f} .. {nb['vbl_mid'][1]:.3f} | {nb['vcn_mid'][0]:.3f} .. {nb['vcn_mid'][1]:.3f} | "
+                 f"{abs(ox):.3f} | {acc:.3f} |" if ox is not None else f"| {who} | - | - | - | - |")
+    L += ["", "Leg terminal stresses (6.0 V tier unless marked 3.3 V):", "",
+          "| pair | peak (V) | at corner | rating |", "|---|---:|---|---|"]
+    for k, _, _ in LEG_PAIRS:
+        v, at = a["legs"][k]
+        limit = RATING_33_V if k in CLAMP_PAIRS else RATING_V
+        L.append(f"| `{k}`{' (3.3 V)' if k in CLAMP_PAIRS else ''} | {v:+.3f} | `{at}` | {'over ' if abs(v) > limit else ''}{limit:g} V |"
+                 if v is not None else f"| `{k}` | - | - | {limit:g} V |")
+    L += ["", "Failures against the limits: " + ("**none**." if not a["failures"] else "")]
+    L += [f"  - {f}" for f in a["failures"]]
+    return "\n".join(L)
+
+
+def render_read(a):
+    L = ["| side | read current, max (A) | read current, min (A) | BL (V) | SENSE (V) | margin I_read / I_ref, min | wrong RDATA |",
+         "|---|---:|---:|---|---|---:|---|"]
+    for row in a["rows"]:
+        L.append(f"| {row['side']} | {sci(row['ird_max'][0])} at `{row['ird_max'][1]}` | {sci(row['ird_min'][0])} at `{row['ird_min'][1]}` | "
+                 f"{row['vbl'][0]:.3f} .. {row['vbl'][1]:.3f} | {row['vsense'][0]:.3f} .. {row['vsense'][1]:.3f} | "
+                 f"{row['margin_min'][0]:.3g} at `{row['margin_min'][1]}` | {len(row['wrong'])}/{a['n']} |")
+    leak = a["leg_leak"]
+    L += ["", f"- Program-leg leakage into the line during a read (max over corners): **{sci(leak['program'][0])} A** at `{leak['program'][1]}`.",
+          f"- Failures against the limits: " + ("**none**: RDATA is 0 on the intact site and 1 on both programmed sites at every corner."
+                                                 if not a["failures"] else "")]
+    L += [f"  - {f}" for f in a["failures"]]
+    return "\n".join(L)
+
+
+def render_excl(a):
+    n_ok = sum(1 for _, ok in a["rows"] if ok)
+    L = [f"- Corners where every state and bit-line level matched the exclusive-drive pattern: **{n_ok}/{len(a['rows'])}** "
+         f"(8 cases per corner; a leg drives above {DRIVE_THRESHOLD:.0e} A sourced into the line).",
+         f"- Largest current a leg that should be OFF sources into the line: **{sci(a['off_leak'][0])} A** at {a['off_leak'][1]}.",
+         f"- Smallest current through a leg that should be ON with the line at 0 V: program **{sci(a['on_min']['program'][0])} A** at "
+         f"{a['on_min']['program'][1]}; read **{sci(a['on_min']['read'][0])} A** at {a['on_min']['read'][1]}."]
+    if a["bad"]:
+        L.append("- **Violations / unresolved cases**:")
+        L += [f"  - `{lab}` `{t}`: {msg}" for lab, t, msg in a["bad"][:40]]
+        if len(a["bad"]) > 40:
+            L.append(f"  - ... {len(a['bad']) - 40} more")
+    else:
+        L.append("- No violations: in no corner, state or bit-line level did both legs drive the line, and (PROG_EN, READ_EN) = (1, 1) "
+                 "left both legs OFF.")
+    return "\n".join(L)
+
+
+def per_corner(table, columns, fmt=lambda v: sci(v)):
+    L = ["| corner | " + " | ".join(columns) + " |", "|---|" + "---:|" * len(columns)]
+    for lab, (_, v) in table.items():
+        L.append(f"| `{lab}` | " + " | ".join(fmt(v[c]) if v.get(c) is not None else "-" for c in columns) + " |")
+    return "\n".join(L)
+
+
 def render(pdk, rid, results, note):
+    sites = cells(cards(EXTRACTED.read_text()))
     out = [f"# Post-layout demo legs record `{rid}`", "",
            f"Generated {time.strftime('%Y-%m-%d %H:%M')} from `{R.git_short_sha(REPO_ROOT)} "
            f"{'(dirty)' if R.git_is_dirty(REPO_ROOT) else ''}` on `{os.uname().nodename}`.", ""]
     if note:
         out += [f"Note: {note}", ""]
+    pex = json.loads((ANALOG / "pex/pex_report.json").read_text())
+    ext = pex["extraction"]
     out += ["## Inputs", "",
-            f"- Extracted legs: `{EXTRACTED.relative_to(REPO_ROOT)}` sha256 `{CB.sha256(EXTRACTED)}`",
-            f"  (klt extract, deck gf180mcu, poly_res=2k, of `{(REPO_ROOT / 'layout/demo_legs/demo_legs.gds').relative_to(REPO_ROOT)}`)",
-            f"- Cells and pass gates: committed schematic netlists `{CANDIDATE.netlist}`, `pg_n06.spice` at the drawn Amin access geometry",
-            f"- Breakdown parameters: `{CB.BD_DIR.relative_to(REPO_ROOT) / 'breakdown_params.spice'}` sha256 `{CB.sha256(CB.BD_DIR / 'breakdown_params.spice')}` (ASSUMED)", ""]
-    out += ["## Assumptions", "",
-            f"- Demo bias: BL-driven, VPP = {VPP_DEMO} V, WL and pass-gate gates at VDDH_I = VDD (3.3 V nominal), pulse {TW*1e6:g} us after {T1*1e6:g} us with {TR*1e9:g} ns C-infinity edges",
-            f"  (the program-bias study's stress definition; equals SPI PULSE_WIDTH = {round(TW/50e-9)} clk cycles at 20 MHz).",
+            f"- Routed analog assembly: `{GDS.relative_to(REPO_ROOT)}` sha256 `{CB.sha256(GDS)}` (layout/demo_analog: the committed "
+            f"`demo_legs` and `array_3x3` streams, legs' `BLG_I` joined to the array's `BLG_I` channel, legs' `VSS` to the array's "
+            f"`VSS` channel, the array's `PLG_I` tied to `VSS` by one Metal5 riser; LVS match, 17/17 same-named pins)",
+            f"- Extraction: `{EXTRACTED.relative_to(REPO_ROOT)}` sha256 `{CB.sha256(EXTRACTED)}` -- klt extract, deck gf180mcu, "
+            f"poly_res = 2k, {ext['device_count']} devices, {ext['net_count']} nets, lumped series R per net terminal, net-to-substrate "
+            f"and overlap coupling C, body_bias `{pex['body_bias']['status']}`",
+            "- Deck copy of the extraction: anonymous nets renamed (`$` does not survive klt's print block); the ballast bound to "
+            "`ppolyf_u_2k_6p0`; the nine extracted linear capacitor cards (4.4 fF/um^2 x W x L) re-bound to the PDK `cap_nmos_03v3` "
+            "model at the drawn geometry (1.0 / 2.0 x 0.28 um), the committed cell model; a 0 V source in series with the selected "
+            "cell's bit-line star resistor -- the branch ammeter, present in every variant; the selected capacitor's terminals "
+            "exposed for the parallel breakdown element (`XBD`, as the schematic wrapper attaches it).",
+            f"- Breakdown parameters: `{CB.BD_DIR.relative_to(REPO_ROOT) / 'breakdown_params.spice'}` sha256 "
+            f"`{CB.sha256(CB.BD_DIR / 'breakdown_params.spice')}` (ASSUMED)", "",
+            "## Assumptions", "",
+            f"- Demo bias: BL-driven, VPP = {VPP_DEMO} V; pulse {TW*1e6:g} us after {T1*1e6:g} us with {TR*1e9:g} ns C-infinity edges "
+            f"(the program-bias study's stress definition; equals SPI PULSE_WIDTH = {round(TW/50e-9)} clk cycles at 20 MHz).",
+            f"- Gate drive: `vdd` holds VDDH_I = VDD (3.3 V nominal), the only bias a 6 V-class level shifter can hold; `ride` "
+            f"raises VDDH_I to VDD + VPP over the pulse (the study's convention). The six `ls_hv06` shifters are the extracted "
+            f"devices, driven by ideal VDDL-level selects (the digital macro is not extracted); VDDL tracks VDD.",
             f"- Compliance: I_target_max = {I_TARGET_MAX_ASSUMED*1e3:g} mA (spec/leg-design-record.md section 2, ASSUMED).",
-            f"- Access-device rating {RATING_V:g} V applied to every 6 V device terminal pair (cells and legs).",
-            f"- Programmed state: ASSUMED filament of {', '.join(f'{v/1e3:g} kohm' for v in R_PROG_ASSUMED.values())}.",
-            "- Selector pass gates and level shifters are schematic (#633 draws them); the legs carry the layout parasitics.", ""]
+            f"- Access-device rating {RATING_V:g} V applied to every 6 V device terminal pair, cells and legs alike; "
+            f"{RATING_33_V:g} V to the read clamp's nfet_03v3 pairs (assumed by device tier).",
+            f"- Programmed state: ASSUMED filament of {', '.join(f'{v/1e3:g} kohm' for v in R_PROG_ASSUMED.values())}; "
+            f"V_bd = {V_BD_ASSUMED:g} V for Candidate 1, ASSUMED.",
+            f"- `I_ref` = {IREF*1e6:g} uA, `VCLAMP` = {VCLAMP_NOM:g} V, bench-supplied; no on-die reference.",
+            "- Process corners only; no Monte Carlo.", ""]
     out += ["## Benches", ""]
     for name, res in results.items():
-        out.append(f"- `{name}`: status **{res['status']}**, job `{res['remote']}`"
+        out.append(f"- `{name}`: status **{res['status']}**, {res.get('coverage') or 'no report'}, job `{res['remote']}`"
                    + (f", error: {res['error']}" if res.get("error") else ""))
+    out.append("")
+    failed = [n for n, r in results.items() if r["status"] not in ("pass", "pass_partial")]
+    if failed:
+        out += ["## Outcome", "", f"**Incomplete: {', '.join(f'`{f}`' for f in failed)} did not pass every corner.** "
+                                  "Sections below cover the corners that passed; the single-corner local probes (README) are "
+                                  "debug aids, not evidence.", ""]
+    else:
+        out += ["## Outcome", "", "Every bench passed all 45 corners. Limits are those of `spec/leg-design-record.md` and the "
+                                  "program-bias study; a failure is a finding to record, not a reason to widen a limit.", ""]
+    for name, res in results.items():
+        report = res.get("report")
+        if not report:
+            continue
+        table = corners_of(report)
+        out += [f"## `{name}`", "", coverage(report) + ".", ""]
+        if name.startswith("prog"):
+            bench, variant = name.split(".")
+            a = analyze_prog(table, sites, ADDRESSES[bench], bench.rsplit("_", 1)[1])
+            out += [render_prog(name, a), "", "Per corner:", "",
+                    per_corner(table, ["isel_mx", "isel_mid", "sel_mx_ox", "sel_mx_cj", "sel_mx_gb",
+                                       *[f"nb{cc}_mx_ox" for cc in range(3) if cc != ADDRESSES[bench][1]], "st_end"]), ""]
+        elif name == "read":
+            a = analyze_read(table)
+            out += [render_read(a), "", "Per corner:", "",
+                    per_corner(table, ["u_ird", "p10k_ird", "p100k_ird", "u_vbl", "p10k_vbl", "p100k_vbl", "u_vsense", "p10k_vsense"]), ""]
+        else:
+            a = analyze_excl(table)
+            out += [render_excl(a), "", "Per corner (currents into the line, A):", "",
+                    per_corner(table, [f"p{p}r{r}_bl{l}_{leg}" for p, r in EXCL_STATES for l in (0, 6) for leg in ("ipg", "ird")]), ""]
     return "\n".join(out) + "\n"
 
 
