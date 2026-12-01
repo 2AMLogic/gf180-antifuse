@@ -100,7 +100,7 @@ def render_conv_record(pdk, cand, rid: str, results: dict[str, M.BenchResult], p
     a("- **Result**:")
     render_conv_matrix(a, cand, params, results)
     render_control(a, cand, params, results, orig_rid)
-    render_attribution(a, rid, results)
+    render_attribution(a, results)
     render_opstart(a, rid, results)
     for stim in M.CONV_STIMULI:
         render_conv_trigger(a, cand, params, results, stim)
@@ -169,7 +169,7 @@ def render_control(a, cand, params, results, orig_rid) -> None:
     r = results.get(M.CONTROL_BENCH)
     if r is None or not orig_rid:
         return
-    orig = M.results_from_reports(cand, orig_rid, params, benches=(M.CONTROL_BENCH,)).get(M.CONTROL_BENCH)
+    orig = M.results_from_reports(orig_rid, benches=(M.CONTROL_BENCH,)).get(M.CONTROL_BENCH)
     if orig is None:
         return
     now_bad = {c for c, o in r.outcome.items() if o["kind"] != "pass"}
@@ -199,7 +199,7 @@ def control_role(cid: str, node: str) -> str:
     return "stressed instance" if m.group(1) == stressed else "idle instance"
 
 
-def render_attribution(a, rid, results) -> None:
+def render_attribution(a, results) -> None:
     if not any(b in results for b in M.CONV_BENCHES):
         return
     a("  - **(3) Attribution of non-converged single-instance corners** (stock / disabled / enabled decks of "

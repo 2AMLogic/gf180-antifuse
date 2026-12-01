@@ -107,7 +107,7 @@ def body_yield(pdk, cand, defaults, body_dir: Path, lib_root: str, sizing: str, 
                " - 0.5*(1-cos(pi*min(max((time-t1-tr-tw)/tr,0),1)))'")
     out.append("VAMP AMP 0 DC 0")
     out.append("BPL PL 0 V = 'v(amp)*v(sh)'")
-    geo = BM.geometry(cand, defaults, sizing, GEOM)
+    geo = BM.geometry(defaults, sizing, GEOM)
     out.append(f"XA BL WL PL VB {cand.subckt}_bd {geo} bden=1 prog=0 dyn=1 ubd={{ubd_s}} zrf={{zrf_s}}")
     # NOTE: the draws are read back from the INSTANCE (probe nodes in af_breakdown), never from a
     # second reference to the .param: ngspice re-evaluates aunif/agauss at every reference.
@@ -151,7 +151,7 @@ def body_readtab(pdk, cand, defaults, body_dir: Path, lib_root: str) -> tuple[st
     out.append(f"VWLON WLON 0 DC {fmt(cand.wl_on)}")
     ms: list[dict] = []
     for sz in SIZINGS:
-        geo = BM.geometry(cand, defaults, sz, GEOM)
+        geo = BM.geometry(defaults, sz, GEOM)
         for z in Z_GRID:
             t = f"{sz}_{ztag(z)}"
             out.append(f"VM_{t} BL B_{t} 0")
