@@ -4,6 +4,7 @@ import copy
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "rtl/characterization"))
@@ -79,6 +80,30 @@ class DigitalCharacterizationN3(unittest.TestCase):
         for c in evidence[2]["corners"]:
             c["setup_violation_count"] = 0
         n3.measure(*evidence)
+
+    def test_sweep_record_lists_every_attempt_and_anchors_to_the_committed_sta(self):
+        # the record carries the bounded five-attempt sweep (issue #646); its first row is the committed route
+        text = n3.render()
+        self.assertIn("five attempts", text)
+        self.assertEqual(len(n3.SWEEP), 5)
+        for row in n3.SWEEP:
+            self.assertIn(f"| {row['attempt']} | seed {row['seed']}, {row['utilization_pct']} %", text)
+        worst = min(self.evidence[2]["corners"], key=lambda c: c["worst_slack_ns"])
+        baseline = n3.SWEEP[0]
+        self.assertEqual((round(baseline["slack_ns"], 3), round(baseline["tns_ns"], 3), baseline["paths"]),
+                         (round(worst["worst_slack_ns"], 3), round(worst["total_negative_slack_ns"], 3),
+                          worst["setup_violation_count"]))
+        best = max(n3.SWEEP, key=lambda r: r["slack_ns"])
+        self.assertIn(f"best {best['slack_ns']:.3f} ns (attempt {best['attempt']})", text)
+        self.assertEqual(best["attempt"], 2)
+
+    def test_sweep_baseline_row_must_match_the_committed_sta(self):
+        # a transcribed first row that no longer agrees with the committed STA must not render
+        drifted = list(n3.SWEEP)
+        drifted[0] = dict(drifted[0], slack_ns=-0.5)
+        with mock.patch.object(n3, "SWEEP", drifted):
+            with self.assertRaisesRegex(ValueError, "attempt 1"):
+                n3.render()
 
 
 if __name__ == "__main__":

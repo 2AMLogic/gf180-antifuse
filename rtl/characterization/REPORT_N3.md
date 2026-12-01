@@ -23,7 +23,7 @@ Both routes use 35 % target utilization, a 10 µm core margin and seed 1, so the
 
 `klt sta` times the fixed routed geometry with the extracted SPEF at every corner of the P&R report. 421 of 421 design nets are annotated at every corner (`annotation_complete` true); 7 floating `clkload*` outputs carry no parasitics, as at N = 32. The four first-stage asynchronous endpoints of the `cs_n`, `sclk`, `mosi` and `sense_in` synchronizers are unconstrained by request at every corner (`u_regs/_682_/D, u_regs/_685_/D, u_regs/_688_/D, u_regs/_690_/D`), so `constraint_completeness` is `incomplete` while `timing_status` is `constrained`.
 
-**Setup is not met at every corner.** `ss_125C_1v62` fails setup: worst slack -0.429 ns on 3 paths (TNS -0.832 ns), worst path `u_regs/_634_/Q` → `u_regs/_637_/D`. A 50.43 ns period or slower meets that corner (Fmax 19.83 MHz); the in-flow P&R estimate read the same corner at +0.972 ns, because OpenROAD repairs against its pre-extraction RC estimate and the extracted SPEF adds delay to the register-to-register comparator chain. The other 14 corners meet setup and hold. This is recorded as measured, not closed: the N = 3 route is not timing-clean at a corner the N = 32 route closes, and no seed or constraint sweep is claimed here. Hold, max-transition and max-capacitance are clean at all 15 corners (worst hold +0.337 ns at `ff_n40C_5v50`).
+**Setup is not met at every corner.** `ss_125C_1v62` fails setup: worst slack -0.429 ns on 3 paths (TNS -0.832 ns), worst path `u_regs/_634_/Q` → `u_regs/_637_/D`. A 50.43 ns period or slower meets that corner (Fmax 19.83 MHz); the in-flow P&R estimate read the same corner at +0.972 ns, because OpenROAD repairs against its pre-extraction RC estimate and the extracted SPEF adds delay to the register-to-register comparator chain. The other 14 corners meet setup and hold. This is recorded as measured, not closed: the N = 3 route is not timing-clean at a corner the N = 32 route closes, and the bounded sweep of #646 below did not close it. Hold, max-transition and max-capacitance are clean at all 15 corners (worst hold +0.337 ns at `ff_n40C_5v50`).
 
 Slack columns are the worst slack in ns, violation columns are path counts, and the last column is the in-flow estimate from the P&R report (pre-extraction). Power is `klt sta`'s engine-default activity estimate with SPEF parasitics.
 
@@ -44,6 +44,22 @@ Slack columns are the worst slack in ns, violation columns are path counts, and 
 | `tt_025C_1v80` | +29.813 | +2.260 | 0 | 0 | 49.5371 | 0.2205 | +30.282 |
 | `tt_025C_3v30` | +42.496 | +0.848 | 0 | 0 | 133.267 | 0.7824 | +42.649 |
 | `tt_025C_5v00` | +44.961 | +0.551 | 0 | 0 | 198.463 | 1.8557 | +45.065 |
+
+## Bounded place-and-route sweep (#646)
+
+A sweep of five attempts of the P&R request at the same 50 ns ideal clock and zero output delay, gated on this SPEF-annotated STA, did not close `ss_125C_1v62`: the budget ran out with best -0.125 ns (attempt 2), so the committed route is kept and the timing choice returns to the operator in #646. The committed route counts as attempt 1 and is read from the committed reports; the other rows are transcribed from the issue's attempt log because their artifacts were not kept. Every trial changed only the seed, except attempt 3, which also asked for 45 % utilization; that changed nothing, because the die is already at the floorplan minimum (211.19 um square at 35 %), so the seed was the only effective delta in every trial.
+
+Slack columns are at `ss_125C_1v62`: the in-flow setup is the P&R report's route-stage estimate, the extracted setup and TNS are this report's SPEF-annotated figures, and "not recorded" marks a figure whose trial report did not survive. Every attempt failed on the same path, `u_regs/_634_/Q` → `u_regs/_637_/D`, and was otherwise clean: hold, max-transition and max-capacitance at all 15 corners, every design net SPEF-annotated, zero route DRC and antenna violations.
+
+| Attempt | Request delta | In-flow setup (ns) | Extracted setup (ns) | Setup TNS (ns) | Setup paths | Artifacts |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | seed 1, 35 % | +0.972 | -0.429 | -0.832 | 3 | committed route |
+| 2 | seed 2, 35 % | not recorded | -0.125 | -0.125 | 1 | issue report, artifacts discarded |
+| 3 | seed 3, 45 % | +1.386 | -0.505 | -0.505 | 1 | trial, artifacts not kept |
+| 4 | seed 4, 35 % | +1.319 | -0.504 | -0.504 | 1 | trial, artifacts not kept |
+| 5 | seed 5, 35 % | +1.359 | -0.508 | -0.508 | 1 | trial, artifacts not kept |
+
+Seeds 3, 4 and 5 land within 0.004 ns of each other, so the limiting path does not move with placement: a per-stage reading of the committed route at this corner shows nine register-to-register stages with at most 0.05 pF of load on any of them, the two `or4_4` stages at about 8.7 ns each, and the extracted SPEF adding about 4 ns spread over all nine (more capacitance, and slower slews compounding through the chain). The pinned flow (klayout-tools 0.8.0) repairs setup only against the placement-stage estimate, carries no setup margin and never repairs against the global-route estimate or the extracted SPEF; that gap is 2AMLogic/klayout-tools#8464.
 
 ## Functional verification
 

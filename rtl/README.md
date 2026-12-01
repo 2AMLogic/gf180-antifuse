@@ -473,7 +473,9 @@ N = 32 one and at its corner, is
 [`characterization/REPORT_N3.md`](characterization/REPORT_N3.md) (generated
 by `characterization/report_n3.py`; `--write` after a re-run). It includes
 one result that is not clean: post-route setup fails at `ss_125C_1v62` by
-0.429 ns on 3 paths, recorded as measured.
+0.429 ns on 3 paths, recorded as measured; the bounded five-attempt P&R sweep
+of #646 did not close it (best -0.125 ns, seed 2) and is tabulated in the
+report, with the timing choice left to the operator.
 
 ```sh
 rtl/synth/n3/run_synth.sh          # klt synthesize with parameters.N = 3
