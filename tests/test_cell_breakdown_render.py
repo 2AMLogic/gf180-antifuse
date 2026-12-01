@@ -46,7 +46,7 @@ class GoldenRecord(unittest.TestCase):
         self.assertIs(RE.render_any, RE.RENDER.render_any)
         with mock.patch.object(RE.RENDER, "stored_record_id", return_value=STORED_RID), \
              mock.patch("time.gmtime", return_value=FROZEN):
-            results = RE.results_from_reports(BY_N[1], RID, PARAMS, base_dir=CORNERS / RID)
+            results = RE.results_from_reports(RID, base_dir=CORNERS / RID)
             out = RE.render_any(PDK, BY_N[1], RID, results, PARAMS, None, None)
         self.assertEqual(set(results), {"access_op", "access_ac", "cap_op", "cap_ac", "trigger"})
         golden = (ROOT / "tests" / "fixtures" / "render" / "cell-breakdown-c1.md").read_text()
@@ -61,7 +61,7 @@ class ConvergenceRecord(unittest.TestCase):
         with mock.patch.dict(second.M.ACCESS_RATING_V, {1: 12.345}):
             for runner, rating in ((RE, first_rating), (second, 12.345)):
                 with self.subTest(rating=rating):
-                    results = runner.results_from_reports(BY_N[1], rid, PARAMS, base_dir=CORNERS / rid)
+                    results = runner.results_from_reports(rid, base_dir=CORNERS / rid)
                     record = runner.render_any(PDK, BY_N[1], rid, results, PARAMS, None, None)
                     self.assertIn(f"Access-device rating {rating:g} V ", record)
 

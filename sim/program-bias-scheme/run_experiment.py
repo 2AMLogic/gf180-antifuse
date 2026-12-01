@@ -3,9 +3,10 @@
 access-device ratings, per candidate and per PVT corner (issue #90).
 
 Two things, both reusing sim/cell-breakdown-model as a library (deck
-helpers, breakdown wrapper, candidate definitions, corner grid, klt runner),
-so the stimulus levels, the 45-corner grid and the assumed breakdown
-parameters are identical by construction:
+helpers, breakdown wrapper, candidate definitions, corner grid, klt runner,
+environment preflight and per-bench submission), so the stimulus levels, the
+45-corner grid and the assumed breakdown parameters are identical by
+construction:
 
   --retabulate   Re-tabulate the EXISTING fleet evidence of the BL-driven
                  program leg (cell-breakdown-model `progc_*` benches, records
@@ -31,9 +32,11 @@ design/breakdown/breakdown_params.spice (V_bd 8.0 / 15.2 / 7.9 V). Nothing
 here relaxes or edits a ratified spec.
 
 The library itself lives in the siblings model.py (bench/drive constants,
-deck-body and request builders, saved-report loaders) and render.py (the
-record renderers); this file is the CLI driver and re-exports their
-surface, so loading run_experiment.py as a library (as compare_vbd.py and
+deck-body and request builders, saved-report loader, per-level statistics)
+and render.py (the record renderers); this file is the CLI driver and
+re-exports their surface through a module ``__getattr__`` / ``__dir__`` pair
+only -- it qualifies its own calls ``M.*`` / ``RENDER.*`` and re-binds nothing
+eagerly -- so loading run_experiment.py as a library (as compare_vbd.py and
 the tests do) keeps every attribute unchanged.
 """
 
@@ -53,7 +56,6 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import evidence_store as ES  # noqa: E402
 from harness.modload import facade_hooks, load_module  # noqa: E402
-from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
@@ -63,21 +65,6 @@ from harness import report as R  # noqa: E402
 # model first: render.py reuses the already-loaded copy from sys.modules.
 M = load_module(THIS_DIR / "model.py", "sim_pbs_model")
 RENDER = load_module(THIS_DIR / "render.py", "sim_pbs_render")
-
-# The library surface the CLI below calls directly (everything else is
-# re-exported lazily through __getattr__).
-CB = M.CB
-CHAR = M.CHAR
-BENCHES = M.BENCHES
-LEGACY_BENCHES = M.LEGACY_BENCHES
-GWD_BENCHES = M.GWD_BENCHES
-body_pl = M.body_pl
-make_request = M.make_request
-collect = M.collect
-load_saved = M.load_saved
-render_retab = RENDER.render_retab
-render_pl = RENDER.render_pl
-
 
 # Library surface of model.py/render.py, read through live (see modload.facade_hooks).
 __getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
@@ -90,12 +77,12 @@ __getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 def smoke(pdk, cand, bench: str, params: dict, idx: int = 3) -> int:
     """ONE corner of ONE bench, locally -- a debug probe, not evidence."""
-    defaults = CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
+    defaults = M.CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
     work = THIS_DIR / ".work" / f"smoke-{time.strftime('%Y%m%d-%H%M%S')}-c{cand.n}-{bench}"
     work.mkdir(parents=True)
-    body, ms = body_pl(pdk, cand, defaults, work, str(pdk.variant_dir), bench, params)
+    body, ms = M.body_pl(pdk, cand, defaults, work, str(pdk.variant_dir), bench, params)
     (work / "body.spice").write_text(body)
-    req = make_request(bench, cand, pdk, ms, params)
+    req = M.make_request(cand, pdk, ms, params)
     corners = req["corners"]
     corners["process"] = corners["process"][:1]
     corners["temperature_c"] = [27.0]
@@ -103,7 +90,7 @@ def smoke(pdk, cand, bench: str, params: dict, idx: int = 3) -> int:
     corners["supply_v"] = {"vamp": [vals[idx]]}        # default index 3 = 1.0 x V_bd
     req["backend"] = "local"
     (work / "request.json").write_text(json.dumps(req, indent=2))
-    report, err = CB.run_klt(work / "request.json", work / "klt", "local")
+    report, err = M.CB.run_klt(work / "request.json", work / "klt", "local")
     if report is None or "corners" not in report:
         print(f"smoke {bench}: klt failed: {err or report}")
         return 1
@@ -124,16 +111,15 @@ def render_only(pdk, cand, rid: str, base_params: dict, note: str | None = None,
     with an empty convergence table and no per-bench sections, and write_once
     makes that permanent, so error out instead.
     """
-    params = CB.apply_vbd_case(base_params, vbd_case, cand.n)
-    res = load_saved(cand, rid, params,
-                     base_dir=ES.run_dir_for_reading("program-bias-scheme", rid, REPO_ROOT,
-                                                     THIS_DIR / "corners" / rid))
+    params = M.CB.apply_vbd_case(base_params, vbd_case, cand.n)
+    res = M.load_saved(rid, base_dir=ES.run_dir_for_reading("program-bias-scheme", rid, REPO_ROOT,
+                                                            THIS_DIR / "corners" / rid))
     if not res:
         print(f"ERROR: no saved reports for {rid} (disk or artifact store)", file=sys.stderr)
         return 2
     R.write_once(THIS_DIR / "records" / f"{rid}.md",
-                 CB.tag_record(render_pl(pdk, cand, rid, params, res, note),
-                               CB.sensitivity_block(vbd_case, cand.n, params)))
+                 M.CB.tag_record(RENDER.render_pl(pdk, cand, rid, params, res, note),
+                                 M.CB.sensitivity_block(vbd_case, cand.n, params)))
     print(f"record: records/{rid}.md (rendered from saved reports)")
     return 0
 
@@ -142,9 +128,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pdk-root", default=None)
     ap.add_argument("--candidates", default="1,2,3")
-    ap.add_argument("--benches", default=",".join(LEGACY_BENCHES),
-                    help="comma list; the Candidate 3 gate/well benches (" + ",".join(GWD_BENCHES) +
-                         ") are opt-in: --candidates 3 --benches " + ",".join(GWD_BENCHES))
+    ap.add_argument("--benches", default=",".join(M.LEGACY_BENCHES),
+                    help="comma list; the Candidate 3 gate/well benches (" + ",".join(M.GWD_BENCHES) +
+                         ") are opt-in: --candidates 3 --benches " + ",".join(M.GWD_BENCHES))
     ap.add_argument("--retabulate", action="store_true", help="re-tabulate existing BL-driven evidence (no sim)")
     ap.add_argument("--retab-src", default=None, metavar="RECORD_ID",
                     help="with --retabulate and ONE candidate: re-tabulate this cell-breakdown-model record's "
@@ -156,31 +142,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--render", default=None, metavar="RECORD_ID",
                     help="(re)write records/RECORD_ID.md from saved reports of ONE candidate; no simulation")
     ap.add_argument("--note", default=None)
-    ap.add_argument("--vbd-case", choices=tuple(CB.SOURCED_VBD), default=None,
+    ap.add_argument("--vbd-case", choices=tuple(M.CB.SOURCED_VBD), default=None,
                     help="V_bd sensitivity point (#130): per-candidate override of bd_ebd to the sourced BVox "
                          "typ/floor value; the shared parameter file is not changed")
     ap.add_argument("--klt", default="klt")
     args = ap.parse_args(argv)
-    CB.KLT_CMD[:] = args.klt.split()
-    try:
-        pdk = P.resolve_pdk(args.pdk_root)
-    except P.PDKNotFoundError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3
-    if not shutil.which(CB.KLT_CMD[0]):
-        print(f"ERROR: {CB.KLT_CMD[0]} not on PATH", file=sys.stderr)
-        return 3
-    base_params, perr = CB.CHECK.parse_params((CB.BD_DIR / "breakdown_params.spice").read_text())
-    if perr:
-        print("ERROR: breakdown_params.spice fails provenance checks", file=sys.stderr)
-        return 3
-    params = base_params
-    by_n = {c.n: c for c in CHAR.CANDIDATES}
+    pdk, base_params, rc = M.CB.check_environment(args.klt, args.pdk_root)
+    if rc:
+        return rc
+    by_n = {c.n: c for c in M.CHAR.CANDIDATES}
     wanted = [int(x) for x in args.candidates.split(",") if x.strip()]
 
     if args.smoke:
         n, bench, *ix = args.smoke.split(":")
-        return smoke(pdk, by_n[int(n)], bench, CB.apply_vbd_case(base_params, args.vbd_case, int(n)),
+        return smoke(pdk, by_n[int(n)], bench, M.CB.apply_vbd_case(base_params, args.vbd_case, int(n)),
                      int(ix[0]) if ix else 3)
     if args.render:
         return render_only(pdk, by_n[wanted[0]], args.render, base_params, args.note, args.vbd_case)
@@ -191,36 +166,36 @@ def main(argv: list[str] | None = None) -> int:
         rc = 0
         for n in wanted:
             cand = by_n[n]
-            params = CB.apply_vbd_case(base_params, args.vbd_case, n)
+            params = M.CB.apply_vbd_case(base_params, args.vbd_case, n)
             if args.vbd_case and not args.retab_src:
                 print("ERROR: --vbd-case with --retabulate needs --retab-src (the sensitivity run's record id)",
                       file=sys.stderr)
                 return 2
             rid = R.allocate_record_id(THIS_DIR, REPO_ROOT)
-            body = render_retab(pdk, cand, rid, params, args.note, args.retab_src)
+            body = RENDER.render_retab(cand, rid, params, args.note, args.retab_src)
             if body is None:
                 rc = 2   # no progc_* reports anywhere: no empty append-only record
                 continue
             R.write_once(THIS_DIR / "records" / f"{rid}.md",
-                         CB.tag_record(body, CB.sensitivity_block(args.vbd_case, n, params)))
+                         M.CB.tag_record(body, M.CB.sensitivity_block(args.vbd_case, n, params)))
             print(f"Candidate {n}: records/{rid}.md (re-tabulation, no simulation)")
             time.sleep(1.1)
         return rc
 
     benches = [b for b in args.benches.split(",") if b.strip()]
-    unknown = [b for b in benches if b not in BENCHES]
+    unknown = [b for b in benches if b not in M.BENCHES]
     if unknown:
         print(f"ERROR: unknown bench(es) {unknown}", file=sys.stderr)
         return 2
-    if any(b in GWD_BENCHES for b in benches) and wanted != [3]:
+    if any(b in M.GWD_BENCHES for b in benches) and wanted != [3]:
         print("ERROR: the gate/well-drive benches are defined for Candidate 3 only (--candidates 3)", file=sys.stderr)
         return 2
     dirty = R.git_is_dirty(REPO_ROOT)
     rc = 0
     for n in wanted:
         cand = by_n[n]
-        params = CB.apply_vbd_case(base_params, args.vbd_case, n)
-        defaults = CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
+        params = M.CB.apply_vbd_case(base_params, args.vbd_case, n)
+        defaults = M.CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
         rid = args.resume or R.allocate_record_id(THIS_DIR, REPO_ROOT)
         print(f"== Candidate {n} (Region {cand.region}) record {rid}" + (" (resumed)" if args.resume else ""))
         if not args.resume:
@@ -229,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         # resume reads the run dir directly: resuming happens before a successful
         # publish, and publish is what removes the stored sources. base_dir is
         # passed explicitly so a monkey-patched THIS_DIR (tests) is honored.
-        results = load_saved(cand, rid, params, base_dir=THIS_DIR / "corners" / rid) if args.resume else {}
+        results = M.load_saved(rid, base_dir=THIS_DIR / "corners" / rid) if args.resume else {}
         for bench in benches:
             if bench in results:
                 continue
@@ -237,28 +212,15 @@ def main(argv: list[str] | None = None) -> int:
             if args.resume and bdir.exists():
                 shutil.rmtree(bdir)   # interrupted submit: no report.json, nothing to preserve but the request
             bdir.mkdir(parents=True, exist_ok=False)
-            body, ms = body_pl(pdk, cand, defaults, bdir, CB.fleet_lib_root(pdk), bench, params)
-            R.write_once(bdir / "body.spice", body)
-            req = make_request(bench, cand, pdk, ms, params)
-            R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
-            t0 = time.time()
-            report, err = CB.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
-            if report is not None:
-                text, full_sha = R.klt_report_payload(report, indent=2)
-                R.write_once(bdir / "report.json", text)
-                R.write_once(bdir / "report.json.sha256", full_sha + "\n")
-            res = collect(bench, report, err, bdir, cand, params)
-            if res.error:
-                R.write_once(bdir / "submit-error.txt", res.error + "\n")
+            body, ms = M.body_pl(pdk, cand, defaults, bdir, M.CB.fleet_lib_root(pdk), bench, params)
+            res = M.CB.submit_bench(bench, bdir, body, M.make_request(cand, pdk, ms, params))
             results[bench] = res
-            job = (res.remote or {}).get("job_id") if res.remote else None
-            print(f"   {bench}: {res.status} ({len(res.corner_status)} corners, {time.time()-t0:.0f}s, job {job})"
-                  + (f" ERROR {res.error[:300]}" if res.error else ""), flush=True)
             if res.status not in ("pass", "pass_partial"):
                 rc = 1
-        R.write_once(THIS_DIR / "netlist-snapshots" / f"{rid}.spice", CB.snapshot(cand))
-        R.write_once(THIS_DIR / "records" / f"{rid}.md", CB.tag_record(render_pl(pdk, cand, rid, params, results, args.note),
-                                   CB.sensitivity_block(args.vbd_case, n, params)))
+        R.write_once(THIS_DIR / "netlist-snapshots" / f"{rid}.spice", M.CB.snapshot(cand))
+        R.write_once(THIS_DIR / "records" / f"{rid}.md",
+                     M.CB.tag_record(RENDER.render_pl(pdk, cand, rid, params, results, args.note),
+                                     M.CB.sensitivity_block(args.vbd_case, n, params)))
         print(f"   record: records/{rid}.md")
         rc |= ES.publish_for_runner("program-bias-scheme", rid, THIS_DIR / "corners" / rid, REPO_ROOT)
         time.sleep(1.1)
