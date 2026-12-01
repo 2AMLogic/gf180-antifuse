@@ -212,7 +212,7 @@ def render_mc_record(record_id, pdk, dirty, n, sections, unevidenced, failures, 
          f"- **Region III**: Candidate 3's read path is unproven (tracked in #75); its programmed-side rows are "
          "reported as measured and are **not** a pass.",
          f"- **PDK**: `{pdk.variant}`, open_pdks `{pdk.revision}`.",
-         f"- **Fleet job ids** (`environment.remote.job_id` per request): "
+         f"- **Fleet job ids** (`job_id` of each `environment.remote` job record, per request): "
          + (", ".join(f"`{k}` {v}" for k, v in sorted(remotes.items())) or "none recorded"),
          "- **Result**:", ""]
     for title, body in sections:
