@@ -151,7 +151,7 @@ def render_mc_offset(per_point: dict) -> str:
     return "\n".join(L)
 
 
-def render_mc_margin(cand: int, per_point: dict) -> str:
+def render_mc_margin(per_point: dict) -> str:
     names = {"U": "unprogrammed", "Plo": f"programmed, R_prog={B.R_PROG_ASSUMED['lo']/1e3:.0f}k (ASSUMED)",
              "Phi": f"programmed, R_prog={B.R_PROG_ASSUMED['hi']/1e3:.0f}k (ASSUMED)"}
     L = [f"| corner point | side | access sizing | samples | correct | yield (point) | "
@@ -236,7 +236,7 @@ def render_mc_record(record_id, pdk, dirty, n, sections, unevidenced, failures, 
 # Corner-record
 # ---------------------------------------------------------------------------
 
-def render_record(record_id, pdk, dirty, wanted, sections, unevidenced, failures) -> str:
+def render_record(record_id, pdk, dirty, sections, unevidenced, failures) -> str:
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     L = [f"# Record {record_id}", "",
          f"- **Record ID**: {record_id}",
