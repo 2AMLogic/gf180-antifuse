@@ -26,6 +26,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 NETLISTS = ROOT / "design/netlists"
 KLT = Path(sys.executable).with_name("klt")
+sys.path.insert(0, str(HERE.parent))
+from gds_helpers import add_leaf as seed_leaf
+from gds_helpers import check_stream, wire, write_gds
 LEGS = ("program_leg", "read_leg")
 TOP = "demo_legs"
 # Interface of the composed block in schematic order; BLG_I is the Region I
@@ -90,17 +93,8 @@ def run_seed(work, env, generator, params, name):
 
 
 def add_leaf(layout, path):
-    """Copy masks without the seed's internal pin texts."""
-    source = db.Layout()
-    source.read(str(path))
-    source.top_cell().flatten(-1, True)
-    for index in source.layer_indices():
-        if source.get_info(index).datatype == 10:
-            source.top_cell().shapes(index).clear()
-    leaf = layout.create_cell(path.stem)
-    # The primitive-only PDK can emit 1 nm units while an installation with
-    # technology LEF emits 0.5 nm. Copy the physical tree across these grids.
-    leaf.copy_tree(source.top_cell())
+    """Copy masks without the seed's internal pin texts; the resistor gains its dualgate."""
+    leaf = seed_leaf(layout, path)
     if path.stem in RES:
         # The LVS deck derives the _6p0 resistor as poly2 & res_mk & resistor
         # & dualgate; DV.8 wants the dualgate to enclose every poly2 by 0.4 um.
@@ -108,15 +102,6 @@ def add_leaf(layout, path):
         enclosure = round(DUALGATE_ENCLOSURE / layout.dbu)
         leaf.shapes(layout.layer(DUALGATE, 0)).insert(poly.enlarged(enclosure, enclosure))
     return leaf
-
-
-def wire(layout, cell, metal, x, y, end_x, end_y, width=0.42):
-    if x != end_x and y != end_y:
-        raise ValueError("Routes must be orthogonal")
-    half = width / 2
-    bounds = db.DBox(min(x, end_x) - half, min(y, end_y) - half,
-                     max(x, end_x) + half, max(y, end_y) + half)
-    cell.shapes(layout.layer(metal, 0)).insert(bounds)
 
 
 def subckt(name):
@@ -249,10 +234,7 @@ def draw_leg(leg, work, destination):
     dest = destination / leg
     dest.mkdir(exist_ok=True)
     (dest / "reference.spice").write_text("\n".join(reference) + "\n")
-    options = db.SaveLayoutOptions()
-    options.dbu = 0.001
-    options.gds2_write_timestamps = False
-    layout.write(str(dest / (leg + ".gds")), options)
+    write_gds(layout, dest / (leg + ".gds"), dbu=0.001)
     return pins, reference
 
 
@@ -352,9 +334,7 @@ def compose(destination):
         top.shapes(layout.layer(42, 10)).insert(db.DText(name, x, max(y for _, _, y in sites)))
     references.append(".ends")
     (destination / "reference.spice").write_text("\n".join(references) + "\n")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(destination / (TOP + ".gds")), options)
+    write_gds(layout, destination / (TOP + ".gds"))
     return references
 
 
@@ -383,19 +363,6 @@ def footprint(destination):
     record["delta"]["area_um2"] = round(block["area_um2"] - area, 3)
     (destination / "footprint.json").write_text(json.dumps(record, indent=2) + "\n")
     return record
-
-
-def check_stream(expected, generated):
-    if expected.read_bytes() == generated.read_bytes():
-        return
-    first, second = db.Layout(), db.Layout()
-    first.read(str(expected))
-    second.read(str(generated))
-    differ = db.LayoutDiff()
-    if first.dbu == second.dbu and differ.compare(first, second, db.LayoutDiff.WithMetaInfo, 0):
-        print(f"{expected.name}: identical hierarchy, masks and pin text in different record order")
-        return
-    raise ValueError(f"{expected.name}: hierarchy, shape properties or text differs")
 
 
 def main():
