@@ -3,8 +3,28 @@
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 
+### 2026-12-01
+
+- **Issue #654** (closed): Pin the post-layout demo-leg measurement definitions with tests (selected-cell ammeter, exclusion threshold)
+- **Issue #657** (closed): layout/demo_legs/generate.py: tag() has no production caller after leaf_name's removal
+- **PR #656**: test(sim): pin the selected-cell ammeter in every program-bench deck
+- **PR #659**: refactor: drop unused tag() leaf-name formatter from demo_legs
+
 ### 2026-11-30
 
+- **Issue #633** (closed): Run 3 demo: draw the 3 x 3 array with its row and column selectors
+- **Issue #635** (closed): Run 3 demo: re-size the SPI digital macro for nine bits and assemble the demo top with its pads
+- **Issue #643** (closed): 3 x 3 demo record: pin-interface table does not render, plus two test/naming nits
+- **Issue #645** (closed): Two recorded-evidence tables do not render: unescaped pipes in the header row
+- **Issue #651** (closed): CI check: fail on Markdown tables whose header and delimiter rows disagree in cell count
+- **Issue #652** (closed): CI does not rebuild-and-check layout/demo_top (and layout/run3_top) committed streams
+- **PR #641**: feat: generate the 3 x 3 demo array via the shared array generators
+- **PR #644**: fix: make array_3x3 pin table render, pass assert msg, rename PAIRS
+- **PR #647**: feat: build the N=3 digital macro and assemble the nine-bit demo top with its pad table
+- **PR #649**: fix: escape the |avg| pipes in the integrated-transition pulse table header
+- **PR #650**: feat(layout): lay out the Run 3 demo program and read legs with DRC, LVS and extraction
+- **PR #653**: feat: check Markdown table header widths in CI
+- **PR #655**: ci: rebuild and check demo_top and run3_top streams via PEP-723-pinned scripts
 - **Issue #118** (closed): Attest T1 item 10 repo hygiene for the analog and digital partitions
 - **PR #630**: feat(signoff): attest T1 item 10 repo hygiene for both partitions
 - **Issue #313** (closed): sim/program-read-legs: capacity_wait_s spends the same per-submit subprocess budget as the run, and a subprocess timeout is not retried
