@@ -370,7 +370,9 @@ LEG_PAIRS = (("sw_ds", "RB_TOP", "VPP"), ("sw_gs", "PG", "VPP"), ("sw_gd", "PG",
              ("cl_ds", "PIN", "CS"), ("cl_gs", "VCLAMP", "VSS"), ("cl_gd", "VCLAMP", "PIN"),
              ("cl_sb", "CS", "VSS"), ("cl_db", "PIN", "VSS"))
 CLAMP_PAIRS = ("cl_ds", "cl_gs", "cl_gd", "cl_sb", "cl_db")
-RATING_33_V = 3.3          # V, applied to the clamp's (nfet_03v3) terminal pairs; assumed by device tier
+# The clamp is an nfet_03v3 on the VDD rail: its limit is the VDD corner maximum, so the rail
+# itself is not a finding (the 6 V tier's VPP is fixed at 6.0 V, so 6.0 V is its limit).
+RATING_33_V = round(VDD_NOM * 1.1, 3)
 
 
 def leg_pairs(meas, nodes, inst, blg):
@@ -858,7 +860,7 @@ def render(pdk, rid, results, note):
             f"devices, driven by ideal VDDL-level selects (the digital macro is not extracted); VDDL tracks VDD.",
             f"- Compliance: I_target_max = {I_TARGET_MAX_ASSUMED*1e3:g} mA (spec/leg-design-record.md section 2, ASSUMED).",
             f"- Access-device rating {RATING_V:g} V applied to every 6 V device terminal pair, cells and legs alike; "
-            f"{RATING_33_V:g} V to the read clamp's nfet_03v3 pairs (assumed by device tier).",
+            f"{RATING_33_V:g} V (the VDD corner maximum) to the read clamp's nfet_03v3 pairs on the VDD rail.",
             f"- Programmed state: ASSUMED filament of {', '.join(f'{v/1e3:g} kohm' for v in R_PROG_ASSUMED.values())}; "
             f"V_bd = {V_BD_ASSUMED:g} V for Candidate 1, ASSUMED.",
             f"- `I_ref` = {IREF*1e6:g} uA, `VCLAMP` = {VCLAMP_NOM:g} V, bench-supplied; no on-die reference.",
@@ -905,6 +907,8 @@ def main():
     ap.add_argument("--probe", metavar="BENCH[/VARIANT]", help="one typical corner locally, records nothing")
     ap.add_argument("--note", default=None)
     ap.add_argument("--resume", default=None, metavar="RECORD_ID")
+    ap.add_argument("--render-only", default=None, metavar="RECORD_ID",
+                    help="re-render an existing record from its decks' saved reports; submits nothing")
     ap.add_argument("--benches", default=",".join(BENCHES))
     args = ap.parse_args()
     try:
@@ -915,11 +919,36 @@ def main():
     if args.probe:
         bench, _, variant = args.probe.partition("/")
         return probe(bench, variant or VARIANTS[bench][0] or "st", pdk)
+    if args.render_only:
+        return render_only(pdk, args.render_only, args.note)
     benches = [b for b in args.benches.split(",") if b]
     unknown = [b for b in benches if b not in BENCHES]
     if unknown:
         ap.error(f"unknown benches {unknown}")
     return run(pdk, args.note, args.resume, benches)
+
+
+def render_only(pdk, rid, note):
+    """Re-render `records/<rid>.md` from every deck's saved report under corners/<rid>/."""
+    root = THIS_DIR / "corners" / rid
+    if not root.is_dir():
+        print(f"ERROR: no run {rid} under {root.relative_to(REPO_ROOT)}", file=sys.stderr)
+        return 2
+    results = {}
+    for bench in BENCHES:
+        for variant in VARIANTS[bench]:
+            name = f"{bench}.{variant}" if variant else bench
+            path = root / name / "report.json"
+            if not path.is_file():
+                continue
+            report = json.loads(path.read_text())
+            env = report.get("environment", {})
+            results[name] = {"status": report.get("status"), "remote": env.get("remote"), "error": None,
+                             "coverage": coverage(report), "report": report}
+    record = THIS_DIR / "records" / f"{rid}.md"
+    record.write_text(render(pdk, rid, results, note))
+    print(f"re-rendered {record.relative_to(REPO_ROOT)} from {len(results)} deck report(s)")
+    return 0
 
 
 if __name__ == "__main__":

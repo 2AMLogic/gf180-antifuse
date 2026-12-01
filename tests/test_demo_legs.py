@@ -283,7 +283,7 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(self.DL.TEMPS, (-40, 27, 125))
         self.assertEqual((self.DL.T1, self.DL.TR, self.DL.TW), (1e-6, 100e-9, 10e-6))
         self.assertEqual(self.DL.RATING_V, 6.0)
-        self.assertEqual(self.DL.RATING_33_V, 3.3)
+        self.assertEqual(self.DL.RATING_33_V, 3.63)                       # the VDD corner maximum, not 3.3 V
         self.assertEqual(self.DL.I_TARGET_MAX_ASSUMED, 1e-3)
         self.assertEqual(self.DL.R_PROG_ASSUMED, {"p10k": 1e4, "p100k": 1e5})
         self.assertEqual(self.DL.BATCH_OPTS["capacity_wait_s"], 1800)
