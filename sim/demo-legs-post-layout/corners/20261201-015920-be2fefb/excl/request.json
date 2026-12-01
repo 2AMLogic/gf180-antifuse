@@ -1,0 +1,215 @@
+{
+  "netlist": "body.spice",
+  "engine": "ngspice",
+  "backend": "batch",
+  "batch": {
+    "capacity_wait_s": 1800
+  },
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "typical",
+        "sections": [
+          "typical",
+          "moscap_typical",
+          "res_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "moscap_ff",
+          "res_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "moscap_ss",
+          "res_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "moscap_typical",
+          "res_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "moscap_typical",
+          "res_typical"
+        ]
+      }
+    ],
+    "supply_v": {
+      "VDD": [
+        2.97,
+        3.3,
+        3.63
+      ],
+      "VCLAMP": [
+        1.62,
+        1.8,
+        1.98
+      ]
+    },
+    "temperature_c": [
+      -40,
+      27,
+      125
+    ]
+  },
+  "measurements": [
+    {
+      "name": "p0r0_bl0_ipg",
+      "expr": "(v(xp0r0_bl0da.blg_i__t1)-v(p0r0_bl0blg))/18.776"
+    },
+    {
+      "name": "p0r0_bl0_ird",
+      "expr": "(v(xp0r0_bl0da.blg_i__t2)-v(p0r0_bl0blg))/32.5002+(v(xp0r0_bl0da.blg_i__t8)-v(p0r0_bl0blg))/32.352+(v(xp0r0_bl0da.blg_i__t7)-v(p0r0_bl0blg))/32.2069+(v(xp0r0_bl0da.blg_i__t5)-v(p0r0_bl0blg))/32.0649+(v(xp0r0_bl0da.blg_i__t6)-v(p0r0_bl0blg))/31.9261"
+    },
+    {
+      "name": "p0r0_bl0_vbl",
+      "expr": "v(p0r0_bl0blg)"
+    },
+    {
+      "name": "p0r0_bl0_vrdata",
+      "expr": "v(p0r0_bl0rdata)"
+    },
+    {
+      "name": "p0r0_bl6_ipg",
+      "expr": "(v(xp0r0_bl6da.blg_i__t1)-v(p0r0_bl6blg))/18.776"
+    },
+    {
+      "name": "p0r0_bl6_ird",
+      "expr": "(v(xp0r0_bl6da.blg_i__t2)-v(p0r0_bl6blg))/32.5002+(v(xp0r0_bl6da.blg_i__t8)-v(p0r0_bl6blg))/32.352+(v(xp0r0_bl6da.blg_i__t7)-v(p0r0_bl6blg))/32.2069+(v(xp0r0_bl6da.blg_i__t5)-v(p0r0_bl6blg))/32.0649+(v(xp0r0_bl6da.blg_i__t6)-v(p0r0_bl6blg))/31.9261"
+    },
+    {
+      "name": "p0r0_bl6_vbl",
+      "expr": "v(p0r0_bl6blg)"
+    },
+    {
+      "name": "p0r0_bl6_vrdata",
+      "expr": "v(p0r0_bl6rdata)"
+    },
+    {
+      "name": "p1r0_bl0_ipg",
+      "expr": "(v(xp1r0_bl0da.blg_i__t1)-v(p1r0_bl0blg))/18.776"
+    },
+    {
+      "name": "p1r0_bl0_ird",
+      "expr": "(v(xp1r0_bl0da.blg_i__t2)-v(p1r0_bl0blg))/32.5002+(v(xp1r0_bl0da.blg_i__t8)-v(p1r0_bl0blg))/32.352+(v(xp1r0_bl0da.blg_i__t7)-v(p1r0_bl0blg))/32.2069+(v(xp1r0_bl0da.blg_i__t5)-v(p1r0_bl0blg))/32.0649+(v(xp1r0_bl0da.blg_i__t6)-v(p1r0_bl0blg))/31.9261"
+    },
+    {
+      "name": "p1r0_bl0_vbl",
+      "expr": "v(p1r0_bl0blg)"
+    },
+    {
+      "name": "p1r0_bl0_vrdata",
+      "expr": "v(p1r0_bl0rdata)"
+    },
+    {
+      "name": "p1r0_bl6_ipg",
+      "expr": "(v(xp1r0_bl6da.blg_i__t1)-v(p1r0_bl6blg))/18.776"
+    },
+    {
+      "name": "p1r0_bl6_ird",
+      "expr": "(v(xp1r0_bl6da.blg_i__t2)-v(p1r0_bl6blg))/32.5002+(v(xp1r0_bl6da.blg_i__t8)-v(p1r0_bl6blg))/32.352+(v(xp1r0_bl6da.blg_i__t7)-v(p1r0_bl6blg))/32.2069+(v(xp1r0_bl6da.blg_i__t5)-v(p1r0_bl6blg))/32.0649+(v(xp1r0_bl6da.blg_i__t6)-v(p1r0_bl6blg))/31.9261"
+    },
+    {
+      "name": "p1r0_bl6_vbl",
+      "expr": "v(p1r0_bl6blg)"
+    },
+    {
+      "name": "p1r0_bl6_vrdata",
+      "expr": "v(p1r0_bl6rdata)"
+    },
+    {
+      "name": "p0r1_bl0_ipg",
+      "expr": "(v(xp0r1_bl0da.blg_i__t1)-v(p0r1_bl0blg))/18.776"
+    },
+    {
+      "name": "p0r1_bl0_ird",
+      "expr": "(v(xp0r1_bl0da.blg_i__t2)-v(p0r1_bl0blg))/32.5002+(v(xp0r1_bl0da.blg_i__t8)-v(p0r1_bl0blg))/32.352+(v(xp0r1_bl0da.blg_i__t7)-v(p0r1_bl0blg))/32.2069+(v(xp0r1_bl0da.blg_i__t5)-v(p0r1_bl0blg))/32.0649+(v(xp0r1_bl0da.blg_i__t6)-v(p0r1_bl0blg))/31.9261"
+    },
+    {
+      "name": "p0r1_bl0_vbl",
+      "expr": "v(p0r1_bl0blg)"
+    },
+    {
+      "name": "p0r1_bl0_vrdata",
+      "expr": "v(p0r1_bl0rdata)"
+    },
+    {
+      "name": "p0r1_bl6_ipg",
+      "expr": "(v(xp0r1_bl6da.blg_i__t1)-v(p0r1_bl6blg))/18.776"
+    },
+    {
+      "name": "p0r1_bl6_ird",
+      "expr": "(v(xp0r1_bl6da.blg_i__t2)-v(p0r1_bl6blg))/32.5002+(v(xp0r1_bl6da.blg_i__t8)-v(p0r1_bl6blg))/32.352+(v(xp0r1_bl6da.blg_i__t7)-v(p0r1_bl6blg))/32.2069+(v(xp0r1_bl6da.blg_i__t5)-v(p0r1_bl6blg))/32.0649+(v(xp0r1_bl6da.blg_i__t6)-v(p0r1_bl6blg))/31.9261"
+    },
+    {
+      "name": "p0r1_bl6_vbl",
+      "expr": "v(p0r1_bl6blg)"
+    },
+    {
+      "name": "p0r1_bl6_vrdata",
+      "expr": "v(p0r1_bl6rdata)"
+    },
+    {
+      "name": "p1r1_bl0_ipg",
+      "expr": "(v(xp1r1_bl0da.blg_i__t1)-v(p1r1_bl0blg))/18.776"
+    },
+    {
+      "name": "p1r1_bl0_ird",
+      "expr": "(v(xp1r1_bl0da.blg_i__t2)-v(p1r1_bl0blg))/32.5002+(v(xp1r1_bl0da.blg_i__t8)-v(p1r1_bl0blg))/32.352+(v(xp1r1_bl0da.blg_i__t7)-v(p1r1_bl0blg))/32.2069+(v(xp1r1_bl0da.blg_i__t5)-v(p1r1_bl0blg))/32.0649+(v(xp1r1_bl0da.blg_i__t6)-v(p1r1_bl0blg))/31.9261"
+    },
+    {
+      "name": "p1r1_bl0_vbl",
+      "expr": "v(p1r1_bl0blg)"
+    },
+    {
+      "name": "p1r1_bl0_vrdata",
+      "expr": "v(p1r1_bl0rdata)"
+    },
+    {
+      "name": "p1r1_bl6_ipg",
+      "expr": "(v(xp1r1_bl6da.blg_i__t1)-v(p1r1_bl6blg))/18.776"
+    },
+    {
+      "name": "p1r1_bl6_ird",
+      "expr": "(v(xp1r1_bl6da.blg_i__t2)-v(p1r1_bl6blg))/32.5002+(v(xp1r1_bl6da.blg_i__t8)-v(p1r1_bl6blg))/32.352+(v(xp1r1_bl6da.blg_i__t7)-v(p1r1_bl6blg))/32.2069+(v(xp1r1_bl6da.blg_i__t5)-v(p1r1_bl6blg))/32.0649+(v(xp1r1_bl6da.blg_i__t6)-v(p1r1_bl6blg))/31.9261"
+    },
+    {
+      "name": "p1r1_bl6_vbl",
+      "expr": "v(p1r1_bl6blg)"
+    },
+    {
+      "name": "p1r1_bl6_vrdata",
+      "expr": "v(p1r1_bl6rdata)"
+    }
+  ],
+  "options": {
+    "timeout_s": 300,
+    "keep_artifacts": true,
+    "stage_model_inputs": true
+  },
+  "remote": {
+    "hosts": 5
+  },
+  "analysis": {
+    "kind": "op",
+    "args": ""
+  }
+}

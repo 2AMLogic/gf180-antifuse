@@ -1,0 +1,195 @@
+{
+  "netlist": "body.spice",
+  "engine": "ngspice",
+  "backend": "batch",
+  "batch": {
+    "capacity_wait_s": 1800
+  },
+  "models": {
+    "pdk": "gf180mcuD",
+    "lib": "libs.tech/ngspice/sm141064.ngspice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "typical",
+        "sections": [
+          "typical",
+          "moscap_typical",
+          "res_typical"
+        ]
+      },
+      {
+        "name": "ff",
+        "sections": [
+          "ff",
+          "moscap_ff",
+          "res_ff"
+        ]
+      },
+      {
+        "name": "ss",
+        "sections": [
+          "ss",
+          "moscap_ss",
+          "res_ss"
+        ]
+      },
+      {
+        "name": "fs",
+        "sections": [
+          "fs",
+          "moscap_typical",
+          "res_typical"
+        ]
+      },
+      {
+        "name": "sf",
+        "sections": [
+          "sf",
+          "moscap_typical",
+          "res_typical"
+        ]
+      }
+    ],
+    "supply_v": {
+      "VDD": [
+        2.97,
+        3.3,
+        3.63
+      ],
+      "VCLAMP": [
+        1.62,
+        1.8,
+        1.98
+      ]
+    },
+    "temperature_c": [
+      -40,
+      27,
+      125
+    ]
+  },
+  "measurements": [
+    {
+      "name": "u_ird",
+      "expr": "i(v.xuda.vamc)"
+    },
+    {
+      "name": "u_vbl",
+      "expr": "v(xuda.n5__t2)"
+    },
+    {
+      "name": "u_vcn",
+      "expr": "v(xuda.n_sel_cn)"
+    },
+    {
+      "name": "u_vsense",
+      "expr": "v(xuda.n_sense)"
+    },
+    {
+      "name": "u_vrdata",
+      "expr": "v(urdata)"
+    },
+    {
+      "name": "u_vclamp",
+      "expr": "v(vclamp)"
+    },
+    {
+      "name": "u_iref",
+      "expr": "v(uiref)"
+    },
+    {
+      "name": "u_leg_ipg",
+      "expr": "(v(xuda.blg_i__t1)-v(ublg))/18.776"
+    },
+    {
+      "name": "u_leg_ird",
+      "expr": "(v(xuda.blg_i__t2)-v(ublg))/32.5002+(v(xuda.blg_i__t8)-v(ublg))/32.352+(v(xuda.blg_i__t7)-v(ublg))/32.2069+(v(xuda.blg_i__t5)-v(ublg))/32.0649+(v(xuda.blg_i__t6)-v(ublg))/31.9261"
+    },
+    {
+      "name": "p10k_ird",
+      "expr": "i(v.xp10kda.vamc)"
+    },
+    {
+      "name": "p10k_vbl",
+      "expr": "v(xp10kda.n5__t2)"
+    },
+    {
+      "name": "p10k_vcn",
+      "expr": "v(xp10kda.n_sel_cn)"
+    },
+    {
+      "name": "p10k_vsense",
+      "expr": "v(xp10kda.n_sense)"
+    },
+    {
+      "name": "p10k_vrdata",
+      "expr": "v(p10krdata)"
+    },
+    {
+      "name": "p10k_vclamp",
+      "expr": "v(vclamp)"
+    },
+    {
+      "name": "p10k_iref",
+      "expr": "v(p10kiref)"
+    },
+    {
+      "name": "p10k_leg_ipg",
+      "expr": "(v(xp10kda.blg_i__t1)-v(p10kblg))/18.776"
+    },
+    {
+      "name": "p10k_leg_ird",
+      "expr": "(v(xp10kda.blg_i__t2)-v(p10kblg))/32.5002+(v(xp10kda.blg_i__t8)-v(p10kblg))/32.352+(v(xp10kda.blg_i__t7)-v(p10kblg))/32.2069+(v(xp10kda.blg_i__t5)-v(p10kblg))/32.0649+(v(xp10kda.blg_i__t6)-v(p10kblg))/31.9261"
+    },
+    {
+      "name": "p100k_ird",
+      "expr": "i(v.xp100kda.vamc)"
+    },
+    {
+      "name": "p100k_vbl",
+      "expr": "v(xp100kda.n5__t2)"
+    },
+    {
+      "name": "p100k_vcn",
+      "expr": "v(xp100kda.n_sel_cn)"
+    },
+    {
+      "name": "p100k_vsense",
+      "expr": "v(xp100kda.n_sense)"
+    },
+    {
+      "name": "p100k_vrdata",
+      "expr": "v(p100krdata)"
+    },
+    {
+      "name": "p100k_vclamp",
+      "expr": "v(vclamp)"
+    },
+    {
+      "name": "p100k_iref",
+      "expr": "v(p100kiref)"
+    },
+    {
+      "name": "p100k_leg_ipg",
+      "expr": "(v(xp100kda.blg_i__t1)-v(p100kblg))/18.776"
+    },
+    {
+      "name": "p100k_leg_ird",
+      "expr": "(v(xp100kda.blg_i__t2)-v(p100kblg))/32.5002+(v(xp100kda.blg_i__t8)-v(p100kblg))/32.352+(v(xp100kda.blg_i__t7)-v(p100kblg))/32.2069+(v(xp100kda.blg_i__t5)-v(p100kblg))/32.0649+(v(xp100kda.blg_i__t6)-v(p100kblg))/31.9261"
+    }
+  ],
+  "options": {
+    "timeout_s": 300,
+    "keep_artifacts": true,
+    "stage_model_inputs": true
+  },
+  "remote": {
+    "hosts": 5
+  },
+  "analysis": {
+    "kind": "op",
+    "args": ""
+  }
+}

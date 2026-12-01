@@ -8,20 +8,30 @@ gates, and the Metal5 connections between them -- driven at the demo bias PR
 ff / ss / fs / sf, -40 / 27 / 125 C, `VDD` 2.97 / 3.30 / 3.63 V with `VCLAMP`
 tracking at 1.62 / 1.80 / 1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
 
-## STATUS: record `20261201-002430-c36e350` -- every bench passed 45/45 corners
+## STATUS: record `20261201-015920-be2fefb` -- every bench passed 45/45 corners
 
-Run on the routed assembly's extraction from `c36e350` (2026-12-01 00:24 UTC),
-seven decks x 45 corners = 315 corners, all `pass`; the decks' files are in
-the evidence store under
-`manifests/artifacts/demo-legs-post-layout-20261201-002430-c36e350.manifest.json`
-(714 objects) and the record is [`records/20261201-002430-c36e350.md`](records/20261201-002430-c36e350.md).
-The first deck's five shards waited 12 to 31 min for fleet capacity with the
-1800 s capacity wait; the other six ran in 1 to 3 min each. An earlier
-attempt, `20261130-221823-69d10df`, ran on the standalone legs' extraction
-and was refused by the fleet (`batch_no_capacity`); it stays under `corners/`
-and `records/` as failed evidence and claims no result. Every bench passed a
-single-corner local `--probe` before submission; those probes are debug aids,
-quoted nowhere as evidence.
+Run on the routed assembly's extraction with every probe bound to the
+extracted device's own terminals (PR #662 review), seven decks x 45 corners =
+315 corners, all `pass`; the record is
+[`records/20261201-015920-be2fefb.md`](records/20261201-015920-be2fefb.md).
+The decks' reports are committed under `corners/20261201-015920-be2fefb/`;
+the evidence-store publish of the per-corner decks timed out and has not
+been run to completion (no manifest yet).
+It supersedes `20261201-002430-c36e350`, whose oxide, bulk and leg probes
+spanned nets that are not the devices' terminals (the clamp gate-to-source
+and the two PMOS shifter drain-to-source figures were over-reported); that
+record stays under `records/` unedited as superseded evidence and its numbers
+are quoted nowhere below. An earlier attempt, `20261130-221823-69d10df`, ran
+on the standalone legs' extraction and was refused by the fleet
+(`batch_no_capacity`); it stays as failed evidence and claims no result. Every
+bench passed a single-corner local `--probe` before submission; those probes
+are debug aids, quoted nowhere as evidence.
+
+**Open acceptance item (#634):** the measured legs outline lives in
+`demo_top`, but the sizing records owned by PR #599 (`scripts/size_demo_variant.py`
+`LEG_WIDTH, LEG_HEIGHT`, `spec/run3-demo-sizing.json`) still hold the old
+200 x 50 values. This PR does not change them; the recalculation is in the
+#599 handoff comment, and #634 stays open until the sizing record carries it.
 
 What the record says, against the limits of `spec/leg-design-record.md` and
 the program-bias study (per deck, worst over its 45 corners):
@@ -32,7 +42,7 @@ the program-bias study (per deck, worst over its 45 corners):
 | `prog_a11_ride.st` / `.b1m` | 5.34 uA | BL 6.000 V, PL 0 V, WL 8.97 .. 9.63 V | 6.87 V | `cj` 6.87 V, `bj` 6.93 V (+ the `(ride)` gate pairs) | 2.26 .. 2.32 V (both `G2x`) | 0 |
 | `prog_a10_ride.st` / `.b1m` | 5.46 uA | as above | 6.72 V | `cj` 6.72 V, `bj` 6.90 V (+ the `(ride)` gate pairs) | 2.34 V (`Gmin`), 2.28 V (`G2x`) | 0 |
 
-- **Compliance** holds at every corner with three orders of magnitude to
+- **Compliance** holds at every corner with a factor of at least 183 (1 mA / 5.46 uA) to
   spare (`I_target_max` = 1 mA assumed), for the reason the breakdown column
   states: at `VPP` = 6.0 V against the assumed 8.0 V oxide nothing breaks
   down, so the current is the capacitor's charging transient. "After modelled
@@ -43,9 +53,9 @@ the program-bias study (per deck, worst over its 45 corners):
 - **The `ride` drive reaches the cell and over-stresses the row**: the
   selected capacitor sees 6.7 .. 6.9 V (under the assumed 8.0 V), its
   BL-to-body and CN-to-body junctions see 6.7 .. 6.9 V against the 6.0 V
-  rating, and the 9.63 V word line puts 9.63 V gate-to-body and 7.4 .. 7.5 V
-  gate-to-channel on every access device in the row -- selected and both
-  neighbours alike. The gate overstress is the one PR #599 records; the
+  rating, and the 9.63 V word line puts 9.63 V gate-to-body on every access
+  device in the row; gate-to-channel is 3.94 V on the selected device and
+  7.39 .. 7.47 V on its two neighbours. The gate overstress is the one PR #599 records; the
   junction overstress on the selected cell is recorded here.
 - **Same-row disturb by geometry** is small at the demo bias: both
   unselected neighbours' bit lines float to 1.98 .. 2.34 V and their
@@ -53,10 +63,11 @@ the program-bias study (per deck, worst over its 45 corners):
   6.9 V on the selected cell; their BL-to-CN pairs stay under 0.25 V. The two
   addresses cover both checkerboard geometries.
 - **Leg stresses**: the `VPP`-referenced shifter's 6 V devices reach
-  6.06 .. 6.58 V and the read switch's gate-to-source 6.30 .. 6.42 V --
+  6.06 .. 6.58 V (PMOS pair drain-to-source to `VPP` 6.06 .. 6.17 V) and the
+  read switch's gate-to-source 6.15 .. 6.21 V --
   switching overshoot on a rail that sits at the 6.0 V rating. The read
   clamp (3.3 V tier, rated at the 3.63 V corner maximum) stays within it
-  under the `vdd` drive and overshoots by 0.2 V at its mirror input under
+  under the `vdd` drive and overshoots by 0.2 V (3.83 V drain-to-body) at its mirror input under
   `ride`; its source, behind the off isolation switch, stays below 2.41 V
   while the line sits at 6 V.
 - **Read**: `RDATA` is 0 on the intact site and 1 on both programmed sites at
