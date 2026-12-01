@@ -427,7 +427,7 @@ report shape and the port-only discipline, no simulator needed.
 | `verification/cocotb/test_antifuse_digital_top.py` | Port-only suite (21 tests): the port-applicable `test_spi_regs.py` coverage at the netlist's own constants, plus `decoder_onehot_all_indices` (all 32 rows and columns) and `onehot_idle_while_sel_changes`. |
 | `verification/cocotb/report_digital_top.json` | The committed report, host-path-scrubbed by `scrub_report_paths.py` and linted clean (`klt env-provenance lint-envelope`, issue #316's guard). |
 | `verification/cocotb/inputs_digital_top.sha256` | Input hashes for the zero-delay run. The separate `inputs_digital_top_sdf.sha256` also binds the SDF run to the DEF, SPEF and STA request. |
-| `rtl/run_gate_sim.sh` | The runner: no args runs and refreshes; `--check` verifies; `--sdf` regenerates and checks the annotated report. |
+| `rtl/run_gate_sim.sh` | The runner: no args runs and refreshes; `--check` verifies; `--sdf` regenerates and checks the annotated report. A leading `--n3` selects the N = 3 route and its `*_n3` reports (below). |
 | `rtl/sta/antifuse_digital_top.sdf.json`, `verification/cocotb/request_digital_top_sdf.json` | The `--sdf` leg's two requests (below). |
 
 The flow pins klayout-tools git rev
@@ -480,7 +480,7 @@ rtl/synth/n3/run_synth.sh          # klt synthesize with parameters.N = 3
 rtl/synth/n3/prove_decode.sh       # Yosys SAT: decoder index 3 selects nothing
 rtl/pnr/run_pnr.sh --n3            # same place-and-route, under pnr/n3
 rtl/sta/run_sta.sh --n3            # SPEF extraction + 15-corner STA, under sta/n3
-PDK_ROOT=~/.ciel rtl/run_gate_sim_n3.sh [--sdf]   # 21/21 port-level cases
+PDK_ROOT=~/.ciel rtl/run_gate_sim.sh --n3 [--sdf]  # 21/21 port-level cases
 ```
 
 Each takes `--check` (no OpenROAD, no simulator). The suite is
