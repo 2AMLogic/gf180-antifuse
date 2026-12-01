@@ -81,8 +81,8 @@ From the repository root. `PDK_ROOT` names the pinned PDK install where two are 
 rtl/synth/n3/run_synth.sh && rtl/synth/n3/prove_decode.sh
 rtl/pnr/run_pnr.sh --n3
 rtl/sta/run_sta.sh --n3
-PDK_ROOT=~/.ciel rtl/run_gate_sim_n3.sh && PDK_ROOT=~/.ciel rtl/run_gate_sim_n3.sh --sdf
+PDK_ROOT=~/.ciel rtl/run_gate_sim.sh --n3 && PDK_ROOT=~/.ciel rtl/run_gate_sim.sh --n3 --sdf
 python3 rtl/characterization/report_n3.py --write
 ```
 
-Freshness checks that need no OpenROAD and no simulator: `rtl/synth/n3/run_synth.sh --check`, `rtl/pnr/run_pnr.sh --n3 --check`, `rtl/sta/run_sta.sh --n3 --check`, `rtl/run_gate_sim_n3.sh --check`, `python3 rtl/characterization/report_n3.py`.
+Freshness checks that need no OpenROAD and no simulator: `rtl/synth/n3/run_synth.sh --check`, `rtl/pnr/run_pnr.sh --n3 --check`, `rtl/sta/run_sta.sh --n3 --check`, `rtl/run_gate_sim.sh --n3 --check`, `python3 rtl/characterization/report_n3.py`.
