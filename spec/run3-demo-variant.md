@@ -13,37 +13,46 @@ under #203.
 [Operator ruling on #595](https://github.com/2AMLogic/gf180-antifuse/issues/595#issuecomment-7260832405) ·
 [Operator ruling on PR #599](https://github.com/2AMLogic/gf180-antifuse/pull/599#issuecomment-7262266503)
 
-**Request a 3 × 3 Region I array, nine bits (`N = 3`).** The first-order,
-unrouted BL-driven baseline uses **308 × 304 µm of core** (`93,632 µm²`).
+**Revision 2026-12-01 (#634).** Both analog legs are laid out and routed to
+the array's selectors (PR #650, PR #662), so the `200 × 50 µm` unlaid-out
+allowance is replaced by the measured block, **143.92 × 68.80 µm**. Every core,
+charged-area and margin figure below is regenerated from it. The core width
+and both capacity boundaries (`N = 4` at full ring pitch, `N = 5` at LEF
+footprint) are unchanged; the `N = 3` core is `19 µm` taller.
+
+**Request a 3 × 3 Region I array, nine bits (`N = 3`).** The first-order
+BL-driven baseline, with both analog legs at their measured routed footprint,
+uses **308 × 323 µm of core** (`99,484 µm²`).
 For the host request, reserve one full ring position per dedicated pad. A
 pad consumes a bond position on the fixed-pitch mask, so the host cannot
 assign a second pad in the 29 µm between adjacent 75 µm cells on a 104 µm
 pitch. Using the larger edge pitch and the 350 µm LEF cell depth charges
-36,400 µm² per site. Four sites bring the total to **0.239232 mm²**
-(`26,581 µm²/bit` charged, `10,404 µm²/bit` core). This assumes the host
+36,400 µm² per site. Four sites bring the total to **0.245084 mm²**
+(`27,232 µm²/bit` charged, `11,054 µm²/bit` core). This assumes the host
 supplies six digital connections and eight power pads, and the demo can
 share the word-line bias as described below.
 
 If the host absorbs the inter-pad spacing and charges only the LEF cell
 footprint, each site costs 75 × 350 = 26,250 µm². That brings the same baseline
-to **0.198632 mm²**, a difference of 40,600 µm² across four pads (16.2% of
+to **0.204484 mm²**, a difference of 40,600 µm² across four pads (16.2% of
 the 250,000 µm² budget). The host's charging convention is open.
 
 - **Why 3 × 3 over 2 × 2 (`N = 2`, 4 bits):** `N = 2` is the RTL minimum, not
-  an area minimum. Because the `294 µm` digital-plus-leg left column sets core
-  height until `N = 4`, `3 × 3` occupies the **exact same `308 × 304 µm` core
-  and `0.239232 mm²` charged area** as `2 × 2` (`59,808 µm²/bit`), raising the
-  right-hand selector-and-matrix stack from `163 / 294 µm` (`55.4%` height
-  fill) to **`242 / 294 µm` (`82.3%` height fill, `52 µm` vertical slack)**
+  an area minimum. Because the `313 µm` digital-plus-leg left column sets core
+  height until `N = 4`, `3 × 3` occupies the **exact same `308 × 323 µm` core
+  and `0.245084 mm²` charged area** as `2 × 2` (`24,871 µm²/bit`), raising the
+  right-hand selector-and-matrix stack from `163 / 313 µm` (`52.1%` height
+  fill) to **`242 / 313 µm` (`77.3%` height fill, `71 µm` vertical slack)**
   while adding five addressable sites at zero area cost.
 - **Why 3 × 3 over 4 × 4 (`N = 4`, 16 bits):** `4 × 4` is the largest square
   fitting `0.25 mm²` with full ring positions (`308 × 331 µm` core, `0.247548 mm²`,
-  `15,472 µm²/bit`), where the right-column stack (`321 / 294 µm`, `109.2%`)
+  `15,472 µm²/bit`), where the right-column stack (`321 / 313 µm`, `102.6%`)
   overtakes the left column and leaves only `2,452 µm²` (`1.0%` of budget)
-  against an unrouted leg reserve and open program-scheme changes, versus
-  `10,768 µm²` (`4.3%`) plus `52 µm` right-column slack at `3 × 3`. With
-  LEF-cell charging, the largest BL-driven square is 5 × 5 (25 bits,
-  0.235790 mm²). The next square, 6 × 6, takes 0.266859 mm².
+  against the uncosted PL-driven switch and shifter redesign and the open
+  program-scheme changes, versus `4,916 µm²` (`2.0%`) plus `71 µm`
+  right-column slack at `3 × 3`. With LEF-cell charging, the largest
+  BL-driven square is 5 × 5 (25 bits, 0.235790 mm²). The next square, 6 × 6,
+  takes 0.266859 mm².
 - **Standalone die floor:** A standalone die fitting `0.25 mm²` carries **zero
   bits** under the published slot rule; the smallest physical submission
   outline is **1,936 × 2,531 µm (4.900016 mm²)**. [Sizing report](run3-demo-sizing.json)
@@ -151,34 +160,37 @@ physical ballast estimated at 7.84 kΩ typical and design pin `f6eeac7d`.
      geometries before counting on either reserved control surviving.
    - *Post-breakdown compliance lever (`R_ballast` / `A2x` / `GATE_BIAS`):*
      Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
-     still open) adds tens of `µm²` inside the `200 × 50 µm` leg reserve, and
-     substituting `A2x` (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
+     still open) adds tens of `µm²` to the laid-out legs block; the `90 µm`
+     of width slack beside its `144 µm` under the digital macro absorbs that
+     growth at `0 µm²` to the core if it widens the block, and any height
+     growth adds to the left column one for one. Substituting `A2x`
+     (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
      `GATE_BIAS` (supply inventory row 9) needs independent bench control,
      include a fifth dedicated pad and a separate WL bias path. The table
      below costs the pad. The bias circuitry remains to be sized.
 
 **The four-pad BL-driven estimate leaves program compliance open.** At
-`N = 3`, `52 µm` of right-column
-vertical slack (`242 / 294 µm`), `34 µm` of width slack beside the `200 ×
-50 µm` leg strip under the `234 µm` digital macro, and `10,768 µm²` (`+35 µm`
-of core height at `308 µm` width) remain inside `0.25 mm²` under the full-pitch
-convention. At the assumed `V_bd = 8.0 V`, the model budgets 10 V-tier row
+`N = 3`, `71 µm` of right-column
+vertical slack (`242 / 313 µm`), `90 µm` of width slack beside the `144 ×
+69 µm` placed legs block under the `234 µm` digital macro, and `4,916 µm²`
+(`+16 µm` of core height at `308 µm` width) remain inside `0.25 mm²` under
+the full-pitch convention. At the assumed `V_bd = 8.0 V`, the model budgets 10 V-tier row
 `PL` drivers. Each of the three rows takes an
 `ls_hv10`-footprint driver (`62 × 27 µm`) beside its `ls_hv06`, and each of
 the three columns takes a `pg_n10`-sized inhibit switch (`9 × 24 µm`). The
 placement model (`pl_driven_10v_placement` in `scripts/size_demo_variant.py`,
 checked by `tests/test_size_demo_variant.py`) gives a right column `109 µm`
-wide (was `54 µm`) and a `363 × 304 µm` core (`110,352 µm²`). Adding pads
+wide (was `54 µm`) and a `363 × 323 µm` core (`117,249 µm²`). Adding pads
 to that core gives the following totals and margins against 0.25 mm².
 
 | 10 V PL-driven placement | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
 | --- | ---: | ---: |
-| Four pads, shared WL bias | 0.255952 mm² (5,952 µm² over) | 0.215352 mm² (34,648 µm² under) |
-| Five pads, separate `GATE_BIAS` | 0.292352 mm² (42,352 µm² over) | 0.241602 mm² (8,398 µm² under) |
+| Four pads, shared WL bias | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
+| Five pads, separate `GATE_BIAS` | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
 
 With four full ring positions, fitting even these costed components requires
-recovering 5,952 µm². Under LEF-cell charging, 34,648 µm² remains for omitted
-work. Both columns use the original leg reserve and exclude the shared
+recovering 12,849 µm². Under LEF-cell charging, 27,751 µm² remains for omitted
+work. Both columns use the measured legs block and exclude the shared
 high-side switch and shifter redesign, any independent bias circuitry and
 detailed routing. Final area, disturb margin and electrical compliance at
 8 V are open under both conventions.
@@ -222,8 +234,8 @@ control is needed, budget five pads (19 physical sites with host sharing).
 Without host signal sharing, ten signal/bias/program sites consume 0.364 mm²
 at full pitch or 0.262500 mm² at LEF footprint before power or core. For the
 BL-driven baseline with five pads (including private CS or `GATE_BIAS`),
-the 93,632 µm² core plus the pads totals `0.275632 mm²` (25,632 µm² over) at full pitch or
-`0.224882 mm²` (25,118 µm² under) at LEF footprint. The host also owns the
+the 99,484 µm² core plus the pads totals `0.281484 mm²` (31,484 µm² over) at full pitch or
+`0.230734 mm²` (19,266 µm² under) at LEF footprint. The host also owns the
 corners, seal, existing frame infrastructure and routes to the block.
 [Region I shifter connections](../design/netlists/band_i.spice) ·
 [Digital ports](../rtl/antifuse_digital_top.v) · [Supply inventory](supply-domains-decision.md) ·
@@ -271,10 +283,10 @@ python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
 
 | BL-driven square array | Core estimate (µm) | Core (µm²) | Four full ring positions (µm²) | Total at full pitch (mm²) | Right-column height fill |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 2 × 2 RTL floor (4 bits) | 308 × 304 | 93,632 | 145,600 | 0.239232 | 163 / 294 µm (55.4%) |
-| 3 × 3 target (9 bits) | 308 × 304 | 93,632 | 145,600 | 0.239232 | 242 / 294 µm (82.3%) |
-| 4 × 4 largest fit at full pitch (16 bits) | 308 × 331 | 101,948 | 145,600 | 0.247548 | 321 / 294 µm (109.2%) |
-| 5 × 5 first over budget at full pitch (25 bits) | 319 × 410 | 130,790 | 145,600 | 0.276390 | 400 / 294 µm (136.1%) |
+| 2 × 2 RTL floor (4 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 163 / 313 µm (52.1%) |
+| 3 × 3 target (9 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 242 / 313 µm (77.3%) |
+| 4 × 4 largest fit at full pitch (16 bits) | 308 × 331 | 101,948 | 145,600 | 0.247548 | 321 / 313 µm (102.6%) |
+| 5 × 5 first over budget at full pitch (25 bits) | 319 × 410 | 130,790 | 145,600 | 0.276390 | 400 / 313 µm (127.8%) |
 
 - **Measured core inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
   measure 8.36 × 4.88 µm (`Gmin` / `A2x_Gmin`) and 8.36 × 5.88 µm (`G2x` /
@@ -301,16 +313,26 @@ python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
   [CoB check](https://github.com/wafer-space/gf180mcu-precheck/blob/493be696a6573dc3ff0431f2c5eca061cdbe3733/precheck.py#L594-L598) ·
   [5LM pad LEF at the design PDK pin](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_io/blob/40cdef6d74ec5c9b7d596c147df94c98366afc5b/cells/asig_5p0/gf180mcu_fd_io__asig_5p0_5lm.lef#L15-L20)
 - **Estimated placement.** Round each macro dimension up to whole µm. Stack
-  the digital macro and a 200 × 50 µm unlaid-out allowance for both analog
-  legs, interlock and local interface on the left; because `200 < 234 µm`
-  (`max(digital_w, LEG_WIDTH)`), the leg allowance adds `0 µm` to core width
-  and `60 µm` (`10 µm` channel + `50 µm` height, spanning up to `234 × 50 =
-  11,700 µm²` beneath the digital block) unless leg width exceeds `234 µm`. On
+  the digital macro and the measured `demo_legs` block on the left. The block
+  (`layout/demo_legs/demo_legs.gds`, sha256 `4c18c9f0…`, PR #650) is the
+  bounding box of both legs, their interlocks and the Metal4 join between
+  them: **143.92 × 68.80 µm, `9,901.696 µm²`**, `56.08 µm` narrower and
+  `18.80 µm` taller than the `200 × 50 µm` allowance it replaces; the model
+  rounds it to `144 × 69 µm`. Because `144 < 234 µm`
+  (`max(digital_w, LEG_WIDTH)`), the block adds `0 µm` to core width and
+  `79 µm` (`10 µm` channel + `69 µm` height) to the left column, `19 µm` more
+  than the allowance did. The block is counted once, as that one strip: its
+  internal routing is inside the `69 µm` and in no other term. The selector
+  connections (`layout/demo_analog`, PR #662) are three 0.5 µm Metal5 runs —
+  `BLG_I`, `VSS` and the `PLG_I` plate return to `VSS` — that cross the
+  `10 µm` channel the model already places between the leg column and the
+  array column and continue over the array's own channel region, so they add
+  no term. On
   the right, stack one shifter/pass-gate pair per row and column above the
   pitched cell matrix. Allow 5 µm for local spacing, buses and the core border,
   and 10 µm between groups. Count the bounding rectangle once, then add the
   four pad sites at their ring positions. The footprint is conditional on
-  routing, pad isolation, the unrouted leg allowance, and the open program-bias
-  disposition above. Physical integration and electrical verification are
-  pending. [Calculation](../scripts/size_demo_variant.py) ·
+  routing, pad isolation, the selector-and-matrix placement estimate, and the
+  open program-bias disposition above. Physical integration and electrical
+  verification are pending. [Calculation](../scripts/size_demo_variant.py) ·
   [Generated report](run3-demo-sizing.json)

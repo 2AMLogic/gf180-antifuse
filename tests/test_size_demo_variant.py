@@ -66,9 +66,9 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(target, by_n[3])
         self.assertEqual(by_n[2]["core_outline_um"], target["core_outline_um"])
         self.assertEqual(by_n[2]["charged_area_um2"], target["charged_area_um2"])
-        self.assertEqual(target["left_column_height_um"], 294)
+        self.assertEqual(target["left_column_height_um"], 313)
         self.assertEqual(target["right_column_height_um"], 242)
-        self.assertAlmostEqual(target["right_column_height_fill"], 242 / 294, places=6)
+        self.assertAlmostEqual(target["right_column_height_fill"], 242 / 313, places=6)
 
         assign = report["target_site_assignment"]
         grid = assign["grid_row_col"]
@@ -113,6 +113,30 @@ class DemoSizing(unittest.TestCase):
         self.assertLessEqual(capacity["charged_area_um2"], report["budget_um2"])
         self.assertGreater(outside["charged_area_um2"], report["budget_um2"])
 
+    def test_measured_legs_block_counted_once(self):
+        block = self.report["legs_block"]
+        self.assertEqual(block["measured_bbox_wh_um"], [143.92, 68.8])
+        self.assertEqual(block["placed_wh_um"], [144, 69])
+        self.assertEqual(block["gds"], "layout/demo_legs/demo_legs.gds")
+        self.assertRegex("sha256:" + block["gds_sha256"], SHA256_RE)
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        self.assertIn("**143.92 × 68.80 µm, `9,901.696 µm²`**", record)
+        self.assertIn(block["gds_sha256"][:8], record)
+
+        bboxes = self.report["measured_gds_bbox_wh_um"]
+        digital_w, digital_h = map(math.ceil, bboxes["digital"])
+        ls_w, _ = map(math.ceil, bboxes["level_shifter"])
+        pg_w, _ = map(math.ceil, bboxes["pass_gate"])
+        for entry in self.report["candidates"]:
+            n = entry["n"]
+            # One strip under the digital macro: its 69 um in the left column
+            # height, nothing in the core width.
+            self.assertEqual(entry["left_column_height_um"], digital_h + 10 + 69)
+            self.assertEqual(
+                entry["core_outline_um"][0],
+                10 + max(digital_w, 144) + 10 + max(ls_w + 5 + pg_w, n * 12 + 5),
+            )
+
     def test_lef_footprint_capacity(self):
         pads = self.report["demo_pads"]
         self.assertEqual(pads["charged_site_um"], [104, 350])
@@ -139,12 +163,12 @@ class DemoSizing(unittest.TestCase):
 
         masters = self.report["measured_gds_bbox_wh_um"]
         fix = sdv.pl_driven_10v_placement(3, masters, wh("ls_hv10"), wh("pg_n10"))
-        self.assertEqual(fix["core_outline_um"], [363, 304])
-        self.assertEqual(fix["core_area_um2"], 110352)
-        self.assertEqual(fix["charged_area_um2"], 255952)
-        self.assertEqual(fix["over_budget_um2"], 5952)
+        self.assertEqual(fix["core_outline_um"], [363, 323])
+        self.assertEqual(fix["core_area_um2"], 117249)
+        self.assertEqual(fix["charged_area_um2"], 262849)
+        self.assertEqual(fix["over_budget_um2"], 12849)
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
-        self.assertIn("363 × 304", record)
+        self.assertIn("363 × 323", record)
         program_path, pad_allocation = record.split(
             "## Pad allocation and shuttle floor"
         )

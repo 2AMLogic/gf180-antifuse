@@ -25,7 +25,9 @@ RING_PITCH = 104  # larger of the quarter-slot CoB mask's two edge pitches (µm)
 PAD_WIDTH, PAD_DEPTH = 75, 350  # asig_5p0 5LM LEF cell dimensions (µm)
 # Reserve one full ring position per dedicated pad in the host allocation.
 PAD_AREA = len(DEDICATED) * RING_PITCH * PAD_DEPTH
-LEG_WIDTH, LEG_HEIGHT = 200, 50  # allowance for both legs and local interface
+LEG_WIDTH, LEG_HEIGHT = 143.92, 68.8  # measured demo_legs.gds bounding box
+LEGS_GDS = "layout/demo_legs/demo_legs.gds"
+LEGS_GDS_SHA256 = "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296"
 GAP, CHANNEL = 5, 10  # estimated spacing within/between macro groups
 FD_IO_LEF_COMMIT = "40cdef6d74ec5c9b7d596c147df94c98366afc5b"
 PRECHECK_COMMIT = "493be696a6573dc3ff0431f2c5eca061cdbe3733"
@@ -90,19 +92,26 @@ def site_assignment(n):
     }
 
 
+def leg_size():
+    """The measured demo_legs.gds bounding box (both legs, their interlocks and
+    the Metal4 join between them), rounded up to whole µm like every other macro."""
+    return [math.ceil(LEG_WIDTH), math.ceil(LEG_HEIGHT)]
+
+
 def placement(n, masters):
     """Digital and legs on the left, selector pairs and matrix on the right."""
     digital_w, digital_h = map(math.ceil, masters["digital"])
     ls_w, ls_h = map(math.ceil, masters["level_shifter"])
     pg_w, pg_h = map(math.ceil, masters["pass_gate"])
+    leg_w, leg_h = leg_size()
     # Each matrix site covers its largest retained leaf and the Region I pitch.
     cells = [masters["Gmin"], masters["G2x"]]
     site_w, site_h = [
         max(pitch, *(math.ceil(cell[axis]) for cell in cells))
         for axis, pitch in enumerate(I.pitch)
     ]
-    left_w = max(digital_w, LEG_WIDTH)
-    left_h = digital_h + CHANNEL + LEG_HEIGHT
+    left_w = max(digital_w, leg_w)
+    left_h = digital_h + CHANNEL + leg_h
     # Extra strip for the matrix edge bus. One shifter + gate per row/column.
     right_w = max(ls_w + GAP + pg_w, n * site_w + GAP)
     right_h = 2 * n * (max(ls_h, pg_h) + GAP) + n * site_h + GAP
@@ -147,7 +156,7 @@ def pl_driven_10v_placement(n, masters, driver, inhibit):
         + n * site_h
         + GAP
     )
-    left_w = max(math.ceil(masters["digital"][0]), LEG_WIDTH)
+    left_w = max(math.ceil(masters["digital"][0]), leg_size()[0])
     width = 2 * GAP + left_w + CHANNEL + right_w
     height = 2 * GAP + max(base["left_column_height_um"], right_h)
     return {
@@ -264,7 +273,12 @@ def report():
         "measured_gds_bbox_wh_um": masters,
         "matrix_pitch_um": list(I.pitch),
         "digital_die_area_um2": pnr["die_area_um2"],
-        "estimated_leg_reserve_um": [LEG_WIDTH, LEG_HEIGHT],
+        "legs_block": {
+            "gds": LEGS_GDS,
+            "gds_sha256": LEGS_GDS_SHA256,
+            "measured_bbox_wh_um": [LEG_WIDTH, LEG_HEIGHT],
+            "placed_wh_um": leg_size(),
+        },
         "target": target,
         "target_site_assignment": site_assignment(TARGET_N),
         "largest_in_budget": fitting[-1] if fitting else None,
