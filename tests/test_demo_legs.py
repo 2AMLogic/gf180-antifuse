@@ -306,7 +306,7 @@ class PostLayoutDeck(unittest.TestCase):
         card = self.DL.analog("U", ports, "ublg")
         words = card.split()
         self.assertEqual((words[0], words[-1]), ("XUDA", "demo_analog"))
-        mapping = dict(zip(ports, words[1:-1]))
+        mapping = dict(zip(ports, words[1:-1], strict=True))
         self.assertEqual(mapping["BLG_I"], "ublg")
         self.assertEqual((mapping["VDD"], mapping["VDDL"], mapping["VDDH_I"], mapping["VPP"], mapping["VSS"], mapping["VCLAMP"]),
                          ("vdd", "vddl", "vddh", "vpp", "0", "vclamp"))
@@ -333,8 +333,6 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(self.DL.CELL_PAIRS, ("ox",) + tuple(self.DL.CB.ACCESS_PAIRS))
 
     def test_analysis_reports_failures_and_keeps_the_ride_overstress_apart(self):
-        row = lambda **kw: {"vpp_mid": 6.0, "vddh_mid": 9.3, "vblg_mid": 6.0, "vbl_mid": 6.0, "vpl_mid": 0.0, "vwl_mid": 9.3,
-                            "vcn_mid": 6.0, "isel_mid": 1e-7, "ipg_mid": 0.0, "ird_mid": 0.0, "st_end": 0.0, **kw}
         base = {"isel_mx": 4e-6}
         for tag in ("sel", "nb0", "nb2"):
             for key in self.DL.CELL_PAIRS:

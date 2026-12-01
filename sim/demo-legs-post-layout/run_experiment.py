@@ -268,20 +268,23 @@ def extracted_text(selected):
     name, ohms = star[sel["bl"]]
     hub_name = hub(sel["bl"])
     old = f"{name} {sel['bl']} {hub_name} "
-    line, = [l for l in text.splitlines() if l.startswith(old)]
+    line, = [row for row in text.splitlines() if row.startswith(old)]
     text = text.replace(line, f"{line.replace(sel['bl'] + ' ', 'N_AMC ', 1)}\nVAMC N_AMC {sel['bl']} DC 0")
     head = []
-    for l in text.splitlines():
-        if l.startswith(".SUBCKT demo_analog "):
-            head = [l]
-        elif head and l.startswith("+"):
-            head.append(l)
+    for row in text.splitlines():
+        if row.startswith(".SUBCKT demo_analog "):
+            head = [row]
+        elif head and row.startswith("+"):
+            head.append(row)
         elif head:
             break
     ports = " ".join(head).replace("+ ", " ").split()[2:]
     # ngspice cannot address a resistor inside a subcircuit by name; each leg's
     # BLG_I current is read across the star resistors at its own BLG_I terminals.
-    branch = lambda node: ("BLG_I__t" + node.split("__t")[1], star["BLG_I__t" + node.split("__t")[1]][1])
+
+    def branch(node):
+        terminal = "BLG_I__t" + node.split("__t")[1]
+        return terminal, star[terminal][1]
     if len(nodes["read_bl"]) != 5:
         raise ValueError("The read switch's five fingers do not each reach BLG_I by their own terminal")
     nodes.update({"SEL_CN": "N_SEL_CN", "SEL_PL": "N_SEL_PL", "AMMETER": "vamc", "PORTS": ports,
@@ -427,8 +430,8 @@ def prog_body(pdk, nodes, body_dir, lib_root, bench, variant):
     meas.append({"name": "isel_mx", "spice": f".meas tran isel_mx MAX {sel_i}", "unit": "A"})
     meas.append({"name": "isel_mn", "spice": f".meas tran isel_mn MIN {sel_i}", "unit": "A"})
     find(meas, "isel_mid", sel_i, TMID, "A")
-    find(meas, "ipg_mid", f"v(ipg)", TMID, "A")
-    find(meas, "ird_mid", f"v(ird)", TMID, "A")
+    find(meas, "ipg_mid", "v(ipg)", TMID, "A")
+    find(meas, "ird_mid", "v(ird)", TMID, "A")
     L.append(f"BIPG ipg 0 V = '{current(inst, 'mblg', nodes['PROG_CURRENT'])}'")
     L.append(f"BIRD ird 0 V = '{current(inst, 'mblg', nodes['READ_CURRENT'])}'")
     L += cell_pairs("sel", sel, meas, inst)
@@ -708,7 +711,7 @@ def analyze_excl(table):
     """Sign-aware exclusion: a leg 'drives' when it sources more than DRIVE_THRESHOLD into the
     line. At BL = 0 V the enabled leg alone drives; at BL = VPP no leg sources."""
     rows, bad, off_leak, on_min = [], [], (0.0, None), {"program": (None, None), "read": (None, None)}
-    for lab, (supply, v) in table.items():
+    for lab, (_, v) in table.items():
         ok = True
         for st in EXCL_STATES:
             for level in (0, 6):
@@ -798,7 +801,7 @@ def render_read(a):
                  f"{row['margin_min'][0]:.3g} at `{row['margin_min'][1]}` | {len(row['wrong'])}/{a['n']} |")
     leak = a["leg_leak"]
     L += ["", f"- Program-leg leakage into the line during a read (max over corners): **{sci(leak['program'][0])} A** at `{leak['program'][1]}`.",
-          f"- Failures against the limits: " + ("**none**: RDATA is 0 on the intact site and 1 on both programmed sites at every corner."
+          "- Failures against the limits: " + ("**none**: RDATA is 0 on the intact site and 1 on both programmed sites at every corner."
                                                  if not a["failures"] else "")]
     L += [f"  - {f}" for f in a["failures"]]
     return "\n".join(L)
@@ -865,9 +868,9 @@ def render(pdk, rid, results, note):
             "## Assumptions", "",
             f"- Demo bias: BL-driven, VPP = {VPP_DEMO} V; pulse {TW*1e6:g} us after {T1*1e6:g} us with {TR*1e9:g} ns C-infinity edges "
             f"(the program-bias study's stress definition; equals SPI PULSE_WIDTH = {round(TW/50e-9)} clk cycles at 20 MHz).",
-            f"- Gate drive: `vdd` holds VDDH_I = VDD (3.3 V nominal), the only bias a 6 V-class level shifter can hold; `ride` "
-            f"raises VDDH_I to VDD + VPP over the pulse (the study's convention). The six `ls_hv06` shifters are the extracted "
-            f"devices, driven by ideal VDDL-level selects (the digital macro is not extracted); VDDL tracks VDD.",
+            "- Gate drive: `vdd` holds VDDH_I = VDD (3.3 V nominal), the only bias a 6 V-class level shifter can hold; `ride` "
+            "raises VDDH_I to VDD + VPP over the pulse (the study's convention). The six `ls_hv06` shifters are the extracted "
+            "devices, driven by ideal VDDL-level selects (the digital macro is not extracted); VDDL tracks VDD.",
             f"- Compliance: I_target_max = {I_TARGET_MAX_ASSUMED*1e3:g} mA (spec/leg-design-record.md section 2, ASSUMED).",
             f"- Access-device rating {RATING_V:g} V applied to every 6 V device terminal pair, cells and legs alike; "
             f"{RATING_33_V:g} V (the VDD corner maximum) to the read clamp's nfet_03v3 pairs on the VDD rail.",
@@ -907,7 +910,7 @@ def render(pdk, rid, results, note):
         else:
             a = analyze_excl(table)
             out += [render_excl(a), "", "Per corner (currents into the line, A):", "",
-                    per_corner(table, [f"p{p}r{r}_bl{l}_{leg}" for p, r in EXCL_STATES for l in (0, 6) for leg in ("ipg", "ird")]), ""]
+                    per_corner(table, [f"p{p}r{r}_bl{level}_{leg}" for p, r in EXCL_STATES for level in (0, 6) for leg in ("ipg", "ird")]), ""]
     return "\n".join(out) + "\n"
 
 

@@ -6,13 +6,13 @@ DRC, LVS and extraction artifacts are checked by hash and content without
 KLayout; ``layout/demo_analog/check.py`` is the physical and LVS oracle and runs
 in CI on its own. unittest; also runs under pytest.
 """
-from collections import Counter
-from hashlib import sha256
 import json
-from pathlib import Path
 import sys
 import types
 import unittest
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ANALOG = ROOT / "layout" / "demo_analog"
