@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+import tempfile
 import types
 import unittest
 
@@ -207,6 +208,18 @@ class PostLayoutDeck(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.DL = load_module(SIM / "run_experiment.py", "demo_legs_post_layout_lib")
+        # every program-bench deck, rendered (no SPICE run) against a stub PDK
+        cls.PROG_DECKS = {}
+        with tempfile.TemporaryDirectory() as td:
+            design = Path(td) / "design.ngspice"
+            design.write_text(".option temp=27\n")
+            pdk = types.SimpleNamespace(variant="gf180mcuD", design_ngspice=design, revision="test-revision-0000")
+            for bench, variants in cls.DL.VARIANTS.items():
+                for variant in variants:
+                    if bench.startswith("prog"):
+                        body_dir = Path(td) / f"{bench}.{variant}"
+                        body_dir.mkdir()
+                        cls.PROG_DECKS[bench, variant] = cls.DL.build(bench, variant, pdk, body_dir, "/opt/pdk/gf180mcuD")
 
     def test_anonymous_nets_resolve_by_device_identity(self):
         text, nodes = self.DL.extracted_text()
@@ -253,6 +266,43 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(expr, "(v(xmleg.blg_i__t0)-v(mblg))/40.6698")
         self.assertEqual(self.DL.hub("BLG_I__t3"), "BLG_I")
         self.assertEqual(self.DL.hub("\\$16__t2"), "$16")
+
+    def test_selected_cell_current_is_read_through_its_own_bit_line_ammeter(self):
+        """Every program-bench variant puts a 0 V source between the selected
+        column's BL node and the selected cell's own BL pin, with nothing else on
+        that branch; isel_* read it and ipg_mid/ird_mid read the leg currents."""
+        self.assertEqual(set(self.PROG_DECKS), {("prog_a11_vdd", "b1m"), ("prog_a11_ride", "st"),
+                                               ("prog_a11_ride", "b1m"), ("prog_a10_ride", "st"),
+                                               ("prog_a10_ride", "b1m")})
+        _, nodes = self.DL.extracted_text()
+        at = f" AT={self.DL.CB.fmt(self.DL.TMID)}"
+        for (bench, variant), (body, meas) in self.PROG_DECKS.items():
+            with self.subTest(bench=bench, variant=variant):
+                r, c = self.DL.ADDRESSES[bench]
+                lines = body.splitlines()
+                cards = [line.split() for line in lines if line and line[0] not in "*."]
+                by_name = {words[0]: words for words in cards}
+                # column BL node mbl<c> -> ammeter -> mblc -> the selected cell's BL pin
+                self.assertEqual([w for w in cards if w[0].upper() == "VMAMC"],
+                                 [["VMAMC", f"mbl{c}", "mblc", "DC", "0"]])
+                self.assertEqual(by_name[f"XMPC{c}"][1:], ["mblg", f"mcg{c}", f"mbl{c}", "0", "pg_n06"])
+                self.assertEqual(by_name[f"XMC{r}{c}"][1:5], ["mblc", f"mwl{r}", f"mpl{r}", "0"])
+                # nothing but the selected cell hangs off the ammeter's cell side
+                self.assertEqual(sorted(w[0] for w in cards if "mblc" in w[1:]), sorted(["VMAMC", f"XMC{r}{c}"]))
+                for rr in range(3):
+                    if rr != r:
+                        self.assertEqual(by_name[f"XMC{rr}{c}"][1], f"mbl{c}")
+                spice = {m["name"]: m["spice"] for m in meas}
+                units = {m["name"]: m["unit"] for m in meas}
+                currents = ("isel_mx", "isel_mn", "isel_mid", "ipg_mid", "ird_mid")
+                self.assertEqual([units[n] for n in currents], ["A"] * 5)
+                self.assertEqual([spice[n] for n in ("isel_mx", "isel_mn", "isel_mid")],
+                                 [".meas tran isel_mx MAX i(vmamc)", ".meas tran isel_mn MIN i(vmamc)",
+                                  ".meas tran isel_mid FIND i(vmamc)" + at])
+                self.assertEqual([spice[n] for n in ("ipg_mid", "ird_mid")],
+                                 [".meas tran ipg_mid FIND v(ipg)" + at, ".meas tran ird_mid FIND v(ird)" + at])
+                self.assertIn(f"BIPG ipg 0 V = '{self.DL.current('xmleg', 'mblg', nodes['PROG_CURRENT'])}'", lines)
+                self.assertIn(f"BIRD ird 0 V = '{self.DL.current('xmleg', 'mblg', nodes['READ_CURRENT'])}'", lines)
 
 
 if __name__ == "__main__":
