@@ -1,13 +1,13 @@
-"""Import-smoke tests for the native_deck users no other test loads (issue #667).
+"""Import-smoke tests for every native_deck consumer (issues #667, #671).
 
-layout/native_deck.py serves six scripts, but tests/test_guard_spacing_sweep.py
-loads only two of them (the sweep's check.py and mechanism.py): the array
-replay, the sweep runner and both native_lvs.py runners were loaded by nothing,
-so a moved script or a renamed shared module broke them unnoticed. Each one is
-loaded here in a fresh interpreter with klayout.db stubbed, as
-tests/test_demo_legs.py stubs it for the generator. A subprocess per script is
-what keeps the check honest: in the test process tests/test_native_deck.py
-already puts layout/ on sys.path and leaves native_deck in sys.modules, and the
+layout/native_deck.py serves six scripts. tests/test_guard_spacing_sweep.py loads
+the sweep's check.py and mechanism.py in-process, but by the time its setUpClass
+runs the test process has already imported tests/test_native_deck.py, which puts
+layout/ on sys.path, so a path-broken copy of either still imports there; the
+array replay, the sweep runner and both native_lvs.py runners are loaded by
+nothing else. Each of the six is loaded here in a fresh interpreter with
+klayout.db stubbed, as tests/test_demo_legs.py stubs it for the generator. A
+subprocess per script is what keeps the check honest: in the test process the
 first script loaded would do the same for the rest, so a script whose own path
 setup broke would still import. The stub and the sibling modules the runners
 import by bare name (check, generate) never reach the test process either. No
@@ -28,6 +28,8 @@ SCRIPTS = (
     (ARRAY / "replay.py", None, ("digest", "load_gzip_json", "run", "scrub")),
     (ARRAY / "guard-spacing/sweep/sweep.py", None, ("digest", "load_gzip_json", "run", "scrub",
                                                      "write_gzip_json")),
+    (ARRAY / "guard-spacing/sweep/check.py", None, ("digest", "load_gzip_json")),
+    (ARRAY / "guard-spacing/sweep/mechanism.py", None, ("run", "scrub", "write_gzip_json")),
     (ARRAY / "native_lvs.py", ARRAY, ("digest", "read_xref")),
     (LAYOUT / "demo_legs/native_lvs.py", None, ("digest", "read_xref")),
 )
