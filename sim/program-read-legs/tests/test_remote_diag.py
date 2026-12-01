@@ -186,13 +186,15 @@ class DrivenRunner(unittest.TestCase):
     def test_mc_remotes_map_lists_every_fleet_job(self):
         with self.stubbed(report(fleet_09(), passed=1)) as pdk, self.quiet():
             self.run_mc(pdk)
-        self.assertEqual(self.fleet_ids_line(), "- **Fleet job ids** (`environment.remote.job_id` per request): "
+        self.assertEqual(self.fleet_ids_line(),
+                         "- **Fleet job ids** (`job_id` of each `environment.remote` job record, per request): "
                          + ", ".join(f"`offset/{pt}` {FLEET_09_JOINED}" for pt in sorted(p[0] for p in RE.MC_POINTS)))
 
     def test_mc_remotes_map_on_the_real_07_report(self):
         with self.stubbed(report(remote_block(REPORT_07), passed=1)) as pdk, self.quiet():
             self.run_mc(pdk)
-        self.assertEqual(self.fleet_ids_line(), "- **Fleet job ids** (`environment.remote.job_id` per request): "
+        self.assertEqual(self.fleet_ids_line(),
+                         "- **Fleet job ids** (`job_id` of each `environment.remote` job record, per request): "
                          + ", ".join(f"`offset/{pt}` klt-sim-09cbcd8c6b33" for pt in sorted(p[0] for p in RE.MC_POINTS)))
 
 
