@@ -216,7 +216,11 @@ re-sent. Both manifests above were completed that way.
 
 ```
 sim/demo-legs-post-layout/
-  run_experiment.py   deck builders, extraction resolver, analysis, record; stdlib only
+  model.py            library: bench constants, extraction resolver, corner grading and analysis
+  benches.py          library: SPICE deck and `klt sim` request builders
+  render.py           library: Markdown record and table renderers
+  run_experiment.py   CLI driver (probe, run, resume, render-only); library facade re-exporting
+                      model.py + benches.py + render.py; stdlib only
   records/, corners/  written by each run (append-only)
   .work/              git-ignored local probe debris with host paths
 ```
