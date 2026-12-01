@@ -102,6 +102,28 @@ def run_klt(request_path: Path, outdir: Path, backend: str | None) -> tuple[dict
                      timeout_s=KLT_TIMEOUT_S, env=env, retry=K.BACKOFF)
 
 
+def remote_values(remote: dict | None, key: str) -> list[str]:
+    """Distinct, sorted ``key`` values across a report's job records (both klt shapes)."""
+    return sorted({v for j in K.remote_jobs(remote) if (v := j.get(key)) is not None})
+
+
+def remote_ids(remote: dict | None) -> str | None:
+    """A report's job ids joined with ``,`` (the MC ``remotes`` map); ``None``
+    when the report carries no job record."""
+    return ",".join(remote_values(remote, "job_id")) or None
+
+
+def remote_diag(remote: dict | None) -> str:
+    """The job identity for a failure message, over EVERY job record so a
+    mixed-version fleet stays visible: ``job=`` / ``runner_compat=`` /
+    ``runner_klt=`` / ``client_klt=`` as distinct sorted values, ``None`` only
+    when the report carries no job record."""
+    def show(key: str) -> str:
+        return ",".join(remote_values(remote, key)) or "None"
+    return (f"job={show('job_id')} runner_compat={show('runner_compatibility')} "
+            f"runner_klt={show('runner_klt_version')} client_klt={show('client_klt_version')}")
+
+
 def run_mc(args, pdk, preamble: Path) -> int:
     from concurrent.futures import ThreadPoolExecutor
     wanted = [b.strip() for b in args.benches.split(",") if b.strip()]
@@ -154,9 +176,8 @@ def run_mc(args, pdk, preamble: Path) -> int:
         if resp is None or "corners" not in resp:
             failures[key] = (err or "no response").strip()[-1500:]
         elif not resp.get("passed"):
-            remote = resp.get("environment", {}).get("remote") or {}
             failures[key] = (f"no sample resolved; diagnostics={resp.get('diagnostic_counts', {}).get('by_code', {})}; "
-                             f"job={remote.get('job_id')}")
+                             f"{remote_diag(resp.get('environment', {}).get('remote'))}")
         else:
             responses[key] = resp
     for key, msg in failures.items():
@@ -201,7 +222,7 @@ def run_mc(args, pdk, preamble: Path) -> int:
                 per_point[label] = None
                 unevidenced.append(f"{name}/{pt[0]}: klt sim did not return a report ({failures.get(key, 'not run')[:200]})")
                 continue
-            remotes[f"{name}/{pt[0]}"] = (resp.get("environment", {}).get("remote") or {}).get("job_id")
+            remotes[f"{name}/{pt[0]}"] = remote_ids(resp.get("environment", {}).get("remote"))
             tab = mc_table(resp)
             short = [lab for lab, v in tab.items() if any(x is None for x in v.values())]
             if short or len(tab) != args.mc_n:
@@ -314,10 +335,8 @@ def main(argv: list[str] | None = None) -> int:
             # failed submit to report, not evidence to commit. Do NOT fall back
             # to a local grid (host rule): fix the backend and re-run.
             codes = resp.get("diagnostic_counts", {}).get("by_code", {})
-            remote = resp.get("environment", {}).get("remote") or {}
             failures[name] = (f"no corner resolved; diagnostics={codes}; "
-                              f"job={remote.get('job_id')} runner_compat={remote.get('runner_compatibility')} "
-                              f"runner_klt={remote.get('runner_klt_version')} client_klt={remote.get('client_klt_version')}")
+                              f"{remote_diag(resp.get('environment', {}).get('remote'))}")
             print(f"   FAILED: {failures[name]}", file=sys.stderr)
             shutil.rmtree(out, ignore_errors=True)
             continue
