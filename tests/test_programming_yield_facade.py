@@ -2,13 +2,13 @@
 
 The #466 split moved the library surface into model.py + render.py and left
 run_experiment.py as the CLI facade re-exporting both through a module
-``__getattr__``. ``dir()`` does not consult ``__getattr__``, so the facade
-also defines ``__dir__`` (#476, the same fix #465 applied to
-cell-breakdown-model): these tests pin that parity -- every public name of
-the two library modules is visible to ``dir()`` and resolves by ``getattr``
-through the facade (the pre-split single file exposed all of them), and the
-``PARAMS`` dict main() updates in place still reads through to model.py.
-unittest; also runs under pytest. No simulator is invoked.
+``__getattr__``. These tests pin the names the facade must keep listed (the
+pre-split single file exposed all of them), and that the ``PARAMS`` dict
+main() updates in place still reads through to model.py. The ``dir()`` /
+``__getattr__`` mechanism is tested once in
+sim/harness/tests/test_modload.py and its binding to every runner in
+tests/test_runner_facades.py. unittest; also runs under pytest. No
+simulator is invoked.
 """
 import sys
 import unittest
@@ -27,24 +27,11 @@ RE = _load()
 
 
 class DirParity(unittest.TestCase):
-    def test_dir_does_not_raise_and_is_sorted(self):
-        d = dir(RE)
-        self.assertIsInstance(d, list)
-        self.assertEqual(d, sorted(d))
-
     def test_dir_lists_reexported_library_names(self):
         d = dir(RE)
         self.assertIn("wilson", d)          # model.py's binomial interval helper
         self.assertIn("load_run", d)        # model.py's, called by the CLI's render_only()
         self.assertIn("render_record", d)   # render.py's, called by the CLI
-
-    def test_every_public_sibling_name_is_listed_and_resolves(self):
-        d = dir(RE)
-        for n in dir(RE.M) + dir(RE.RENDER):
-            if n.startswith("_"):
-                continue
-            self.assertIn(n, d, n)
-            self.assertTrue(hasattr(RE, n), n)
 
     def test_own_facade_names_stay_listed(self):
         for n in ("main", "smoke", "render_only", "run_group", "snapshot",

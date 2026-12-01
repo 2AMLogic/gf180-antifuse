@@ -33,17 +33,11 @@ def _row_cells(line):
 
 
 class Facade(unittest.TestCase):
-    def test_dir_sorted_and_lists_render_names(self):
+    def test_dir_lists_render_and_facade_names(self):
         d = dir(RB)
-        self.assertEqual(d, sorted(d))
         for n in ("table_armed", "csv_rows", "render_record", "render_measurement_md", "write_records",
                   "CHECKS", "STATEMENT", "main", "grade_slice", "compact", "RENDER"):
             self.assertIn(n, d, n)
-
-    def test_every_public_render_name_resolves(self):
-        for n in dir(RB.RENDER):
-            if not n.startswith("_"):
-                self.assertTrue(hasattr(RB, n), n)
 
     def test_dead_code_is_gone(self):
         self.assertFalse(hasattr(RB, "sub_name"))
