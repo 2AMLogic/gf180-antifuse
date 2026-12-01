@@ -204,26 +204,78 @@ class Extraction(unittest.TestCase):
 
 
 class PostLayoutDeck(unittest.TestCase):
+    """The decks drive the routed demo_analog assembly's extraction (layout/demo_analog), not the
+    standalone legs': every device comes from that extraction, and the deck copy only renames,
+    re-binds, instruments and exposes."""
+
     @classmethod
     def setUpClass(cls):
         cls.DL = load_module(SIM / "run_experiment.py", "demo_legs_post_layout_lib")
 
-    def test_anonymous_nets_resolve_by_device_identity(self):
-        text, nodes = self.DL.extracted_text()
-        devices = self.DL.cards(text)
-        self.assertEqual(len(devices), 50)
+    def test_the_decks_read_the_assembly_extraction(self):
+        self.assertEqual(self.DL.EXTRACTED, ROOT / "layout/demo_analog/pex/extracted.spice")
+        self.assertEqual(self.DL.GDS, ROOT / "layout/demo_analog/demo_analog.gds")
+        self.assertEqual(self.DL.CAP_VALUE, {"Gmin": 1.232e-15, "G2x": 2.464e-15})
+        self.assertAlmostEqual(self.DL.V_BD_ASSUMED, 8.0)
+        self.assertEqual(self.DL.ADDRESSES, {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (1, 0),
+                                             "read": (1, 1), "excl": (1, 1)})
+
+    def test_anonymous_nets_resolve_by_device_identity_and_position(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        self.assertEqual(len(self.DL.cards(self.DL.EXTRACTED.read_text())), 110)
+        self.assertEqual(sum(line.startswith("X$") for line in text.splitlines()), 110)
+        self.assertNotIn("\\$", text)
+        self.assertEqual(text.count(" ppolyf_u_2k_6p0 "), 1)
         for key in self.DL.NAMED:
             self.assertEqual(nodes[key], "N_" + key)
-            self.assertNotRegex(text, r"\\\$" + {"RB_TOP": "16", "PG": "12", "PGB": "15", "PON": "9",
-                                                "PONB": "7", "CS": "25", "RON": "22", "PIN": "27",
-                                                "SENSE": "28"}[key] + r"(?!\d)")
-        self.assertEqual(text.count(" ppolyf_u_2k_6p0 "), 1)
-        self.assertEqual(self.DL.cards(text)[0]["model"], "nfet_03v3")
-        # the star resistors the leg currents are read across
-        self.assertEqual(nodes["PROG_CURRENT"][0], "BLG_I__t0")
-        self.assertEqual(nodes["READ_CURRENT"][0], "BLG_I__t1")
-        self.assertAlmostEqual(nodes["PROG_CURRENT"][1], 40.67, delta=0.05)
-        self.assertAlmostEqual(nodes["READ_CURRENT"][1], 9.70, delta=0.05)
+        self.assertEqual(sorted(nodes["PORTS"]), ["BLG_I", "CSEL_0", "CSEL_1", "CSEL_2", "IREF", "PROG_EN", "RDATA", "READ_EN",
+                                                  "RSEL_0", "RSEL_1", "RSEL_2", "VCLAMP", "VDD", "VDDH_I", "VDDL", "VPP", "VSS"])
+        sites = nodes["CELLS"]
+        self.assertEqual(len(sites), 9)
+        for (r, c), site in sites.items():
+            self.assertEqual(site["geom"], "Gmin" if (r + c) % 2 == 0 else "G2x")
+            self.assertEqual(site["position_um"], [172.22 + 12 * c, 1.44 + 9 * r])
+        # the nine extracted linear capacitors re-bound to the PDK model at the drawn width
+        bound = [line for line in text.splitlines() if " cap_nmos_03v3 " in line]
+        self.assertEqual(len(bound), 9)
+        self.assertEqual(sum("c_width=1.0u" in line for line in bound), 5)
+        self.assertEqual(sum("c_width=2.0u" in line for line in bound), 4)
+        self.assertTrue(all("c_length=0.28u m=1" in line for line in bound))
+        self.assertFalse(any(line.startswith("C$") for line in text.splitlines()))
+
+    def test_the_selected_cell_gets_its_branch_ammeter_and_exposed_capacitor(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        sel = nodes["CELLS"][1, 1]
+        self.assertEqual(sel["geom"], "Gmin")
+        self.assertIn(f"R_5_t2 N_AMC N5 {nodes['AMMETER_OHMS']}", text)
+        self.assertIn(f"VAMC N_AMC {sel['bl']} DC 0", text)
+        self.assertEqual((sel["bl"], nodes["SEL_CN"], nodes["SEL_PL"]), ("N5__t2", "N_SEL_CN", "N_SEL_PL"))
+        self.assertEqual(nodes["AMMETER"], "vamc")
+        self.assertEqual(self.DL.ammeter("xmda"), "i(v.xmda.vamc)")
+        text10, nodes10 = self.DL.extracted_text((1, 0))
+        self.assertEqual(nodes10["CELLS"][1, 0]["geom"], "G2x")
+        self.assertIn(f"VAMC N_AMC {nodes10['CELLS'][1, 0]['bl']} DC 0", text10)
+        self.assertNotIn("N_SEL_CN", nodes10["CELLS"][1, 1]["cap_cn"])
+        with self.assertRaises(ValueError):            # a deck copy must find exactly one base-class ballast card
+            self._wrong_extraction()
+
+    def _wrong_extraction(self):
+        original = self.DL.EXTRACTED.read_text()
+        self.DL.EXTRACTED.write_text(original.replace(" ppolyf_u_2k ", " ppolyf_u_2k_6p0 "))
+        try:
+            return self.DL.extracted_text((1, 1))
+        finally:
+            self.DL.EXTRACTED.write_text(original)
+
+    def test_leg_currents_are_summed_over_their_star_branches(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        self.assertEqual(nodes["PROG_CURRENT"], [("BLG_I__t1", 18.7759721714)])
+        self.assertEqual(len(nodes["READ_CURRENT"]), 5)              # one branch per read-switch finger
+        self.assertEqual(sorted(t for t, _ in nodes["READ_CURRENT"]), [f"BLG_I__t{k}" for k in (2, 5, 6, 7, 8)])
+        self.assertAlmostEqual(nodes["AMMETER_OHMS"], 30.2117, delta=1e-3)
+        self.assertEqual(self.DL.current("xmleg", "mblg", [("blg_i__t0", 40.6698)]), "(v(xmleg.blg_i__t0)-v(mblg))/40.6698")
+        self.assertEqual(self.DL.current("x", "b", [("t1", 1.0), ("t2", 2.0)]), "(v(x.t1)-v(b))/1+(v(x.t2)-v(b))/2")
+        self.assertEqual(self.DL.hub("N3__t0"), "N3")
 
     def test_demo_bias_and_study_pulse_are_the_recorded_ones(self):
         self.assertEqual(self.DL.VPP_DEMO, 6.0)
@@ -231,9 +283,9 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(self.DL.TEMPS, (-40, 27, 125))
         self.assertEqual((self.DL.T1, self.DL.TR, self.DL.TW), (1e-6, 100e-9, 10e-6))
         self.assertEqual(self.DL.RATING_V, 6.0)
+        self.assertEqual(self.DL.RATING_33_V, 3.3)
         self.assertEqual(self.DL.I_TARGET_MAX_ASSUMED, 1e-3)
         self.assertEqual(self.DL.R_PROG_ASSUMED, {"p10k": 1e4, "p100k": 1e5})
-        self.assertEqual(self.DL.ADDRESSES, {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (1, 0)})
         self.assertEqual(self.DL.BATCH_OPTS["capacity_wait_s"], 1800)
         self.assertGreaterEqual(self.DL.BATCH_OPTS["capacity_wait_s"], 600)
 
@@ -248,11 +300,80 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(request["remote"], {"hosts": 5})
         self.assertEqual(self.DL.make_request("read", [], 45)["analysis"], {"kind": "op", "args": ""})
 
-    def test_leg_current_is_read_across_the_terminal_resistor(self):
-        expr = self.DL.current("xmleg", "mblg", ("blg_i__t0", 40.6698))
-        self.assertEqual(expr, "(v(xmleg.blg_i__t0)-v(mblg))/40.6698")
-        self.assertEqual(self.DL.hub("BLG_I__t3"), "BLG_I")
-        self.assertEqual(self.DL.hub("\\$16__t2"), "$16")
+    def test_one_assembly_instance_per_copy_with_ideal_selects(self):
+        ports = ["BLG_I", "CSEL_0", "CSEL_1", "CSEL_2", "IREF", "PROG_EN", "RDATA", "READ_EN", "RSEL_0", "RSEL_1", "RSEL_2",
+                 "VCLAMP", "VDD", "VDDH_I", "VDDL", "VPP", "VSS"]
+        card = self.DL.analog("U", ports, "ublg")
+        words = card.split()
+        self.assertEqual((words[0], words[-1]), ("XUDA", "demo_analog"))
+        mapping = dict(zip(ports, words[1:-1]))
+        self.assertEqual(mapping["BLG_I"], "ublg")
+        self.assertEqual((mapping["VDD"], mapping["VDDL"], mapping["VDDH_I"], mapping["VPP"], mapping["VSS"], mapping["VCLAMP"]),
+                         ("vdd", "vddl", "vddh", "vpp", "0", "vclamp"))
+        self.assertEqual((mapping["PROG_EN"], mapping["READ_EN"], mapping["RDATA"], mapping["IREF"]),
+                         ("uprog_en", "uread_en", "urdata", "uiref"))
+        with self.assertRaises(ValueError):
+            self.DL.analog("U", ports[:-1], "ublg")
+        selects = self.DL.selects("M", (1, 0))
+        self.assertIn("EMRSEL1 mrsel1 0 vddl 0 1", selects)
+        self.assertIn("EMCSEL0 mcsel0 0 vddl 0 1", selects)
+        self.assertIn("VMCSEL1 mcsel1 0 DC 0", selects)
+        self.assertEqual(sum(line.startswith("E") for line in selects), 2)
+        self.assertEqual(len(selects), 6)
+        self.assertIn("EVDDL vddl 0 vdd 0 1", self.DL.shared_supplies())
+        self.assertIn("BVDDH vddh 0 V = 'v(vdd) + v(vpp)*(af_edge((time-t1)/tr) - af_edge((time-t1-tr-tw)/tr))'", self.DL.ride())
+        self.assertEqual(self.DL.enables("U", 0.0, 1.0), ["IUIREF 0 uiref DC 1.000000e-06", "EUREN uread_en 0 vdd 0 1.000000e+00",
+                                                        "EUPEN uprog_en 0 vdd 0 0.000000e+00"])
+
+    def test_leg_pairs_cover_the_6v_devices_and_the_33v_clamp(self):
+        keys = [k for k, _, _ in self.DL.LEG_PAIRS]
+        self.assertEqual(len(keys), 21)
+        self.assertEqual(set(self.DL.CLAMP_PAIRS), {"cl_ds", "cl_gs", "cl_gd", "cl_sb", "cl_db"})
+        self.assertEqual(self.DL.CB.TERMINAL_PAIRS["ox"], ("cn", "pl", self.DL.CB.TERMINAL_PAIRS["ox"][2]))
+        self.assertEqual(self.DL.CELL_PAIRS, ("ox",) + tuple(self.DL.CB.ACCESS_PAIRS))
+
+    def test_analysis_reports_failures_and_keeps_the_ride_overstress_apart(self):
+        row = lambda **kw: {"vpp_mid": 6.0, "vddh_mid": 9.3, "vblg_mid": 6.0, "vbl_mid": 6.0, "vpl_mid": 0.0, "vwl_mid": 9.3,
+                            "vcn_mid": 6.0, "isel_mid": 1e-7, "ipg_mid": 0.0, "ird_mid": 0.0, "st_end": 0.0, **kw}
+        base = {"isel_mx": 4e-6}
+        for tag in ("sel", "nb0", "nb2"):
+            for key in self.DL.CELL_PAIRS:
+                base[f"{tag}_mx_{key}"] = 9.3 if key == "gb" else 6.2 if key in ("cj", "bj") else 2.0
+                base[f"{tag}_mn_{key}"] = -0.1
+        for key, _, _ in self.DL.LEG_PAIRS:
+            base[f"leg_mx_{key}"] = 6.5 if key == "lsp1_ds" else 1.0
+            base[f"leg_mn_{key}"] = -0.1
+        base.update({"nb0_vbl_mid": 2.1, "nb0_vcn_mid": 2.1, "nb2_vbl_mid": 2.1, "nb2_vcn_mid": 2.1})
+        sites = self.DL.cells(self.DL.cards(self.DL.EXTRACTED.read_text()))
+        table = {"c1": ({}, dict(base)), "c2": ({}, {**base, "isel_mx": 2e-3, "st_end": 1.0})}
+        a = self.DL.analyze_prog(table, sites, (1, 1), "ride")
+        self.assertEqual(a["n"], 2)
+        self.assertEqual(a["compliance"], (2e-3, "c2"))
+        self.assertEqual(a["nb"].keys(), {"(1, 0) G2x", "(1, 2) G2x"})
+        text = " ".join(a["failures"])
+        self.assertIn("compliance", text)
+        self.assertIn("breakdown", text)
+        self.assertIn("selected cj", text)
+        self.assertNotIn("selected gb", text)                       # the ride convention's own overstress
+        self.assertNotIn("wc", text)
+        self.assertIn("lsp1_ds +6.500 V", text)
+        a_vdd = self.DL.analyze_prog({"c1": ({}, dict(base, st_end=None))}, sites, (1, 1), "vdd")
+        self.assertIn("access rating: selected gb reaches 9.300 V", " ".join(a_vdd["failures"]))
+        read = self.DL.analyze_read({"c1": ({"VDD": 3.3}, {"u_ird": 1e-12, "p10k_ird": 3e-5, "p100k_ird": 8e-6, "u_vrdata": 0.0,
+                                                                 "p10k_vrdata": 3.3, "p100k_vrdata": 0.1}),
+                                     "c2": ({"VDD": 3.3}, {"u_ird": 1e-12, "p10k_ird": 3e-5, "p100k_ird": 8e-6, "u_vrdata": 0.0,
+                                                          "p10k_vrdata": 3.3, "p100k_vrdata": 3.3})})
+        self.assertEqual([r["wrong"] for r in read["rows"]], [[], [], ["c1"]])
+        self.assertIn("100 kohm (ASSUMED) decided wrong at 1/2", read["failures"][0])
+        excl_row = {"p0r0_bl0_ipg": 1e-12, "p0r0_bl0_ird": 1e-14, "p0r0_bl6_ipg": 1e-15, "p0r0_bl6_ird": -1e-12,
+                    "p1r0_bl0_ipg": 7e-4, "p1r0_bl0_ird": 1e-14, "p1r0_bl6_ipg": 0.0, "p1r0_bl6_ird": -1e-12,
+                    "p0r1_bl0_ipg": 1e-12, "p0r1_bl0_ird": 4.7e-5, "p0r1_bl6_ipg": 1e-15, "p0r1_bl6_ird": -1e-12,
+                    "p1r1_bl0_ipg": 6e-12, "p1r1_bl0_ird": 2e-14, "p1r1_bl6_ipg": 1e-15, "p1r1_bl6_ird": -1e-12}
+        excl = self.DL.analyze_excl({"c1": ({}, excl_row), "c2": ({}, {**excl_row, "p1r1_bl0_ipg": 1e-3})})
+        self.assertEqual([ok for _, ok in excl["rows"]], [True, False])
+        self.assertEqual(excl["bad"], [("c2", "p1r1_bl0", "prog=1.000e-03 read=2.000e-14")])
+        self.assertEqual(excl["on_min"]["program"], (7e-4, "`c1` p1r0_bl0"))
+        self.assertEqual(excl["off_leak"], (1e-3, "`c2` p1r1_bl0 program leg"))
 
 
 if __name__ == "__main__":
