@@ -3,7 +3,7 @@
 `demo_top.gds` places what the 3 × 3 SPI-addressed antifuse demo needs between
 its pads, in one core, with the digital macro re-sized for nine bits. It is a
 **placement, not a routed chip**: nothing here is connected, the analog legs are
-reserved space, and no DRC or LVS of this top is on record. The sizing it
+the measured block placed as drawn, and no DRC or LVS of this top is on record. The sizing it
 follows is PR #599 (`feature/issue-595` @ `5a79b9e7`), which was open under a
 ratification hold and not on `main` when this was generated: its pad counts
 and charging conventions are cited from that branch, not restated as ratified.
@@ -17,7 +17,8 @@ compact selector stack that the committed `array_3x3` does not have.
 Generated — do not edit:
 
 - `demo_top.gds` — top cell `demo_top` (klt 0.9.2 stream): core 423 × 521 µm,
-  overall extent 423 × 881 µm including the reserved pad strip.
+  overall extent 423 × 881 µm including the reserved pad strip; three placed
+  blocks, `digital_n3`, `legs` and `array_3x3`.
 - `pad_table.json` — the machine-readable pad table, placement, per-site split
   axes and area under both pad-charging conventions.
 
@@ -28,7 +29,7 @@ python3 -I layout/demo_top/generate_demo_top.py --check  # byte-compare, write n
 
 Both need `klt` 0.9.2 on PATH (the committed stream's release; `--klt` names a
 launcher, e.g. `uvx --from klayout-tools==0.9.2 klt`) and the `klayout` binary
-for the post-compose check. Like `layout/run3_top/`, `--check` stops under any
+for the post-compose check of all three blocks. Like `layout/run3_top/`, `--check` stops under any
 other release before composing. The script's PEP-723 header pins that release
 (`KLT_RELEASE`), so the form `.github/workflows/ci.yml` runs needs only the
 `klayout` binary, whatever `klt` the host has on PATH:
@@ -46,15 +47,17 @@ Coordinates are µm in the top cell, origin at the core's lower-left corner.
 
 | Block | Where | What |
 |---|---|---|
-| `antifuse_digital_top` at N = 3 | x 5, y 65 → 211.19 µm square | The routed nine-bit macro, `rtl/pnr/n3/antifuse_digital_top.gds`; measured and characterized in [`rtl/characterization/REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md). |
-| Leg reserve | x 11–211, y 5–55 (200 × 50 µm) | Reserved, **unrouted** space for the program leg, the read leg, their interlock and the local interface. No leg GDS exists (schematics and netlists only); this is PR #599's allowance, drawn as an outline. |
+| `antifuse_digital_top` at N = 3 | x 5, y 84 → 211.19 µm square | The routed nine-bit macro, `rtl/pnr/n3/antifuse_digital_top.gds`; measured and characterized in [`rtl/characterization/REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md). |
+| `demo_legs` | x 39, y 5 → 143.92 × 68.80 µm | The program and read legs with their interlocks and join, **placed as drawn** ([`layout/demo_legs`](../demo_legs/README.md), issue #634): the measured block in place of PR #599's 200 × 50 µm allowance. The legs reach the array's selectors in [`layout/demo_analog`](../demo_analog/README.md); the chip-level routes between this block and `array_3x3` are not drawn here (#636). |
 | `array_3x3` | x 232, y 5 → 190.63 × 510.36 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
 | Dedicated pad sites | y −360 → −10, x 0–416 | Four bare pads (Metal5, 60 µm opening, label) at the template footprint, one per 104 × 350 µm ring position, unconnected. |
 
 The composed stream is verified after every run by reading it back with
-KLayout: both blocks lie inside the core without overlapping, each sits where
-the table says, and the extent is 423 × 881 µm (`verification` in the pad
-table).
+KLayout: all three blocks lie inside the core without overlapping, each sits
+where the table says, and the extent is 423 × 881 µm (`verification` in the
+pad table). The legs are 18.8 µm taller than the allowance they replace, so
+the macro sits 19 µm higher; the left column stays shorter than the array
+and the core is unchanged at 423 × 521 µm.
 
 ## Pad table
 
@@ -104,7 +107,8 @@ something this top can do by placement.
 
 - No routing, no pad cell, clamp or ESD structure; the dedicated sites are bare
   pads at the template footprint.
-- The program and read legs are an allowance, not a layout.
+- No routing between the legs and the array at this level: the legs are placed
+  as drawn, and their routed assembly with the array is `layout/demo_analog`.
 - No chip-level DRC or LVS of this top (follow-up issue), and no antenna or
   density check.
 - Programming yield, read margin, and the electrical behavior of anything

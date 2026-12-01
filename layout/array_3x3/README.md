@@ -117,6 +117,9 @@ The global bit and plate buses keep the Region I names `BLG_I` and `PLG_I`.
 digital macro, `VDDH_I` is the level-shifter rail, and `VDDL`/`VSS` are the
 logic supplies. The program leg (#634) attaches to `BLG_I`, `PLG_I`, `VDDH_I`
 and `VSS`; the digital macro (#635) drives the selects and supplies `VDDL`.
+[`demo_analog`](../demo_analog/README.md) is that attachment drawn: the legs
+beside this macro, `BLG_I` and `VSS` joined, `PLG_I` returned to `VSS`, with
+this frame mapped as (x + 87.17, y - 18.77).
 Cell (`row`, `col`) sits at x = 80 + 12·col, y = 20 + 9·row µm. Each column's
 level shifter is at (116.13, 20 + 80·col) with its pass gate 38 µm above it;
 row `r`'s pair is at (116.13, 260 + 80·r) and the same offset. The outline
