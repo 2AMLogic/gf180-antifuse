@@ -5,6 +5,14 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-01
 
+- **PR #673**: test: import-smoke the two sweep scripts loaded only in-process
+- **PR #672**: test: replace ten copied facade-parity tests with two shared tests
+- **PR #670**: docs(sim): publish 90-pair fleet record 20261201-050946-de604aa and store record 015920
+- **PR #669**: test: import-smoke the four native_deck scripts no test loaded
+- **Issue #671** (closed): sweep/check.py and sweep/mechanism.py native_deck path coverage is masked by in-process loading
+- **Issue #667** (closed): The native-deck shared-import path is untested in CI for four of six scripts, and the new read_xref verdict tests skip there
+- **Issue #665** (closed): Deduplicate the facade-parity tests copied across ten runner test suites into one facade_hooks test and one parametrized binding test
+- **Issue #664** (closed): Publish fleet evidence for the 90 terminal pairs on PR 662
 - **Issue #658** (closed): Fold rtl/run_gate_sim_n3.sh into rtl/run_gate_sim.sh --n3
 - **Issue #663** (closed): Deduplicate the native-deck helpers copied across layout/array_32x32 and layout/demo_legs (scrub x3, read_xref x2, digest x5, run x2)
 - **PR #660**: refactor: fold the N = 3 gate-sim runner into rtl/run_gate_sim.sh --n3
