@@ -11,17 +11,29 @@ tracking at 1.62 / 1.80 / 1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
 ## Fleet evidence and coverage
 
 The latest completed fleet record is
-[`20261201-015920-be2fefb`](records/20261201-015920-be2fefb.md). All seven
-decks completed 45 corners. Its program decks measured 21 terminal-pair
-groups on the switches, shifter and clamp. The current generator measures
-42 groups, all six pairs on each of 15 physical devices (90 pairs per
-program deck). A new fleet record and evidence-store manifest for that
-expanded measurement set are pending.
+[`20261201-050946-de604aa`](records/20261201-050946-de604aa.md), run from
+`de604aa` on the batch fleet (issue #664). All seven decks completed 45
+corners (315 simulations). Its program decks measure 42 terminal-pair groups:
+all six pairs on each of 15 physical devices (90 pairs per program deck) on
+the switches, shifter and clamp. Its raw evidence -- the 315 rendered corner
+decks with their ngspice logs, the deck inputs, the reports and the batch
+receipts -- is in the evidence store under
+[`demo-legs-post-layout-20261201-050946-de604aa.manifest.json`](../../manifests/artifacts/demo-legs-post-layout-20261201-050946-de604aa.manifest.json)
+(722 objects). It supersedes `20261201-015920-be2fefb` for leg terminal
+stresses.
 
-The 015920 reports are in `corners/20261201-015920-be2fefb/`. Its store
-publication timed out. Eleven inputs identical to objects in the earlier
-002430 manifest are available there. The remaining reports and inputs stay
-in Git until their bytes can be retrieved from the store.
+Record `20261201-015920-be2fefb` ([summary](records/20261201-015920-be2fefb.md))
+measured 21 terminal-pair groups with the earlier probe bindings. Its store
+publication had timed out, so its inputs and reports stayed in Git. They are
+now stored under
+[`demo-legs-post-layout-20261201-015920-be2fefb.manifest.json`](../../manifests/artifacts/demo-legs-post-layout-20261201-015920-be2fefb.manifest.json)
+(715 objects): the 36 inputs and reports -- eleven of them the same objects the
+002430 manifest lists, re-listed under this run's names -- and the original
+per-corner decks and logs, recovered from the run host's git-ignored `.work/`
+tree after checking every deck's `klt-sim-*` directory against the job ids in
+its committed report. The 36 inputs and reports were fetched back and
+digest-verified before their tracked copies under `corners/` were retired;
+the summaries and the 002430 manifest are unchanged.
 
 Record `20261201-002430-c36e350` used an earlier set of oxide, bulk and leg
 probe bindings. Record `20261130-221823-69d10df` documents a fleet refusal
@@ -62,14 +74,19 @@ the program-bias study (per deck, worst over its 45 corners):
   capacitors see at most 2.34 V (`Gmin`) and 2.32 V (`G2x`), against 6.7 ..
   6.9 V on the selected cell; their BL-to-CN pairs stay under 0.25 V. The two
   addresses cover both checkerboard geometries.
-- **Leg stresses.** The completed fleet run measured 6.06–6.17 V across
-  shifter PMOS drain–source and 6.15–6.21 V across read-switch gate–source.
-  Against the clamp's 3.3 V device-class limit, its measured drain–body
-  peak exceeds the limit in 4/45 `prog_a11_vdd.b1m` corners (maximum
-  3.49144 V at ff, 3.63 V supply, 125 °C). Under `ride` it reaches
-  3.83213 V at (1,1) and 3.83689 V at (1,0). These comparisons use the
-  archived terminal measurements. The original record used a 3.63 V clamp
-  threshold. The expanded switch and shifter pairs await fleet results.
+- **Leg stresses** (record `20261201-050946-de604aa`, all 90 pairs per
+  program deck). Every program deck flags 42 of its 90 pairs over their
+  design limit. On the 6.0 V tier the worst pair of every deck is a shifter
+  NMOS gate–drain: `lsn1_gd` 6.580 V (`vdd`, sf, 3.63 V, 27 °C), 6.563 V
+  (`prog_a11_ride`, sf, 3.30 V, 27 °C) and 6.577 V (`prog_a10_ride`, sf,
+  3.30 V, -40 °C), with the shifter PMOS gate–drain at 6.55 .. 6.57 V. The
+  program switch's gate–drain, gate–source and gate–body pairs peak at
+  6.149 .. 6.207 V and the read switch's gate–source and source–body at
+  6.297 .. 6.415 V. The 3.3 V clamp's drain–body peak is over its class
+  limit at the ff, 3.63 V, 125 °C corner of every deck: 3.491 V under `vdd`,
+  3.832 V under `prog_a11_ride` and 3.837 V under `prog_a10_ride`. These
+  are design findings, not failed corners: a corner passes while its pairs
+  exceed a limit, and the record flags every exceedance.
 - **Read**: `RDATA` is 0 on the intact site and 1 on both programmed sites at
   all 45 corners. Read current: intact at most 0.87 pA; 10 kohm (ASSUMED)
   22 .. 62 uA, margin `I_read / I_ref` at least 22.5; 100 kohm (ASSUMED)
@@ -186,6 +203,15 @@ store: `manifests/artifacts/demo-legs-post-layout-<id>.manifest.json` is the
 committed index, and the store moves the published files out of `corners/`
 into its scratch directory. `--render-only RECORD_ID` re-renders a record
 from the decks' saved reports under either location.
+
+The publication is all-or-nothing: a presigned PUT that stalls (klt gives up
+after 600 s) fails the whole store step, writes no manifest and leaves
+`corners/<id>/` and `records/<id>.md` in place, as happened to `015920` and
+to the first attempt on `050946`. The record is then already complete and
+the fleet need not run again: re-publish the saved run directory through
+`harness.evidence_store.publish_run` with a `klt_cmd` that bounds and retries
+each `klt artifact put`. Objects the failed attempt already stored are not
+re-sent. Both manifests above were completed that way.
 
 ```
 sim/demo-legs-post-layout/
