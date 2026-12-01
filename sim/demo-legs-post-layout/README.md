@@ -1,74 +1,134 @@
 # sim/demo-legs-post-layout/
 
-Post-layout record of the Run 3 demo program and read legs (issue #634): the
-extracted `demo_legs` block ([`layout/demo_legs/pex`](../../layout/demo_legs/README.md#extraction))
-driven inside the nine-bit arrangement PR #599 sizes, on the 45-corner grid
-every `sim/` record uses (process typical / ff / ss / fs / sf, -40 / 27 /
-125 C, `VDD` 2.97 / 3.30 / 3.63 V with `VCLAMP` tracking at 1.62 / 1.80 /
-1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
+Post-layout record of the Run 3 demo's routed analog assembly (issue #634): the
+extracted `demo_analog` block ([`layout/demo_analog/pex`](../../layout/demo_analog/README.md#extraction))
+-- the program and read legs, the 3 x 3 array, its six level shifters and pass
+gates, and the Metal5 connections between them -- driven at the demo bias PR
+#599 sizes, on the 45-corner grid every `sim/` record uses (process typical /
+ff / ss / fs / sf, -40 / 27 / 125 C, `VDD` 2.97 / 3.30 / 3.63 V with `VCLAMP`
+tracking at 1.62 / 1.80 / 1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
 
-## STATUS: no 45-corner record yet (fleet capacity, 2026-11-30)
+## STATUS: record `20261201-002430-c36e350` -- every bench passed 45/45 corners
 
-The first submission, `20261130-221823-69d10df`, was refused by the Spot
-fleet: four of five shards of the first deck were lost to `batch_no_capacity`
-(256 vCPU already running against `BATCH_MAX_VCPU = 224`; the 1800 s capacity
-wait exhausted after nine launch attempts). It is kept under `corners/` as
-failed evidence with its record stub under `records/`; it claims no result.
-The remaining six decks were not submitted and no local grid was run. Every
-bench passed a single-corner local `--probe` (typical / 27 C / 3.30 V) before
-submission; those probe values are debug aids, quoted nowhere as evidence.
-Resume the record with `--resume 20261130-221823-69d10df` once the fleet has
-capacity.
+Run on the routed assembly's extraction from `c36e350` (2026-12-01 00:24 UTC),
+seven decks x 45 corners = 315 corners, all `pass`; the decks' files are in
+the evidence store under
+`manifests/artifacts/demo-legs-post-layout-20261201-002430-c36e350.manifest.json`
+(714 objects) and the record is [`records/20261201-002430-c36e350.md`](records/20261201-002430-c36e350.md).
+The first deck's five shards waited 12 to 31 min for fleet capacity with the
+1800 s capacity wait; the other six ran in 1 to 3 min each. An earlier
+attempt, `20261130-221823-69d10df`, ran on the standalone legs' extraction
+and was refused by the fleet (`batch_no_capacity`); it stays under `corners/`
+and `records/` as failed evidence and claims no result. Every bench passed a
+single-corner local `--probe` before submission; those probes are debug aids,
+quoted nowhere as evidence.
+
+What the record says, against the limits of `spec/leg-design-record.md` and
+the program-bias study (per deck, worst over its 45 corners):
+
+| Deck | Selected-cell peak current | Pulse at the cell | Selected oxide stress | Selected access pairs over 6.0 V | Same-row neighbours' oxide stress | Breakdown state |
+|---|---:|---|---:|---|---|---|
+| `prog_a11_vdd.b1m` | 5.34 uA | BL 1.85 .. 2.95 V (threshold drop) | 2.89 V | none (max 3.67 V) | 1.35 .. 1.39 V (both `G2x`) | 0 |
+| `prog_a11_ride.st` / `.b1m` | 5.34 uA | BL 6.000 V, PL 0 V, WL 8.97 .. 9.63 V | 6.87 V | `cj` 6.87 V, `bj` 6.93 V (+ the `(ride)` gate pairs) | 2.26 .. 2.32 V (both `G2x`) | 0 |
+| `prog_a10_ride.st` / `.b1m` | 5.46 uA | as above | 6.72 V | `cj` 6.72 V, `bj` 6.90 V (+ the `(ride)` gate pairs) | 2.34 V (`Gmin`), 2.28 V (`G2x`) | 0 |
+
+- **Compliance** holds at every corner with three orders of magnitude to
+  spare (`I_target_max` = 1 mA assumed), for the reason the breakdown column
+  states: at `VPP` = 6.0 V against the assumed 8.0 V oxide nothing breaks
+  down, so the current is the capacitor's charging transient. "After modelled
+  breakdown" is a recorded negative at the demo bias, not a programmed state.
+- **The `vdd` drive cannot program**: with `VDDH_I = VDD`, the only bias a
+  6 V-class shifter can hold, the NMOS pass gates drop the 6 V line to
+  1.85 .. 2.95 V at the cell.
+- **The `ride` drive reaches the cell and over-stresses the row**: the
+  selected capacitor sees 6.7 .. 6.9 V (under the assumed 8.0 V), its
+  BL-to-body and CN-to-body junctions see 6.7 .. 6.9 V against the 6.0 V
+  rating, and the 9.63 V word line puts 9.63 V gate-to-body and 7.4 .. 7.5 V
+  gate-to-channel on every access device in the row -- selected and both
+  neighbours alike. The gate overstress is the one PR #599 records; the
+  junction overstress on the selected cell is recorded here.
+- **Same-row disturb by geometry** is small at the demo bias: both
+  unselected neighbours' bit lines float to 1.98 .. 2.34 V and their
+  capacitors see at most 2.34 V (`Gmin`) and 2.32 V (`G2x`), against 6.7 ..
+  6.9 V on the selected cell; their BL-to-CN pairs stay under 0.25 V. The two
+  addresses cover both checkerboard geometries.
+- **Leg stresses**: the `VPP`-referenced shifter's 6 V devices reach
+  6.06 .. 6.58 V and the read switch's gate-to-source 6.30 .. 6.42 V --
+  switching overshoot on a rail that sits at the 6.0 V rating. The read
+  clamp (3.3 V tier, rated at the 3.63 V corner maximum) stays within it
+  under the `vdd` drive and overshoots by 0.2 V at its mirror input under
+  `ride`; its source, behind the off isolation switch, stays below 2.41 V
+  while the line sits at 6 V.
+- **Read**: `RDATA` is 0 on the intact site and 1 on both programmed sites at
+  all 45 corners. Read current: intact at most 0.87 pA; 10 kohm (ASSUMED)
+  22 .. 62 uA, margin `I_read / I_ref` at least 22.5; 100 kohm (ASSUMED)
+  6.0 .. 11.6 uA, margin at least 6.0 (worst `ss`, 2.97 V). The bit line sits
+  at 1.38 .. 3.02 V on the intact site and 0.57 .. 1.30 V on a programmed
+  one. The program leg leaks at most 28 pA into the line during a read.
+- **Interlock**: at all 45 corners and in all 8 state / bit-line cases the
+  exclusive-drive pattern holds; the largest current a leg that should be
+  OFF puts on the line is 0.81 nA, and (PROG_EN, READ_EN) = (1, 1) leaves
+  both legs OFF at 0 V and at 6 V on the line.
+
+The record lists every over-rating pair with its worst corner.
 
 ## What the decks hold
 
-- **Legs**: the extracted netlist (lumped series R per net terminal,
-  net-to-substrate and overlap coupling C, every body biased). The deck copy
-  binds the ballast to the 6.0 V-area model `ppolyf_u_2k_6p0` (klt's deck
-  names the base class) and carries the nine internal nets the benches
-  observe under schematic names, because `$` does not survive klt's print
-  block. The legs' currents are read across the star resistor at each
-  switch's `BLG_I` terminal (Ohm's law; ngspice cannot address a resistor
-  inside a subcircuit by name here).
-- **Cells and selectors**: the committed schematic netlists -- nine
-  Candidate 1 sites in the PR #599 checkerboard (`Gmin` at even row + col,
-  `G2x` elsewhere), one `pg_n06` pass gate per column (`BLG_I` to `BL_c`)
-  and per row (`PLG_I` return to VSS for the selected row), drawn Amin
-  access geometry. The level shifters are #633's; their outputs are ideal
-  sources at `VDDH_I` here.
+- **Assembly**: the extracted netlist (110 devices, 70 nets, lumped series R
+  per net terminal, net-to-substrate and overlap coupling C, every body
+  biased). The deck copy of the extraction renames the anonymous nets (`$`
+  does not survive klt's print block), binds the ballast to the 6.0 V-area
+  model `ppolyf_u_2k_6p0` (klt's deck names the base class), re-binds the nine
+  extracted linear capacitor cards (4.4 fF/um^2 x W x L) to the PDK
+  `cap_nmos_03v3` model at the drawn geometry -- the committed cell model --
+  and carries the observed internal nets under schematic names. The nine
+  internal legs' currents are read across the star resistors at each switch's
+  `BLG_I` terminals (Ohm's law; the read switch has one terminal per finger,
+  so its current is the sum over five).
+- **Selected-cell ammeter**: a 0 V source in series with the selected cell's
+  bit-line star resistor, in every variant. Positive current is current into
+  the cell.
+- **Breakdown element**: `af_breakdown` across the selected capacitor's own
+  two extracted terminals, as the schematic wrapper attaches it (`st` decks
+  have none, `b1m` decks have it enabled at the median quantile).
+- **Selectors**: the six `ls_hv06` shifters and six `pg_n06` pass gates are
+  the extracted devices. Their inputs are ideal VDDL-level sources standing
+  for the digital macro, which is not extracted; `VDDL` tracks `VDD`.
+- **Supplies**: `VDD`, `VDDH_I`, `VPP`, `VCLAMP` and `I_ref` are bench rails.
+  Under the `ride` drive `VDDH_I` itself rises to `VDD + VPP` over the pulse,
+  so the extracted shifters carry the word line up with it.
 
 ## Benches
 
 | Bench | Stimulus | Measures |
 |---|---|---|
-| `prog_a11_vdd.b1m` | one 10 us VPP pulse (1 us start, 100 ns C-infinity edges: the program-bias study's stress definition, = SPI `PULSE_WIDTH` 200 at 20 MHz) through the extracted program leg, selected site (1,1) `Gmin` with the breakdown element at the median quantile, selector gates held at the read on-bias (`VDDH_I = VDD`) | VPP, VDDH, BLG, BL, PL, WL, CN at mid-pulse; selected-cell current (peak, minimum, mid; the series ammeter in the selected cell's bit line, present in every variant, from the first run after `d5a72cf5` — the refused `20261130-221823-69d10df` deck recorded the program leg's current under these names for `b1m`); the six access-device terminal pairs on the selected cell and both unselected same-row neighbours (max and min); the neighbours' BL, CN; sixteen 6 V-device terminal pairs across the program switch, the shifter's four devices and the read switch; the breakdown state at pulse end. |
-| `prog_a11_ride.st`, `prog_a11_ride.b1m` | the same pulse with selector gates and the selected WL riding on VPP (`VDDH_I = VDD + VPP`, the study's BL-driven convention: every NMOS gate keeps its read-time Vgs while its source is at VPP) | as above. `st` is the stock cell (before breakdown), `b1m` the element enabled (after). |
+| `prog_a11_vdd.b1m` | one 10 us VPP pulse (1 us start, 100 ns C-infinity edges: the program-bias study's stress definition, = SPI `PULSE_WIDTH` 200 at 20 MHz) through the extracted program leg and array, selected site (1,1) `Gmin` with the breakdown element at the median quantile, `VDDH_I = VDD` held through the pulse | VPP, VDDH_I, BLG_I, BL, PL, WL, CN at mid-pulse; the selected-cell current through its branch ammeter (peak, minimum, mid); the program and read legs' currents into the line; the seven terminal pairs (capacitor oxide and the six access pairs) on the selected cell and both unselected same-row neighbours (peak over the window); the neighbours' BL and CN; twenty-one leg terminal pairs (the program switch, the shifter's four 6 V devices, the read switch, and the read clamp's five 3.3 V pairs); the breakdown state after the pulse. |
+| `prog_a11_ride.st`, `prog_a11_ride.b1m` | the same pulse with `VDDH_I` riding on VPP (`VDD + VPP`: the study's convention -- every NMOS gate keeps its read-time Vgs while its source is at VPP), so the extracted shifters lift the selected WL and column gate with it | as above. `st` is the stock cell (before breakdown), `b1m` the element enabled (after). |
 | `prog_a10_ride.st`, `prog_a10_ride.b1m` | as `prog_a11_ride`, selected site (1,0) `G2x`, whose same-row neighbours are one `Gmin` (1,1) and one `G2x` (1,2) | as above. |
-| `read` | `READ_EN` alone, `VPP` idling at 6.0 V (the worst case), three copies: intact selected site, and assumed filaments of 10 kohm and 100 kohm | read current, BL, CN, SENSE, RDATA, program-leg leakage into the line. |
-| `excl` | both enables in every state with the bit line held at 0 V and at 6.0 V | the current each leg puts on the line. |
+| `read` | `READ_EN` alone, `VPP` idling at 6.0 V (the worst case), three copies: intact selected site (1,1), and assumed filaments of 10 kohm and 100 kohm across its capacitor | read current through the branch ammeter, BL, CN, SENSE, RDATA, VCLAMP, I_ref, and each leg's current into the line. |
+| `excl` | both enables in every state with the bit line held at 0 V and at 6.0 V, selects at 0 | the current each leg puts on the line, the line, RDATA. |
 
 Two gate drives are recorded because the committed baseline needs both
 readings. With `VDDH_I = VDD` -- the only bias a 6 V-class level shifter can
-hold -- the NMOS pass gates pass a threshold drop of the 6 V line and the
-pulse does not reach the cell. The ride convention reaches the cell and is
-what the program-bias study's stress numbers were taken under; its 9.3 V
-selector and word-line gates are over the 6 V access-device rating, the
-overstress PR #599 already records.
+hold -- the NMOS pass gates pass a threshold drop of the 6 V line and the pulse
+does not reach the cell. The ride convention reaches the cell and is what the
+program-bias study's stress numbers were taken under; its 9.3 V selector and
+word-line gates are over the 6 V access-device rating, the overstress PR #599
+already records. The record marks those pairs `(ride)` and does not count them
+as new failures; every other over-rating pair is listed.
 
 ## Assumptions (repeated in every record)
 
 - Demo bias: BL-driven, `VPP` = 6.0 V (top of the 6 V device tier), selected
-  row plate returned to VSS, unselected columns floating.
+  row plate returned to VSS through `PLG_I`, unselected columns floating.
 - Compliance: `I_target_max` = 1 mA (`spec/leg-design-record.md` section 2,
   assumed). Access-device rating 6.0 V applied to every 6 V device terminal
-  pair, cells and legs alike.
+  pair, cells and legs alike; 3.3 V to the read clamp's `nfet_03v3` pairs.
 - Breakdown parameters from `design/breakdown/breakdown_params.spice`
   (`V_bd` = 8.0 V for Candidate 1): assumed, not gf180 numbers.
 - Programmed state: assumed filament of 10 kohm or 100 kohm. No breakdown
   model gives `I_prog_min`.
 - `I_ref` = 1 uA, `VCLAMP` = 1.8 V, bench-supplied; no on-die reference.
-- Selector pass gates and the level-shifter outputs are schematic and
-  ideal; array wiring parasitics are not in these decks (#633).
 - Process corners only; no Monte Carlo.
 
 ## Limits of these decks
@@ -77,13 +137,18 @@ overstress PR #599 already records.
   assumed 8.0 V oxide the selected cell does not break down, so "after
   modelled breakdown" is a recorded negative at the demo bias, not a
   programmed state.
+- The capacitors are the PDK's `cap_nmos_03v3` model at the drawn geometry in
+  place of the extractor's linear cards; the extraction's wiring resistance
+  and capacitance around them is the real one, so the unselected columns'
+  bit lines now carry their extracted parasitic capacitance (the earlier
+  standalone-legs decks had none).
 - Neighbour capacitor stress is only as good as the stock cell model's
-  floating-node behaviour under `uic`; the decks carry no array wiring
-  capacitance on the unselected bit lines, which in silicon would hold them
-  nearer their leakage equilibrium.
+  floating-node behaviour under `uic`.
 - The pulse edges are the study's 100 ns C-infinity shape; the SPI
-  sequencer's actual `PROG_EN` edge and the level shifters' delay are not in
-  these decks.
+  sequencer's actual `PROG_EN` edge and the shifters' delay are not driven
+  here beyond what the extracted shifters do with an ideal select.
+- The deck's substrate is one `connect_global` node with a 1e12 ohm tie: the
+  parasitic capacitances reference it and the bodies follow their tie rings.
 
 ## Running
 
@@ -94,13 +159,20 @@ python3 sim/demo-legs-post-layout/run_experiment.py --resume RECORD_ID    # fini
 ```
 
 Default mode submits to the Spot fleet (`backend: batch`, `capacity_wait_s`
-1800 s). A failed submit writes `submit-error.txt` and no local grid runs.
-Each run writes `corners/<id>/<bench>/` (`body.spice`, the deck's extraction
-copy, `request.json`, `report.json` with its sha256) and `records/<id>.md`.
+1800 s, i.e. the `--wait-for-capacity 600` form or longer on every submit). A
+failed submit writes `submit-error.txt` and no local grid runs. `--resume`
+reuses a deck's report only when it passed and re-submits the rest. Each run
+writes `corners/<id>/<bench>/` (`body.spice`, the deck's extraction copy,
+`request.json`, `report.json` with its sha256, the per-corner decks and logs
+under `.work/`) and `records/<id>.md`, then publishes the run to the evidence
+store: `manifests/artifacts/demo-legs-post-layout-<id>.manifest.json` is the
+committed index, and the store moves the published files out of `corners/`
+into its scratch directory. `--render-only RECORD_ID` re-renders a record
+from the decks' saved reports under either location.
 
 ```
 sim/demo-legs-post-layout/
-  run_experiment.py   deck builders, net resolver, CLI; stdlib only
-  records/, corners/  written by each successful run (append-only)
+  run_experiment.py   deck builders, extraction resolver, analysis, record; stdlib only
+  records/, corners/  written by each run (append-only)
   .work/              git-ignored local probe debris with host paths
 ```

@@ -782,7 +782,7 @@ def render_prog(name, a):
     for k, _, _ in LEG_PAIRS:
         v, at = a["legs"][k]
         limit = RATING_33_V if k in CLAMP_PAIRS else RATING_V
-        L.append(f"| `{k}`{' (3.3 V)' if k in CLAMP_PAIRS else ''} | {v:+.3f} | `{at}` | {'over ' if abs(v) > limit else ''}{limit:g} V |"
+        L.append(f"| `{k}`{' (3.3 V tier)' if k in CLAMP_PAIRS else ''} | {v:+.3f} | `{at}` | {'over ' if abs(v) > limit else ''}{limit:g} V |"
                  if v is not None else f"| `{k}` | - | - | {limit:g} V |")
     L += ["", "Failures against the limits: " + ("**none**." if not a["failures"] else "")]
     L += [f"  - {f}" for f in a["failures"]]
@@ -829,6 +829,16 @@ def per_corner(table, columns, fmt=lambda v: sci(v)):
     return "\n".join(L)
 
 
+def job_summary(remote):
+    """The fleet job ids and run coverage of one deck's remote block, without the per-job records."""
+    if not isinstance(remote, dict):
+        return f"job `{remote}`"
+    jobs = remote.get("job_ids") or [j.get("job_id") for j in remote.get("fleet") or []]
+    run = remote.get("run") or {}
+    done = f"{run.get('completed_units')}/{run.get('total_units')} units" if run else ""
+    return f"jobs `{', '.join(jobs)}`" + (f", {done}" if done else "")
+
+
 def render(pdk, rid, results, note):
     sites = cells(cards(EXTRACTED.read_text()))
     out = [f"# Post-layout demo legs record `{rid}`", "",
@@ -867,8 +877,8 @@ def render(pdk, rid, results, note):
             "- Process corners only; no Monte Carlo.", ""]
     out += ["## Benches", ""]
     for name, res in results.items():
-        out.append(f"- `{name}`: status **{res['status']}**, {res.get('coverage') or 'no report'}, job `{res['remote']}`"
-                   + (f", error: {res['error']}" if res.get("error") else ""))
+        out.append(f"- `{name}`: status **{res['status']}**, {res.get('coverage') or 'no report'}, "
+                   f"{job_summary(res.get('remote'))}" + (f", error: {res['error']}" if res.get("error") else ""))
     out.append("")
     failed = [n for n, r in results.items() if r["status"] not in ("pass", "pass_partial")]
     if failed:
@@ -929,22 +939,28 @@ def main():
 
 
 def render_only(pdk, rid, note):
-    """Re-render `records/<rid>.md` from every deck's saved report under corners/<rid>/."""
-    root = THIS_DIR / "corners" / rid
-    if not root.is_dir():
-        print(f"ERROR: no run {rid} under {root.relative_to(REPO_ROOT)}", file=sys.stderr)
+    """Re-render `records/<rid>.md` from every deck's saved report.
+
+    After a run publishes, the evidence store moves the decks' files from
+    corners/<rid>/ to its scratch directory (ES.scratch_dir); both are read."""
+    roots = [THIS_DIR / "corners" / rid, ES.scratch_dir(REPO_ROOT, "demo-legs-post-layout", rid)]
+    if not any(root.is_dir() for root in roots):
+        print(f"ERROR: no run {rid} under {' or '.join(str(r.relative_to(REPO_ROOT)) for r in roots)}", file=sys.stderr)
         return 2
     results = {}
     for bench in BENCHES:
         for variant in VARIANTS[bench]:
             name = f"{bench}.{variant}" if variant else bench
-            path = root / name / "report.json"
-            if not path.is_file():
+            path = next((root / name / "report.json" for root in roots if (root / name / "report.json").is_file()), None)
+            if path is None:
                 continue
             report = json.loads(path.read_text())
             env = report.get("environment", {})
             results[name] = {"status": report.get("status"), "remote": env.get("remote"), "error": None,
                              "coverage": coverage(report), "report": report}
+    if not results:
+        print(f"ERROR: no deck report for {rid} under either root; nothing written", file=sys.stderr)
+        return 2
     record = THIS_DIR / "records" / f"{rid}.md"
     record.write_text(render(pdk, rid, results, note))
     print(f"re-rendered {record.relative_to(REPO_ROOT)} from {len(results)} deck report(s)")
