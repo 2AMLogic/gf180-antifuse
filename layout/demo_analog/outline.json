@@ -1,0 +1,259 @@
+{
+  "cell": "demo_analog",
+  "bbox_um": [
+    0.0,
+    0.0,
+    344.55,
+    510.36
+  ],
+  "width_um": 344.55,
+  "height_um": 510.36,
+  "area_um2": 175844.538,
+  "blocks": {
+    "demo_legs": {
+      "cell": "demo_legs",
+      "offset_um": [
+        -0.79,
+        401.27
+      ],
+      "bbox_um": [
+        0.0,
+        401.27,
+        143.92,
+        470.07
+      ],
+      "width_um": 143.92,
+      "height_um": 68.8,
+      "area_um2": 9901.696
+    },
+    "array_3x3": {
+      "cell": "array_3x3",
+      "offset_um": [
+        87.17,
+        -18.77
+      ],
+      "bbox_um": [
+        153.92,
+        0.0,
+        344.55,
+        510.36
+      ],
+      "width_um": 190.63,
+      "height_um": 510.36,
+      "area_um2": 97289.927
+    }
+  },
+  "gap_um": 10.0,
+  "routes": [
+    {
+      "net": "PROG_EN",
+      "segments_um": [
+        [
+          4.64,
+          449.61,
+          4.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "READ_EN",
+      "segments_um": [
+        [
+          7.64,
+          450.86,
+          7.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "VDD",
+      "segments_um": [
+        [
+          10.64,
+          454.61,
+          10.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "VPP",
+      "segments_um": [
+        [
+          19.64,
+          421.02,
+          19.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "VCLAMP",
+      "segments_um": [
+        [
+          22.64,
+          452.11,
+          22.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "IREF",
+      "segments_um": [
+        [
+          25.64,
+          453.36,
+          25.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "RDATA",
+      "segments_um": [
+        [
+          28.64,
+          459.61,
+          28.64,
+          472.57
+        ]
+      ]
+    },
+    {
+      "net": "BLG_I",
+      "segments_um": [
+        [
+          16.64,
+          457.11,
+          16.64,
+          475.11
+        ],
+        [
+          16.64,
+          475.11,
+          291.3,
+          475.11
+        ]
+      ]
+    },
+    {
+      "net": "VSS",
+      "segments_um": [
+        [
+          13.64,
+          455.86,
+          13.64,
+          506.36
+        ],
+        [
+          13.64,
+          506.36,
+          164.17,
+          506.36
+        ]
+      ]
+    },
+    {
+      "net": "PLG_I",
+      "segments_um": [
+        [
+          343.3,
+          491.36,
+          343.3,
+          506.36
+        ]
+      ],
+      "note": "the selected row's plate return, tied to VSS"
+    }
+  ],
+  "routing_metal": "Metal5 (81/0), 0.5 um wide; one Via4 (41/0, 0.26 um) per leg pin on a 0.5 um Metal5 pad",
+  "pins": {
+    "BLG_I": [
+      291.3,
+      475.11
+    ],
+    "CSEL_0": [
+      285.3,
+      487.61
+    ],
+    "CSEL_1": [
+      295.3,
+      488.86
+    ],
+    "CSEL_2": [
+      305.3,
+      490.11
+    ],
+    "IREF": [
+      25.64,
+      472.57
+    ],
+    "PROG_EN": [
+      4.64,
+      472.57
+    ],
+    "RDATA": [
+      28.64,
+      472.57
+    ],
+    "READ_EN": [
+      7.64,
+      472.57
+    ],
+    "RSEL_0": [
+      315.3,
+      500.11
+    ],
+    "RSEL_1": [
+      325.3,
+      501.36
+    ],
+    "RSEL_2": [
+      335.3,
+      502.61
+    ],
+    "VCLAMP": [
+      22.64,
+      472.57
+    ],
+    "VDD": [
+      10.64,
+      472.57
+    ],
+    "VDDH_I": [
+      290.3,
+      503.86
+    ],
+    "VDDL": [
+      286.3,
+      505.11
+    ],
+    "VPP": [
+      19.64,
+      472.57
+    ],
+    "VSS": [
+      164.17,
+      506.36
+    ]
+  },
+  "pin_layer": "81/10",
+  "inputs": {
+    "demo_legs": {
+      "gds": "layout/demo_legs/demo_legs.gds",
+      "sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "reference": "layout/demo_legs/reference.spice",
+      "reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a"
+    },
+    "array_3x3": {
+      "gds": "layout/array_3x3/array_3x3.gds",
+      "sha256": "6fc0967cb5a4f67e0197ec7336ba44042d2f59f3e9df25fb28a3da55414838ab",
+      "reference": "layout/array_3x3/reference.spice",
+      "reference_sha256": "53aae5d48eeac8ce53ab6b46538d15053a398db30529d4fa291216d4abc6e7df"
+    }
+  },
+  "connection_space_um2": 68652.915
+}
