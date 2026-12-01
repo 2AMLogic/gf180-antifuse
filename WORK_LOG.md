@@ -5,6 +5,10 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-01
 
+- **Issue #658** (closed): Fold rtl/run_gate_sim_n3.sh into rtl/run_gate_sim.sh --n3
+- **Issue #663** (closed): Deduplicate the native-deck helpers copied across layout/array_32x32 and layout/demo_legs (scrub x3, read_xref x2, digest x5, run x2)
+- **PR #660**: refactor: fold the N = 3 gate-sim runner into rtl/run_gate_sim.sh --n3
+- **PR #666**: refactor(layout): share the native-deck helpers through layout/native_deck.py
 - **Issue #654** (closed): Pin the post-layout demo-leg measurement definitions with tests (selected-cell ammeter, exclusion threshold)
 - **Issue #657** (closed): layout/demo_legs/generate.py: tag() has no production caller after leaf_name's removal
 - **PR #656**: test(sim): pin the selected-cell ammeter in every program-bench deck
