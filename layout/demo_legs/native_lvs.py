@@ -3,8 +3,6 @@
 # ///
 """Run the pinned GF180D native deck on the demo legs and read the cross-reference database."""
 import argparse
-from collections import Counter
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,6 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate import INTERFACE  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from native_deck import digest, read_xref  # noqa: E402
+
 TOP = "demo_legs"
 LEGS = ("program_leg", "read_leg")
 CASES = (TOP, *LEGS, "ballast_open", "enable_swap")
@@ -27,10 +28,6 @@ SWITCHES = dict(thr="2", run_mode="flat", lvs_sub="gf180mcu_gnd", verbose="false
                 spice_net_names="true", spice_comments="false", scale="false",
                 schematic_simplify="false", net_only="false", top_lvl_pins="true",
                 combine="true", purge="true", purge_nets="true")
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def source(base, name):
@@ -118,34 +115,6 @@ def physical_fault(base, kind, dest):
     options = db.SaveLayoutOptions()
     options.gds2_write_timestamps = False
     layout.write(str(dest), options)
-
-
-def read_xref(path):
-    database = db.LayoutVsSchematic()
-    database.read(str(path))
-    xref = database.xref()
-    pairs = list(xref.each_circuit_pair())
-    if len(pairs) != 1:
-        raise ValueError("Expected exactly one flattened circuit pair")
-    circuit = pairs[0]
-    counts = {}
-    devices = Counter()
-    for category in ("device", "net", "pin"):
-        statuses = Counter()
-        for pair in getattr(xref, "each_" + category + "_pair")(circuit):
-            statuses[str(pair.status())] += 1
-            if category == "device" and pair.first():
-                devices[pair.first().device_class().name] += 1
-        counts[category] = dict(sorted(statuses.items()))
-    missing = []
-    for pair in xref.each_pin_pair(circuit):
-        left = pair.first().name() if pair.first() else None
-        right = pair.second().name() if pair.second() else None
-        if left != right:
-            missing.append([left, right])
-    return {"circuit": str(circuit.status()), "pin_name_differences": missing,
-            "strict_match": str(circuit.status()) == "Match" and not missing, "pairs": counts,
-            "layout_devices": dict(sorted(devices.items()))}
 
 
 def run(case, out, native, klayout, base):

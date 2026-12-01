@@ -9,14 +9,12 @@ is produced; the per-point records are the result. Run the points one at a time.
 """
 
 import argparse
-import gzip
-from hashlib import sha256
 import json
 import os
-import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -24,6 +22,9 @@ import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "layout"))
+from native_deck import digest, load_gzip_json, run, scrub, write_gzip_json  # noqa: E402
+
 ARRAY = ROOT / "layout/array_32x32"
 SHIFTER = ROOT / "layout/array_addressing"
 POINTS = (0.0, 2.5, 5.0, 10.0, 15.0)
@@ -40,32 +41,8 @@ ARCHIVES = {
 }
 
 
-def digest(path):
-    with open(path, "rb") as stream:
-        return sha256(stream.read()).hexdigest()
-
-
-def run(command, **kwargs):
-    result = subprocess.run(command, capture_output=True, text=True, **kwargs)
-    if result.returncode:
-        raise RuntimeError(f"{command[0]} failed ({result.returncode}):\n{result.stderr[-4000:]}")
-    return result.stdout
-
-
-def scrub(value):
-    """Drop the host's PDK root from deck paths, as the archived reports do."""
-    if isinstance(value, str):
-        return re.sub(r"^/.*/(?=gf180mcuD/)", "", value)
-    if isinstance(value, list):
-        return [scrub(item) for item in value]
-    if isinstance(value, dict):
-        return {key: scrub(item) for key, item in value.items()}
-    return value
-
-
 def write_report(path, report):
-    with gzip.open(path, "wt") as stream:
-        json.dump(scrub(report), stream)
+    write_gzip_json(path, scrub(report))
 
 
 def extent(path):
@@ -153,8 +130,7 @@ def anchor_comparison(spacing, filled_sha256, rule_counts):
     if spacing not in ARCHIVES:
         return None
     report_path, evidence_path, key = ARCHIVES[spacing]
-    with gzip.open(ROOT / report_path, "rt") as stream:
-        archived = json.load(stream)
+    archived = load_gzip_json(ROOT / report_path)
     archive_evidence = json.loads((ROOT / evidence_path).read_text())
     rules = sorted(set(archived["rule_counts"]) | set(rule_counts))
     delta = {rule: rule_counts.get(rule, 0) - archived["rule_counts"].get(rule, 0)
@@ -190,8 +166,7 @@ def annotate(records):
 
 
 def load_report(directory):
-    with gzip.open(directory / "native-drc.json.gz", "rt") as stream:
-        return json.load(stream)
+    return load_gzip_json(directory / "native-drc.json.gz")
 
 
 def main():

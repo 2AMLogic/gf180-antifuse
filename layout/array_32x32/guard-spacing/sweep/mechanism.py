@@ -11,17 +11,19 @@ each NCOMP-cluster and DNWELL edge to the nearest P+ tap.
 """
 
 import argparse
-import gzip
 import json
-import re
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "layout"))
+from native_deck import run, scrub, write_gzip_json  # noqa: E402
+
 SHIFTER = ROOT / "layout/array_addressing"
 POINTS = (0.0, 2.5, 5.0, 10.0, 15.0)
 TRACKED = ("MDN.5c", "MDP.4b")
@@ -29,28 +31,9 @@ KLT = ["uvx", "--from", "klayout-tools==0.9.2", "klt"]
 LIMIT_UM = 15.0
 
 
-def run(command, allowed=(0,), env=None):
-    result = subprocess.run(command, capture_output=True, text=True, env=env)
-    if result.returncode not in allowed:
-        raise RuntimeError(f"{' '.join(map(str, command[:3]))} exited {result.returncode}:\n{result.stderr[-3000:]}")
-    return result.stdout
-
-
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(path, "wt") as stream:
-        json.dump(data, stream)
-
-
-def scrub(value):
-    """Drop the host's PDK root from deck paths, as the archived reports do."""
-    if isinstance(value, str):
-        return re.sub(r"^/.*/(?=gf180mcuD/)", "", value)
-    if isinstance(value, list):
-        return [scrub(item) for item in value]
-    if isinstance(value, dict):
-        return {key: scrub(item) for key, item in value.items()}
-    return value
+    write_gzip_json(path, data)
 
 
 def collinear(edge, segment):
