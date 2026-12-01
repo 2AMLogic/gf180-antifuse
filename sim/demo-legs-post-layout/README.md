@@ -16,7 +16,11 @@ extracted device's own terminals (PR #662 review), seven decks x 45 corners =
 [`records/20261201-015920-be2fefb.md`](records/20261201-015920-be2fefb.md).
 The decks' reports are committed under `corners/20261201-015920-be2fefb/`;
 the evidence-store publish of the per-corner decks timed out and has not
-been run to completion (no manifest yet).
+been run to completion (no manifest yet). Deck inputs byte-identical to
+objects already stored under `20261201-002430-c36e350` (11 files: `excl/` and
+`read/` `body.spice`/`extracted.spice`/`request.json`, and `extracted.spice` of
+the four `prog_*` benches other than the `prog_a11_vdd.b1m` bodies) are not
+committed here; the stored manifest is their single source.
 It supersedes `20261201-002430-c36e350`, whose oxide, bulk and leg probes
 spanned nets that are not the devices' terminals (the clamp gate-to-source
 and the two PMOS shifter drain-to-source figures were over-reported); that
