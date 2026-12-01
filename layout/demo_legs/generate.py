@@ -52,11 +52,6 @@ DUALGATE = 55
 DUALGATE_ENCLOSURE = 0.4
 
 
-def tag(value):
-    text = f"{value:g}"
-    return text.replace(".", "p") if value >= 1 else "0" + text[2:].replace(".", "")
-
-
 def leaf_of(model, length, width):
     """The drawn MOS leaf for a schematic size and its finger count."""
     for name, (known, draw_length, draw_width, fingers) in MOS.items():
