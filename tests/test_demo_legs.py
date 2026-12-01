@@ -476,7 +476,7 @@ class PostLayoutDeck(unittest.TestCase):
             (bench / "report-inputs.json").write_text(json.dumps(receipt))
             self.assertIsNone(dl.check_inputs(root, inputs()[1]))
             for setting, value in (("VPP_DEMO", 4), ("TEMPS", (27,))):
-                with mock.patch.object(dl, setting, value):
+                with mock.patch.object(dl.M, setting, value):
                     self.assertIsNotNone(dl.check_inputs(root, inputs()[1]))
             include.write_text("* changed model under same revision\n")
             self.assertIsNotNone(dl.check_inputs(root, inputs()[1]))
@@ -495,7 +495,7 @@ class PostLayoutDeck(unittest.TestCase):
         report = {"corner_count": 45, "passed": 0, "failed": 0, "errored": 45,
                   "inconclusive": 0, "corners": [error]}
         results = {name: {"status": "error", "report": report} for name in dl.expected_decks()}
-        text = dl.render(None, "failed", results, None)
+        text = dl.render("failed", results, None)
         for fragment in ("passed 0, failed 0, errored 45", "No measurements from passing corners",
                          "`engine_aborted` at `ff`", "no transient solution"):
             self.assertEqual(text.count(fragment), 7)
@@ -516,7 +516,7 @@ class PostLayoutDeck(unittest.TestCase):
             with (mock.patch.object(dl, "REPO_ROOT", root), mock.patch.object(dl, "THIS_DIR", exp),
                   mock.patch.object(dl, "deck_plan", return_value={}),
                   mock.patch.object(dl, "input_fingerprint", return_value={"decks": {}}),
-                  mock.patch.object(dl, "render", side_effect=ValueError("bad report")),
+                  mock.patch.object(dl.RENDER, "render", side_effect=ValueError("bad report")),
                   mock.patch.object(dl.ES, "publish_for_runner") as publish, mock.patch.dict(dl.os.environ)):
                 with self.assertRaisesRegex(ValueError, "bad report"):
                     dl.run(pdk, None, "interrupted", [])
@@ -524,11 +524,10 @@ class PostLayoutDeck(unittest.TestCase):
             self.assertEqual(record.read_text(), "previous summary")
 
     def test_outcome_states_the_coverage_it_has(self):
-        stub = types.SimpleNamespace(variant="gf180mcuD")
         report = {"status": "pass_partial", "corner_count": 45, "passed": 40, "failed": 0, "errored": 5, "inconclusive": 0, "corners": []}
         pex = json.loads((ROOT / "layout/demo_analog/pex/pex_report.json").read_text())
         self.assertTrue(pex)
-        text = self.DL.render(stub, "rid", {"excl": {"status": "pass_partial", "remote": None, "error": None, "report": report}}, None,
+        text = self.DL.render("rid", {"excl": {"status": "pass_partial", "remote": None, "error": None, "report": report}}, None,
                               expected=["excl", "read"])
         self.assertNotIn("Every bench passed", text)
         self.assertIn("corners passed 40 of 45 requested", text)
