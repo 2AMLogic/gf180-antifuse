@@ -203,11 +203,45 @@ def leg_nodes(devices):
         raise ValueError("Read switch terminals are not unique")
     clamp, = by("nfet_03v3", "4U")
     sense, = {hubs[d["name"]][0] for d in by("pfet_03v3", "4U") if hubs[d["name"]][0] != hubs[clamp["name"]][0]}
-    return {"RB_TOP": rb_top, "PG": pg, "PGB": pgb, "PON": pon, "PONB": ponb, "VPP": vpp,
+    # Each probed device by role, as the extracted cards: leg_terminals binds a probe to the
+    # card's own terminal nodes, never to the net hub behind the star resistors.
+    pull_p = by("pfet_06v0", "0.5U")
+    nfet_pd = [d for d in nfet if d not in read_switch]
+    roles = {"sw": fingers,
+             "lsp1": [d for d in pull_p if hubs[d["name"]][0] == pg],
+             "lsp2": [d for d in pull_p if hubs[d["name"]][0] == pgb],
+             "lsn1": [d for d in nfet_pd if hubs[d["name"]][0] == pg],
+             "lsn2": [d for d in nfet_pd if hubs[d["name"]][0] == pgb],
+             "rsw": read_switch, "cl": [clamp]}
+    if {k: len(v) for k, v in roles.items()} != {"sw": 5, "lsp1": 1, "lsp2": 1, "lsn1": 1, "lsn2": 1, "rsw": 5, "cl": 1}:
+        raise ValueError("The legs' 6 V and clamp devices do not resolve to their schematic roles")
+    return {"ROLES": roles, "RB_TOP": rb_top, "PG": pg, "PGB": pgb, "PON": pon, "PONB": ponb, "VPP": vpp,
             "CS": cs.pop(), "RON": ron.pop(), "PIN": hubs[clamp["name"]][0], "SENSE": sense,
             "ballast_bl": ballast["nodes"][0],
             # every read-switch finger has its own BLG_I terminal: the leg's current is their sum
             "read_bl": [n for d in read_switch for n in d["nodes"] if hub(n) == "BLG_I"]}
+
+
+def leg_terminals(nodes):
+    """{probe key: [(node a, node b) per device finger]} -- every LEG_PAIRS probe bound to the
+    extracted card's own terminal nodes (d, g, s, b order; the first terminal on the named net,
+    the second never the same terminal), not to the net hub behind the star resistors."""
+    hubs = {"RB_TOP": nodes["RB_TOP"], "PG": nodes["PG"], "PGB": nodes["PGB"], "PON": nodes["PON"], "PONB": nodes["PONB"],
+            "CS": nodes["CS"], "RON": nodes["RON"], "PIN": nodes["PIN"], "VPP": nodes["VPP"],
+            "VSS": "VSS", "BLG_I": "BLG_I", "VCLAMP": "VCLAMP"}
+    out = {}
+    for key, a, b in LEG_PAIRS:
+        pairs = []
+        for card in nodes["ROLES"][key.split("_")[0]]:
+            taken = []
+            for net in (a, b):
+                free = [i for i, t in enumerate(card["nodes"]) if hub(t) == hubs[net] and i not in taken]
+                if not free:
+                    raise ValueError(f"Probe {key}: device {card['name']} has no free terminal on net {net}")
+                taken.append(free[0])
+            pairs.append((card["nodes"][taken[0]], card["nodes"][taken[1]]))
+        out[key] = pairs
+    return out
 
 
 def cells(devices):
@@ -234,14 +268,14 @@ def cells(devices):
         geom = "Gmin" if (r + c) % 2 == 0 else "G2x"
         if abs(cap["value"] - CAP_VALUE[geom]) > 1e-20:
             raise ValueError(f"Site ({r}, {c}) capacitor {cap['value']} is not the {geom} checkerboard site")
-        out[r, c] = {"bl": d["nodes"][0], "wl": d["nodes"][1], "cn": cn, "cap_cn": cap_cn, "pl": pl,
+        out[r, c] = {"bl": d["nodes"][0], "wl": d["nodes"][1], "cn": cn, "vb": d["nodes"][3], "cap_cn": cap_cn, "pl": pl,
                      "geom": geom, "position_um": list(d["at"])}
     return out
 
 
-def extracted_text(selected):
+def extracted_text(selected, source=None):
     """The deck's copy of the extraction, prepared as the module docstring says."""
-    raw = EXTRACTED.read_text()
+    raw = (source or EXTRACTED).read_text()
     if raw.count(" ppolyf_u_2k ") != 1:
         raise ValueError("Expected exactly one ballast card in the extracted netlist")
     text = re.sub(r"\\\$(\d+)", r"N\1", raw)
@@ -249,17 +283,24 @@ def extracted_text(selected):
     devices = cards(text)
     nodes = leg_nodes(devices)
     sites = cells(devices)
+    terms = leg_terminals(nodes)
     for cap in (d for d in devices if d["kind"] == "cap"):
         geom = next(s["geom"] for s in sites.values() if s["cap_cn"] == cap["nodes"][0])
         bound = f"X{cap['name'][1:]} {cap['nodes'][0]} {cap['nodes'][1]} {CAP_MODEL} c_width={CAP_WIDTH[geom]} c_length=0.28u m=1"
         text = text.replace(cap["card"], bound)
-    for key in NAMED:
-        text = re.sub(r"(?<![\w])" + nodes[key] + r"(?!\d)", "N_" + key, text)
     # The selected site's capacitor terminals under names the benches can reach.
     sel = sites[selected]
-    text = re.sub(r"(?<![\w])" + sel["cap_cn"] + r"(?![\w])", "N_SEL_CN", text)
-    text = re.sub(r"(?<![\w])" + sel["pl"] + r"(?![\w])", "N_SEL_PL", text)
+    subs = [(r"(?<![\w])" + nodes[key] + r"(?!\d)", "N_" + key) for key in NAMED]
+    subs += [(r"(?<![\w])" + sel["cap_cn"] + r"(?![\w])", "N_SEL_CN"), (r"(?<![\w])" + sel["pl"] + r"(?![\w])", "N_SEL_PL")]
+
+    def rename(chunk):
+        for pattern, name in subs:
+            chunk = re.sub(pattern, name, chunk)
+        return chunk
+    text = rename(text)
+    terms = {key: [(rename(a), rename(b)) for a, b in pairs] for key, pairs in terms.items()}
     nodes.update({key: "N_" + key for key in NAMED})
+    nodes["LEG_TERMS"] = terms
     # The series ammeter: the star resistor at the selected cell's bit-line
     # terminal is split around a 0 V source, + toward the column net.
     star = star_resistors(text)
@@ -289,6 +330,7 @@ def extracted_text(selected):
                   "PROG_CURRENT": [branch(nodes["ballast_bl"])],
                   "READ_CURRENT": [branch(n) for n in nodes["read_bl"]],
                   "CELLS": sites, "AMMETER_OHMS": ohms})
+    nodes["SELECTED_CELL"] = sel
     if text.count("\nVAMC ") != 1 or text.count(" cap_nmos_03v3 ") != 9:
         raise ValueError("The deck copy did not take its ammeter and capacitor bindings")
     return text, nodes
@@ -349,11 +391,14 @@ def analog(prefix, ports, blg):
 
 
 def cell_pairs(tag, cell, meas, inst, prefix=""):
-    node = {"cn": cell["cn"], "pl": cell["pl"], "wl": cell["wl"], "bl": cell["bl"], "vb": "0"}
+    # The access device's own terminals (drain BL, gate WL, source CN, bulk) and the capacitor
+    # card's own terminals: the oxide is measured at the capacitor's CN terminal, which sits
+    # behind its own extracted resistance from the access device's CN terminal.
+    node = {"cn": cell["cn"], "pl": cell["pl"], "wl": cell["wl"], "bl": cell["bl"], "vb": cell["vb"]}
     lines = []
     for key, (a, b, _) in CB.TERMINAL_PAIRS.items():
-        va = "0" if node[a] == "0" else f"{inst}.{node[a].lower()}"
-        vb = "0" if node[b] == "0" else f"{inst}.{node[b].lower()}"
+        va = f"{inst}.{(cell['cap_cn'] if key == 'ox' and a == 'cn' else node[a]).lower()}"
+        vb = f"{inst}.{node[b].lower()}"
         lines.append(f"BD{tag}_{key} d{tag}_{key} 0 V = 'v({va})-v({vb})'")
         meas.append({"name": f"{prefix}{tag}_mx_{key}", "spice": f".meas tran {prefix}{tag}_mx_{key} MAX v(d{tag}_{key})", "unit": "V"})
         meas.append({"name": f"{prefix}{tag}_mn_{key}", "spice": f".meas tran {prefix}{tag}_mn_{key} MIN v(d{tag}_{key})", "unit": "V"})
@@ -361,14 +406,14 @@ def cell_pairs(tag, cell, meas, inst, prefix=""):
 
 
 LEG_PAIRS = (("sw_ds", "RB_TOP", "VPP"), ("sw_gs", "PG", "VPP"), ("sw_gd", "PG", "RB_TOP"),
-             ("lsp1_gs", "PGB", "VPP"), ("lsp1_ds", "PG", "PGB"), ("lsp2_ds", "PGB", "PG"),
+             ("lsp1_gs", "PGB", "VPP"), ("lsp1_ds", "PG", "VPP"), ("lsp2_ds", "PGB", "VPP"),
              ("lsn1_ds", "PG", "VSS"), ("lsn1_gd", "PON", "PG"), ("lsn1_gs", "PON", "VSS"),
              ("lsn2_ds", "PGB", "VSS"), ("lsn2_gd", "PONB", "PGB"), ("lsn2_gs", "PONB", "VSS"),
              ("rsw_ds", "CS", "BLG_I"), ("rsw_gs", "RON", "BLG_I"), ("rsw_gd", "RON", "CS"),
              ("rsw_gb", "RON", "VSS"),
              # the 3.3 V source-follower clamp sits behind the 6 V isolation switch; with the
              # switch off, CS follows the line through the switch's leakage (CLAMP_PAIRS: 3.3 V tier)
-             ("cl_ds", "PIN", "CS"), ("cl_gs", "VCLAMP", "VSS"), ("cl_gd", "VCLAMP", "PIN"),
+             ("cl_ds", "PIN", "CS"), ("cl_gs", "VCLAMP", "CS"), ("cl_gd", "VCLAMP", "PIN"),
              ("cl_sb", "CS", "VSS"), ("cl_db", "PIN", "VSS"))
 CLAMP_PAIRS = ("cl_ds", "cl_gs", "cl_gd", "cl_sb", "cl_db")
 # The clamp is an nfet_03v3 on the VDD rail: its limit is the VDD corner maximum, so the rail
@@ -378,12 +423,13 @@ RATING_33_V = round(VDD_NOM * 1.1, 3)
 
 def leg_pairs(meas, nodes, inst, blg):
     lines = []
-    for key, a, b in LEG_PAIRS:
-        def ref(net):
-            return {"VPP": "vpp", "VSS": "0", "BLG_I": blg, "VCLAMP": "vclamp"}[net] if net in ("VPP", "VSS", "BLG_I", "VCLAMP") else f"{inst}.{nodes[net].lower()}"
-        lines.append(f"BDL_{key} dl_{key} 0 V = 'v({ref(a)})-v({ref(b)})'")
-        meas.append({"name": f"leg_mx_{key}", "spice": f".meas tran leg_mx_{key} MAX v(dl_{key})", "unit": "V"})
-        meas.append({"name": f"leg_mn_{key}", "spice": f".meas tran leg_mn_{key} MIN v(dl_{key})", "unit": "V"})
+    for key, _, _ in LEG_PAIRS:
+        # one probe per device finger, each across that card's own extracted terminals
+        for i, (a, b) in enumerate(nodes["LEG_TERMS"][key]):
+            tag = f"{key}_f{i}"
+            lines.append(f"BDL_{tag} dl_{tag} 0 V = 'v({inst}.{a.lower()})-v({inst}.{b.lower()})'")
+            meas.append({"name": f"leg_mx_{tag}", "spice": f".meas tran leg_mx_{tag} MAX v(dl_{tag})", "unit": "V"})
+            meas.append({"name": f"leg_mn_{tag}", "spice": f".meas tran leg_mn_{tag} MIN v(dl_{tag})", "unit": "V"})
     return lines
 
 
@@ -548,9 +594,50 @@ def probe(bench, variant, pdk):
     return 0 if c["status"] == "pass" else 1
 
 
+def input_fingerprint():
+    """The files every deck of a record is generated from, by content."""
+    files = {"assembly_gds": GDS, "extracted_spice": EXTRACTED, "pex_report": ANALOG / "pex/pex_report.json",
+             "breakdown_params": CB.BD_DIR / "breakdown_params.spice"}
+    return {k: CB.sha256(v) for k, v in files.items()}
+
+
+def saved_inputs(rid):
+    """The fingerprint a record was run with, from corners/<rid> or the evidence store's scratch copy."""
+    for root in (THIS_DIR / "corners" / rid, ES.scratch_dir(REPO_ROOT, "demo-legs-post-layout", rid)):
+        path = root / "inputs.json"
+        if path.is_file():
+            return json.loads(path.read_text())
+    return None
+
+
+def check_inputs(rid):
+    """None when the checkout still holds the record's inputs, else the reason it does not."""
+    saved = saved_inputs(rid)
+    if saved is None:
+        return f"record {rid} has no inputs.json: its inputs cannot be verified against this checkout"
+    changed = [k for k, v in input_fingerprint().items() if saved.get(k) != v]
+    return f"record {rid} was generated from different {', '.join(changed)} than this checkout holds" if changed else None
+
+
+def tracked(path):
+    """Whether git tracks the path (committed evidence is never rewritten)."""
+    import subprocess
+    return subprocess.run(["git", "-C", str(REPO_ROOT), "ls-files", "--error-unmatch", str(path)],
+                          capture_output=True).returncode == 0
+
+
 def run(pdk, note, resume, benches):
+    if resume:
+        problem = check_inputs(resume)
+        if problem or tracked((THIS_DIR / "records" / f"{resume}.md").relative_to(REPO_ROOT)):
+            print(f"ERROR: refusing to resume {resume}: {problem or 'its record is committed evidence'}; start a new record instead",
+                  file=sys.stderr)
+            return 2
     rid = resume or R.allocate_record_id(THIS_DIR, REPO_ROOT)
     results, rc = {}, 0
+    if not resume:
+        (THIS_DIR / "corners" / rid).mkdir(parents=True, exist_ok=True)
+        R.write_once(THIS_DIR / "corners" / rid / "inputs.json", json.dumps(input_fingerprint(), indent=2) + "\n")
     for bench in benches:
         for variant in VARIANTS[bench]:
             name = f"{bench}.{variant}" if variant else bench
@@ -561,7 +648,11 @@ def run(pdk, note, resume, benches):
                 report = json.loads(report_path.read_text())
             else:
                 if bdir.exists():
-                    shutil.rmtree(bdir)
+                    if report_path.is_file() or tracked(bdir.relative_to(REPO_ROOT)):
+                        print(f"ERROR: {bdir.relative_to(REPO_ROOT)} holds a report that did not pass; a resume never rewrites "
+                              "one -- start a new record", file=sys.stderr)
+                        return 2
+                    shutil.rmtree(bdir)   # an interrupted attempt that never produced a report
                 bdir.mkdir(parents=True)
                 body, ms = build(bench, variant, pdk, bdir, CB.fleet_lib_root(pdk))
                 R.write_once(bdir / "body.spice", body)
@@ -585,8 +676,8 @@ def run(pdk, note, resume, benches):
                              "coverage": coverage(report) if report and "corner_count" in report else None, "report": report}
     record = THIS_DIR / "records" / f"{rid}.md"
     if record.exists():
-        record.unlink()   # a resumed record is re-rendered from all of its decks' reports
-    R.write_once(record, render(pdk, rid, results, note))
+        record.unlink()   # a resumed, uncommitted record is re-rendered from all of its decks' reports
+    R.write_once(record, render(pdk, rid, results, note, expected=expected_decks(benches)))
     rc |= ES.publish_for_runner("demo-legs-post-layout", rid, THIS_DIR / "corners" / rid, REPO_ROOT)
     return rc
 
@@ -642,6 +733,17 @@ def peak(table, tag, key):
     return (hi, at_hi) if abs(hi) >= abs(lo) else (-lo, at_lo)
 
 
+def leg_peak(table, key):
+    """Largest |V| of one leg probe over its device fingers, the window and the corners."""
+    names = {n[len("leg_mx_"):] for _, v in table.values() for n in v if re.fullmatch(rf"leg_mx_{key}_f\d+", n)}
+    best = (None, None)
+    for tag in sorted(names):
+        got = peak(table, "leg", tag)
+        if got[0] is not None and (best[0] is None or abs(got[0]) > abs(best[0])):
+            best = got
+    return best
+
+
 def coverage(report):
     counts = {k: report.get(k) for k in ("corner_count", "passed", "failed", "errored", "inconclusive")}
     return f"corners requested {counts['corner_count']}, passed {counts['passed']}, failed {counts['failed']}, " \
@@ -656,7 +758,7 @@ def analyze_prog(table, sites, selected, drive):
            "levels": {k: span(table, k) for k in ("vpp_mid", "vddh_mid", "vblg_mid", "vbl_mid", "vpl_mid", "vwl_mid", "vcn_mid")},
            "ipg_mid": span(table, "ipg_mid"), "ird_mid": span(table, "ird_mid"),
            "sel": {k: peak(table, "sel", k) for k in CELL_PAIRS}, "st_end": extreme(table, "st_end"),
-           "nb": {}, "legs": {k: peak(table, "leg", k) for k, _, _ in LEG_PAIRS}, "failures": []}
+           "nb": {}, "legs": {k: leg_peak(table, k) for k, _, _ in LEG_PAIRS}, "failures": []}
     for cc in range(3):
         if cc != c:
             tag = f"nb{cc}"
@@ -706,8 +808,9 @@ EXCL_STATES = ((0, 0), (1, 0), (0, 1), (1, 1))
 
 
 def analyze_excl(table):
-    """Sign-aware exclusion: a leg 'drives' when it sources more than DRIVE_THRESHOLD into the
-    line. At BL = 0 V the enabled leg alone drives; at BL = VPP no leg sources."""
+    """Exclusion in both current directions: at BL = 0 V the enabled leg sources more than
+    DRIVE_THRESHOLD into the line and, at BL = VPP, no leg does; a leg that must be OFF
+    (disabled, or both enables asserted) carries less than DRIVE_THRESHOLD either way."""
     rows, bad, off_leak, on_min = [], [], (0.0, None), {"program": (None, None), "read": (None, None)}
     for lab, (_, v) in table.items():
         ok = True
@@ -718,12 +821,20 @@ def analyze_excl(table):
                 if ip is None or ir is None:
                     ok, _ = False, bad.append((lab, tag, "no value"))
                     continue
-                p_on, r_on = ip > DRIVE_THRESHOLD, ir > DRIVE_THRESHOLD
-                want = (level == 0 and st == (1, 0), level == 0 and st == (0, 1))
-                if (p_on, r_on) != want or (p_on and r_on):
+                # An enabled leg is tested for its drive direction: at BL = 0 V it sources above the
+                # threshold, at BL = VPP it does not. A leg that must be OFF is tested by magnitude:
+                # current in either direction above the threshold is a failure.
+                want = (st == (1, 0), st == (0, 1))
+                good = True
+                for cur, enabled in ((ip, want[0]), (ir, want[1])):
+                    if enabled:
+                        good &= (cur > DRIVE_THRESHOLD) if level == 0 else not cur > DRIVE_THRESHOLD
+                    else:
+                        good &= abs(cur) <= DRIVE_THRESHOLD
+                if not good:
                     ok = False
                     bad.append((lab, tag, f"prog={ip:.3e} read={ir:.3e}"))
-                for name, cur, should in (("program", ip, want[0]), ("read", ir, want[1])):
+                for name, cur, should in (("program", ip, want[0] and level == 0), ("read", ir, want[1] and level == 0)):
                     if not should:
                         if abs(cur) > off_leak[0]:
                             off_leak = (abs(cur), f"`{lab}` {tag} {name} leg")
@@ -840,7 +951,11 @@ def job_summary(remote):
     return f"jobs `{', '.join(jobs)}`" + (f", {done}" if done else "")
 
 
-def render(pdk, rid, results, note):
+def expected_decks(benches=BENCHES):
+    return [f"{b}.{v}" if v else b for b in benches for v in VARIANTS[b]]
+
+
+def render(pdk, rid, results, note, expected=None):
     sites = cells(cards(EXTRACTED.read_text()))
     out = [f"# Post-layout demo legs record `{rid}`", "",
            f"Generated {time.strftime('%Y-%m-%d %H:%M')} from `{R.git_short_sha(REPO_ROOT)} "
@@ -887,7 +1002,17 @@ def render(pdk, rid, results, note):
                                   "Sections below cover the corners that passed; the single-corner local probes (README) are "
                                   "debug aids, not evidence.", ""]
     else:
-        out += ["## Outcome", "", "Every bench passed all 45 corners. Limits are those of `spec/leg-design-record.md` and the "
+        # the coverage statement is derived from the decks that ran and the corners that completed
+        absent = [n for n in (expected if expected is not None else expected_decks()) if n not in results]
+        ran = sum(r["report"].get("passed", 0) for r in results.values() if r.get("report"))
+        asked = sum(r["report"].get("corner_count", 0) for r in results.values() if r.get("report"))
+        partial = [n for n, r in results.items() if r["status"] == "pass_partial"]
+        text = f"Decks run: {len(results)} ({', '.join(f'`{n}`' for n in results)}); corners passed {ran} of {asked} requested."
+        if absent:
+            text += f" **Not run in this record: {', '.join(f'`{n}`' for n in absent)}.**"
+        if partial:
+            text += f" **Partial coverage (`pass_partial`): {', '.join(f'`{n}`' for n in partial)}.**"
+        out += ["## Outcome", "", text + " Limits are those of `spec/leg-design-record.md` and the "
                                   "program-bias study; a failure is a finding to record, not a reason to widen a limit.", ""]
     for name, res in results.items():
         report = res.get("report")
@@ -944,6 +1069,14 @@ def render_only(pdk, rid, note):
 
     After a run publishes, the evidence store moves the decks' files from
     corners/<rid>/ to its scratch directory (ES.scratch_dir); both are read."""
+    problem = check_inputs(rid)
+    if problem:
+        print(f"ERROR: refusing to re-render: {problem}", file=sys.stderr)
+        return 2
+    record = THIS_DIR / "records" / f"{rid}.md"
+    if record.exists():
+        print(f"ERROR: {record.relative_to(REPO_ROOT)} exists; a rendered record is never rewritten -- start a new record", file=sys.stderr)
+        return 2
     roots = [THIS_DIR / "corners" / rid, ES.scratch_dir(REPO_ROOT, "demo-legs-post-layout", rid)]
     if not any(root.is_dir() for root in roots):
         print(f"ERROR: no run {rid} under {' or '.join(str(r.relative_to(REPO_ROOT)) for r in roots)}", file=sys.stderr)
@@ -962,8 +1095,7 @@ def render_only(pdk, rid, note):
     if not results:
         print(f"ERROR: no deck report for {rid} under either root; nothing written", file=sys.stderr)
         return 2
-    record = THIS_DIR / "records" / f"{rid}.md"
-    record.write_text(render(pdk, rid, results, note))
+    record.write_text(render(pdk, rid, results, note, expected=expected_decks()))
     print(f"re-rendered {record.relative_to(REPO_ROOT)} from {len(results)} deck report(s)")
     return 0
 

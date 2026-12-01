@@ -271,12 +271,10 @@ class PostLayoutDeck(unittest.TestCase):
             self._wrong_extraction()
 
     def _wrong_extraction(self):
-        original = self.DL.EXTRACTED.read_text()
-        self.DL.EXTRACTED.write_text(original.replace(" ppolyf_u_2k ", " ppolyf_u_2k_6p0 "))
-        try:
-            return self.DL.extracted_text((1, 1))
-        finally:
-            self.DL.EXTRACTED.write_text(original)
+        with tempfile.TemporaryDirectory() as td:       # never the tracked extraction
+            copy = Path(td) / "extracted.spice"
+            copy.write_text(self.DL.EXTRACTED.read_text().replace(" ppolyf_u_2k ", " ppolyf_u_2k_6p0 "))
+            return self.DL.extracted_text((1, 1), source=copy)
 
     def test_leg_currents_are_summed_over_their_star_branches(self):
         text, nodes = self.DL.extracted_text((1, 1))
@@ -350,8 +348,8 @@ class PostLayoutDeck(unittest.TestCase):
                 base[f"{tag}_mx_{key}"] = 9.3 if key == "gb" else 6.2 if key in ("cj", "bj") else 2.0
                 base[f"{tag}_mn_{key}"] = -0.1
         for key, _, _ in self.DL.LEG_PAIRS:
-            base[f"leg_mx_{key}"] = 6.5 if key == "lsp1_ds" else 1.0
-            base[f"leg_mn_{key}"] = -0.1
+            base[f"leg_mx_{key}_f0"] = 6.5 if key == "lsp1_ds" else 1.0
+            base[f"leg_mn_{key}_f0"] = -0.1
         base.update({"nb0_vbl_mid": 2.1, "nb0_vcn_mid": 2.1, "nb2_vbl_mid": 2.1, "nb2_vcn_mid": 2.1})
         sites = self.DL.cells(self.DL.cards(self.DL.EXTRACTED.read_text()))
         table = {"c1": ({}, dict(base)), "c2": ({}, {**base, "isel_mx": 2e-3, "st_end": 1.0})}
@@ -383,6 +381,66 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(excl["bad"], [("c2", "p1r1_bl0", "prog=1.000e-03 read=2.000e-14")])
         self.assertEqual(excl["on_min"]["program"], (7e-4, "`c1` p1r0_bl0"))
         self.assertEqual(excl["off_leak"], (1e-3, "`c2` p1r1_bl0 program leg"))
+        # a disabled leg sinking current is as much a violation as one sourcing it
+        sink = self.DL.analyze_excl({"c1": ({}, {**excl_row, "p1r1_bl6_ird": -1e-3})})
+        self.assertEqual([ok for _, ok in sink["rows"]], [False])
+        self.assertEqual(sink["bad"], [("c1", "p1r1_bl6", "prog=1.000e-15 read=-1.000e-03")])
+        self.assertEqual(sink["off_leak"][0], 1e-3)
+
+    def test_probes_sit_on_the_extracted_device_terminals(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        cards = {line.split()[0]: line.split() for line in text.splitlines() if line.startswith("X$")}
+        terms = nodes["LEG_TERMS"]
+        self.assertEqual({k: len(v) for k, v in terms.items() if len(v) != 1}, {"sw_ds": 5, "sw_gs": 5, "sw_gd": 5, "rsw_ds": 5,
+                                                                               "rsw_gs": 5, "rsw_gd": 5, "rsw_gb": 5})
+        # each shifter pull-up's drain-source pair is its own drain (PG / PGB) to the VPP source terminal, not PG to PGB
+        for key, drain in (("lsp1_ds", "N_PG__"), ("lsp2_ds", "N_PGB__")):
+            (a, b), = terms[key]
+            self.assertTrue(a.startswith(drain) and b.startswith("VPP__"), (key, a, b))
+        (a, b), = terms["cl_gs"]            # the clamp's gate to its source CS, never to ground
+        self.assertTrue(a.startswith("VCLAMP__") and b.startswith("N_CS__"), (a, b))
+        # every terminal pair belongs to one card, and no probe uses a hub name
+        for key, pairs in terms.items():
+            for a, b in pairs:
+                self.assertIn("__t", a)
+                self.assertIn("__t", b)
+                self.assertNotEqual(a, b)
+                self.assertTrue(any(a in w and b in w for w in cards.values()), (key, a, b))
+        sel = nodes["SELECTED_CELL"]
+        access, = [w for w in cards.values() if w[1] == sel["bl"]]
+        self.assertEqual((access[3], access[4]), (sel["cn"], sel["vb"]))
+        self.assertNotEqual(sel["cap_cn"], sel["cn"])
+        body, meas = self.PROG_DECKS["prog_a11_ride", "b1m"]
+        lines = body.splitlines()
+        self.assertIn("BDsel_ox dsel_ox 0 V = 'v(xmda.n_sel_cn)-v(xmda.n_sel_pl)'", lines)
+        self.assertIn(f"BDsel_cj dsel_cj 0 V = 'v(xmda.{sel['cn'].lower()})-v(xmda.{sel['vb'].lower()})'", lines)
+        self.assertIn(f"BDsel_gb dsel_gb 0 V = 'v(xmda.{sel['wl'].lower()})-v(xmda.{sel['vb'].lower()})'", lines)
+        self.assertFalse([l for l in lines if l.startswith("BD") and "v(0)" in l])
+        for key, pairs in terms.items():
+            for i, (a, b) in enumerate(pairs):
+                self.assertIn(f"BDL_{key}_f{i} dl_{key}_f{i} 0 V = 'v(xmda.{a.lower()})-v(xmda.{b.lower()})'", lines)
+
+    def test_record_inputs_are_verified_and_committed_evidence_is_kept(self):
+        fingerprint = self.DL.input_fingerprint()
+        self.assertEqual(set(fingerprint), {"assembly_gds", "extracted_spice", "pex_report", "breakdown_params"})
+        # a historical record with no saved inputs cannot be resumed or re-rendered
+        self.assertIn("no inputs.json", self.DL.check_inputs("00000000-000000-nothing"))
+        self.assertEqual(self.DL.run(None, None, "00000000-000000-nothing", []), 2)
+        self.assertEqual(self.DL.render_only(None, "00000000-000000-nothing", None), 2)
+        self.assertTrue(self.DL.tracked("sim/demo-legs-post-layout/run_experiment.py"))
+        self.assertFalse(self.DL.tracked("sim/demo-legs-post-layout/no-such-file"))
+
+    def test_outcome_states_the_coverage_it_has(self):
+        stub = types.SimpleNamespace(variant="gf180mcuD")
+        report = {"status": "pass_partial", "corner_count": 45, "passed": 40, "failed": 0, "errored": 5, "inconclusive": 0, "corners": []}
+        pex = json.loads((ROOT / "layout/demo_analog/pex/pex_report.json").read_text())
+        self.assertTrue(pex)
+        text = self.DL.render(stub, "rid", {"excl": {"status": "pass_partial", "remote": None, "error": None, "report": report}}, None,
+                              expected=["excl", "read"])
+        self.assertNotIn("Every bench passed", text)
+        self.assertIn("corners passed 40 of 45 requested", text)
+        self.assertIn("Not run in this record: `read`", text)
+        self.assertIn("Partial coverage (`pass_partial`): `excl`", text)
 
     def test_selected_cell_current_is_read_through_its_own_bit_line_ammeter(self):
         """Every program-bench variant splits the selected cell's bit-line star resistor around a
