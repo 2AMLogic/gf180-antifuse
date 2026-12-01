@@ -8,28 +8,24 @@ gates, and the Metal5 connections between them -- driven at the demo bias PR
 ff / ss / fs / sf, -40 / 27 / 125 C, `VDD` 2.97 / 3.30 / 3.63 V with `VCLAMP`
 tracking at 1.62 / 1.80 / 1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
 
-## STATUS: record `20261201-015920-be2fefb` -- every bench passed 45/45 corners
+## Fleet evidence and coverage
 
-Run on the routed assembly's extraction with every probe bound to the
-extracted device's own terminals (PR #662 review), seven decks x 45 corners =
-315 corners, all `pass`; the record is
-[`records/20261201-015920-be2fefb.md`](records/20261201-015920-be2fefb.md).
-The decks' reports are committed under `corners/20261201-015920-be2fefb/`;
-the evidence-store publish of the per-corner decks timed out and has not
-been run to completion (no manifest yet). Deck inputs byte-identical to
-objects already stored under `20261201-002430-c36e350` (11 files: `excl/` and
-`read/` `body.spice`/`extracted.spice`/`request.json`, and `extracted.spice` of
-the five `prog_*` benches) are not
-committed here; the stored manifest is their single source.
-It supersedes `20261201-002430-c36e350`, whose oxide, bulk and leg probes
-spanned nets that are not the devices' terminals (the clamp gate-to-source
-and the two PMOS shifter drain-to-source figures were over-reported); that
-record stays under `records/` unedited as superseded evidence and its numbers
-are quoted nowhere below. An earlier attempt, `20261130-221823-69d10df`, ran
-on the standalone legs' extraction and was refused by the fleet
-(`batch_no_capacity`); it stays as failed evidence and claims no result. Every
-bench passed a single-corner local `--probe` before submission; those probes
-are debug aids, quoted nowhere as evidence.
+The latest completed fleet record is
+[`20261201-015920-be2fefb`](records/20261201-015920-be2fefb.md). All seven
+decks completed 45 corners. Its program decks measured 21 terminal-pair
+groups on the switches, shifter and clamp. The current generator measures
+42 groups, all six pairs on each of 15 physical devices (90 pairs per
+program deck). A new fleet record and evidence-store manifest for that
+expanded measurement set are pending.
+
+The 015920 reports are in `corners/20261201-015920-be2fefb/`. Its store
+publication timed out. Eleven inputs identical to objects in the earlier
+002430 manifest are available there. The remaining reports and inputs stay
+in Git until their bytes can be retrieved from the store.
+
+Record `20261201-002430-c36e350` used an earlier set of oxide, bulk and leg
+probe bindings. Record `20261130-221823-69d10df` documents a fleet refusal
+on the standalone legs. Their original summaries remain available under `records/`.
 
 **Open acceptance item (#634):** the measured legs outline lives in
 `demo_top`, but the sizing records owned by PR #599 (`scripts/size_demo_variant.py`
@@ -66,14 +62,14 @@ the program-bias study (per deck, worst over its 45 corners):
   capacitors see at most 2.34 V (`Gmin`) and 2.32 V (`G2x`), against 6.7 ..
   6.9 V on the selected cell; their BL-to-CN pairs stay under 0.25 V. The two
   addresses cover both checkerboard geometries.
-- **Leg stresses**: the `VPP`-referenced shifter's 6 V devices reach
-  6.06 .. 6.58 V (PMOS pair drain-to-source to `VPP` 6.06 .. 6.17 V) and the
-  read switch's gate-to-source 6.15 .. 6.21 V --
-  switching overshoot on a rail that sits at the 6.0 V rating. The read
-  clamp (3.3 V tier, rated at the 3.63 V corner maximum) stays within it
-  under the `vdd` drive and overshoots by 0.2 V (3.83 V drain-to-body) at its mirror input under
-  `ride`; its source, behind the off isolation switch, stays below 2.41 V
-  while the line sits at 6 V.
+- **Leg stresses.** The completed fleet run measured 6.06–6.17 V across
+  shifter PMOS drain–source and 6.15–6.21 V across read-switch gate–source.
+  Against the clamp's 3.3 V device-class limit, its measured drain–body
+  peak exceeds the limit in 4/45 `prog_a11_vdd.b1m` corners (maximum
+  3.49144 V at ff, 3.63 V supply, 125 °C). Under `ride` it reaches
+  3.83213 V at (1,1) and 3.83689 V at (1,0). These comparisons use the
+  archived terminal measurements. The original record used a 3.63 V clamp
+  threshold. The expanded switch and shifter pairs await fleet results.
 - **Read**: `RDATA` is 0 on the intact site and 1 on both programmed sites at
   all 45 corners. Read current: intact at most 0.87 pA; 10 kohm (ASSUMED)
   22 .. 62 uA, margin `I_read / I_ref` at least 22.5; 100 kohm (ASSUMED)
@@ -85,7 +81,7 @@ the program-bias study (per deck, worst over its 45 corners):
   OFF puts on the line is 0.81 nA, and (PROG_EN, READ_EN) = (1, 1) leaves
   both legs OFF at 0 V and at 6 V on the line.
 
-The record lists every over-rating pair with its worst corner.
+The current program-deck tables report the maximum absolute voltage and corner for each terminal pair on each finger.
 
 ## What the decks hold
 
@@ -117,7 +113,7 @@ The record lists every over-rating pair with its worst corner.
 
 | Bench | Stimulus | Measures |
 |---|---|---|
-| `prog_a11_vdd.b1m` | one 10 us VPP pulse (1 us start, 100 ns C-infinity edges: the program-bias study's stress definition, = SPI `PULSE_WIDTH` 200 at 20 MHz) through the extracted program leg and array, selected site (1,1) `Gmin` with the breakdown element at the median quantile, `VDDH_I = VDD` held through the pulse | VPP, VDDH_I, BLG_I, BL, PL, WL, CN at mid-pulse; the selected-cell current through its branch ammeter (peak, minimum, mid); the program and read legs' currents into the line; the seven terminal pairs (capacitor oxide and the six access pairs) on the selected cell and both unselected same-row neighbours (peak over the window); the neighbours' BL and CN; twenty-one leg terminal pairs (the program switch, the shifter's four 6 V devices, the read switch, and the read clamp's five 3.3 V pairs); the breakdown state after the pulse. |
+| `prog_a11_vdd.b1m` | one 10 us VPP pulse (1 us start, 100 ns C-infinity edges: the program-bias study's stress definition, = SPI `PULSE_WIDTH` 200 at 20 MHz) through the extracted program leg and array, selected site (1,1) `Gmin` with the breakdown element at the median quantile, `VDDH_I = VDD` held through the pulse | VPP, VDDH_I, BLG_I, BL, PL, WL, CN at mid-pulse; the selected-cell current through its branch ammeter (peak, minimum, mid); the program and read legs' currents into the line; the seven terminal pairs (capacitor oxide and the six access pairs) on the selected cell and both unselected same-row neighbours (peak over the window); the neighbours' BL and CN; all six D/G/S/B terminal pairs on every finger of the program and read switches, the four shifter devices, and the clamp; the breakdown state after the pulse. |
 | `prog_a11_ride.st`, `prog_a11_ride.b1m` | the same pulse with `VDDH_I` riding on VPP (`VDD + VPP`: the study's convention -- every NMOS gate keeps its read-time Vgs while its source is at VPP), so the extracted shifters lift the selected WL and column gate with it | as above. `st` is the stock cell (before breakdown), `b1m` the element enabled (after). |
 | `prog_a10_ride.st`, `prog_a10_ride.b1m` | as `prog_a11_ride`, selected site (1,0) `G2x`, whose same-row neighbours are one `Gmin` (1,1) and one `G2x` (1,2) | as above. |
 | `read` | `READ_EN` alone, `VPP` idling at 6.0 V (the worst case), three copies: intact selected site (1,1), and assumed filaments of 10 kohm and 100 kohm across its capacitor | read current through the branch ammeter, BL, CN, SENSE, RDATA, VCLAMP, I_ref, and each leg's current into the line. |
@@ -138,7 +134,10 @@ as new failures; every other over-rating pair is listed.
   row plate returned to VSS through `PLG_I`, unselected columns floating.
 - Compliance: `I_target_max` = 1 mA (`spec/leg-design-record.md` section 2,
   assumed). Access-device rating 6.0 V applied to every 6 V device terminal
-  pair, cells and legs alike; 3.3 V to the read clamp's `nfet_03v3` pairs.
+  pair, cells and legs alike; 3.3 V to all six pairs of the read clamp. The clamp uses
+  `nfet_03v3` (leg design record §1), identified as the 3.3 V NMOS in the
+  pinned `sm141064.ngspice` model header. The project uses device voltage
+  classes as its design limits. The supply sweep includes a 3.63 V point.
 - Breakdown parameters from `design/breakdown/breakdown_params.spice`
   (`V_bd` = 8.0 V for Candidate 1): assumed, not gf180 numbers.
 - Programmed state: assumed filament of 10 kohm or 100 kohm. No breakdown
@@ -176,7 +175,10 @@ python3 sim/demo-legs-post-layout/run_experiment.py --resume RECORD_ID    # fini
 Default mode submits to the Spot fleet (`backend: batch`, `capacity_wait_s`
 1800 s, i.e. the `--wait-for-capacity 600` form or longer on every submit). A
 failed submit writes `submit-error.txt` and no local grid runs. `--resume`
-reuses a deck's report only when it passed and re-submits the rest. Each run
+checks the rendered bodies, extraction copies, requests, included model files,
+PDK revision and saved report receipts before reusing results. A partial
+submission with no report can be retried. A saved failing report or a
+committed record requires a fresh ID. Each run
 writes `corners/<id>/<bench>/` (`body.spice`, the deck's extraction copy,
 `request.json`, `report.json` with its sha256, the per-corner decks and logs
 under `.work/`) and `records/<id>.md`, then publishes the run to the evidence

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGS = ROOT / "layout" / "demo_legs"
@@ -215,13 +216,14 @@ class PostLayoutDeck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             design = Path(td) / "design.ngspice"
             design.write_text(".option temp=27\n")
-            pdk = types.SimpleNamespace(variant="gf180mcuD", design_ngspice=design, revision="test-revision-0000")
+            pdk = types.SimpleNamespace(variant="gf180mcuD", variant_dir=Path(td), design_ngspice=design)
             for bench, variants in cls.DL.VARIANTS.items():
                 for variant in variants:
                     if bench.startswith("prog"):
                         body_dir = Path(td) / f"{bench}.{variant}"
                         body_dir.mkdir()
-                        cls.PROG_DECKS[bench, variant] = cls.DL.build(bench, variant, pdk, body_dir, "/opt/pdk/gf180mcuD")
+                        files = cls.DL.deck_files(bench, variant, pdk, body_dir)
+                        cls.PROG_DECKS[bench, variant] = files["body.spice"], json.loads(files["request.json"])["measurements"]
 
     def test_the_decks_read_the_assembly_extraction(self):
         self.assertEqual(self.DL.EXTRACTED, ROOT / "layout/demo_analog/pex/extracted.spice")
@@ -292,7 +294,7 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(self.DL.TEMPS, (-40, 27, 125))
         self.assertEqual((self.DL.T1, self.DL.TR, self.DL.TW), (1e-6, 100e-9, 10e-6))
         self.assertEqual(self.DL.RATING_V, 6.0)
-        self.assertEqual(self.DL.RATING_33_V, 3.63)                       # the VDD corner maximum, not 3.3 V
+        self.assertEqual(self.DL.RATING_33_V, 3.3)
         self.assertEqual(self.DL.I_TARGET_MAX_ASSUMED, 1e-3)
         self.assertEqual(self.DL.R_PROG_ASSUMED, {"p10k": 1e4, "p100k": 1e5})
         self.assertEqual(self.DL.BATCH_OPTS["capacity_wait_s"], 1800)
@@ -335,9 +337,9 @@ class PostLayoutDeck(unittest.TestCase):
                                                         "EUPEN uprog_en 0 vdd 0 0.000000e+00"])
 
     def test_leg_pairs_cover_the_6v_devices_and_the_33v_clamp(self):
-        keys = [k for k, _, _ in self.DL.LEG_PAIRS]
-        self.assertEqual(len(keys), 21)
-        self.assertEqual(set(self.DL.CLAMP_PAIRS), {"cl_ds", "cl_gs", "cl_gd", "cl_sb", "cl_db"})
+        pairs = {"ds", "gs", "gd", "gb", "db", "sb"}
+        groups = ("sw", "lsp1", "lsp2", "lsn1", "lsn2", "rsw", "cl")
+        self.assertEqual(set(self.DL.LEG_PAIRS), {f"{group}_{pair}" for group in groups for pair in pairs})
         self.assertEqual(self.DL.CB.TERMINAL_PAIRS["ox"], ("cn", "pl", self.DL.CB.TERMINAL_PAIRS["ox"][2]))
         self.assertEqual(self.DL.CELL_PAIRS, ("ox",) + tuple(self.DL.CB.ACCESS_PAIRS))
 
@@ -347,8 +349,8 @@ class PostLayoutDeck(unittest.TestCase):
             for key in self.DL.CELL_PAIRS:
                 base[f"{tag}_mx_{key}"] = 9.3 if key == "gb" else 6.2 if key in ("cj", "bj") else 2.0
                 base[f"{tag}_mn_{key}"] = -0.1
-        for key, _, _ in self.DL.LEG_PAIRS:
-            base[f"leg_mx_{key}_f0"] = 6.5 if key == "lsp1_ds" else 1.0
+        for key in self.DL.LEG_PAIRS:
+            base[f"leg_mx_{key}_f0"] = {"lsp1_ds": 6.5, "cl_db": 3.49}.get(key, 1.0)
             base[f"leg_mn_{key}_f0"] = -0.1
         base.update({"nb0_vbl_mid": 2.1, "nb0_vcn_mid": 2.1, "nb2_vbl_mid": 2.1, "nb2_vcn_mid": 2.1})
         sites = self.DL.cells(self.DL.cards(self.DL.EXTRACTED.read_text()))
@@ -363,7 +365,10 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertIn("selected cj", text)
         self.assertNotIn("selected gb", text)                       # the ride convention's own overstress
         self.assertNotIn("wc", text)
-        self.assertIn("lsp1_ds +6.500 V", text)
+        self.assertIn("lsp1_ds_f0 +6.500 V", text)
+        self.assertIn("cl_db_f0 +3.490 V > 3.3 V", text)
+        self.assertEqual(len(a["legs"]), 90)
+        self.assertEqual(a["legs"]["lsp1_ds_f0"][0], 6.5)
         a_vdd = self.DL.analyze_prog({"c1": ({}, dict(base, st_end=None))}, sites, (1, 1), "vdd")
         self.assertIn("access rating: selected gb reaches 9.300 V", " ".join(a_vdd["failures"]))
         read = self.DL.analyze_read({"c1": ({"VDD": 3.3}, {"u_ird": 1e-12, "p10k_ird": 3e-5, "p100k_ird": 8e-6, "u_vrdata": 0.0,
@@ -391,8 +396,21 @@ class PostLayoutDeck(unittest.TestCase):
         text, nodes = self.DL.extracted_text((1, 1))
         cards = {line.split()[0]: line.split() for line in text.splitlines() if line.startswith("X$")}
         terms = nodes["LEG_TERMS"]
-        self.assertEqual({k: len(v) for k, v in terms.items() if len(v) != 1}, {"sw_ds": 5, "sw_gs": 5, "sw_gd": 5, "rsw_ds": 5,
-                                                                               "rsw_gs": 5, "rsw_gd": 5, "rsw_gb": 5})
+        # Resolve D/S from the schematic drain on each finger. The bulk is
+        # always card terminal four, including when D or S shares its hub.
+        drain = {"sw": "N_RB_TOP", "rsw": "N_CS", "lsn1": "N_PG", "lsn2": "N_PGB",
+                 "lsp1": "N_PG", "lsp2": "N_PGB", "cl": "N_PIN"}
+        for role, devices in nodes["ROLES"].items():
+            for suffix in ("ds", "gs", "gd", "db", "gb", "sb"):
+                expected = []
+                for device in devices:
+                    d, g, s, b = cards[device["name"]][1:5]
+                    if d.split("__")[0] != drain[role]:
+                        d, s = s, d
+                    self.assertEqual(d.split("__")[0], drain[role])
+                    pins = {"d": d, "g": g, "s": s, "b": b}
+                    expected.append(tuple(pins[t] for t in suffix))
+                self.assertEqual(terms[f"{role}_{suffix}"], expected)
         # each shifter pull-up's drain-source pair is its own drain (PG / PGB) to the VPP source terminal, not PG to PGB
         for key, drain in (("lsp1_ds", "N_PG__"), ("lsp2_ds", "N_PGB__")):
             (a, b), = terms[key]
@@ -421,14 +439,89 @@ class PostLayoutDeck(unittest.TestCase):
                 self.assertIn(f"BDL_{key}_f{i} dl_{key}_f{i} 0 V = 'v(xmda.{a.lower()})-v(xmda.{b.lower()})'", lines)
 
     def test_record_inputs_are_verified_and_committed_evidence_is_kept(self):
-        fingerprint = self.DL.input_fingerprint()
-        self.assertEqual(set(fingerprint), {"assembly_gds", "extracted_spice", "pex_report", "breakdown_params"})
-        # a historical record with no saved inputs cannot be resumed or re-rendered
-        self.assertIn("no inputs.json", self.DL.check_inputs("00000000-000000-nothing"))
+        # Both an unverified partial and a historical committed record are refused
+        # before deck generation, storage or deletion.
+        self.assertEqual(self.DL.run(None, None, "20261201-015920-be2fefb", []), 2)
         self.assertEqual(self.DL.run(None, None, "00000000-000000-nothing", []), 2)
         self.assertEqual(self.DL.render_only(None, "00000000-000000-nothing", None), 2)
         self.assertTrue(self.DL.tracked("sim/demo-legs-post-layout/run_experiment.py"))
         self.assertFalse(self.DL.tracked("sim/demo-legs-post-layout/no-such-file"))
+
+    def test_resume_binds_the_generated_deck_request_models_and_saved_report(self):
+        dl = self.DL
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            model = root / "libs.tech/ngspice/sm141064.ngspice"
+            model.parent.mkdir(parents=True)
+            include = model.parent / "nested.spice"
+            model.write_text(".lib 'nested.spice' typical\n")
+            include.write_text("* device model\n")
+            design = root / "design.ngspice"
+            design.write_text(".option temp=27\n")
+            pdk = types.SimpleNamespace(variant_dir=root, revision="pinned",
+                                        variant="gf180mcuD", design_ngspice=design)
+            def inputs():
+                decks = dl.deck_plan(pdk, "run")
+                return decks, dl.input_fingerprint(pdk, decks)
+
+            decks, original = inputs()
+            (root / "inputs.json").write_text(json.dumps(original))
+            bench = root / "read"
+            bench.mkdir()
+            for name, content in decks["read"].items():
+                (bench / name).write_text(content)
+            report = bench / "report.json"
+            report.write_text('{"status":"pass"}')
+            receipt = dl.report_receipt(original, "read", report)
+            (bench / "report-inputs.json").write_text(json.dumps(receipt))
+            self.assertIsNone(dl.check_inputs(root, inputs()[1]))
+            for setting, value in (("VPP_DEMO", 4), ("TEMPS", (27,))):
+                with mock.patch.object(dl, setting, value):
+                    self.assertIsNotNone(dl.check_inputs(root, inputs()[1]))
+            include.write_text("* changed model under same revision\n")
+            self.assertIsNotNone(dl.check_inputs(root, inputs()[1]))
+            for filename in decks["read"]:
+                path = bench / filename
+                path.write_text("changed")
+                self.assertIn(filename, dl.check_inputs(root, original))
+                path.write_text(decks["read"][filename])
+            report.write_text('{"status":"pass_partial"}')
+            self.assertIn("receipt", dl.check_inputs(root, original))
+
+    def test_failed_decks_render_counts_and_diagnostics_without_electrical_conclusions(self):
+        dl = self.DL
+        error = {"corner_id": "ff", "status": "error",
+                 "diagnostics": [{"code": "engine_aborted", "message": "no transient solution"}]}
+        report = {"corner_count": 45, "passed": 0, "failed": 0, "errored": 45,
+                  "inconclusive": 0, "corners": [error]}
+        results = {name: {"status": "error", "report": report} for name in dl.expected_decks()}
+        text = dl.render(None, "failed", results, None)
+        for fragment in ("passed 0, failed 0, errored 45", "No measurements from passing corners",
+                         "`engine_aborted` at `ff`", "no transient solution"):
+            self.assertEqual(text.count(fragment), 7)
+        self.assertNotIn("Failures against the limits", text)
+
+    def test_failed_rerender_keeps_uncommitted_summary_and_never_publishes(self):
+        dl = self.DL
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            exp = root / "sim" / "demo"
+            run = exp / "corners" / "interrupted"
+            run.mkdir(parents=True)
+            (run / "inputs.json").write_text('{"decks": {}}')
+            record = exp / "records" / "interrupted.md"
+            record.parent.mkdir()
+            record.write_text("previous summary")
+            pdk = types.SimpleNamespace(variant_dir=root)
+            with (mock.patch.object(dl, "REPO_ROOT", root), mock.patch.object(dl, "THIS_DIR", exp),
+                  mock.patch.object(dl, "deck_plan", return_value={}),
+                  mock.patch.object(dl, "input_fingerprint", return_value={"decks": {}}),
+                  mock.patch.object(dl, "render", side_effect=ValueError("bad report")),
+                  mock.patch.object(dl.ES, "publish_for_runner") as publish, mock.patch.dict(dl.os.environ)):
+                with self.assertRaisesRegex(ValueError, "bad report"):
+                    dl.run(pdk, None, "interrupted", [])
+                publish.assert_not_called()
+            self.assertEqual(record.read_text(), "previous summary")
 
     def test_outcome_states_the_coverage_it_has(self):
         stub = types.SimpleNamespace(variant="gf180mcuD")
