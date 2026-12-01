@@ -13,9 +13,10 @@ tracking at 1.62 / 1.80 / 1.98 V). `VPP` is fixed at the demo bias, 6.0 V.
 The latest completed fleet record is
 [`20261201-050946-de604aa`](records/20261201-050946-de604aa.md), run from
 `de604aa` on the batch fleet (issue #664). All seven decks completed 45
-corners (315 simulations). Its program decks measure 42 terminal-pair groups:
-all six pairs on each of 15 physical devices (90 pairs per program deck) on
-the switches, shifter and clamp. Its raw evidence -- the 315 rendered corner
+corners (315 simulations). Its program decks measure all six terminal pairs
+on each of 15 physical switch, shifter and clamp devices (90 pairs per
+program deck) and flag 42 of them over the 6.0 V or 3.3 V design limit while
+every corner still passes. Its raw evidence -- the 315 rendered corner
 decks with their ngspice logs, the deck inputs, the reports and the batch
 receipts -- is in the evidence store under
 [`demo-legs-post-layout-20261201-050946-de604aa.manifest.json`](../../manifests/artifacts/demo-legs-post-layout-20261201-050946-de604aa.manifest.json)
