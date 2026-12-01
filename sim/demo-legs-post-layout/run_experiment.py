@@ -74,8 +74,6 @@ ADDRESSES = {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (
 # `ride`: the program-bias study's convention -- VDDH_I rides on VPP with the
 # on-bias added, so the extracted shifters' outputs, the pass-gate gates and
 # the selected WL, ride with it.
-GATE_DRIVE = {"vdd": "VDDH_I = VDD (read on-bias) held through the pulse",
-              "ride": "VDDH_I = VDD + VPP during the pulse (program-bias study convention)"}
 
 # --- demo bias and assumptions (each is repeated in the record) -------------
 VPP_DEMO = 6.0          # V, top of the 6 V device tier (PR #599, BL-driven baseline)

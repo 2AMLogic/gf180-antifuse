@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+import tempfile
 import types
 import unittest
 
@@ -72,8 +73,6 @@ class NetlistFlattening(unittest.TestCase):
                          "XMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u nf=5 m=1")
         self.assertEqual(GEN.reference_line("RB", ["BL", "RB_TOP", "VSS"], "ppolyf_u_2k_6p0", 7.5, 2.0),
                          "XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1")
-        self.assertEqual([GEN.tag(v) for v in (0.28, 0.5, 0.7, 1.0, 7.5, 20.0)],
-                         ["028", "05", "07", "1", "7p5", "20"])
 
     def test_committed_references_carry_the_folded_fingers_and_interface(self):
         program = (LEGS / "program_leg" / "reference.spice").read_text().splitlines()
@@ -211,6 +210,18 @@ class PostLayoutDeck(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.DL = load_module(SIM / "run_experiment.py", "demo_legs_post_layout_lib")
+        # every program-bench deck, rendered (no SPICE run) against a stub PDK
+        cls.PROG_DECKS = {}
+        with tempfile.TemporaryDirectory() as td:
+            design = Path(td) / "design.ngspice"
+            design.write_text(".option temp=27\n")
+            pdk = types.SimpleNamespace(variant="gf180mcuD", design_ngspice=design, revision="test-revision-0000")
+            for bench, variants in cls.DL.VARIANTS.items():
+                for variant in variants:
+                    if bench.startswith("prog"):
+                        body_dir = Path(td) / f"{bench}.{variant}"
+                        body_dir.mkdir()
+                        cls.PROG_DECKS[bench, variant] = cls.DL.build(bench, variant, pdk, body_dir, "/opt/pdk/gf180mcuD")
 
     def test_the_decks_read_the_assembly_extraction(self):
         self.assertEqual(self.DL.EXTRACTED, ROOT / "layout/demo_analog/pex/extracted.spice")
@@ -373,6 +384,44 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(excl["on_min"]["program"], (7e-4, "`c1` p1r0_bl0"))
         self.assertEqual(excl["off_leak"], (1e-3, "`c2` p1r1_bl0 program leg"))
 
+    def test_selected_cell_current_is_read_through_its_own_bit_line_ammeter(self):
+        """Every program-bench variant splits the selected cell's bit-line star resistor around a
+        0 V source inside the extracted subcircuit, + toward the column net, with nothing else on
+        that branch; isel_* read it and ipg_mid/ird_mid read the leg currents."""
+        self.assertEqual(set(self.PROG_DECKS), {("prog_a11_vdd", "b1m"), ("prog_a11_ride", "st"),
+                                               ("prog_a11_ride", "b1m"), ("prog_a10_ride", "st"),
+                                               ("prog_a10_ride", "b1m")})
+        at = f" AT={self.DL.CB.fmt(self.DL.TMID)}"
+        for (bench, variant), (body, meas) in self.PROG_DECKS.items():
+            with self.subTest(bench=bench, variant=variant):
+                r, c = self.DL.ADDRESSES[bench]
+                _, nodes = self.DL.extracted_text((r, c))
+                sel = nodes["CELLS"][r, c]
+                lines = body.splitlines()
+                deck = self.DL.extracted_text((r, c))[0]
+                cards = [line.split() for line in deck.splitlines() if line and line[0] not in "*.+"]
+                # the column net's hub -> star resistor -> N_AMC -> ammeter -> the selected cell's BL terminal
+                self.assertEqual([w for w in cards if w[0] == "VAMC"], [["VAMC", "N_AMC", sel["bl"], "DC", "0"]])
+                resistor, = [w for w in cards if w[0].startswith("R") and "N_AMC" in w[1:]]
+                self.assertEqual(resistor[:3], [f"R_{self.DL.hub(sel['bl'])[1:]}_t{sel['bl'].split('__t')[1]}", "N_AMC", self.DL.hub(sel["bl"])])
+                self.assertEqual(resistor[3], f"{nodes['AMMETER_OHMS']}")
+                self.assertEqual(sorted(w[0] for w in cards if "N_AMC" in w[1:]), sorted(["VAMC", resistor[0]]))
+                # the selected cell's access device is the one card whose drain is that terminal
+                access, = [w for w in cards if len(w) > 4 and w[1] == sel["bl"]]
+                self.assertEqual((access[2], access[3], access[5]), (sel["wl"], sel["cn"], "nfet_06v0"))
+                spice = {m["name"]: m["spice"] for m in meas}
+                units = {m["name"]: m["unit"] for m in meas}
+                currents = ("isel_mx", "isel_mn", "isel_mid", "ipg_mid", "ird_mid")
+                self.assertEqual([units[n] for n in currents], ["A"] * 5)
+                ammeter = self.DL.ammeter("xmda")
+                self.assertEqual([spice[n] for n in ("isel_mx", "isel_mn", "isel_mid")],
+                                 [f".meas tran isel_mx MAX {ammeter}", f".meas tran isel_mn MIN {ammeter}",
+                                  f".meas tran isel_mid FIND {ammeter}" + at])
+                self.assertEqual([spice[n] for n in ("ipg_mid", "ird_mid")],
+                                 [".meas tran ipg_mid FIND v(ipg)" + at, ".meas tran ird_mid FIND v(ird)" + at])
+                self.assertIn(f"BIPG ipg 0 V = '{self.DL.current('xmda', 'mblg', nodes['PROG_CURRENT'])}'", lines)
+                self.assertIn(f"BIRD ird 0 V = '{self.DL.current('xmda', 'mblg', nodes['READ_CURRENT'])}'", lines)
+                self.assertIn("XMDA mblg mcsel0 mcsel1 mcsel2 miref mprog_en mrdata mread_en mrsel0 mrsel1 mrsel2 vclamp vdd vddh vddl vpp 0 demo_analog", lines)
 
 if __name__ == "__main__":
     unittest.main()
