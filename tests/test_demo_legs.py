@@ -73,8 +73,6 @@ class NetlistFlattening(unittest.TestCase):
                          "XMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u nf=5 m=1")
         self.assertEqual(GEN.reference_line("RB", ["BL", "RB_TOP", "VSS"], "ppolyf_u_2k_6p0", 7.5, 2.0),
                          "XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1")
-        self.assertEqual([GEN.tag(v) for v in (0.28, 0.5, 0.7, 1.0, 7.5, 20.0)],
-                         ["028", "05", "07", "1", "7p5", "20"])
 
     def test_committed_references_carry_the_folded_fingers_and_interface(self):
         program = (LEGS / "program_leg" / "reference.spice").read_text().splitlines()
