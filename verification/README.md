@@ -49,10 +49,12 @@ mutation checks).
 
 ### Configurations
 
-| N | READ_SETTLE | ARM_TIMEOUT | Why |
-|---|---|---|---|
-| 32 | 8 | 4096 | Ratified grid size, default settle. |
-| 20 | 200 | 2048 | Second supported N, not a power of two (addresses 20..31 fit in 5 bits but are invalid); long settle so a rejected-write frame fits inside a read. |
+| N | READ_SETTLE | ARM_TIMEOUT | PUMP_WAIT_EN | Why |
+|---|---|---|---|---|
+| 32 | 8 | 4096 | 0 | Ratified 32 × 32 characterization grid, external VPP (default settle). |
+| 3 | 8 | 4096 | 1 | Nine-bit Run 3 demo with HV pump enable and `pump_ready` qualification (#639). |
+| 3 | 8 | 4096 | 0 | Nine-bit Run 3 demo with external VPP fallback (`pump_ready` bypassed, #639). |
+| 20 | 200 | 2048 | 0 | Second supported N, not a power of two (addresses 20..31 fit in 5 bits but are invalid); long settle so a rejected-write frame fits inside a read. |
 
 ### Named tests
 
@@ -92,9 +94,16 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   0x80|5, 0xFF rejected; the following pulse lands on the last valid cell)
 - `spi_truncated_and_overlong_frames`, `spi_cs_isolation_and_miso_timing`,
   `spi_minimum_sclk_period_8_clk`
-- `global_monitors`: always-on checks that `prog_en`, `read_en` and `PROG_ARM`
-  are mutually exclusive as specified, `row_sel`/`col_sel` are stable during
-  every pulse, and MISO never changes while SCLK is high.
+- HV pump control (#639): `pump_enable_and_ready_qualified_pulses` (ARM starts
+  `pump_en`; 1- and 255-cycle pulses both settled inside 6.4 µs and delayed
+  into `fire_wait`; unarmed `FIRE` rejected; first subsequent read),
+  `pump_undervoltage_timeout_and_subsequent_read` (`pump_ready = 0` bounded by
+  `ARM_TIMEOUT`, zero `prog_en` cycles, `PROG_DONE = 0`, `PROTOCOL_ERROR = 1`,
+  first subsequent read clean), `pump_reset_during_startup` (reset while armed
+  and while waiting in `fire_wait`), `pump_timeout_boundary_wait`
+- `global_monitors`: always-on checks that `prog_en`, `read_en`, `PROG_ARM`,
+  and `pump_en` are mutually exclusive as specified, `row_sel`/`col_sel` are
+  stable during every pulse, and MISO never changes while SCLK is high.
 
 ### Mutation check
 

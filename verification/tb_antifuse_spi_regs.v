@@ -4,9 +4,10 @@
 `timescale 1ns/1ps
 
 module tb_antifuse_spi_regs;
-    parameter TB_N       = 32;
-    parameter TB_SETTLE  = 8;
-    parameter TB_TIMEOUT = 4096;
+    parameter TB_N         = 32;
+    parameter TB_SETTLE    = 8;
+    parameter TB_TIMEOUT   = 4096;
+    parameter TB_PUMP_WAIT = 0;
 
     localparam AW = (TB_N <= 2) ? 1 : (TB_N <= 4) ? 2 : (TB_N <= 8) ? 3 :
                     (TB_N <= 16) ? 4 : (TB_N <= 32) ? 5 : (TB_N <= 64) ? 6 :
@@ -16,13 +17,18 @@ module tb_antifuse_spi_regs;
     reg rst_n = 1'b0;
     reg sclk = 1'b0, mosi = 1'b0, cs_n = 1'b1;
     reg sense_in = 1'b0;
-    wire miso, miso_oe, prog_en, read_en, busy;
+    reg pump_ready = 1'b1;
+    wire miso, miso_oe, prog_en, read_en, busy, pump_en;
     wire [AW-1:0] row_sel, col_sel;
 
-    antifuse_spi_regs #(.N(TB_N), .ARM_TIMEOUT(TB_TIMEOUT), .READ_SETTLE(TB_SETTLE)) dut (
+    antifuse_spi_regs #(
+        .N(TB_N), .ARM_TIMEOUT(TB_TIMEOUT), .READ_SETTLE(TB_SETTLE),
+        .PUMP_WAIT_EN(TB_PUMP_WAIT)
+    ) dut (
         .clk(clk), .rst_n(rst_n), .sclk(sclk), .mosi(mosi), .cs_n(cs_n),
         .miso(miso), .miso_oe(miso_oe), .row_sel(row_sel), .col_sel(col_sel),
-        .prog_en(prog_en), .read_en(read_en), .sense_in(sense_in), .busy(busy));
+        .prog_en(prog_en), .read_en(read_en), .sense_in(sense_in), .busy(busy),
+        .pump_en(pump_en), .pump_ready(pump_ready));
 
     always #5 clk = ~clk;
 
@@ -47,7 +53,8 @@ module tb_antifuse_spi_regs;
         if (prog_en && pe_q && (row_sel !== pulse_row || col_sel !== pulse_col)) stab_viol <= stab_viol + 1;
         if (read_en) rcur_len <= rcur_len + 1;
         else if (re_q) begin rlast_len <= rcur_len; rcur_len <= 0; read_cnt <= read_cnt + 1; end
-        if ((prog_en && read_en) || (read_en && dut.arm)) excl_viol <= excl_viol + 1;
+        if ((prog_en && read_en) || (read_en && dut.arm) || (read_en && pump_en) || (prog_en && !pump_en))
+            excl_viol <= excl_viol + 1;
         if (dut.arm && !arm_q) arm_first_cyc <= cyc;
         if (dut.arm) arm_run <= arm_run + 1;
         else if (arm_q) begin arm_last_len <= arm_run; arm_run <= 0; end
@@ -93,7 +100,7 @@ module tb_antifuse_spi_regs;
 
     task hard_reset;
         begin
-            #1 rst_n = 1'b0; sclk = 0; mosi = 0; cs_n = 1; sense_in = 0; sh = 8;
+            #1 rst_n = 1'b0; sclk = 0; mosi = 0; cs_n = 1; sense_in = 0; pump_ready = 1'b1; sh = 8;
             tick(4); rst_n = 1'b1; tick(8);
         end
     endtask
@@ -220,15 +227,17 @@ module tb_antifuse_spi_regs;
     endtask
 
     task t_unknown_and_ro;
+        reg [7:0] rval;
         begin
             begin_test("unknown_address_and_read_only_writes");
             hard_reset;
-            xw(A_ROW, 8'h03);
+            rval = (TB_N > 3) ? 8'h03 : (TB_N - 1);
+            xw(A_ROW, rval);
             xr(7'h06); check(rd == 8'h00, "unknown address reads 0");
             st; check(rd[S_PERR], "unknown read sets PROTOCOL_ERROR");
             xr(7'h7F); check(rd == 8'h00, "addr 0x7F reads 0");
             xw(7'h06, 8'hFF); xw(7'h7F, 8'h55);
-            xr(A_ROW); check(rd == 8'h03, "unknown-address write changed nothing");
+            xr(A_ROW); check(rd == rval, "unknown-address write changed nothing");
             st; check(rd[S_PERR], "unknown write sets PROTOCOL_ERROR");
             st; check(!rd[S_PERR], "STATUS read cleared PROTOCOL_ERROR");
             xw(A_ST, 8'hFF); xr(A_ST); check(rd[S_PERR], "STATUS write -> PROTOCOL_ERROR (flag set)");
@@ -240,22 +249,26 @@ module tb_antifuse_spi_regs;
     endtask
 
     task t_program_full_sequence;
+        reg [7:0] rval, cval;
         begin
             begin_test("program_full_sequence");
             hard_reset; p0 = prog_cycles; c0 = pulse_cnt;
-            xw(A_ROW, 8'h05); xw(A_COL, 8'h02); xw(A_PW, 8'd20);
+            rval = 8'h05 % TB_N; cval = 8'h02 % TB_N;
+            xw(A_ROW, rval); xw(A_COL, cval); xw(A_PW, 8'd20);
             st; check(!rd[S_BUSY] && !rd[S_DONE], "idle before arm");
             xw(A_CTRL, 8'h01);
             check(!prog_en, "arm alone emits no pulse");
+            check(pump_en, "accepted ARM starts pump_en");
             xr(A_CTRL); check(rd == 8'h01, "armed");
             tick(30); check(pulse_cnt == c0, "still no pulse before strobe");
             xw(A_FIRE, 8'h00);
             wait_idle;
             check(pulse_cnt == c0 + 1, "exactly one pulse");
             check(last_len == 20, "pulse length == PULSE_WIDTH cycles");
-            check(pulse_row == 5 && pulse_col == 2, "pulse addressed row 5 col 2");
+            check(pulse_row == rval[AW-1:0] && pulse_col == cval[AW-1:0], "pulse addressed target row and col");
             st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE set, BUSY clear, no error");
             xr(A_CTRL); check(rd == 8'h00, "PROG_ARM and PROG_STROBE self-cleared");
+            check(!pump_en, "pump_en cleared after pulse completes");
             xw(A_CTRL, 8'h01); st; check(!rd[S_DONE], "new arm clears PROG_DONE");
             end_test;
         end
@@ -360,7 +373,7 @@ module tb_antifuse_spi_regs;
     task t_neg_repeat_strobe_after_completion;
         begin
             begin_test("neg_repeated_strobe_after_completion");
-            hard_reset; prog_seq(2, 3, 8'd5);
+            hard_reset; prog_seq(2 % TB_N, 3 % TB_N, 8'd5);
             c0 = pulse_cnt; p0 = prog_cycles;
             xw(A_FIRE, 8'h00); xw(A_CTRL, 8'h02); tick(40);
             check(pulse_cnt == c0 && prog_cycles == p0, "no second pulse without re-arm");
@@ -624,13 +637,13 @@ module tb_antifuse_spi_regs;
             begin_test("busy_writes_rejected_during_program_pulse");
             for (which = 0; which < 7; which = which + 1) begin
                 hard_reset; sh = 4;
-                xw(A_ROW, 4); xw(A_COL, 6); xw(A_PW, 8'd255);
+                xw(A_ROW, 4 % TB_N); xw(A_COL, 6 % TB_N); xw(A_PW, 8'd255);
                 xw(A_CTRL, 8'h01); c0 = pulse_cnt; r0 = read_cnt;
                 xw(A_FIRE, 8'h00);                         // pulse now running
                 check(busy, "BUSY during pulse");
                 case (which)
-                    0: xw(A_ROW, 8'h09);
-                    1: xw(A_COL, 8'h09);
+                    0: xw(A_ROW, 8'h09 % TB_N);
+                    1: xw(A_COL, 8'h09 % TB_N);
                     2: xw(A_PW, 8'd3);
                     3: xw(A_CTRL, 8'h01);
                     4: xw(A_CTRL, 8'h04);
@@ -641,7 +654,7 @@ module tb_antifuse_spi_regs;
                 check(prog_en, "pulse still running after the transaction");
                 wait_idle;
                 check(pulse_cnt == c0 + 1 && last_len == 255, "single full-length pulse");
-                check(pulse_row == 4 && pulse_col == 6 && stab_viol == 0, "target frozen during pulse");
+                check(pulse_row == (4 % TB_N) && pulse_col == (6 % TB_N) && stab_viol == 0, "target frozen during pulse");
                 check(read_cnt == r0, "no read started during/after pulse");
                 xr(A_PW); check(rd == 8'd255, "PULSE_WIDTH unchanged");
                 xr(A_CTRL); check(rd == 8'h00, "CTRL clear after pulse");
@@ -686,7 +699,7 @@ module tb_antifuse_spi_regs;
     task t_reset_while_armed_or_active;
         begin
             begin_test("reset_while_armed_and_while_active");
-            hard_reset; xw(A_ROW, 3); xw(A_PW, 8'd200); xw(A_CTRL, 8'h01);
+            hard_reset; xw(A_ROW, (TB_N > 3) ? 8'd3 : 8'd2); xw(A_PW, 8'd200); xw(A_CTRL, 8'h01);
             #1 rst_n = 0; tick(4); rst_n = 1; tick(8);
             xr(A_CTRL); check(rd == 8'h00, "reset cleared PROG_ARM");
             xr(A_ROW); check(rd == 8'h00, "reset cleared ADDR_ROW");
@@ -821,11 +834,13 @@ module tb_antifuse_spi_regs;
             tick(40);
             check(pulse_cnt == c0 && prog_cycles == p0, "no pulse from malformed strobe frames");
             // truncated write must not change a register
-            xw(A_ROW, 8'd9);
+            v = (TB_N > 9) ? 8'd9 : (TB_N - 1);
+            xw(A_ROW, v);
             cs_low; send_bits(15, 32'h4005 >> 0); cs_high;   // 0x80 0x05 minus last bit
-            xr(A_ROW); check(rd == 8'd9, "truncated write left ADDR_ROW unchanged");
+            xr(A_ROW); check(rd == v, "truncated write left ADDR_ROW unchanged");
             // a good frame after errors still works
-            xw(A_ROW, 8'd4); xr(A_ROW); check(rd == 8'd4, "bus recovers after malformed frames");
+            v = (TB_N > 4) ? 8'd4 : 8'd1;
+            xw(A_ROW, v); xr(A_ROW); check(rd == v, "bus recovers after malformed frames");
             end_test;
         end
     endtask
@@ -871,9 +886,192 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
+    // ---- HV pump enable and ready-qualification tests (#639) -------------
+    // Exercises ARM->pump_en startup, FIRE qualification against pump_ready
+    // for 1 and 255 cycles (both settled inside the 6.4 us ARM-to-FIRE interval
+    // and settling after FIRE inside the 4096-cycle ARM_TIMEOUT window),
+    // unarmed FIRE, reset during startup, undervoltage timeout, and the first
+    // subsequent read.
+    task t_pump_enable_and_ready_pulses;
+        integer wi;
+        reg [7:0] pw_val;
+        begin
+            begin_test("pump_enable_and_ready_qualified_pulses");
+            hard_reset;
+            check(!pump_en && !prog_en && !read_en && !busy, "pump_en idle after reset");
+            // Unarmed FIRE must never assert pump_en or prog_en
+            c0 = pulse_cnt; p0 = prog_cycles;
+            pump_ready = 1'b0;
+            xw(A_FIRE, 8'h00);
+            tick(20);
+            check(!pump_en && !prog_en && pulse_cnt == c0 && prog_cycles == p0, "unarmed FIRE keeps pump_en and prog_en low");
+            st; check(rd[S_PERR] && !rd[S_DONE], "unarmed FIRE sets PROTOCOL_ERROR only");
+
+            // Case A: pump settles inside the shortest ARM-to-FIRE interval (1 frame = 128 clk = 6.4 us at 20 MHz)
+            sh = 4;
+            for (wi = 0; wi < 2; wi = wi + 1) begin
+                pw_val = (wi == 0) ? 8'd1 : 8'd255;
+                hard_reset; sh = 4; pump_ready = 1'b0;
+                xw(A_ROW, 8'd1 % TB_N); xw(A_COL, 8'd2 % TB_N); xw(A_PW, pw_val);
+                c0 = pulse_cnt; r0 = read_cnt;
+                xw(A_CTRL, 8'h01);
+                check(pump_en && !prog_en && !busy, "accepted ARM starts pump_en without prog_en");
+                // Pump settles after 20 clk (1.0 us at 20 MHz, inside 6.4 us ARM-to-FIRE frame)
+                tick(20); pump_ready = 1'b1;
+                xw(A_FIRE, 8'h00);
+                wait_idle;
+                check(pulse_cnt == c0 + 1 && last_len == pw_val, "settled pump delivers exact 1 or 255 cycles");
+                check(!pump_en && !prog_en && !busy, "pump_en drops after pulse completes");
+                st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE set cleanly");
+                // First subsequent read after programming
+                sense_in = 1'b1;
+                xw(A_CTRL, 8'h04); wait_idle;
+                check(read_cnt == r0 + 1 && rlast_len == TB_SETTLE, "first subsequent read runs READ_SETTLE cycles");
+                xr(A_RD); check(rd == 8'h01, "first subsequent read captures sense_in=1");
+            end
+
+            // Case B (PUMP_WAIT_EN=1): FIRE arrives before pump_ready; sequencer holds prog_en
+            // off while busy=1 and pump_en=1, then delivers exact 1 and 255 cycles once pump_ready rises.
+            if (TB_PUMP_WAIT != 0) begin
+                for (wi = 0; wi < 2; wi = wi + 1) begin
+                    pw_val = (wi == 0) ? 8'd1 : 8'd255;
+                    hard_reset; sh = 4; pump_ready = 1'b0;
+                    xw(A_ROW, 8'd2 % TB_N); xw(A_COL, 8'd1 % TB_N); xw(A_PW, pw_val);
+                    c0 = pulse_cnt; r0 = read_cnt;
+                    xw(A_CTRL, 8'h01);
+                    check(pump_en && !prog_en, "ARM asserts pump_en");
+                    xw(A_FIRE, 8'h00);
+                    // Wait 120 cycles with pump_ready low: must hold prog_en low, busy high, pump_en high
+                    tick(120);
+                    check(pump_en && busy && !prog_en && !read_en, "FIRE held off while pump_ready low");
+                    check(pulse_cnt == c0, "no prog_en pulse before pump_ready");
+                    st; check(rd[S_BUSY] && !rd[S_DONE] && !rd[S_PERR], "STATUS shows BUSY during startup wait");
+                    // Pump now settles inside ARM_TIMEOUT
+                    pump_ready = 1'b1;
+                    wait_idle;
+                    check(pulse_cnt == c0 + 1 && last_len == pw_val, "delayed pump_ready delivers exact 1 or 255 cycles");
+                    check(pulse_row == (8'd2 % TB_N) && pulse_col == (8'd1 % TB_N), "target preserved across startup wait");
+                    check(!pump_en && !prog_en && !busy, "pump_en cleared on pulse completion");
+                    st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE set after qualified pulse");
+                    // First subsequent read after qualified pulse
+                    sense_in = 1'b1;
+                    xw(A_CTRL, 8'h04); wait_idle;
+                    check(read_cnt == r0 + 1 && rlast_len == TB_SETTLE, "subsequent read after startup-wait pulse");
+                    xr(A_RD); check(rd == 8'h01, "subsequent read returns sense_in=1");
+                end
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    task t_pump_undervoltage_timeout_and_read;
+        integer wi;
+        reg [7:0] pw_val;
+        begin
+            begin_test("pump_undervoltage_timeout_and_subsequent_read");
+            if (TB_PUMP_WAIT == 0) begin
+                skipped = 1'b1;
+            end else begin
+                sh = 4;
+                for (wi = 0; wi < 2; wi = wi + 1) begin
+                    pw_val = (wi == 0) ? 8'd1 : 8'd255;
+                    hard_reset; sh = 4; pump_ready = 1'b0;
+                    xw(A_ROW, 8'd1 % TB_N); xw(A_COL, 8'd1 % TB_N); xw(A_PW, pw_val);
+                    c0 = pulse_cnt; p0 = prog_cycles; r0 = read_cnt;
+                    xw(A_CTRL, 8'h01);
+                    xw(A_FIRE, 8'h00);
+                    check(pump_en && busy && !prog_en, "undervoltage pump enters busy wait with prog_en=0");
+                    // Rejected write during startup wait must not drop wait or launch pulse
+                    xw(A_CTRL, 8'h04);
+                    check(pump_en && busy && !prog_en && !read_en, "read rejected during pump startup wait");
+                    // Wait through the entire 4096-cycle ARM_TIMEOUT window with pump_ready=0
+                    tick(TB_TIMEOUT + 40);
+                    check(arm_last_len == TB_TIMEOUT, "wait strictly bounded by ARM_TIMEOUT cycles");
+                    check(pulse_cnt == c0 && prog_cycles == p0, "undervoltage pump produces zero prog_en cycles");
+                    check(!pump_en && !prog_en && !busy, "timeout clears pump_en and busy");
+                    xr(A_CTRL); check(rd == 8'h00, "CTRL cleared after startup timeout");
+                    st; check(!rd[S_BUSY] && !rd[S_DONE] && rd[S_PERR], "timeout leaves PROG_DONE=0 and PROTOCOL_ERROR=1");
+                    // First subsequent read after undervoltage timeout must succeed cleanly
+                    sense_in = 1'b0;
+                    xw(A_CTRL, 8'h04); wait_idle;
+                    check(read_cnt == r0 + 1 && rlast_len == TB_SETTLE, "first subsequent read succeeds after pump timeout");
+                    st; check(rd[S_VALID] && !rd[S_BUSY] && !rd[S_PERR], "READ_VALID set, no error on subsequent read");
+                    xr(A_RD); check(rd == 8'h00, "subsequent read returns intact cell (0)");
+                end
+                sh = 8;
+            end
+            end_test;
+        end
+    endtask
+
+    task t_pump_reset_during_startup;
+        begin
+            begin_test("pump_reset_during_startup");
+            // 1. Reset while armed (pump starting, before FIRE)
+            hard_reset; sh = 4; pump_ready = 1'b0;
+            c0 = pulse_cnt; p0 = prog_cycles; r0 = read_cnt;
+            xw(A_ROW, 8'd1 % TB_N); xw(A_PW, 8'd255); xw(A_CTRL, 8'h01);
+            check(pump_en && !prog_en, "pump_en high during ARM startup");
+            #1 rst_n = 1'b0; #1;
+            check(!pump_en && !prog_en && !busy, "reset during ARM startup drops pump_en immediately");
+            tick(4); rst_n = 1'b1; tick(8);
+            pump_ready = 1'b1; tick(20);
+            check(pulse_cnt == c0 && prog_cycles == p0, "no pulse after reset during ARM startup");
+
+            // 2. Reset while waiting for pump_ready after FIRE (fire_wait active)
+            if (TB_PUMP_WAIT != 0) begin
+                hard_reset; sh = 4; pump_ready = 1'b0;
+                c0 = pulse_cnt; p0 = prog_cycles; r0 = read_cnt;
+                xw(A_ROW, 8'd2 % TB_N); xw(A_PW, 8'd255);
+                xw(A_CTRL, 8'h01); xw(A_FIRE, 8'h00);
+                tick(30);
+                check(pump_en && busy && !prog_en, "in fire_wait before reset");
+                #1 rst_n = 1'b0; #1;
+                check(!pump_en && !prog_en && !busy, "reset during fire_wait drops pump_en and busy immediately");
+                tick(4); rst_n = 1'b1; tick(8);
+                pump_ready = 1'b1; tick(40);
+                check(pulse_cnt == c0 && prog_cycles == p0, "late pump_ready after reset never triggers pulse");
+                st; check(rd == 8'h00, "STATUS clean after reset during startup");
+                // Subsequent read works cleanly
+                sense_in = 1'b1;
+                xw(A_CTRL, 8'h04); wait_idle;
+                check(read_cnt == r0 + 1 && rlast_len == TB_SETTLE, "read works cleanly after startup reset");
+                xr(A_RD); check(rd == 8'h01, "RDATA valid after startup reset");
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    task t_pump_timeout_boundary_wait;
+        begin
+            begin_test("pump_timeout_boundary_wait");
+            if (TB_PUMP_WAIT == 0) begin
+                skipped = 1'b1;
+            end else begin
+                // FIRE commits on the exact last cycle of ARM_TIMEOUT while pump_ready=0:
+                // must immediately expire with PROTOCOL_ERROR=1, zero pulses, and no stuck busy.
+                hard_reset; sh = 4; pump_ready = 1'b0;
+                xw(A_PW, 8'd1); c0 = pulse_cnt;
+                xw(A_CTRL, 8'h01);
+                cs_low; send_bits(8, 32'hF8); send_bits(8, 32'h00);
+                while (cyc < arm_first_cyc + TB_TIMEOUT - 3) @(posedge clk);
+                #1 cs_n = 1'b1;
+                tick(20);
+                check(pulse_cnt == c0, "boundary FIRE with pump_ready=0 emits no pulse");
+                check(!pump_en && !busy && !prog_en, "boundary FIRE with pump_ready=0 leaves sequencer idle");
+                st; check(rd[S_PERR] && !rd[S_DONE] && !rd[S_BUSY], "boundary FIRE with pump_ready=0 sets PROTOCOL_ERROR");
+                sh = 8;
+            end
+            end_test;
+        end
+    endtask
+
     initial begin : main
         #1;
-        $display("antifuse_spi_regs bench: N=%0d AW=%0d READ_SETTLE=%0d ARM_TIMEOUT=%0d", TB_N, AW, TB_SETTLE, TB_TIMEOUT);
+        $display("antifuse_spi_regs bench: N=%0d AW=%0d READ_SETTLE=%0d ARM_TIMEOUT=%0d PUMP_WAIT_EN=%0d",
+                 TB_N, AW, TB_SETTLE, TB_TIMEOUT, TB_PUMP_WAIT);
         hard_reset;
         t_reset_values;
         t_rw_all_registers;
@@ -906,8 +1104,12 @@ module tb_antifuse_spi_regs;
         t_framing;
         t_cs_isolation_and_miso;
         t_fast_sclk;
+        t_pump_enable_and_ready_pulses;
+        t_pump_undervoltage_timeout_and_read;
+        t_pump_reset_during_startup;
+        t_pump_timeout_boundary_wait;
         begin_test("global_monitors");
-        check(excl_viol == 0, "prog_en/read_en/arm exclusion held for the whole run");
+        check(excl_viol == 0, "prog_en/read_en/arm/pump_en exclusion held for the whole run");
         check(stab_viol == 0, "row/col stable during every pulse");
         check(miso_viol == 0, "no MISO change while SCLK high");
         end_test;

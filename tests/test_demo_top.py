@@ -160,6 +160,61 @@ class DemoTopModel(unittest.TestCase):
         self.assertEqual(TABLE["verification"], {"instances": 3, "top_bbox_um": [0, -360, 423, 521]})
         self.assertEqual((demo.PR599_LEG_WIDTH, demo.PR599_LEG_HEIGHT), (200, 50))   # the model's input, not a placement
 
+    def test_supply_integration_reconciles_areas_deltas_and_636_handoff(self):
+        si = TABLE["supply_integration"]
+        core = TABLE["core"]["core_area_um2"]
+        full_site = demo.RING_PITCH * demo.PAD_DEPTH
+        lef_site = demo.PAD_WIDTH * demo.PAD_DEPTH
+        base_full = core + 4 * full_site
+        base_lef = core + 4 * lef_site
+        iso_lb = si["isolation_lower_bound"]["unrouted_cell_area_um2"]
+        self.assertEqual(iso_lb, 9 * 24 + 62 * 27)  # pg_n10 + ls_hv10 ceil footprints
+        self.assertEqual(si["physical_comparison_status"], "awaiting_routed_pump_macro")
+        self.assertIsNone(si["supplier_candidate"]["routed_macro_gds"])
+
+        by_name = {c["variant"]: c for c in si["configurations"]}
+        self.assertEqual(set(by_name), {
+            "external_f1", "external_f1_gate_bias", "pump_f1_bonded_fallback",
+            "pump_f2_probe_only_charged", "pump_f2_probe_only_free",
+            "pump_only_f4", "pump_only_f4_gate_bias",
+        })
+        # F1 retains bonded VPP and saves zero pads; only variants that omit VPP credit its removal
+        self.assertFalse(by_name["pump_f1_bonded_fallback"]["vpp_pad_removed"])
+        self.assertEqual(by_name["pump_f1_bonded_fallback"]["charged_pad_delta_vs_external_f1"], 0)
+        self.assertTrue(by_name["pump_f1_bonded_fallback"]["packaged_external_programming"])
+        self.assertTrue(by_name["pump_only_f4"]["vpp_pad_removed"])
+        self.assertEqual(by_name["pump_only_f4"]["charged_pad_delta_vs_external_f1"], -1)
+        self.assertFalse(by_name["pump_only_f4"]["packaged_external_programming"])
+        self.assertFalse(by_name["pump_f2_probe_only_charged"]["packaged_external_programming"])
+        self.assertFalse(by_name["pump_f2_probe_only_free"]["packaged_external_programming"])
+
+        pr173_est = demo.SUPPLIER_CANDIDATE_173["first_order_estimate_um2"]
+        for c in si["configurations"]:
+            charged = c["dedicated_count"] + (c["probe_only_count"] if c["probe_only_charged"] else 0)
+            iso = iso_lb if c["isolation_needed"] else 0
+            pump = pr173_est if c["includes_pump"] else 0
+            for key, site, base in (("full_ring_pitch", full_site, base_full),
+                                    ("lef_cell_footprint", lef_site, base_lef)):
+                blk = c[key]
+                self.assertEqual(blk["pad_area_um2"], charged * site, (c["variant"], key))
+                self.assertEqual(blk["known_physical_total_um2"], core + charged * site, (c["variant"], key))
+                self.assertEqual(blk["known_physical_delta_vs_external_f1_um2"], core + charged * site - base)
+                self.assertEqual(blk["provisional_total_with_pr173_est_and_iso_lb_um2"],
+                                 core + charged * site + pump + iso)
+                self.assertEqual(blk["provisional_delta_with_pr173_est_and_iso_lb_um2"],
+                                 core + charged * site + pump + iso - base)
+                if c["includes_pump"]:
+                    self.assertGreater(blk["provisional_delta_with_pr173_est_and_iso_lb_um2"], 0,
+                                       "pump variants must report an area increase under PR #173's estimate")
+
+        handoff = si["selected_for_636"]
+        self.assertEqual(handoff["configuration"], "external_f1")
+        self.assertEqual(handoff["gds_target_date"], "2026-12-16")
+        self.assertTrue(handoff["packaged_external_programming"])
+        self.assertEqual(handoff["dedicated_pads"], ["VPP", "VDDH_I", "VCLAMP", "IREF"])
+        self.assertGreaterEqual(len(handoff["outstanding_pump_measurements"]), 4)
+        self.assertGreaterEqual(len(handoff["electrical_limits_on_programming"]), 4)
+
 
 class PinnedReleaseTests(unittest.TestCase):
     """The generator's PEP-723 header (issue #652) is what lets ``uv run

@@ -103,6 +103,41 @@ the budget is a sizing decision for PR #599 and the array generator
 (`layout/array_3x3/README.md`, "Outline against the sizing proposal"), not
 something this top can do by placement.
 
+## Supply integration comparison and #636 handoff (#639)
+
+All rows below hold the **same leg topology** (committed BL-driven 6 V-tier
+`demo_legs` + `array_3x3` + `digital_n3`, measured core **220,383 µm²**) fixed
+so pad and pump deltas never mix leg topologies. No pinned routed GDS macro
+exists yet for the supplier's HV pump (`2AMLogic/gf180-charge-pump#147`, PR
+#173 @ `dfb683c7` is a schematic netlist with a non-physical first-order
+estimate of `419,164 µm²`), so physical pump-area measurement is
+**awaiting a routed macro**. Isolation lower bound when the pump shares `VPP`
+with an external fallback pad is `1,890 µm²` (`pg_n10` 9 × 24 µm + `ls_hv10`
+62 × 27 µm, unrouted cell footprints from committed GDS).
+
+| Variant (same BL-driven topology) | Dedicated | Probe-only | Shared | `GATE_BIAS` | Full pitch known (µm²) | Δ full known (µm²) | Full w/ PR #173 est. + iso LB (µm² / Δ) | LEF known (µm²) | Δ LEF known (µm²) | LEF w/ PR #173 est. + iso LB (µm² / Δ) | Packaged ext. prog? |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|---|
+| **`external_f1` (selected for #636)** | 4 | 0 | 14 | 0 | **365,983** | 0 | 365,983 (`0`) | **325,383** | 0 | 325,383 (`0`) | **yes** |
+| `external_f1_gate_bias` | 5 | 0 | 14 | 1 | 402,383 | +36,400 | 402,383 (`+36,400`) | 351,633 | +26,250 | 351,633 (`+26,250`) | **yes** |
+| `pump_f1_bonded_fallback` (**0 pads saved**) | 4 | 0 | 14 | 0 | 365,983 + `A_add` | `+A_add` | 787,037 (`+421,054`, **increase**) | 325,383 + `A_add` | `+A_add` | 746,437 (`+421,054`, **increase**) | **yes** (if iso ≤ 50 µA) |
+| `pump_f2_probe_only_charged` | 3 | 1 (charged) | 14 | 0 | 365,983 + `A_add` | `+A_add` | 787,037 (`+421,054`, **increase**) | 325,383 + `A_add` | `+A_add` | 746,437 (`+421,054`, **increase**) | **no** |
+| `pump_f2_probe_only_free` | 3 | 1 (free?) | 14 | 0 | 329,583 + `A_add` | `+A_add - 36,400` | 750,637 (`+384,654`, **increase**) | 299,133 + `A_add` | `+A_add - 26,250` | 720,187 (`+394,804`, **increase**) | **no** |
+| `pump_only_f4` (**`VPP` omitted, −1 pad**) | 3 | 0 | 14 | 0 | 329,583 + `A_add` | `+A_add - 36,400` | 748,747 (`+382,764`, **increase**) | 299,133 + `A_add` | `+A_add - 26,250` | 718,297 (`+392,914`, **increase**) | **no** |
+| `pump_only_f4_gate_bias` | 4 | 0 | 14 | 1 | 365,983 + `A_add` | `+A_add` | 785,147 (`+419,164`, **increase**) | 325,383 + `A_add` | `+A_add` | 744,547 (`+419,164`, **increase**) | **no** |
+
+**Selected configuration for #636 (2026-12-16 GDS target): `external_f1`**
+(`demo_top.gds`, 4 dedicated pads `VPP`/`VDDH_I`/`VCLAMP`/`IREF` + 14
+host-shared pads = 18 physical pads; packaged external programming accessible).
+The machine-readable `supply_integration.selected_for_636` block in
+`pad_table.json` carries the pinned revisions, the four outstanding pump
+measurements (routed macro GDS, upstream pump meeting 9.50–9.70 V and ≤ 50 µA
+backfeed, re-run after #638 ratifies load current, N = 3 digital re-P&R if
+`pump_en`/`pump_ready` ports are adopted), and the four electrical limits on
+programming (6 V-tier `demo_legs` vs. 9.50–9.70 V working contract,
+`VDDH_I = VDD` pass-gate drop, open OI-5 ballast rating, un-ESD'd F1 bare
+pad). Electrical evidence lives in
+[`sim/demo-pump-integration/`](../../sim/demo-pump-integration/README.md).
+
 ## Not claimed
 
 - No routing, no pad cell, clamp or ESD structure; the dedicated sites are bare
