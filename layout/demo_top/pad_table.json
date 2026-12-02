@@ -1,0 +1,580 @@
+{
+  "area": {
+    "budget_um2": 250000,
+    "measured_with_array_3x3": {
+      "core_area_um2": 220383,
+      "core_outline_um": [
+        423,
+        521
+      ],
+      "full_ring_pitch": {
+        "pad_area_um2": 145600,
+        "pad_um": [
+          104,
+          350
+        ],
+        "total_mm2": 0.365983,
+        "total_um2": 365983
+      },
+      "lef_cell_footprint": {
+        "pad_area_um2": 105000,
+        "pad_um": [
+          75,
+          350
+        ],
+        "total_mm2": 0.325383,
+        "total_um2": 325383
+      },
+      "within_budget": {
+        "full_ring_pitch": false,
+        "lef_cell_footprint": false
+      }
+    },
+    "pr599_model_with_n3_macro": {
+      "core_area_um2": 80652,
+      "core_outline_um": [
+        286,
+        282
+      ],
+      "full_ring_pitch": {
+        "pad_area_um2": 145600,
+        "pad_um": [
+          104,
+          350
+        ],
+        "total_mm2": 0.226252,
+        "total_um2": 226252
+      },
+      "lef_cell_footprint": {
+        "pad_area_um2": 105000,
+        "pad_um": [
+          75,
+          350
+        ],
+        "total_mm2": 0.185652,
+        "total_um2": 185652
+      },
+      "note": "PR #599's placement model with the N = 3 digital macro: the six selector pairs assumed to pack into a 54 x 242 um column. array_3x3 as drawn is not that shape, so this core cannot be built from the committed macro."
+    },
+    "pr599_with_n32_macro": {
+      "branch": "feature/issue-595",
+      "commit": "5a79b9e77ddc91c6b57421dd0953a81877014070",
+      "core_area_um2": 93632,
+      "core_outline_um": [
+        308,
+        304
+      ],
+      "digital_bbox_wh_um": [
+        233.095,
+        233.095
+      ],
+      "full_ring_pitch_mm2": 0.239232,
+      "lef_cell_footprint_mm2": 0.198632,
+      "note": "PR #599 budgeted the N = 32 macro (234 um) at every N and a compact selector stack; neither assumption survives the committed N = 3 route and array_3x3.",
+      "on_main": false,
+      "pr": 599,
+      "status": "open under a champion ratification hold when this generator was written; cited, not ratified"
+    }
+  },
+  "array_macro": {
+    "bbox_wh_um": [
+      190.63,
+      510.36
+    ],
+    "note": "placed as drawn, selectors in six 80 um strips; its README's outline is what this top must place",
+    "outline": "layout/array_3x3/outline.json",
+    "path": "layout/array_3x3/array_3x3.gds",
+    "pins": [
+      "RSEL_0",
+      "RSEL_1",
+      "RSEL_2",
+      "CSEL_0",
+      "CSEL_1",
+      "CSEL_2",
+      "BLG_I",
+      "PLG_I",
+      "VDDH_I",
+      "VDDL",
+      "VSS"
+    ],
+    "source": "issue #633, PR #641: rows 0-2 x columns 0-2 of Region I with their six selector pairs, LVS-matched and physically probed on its own"
+  },
+  "core": {
+    "core_area_um2": 220383,
+    "core_outline_um": [
+      423,
+      521
+    ],
+    "left_column_height_um": 291,
+    "right_column_height_um": 511
+  },
+  "corner_basis": {
+    "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
+    "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
+    "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
+    "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at ss_125C_1v62 (interconnect corner nom). Timing per corner: rtl/characterization/REPORT_N3.md.",
+    "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
+    "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites."
+  },
+  "demo_pads": {
+    "charge_basis": "one full CoB ring pitch per dedicated site, at LEF cell depth",
+    "charged_pad_area_um2": 145600,
+    "charged_site_um": [
+      104,
+      350
+    ],
+    "counts_match_pr599": {
+      "dedicated": 4,
+      "match": true,
+      "shared": 14
+    },
+    "dedicated": [
+      {
+        "direction": "bidir",
+        "pad": "VPP",
+        "pad_centre_um": [
+          52.0,
+          -185.0
+        ],
+        "purpose": "Program supply from the bench for the program leg's high-side switch; a bare, isolated bond site. Clamp bypass and electrical rating are open (#210 record).",
+        "site_rect_um": [
+          0,
+          -360,
+          104,
+          -10
+        ]
+      },
+      {
+        "direction": "bidir",
+        "pad": "VDDH_I",
+        "pad_centre_um": [
+          156.0,
+          -185.0
+        ],
+        "purpose": "Region I level-shifters' high-side rail (supply inventory row 6): sets the row and column select drive in the committed band.",
+        "site_rect_um": [
+          104,
+          -360,
+          208,
+          -10
+        ]
+      },
+      {
+        "direction": "bidir",
+        "pad": "VCLAMP",
+        "pad_centre_um": [
+          260.0,
+          -185.0
+        ],
+        "purpose": "Read-leg clamp bias.",
+        "site_rect_um": [
+          208,
+          -360,
+          312,
+          -10
+        ]
+      },
+      {
+        "direction": "bidir",
+        "pad": "IREF",
+        "pad_centre_um": [
+          364.0,
+          -185.0
+        ],
+        "purpose": "Read-leg reference current.",
+        "site_rect_um": [
+          312,
+          -360,
+          416,
+          -10
+        ]
+      }
+    ],
+    "dedicated_count": 4,
+    "host_power": [
+      "DVDD x4",
+      "DVSS x4"
+    ],
+    "host_power_pads": 8,
+    "host_signals": [
+      {
+        "direction": "input",
+        "host_must_provide": "SPI mode 0 clock, f_clk >= 8 x f_SCLK; changes MOSI on its falling edge",
+        "pad": "SCLK"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "SPI frame select; >= 4 clk cycles of setup and hold around the frame",
+        "pad": "CS_N"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "SPI data in, MSB first, stable around the SCLK rising edge",
+        "pad": "MOSI"
+      },
+      {
+        "direction": "bidir",
+        "host_must_provide": "SPI data out; tri-stated by the macro's miso_oe, so the host pad must honor it",
+        "pad": "MISO"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "free-running sequencer clock, 50 ns period at the characterized corner",
+        "pad": "clk"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "active-low asynchronous reset; low for at least one clk edge",
+        "pad": "rst_n"
+      }
+    ],
+    "lef_cell_um": [
+      75,
+      350
+    ],
+    "lef_pad_area_um2": 105000,
+    "on_die_program_supply": {
+      "dedicated_count_after": 3,
+      "issue": 637,
+      "removes_dedicated_pad": "VPP",
+      "statement": "If the on-die program supply (issue #637, gf180-charge-pump) lands, the dedicated VPP pad is removed and the dedicated count drops to 3; the 14 host-shared pads are unchanged."
+    },
+    "shared_count": 14,
+    "used_physical_pads": 18
+  },
+  "digital_macro": {
+    "bbox_wh_um": [
+      211.19,
+      211.19
+    ],
+    "n": 3,
+    "path": "rtl/pnr/n3/antifuse_digital_top.gds"
+  },
+  "legs": {
+    "bbox_wh_um": [
+      143.92,
+      68.8
+    ],
+    "footprint": "layout/demo_legs/footprint.json",
+    "path": "layout/demo_legs/demo_legs.gds",
+    "pins": [
+      "PROG_EN",
+      "READ_EN",
+      "VDD",
+      "VSS",
+      "BLG_I",
+      "VPP",
+      "VCLAMP",
+      "IREF",
+      "RDATA"
+    ],
+    "rect_um": [
+      39,
+      5,
+      182.92,
+      73.8
+    ],
+    "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; routed to the array's selectors in layout/demo_analog (#634)",
+    "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634); the chip-level routes between this block and array_3x3 are not drawn here (#636)"
+  },
+  "matrix_pitch_um": [
+    12,
+    9
+  ],
+  "measured_gds_bbox_wh_um": {
+    "G2x": [
+      8.36,
+      5.88
+    ],
+    "Gmin": [
+      8.36,
+      4.88
+    ],
+    "array_3x3": [
+      190.63,
+      510.36
+    ],
+    "digital_n3": [
+      211.19,
+      211.19
+    ],
+    "legs": [
+      143.92,
+      68.8
+    ],
+    "level_shifter": [
+      41.78,
+      23.59
+    ],
+    "pass_gate": [
+      6.96,
+      29.84
+    ]
+  },
+  "not_claimed": [
+    "No routing: the pads, the digital macro and the array are placed, not connected.",
+    "No routing between the legs and the array at this level: the legs are placed as drawn; their routed assembly with the array is layout/demo_analog.",
+    "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
+    "No chip-level DRC or LVS of this top (follow-up issue).",
+    "Programming yield, read margin and the electrical behavior of anything placed here.",
+    "PR #599's figures are a citation from its branch, not a ratified sizing."
+  ],
+  "placement": {
+    "array_macro_bbox_target_um": [
+      232,
+      5
+    ],
+    "core_area_um2": 220383,
+    "core_outline_um": [
+      423,
+      521
+    ],
+    "digital_macro_bbox_target_um": [
+      5,
+      84
+    ],
+    "left_column_height_um": 291,
+    "legs_bbox_target_um": [
+      39,
+      5
+    ],
+    "right_column_height_um": 511
+  },
+  "provenance": {
+    "geometry_basis": "capacitor W/L: spec/capacitor-geometry-decision.md; access W/L: the drawn XM1 literals of layout/cell_*/lvs_reference.spice (layout/run3_top/generate_run3_top.py)",
+    "input_hashes": {
+      "G2x": "sha256:c291881ec1a5908a1f290a28c914d191f9230b12eb9dfdb1937e1f2cf3736dc3",
+      "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+      "array_3x3": "sha256:6fc0967cb5a4f67e0197ec7336ba44042d2f59f3e9df25fb28a3da55414838ab",
+      "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
+      "legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
+      "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4"
+    },
+    "klt_version": "0.9.2"
+  },
+  "schema": "demo-top-pad-table/1",
+  "site_assignment": {
+    "counts": {
+      "G2x": {
+        "intact_controls_min": 1,
+        "programmable_max": 3,
+        "total": 4
+      },
+      "Gmin": {
+        "intact_controls_min": 1,
+        "programmable_max": 4,
+        "total": 5
+      }
+    },
+    "rule": "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin",
+    "sites": [
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          80,
+          20
+        ],
+        "col": 0,
+        "row": 0
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          92,
+          20
+        ],
+        "col": 1,
+        "row": 0
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          104,
+          20
+        ],
+        "col": 2,
+        "row": 0
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          80,
+          29
+        ],
+        "col": 0,
+        "row": 1
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          92,
+          29
+        ],
+        "col": 1,
+        "row": 1
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          104,
+          29
+        ],
+        "col": 2,
+        "row": 1
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          80,
+          38
+        ],
+        "col": 0,
+        "row": 2
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          92,
+          38
+        ],
+        "col": 1,
+        "row": 2
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          104,
+          38
+        ],
+        "col": 2,
+        "row": 2
+      }
+    ]
+  },
+  "source": {
+    "branch": "feature/issue-595",
+    "commit": "5a79b9e77ddc91c6b57421dd0953a81877014070",
+    "on_main": false,
+    "pr": 599,
+    "status": "open under a champion ratification hold when this generator was written; cited, not ratified"
+  },
+  "top_cell": "demo_top",
+  "verification": {
+    "instances": 3,
+    "top_bbox_um": [
+      0,
+      -360,
+      423,
+      521
+    ]
+  }
+}

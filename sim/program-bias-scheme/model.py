@@ -3,19 +3,19 @@
 
 Bench and drive constants (the legacy PL-driven benches, the Candidate 3
 gate/well-drive schemes), the SPICE deck-body and ``klt sim`` request
-builders, and the saved-report loaders (collect / fill / load_saved),
-everything reusing sim/cell-breakdown-model as a library so the stimulus
-levels, the 45-corner grid and the assumed breakdown parameters are
-identical by construction. The CLI entry point is run_experiment.py, which
-loads this module (and render.py) via harness.modload and re-exports this
-surface, so consumers keep loading run_experiment.py as the library.
-render.py imports one-way from this module; nothing here imports render.py
-or the CLI.
+builders, and the per-level summary statistics, everything reusing
+sim/cell-breakdown-model as a library so the stimulus levels, the 45-corner
+grid and the assumed breakdown parameters are identical by construction; the
+report decoding (collect) and the saved-report loader (results_from_reports,
+behind load_saved) are that module's too. The CLI entry point is
+run_experiment.py, which loads this module (and render.py) via
+harness.modload and re-exports this surface, so consumers keep loading
+run_experiment.py as the library. render.py imports one-way from this
+module; nothing here imports render.py or the CLI.
 """
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -25,7 +25,6 @@ REPO_ROOT = SIM_DIR.parent
 CB_DIR = SIM_DIR / "cell-breakdown-model"
 
 sys.path.insert(0, str(SIM_DIR))
-from harness import report as R  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
 # sim/cell-breakdown-model's CLI facade, loaded under the fixed unique name
@@ -63,7 +62,8 @@ for _s, _d in GWD_DRIVE.items():
         BENCH_DESC[f"{_s}_{_v}"] = f"gate/well drive `{_s}` ({_d['desc']}), {_VAR_DESC[_v]}"
 ACCESS_PAIRS = CB.ACCESS_PAIRS
 PAIR_LABEL = {k: f"{k}: {CB.TERMINAL_PAIRS[k][0].upper()}-{CB.TERMINAL_PAIRS[k][1].upper()}" for k in CB.TERMINAL_PAIRS}
-TRIGC_KEY = "trigc_st"   # corner-id/level convention shared with the PL-driven #74 benches
+TRIGC_KEY = "trigc_st"   # the #74 bench whose request (signed level on VAMP, 45 corners, tran uic) every bench here reuses
+LEVELS = ["rated"] + [f"{f:g}x" for f in CB.TRIG_FRACTIONS]   # the stress levels, never merged
 
 
 def off_level(cand) -> float:
@@ -103,78 +103,56 @@ def body_pl(pdk, cand, defaults, body_dir: Path, lib_root: str, bench: str, para
     # high-impedance node that stalls the `uic` start of the moscap macro (timestep collapse at
     # -40 C and at the slow corner on the fleet; found in #90). 100 fF is a PLACEHOLDER.
     out.append(f"CPL PL 0 {CB.fmt(C_PL_SHUNT)}")
-    geo = CB.geometry(cand, defaults, "min", "min")
-    out.append(f"XDUT BL WL PL VB {CB.conv_dut(cand, var, geo)}")
-    cn = CB.conv_cn(var)
-    node = {"cn": cn, "pl": "pl", "wl": "wl", "bl": "bl", "vb": "vb"}
     ms: list[dict] = []
-    for k, (p, n, _) in CB.TERMINAL_PAIRS.items():
-        out.append(f"BD{k.upper()} D{k.upper()} 0 V = 'v({node[p]})-v({node[n]})'")
-        ms.append({"name": f"mx_{k}", "spice": f".meas tran mx_{k} MAX v(d{k})", "unit": "V"})
-        ms.append({"name": f"mn_{k}", "spice": f".meas tran mn_{k} MIN v(d{k})", "unit": "V"})
-    ms.append(CB.meas("tran", "vox_mid", "v(dox)", CB.TRIG_TMID, "V"))
-    ms.append(CB.meas("tran", "vcn_mid", f"v({cn})", CB.TRIG_TMID, "V"))
-    ms.append(CB.meas("tran", "vcn_end", f"v({cn})", CB.TRIG_TMEAS, "V"))
-    ms.append(CB.meas("tran", "ipl_mid", "i(vplm)", CB.TRIG_TMID, "A"))
-    ms.append({"name": "ipl_mx", "spice": ".meas tran ipl_mx MAX i(vplm)", "unit": "A"})
-    ms.append({"name": "ipl_mn", "spice": ".meas tran ipl_mn MIN i(vplm)", "unit": "A"})
-    if var.startswith("b1"):
-        ms.append(CB.meas("tran", "st", "v(xdut.xbd.st)", CB.TRIG_TMEAS, "1"))
-        ms.append(CB.meas("tran", "st_mid", "v(xdut.xbd.st)", CB.TRIG_TMID, "1"))
+    CB.single_cell_probes(out, ms, cand, defaults, var, "ipl", "vplm")
     return "\n".join(out) + "\n", ms
 
 
-def make_request(bench: str, cand, pdk, ms: list[dict], params: dict) -> dict:
+def make_request(cand, pdk, ms: list[dict], params: dict) -> dict:
     # the PL-driven #74 request (signed level on VAMP, 45 corners, tran uic)
-    req = CB.make_request(TRIGC_KEY, cand, pdk, ms, params)
-    return req
+    return CB.make_request(TRIGC_KEY, cand, pdk, ms, params)
 
 
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
 
-
-def collect(bench: str, report: dict | None, err: str, bdir: Path, cand, params: dict):
-    if report is None or "corners" not in report:
-        msg = err if report is None or "error" not in report else json.dumps(report["error"])
-        return CB.BenchResult(bench=bench, status="submit-error", remote=None, error=msg)
-    env = report.get("environment", {})
-    res = CB.BenchResult(bench=bench, status=report.get("status", "?"), remote=env.get("remote"), klt_env=env)
-    fill(res, report, bdir, cand, params, write=True)
-    return res
+# Every bench here is a one-cell transient whose corner id carries the signed PL level on
+# VAMP -- the convention cell-breakdown-model's corner_key gives any PL-driven VAMP bench --
+# so its report decoder names these corners as the #74 trigc decks' own.
+collect = CB.collect
 
 
-def fill(res, report: dict, bdir: Path, cand, params: dict, write: bool) -> None:
-    for c in report["corners"]:
-        cid = CB.corner_key(TRIGC_KEY, c, cand, params)
-        res.corner_status[cid] = c["status"]
-        res.values[cid] = {m["name"].lower(): m["value"] for m in c["measurements"]}
-        if write:
-            art = c.get("artifacts") or {}
-            for kind, suffix in (("log", ".log"), ("deck", ".cir")):
-                src = art.get(kind)
-                if src and Path(src).is_file():
-                    R.write_once(bdir / f"{cid}{suffix}", Path(src).read_text(errors="replace"))
-        log = bdir / f"{cid}.log"
-        res.outcome[cid] = CB.classify_failure(c["status"], c.get("diagnostics") or [],
-                                               log.read_text(errors="replace") if log.is_file() else None,
-                                               res.values[cid])
+def load_saved(rid: str, base_dir: Path | None = None) -> dict:
+    """This experiment's saved reports of `rid` (its BENCHES only), from `base_dir` or
+    corners/<rid>/; a bench with a report.json is decoded, one with only a submit-error.txt
+    is a submit-error result."""
+    return CB.results_from_reports(rid, benches=BENCHES,
+                                   base_dir=Path(base_dir) if base_dir is not None else THIS_DIR / "corners" / rid)
 
 
-def load_saved(cand, rid: str, params: dict, base_dir: Path | None = None) -> dict:
+def level_stats(cand, params, res, stim: str, rating: float) -> dict[str, dict]:
+    """Per stress level (levels are never merged): `att` attempted corners, `ok` converged ones,
+    `prog` how many of those programmed (st=1; None when no converged corner carries a state),
+    `mx` the largest |V| of each access-device pair over the level's converged corners (the
+    worst corner within the level; None when unmeasured), `over` the pairs whose extreme
+    exceeds the rating, `in_rating` the converged corners with EVERY pair within the rating (a
+    non-converged corner is never in rating), and `vlevel` the level's voltage. One calculation
+    behind render.py's level_summary / gwd_verdict and compare_vbd.py's tables."""
     out = {}
-    base = Path(base_dir) if base_dir is not None else THIS_DIR / "corners" / rid
-    for bench in BENCHES:
-        bdir = base / bench
-        if (bdir / "report.json").is_file():
-            report = json.loads((bdir / "report.json").read_text())
-            env = report.get("environment", {})
-            res = CB.BenchResult(bench=bench, status=report.get("status", "?"), remote=env.get("remote"),
-                                 klt_env=env)
-            fill(res, report, bdir, cand, params, write=False)
-            out[bench] = res
-        elif (bdir / "submit-error.txt").is_file():
-            out[bench] = CB.BenchResult(bench=bench, status="submit-error", remote=None,
-                                        error=(bdir / "submit-error.txt").read_text())
+    for h in LEVELS:
+        cids = [c for c in res.values if CB.level_label(cand, params, stim, CB.corner_level(c)) == h]
+        ok = [c for c in cids if res.outcome[c]["kind"] == "pass"]
+        sts = [res.values[c].get("st") for c in ok]
+        mx = {}
+        for k in ACCESS_PAIRS:
+            xs = [CB.abs_extreme(res.values[c], k) for c in ok]
+            mx[k] = max((x for x in xs if x is not None), default=None)
+        out[h] = {"att": len(cids), "ok": len(ok),
+                  "prog": sum(1 for s in sts if s is not None and s > 0.5) if any(s is not None for s in sts) else None,
+                  "mx": mx,
+                  "over": [k for k, v in mx.items() if v is not None and v > rating],
+                  "in_rating": sum(1 for c in ok if all(x is not None and x <= rating for x in (
+                      CB.abs_extreme(res.values[c], k) for k in ACCESS_PAIRS))),
+                  "vlevel": abs(CB.corner_level(cids[0])) if cids else None}
     return out

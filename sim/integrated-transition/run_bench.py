@@ -50,8 +50,6 @@ from harness.modload import facade_hooks, load_module  # noqa: E402
 RENDER = load_module(HERE / "render.py", "sim_it_render")
 
 B = A.B
-summary_lines = RENDER.summary_lines
-write_records = RENDER.write_records
 
 
 # Library surface of render.py, read through live (see modload.facade_hooks).
@@ -114,7 +112,7 @@ def grade_slice(sl: str, comps: dict) -> tuple[list[dict], dict, int, list[str]]
                 r = A.grade(sl, c)
                 tag = f"{sl}/{proc}/{c['temperature_c']}C/x{r['scale']:.1f}/{r['scen']}/{r['var']}/sel=({r['cell'][0]},{r['cell'][1]})"
                 r["tag"], r["slice"] = tag, sl
-                st = A.aggregate_stress(A.stress_rows(sl, c, r, man), tag)
+                st = A.aggregate_stress(A.stress_rows(c, r, man), tag)
             except A.Ungradable as e:
                 bad += 1
                 if len(why) < 5:
@@ -219,11 +217,11 @@ def main():
     if not all_rows:
         print("ERROR: nothing gradable; no record written.", file=sys.stderr)
         return 1
-    rec_lines = "\n".join(summary_lines(all_rows))
+    rec_lines = "\n".join(RENDER.summary_lines(all_rows))
     print(rec_lines)
     if a.analyze:
         return 0
-    write_records(record_id, all_rows, stress, comps, bad_total, clean, now, git("rev-parse", "HEAD"))
+    RENDER.write_records(record_id, all_rows, stress, comps, bad_total, clean, now, git("rev-parse", "HEAD"))
     return ES.publish_for_runner("integrated-transition", record_id, repdir, REPO)
 
 

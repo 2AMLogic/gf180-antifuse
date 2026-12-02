@@ -1,0 +1,163 @@
+{
+ "cases": {
+  "ballast_open": {
+   "circuit": "NoMatch",
+   "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+   "layout_devices": {
+    "nfet_03v3": 18,
+    "nfet_06v0": 3,
+    "pfet_03v3": 17,
+    "pfet_06v0": 3,
+    "ppolyf_u_2k_6p0": 1
+   },
+   "pairs": {
+    "device": {
+     "Match": 41,
+     "Mismatch": 1
+    },
+    "net": {
+     "Match": 26,
+     "Mismatch": 5
+    },
+    "pin": {
+     "Match": 9
+    }
+   },
+   "pin_name_differences": [],
+   "poly_res": "2k",
+   "source_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+   "source_reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+   "strict_match": false,
+   "tested_cdl_sha256": "25c02886e5a153d9658ff88c2672fa52d796bd686f2b959d4973c206cc95c17e",
+   "tested_gds_sha256": "354fd649328c90b08685623b07472fc560964d3040b1cc6f361e46c3c2711037"
+  },
+  "demo_legs": {
+   "circuit": "Match",
+   "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+   "layout_devices": {
+    "nfet_03v3": 18,
+    "nfet_06v0": 3,
+    "pfet_03v3": 17,
+    "pfet_06v0": 3,
+    "ppolyf_u_2k_6p0": 1
+   },
+   "pairs": {
+    "device": {
+     "Match": 42
+    },
+    "net": {
+     "Match": 29
+    },
+    "pin": {
+     "Match": 9
+    }
+   },
+   "pin_name_differences": [],
+   "poly_res": "2k",
+   "source_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+   "source_reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+   "strict_match": true,
+   "tested_cdl_sha256": "25c02886e5a153d9658ff88c2672fa52d796bd686f2b959d4973c206cc95c17e",
+   "tested_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296"
+  },
+  "enable_swap": {
+   "circuit": "Match",
+   "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+   "layout_devices": {
+    "nfet_03v3": 18,
+    "nfet_06v0": 3,
+    "pfet_03v3": 17,
+    "pfet_06v0": 3,
+    "ppolyf_u_2k_6p0": 1
+   },
+   "pairs": {
+    "device": {
+     "Match": 42
+    },
+    "net": {
+     "Match": 29
+    },
+    "pin": {
+     "Match": 9
+    }
+   },
+   "pin_name_differences": [
+    [
+     "PROG_EN",
+     "READ_EN"
+    ],
+    [
+     "READ_EN",
+     "PROG_EN"
+    ]
+   ],
+   "poly_res": "2k",
+   "source_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+   "source_reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+   "strict_match": false,
+   "tested_cdl_sha256": "25c02886e5a153d9658ff88c2672fa52d796bd686f2b959d4973c206cc95c17e",
+   "tested_gds_sha256": "96819188175b405729467d2c822eca7dccbda69db69100d94d45246a69b12fbc"
+  },
+  "program_leg": {
+   "circuit": "Match",
+   "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+   "layout_devices": {
+    "nfet_03v3": 7,
+    "nfet_06v0": 2,
+    "pfet_03v3": 7,
+    "pfet_06v0": 3,
+    "ppolyf_u_2k_6p0": 1
+   },
+   "pairs": {
+    "device": {
+     "Match": 20
+    },
+    "net": {
+     "Match": 16
+    },
+    "pin": {
+     "Match": 6
+    }
+   },
+   "pin_name_differences": [],
+   "poly_res": "2k",
+   "source_gds_sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
+   "source_reference_sha256": "06cb16c9393ac1c7db33209ea669008591b684e56bc4b1b782138f26febd8c74",
+   "strict_match": true,
+   "tested_cdl_sha256": "18a3bdcf6cf6e959df6aa763fd248a074b8d5181d4a5646b49b48acf970192ff",
+   "tested_gds_sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc"
+  },
+  "read_leg": {
+   "circuit": "Match",
+   "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+   "layout_devices": {
+    "nfet_03v3": 11,
+    "nfet_06v0": 1,
+    "pfet_03v3": 10
+   },
+   "pairs": {
+    "device": {
+     "Match": 22
+    },
+    "net": {
+     "Match": 18
+    },
+    "pin": {
+     "Match": 9
+    }
+   },
+   "pin_name_differences": [],
+   "poly_res": "2k",
+   "source_gds_sha256": "7ca53d69cfa9730f743db57ef943c380a75ad82dc4a3aa45abd397ef04314fb1",
+   "source_reference_sha256": "681d2eeb80d305fe0fa69360f19dfa2032d3e7946f8d3601452a14a62500656b",
+   "strict_match": true,
+   "tested_cdl_sha256": "c4ceb58e37155be36ebd5249a723832be095b070bbf317498518ce0637680867",
+   "tested_gds_sha256": "7ca53d69cfa9730f743db57ef943c380a75ad82dc4a3aa45abd397ef04314fb1"
+  }
+ },
+ "klayout_cli": "0.30.12",
+ "klayout_python": "0.30.13",
+ "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+ "poly_res": "2k",
+ "variant": "D"
+}

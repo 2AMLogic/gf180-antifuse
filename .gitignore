@@ -26,6 +26,10 @@ sim/build/
 # synthesis / P&R scratch
 flow/build/
 rtl/synth/.klt/
+# N = 3 (nine-bit demo) flow scratch, under rtl/synth/n3, rtl/pnr/n3, rtl/sta/n3
+rtl/synth/n3/.klt/
+rtl/pnr/n3/.klt/
+rtl/sta/n3/.klt/
 # local klt install, created by the setup script
 .venv/
 # >>> loom-managed (do not edit) >>>
@@ -101,6 +105,7 @@ rtl/synth/.klt/
 .loom/.install.lock
 .loom/logs/
 .loom/.resync-in-progress
+.loom/.*-*-started
 .loom/gh-config/
 .loom/gh-config.*/
 .loom/gh-config-*/

@@ -122,16 +122,23 @@ def make_mc_request(netlist_name: str, measurements: list[dict], smbb: bool, pre
     return req
 
 
-def mc_bench_defs() -> dict:
-    """name -> (netlist text, measurements, needs smbb, candidate or None)."""
+def _margin_bench_defs() -> dict:
+    """margin1/2/3 (Candidate 2 needs the smbb model) and Candidate 3 at the low I_ref."""
     defs = {}
-    n, m = B.offset_bench(REL_NETLISTS)
-    defs["offset"] = (n, m, False, None)
     for k in (1, 2, 3):
         n, m = B.margin_bench(k, REL_NETLISTS)
         defs[f"margin{k}"] = (n, m, k == 2, k)
     n, m = B.margin_bench(3, REL_NETLISTS, iref=B.I_REF_LOW)
     defs["margin3_lowiref"] = (n, m, False, 3)
+    return defs
+
+
+def mc_bench_defs() -> dict:
+    """name -> (netlist text, measurements, needs smbb, candidate or None)."""
+    defs = {}
+    n, m = B.offset_bench(REL_NETLISTS)
+    defs["offset"] = (n, m, False, None)
+    defs.update(_margin_bench_defs())
     return defs
 
 
@@ -142,11 +149,7 @@ def bench_defs() -> dict:
     defs["exclusion"] = (n, m, False, None)
     n, m = B.ballast_bench(REL_NETLISTS)
     defs["ballast"] = (n, m, False, None)
-    for k in (1, 2, 3):
-        n, m = B.margin_bench(k, REL_NETLISTS)
-        defs[f"margin{k}"] = (n, m, k == 2, k)
-    n, m = B.margin_bench(3, REL_NETLISTS, iref=B.I_REF_LOW)
-    defs["margin3_lowiref"] = (n, m, False, 3)
+    defs.update(_margin_bench_defs())
     return defs
 
 

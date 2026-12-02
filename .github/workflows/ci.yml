@@ -97,5 +97,23 @@ jobs:
             --native-cir layout/array_addressing/ls_hv10/native.cir \
             --output "$RUNNER_TEMP/shifter.csv"
 
+      - name: Check the 3 by 3 demo array
+        run: |
+          uv run --no-project --script layout/array_3x3/generate.py --check
+          uv run --no-project --script layout/array_3x3/check.py
+
+      - name: Rebuild and check the composed tops (demo_top, run3_top)
+        run: |
+          uv run --no-project --script layout/demo_top/generate_demo_top.py --check
+          uv run --no-project --script layout/run3_top/assemble_run3_top.py --check
+
       - name: Regenerate netlists and run the seven design checks
         run: ./design/check-netlists.sh
+
+      - name: Check the Run 3 demo legs regenerate byte for byte
+        run: uv run --no-project --script layout/demo_legs/generate.py --check
+
+      - name: Probe and LVS-check the routed demo analog assembly
+        run: |
+          uv run --no-project --script layout/demo_analog/generate.py --check
+          uv run --no-project --script layout/demo_analog/check.py

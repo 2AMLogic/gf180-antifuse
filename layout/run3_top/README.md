@@ -362,3 +362,13 @@ The GDS opens; pad names/positions match `pad_table.json` per the mapping
 above (labelled pads carry their signal text on 81/10); the HV pads occupy the
 bidirectional slots the floorplan reserves. The invention-firewall check and
 the operator's chip-level checklist stay explicit operator steps.
+
+## Relation to the nine-bit demo top
+
+This directory is the **historical comparison**: the 48-slot, 36-cell
+direct-pad quarter-slot assembly proposed for Run 3 before the operator
+selected the small-area SPI demo (#595). The nine-bit (3 × 3) variant — the
+N = 3 digital macro, its bit-cell matrix and selectors, and a 4-dedicated /
+14-host-shared pad table — is generated in [`layout/demo_top/`](../demo_top/README.md),
+which reuses this directory's bare-pad convention and its ratified capacitor
+and drawn access geometry. Nothing here changes for it.

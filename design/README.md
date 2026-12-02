@@ -154,6 +154,7 @@ recorded with the GDS. [Addressed array layout](../layout/array_32x32/README.md)
 |---|---|---|
 | `array_32x32` | `array/array_32x32.sch` | 1024 cell instances `Xc_<row>_<col>`, plus the addressing stage. Ports: `RSEL_<r>` / `CSEL_<c>` (single-ended one-hot selects from the digital partition), per-band buses `BLG_<band>` / `PLG_<band>`, per-band level-shifter rails `VDDH_<band>`, `VDDL`, `VSS`. |
 | `slice_i_ii`, `slice_ii_iii` | `array/slice_*.sch` | Reduced 4 x 4 slices (rows 0-3; columns 9-12 straddling Region I\|II, columns 20-23 straddling II\|III) from the **same generator at the same absolute (row, column)**, so their cells are the full array's cells. Used by the bench in `sim/array-slice-bench/`. |
+| `array_3x3` | `array/array_3x3.sch` | The Run 3 nine-bit demo window (rows 0-2, columns 0-2, Region I) from the same generator at the same absolute coordinates, with the access level held at `min` so only the capacitor checkerboard is split (PR #599). Its layout is [`layout/array_3x3/`](../layout/array_3x3/README.md). |
 | `ls_hv06` / `ls_hv10` | `mux/ls_hv06.sch`, `mux/ls_hv10.sch` | Level shifter: 3.3 V thin-oxide inverter in the `VDDL` domain, then a cross-coupled PMOS latch with NMOS pull-downs on `VDDH`. Both outputs driven at all times (`spec/architecture.md` §3 item 1). `06` = `nfet_06v0`/`pfet_06v0`; `10` = `nfet_10v0_asym`/`pfet_10v0_asym`. |
 | `pg_n06` / `pg_n10` | `mux/pg_n06.sch`, `mux/pg_n10.sch` | Local HV pass-gate: one `nfet_06v0` / `nfet_10v0_asym`. |
 

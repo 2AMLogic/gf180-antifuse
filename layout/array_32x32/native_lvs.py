@@ -3,8 +3,6 @@
 # ///
 """Run the installed GF180D native deck and read the actual cross-reference database."""
 import argparse
-from collections import Counter
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,13 +14,13 @@ import klayout.db as db
 from check import fault_copy, probe
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from native_deck import digest, read_xref  # noqa: E402
+from gds_helpers import write_gds  # noqa: E402
+
 SHIFT = HERE.parent / "array_addressing" / "ls_hv10"
 CASES = ("array", "select_open", "row_short", "missing_pwell",
          "shifter", "body_open", "schematic_pullup")
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def native_reference(source, original_pullup=False):
@@ -77,38 +75,7 @@ def physical_fault(source, kind, dest, hv10_directory=None):
         contacts.insert(all_cuts - broken)
     else:
         raise ValueError(f"Unrecognized physical control {kind}")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(dest), options)
-
-
-def read_xref(path):
-    database = db.LayoutVsSchematic()
-    database.read(str(path))
-    xref = database.xref()
-    pairs = list(xref.each_circuit_pair())
-    if len(pairs) != 1:
-        raise ValueError("Expected exactly one flattened circuit pair")
-    circuit = pairs[0]
-    counts = {}
-    devices = Counter()
-    for category in ("device", "net", "pin"):
-        statuses = Counter()
-        for pair in getattr(xref, "each_" + category + "_pair")(circuit):
-            status = str(pair.status())
-            statuses[status] += 1
-            if category == "device" and pair.first():
-                devices[pair.first().device_class().name] += 1
-        counts[category] = dict(sorted(statuses.items()))
-    missing = []
-    for pair in xref.each_pin_pair(circuit):
-        left = pair.first().name() if pair.first() else None
-        right = pair.second().name() if pair.second() else None
-        if left != right:
-            missing.append([left, right])
-    return {"circuit": str(circuit.status()), "pin_name_differences": missing,
-            "strict_match": str(circuit.status()) == "Match" and not missing, "pairs": counts,
-            "layout_devices": dict(sorted(devices.items()))}
+    write_gds(layout, dest)
 
 
 def run(case, out, native, array_layout, hv10_directory=None):

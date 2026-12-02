@@ -46,6 +46,7 @@ run_cfg() {
 }
 
 run_cfg 32    # ratified grid size
+run_cfg 3     # nine-bit demo: not a power of two, index 3 fits clog2(3) = 2 bits but selects nothing
 run_cfg 20    # not a power of two: indices 20..31 fit in 5 bits but select nothing
 run_cfg 2     # smallest supported N
 run_cfg 256   # largest supported N

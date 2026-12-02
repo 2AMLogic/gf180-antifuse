@@ -166,7 +166,7 @@ def _corner_point(name: str, variant: str, corner: dict, lookup: dict):
 def analyze_pgoff(name: str, reports: dict[str, dict]):
     """reports: process -> merged report of the `pgoff` request. Returns rows."""
     lab = band_of(name)
-    rows, cols = B.leak_window(name)
+    _, cols = B.leak_window(name)
     lookup = _point_key(name, "pgoff")
     i_cell, _prov = cell_term(lab)
     out, seen = [], set()
@@ -194,7 +194,7 @@ def analyze_pgoff(name: str, reports: dict[str, dict]):
 
 def analyze_nat(name: str, reports: dict[str, dict]):
     lab = band_of(name)
-    rows, cols = B.leak_window(name)
+    _, cols = B.leak_window(name)
     lookup = _point_key(name, "nat")
     out = []
     for proc, rep in reports.items():
@@ -218,7 +218,6 @@ def _sub_combo(r: int, c: int):
 
 def analyze_sel(name: str, reports: dict[str, dict]):
     lab = band_of(name)
-    rows, cols = B.leak_window(name)
     lookup = _point_key(name, "sel")
     out = []
     for proc, rep in reports.items():
@@ -243,6 +242,7 @@ def analyze_sel(name: str, reports: dict[str, dict]):
 # ---------------------------------------------------------------------------
 
 REGION_NAME = ASB_R.REGION_NAME
+BAND_ORDER = ASB_R.BAND_ORDER
 e = ASB_R.fmt_e
 
 
@@ -262,7 +262,7 @@ def budget_table(rows: list[dict]) -> list[str]:
            "node minus clamp sum (A, signed) | pass-gate at node (A) | cell 31 x I_off (A) | I_leak,total (A) | "
            "I_ref - I_leak,total (A) | I_ref / I_leak,total | floor-dominated |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for k in sorted(w, key=lambda k: ([b[0] for b in G.BANDS].index(k[0]), k[1], -k[2])):
+    for k in sorted(w, key=lambda k: (BAND_ORDER.index(k[0]), k[1], -k[2])):
         r = w[k]
         tag = f"{r['process']}/{r['temp']}C/x{r['scale']:.1f}/L{r['level_scale']:.1f}"
         out.append(f"| {REGION_NAME[r['band']]} | {r['n_cols']} | {r['level']} | {r['vbl']:g} | {r['i_ref']:.0e} | {tag} | "
@@ -278,7 +278,7 @@ def pvt_table(rows: list[dict]) -> list[str]:
            "pass-gate at node (A) | cell (A) | I_leak,total (A) | I_ref - I_leak,total (A) | ratio |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     order = list(B.PROCESS)
-    for k in sorted(w, key=lambda k: ([b[0] for b in G.BANDS].index(k[0]), k[1], -k[2], order.index(k[3]), k[4])):
+    for k in sorted(w, key=lambda k: (BAND_ORDER.index(k[0]), k[1], -k[2], order.index(k[3]), k[4])):
         r = w[k]
         out.append(f"| {REGION_NAME[r['band']]} | {r['level']} | {r['i_ref']:.0e} | {r['process']} | {r['temp']} | "
                    f"x{r['scale']:.1f}, L{r['level_scale']:.1f} | {r['vbl']:g} | {e(r['pg_node'])} | {e(r['cell'])} | "
@@ -291,7 +291,7 @@ def attribution_table(rows: list[dict]) -> list[str]:
     w = worst_by(rows, lambda r: r["band"], lambda r: r["pg_node"])
     out = ["| Region | worst point | columns | min clamp column (A) | max clamp column (A) | max/min | clamp-sum / node | (node - clamp-sum) / node |",
            "|---|---|---|---|---|---|---|---|"]
-    for lab in [b[0] for b in G.BANDS]:
+    for lab in BAND_ORDER:
         if lab not in w:
             continue
         r = w[lab]
@@ -310,7 +310,7 @@ def nat_table(nat: list[dict], pg: list[dict]) -> list[str]:
                      lambda r: r["pg_node"])
     out = ["| Region | read level | worst natural-DC BLG current (A) | corner | BL_c range there (V) | "
            "clamped (BL_c = 0 V) worst, same level (A) | natural / clamped |", "|---|---|---|---|---|---|---|"]
-    for k in sorted(w, key=lambda k: ([b[0] for b in G.BANDS].index(k[0]), k[1])):
+    for k in sorted(w, key=lambda k: (BAND_ORDER.index(k[0]), k[1])):
         r = w[k]
         c = clamp[k]
         tag = f"{r['process']}/{r['temp']}C/x{r['scale']:.1f}/L{r['level_scale']:.1f}"
@@ -332,7 +332,7 @@ def sel_table(sel: list[dict]) -> list[str]:
                 t[k] = (r[f], tag)
     out = ["| Region | read level | cap | access | points | eta min (worst) | V(BL)/V(BLG) min | I(PLG)/I(BLG) min | "
            "below threshold |", "|---|---|---|---|---|---|---|---|---|"]
-    for k in sorted(g, key=lambda k: ([b[0] for b in G.BANDS].index(k[0]), k[1], k[2], k[3])):
+    for k in sorted(g, key=lambda k: (BAND_ORDER.index(k[0]), k[1], k[2], k[3])):
         t = g[k]
         out.append(f"| {REGION_NAME[k[0]]} | {k[1]} | {k[2]} | {k[3]} | {t['n']} | {e(t['eta'][0])} ({t['eta'][1]}) | "
                    f"{e(t['bl'][0])} | {e(t['ret'][0])} | {t['bad']} |")
@@ -371,7 +371,7 @@ def provenance_rows() -> list[str]:
 def summary_lines(pg: list[dict], sel: list[dict]) -> list[str]:
     """Data-derived statements only (recomputed from the graded points)."""
     out = []
-    for lab in [b[0] for b in G.BANDS]:
+    for lab in BAND_ORDER:
         for iref in sorted({r["i_ref"] for r in pg if r["band"] == lab}, reverse=True):
             rs = [r for r in pg if r["band"] == lab and r["i_ref"] == iref]
             w = max(rs, key=lambda r: r["total"])
@@ -379,12 +379,12 @@ def summary_lines(pg: list[dict], sel: list[dict]) -> list[str]:
                 f"I_ref <= I_leak,total at {sum(1 for r in rs if r['headroom'] <= 0)} of {len(rs)} graded points"
             out.append(f"- {REGION_NAME[lab]}, I_ref = {iref:.0e} A: {verdict}; worst I_leak,total {e(w['total'])} A "
                        f"({w['level']}, {w['process']}/{w['temp']}C), min I_ref/I_leak,total {e(min(r['ratio'] for r in rs))}.")
-    for lab in [b[0] for b in G.BANDS]:
+    for lab in BAND_ORDER:
         sp = max((max(r["pg_by_col"].values()) / min(r["pg_by_col"].values())
                   for r in pg if r["band"] == lab and min(r["pg_by_col"].values()) > 0), default=float("nan"))
         out.append(f"- {REGION_NAME[lab]}: largest per-column clamp-current spread (max/min over the {EXPECTED_COLS[lab]} "
                    f"columns, any point) = {sp:.3g}.")
-    for lab in [b[0] for b in G.BANDS]:
+    for lab in BAND_ORDER:
         for ln in sorted({r["level"] for r in sel if r["band"] == lab}):
             rs = [r for r in sel if r["band"] == lab and r["level"] == ln]
             out.append(f"- {REGION_NAME[lab]} selected-path, level `{ln}`: {sum(1 for r in rs if not r['ok'])} of {len(rs)} "

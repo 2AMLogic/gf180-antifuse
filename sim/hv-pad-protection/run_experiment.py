@@ -63,7 +63,7 @@ def smoke(spec: str) -> int:
     work.mkdir(parents=True, exist_ok=True)
     text, meas = M.body(bench, defs[bench], cand, pdk, defaults, vbd)
     (work / "body.spice").write_text(text)
-    req = M.make_request(bench, defs[bench], cand, pdk, meas, lv)
+    req = M.make_request(defs[bench], pdk, meas, lv)
     cr = req["corners"]
     cr["process"], cr["temperature_c"], cr["supply_v"] = cr["process"][:1], [27.0], {"vamp": [lv[3]]}
     req["backend"] = "local"
@@ -82,7 +82,7 @@ def check(rid: str, cand_ns: list[int]) -> int:
     bad = 0
     base = ES.run_dir_for_reading("hv-pad-protection", rid, REPO_ROOT, THIS_DIR / "corners" / rid)
     for n in cand_ns:
-        cand, pdk, defaults, vbd = M.setup(n)
+        cand, _, _, vbd = M.setup(n)
         for bench, bd in M.bench_defs(n).items():
             rp = base / f"c{n}" / bench / "report.json"
             if not rp.is_file():
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     dirty = R.git_is_dirty(REPO_ROOT)
     rc = 0
     for n in wanted:
-        cand, pdk, defaults, vbd = M.setup(n)
+        cand, pdk, defaults, vbd = M.setup(n, pdk)
         defs = M.bench_defs(n)
         names = args.benches.split(",") if args.benches else list(defs)
         lv = M.levels(cand, vbd)
@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
             bdir.mkdir(parents=True, exist_ok=False)
             text, meas = M.body(bench, defs[bench], cand, pdk, defaults, vbd)
             R.write_once(bdir / "body.spice", text)
-            req = M.make_request(bench, defs[bench], cand, pdk, meas, lv)
+            req = M.make_request(defs[bench], pdk, meas, lv)
             R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
             t0 = time.time()
             report, err = M.CB.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)

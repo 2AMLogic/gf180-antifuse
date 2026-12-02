@@ -16,6 +16,8 @@ import klayout.db as db
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 KLT = Path(sys.executable).with_name("klt")
+sys.path.insert(0, str(HERE.parent))
+from gds_helpers import add_leaf, check_stream, wire, write_gds
 
 # Leaf name, target model, drawn gate length and total physical width in µm.
 # LDPMOS has two 4 µm fingers at minimum, versus 5 µm total in ls_hv10.spice.
@@ -64,30 +66,6 @@ def generate_devices(work):
         if result.returncode:
             raise RuntimeError(f"Could not generate {model}: {result.stderr}")
         (work / (name + ".json")).write_text(result.stdout)
-
-
-def add_leaf(layout, path):
-    """Copy masks without the seed's internal pin texts."""
-    source = db.Layout()
-    source.read(str(path))
-    source.top_cell().flatten(-1, True)
-    for index in source.layer_indices():
-        if source.get_info(index).datatype == 10:
-            source.top_cell().shapes(index).clear()
-    leaf = layout.create_cell(path.stem)
-    # The primitive-only PDK can emit 1 nm units while an installation with
-    # technology LEF emits 0.5 nm. Copy the physical tree across these grids.
-    leaf.copy_tree(source.top_cell())
-    return leaf
-
-
-def wire(layout, cell, metal, x, y, end_x, end_y, width=0.42):
-    if x != end_x and y != end_y:
-        raise ValueError("Routes must be orthogonal")
-    half = width / 2
-    bounds = db.DBox(min(x, end_x) - half, min(y, end_y) - half,
-                     max(x, end_x) + half, max(y, end_y) + half)
-    cell.shapes(layout.layer(metal, 0)).insert(bounds)
 
 
 def device_terminals(kind, work, pins):
@@ -157,39 +135,7 @@ def draw(name, work, destination, guard_spacing_um=0.0):
     dest = destination / name
     dest.mkdir(exist_ok=True)
     (dest / "reference.spice").write_text("\n".join(reference + [".ends"]) + "\n")
-    options = db.SaveLayoutOptions()
-    options.dbu = 0.001
-    options.gds2_write_timestamps = False
-    layout.write(str(dest / (name + ".gds")), options)
-
-
-def check_stream(expected, generated):
-    if expected.read_bytes() == generated.read_bytes():
-        return
-    # External PCell backends may emit identical shapes in a different GDS
-    # record order. Compare the full hierarchy including properties and pin
-    # texts with zero coordinate tolerance before accepting a reordered stream.
-    first, second = db.Layout(), db.Layout()
-    first.read(str(expected))
-    second.read(str(generated))
-    differ = db.LayoutDiff()
-    if first.dbu == second.dbu and differ.compare(
-            first, second, db.LayoutDiff.WithMetaInfo, 0):
-        print(f"{expected.name}: identical hierarchy, masks and pin text in different record order")
-        return
-    for leaf in first.each_cell():
-        other = second.cell(leaf.name)
-        if other is None:
-            raise ValueError(f"{expected.name}: missing physical master {leaf.name}")
-        for index in first.layer_indices():
-            mask = first.get_info(index)
-            left = db.Region(leaf.begin_shapes_rec(index))
-            right = db.Region(other.begin_shapes_rec(second.layer(mask)))
-            delta = left ^ right
-            if not delta.is_empty():
-                raise ValueError(f"{expected.name}: {leaf.name} mask {mask} differs at {delta.bbox()} "
-                                 f"with XOR area {delta.area()} square database units")
-    raise ValueError(f"{expected.name}: hierarchy, shape properties or text differs")
+    write_gds(layout, dest / (name + ".gds"), dbu=0.001)
 
 
 def main():

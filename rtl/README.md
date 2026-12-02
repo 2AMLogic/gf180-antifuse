@@ -427,7 +427,7 @@ report shape and the port-only discipline, no simulator needed.
 | `verification/cocotb/test_antifuse_digital_top.py` | Port-only suite (21 tests): the port-applicable `test_spi_regs.py` coverage at the netlist's own constants, plus `decoder_onehot_all_indices` (all 32 rows and columns) and `onehot_idle_while_sel_changes`. |
 | `verification/cocotb/report_digital_top.json` | The committed report, host-path-scrubbed by `scrub_report_paths.py` and linted clean (`klt env-provenance lint-envelope`, issue #316's guard). |
 | `verification/cocotb/inputs_digital_top.sha256` | Input hashes for the zero-delay run. The separate `inputs_digital_top_sdf.sha256` also binds the SDF run to the DEF, SPEF and STA request. |
-| `rtl/run_gate_sim.sh` | The runner: no args runs and refreshes; `--check` verifies; `--sdf` regenerates and checks the annotated report. |
+| `rtl/run_gate_sim.sh` | The runner: no args runs and refreshes; `--check` verifies; `--sdf` regenerates and checks the annotated report. A leading `--n3` selects the N = 3 route and its `*_n3` reports (below). |
 | `rtl/sta/antifuse_digital_top.sdf.json`, `verification/cocotb/request_digital_top_sdf.json` | The `--sdf` leg's two requests (below). |
 
 The flow pins klayout-tools git rev
@@ -461,3 +461,42 @@ the report's SDF SHA-256 can be reproduced. The item 7.digital citation in
 compare it with the simulator's reported digest. A live replay also compares
 the generated SDF bytes with the pin. In a checkout with two PDK
 installations, set `PDK_ROOT` to the pinned Ciel tree to select it explicitly.
+
+## N = 3: the nine-bit demo macro
+
+`antifuse_digital_top` is also built at **N = 3**, the nine-bit (3 × 3) Run 3
+demo size, through the same flow and library as N = 32; `N`, the netlist path
+and the P&R timing margin differ. Its artifacts live apart from the hash-bound
+N = 32 set, which they leave untouched: `synth/n3/`, `pnr/n3/`, `sta/n3/` and
+the `*_n3` cocotb files. The measured record, with every figure stated next to
+the N = 32 one and at its corner, is
+[`characterization/REPORT_N3.md`](characterization/REPORT_N3.md) (generated
+by `characterization/report_n3.py`; `--write` after a re-run). The route
+meets setup and hold at all 15 corners at the 50 ns clock. The
+`ss_125C_1v62` corner, which the route committed by #647 failed by 0.429 ns,
+is closed by `setup_margin_ns` 6.0 in the N = 3 P&R request, under the
+klayout-tools commit pin that carries `2AMLogic/klayout-tools#8464`, with no
+RTL change; both the seed sweep that did not close it and the margin bracket
+that did are tabulated in the report.
+
+```sh
+rtl/synth/n3/run_synth.sh          # klt synthesize with parameters.N = 3
+rtl/synth/n3/prove_decode.sh       # Yosys SAT: decoder index 3 selects nothing
+rtl/pnr/run_pnr.sh --n3            # same place-and-route, under pnr/n3
+rtl/sta/run_sta.sh --n3            # SPEF extraction + 15-corner STA, under sta/n3
+PDK_ROOT=~/.ciel rtl/run_gate_sim.sh --n3 [--sdf]  # 21/21 port-level cases
+```
+
+The two `--n3` P&R and STA wrappers pin klayout-tools git rev
+`e2e4ae09267bb916c90ea90efd49b91fcf6fc91f` (0.9.3.dev6467, the merge that adds
+`constraints.setup_margin_ns`; unreleased as of 2026-12-02, latest tag
+v0.9.2): 0.8.0 runs a request carrying that field without error and without
+applying it, so the pin is what makes the margin real. N = 32 stays on 0.8.0,
+and `KLT_CMD` overrides both.
+
+Each takes `--check` (no OpenROAD, no simulator). The suite is
+`verification/cocotb/test_antifuse_digital_top_n3.py`: the N = 32 suite is a
+pinned input of the committed N = 32 SDF campaign, so it is imported rather
+than parameterized in place; `tests/test_cocotb_suite_parity.py` fails on any
+case-name drift between the two. The macro is placed, with the 3 × 3 array and
+its selectors, by [`layout/demo_top`](../layout/demo_top/README.md).
