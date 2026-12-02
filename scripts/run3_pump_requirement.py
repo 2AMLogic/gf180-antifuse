@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Print the Run 3 demo on-die program-supply requirement (issue #638).
 
-Stdlib only. Every input is embedded below with its provenance so a clean
-checkout reproduces every number quoted in spec/run3-pump-requirement.md
+Stdlib only. The pinned inputs and committed simulation reports in a clean
+checkout reproduce every number quoted in spec/run3-pump-requirement.md
 without fetching the open #599 branch. ``--check`` re-verifies the #599
 baseline totals from the embedded inputs; ``--json`` / ``--markdown`` print
 the derived tables. The two spec files are checked against this script by
@@ -11,9 +11,11 @@ tests/test_run3_pump_requirement.py.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import sys
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Pinned demo inputs: #599 commit 5a79b9e77ddc91c6b57421dd0953a81877014070,
@@ -88,12 +90,13 @@ MIM_6V_FF_PER_UM2 = 2.0        # cap_mim_2f0fF, usable <= 6 V (sm141064.ngspice:
 # Two equal 6 V-rated MIM capacitors in series (each sees half the output, <= 5 V)
 # need 2C each for a net C: the net density is a quarter of the plate density.
 MIM_6V_STACK_FF_PER_UM2 = MIM_6V_FF_PER_UM2 / 4.0
-PL_TIER_V = 10.0               # nfet_10v0_asym / pfet_10v0_asym rating (cell-candidates.md)
+LD_DRAIN_V = 10.0              # oriented, extended drain; separate gate and junction checks
+LD_GATE_V = 6.0                # thick oxide on the 6 V process, GF180 DRM 14.1.4.2
 
 # Requirement points. The loaded pin range is DERIVED (loaded_envelope()), not chosen.
 SETPOINT_STEP_V = 0.05         # set points are rounded up to this step
 PRIOR_NOMINAL_V = 9.4          # superseded nominal, kept only for the cross-check above
-V_CLAMP_V = 10.0               # transient clamp: 10 V-tier device rating
+V_CLAMP_V = LD_DRAIN_V         # output ceiling; internal terminal stresses checked separately
 COVER_TYPICAL_U = 0.5          # coverage: the median typical cell ...
 COVER_HIGH_U = 0.999           # ... and, as the upper set point, the 99.9 % cell
 HOLD_DROOP_V = 0.5             # place-holder: droop if a reservoir carried the whole pulse
@@ -149,6 +152,36 @@ def tbd_s(v_ox: float, vbd_ref_1us: float, u: float = 0.5) -> float:
 # ---------------------------------------------------------------------------
 # Loads
 # ---------------------------------------------------------------------------
+SIM = Path(__file__).resolve().parents[1] / "sim"
+PL_RECORDS = ("20261015-100043-ff07fee", "20261028-024025-84a7179", "20261028-024305-84a7179")
+ENDPOINT_RECORD = "20261202-194750-cf2ff73"
+
+
+def pl_peak_currents() -> dict[str, float]:
+    """Worst measured rail-current magnitude on a latched corner of each C1 sweep."""
+    peaks = {}
+    for run in PL_RECORDS:
+        peaks[run] = 0.0
+        for bench in ("plb_b1m", "plb_b1l"):
+            path = SIM / "program-bias-scheme" / "corners" / run / bench / "report.json"
+            report = json.loads(path.read_text())
+            if report["passed"] != 45 or len(report["corners"]) != 45:
+                raise ValueError(f"Incomplete PL current sweep: {path}")
+            for corner in report["corners"]:
+                values = {m["name"]: m["value"] for m in corner["measurements"]}
+                if values["st"] >= 0.99:
+                    peaks[run] = max(peaks[run], abs(values["ipl_mx"]), abs(values["ipl_mn"]))
+    return peaks
+
+
+def demo_hold_peaks() -> dict[str, float]:
+    path = SIM / "run3-pump-requirement" / "corners" / ENDPOINT_RECORD / "endpoints.csv"
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    return {case: max(float(r["supply_a"]) for r in rows if r["case"] == case)
+            for case in ("hold", "higher_wl")}
+
+
 def filament_ohm(z: float) -> float:
     return BD_RF_MED * math.exp(BD_RF_SIG * z)
 
@@ -328,7 +361,16 @@ def report() -> dict:
     rb_min = min(BALLAST_OHM.values())
     rb_max = max(BALLAST_OHM.values())
     bound_corner = min(BALLAST_OHM, key=BALLAST_OHM.get)
+    swept_peaks = pl_peak_currents()
+    demo_peaks = demo_hold_peaks()
+    # Size the 3.3 V bias contract to both sets of evidence, rounded UP to 10 uA.
+    peak_ua = max(max(swept_peaks.values()), demo_peaks["hold"]) * 1e6
+    hold_ua = 10 * math.ceil(peak_ua / 10)
+    hold_a = hold_ua * 1e-6
     current = {
+        "pl_sweep_peaks_a": swept_peaks,
+        "demo_peaks_a": demo_peaks,
+        "hold_a": hold_a,
         "v_bound_v": v_bound,
         "hard_short_max_a": iprog_a(v_bound, rb_min, None),
         "filament_m3s_max_a": iprog_a(v_bound, rb_min, -3),
@@ -340,34 +382,14 @@ def report() -> dict:
     }
     hold = {
         "t_long_s": t_long,
-        "charge_hard_short_nc": current["hard_short_max_a"] * t_long * 1e9,
-        "charge_m3s_nc": current["filament_m3s_max_a"] * t_long * 1e9,
-        "charge_median_typ_nc": current["filament_median_typ_a"] * t_long * 1e9,
-        # nC / V = nF: a reservoir that carries the whole pulse without recharge.
-        "reservoir_hold_nf": cap_for(current["hard_short_max_a"], t_long, HOLD_DROOP_V) * 1e9,
-        "reservoir_hold_area_um2": mim_area_um2(
-            cap_for(current["hard_short_max_a"], t_long, HOLD_DROOP_V)),
-        "reservoir_ripple_pf": cap_for(current["hard_short_max_a"], T_CLK, RIPPLE_V) * 1e12,
-        "reservoir_ripple_area_um2": mim_area_um2(
-            cap_for(current["hard_short_max_a"], T_CLK, RIPPLE_V)),
+        "charge_nc": hold_a * t_long * 1e9,
+        "reservoir_hold_nf": cap_for(hold_a, t_long, HOLD_DROOP_V) * 1e9,
+        "reservoir_hold_area_um2": mim_area_um2(cap_for(hold_a, t_long, HOLD_DROOP_V)),
+        "reservoir_ripple_pf": cap_for(hold_a, T_CLK, RIPPLE_V) * 1e12,
+        "reservoir_ripple_area_um2": mim_area_um2(cap_for(hold_a, T_CLK, RIPPLE_V)),
         "t_comp_ns": BD_TCOMP * 1e9,
-        "di_dt_a_per_ns": current["hard_short_max_a"] / (BD_TCOMP * 1e9),
+        "di_dt_a_per_ns": hold_a / (BD_TCOMP * 1e9),
     }
-    # Capacitance C = I * T / dV that must sit on the output for each hold
-    # current, pump period and allowed droop; area at the 20 V MIM density.
-    trade = []
-    for label, amps in (("hard short", current["hard_short_max_a"]),
-                        ("filament -3s", current["filament_m3s_max_a"]),
-                        ("filament median", current["filament_median_typ_a"]),
-                        ("filament +3s", current["filament_p3s_min_a"])):
-        for period_ns in (50.0, 5.0):
-            for dv in (RIPPLE_V, POST_DROOP_V):
-                cap_f = cap_for(amps, period_ns * 1e-9, dv)
-                trade.append({
-                    "case": label, "i_a": amps, "period_ns": period_ns, "dv_v": dv,
-                    "c_pf": cap_f * 1e12, "area_um2": mim_area_um2(cap_f),
-                })
-    hold["trade"] = trade
     i6 = (LEG_EXAMPLE_VPP_V - LEG_EXAMPLE_VCOMP_V) / rb_min
     i_t = (v_bound - LEG_EXAMPLE_VCOMP_V) / rb_min
     rb_needed = (v_bound - LEG_EXAMPLE_VCOMP_V) / LEG_EXAMPLE_ITARGET_A
@@ -427,15 +449,15 @@ def report() -> dict:
     discharge["residual_1mohm_100ff_at_clamp_v"] = V_CLAMP_V * math.exp(
         -READ_SETTLE_S / (1e6 * 100e-15))
     # Output-capacitance footprint at the supplier-relevant corners, by MIM option.
-    cap_hard = {"5ns_1v": cap_for(current["hard_short_max_a"], 5e-9, POST_DROOP_V),
-                "50ns_1v": cap_for(current["hard_short_max_a"], 50e-9, POST_DROOP_V)}
     mim = {}
-    for key, c in cap_hard.items():
-        mim[key] = {
-            "c_pf": c * 1e12,
-            "area_1f0_um2": mim_area_um2(c, MIM_20V_FF_PER_UM2),
-            "area_2f0_stack_um2": mim_area_um2(c, MIM_6V_STACK_FF_PER_UM2),
-        }
+    for period_ns in (50, 5):
+        for dv in (RIPPLE_V, POST_DROOP_V):
+            cap = cap_for(hold_a, period_ns * 1e-9, dv)
+            mim[f"{period_ns}ns_{dv:g}v"] = {
+                "c_pf": cap * 1e12,
+                "area_1f0_um2": mim_area_um2(cap),
+                "area_2f0_stack_um2": mim_area_um2(cap, MIM_6V_STACK_FF_PER_UM2),
+            }
     # Repetition under legal traffic.
     min_off_s = SPI_FRAME_S
     repetition = {
@@ -453,8 +475,8 @@ def report() -> dict:
         "v_pin_lo_high_v": lo["v_pin_lo_high_v"],
         "v_pin_max_ss_v": lo["v_pin_max_ss_v"],
         "v_clamp_v": V_CLAMP_V,
-        "i_hold_ma": 1.8,
-        "q_hold_nc": 23,
+        "i_hold_ma": hold_ua / 1000,
+        "q_hold_nc": math.ceil(hold["charge_nc"] * 100) / 100,
         "recovery_us": repetition["min_off_us"],
         "footprint_mm2": 0.030,
     }
@@ -481,7 +503,8 @@ def report() -> dict:
             "loaded_min_v": lo["v_pin_lo_v"],
             "gap_v": round(lo["v_pin_lo_v"] - LEG_TIER_V, 3),
             "overlap": lo["v_pin_lo_v"] <= LEG_TIER_V,
-            "pl_tier_v": PL_TIER_V,
+            "ld_drain_v": LD_DRAIN_V,
+            "ld_gate_v": LD_GATE_V,
         },
         "current": current,
         "hold": hold,
@@ -543,19 +566,23 @@ def render_markdown(rep: dict) -> str:
         out.append(f"| {cand} typ | {e['typ_1us_v']:.1f} | {e['typ_50ns_v']:.2f} | {e['typ_12p75us_v']:.2f} |")
     out.append(f"| c1 typ, Weibull 99.9 % | - | {c1['typ_p999_50ns_v']:.2f} | - |")
     out.append(f"| c1 floor, Weibull 0.1 % | - | {c1['floor_p001_50ns_v']:.2f} | - |\n")
-    out.append(f"Leg rating {ov['leg_max_v']:.1f} V vs demo floor {ov['demo_floor_v']:.2f} V: "
+    out.append(f"Leg rating {ov['leg_max_v']:.1f} V vs loaded pin minimum {ov['loaded_min_v']:.2f} V: "
                f"overlap = {ov['overlap']}, gap {ov['gap_v']:.2f} V.\n")
     out.append("## Load (reproduced)\n")
     out.append("| Quantity | Value |")
     out.append("|---|---:|")
-    out.append(f"| Highest steady-state pin voltage (bounds every load) | {cur['v_bound_v']:.2f} V |")
-    out.append(f"| I hard-short, R_B,min ({cur['bound_corner']}) | {cur['hard_short_max_a'] * 1e3:.2f} mA |")
-    out.append(f"| I filament -3σ, R_B,min | {cur['filament_m3s_max_a'] * 1e3:.2f} mA |")
-    out.append(f"| I filament median, R_B,typ | {cur['filament_median_typ_a'] * 1e3:.2f} mA |")
-    out.append(f"| I filament +3σ, R_B,max | {cur['filament_p3s_min_a'] * 1e3:.2f} mA |")
-    out.append(f"| Charge, 255 cycles, hard short | {hold['charge_hard_short_nc']:.1f} nC |")
-    out.append(f"| Reservoir to carry the whole pulse, no recharge ({HOLD_DROOP_V} V) | {hold['reservoir_hold_nf']:.1f} nF = {hold['reservoir_hold_area_um2'] / 1e6:.1f} mm² |")
-    out.append(f"| Reservoir, hard short, T_clk ripple ({RIPPLE_V} V) | {hold['reservoir_ripple_pf']:.0f} pF = {hold['reservoir_ripple_area_um2'] / 1e6:.2f} mm² |")
+    out.append(f"| Highest steady-state pin voltage | {cur['v_bound_v']:.2f} V |")
+    out.append(f"| Bypassed access device, hard short, R_B,min ({cur['bound_corner']}) | {cur['hard_short_max_a'] * 1e3:.2f} mA |")
+    out.append(f"| Bypassed access device, filament -3σ, R_B,min | {cur['filament_m3s_max_a'] * 1e3:.2f} mA |")
+    out.append(f"| Bypassed access device, filament median, R_B,typ | {cur['filament_median_typ_a'] * 1e3:.2f} mA |")
+    out.append(f"| Bypassed access device, filament +3σ, R_B,max | {cur['filament_p3s_min_a'] * 1e3:.2f} mA |")
+    for run, peak in cur["pl_sweep_peaks_a"].items():
+        out.append(f"| PL-driven latched peak, {run} | {peak * 1e6:.3f} µA |")
+    for case, peak in cur["demo_peaks_a"].items():
+        out.append(f"| Demo supply current, {case} | {peak * 1e6:.3f} µA |")
+    out.append(f"| Active-compliance hold / charge over 255 cycles | {cur['hold_a'] * 1e6:.0f} µA / {hold['charge_nc']:.4f} nC |")
+    out.append(f"| Reservoir to carry the whole pulse, no recharge ({HOLD_DROOP_V} V) | {hold['reservoir_hold_nf']:.3f} nF = {hold['reservoir_hold_area_um2'] / 1e6:.1f} mm² |")
+    out.append(f"| Reservoir, active-compliance hold, T_clk ripple ({RIPPLE_V} V) | {hold['reservoir_ripple_pf']:g} pF = {hold['reservoir_ripple_area_um2'] / 1e6:.2f} mm² |")
     out.append(f"| Inrush peak / charge / τ(ff..ss) | {ramp['inrush_peak_a'] * 1e3:.2f} mA / {ramp['inrush_charge_pc']:.2f} pC / {ramp['inrush_tau_ff_ns']:.2f}..{ramp['inrush_tau_ss_ns']:.2f} ns |")
     out.append(f"| Cell cap Gmin / G2x, PL-driven polarity, typ (ff / ss) | {ramp['c_cell_f']['Gmin'] * 1e15:.5f} / {ramp['c_cell_f']['G2x'] * 1e15:.5f} fF ({ramp['c_cell_ff_f']['Gmin'] * 1e15:.5f} / {ramp['c_cell_ff_f']['G2x'] * 1e15:.5f} fF; {ramp['c_cell_ss_f']['Gmin'] * 1e15:.5f} / {ramp['c_cell_ss_f']['G2x'] * 1e15:.5f} fF) |")
     out.append(f"| Cell cap Gmin / G2x, opposite (accumulation) polarity, upper bound only, typ (ss) | {ramp['c_cell_accum_f']['Gmin'] * 1e15:.2f} / {ramp['c_cell_accum_f']['G2x'] * 1e15:.2f} fF ({ramp['c_cell_accum_ss_f']['Gmin'] * 1e15:.2f} / {ramp['c_cell_accum_ss_f']['G2x'] * 1e15:.2f} fF) |")
@@ -569,27 +596,16 @@ def render_markdown(rep: dict) -> str:
         out.append(f"| {label} | {d['r_max_at_clamp_ohm'] / 1e3:.1f} kΩ | {d['r_max_at_bound_ohm'] / 1e3:.1f} kΩ | {d['r_max_at_nominal_ohm'] / 1e3:.1f} kΩ |")
     out.append(f"\n1 MΩ at 100 fF leaves {dis['residual_1mohm_100ff_at_clamp_v']:.3f} V after READ_SETTLE from the clamp, above the 0.1 V target.\n")
     mim, rp = rep["mim"], rep["repetition"]
-    out.append("## Output capacitance footprint by MIM option (hard-short current, 1 V band)\n")
+    out.append("## Output capacitance footprint by MIM option (active-compliance hold)\n")
     out.append("| Corner | C | 1.0 fF/µm² 20 V option (shuttle option NOT confirmed) | two 2.0 fF/µm² 6 V plates in series (0.5 fF/µm²) |")
     out.append("|---|---:|---:|---:|")
-    for key, label in (("5ns_1v", "5 ns / 1 V"), ("50ns_1v", "50 ns / 1 V")):
-        m = mim[key]
+    for key, m in mim.items():
+        label = key.replace("ns_", " ns / ").replace("v", " V")
         out.append(f"| {label} | {m['c_pf']:.1f} pF | {m['area_1f0_um2']:,.0f} µm² | {m['area_2f0_stack_um2']:,.0f} µm² |")
     out.append("")
     out.append("## Repetition under legal traffic\n")
     out.append(f"Minimum off-time = one SPI frame at the fastest SCLK = {rp['min_off_us']:.1f} µs; on-time {rp['on_us']:.2f} µs; maximum duty {rp['max_duty'] * 100:.1f} %. "
                f"Icarus bench (sh=4): {rp['bench_on_ns']} ns on, {rp['bench_off_ns']} ns off.\n")
-    out.append("## Output capacitance C = I × T / ΔV (area at 1 fF/µm², the 20 V MIM variant, conditional)\n")
-    out.append("| Case | I | T = 50 ns, ΔV 0.1 V | T = 50 ns, ΔV 1 V | T = 5 ns, ΔV 0.1 V | T = 5 ns, ΔV 1 V |")
-    out.append("|---|---:|---:|---:|---:|---:|")
-    for label in ("hard short", "filament -3s", "filament median", "filament +3s"):
-        rows = [r for r in hold["trade"] if r["case"] == label]
-        cells = []
-        for r in rows:
-            fit = "fits" if r["area_um2"] <= area["pl_pump_3pad"]["budget_full_um2"] else "over"
-            cells.append(f"{r['c_pf']:.0f} pF / {r['area_um2'] / 1e3:.0f}k µm² ({fit})")
-        out.append(f"| {label} | {rows[0]['i_a'] * 1e3:.2f} mA | " + " | ".join(cells) + " |")
-    out.append("")
     out.append("## PL settle vs pulse width (time above 90 % of VPP)\n")
     out.append("| C_PL | τ ff / ss (ns) | 1 cycle ff / ss (ns) | 20 cycles ss (ns) | cycles for ≥ 90 % over half the pulse (ss) |")
     out.append("|---|---:|---:|---:|---:|")

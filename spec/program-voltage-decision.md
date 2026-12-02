@@ -203,7 +203,7 @@ stays bench-supplied through a dedicated pad, and nothing above is relaxed.
   way to program. The
   requirement the generator must meet — loaded `VPP` of **9.50 V to 9.70 V
   at the program-leg input (nominal 9.60 V; 9.65 V to 9.85 V, nominal
-  9.75 V, if the assumed 99.9 % spread is covered), clamp ≤ 10.0 V, 1.8 mA
+  9.75 V, if the assumed 99.9 % spread is covered), clamp ≤ 10.0 V, 0.270 mA
   for 12.75 µs after breakdown, recovery within 6.4 µs of load release,
   footprint ≤ 0.030 mm² only if the dedicated `VPP` pad is dropped** — and
   the exact supplier text are in
@@ -211,7 +211,14 @@ stays bench-supplied through a dedicated pad, and nothing above is relaxed.
   derived there from the Region I oxide sensitivity points shifted to the
   shortest legal pulse, plus the leakage drop across the largest ballast and
   the regulation band; it establishes no silicon programming threshold.
-  Feasibility of the pump inside the footprint is open.
+  The C1 Monte Carlo data show the voltage and pulse-width dependence under
+  assumed kinetics. At the two lower pin edges, the 50 ns transient completes
+  at both fixed quantiles with a 75 fF selected plate-line shunt. At 100 fF
+  only 10/30 upper-target cases complete. The supplier qualifies into 0.1 pF.
+  The hold assumes a controlled 3.3 V WL or equivalent active compliance.
+  At 20 MHz and 1 V switched-load droop the 13.5 pF reservoir costs at
+  least 13,500 or 27,000 µm² depending on the capacitor option.
+  Feasibility of the assembled pump inside the footprint is open.
 - **Why this is a "reconsideration trigger" case, not a reversal.** The
   trigger "a future test-vehicle iteration scoped as something other than a
   first-pass characterization die" is met by the demo (a nine-bit
@@ -221,9 +228,11 @@ stays bench-supplied through a dedicated pad, and nothing above is relaxed.
   (6 V-tier `pfet_06v0` switch and `VPP`-referenced shifter,
   `spec/leg-design-record.md` §1) tolerates `VPP ≤ 6.0 V`, so the demo
   envelope and the implemented leg **do not overlap** (gap 3.50 V). The
-  pump is usable only with the 10 V-tier leg redesign the #599 8 V estimate
-  assumes, whose shared switch and shifter footprint is unknown, and the
-  ballast rating (OI-5) stays open.
+  10 V ceiling applies to the oriented extended drain. The existing row
+  shifter exposes its 6 V gate oxide to the full rail. Gate-limited drive
+  and separate drain/body-junction checks are required for the row,
+  shared switch and fallback isolation. Their qualified footprints and the
+  ballast rating (OI-5) remain open.
 - **Switching: unchanged.** On-die, per the ratified "Answer".
 - **Fallback.** Keep a bare `VPP` pad as a bond option so the packaged demo
   still programs from a bench if the pump misses its voltage; with a

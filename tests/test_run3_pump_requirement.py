@@ -4,6 +4,8 @@ Every number the spec records quote is re-derived here from the embedded,
 provenance-stamped inputs, and the two spec files are checked for drift
 against the script and for private detail inside the supplier draft.
 """
+import csv
+import itertools
 import re
 import sys
 import unittest
@@ -123,29 +125,36 @@ class LoadTests(unittest.TestCase):
         self.assertAlmostEqual(cur["filament_p3s_min_a"] * 1e3, 0.1067, places=3)
         self.assertLessEqual(cur["hard_short_max_a"], 1.8e-3)
 
-    def test_lowest_ballast_resistance_bounds_the_current(self):
+    def test_lowest_ballast_resistance_bounds_the_bypassed_limiter_fault(self):
         rep = pr.report()
         self.assertEqual(rep["current"]["bound_corner"], "ff_125C")
 
+    def test_latched_pl_peaks_and_access_limited_demo_current(self):
+        cur = pr.report()["current"]
+        peaks = cur["pl_sweep_peaks_a"]
+        self.assertEqual([round(peaks[r] * 1e6, 3) for r in pr.PL_RECORDS],
+                         [105.950, 112.920, 105.777])
+        self.assertAlmostEqual(cur["demo_peaks_a"]["hold"] * 1e6, 263.897, places=3)
+        self.assertAlmostEqual(cur["demo_peaks_a"]["higher_wl"] * 1e6, 340.009, places=3)
+        self.assertAlmostEqual(cur["hold_a"] * 1e6, 270)
+        self.assertLess(cur["hold_a"], cur["demo_peaks_a"]["higher_wl"])
+        self.assertLess(cur["hold_a"], cur["hard_short_max_a"])
+
     def test_charge_and_reservoir(self):
         hold = pr.report()["hold"]
-        self.assertAlmostEqual(hold["charge_hard_short_nc"], 22.93, places=2)
-        self.assertLessEqual(hold["charge_hard_short_nc"], 23.0)
-        # nC / V = nF: the whole-pulse reservoir is tens of nF, not pF.
-        self.assertAlmostEqual(hold["reservoir_hold_nf"], 45.9, places=1)
-        self.assertAlmostEqual(hold["reservoir_ripple_pf"], 899, places=0)
-        self.assertGreater(hold["reservoir_ripple_area_um2"], pr.AREA_BUDGET_UM2)
+        self.assertAlmostEqual(hold["charge_nc"], 3.4425)
+        self.assertAlmostEqual(hold["reservoir_hold_nf"], 6.885)
+        self.assertAlmostEqual(hold["reservoir_ripple_pf"], 135)
 
-    def test_capacitance_trade_off_fits_only_when_regulating_through_the_pulse(self):
-        trade = pr.report()["hold"]["trade"]
-        budget = pr.area_table()["pl_pump_3pad"]["budget_full_um2"]
-        over = [r for r in trade if r["area_um2"] > budget]
-        fits = [r for r in trade if r["area_um2"] <= budget]
-        self.assertTrue(over and fits)
-        # Every 50 ns / 0.1 V cell is over the budget at every current.
-        for r in trade:
-            if r["period_ns"] == 50.0 and r["dv_v"] == pr.RIPPLE_V:
-                self.assertGreater(r["area_um2"], budget)
+    def test_capacitor_area_at_both_switched_load_regulation_bands(self):
+        rep = pr.report()
+        tight = rep["mim"]["50ns_0.1v"]
+        loose = rep["mim"]["50ns_1v"]
+        budget = rep["area"]["pl_pump_3pad"]["budget_full_um2"]
+        self.assertEqual(tight["area_1f0_um2"], 135000)
+        self.assertGreater(tight["area_1f0_um2"], budget)
+        self.assertAlmostEqual(budget - loose["area_1f0_um2"], 16948)
+        self.assertAlmostEqual(budget - loose["area_2f0_stack_um2"], 3448)
 
     def test_compliance_sizing_is_a_six_volt_example(self):
         sizing = pr.report()["sizing"]
@@ -310,12 +319,12 @@ class SpecDriftTests(unittest.TestCase):
         load = table_row(self.block, "Load by phase")
         self.assertEqual(one(load, r"0 → ([\d.]+) mA", "hold current"), (q["i_hold_ma"],))
         self.assertEqual(one(load, r"charge ≤ ([\d.]+) nC", "charge"), (float(q["q_hold_nc"]),))
-        self.assertGreaterEqual(q["q_hold_nc"], self.rep["hold"]["charge_hard_short_nc"])
-        self.assertGreaterEqual(q["i_hold_ma"], self.rep["current"]["hard_short_max_a"] * 1e3)
+        self.assertGreaterEqual(q["q_hold_nc"], self.rep["hold"]["charge_nc"])
+        self.assertGreaterEqual(q["i_hold_ma"], self.rep["current"]["hold_a"] * 1e3)
         self.assertEqual(one(load, r"([\d.]+) µA over a 1 µs rise", "startup"),
                          (round(ramp["startup_i_1us_a"] * 1e6, 2),))
         self.assertEqual(one(load, r"([\d.]+) pC", "inrush charge"), (round(ramp["inrush_charge_pc"] + 1e-9, 2),))
-        self.assertEqual(one(load, r"inrush: ≤ ([\d.]+) mA", "inrush"), (q["i_hold_ma"],))
+        self.assertEqual(one(load, r"inrush: ≤ ([\d.]+) mA", "inrush"), (round(ramp["inrush_peak_a"] * 1e3, 1),))
 
     def test_supplier_repetition_footprint_and_enable_rows(self):
         q, rp = self.req, self.rep["repetition"]
@@ -362,9 +371,39 @@ class SpecDriftTests(unittest.TestCase):
                        f"{q['v_pin_lo_high_v']:.2f} V to {q['v_pin_max_ss_v']:.2f} V",
                        "9.353 V", "9.559 V", "9.737 V", "47.56 ns", "187.8 ns",
                        "0.239232", "0.198632", "0.255952", "0.215352",
-                       "30,448", "60,898", "47,168", "45.9 nF", "899 pF",
+                       "30,448", "60,898", "47,168", "6.885 nF", "135 pF",
                        "868.6 kΩ", "86.9 kΩ", "8.7 kΩ", "0.0064 fF", "6.4 µs"):
             self.assertIn(needle, text, needle)
+
+    def test_endpoint_matrix_preserves_successes_and_negative_controls(self):
+        path = pr.SIM / "run3-pump-requirement" / "corners" / pr.ENDPOINT_RECORD / "endpoints.csv"
+        with path.open() as stream:
+            rows = list(csv.DictReader(stream))
+        scenarios = {"median", "upper", "control", "upper_100ff", "hold", "higher_wl"}
+        corners = {("typical", "typical"), ("ff", "ff"), ("ss", "ss"), ("fs", "ff"), ("sf", "ss")}
+        grid = set(itertools.product(corners, (-40, 27, 125), (1, 2), scenarios))
+        observed = {((r["mos"], r["moscap"]), int(r["temp_c"]), int(r["wcap_um"]), r["case"])
+                    for r in rows}
+        self.assertEqual(observed, grid)
+        self.assertEqual(len(rows), len(grid))
+        for width in ("1", "2"):
+            for case, expected in (("median", 15), ("upper", 15), ("upper_100ff", 5)):
+                states = [float(r["state"]) for r in rows if (r["wcap_um"], r["case"]) == (width, case)]
+                self.assertEqual(sum(s >= 0.99 for s in states), expected)
+        self.assertTrue(all(float(r["state"]) <= 0.01 for r in rows if r["case"] == "control"))
+
+    def test_mc_counts_and_intervals_match_the_committed_region_i_run(self):
+        campaign = (pr.SIM / "programming-yield/records/20261013-200244-7932822.md").read_text()
+        minimum = campaign.split("### Candidate 1 / Region I, access sizing `min`")[1].split("###")[0]
+        pooled = [line.split("|") for line in minimum.splitlines() if "**all PVT pooled**" in line]
+        self.assertEqual(len(pooled), 5)
+        for row in pooled:
+            pin, width = float(row[2]), float(row[3])
+            total, success = int(row[5]), int(row[6])
+            fraction = row[8].strip().strip("*")
+            interval = row[9].strip()
+            self.assertIn(f"| {pin:.2f} V | {width:g} µs | {success}/{total} | {fraction} {interval} |",
+                          self.record)
 
     def test_record_prints_the_corrected_e_model_sign(self):
         self.assertIn("V_bd(t) = V_bd(1 µs) − (tox / γ) · ln(t / 1 µs)", self.record)
