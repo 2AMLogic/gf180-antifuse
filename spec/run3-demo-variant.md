@@ -43,10 +43,11 @@ Full pitch reserves the bond position. LEF charging assumes the host absorbs
 the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
 eight host power pads and shared WL bias. **Defer the area commitment for a
 working program/read path.** The extracted BL-driven baseline failed to
-program at 6 V. At an assumed 8 V, even the compact PL-driven estimate starts
-at 0.262849 mm² with four full-pitch pads, before the shared high-side switch
-and shifter redesign. A commitment requires a verified operating point and a
-costed placement for that design.
+program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
+full-pitch pads is 0.262849 mm² using the routed N=32 digital macro and
+0.248241 mm² using the routed N=3 macro. The latter leaves 1,759 µm² for
+omitted circuitry and routing. A commitment requires a verified operating
+point and a costed placement for that design.
 [Routed program and read results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
 
 **Why nine sites.** A 2 × 2 array exercises row and column selection. With one
@@ -118,8 +119,10 @@ routed N=3 macro meets 50 ns on constrained paths at all 15 STA corners
 (tightest setup slack +3.304 ns at `ss_125C_1v62`). Its nominal SDF run
 passed 21/21 port-level cases. Both routes use ideal-clock STA with four
 unconstrained first-stage synchronizer endpoints and partial SDF annotation
-with omitted IOPATH arcs and incomplete timing checks. The pulse recipe,
-silicon read margin, programming yield and retention remain open.
+with omitted IOPATH arcs and incomplete timing checks. The pulse width and
+read strobe are experiment controls. End-to-end program time and end-to-end
+SPI read time each remain unmeasured. The pulse recipe, silicon read margin,
+programming yield and retention remain open.
 [Architecture §5 and amendment A1](architecture.md#5-spi-slave-register-map) ·
 [SPI implementation](spi-register-implementation-decision.md) ·
 [N=32 characterization](../rtl/characterization/REPORT.md) ·
@@ -152,10 +155,16 @@ decks covered 45 PVT corners each at `VPP = 6.0 V` and assumed `V_bd = 8.0 V`.
   and 2.32 V for `G2x`, with BL-to-CN below 0.25 V. This bounds disturb for
   the tested BL-driven pulse. Each program deck also flags 42 of 90 leg
   terminal pairs above their device limits. The deck's `pass` status
-  excludes these terminal-rating checks. The read test starts from prescribed
-  intact, 10 kΩ and 100 kΩ filament states and distinguishes them at all 45
-  corners. End-to-end readback of a state produced by programming remains open.
-  [Extracted 3 × 3 record](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
+  excludes these terminal-rating checks.
+
+The separate DC operating-point read bench at site (1,1) returned `RDATA = 0`
+for the intact cell and `RDATA = 1` for both prescribed filaments (10 kΩ and
+100 kΩ) at all 45 PVT corners. The 400 ns at 20 MHz is the RTL read-strobe
+duration. Verifying sampled readback requires a transient showing that the
+analog sense output settles before the synchronizer captures it. End-to-end
+SPI readback of a state produced by programming remains open.
+[Read bench](../sim/demo-legs-post-layout/benches.py) ·
+[Extracted 3 × 3 record](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md#read)
 
 The separate Region I Monte Carlo campaign used an assumed 8 V reference
 at 1 µs. At minimum access width its simulated success fraction rose from
@@ -191,7 +200,7 @@ design pin `f6eeac7d`.
    for a given cell. The wider drawn access device tends to pull `CN` down.
    The historical voltages therefore cannot bound stress in a redesigned demo.
    [PL-driven record](../sim/program-bias-scheme/records/20261015-100043-ff07fee.md)
-3. **Lower bound for a possible PL-driven path at 8 V**
+3. **Components counted for a possible PL-driven path at 8 V**
 
    - *Row `PL` driver stage.* Moving the single `program_leg` from `BLG` to
      `PLG` at `V_bd = 8.0 V` requires a shared-switch redesign. The `program_leg`
@@ -201,13 +210,17 @@ design pin `f6eeac7d`.
      device, and `spec/leg-design-record.md` limits the leg to the `6 V` tier.
      Moving the leg to `PLG` leaves this connection intact. Its replacement or
      protection (a 10 V-tier switch with a matching shifter, or cascode
-     protection) has an unknown footprint. The three row `pg_n06` NMOS
-     pass-gates (`6.96 × 29.84 µm`) cannot pass `VPP` onto the selected `PL_r` without
-     `V_GS > 6 V` gate overstress or threshold drop while holding unselected
-     `PL_r` rows actively at `0 V`. Replacing them requires three active
-     high-side/low-side row `PL` drivers with VPP-referenced shifters
-     (`~3×` an `ls_hv06` footprint, `~3 × 42 × 24 = 3,024 µm²` at 6 V tier, or
-     cascode / 10 V `ls_hv10` stages if `VPP > 6 V`).
+     protection) has an unknown footprint. Each of the three `pg_n06` NMOS row
+     selectors ties its bulk to VSS. With `PLG_I` at 8 V, the high diffusion
+     is already 8 V above bulk, exceeding the study's 6 V diffusion-to-bulk
+     limit. To pass 8 V to the selected plate, the gate must exceed the plate
+     voltage by the body-biased threshold. That boost also takes gate-to-bulk
+     above 6 V. Gate-to-source voltage depends on the source potential during
+     the pulse. Turning a selector off isolates its plate. Each deselected
+     plate needs a separate pull-down to hold it at 0 V. The estimate allows
+     one active high-side/low-side driver per row using a 10 V-tier
+     `ls_hv10` footprint.
+     [Row selector connections](../layout/array_3x3/reference.spice)
    - *Unselected-column disturb.* The two neighbors on the pulsed row see
      both asserted WL and pulsed PL. Their capacitor stress is
      `|PL − CN|`. Each neighbor's CN depends on its BL bias, the access
@@ -225,35 +238,38 @@ design pin `f6eeac7d`.
      for the present ballast is 5.476 kΩ at ff/125 °C, implying 1.28 mA.
      Only the typical value has a netlist cross-check. Verify the lengthened
      ballast across PVT and measure post-breakdown current in the PL transient. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
-     still open) adds tens of `µm²` to the laid-out legs block; the compact model's `90 µm`
-     of width slack beside its `144 µm` under the digital macro absorbs that
-     growth at `0 µm²` to the core if it widens the block, and any height
-     growth adds to the left column one for one. Substituting `A2x`
+     still open) adds tens of `µm²` to the laid-out legs block. The 144 µm-wide
+     block can widen by 90 µm under the N=32 macro or 68 µm under the N=3
+     macro before core width grows. Any height increase adds to the left column
+     one for one. Substituting `A2x`
      (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
      `GATE_BIAS` (supply inventory row 9) needs independent bench control,
      include a fifth dedicated pad and a separate WL bias path. The table
      below costs the pad. The bias circuitry remains to be sized.
 
-**Compact PL-driven lower bound.** At the assumed `V_bd = 8.0 V`, the model budgets 10 V-tier row
-`PL` drivers. Each of the three rows takes an
-`ls_hv10`-footprint driver (`62 × 27 µm`) beside its `ls_hv06`, and each of
-the three columns takes a `pg_n10`-sized inhibit switch (`9 × 24 µm`). The
-placement model (`pl_driven_10v_placement` in `scripts/size_demo_variant.py`,
-checked by `tests/test_size_demo_variant.py`) gives a right column `109 µm`
-wide (was `54 µm`) and a `363 × 323 µm` core (`117,249 µm²`). Adding pads
-to that core gives these lower bounds and margins against 0.25 mm².
+**Compact PL-driven area estimates.** At the assumed `V_bd = 8.0 V`, each
+of the three rows takes an `ls_hv10`-footprint driver (62 × 27 µm) beside its
+`ls_hv06`. Each column takes a `pg_n10`-sized inhibit switch (9 × 24 µm).
+Holding the legs, 109 µm-wide right column and spacing fixed, the 233.095 µm
+square N=32 digital macro gives a **363 × 323 µm** core (117,249 µm²).
+The 211.19 µm square N=3 macro gives **341 × 301 µm** (102,641 µm²).
+Four dedicated pads assume shared WL bias. A fifth pad provides separate
+`GATE_BIAS`. The table includes the core and gives the margin against 0.25 mm².
+[Sizing model](../scripts/size_demo_variant.py) · [Sizing report](run3-demo-sizing.json)
 
-| 10 V PL-driven placement | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
-| --- | ---: | ---: |
-| Four pads, shared WL bias | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
-| Five pads, separate `GATE_BIAS` | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
+| Routed digital macro | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
+| --- | ---: | ---: | ---: |
+| N=32 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
+| N=3 | 4 | 0.248241 mm² (1,759 µm² under) | 0.207641 mm² (42,359 µm² under) |
+| N=32 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
+| N=3 | 5 | 0.284641 mm² (34,641 µm² over) | 0.233891 mm² (16,109 µm² under) |
 
-With four full ring positions, fitting even these costed components requires
-recovering 12,849 µm². Under LEF-cell charging, 27,751 µm² remains for omitted
-work. Both columns assume selector repacking and use the present
-legs footprint. They exclude changes to the ballast, the shared high-side
-switch and shifter redesign, any independent bias circuitry and detailed routing. Final area, disturb margin and electrical compliance at
-8 V are open under both conventions.
+The N=3 macro saves 14,608 µm² in this estimate. Its 1,759 µm² of headroom
+with four full-pitch pads is all that remains for ballast changes, the shared
+high-side switch and shifter redesign, independent bias circuitry if needed,
+and detailed routing. Both macro estimates assume selector repacking and the
+present legs footprint. Final area, disturb margin and electrical compliance
+at 8 V remain open.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
 [Analog legs](leg-design-record.md)
@@ -371,10 +387,10 @@ establish routing density. [Placement generator](../layout/demo_top/generate_dem
   measure 8.36 × 4.88 µm (`Gmin` / `A2x_Gmin`) and 8.36 × 5.88 µm (`G2x` /
   `A2x_G2x`). Use the routed Region I pitch of 12 × 9 µm per bit. The shifter
   measures 41.78 × 23.59 µm and the pass gate 6.96 × 29.84 µm. The N=32 SPI and
-  decoder GDS measures 233.095 µm square. Budget its full 54,333.3 µm² die at
-  every N (internal core 44,211.3 µm²). The proposed implementation sets the
-  RTL parameter to `N = 3` so addresses `3..255` outside the nine sites are
-  rejected, taking no area credit for a smaller digital route. For example,
+  decoder GDS measures 233.095 µm square. The BL-driven capacity sweep budgets
+  its full 54,333.3 µm² die at every N (internal core 44,211.3 µm²). The
+  routed N=3 implementation rejects addresses `3..255` outside the nine sites.
+  The PL-driven comparison measures both routed macros. For example,
   `klt stats --format json layout/cell_candidate1/cell_candidate1.gds` gives
   the first bbox.
   [Region I pitch](../layout/array_region_i/README.md) · [Routed digital report](../rtl/characterization/REPORT.md)

@@ -71,6 +71,10 @@
       233.095,
       233.095
     ],
+    "digital_n3": [
+      211.19,
+      211.19
+    ],
     "demo_legs": [
       143.92,
       68.8
@@ -148,10 +152,10 @@
   },
   "program_read_path": {
     "committed_area_um2": null,
-    "status": "Deferred until a programming-capable path is verified and costed. The extracted BL baseline did not program and the read test used prescribed filament states."
+    "status": "Deferred until a programming-capable path is verified and costed. The extracted BL baseline did not program. At site (1,1) the DC read returned 0 for intact and 1 for both prescribed filaments (10 and 100 k\u03a9) in all 45 corners. Settling before synchronizer capture remains unverified."
   },
   "compact_repacking_estimate": {
-    "assumptions": "Unplaced selector stack with the N=32 digital footprint. BL-driven capacity uses four full-pitch pads and the comparison budget.",
+    "assumptions": "Unplaced selector stack. The BL-driven capacity sweep uses the N=32 digital footprint, four full-pitch pads and the comparison budget.",
     "target": {
       "n": 3,
       "bits": 9,
@@ -596,25 +600,59 @@
         "right_column_height_fill": 8.092652
       }
     ],
-    "pl_driven_8v_lower_bound": {
-      "core_outline_um": [
-        363,
-        323
-      ],
-      "core_area_um2": 117249,
-      "charged_area_um2": 262849,
-      "over_budget_um2": 12849,
-      "lef_cell_charged_area_um2": 222249,
+    "pl_driven_8v_estimates": {
+      "by_digital_macro": {
+        "N=32": {
+          "digital_gds": "rtl/pnr/antifuse_digital_top.gds",
+          "core_outline_um": [
+            363,
+            323
+          ],
+          "core_area_um2": 117249,
+          "four_pads": {
+            "full_pitch_total_um2": 262849,
+            "full_pitch_margin_um2": -12849,
+            "lef_cell_total_um2": 222249,
+            "lef_cell_margin_um2": 27751
+          },
+          "five_pads": {
+            "full_pitch_total_um2": 299249,
+            "full_pitch_margin_um2": -49249,
+            "lef_cell_total_um2": 248499,
+            "lef_cell_margin_um2": 1501
+          }
+        },
+        "N=3": {
+          "digital_gds": "rtl/pnr/n3/antifuse_digital_top.gds",
+          "core_outline_um": [
+            341,
+            301
+          ],
+          "core_area_um2": 102641,
+          "four_pads": {
+            "full_pitch_total_um2": 248241,
+            "full_pitch_margin_um2": 1759,
+            "lef_cell_total_um2": 207641,
+            "lef_cell_margin_um2": 42359
+          },
+          "five_pads": {
+            "full_pitch_total_um2": 284641,
+            "full_pitch_margin_um2": -34641,
+            "lef_cell_total_um2": 233891,
+            "lef_cell_margin_um2": 16109
+          }
+        }
+      },
       "omitted": "Shared high-side switch and shifter redesign, ballast changes, independent bias circuitry and detailed routing"
     }
   },
   "standalone_bits_in_budget": 0,
   "provenance": {
     "schema_version": 1,
-    "host_id": "host-64fd4c34",
+    "host_id": "host-4dedca95",
     "os": {
       "system": "Linux",
-      "release": "7.0.0-43-generic",
+      "release": "7.0.0-44-generic",
       "machine": "x86_64"
     },
     "python_version": "3.12.3",
@@ -647,6 +685,10 @@
       },
       "digital": {
         "path": "rtl/pnr/antifuse_digital_top.gds",
+        "scope": "repo"
+      },
+      "digital_n3": {
+        "path": "rtl/pnr/n3/antifuse_digital_top.gds",
         "scope": "repo"
       },
       "demo_legs": {
@@ -700,6 +742,7 @@
       "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
       "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4",
       "digital": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
+      "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
       "demo_legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
       "pl_driver": "sha256:e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
       "column_inhibit": "sha256:6c1fbd4dcad6f4b3c9db162d441e1b2c290cbb7a4d5f7ba35785b9cbbef5b4de",

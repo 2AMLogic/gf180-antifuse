@@ -38,6 +38,7 @@ GDS_MASTERS = {
     "level_shifter": "layout/array_addressing/ls_hv06/ls_hv06.gds",
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
     "digital": "rtl/pnr/antifuse_digital_top.gds",
+    "digital_n3": "rtl/pnr/n3/antifuse_digital_top.gds",
     "demo_legs": "layout/demo_legs/demo_legs.gds",
     "pl_driver": "layout/array_addressing/ls_hv10/ls_hv10.gds",
     "column_inhibit": "layout/array_addressing/pg_n10/pg_n10.gds",
@@ -95,20 +96,23 @@ def site_assignment(n):
     }
 
 
+def left_column(digital, legs):
+    digital_w, digital_h = map(math.ceil, digital)
+    leg_w, leg_h = map(math.ceil, legs)
+    return max(digital_w, leg_w), digital_h + CHANNEL + leg_h
+
+
 def placement(n, masters):
     """Digital and legs on the left, selector pairs and matrix on the right."""
-    digital_w, digital_h = map(math.ceil, masters["digital"])
+    left_w, left_h = left_column(masters["digital"], masters["demo_legs"])
     ls_w, ls_h = map(math.ceil, masters["level_shifter"])
     pg_w, pg_h = map(math.ceil, masters["pass_gate"])
-    leg_w, leg_h = map(math.ceil, masters["demo_legs"])
     # Each matrix site covers its largest retained leaf and the Region I pitch.
     cells = [masters["Gmin"], masters["G2x"]]
     site_w, site_h = [
         max(pitch, *(math.ceil(cell[axis]) for cell in cells))
         for axis, pitch in enumerate(I.pitch)
     ]
-    left_w = max(digital_w, leg_w)
-    left_h = digital_h + CHANNEL + leg_h
     # Extra strip for the matrix edge bus. One shifter + gate per row/column.
     right_w = max(ls_w + GAP + pg_w, n * site_w + GAP)
     right_h = 2 * n * (max(ls_h, pg_h) + GAP) + n * site_h + GAP
@@ -126,7 +130,7 @@ def placement(n, masters):
     }
 
 
-def pl_driven_10v_placement(n, masters, driver, inhibit):
+def pl_driven_10v_placement(n, masters, digital_master):
     """Estimate the 10 V PL driver and column inhibit footprints at assumed V_bd = 8 V.
 
     Each row gains one active PL driver of the ls_hv10 footprint beside its
@@ -135,9 +139,9 @@ def pl_driven_10v_placement(n, masters, driver, inhibit):
     """
     ls_w, ls_h = map(math.ceil, masters["level_shifter"])
     pg_w, pg_h = map(math.ceil, masters["pass_gate"])
-    drv_w, drv_h = map(math.ceil, driver)
-    inh_w, inh_h = map(math.ceil, inhibit)
-    base = placement(n, masters)
+    drv_w, drv_h = map(math.ceil, masters["pl_driver"])
+    inh_w, inh_h = map(math.ceil, masters["column_inhibit"])
+    left_w, left_h = left_column(masters[digital_master], masters["demo_legs"])
     site_w, site_h = (
         max(pitch, *(math.ceil(masters[c][a]) for c in ("Gmin", "G2x")))
         for a, pitch in enumerate(I.pitch)
@@ -153,14 +157,26 @@ def pl_driven_10v_placement(n, masters, driver, inhibit):
         + n * site_h
         + GAP
     )
-    left_w = math.ceil(max(masters["digital"][0], masters["demo_legs"][0]))
     width = 2 * GAP + left_w + CHANNEL + right_w
-    height = 2 * GAP + max(base["left_column_height_um"], right_h)
+    height = 2 * GAP + max(left_h, right_h)
+    core_area = width * height
+
+    def pad_totals(count):
+        full_pitch = core_area + count * RING_PITCH * PAD_DEPTH
+        lef_cell = core_area + count * PAD_WIDTH * PAD_DEPTH
+        return {
+            "full_pitch_total_um2": full_pitch,
+            "full_pitch_margin_um2": BUDGET - full_pitch,
+            "lef_cell_total_um2": lef_cell,
+            "lef_cell_margin_um2": BUDGET - lef_cell,
+        }
+
     return {
+        "digital_gds": GDS_MASTERS[digital_master],
         "core_outline_um": [width, height],
-        "core_area_um2": width * height,
-        "charged_area_um2": width * height + PAD_AREA,
-        "over_budget_um2": width * height + PAD_AREA - BUDGET,
+        "core_area_um2": core_area,
+        "four_pads": pad_totals(len(DEDICATED)),
+        "five_pads": pad_totals(len(DEDICATED) + 1),
     }
 
 
@@ -242,9 +258,6 @@ def report():
     compact_target = next(p for p in candidates if p["n"] == TARGET_N)
     placed_table = read_json(AUX_INPUTS["placed_pad_table"])
     placed = placed_table["area"]["measured_with_array_3x3"]
-    pl = pl_driven_10v_placement(
-        TARGET_N, masters, masters["pl_driver"], masters["column_inhibit"]
-    )
     fitting = [p for p in candidates if p["charged_area_um2"] <= BUDGET]
     slot_core = [1052, 1647]  # standard quarter-slot template
     standalone = [
@@ -298,20 +311,21 @@ def report():
         "target_site_assignment": site_assignment(TARGET_N),
         "program_read_path": {
             "committed_area_um2": None,
-            "status": "Deferred until a programming-capable path is verified and costed. The extracted BL baseline did not program and the read test used prescribed filament states.",
+            "status": "Deferred until a programming-capable path is verified and costed. The extracted BL baseline did not program. At site (1,1) the DC read returned 0 for intact and 1 for both prescribed filaments (10 and 100 kΩ) in all 45 corners. Settling before synchronizer capture remains unverified.",
         },
         "compact_repacking_estimate": {
-            "assumptions": "Unplaced selector stack with the N=32 digital footprint. BL-driven capacity uses four full-pitch pads and the comparison budget.",
+            "assumptions": "Unplaced selector stack. The BL-driven capacity sweep uses the N=32 digital footprint, four full-pitch pads and the comparison budget.",
             "target": compact_target,
             "largest_in_budget": fitting[-1] if fitting else None,
             "first_over_budget": next(
                 (p for p in candidates if p["charged_area_um2"] > BUDGET), None
             ),
             "candidates": candidates,
-            "pl_driven_8v_lower_bound": {
-                **pl,
-                "lef_cell_charged_area_um2": pl["core_area_um2"]
-                + len(DEDICATED) * PAD_WIDTH * PAD_DEPTH,
+            "pl_driven_8v_estimates": {
+                "by_digital_macro": {
+                    label: pl_driven_10v_placement(TARGET_N, masters, master)
+                    for label, master in (("N=32", "digital"), ("N=3", "digital_n3"))
+                },
                 "omitted": "Shared high-side switch and shifter redesign, ballast changes, independent bias circuitry and detailed routing",
             },
         },

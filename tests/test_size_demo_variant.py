@@ -191,14 +191,18 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(block["measured_bbox_wh_um"], measured)
         self.assertEqual(block["placed_wh_um"], [width, height])
         masters = report["measured_gds_bbox_wh_um"]
-        pl = sdv.pl_driven_10v_placement(3, masters, [61.72, 26.07], [8.75, 23.18])
+        compact = report["compact_repacking_estimate"]
         self.assertEqual(
-            report["compact_repacking_estimate"]["target"]["core_outline_um"],
+            compact["target"]["core_outline_um"],
             [10 + width + 10 + 54, 10 + 234 + 10 + height],
         )
-        self.assertEqual(
-            pl["core_outline_um"], [10 + width + 10 + 109, 10 + 234 + 10 + height]
-        )
+        variants = compact["pl_driven_8v_estimates"]["by_digital_macro"]
+        for macro, master in (("N=32", "digital"), ("N=3", "digital_n3")):
+            digital_height = math.ceil(masters[master][1])
+            self.assertEqual(
+                variants[macro]["core_outline_um"],
+                [10 + width + 10 + 109, 10 + digital_height + 10 + height],
+            )
 
     def test_lef_footprint_capacity(self):
         pads = self.report["demo_pads"]
@@ -219,36 +223,42 @@ class DemoSizing(unittest.TestCase):
                 area = c["core_area_um2"] + four_cells
                 self.assertIn(f"{area / 1e6:.6f} mm²", record)
 
-    @unittest.skipUnless(shutil.which("klt"), "needs klt")
     def test_program_path_pad_budget_sensitivity(self):
-        def wh(cell):
-            return sdv.bbox(f"layout/array_addressing/{cell}/{cell}.gds")
-
-        masters = self.report["measured_gds_bbox_wh_um"]
-        fix = sdv.pl_driven_10v_placement(3, masters, wh("ls_hv10"), wh("pg_n10"))
-        self.assertEqual(fix["core_outline_um"], [363, 323])
-        self.assertEqual(fix["core_area_um2"], 117249)
-        self.assertEqual(fix["charged_area_um2"], 262849)
-        self.assertEqual(fix["over_budget_um2"], 12849)
-        lower_bound = self.report["compact_repacking_estimate"][
-            "pl_driven_8v_lower_bound"
+        variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
         ]
-        self.assertEqual(lower_bound["charged_area_um2"], fix["charged_area_um2"])
-        self.assertEqual(lower_bound["lef_cell_charged_area_um2"], 222249)
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
-        self.assertIn("363 × 323", record)
         program_path, pad_allocation = record.split(
             "## Pad allocation and shuttle floor"
         )
         pads = self.report["demo_pads"]
-        for count in (4, 5):
-            cells = []
-            for dimensions in (pads["charged_site_um"], pads["lef_cell_um"]):
-                area = fix["core_area_um2"] + count * math.prod(dimensions)
-                delta = area - self.report["budget_um2"]
-                direction = "over" if delta > 0 else "under"
-                cells.append(f"{area / 1e6:.6f} mm² ({abs(delta):,} µm² {direction})")
-            self.assertIn(" | ".join(cells), program_path)
+        for macro, gds, outline, four_pad_margin in (
+            ("N=32", "rtl/pnr/antifuse_digital_top.gds", [363, 323], -12849),
+            ("N=3", "rtl/pnr/n3/antifuse_digital_top.gds", [341, 301], 1759),
+        ):
+            with self.subTest(macro=macro):
+                estimate = variants[macro]
+                self.assertEqual(estimate["digital_gds"], gds)
+                self.assertEqual(estimate["core_outline_um"], outline)
+                self.assertEqual(estimate["core_area_um2"], math.prod(outline))
+                self.assertEqual(
+                    estimate["four_pads"]["full_pitch_margin_um2"], four_pad_margin
+                )
+                for count, key in ((4, "four_pads"), (5, "five_pads")):
+                    cells = [macro, str(count)]
+                    for basis, dimensions in (
+                        ("full_pitch", pads["charged_site_um"]),
+                        ("lef_cell", pads["lef_cell_um"]),
+                    ):
+                        total = math.prod(outline) + count * math.prod(dimensions)
+                        margin = self.report["budget_um2"] - total
+                        self.assertEqual(estimate[key][f"{basis}_total_um2"], total)
+                        self.assertEqual(estimate[key][f"{basis}_margin_um2"], margin)
+                        direction = "under" if margin >= 0 else "over"
+                        cells.append(
+                            f"{total / 1e6:.6f} mm² ({abs(margin):,} µm² {direction})"
+                        )
+                    self.assertIn("| " + " | ".join(cells) + " |", program_path)
         for basis in ("charged_site_um", "lef_cell_um"):
             area = self.report["target"]["core_area_um2"] + 5 * math.prod(pads[basis])
             margin = area - self.report["budget_um2"]
@@ -278,6 +288,7 @@ class DemoSizing(unittest.TestCase):
                 "level_shifter",
                 "pass_gate",
                 "digital",
+                "digital_n3",
                 "demo_legs",
                 "pnr_report",
                 "economy_report",
