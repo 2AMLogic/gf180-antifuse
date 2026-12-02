@@ -1,0 +1,1272 @@
+* Copyright 2022 GlobalFoundries PDK Authors
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*      http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__and2_1 A1 A2 Z VDD VNW VPW VSS
+X_i_2 net_0 A1 Z_neg VPW nfet_05v0 W=3.65e-07 L=6e-07
+X_i_3 VSS A2 net_0 VPW nfet_05v0 W=3.65e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_4 Z_neg A1 VDD VNW pfet_05v0 W=6e-07 L=5e-07
+X_i_5 VDD A2 Z_neg VNW pfet_05v0 W=6e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__and3_1 A1 A2 A3 Z VDD VNW VPW VSS
+X_i_2 net_0 A1 Z_neg VPW nfet_05v0 W=3.8e-07 L=6e-07
+X_i_3 net_1 A2 net_0 VPW nfet_05v0 W=3.8e-07 L=6e-07
+X_i_4 VSS A3 net_1 VPW nfet_05v0 W=3.8e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=7.75e-07 L=6e-07
+X_i_5 VDD A1 Z_neg VNW pfet_05v0 W=5.35e-07 L=5e-07
+X_i_6 Z_neg A2 VDD VNW pfet_05v0 W=5.35e-07 L=5e-07
+X_i_7 VDD A3 Z_neg VNW pfet_05v0 W=5.35e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__and3_2 A1 A2 A3 Z VDD VNW VPW VSS
+X_i_2 net_0 A1 Z_neg VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_3 net_1 A2 net_0 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_4 VSS A3 net_1 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_5 VDD A1 Z_neg VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_6 Z_neg A2 VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_7 VDD A3 Z_neg VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__and4_1 A1 A2 A3 A4 Z VDD VNW VPW VSS
+X_i_2 net_0 A1 Z_neg VPW nfet_05v0 W=4.2e-07 L=6e-07
+X_i_3 net_1 A2 net_0 VPW nfet_05v0 W=4.2e-07 L=6e-07
+X_i_4 net_2 A3 net_1 VPW nfet_05v0 W=4.2e-07 L=6e-07
+X_i_5 VSS A4 net_2 VPW nfet_05v0 W=4.2e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_6 Z_neg A1 VDD VNW pfet_05v0 W=6e-07 L=5e-07
+X_i_7 VDD A2 Z_neg VNW pfet_05v0 W=6e-07 L=5e-07
+X_i_8 Z_neg A3 VDD VNW pfet_05v0 W=6e-07 L=5e-07
+X_i_9 VDD A4 Z_neg VNW pfet_05v0 W=6e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__aoi211_1 A1 A2 B C ZN VDD VNW VPW VSS
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=7.1e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=7.1e-07 L=6e-07
+X_i_2 VSS B ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_3 ZN C VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_5 ZN A2 net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_4 net_1 A1 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_6 net_2 B net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_7 VDD C net_2 VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__aoi211_2 A1 A2 B C ZN VDD VNW VPW VSS
+X_i_1_1 net_0_0 A2 VSS VPW nfet_05v0 W=7.8e-07 L=6e-07
+X_i_0_1 ZN A1 net_0_0 VPW nfet_05v0 W=7.8e-07 L=6e-07
+X_i_0_0 net_0_1 A1 ZN VPW nfet_05v0 W=7.8e-07 L=6e-07
+X_i_1_0 VSS A2 net_0_1 VPW nfet_05v0 W=7.8e-07 L=6e-07
+X_i_2_0 ZN B VSS VPW nfet_05v0 W=5.15e-07 L=6e-07
+X_i_3_0 VSS C ZN VPW nfet_05v0 W=5.15e-07 L=6e-07
+X_i_3_1 ZN C VSS VPW nfet_05v0 W=5.15e-07 L=6e-07
+X_i_2_1 VSS B ZN VPW nfet_05v0 W=5.15e-07 L=6e-07
+X_i_5_1 ZN A2 net_1 VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_4_1 net_1 A1 ZN VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_4_0 ZN A1 net_1 VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_5_0 net_1 A2 ZN VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_6_0 net_2_0 B net_1 VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_7_0 VDD C net_2_0 VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_7_1 net_2_1 C VDD VNW pfet_05v0 W=1.14e-06 L=5e-07
+X_i_6_1 net_1 B net_2_1 VNW pfet_05v0 W=1.14e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__aoi21_1 A1 A2 B ZN VDD VNW VPW VSS
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 VSS B ZN VPW nfet_05v0 W=5.1e-07 L=6e-07
+X_i_4 ZN A2 net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_3 net_1 A1 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5 VDD B net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__aoi221_1 A1 A2 B1 B2 C ZN VDD VNW VPW VSS
+X_i_4 net_1 B2 VSS VPW nfet_05v0 W=7.1e-07 L=6e-07
+X_i_3 ZN B1 net_1 VPW nfet_05v0 W=7.1e-07 L=6e-07
+X_i_2 VSS C ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=7.1e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=7.1e-07 L=6e-07
+X_i_9 VDD B2 net_3 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_8 net_3 B1 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_7 net_2 C net_3 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_6 ZN A2 net_2 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5 net_2 A1 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__aoi22_1 A1 A2 B1 B2 ZN VDD VNW VPW VSS
+X_i_3 net_1 B2 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_2 ZN B1 net_1 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_0 net_0 A1 ZN VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_1 VSS A2 net_0 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_7 VDD B2 net_2 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_6 net_2 B1 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_4 ZN A1 net_2 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5 net_2 A2 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__buf_4 I Z VDD VNW VPW VSS
+X_i_2_0 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_1 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_0 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__buf_8 I Z VDD VNW VPW VSS
+X_i_2_0 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_1 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_2 Z_neg I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_3 VSS I Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_4 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_5 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_6 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_7 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_0 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_2 Z_neg I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_3 VDD I Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_4 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_5 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_6 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_7 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__clkinv_1 I ZN VDD VNW VPW VSS
+X_i_0 ZN I VSS VPW nfet_05v0 W=4.8e-07 L=6e-07
+X_i_1 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__clkinv_2 I ZN VDD VNW VPW VSS
+X_i_0_0 ZN I VSS VPW nfet_05v0 W=4.8e-07 L=6e-07
+X_i_0_1 VSS I ZN VPW nfet_05v0 W=4.8e-07 L=6e-07
+X_i_1_0 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD I ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__clkinv_3 I ZN VDD VNW VPW VSS
+X_i_0_0 ZN I VSS VPW nfet_05v0 W=4.8e-07 L=6e-07
+X_i_0_1 VSS I ZN VPW nfet_05v0 W=4.8e-07 L=6e-07
+X_i_0_2 ZN I VSS VPW nfet_05v0 W=4.8e-07 L=6e-07
+X_i_1_0 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD I ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__dffrnq_1 D RN CLK Q VDD VNW VPW VSS
+X_tn10 ncki CLK VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn13 cki ncki VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn11 net10 D VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn15 net10 ncki net1 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn14 net1 cki net15 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn8 net12 net2 net15 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn9 VSS RN net12 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn18 VSS net1 net2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn0 net8 cki net2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn1 net11 ncki net8 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn12 net11 net4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn5 net0 RN VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn4 net4 net8 net0 VPW nfet_05v0 W=4e-07 L=6e-07
+X_tn3 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tp8 ncki CLK VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp11 cki ncki VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp9 VDD D net10 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp15 net1 cki net10 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp7 net9 ncki net1 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp6 VDD net2 net9 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp12 net9 RN VDD VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp18 VDD net1 net2 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp2 net2 ncki net8 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp3 net8 cki net11 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp10 net11 net4 VDD VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp5 net4 RN VDD VNW pfet_05v0 W=1e-06 L=5e-07
+X_tp4 VDD net8 net4 VNW pfet_05v0 W=1e-06 L=5e-07
+X_tp1 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__dffrnq_2 D RN CLK Q VDD VNW VPW VSS
+X_tn10 ncki CLK VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn13 cki ncki VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn11 net10 D VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn15 net10 ncki net1 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn14 net1 cki net15 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn8 net12 net2 net15 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn9 VSS RN net12 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn18 VSS net1 net2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn0 net8 cki net2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn1 net11 ncki net8 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn12 net11 net4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn5 net0 RN VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn4 net4 net8 net0 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tn3_15 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tn3 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tp8 ncki CLK VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp11 cki ncki VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp9 VDD D net10 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp15 net1 cki net10 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp7 net9 ncki net1 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp6 VDD net2 net9 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp12 net9 RN VDD VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp18 VDD net1 net2 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp2 net2 ncki net8 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp3 net8 cki net11 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp10 net11 net4 VDD VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp5 net4 RN VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp4 VDD net8 net4 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp1_13 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp1 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__dffrnq_4 D RN CLK Q VDD VNW VPW VSS
+X_tn10 ncki CLK VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn13 cki ncki VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn11 net10 D VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn15 net10 ncki net1 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn14 net1 cki net15 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn8 net12 net2 net15 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn9 VSS RN net12 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn18 VSS net1 net2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn0 net8 cki net2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn1 net11 ncki net8 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn12 net11 net4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn5 net0 RN VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn4 net4 net8 net0 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tn3_15 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tn3 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tn3_15_13 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tn3_10 Q net4 VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tp8 ncki CLK VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp11 cki ncki VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp9 VDD D net10 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp15 net1 cki net10 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp7 net9 ncki net1 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp6 VDD net2 net9 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp12 net9 RN VDD VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp18 VDD net1 net2 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp2 net2 ncki net8 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp3 net8 cki net11 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp10 net11 net4 VDD VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp5 net4 RN VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp4 VDD net8 net4 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp1_13 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp1 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp1_13_25 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_tp1_30 Q net4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__dffsnq_1 D SETN CLK Q VDD VNW VPW VSS
+X_tn3 ncki CLK VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn0 cki ncki VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn10 net13 D VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn6 net13 ncki net3 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn4 net3 cki net14 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn5 VSS net4 net14 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn2 net0 net3 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn1 net4 SETN net0 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn13 net5 cki net4 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn12 net7 ncki net5 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_tn14 net1 SETN net7 VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn15 VSS net6 net1 VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn18 net6 net5 VSS VPW nfet_05v0 W=4.05e-07 L=6e-07
+X_tn16 VSS net6 Q VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_tp4 ncki CLK VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp0 cki ncki VDD VNW pfet_05v0 W=8.65e-07 L=5e-07
+X_tp8 VDD D net13 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp9 net3 cki net13 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp6 net10 ncki net3 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp5 VDD net4 net10 VNW pfet_05v0 W=5.05e-07 L=5e-07
+X_tp3 net4 net3 VDD VNW pfet_05v0 W=5.85e-07 L=5e-07
+X_tp2 VDD SETN net4 VNW pfet_05v0 W=5.85e-07 L=5e-07
+X_tp18 net5 ncki net4 VNW pfet_05v0 W=4.15e-07 L=5e-07
+X_tp17 net7 cki net5 VNW pfet_05v0 W=4.15e-07 L=5e-07
+X_tp12 net7 SETN VDD VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp13 VDD net6 net7 VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp16 net6 net5 VDD VNW pfet_05v0 W=7.8e-07 L=5e-07
+X_tp14 VDD net6 Q VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_2 I ZN VDD VNW VPW VSS
+X_i_0_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS I ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_0 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD I ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_3 I ZN VDD VNW VPW VSS
+X_i_0_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS I ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_0 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD I ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_4 I ZN VDD VNW VPW VSS
+X_i_0_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS I ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 VSS I ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_0 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD I ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 VDD I ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__mux2_1 I0 I1 S Z VDD VNW VPW VSS
+X_MN2 VSS int04 Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_MN4 net_1 I1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_MN8 int04 S net_1 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_MN7 net_3 sel1_n int04 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_MN3 VSS I0 net_3 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_MN1 sel1_n S VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_MP5 VDD int04 Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_MP4 net_0 I1 VDD VNW pfet_05v0 W=6.15e-07 L=5e-07
+X_MP8 int04 sel1_n net_0 VNW pfet_05v0 W=6.15e-07 L=5e-07
+X_MP7 net_2 S int04 VNW pfet_05v0 W=6.15e-07 L=5e-07
+X_MP3 VDD I0 net_2 VNW pfet_05v0 W=6.15e-07 L=5e-07
+X_MP1 sel1_n S VDD VNW pfet_05v0 W=6.15e-07 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nand2_1 A1 A2 ZN VDD VNW VPW VSS
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 ZN A2 VDD VNW pfet_05v0 W=1.13e-06 L=5e-07
+X_i_2 VDD A1 ZN VNW pfet_05v0 W=1.13e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nand3_1 A1 A2 A3 ZN VDD VNW VPW VSS
+X_i_2 net_1 A3 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1 net_0 A2 net_1 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5 ZN A3 VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_4 VDD A2 ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_3 ZN A1 VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nand3_2 A1 A2 A3 ZN VDD VNW VPW VSS
+X_i_2_1 net_1_0 A3 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_0 net_0_0 A2 net_1_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 ZN A1 net_0_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 net_0_1 A1 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_1 net_1_1 A2 net_0_1 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_0 VSS A3 net_1_1 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5_1 ZN A3 VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_4_0 VDD A2 ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_3_0 ZN A1 VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_3_1 VDD A1 ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_4_1 ZN A2 VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_5_0 VDD A3 ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nand4_1 A1 A2 A3 A4 ZN VDD VNW VPW VSS
+X_i_3 net_2 A4 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 net_1 A3 net_2 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1 net_0 A2 net_1 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_7 ZN A4 VDD VNW pfet_05v0 W=8.45e-07 L=5e-07
+X_i_6 VDD A3 ZN VNW pfet_05v0 W=8.45e-07 L=5e-07
+X_i_5 ZN A2 VDD VNW pfet_05v0 W=8.45e-07 L=5e-07
+X_i_4 VDD A1 ZN VNW pfet_05v0 W=8.45e-07 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor2_1 A1 A2 ZN VDD VNW VPW VSS
+X_i_1 ZN A2 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0 VSS A1 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_3 net_0 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2 ZN A1 net_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor2_2 A1 A2 ZN VDD VNW VPW VSS
+X_i_1_1 ZN A2 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_1 VSS A1 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_0 ZN A1 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_0 VSS A2 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_3_1 net_0_0 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_1 ZN A1 net_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_0 net_0_1 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_0 VDD A2 net_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor2_4 A1 A2 ZN VDD VNW VPW VSS
+X_i_1_3 ZN A2 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_3 VSS A1 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_2 ZN A1 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_2 VSS A2 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_1 ZN A2 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_1 VSS A1 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_0_0 ZN A1 VSS VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_1_0 VSS A2 ZN VPW nfet_05v0 W=5.65e-07 L=6e-07
+X_i_3_3 net_0_0 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_3 ZN A1 net_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_2 net_0_1 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_2 VDD A2 net_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 net_0_2 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_1 ZN A1 net_0_2 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_2_0 net_0_3 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_0 VDD A2 net_0_3 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor3_1 A1 A2 A3 ZN VDD VNW VPW VSS
+X_i_2 ZN A3 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_1 VSS A2 ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_0 ZN A1 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_5 net_1 A3 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4 net_0 A2 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3 ZN A1 net_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor3_2 A1 A2 A3 ZN VDD VNW VPW VSS
+X_i_2_1 VSS A3 ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_1_0 ZN A2 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_0_0 VSS A1 ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_0_1 ZN A1 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_1_1 VSS A2 ZN VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_2_0 ZN A3 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_5_1 net_1_0 A3 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4_0 net_0_0 A2 net_1_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_0 ZN A1 net_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3_1 net_0_1 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4_1 net_1_1 A2 net_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5_0 VDD A3 net_1_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor4_1 A1 A2 A3 A4 ZN VDD VNW VPW VSS
+X_i_3 ZN A4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2 VSS A3 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1 ZN A2 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0 VSS A1 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_7 net_2 A4 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6 net_1 A3 net_2 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5 net_0 A2 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4 ZN A1 net_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor4_2 A1 A2 A3 A4 ZN VDD VNW VPW VSS
+X_i_2_1 ZN A3 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3_1 VSS A4 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3_0 ZN A4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2_0 VSS A3 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1_1 ZN A2 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0_1 VSS A1 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0_0 ZN A1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1_0 VSS A2 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_6_1 net_2_1 A3 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7_1 VDD A4 net_2_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7_0 net_2_0 A4 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6_0 net_1_0 A3 net_2_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5_1 net_0_1 A2 net_1_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4_1 ZN A1 net_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4_0 net_0_0 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5_0 net_1 A2 net_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nor4_4 A1 A2 A3 A4 ZN VDD VNW VPW VSS
+X_i_2_3 ZN A3 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3_3 VSS A4 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3_2 ZN A4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2_2 VSS A3 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2_1 ZN A3 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3_1 VSS A4 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3_0 ZN A4 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2_0 VSS A3 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1_3 ZN A2 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0_3 VSS A1 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0_2 ZN A1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1_2 VSS A2 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1_1 ZN A2 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0_1 VSS A1 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0_0 ZN A1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_1_0 VSS A2 ZN VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_6_3 net_2_3 A3 net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_7_3 VDD A4 net_2_3 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_7_2 net_2_2 A4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_6_2 net_1 A3 net_2_2 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_6_1 net_2_1 A3 net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_7_1 VDD A4 net_2_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_7_0 net_2_0 A4 VDD VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_6_0 net_1_0 A3 net_2_0 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5_3 net_0_3 A2 net_1_0 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_4_3 ZN A1 net_0_3 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_4_2 net_0_2 A1 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5_2 net_1 A2 net_0_2 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5_1 net_0_1 A2 net_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_4_1 ZN A1 net_0_1 VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_4_0 net_0_0 A1 ZN VNW pfet_05v0 W=1.215e-06 L=5e-07
+X_i_5_0 net_1 A2 net_0_0 VNW pfet_05v0 W=1.215e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__oai211_1 A1 A2 B C ZN VDD VNW VPW VSS
+X_i_1 ZN A2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 net_0 A1 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 net_1 B net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 VSS C net_1 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5 net_2 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4 ZN A1 net_2 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6 VDD B ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_7 ZN C VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__oai211_4 A1 A2 B C ZN VDD VNW VPW VSS
+X_i_1_3 ZN A2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 net_0 A1 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_2 net_0 A2 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_1 ZN A2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 net_0 A1 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1_0 net_0 A2 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_0 net_1_0 B net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_0 VSS C net_1_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_1 net_1_1 C VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_1 net_0 B net_1_1 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_2 net_1_2 B net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_2 VSS C net_1_2 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_3 net_1_3 C VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_3 net_0 B net_1_3 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5_3 net_2_0 A2 VDD VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_4_3 ZN A1 net_2_0 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_4_2 net_2_1 A1 ZN VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_5_2 VDD A2 net_2_1 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_5_1 net_2_2 A2 VDD VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_4_1 ZN A1 net_2_2 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_4_0 net_2_3 A1 ZN VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_5_0 VDD A2 net_2_3 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_6_0 ZN B VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_7_0 VDD C ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_7_1 ZN C VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_6_1 VDD B ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_6_2 ZN B VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_7_2 VDD C ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_7_3 ZN C VDD VNW pfet_05v0 W=9.85e-07 L=5e-07
+X_i_6_3 VDD B ZN VNW pfet_05v0 W=9.85e-07 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__oai21_1 A1 A2 B ZN VDD VNW VPW VSS
+X_i_1 ZN A2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 net_0 A1 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 VSS B net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_4 net_1 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3 ZN A1 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5 VDD B ZN VNW pfet_05v0 W=1.13e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__oai22_1 A1 A2 B1 B2 ZN VDD VNW VPW VSS
+X_i_3 VSS B2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 net_0 B1 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1 net_0 A2 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_7 net_2 B2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6 ZN B1 net_2 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4 net_1 A1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5 VDD A2 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__oai31_1 A1 A2 A3 B ZN VDD VNW VPW VSS
+X_i_3 net_0 B VSS VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_1 net_0 A2 ZN VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_2 ZN A3 net_0 VPW nfet_05v0 W=8.15e-07 L=6e-07
+X_i_7 ZN B VDD VNW pfet_05v0 W=1.13e-06 L=5e-07
+X_i_4 net_1 A1 ZN VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_5 net_2 A2 net_1 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_6 VDD A3 net_2 VNW pfet_05v0 W=1.095e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__oai32_1 A1 A2 A3 B1 B2 ZN VDD VNW VPW VSS
+X_i_4 net_0 A3 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 VSS A2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 net_0 A1 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN B1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1 net_0 B2 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_9 net_3 A3 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_8 net_2 A2 net_3 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7 ZN A1 net_2 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5 net_1 B1 ZN VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6 VDD B2 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or2_1 A1 A2 Z VDD VNW VPW VSS
+X_i_2 Z_neg A1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3 VSS A2 Z_neg VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_4 net_0 A1 Z_neg VNW pfet_05v0 W=5.65e-07 L=5e-07
+X_i_5 VDD A2 net_0 VNW pfet_05v0 W=5.65e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or2_2 A1 A2 Z VDD VNW VPW VSS
+X_i_2 Z_neg A1 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 VSS A2 Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_4 net_0 A1 Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5 VDD A2 net_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or2_4 A1 A2 Z VDD VNW VPW VSS
+X_i_3_1 Z_neg A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_1 VSS A1 Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2_0 Z_neg A1 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3_0 VSS A2 Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5_1 net_0_1 A2 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4_1 Z_neg A1 net_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4_0 net_0_0 A1 Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_5_0 VDD A2 net_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or3_1 A1 A2 A3 Z VDD VNW VPW VSS
+X_i_2 VSS A1 Z_neg VPW nfet_05v0 W=4e-07 L=6e-07
+X_i_3 Z_neg A2 VSS VPW nfet_05v0 W=4e-07 L=6e-07
+X_i_4 VSS A3 Z_neg VPW nfet_05v0 W=4e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5 net_0 A1 Z_neg VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_6 net_1 A2 net_0 VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_7 VDD A3 net_1 VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or3_2 A1 A2 A3 Z VDD VNW VPW VSS
+X_i_2 VSS A1 Z_neg VPW nfet_05v0 W=6.65e-07 L=6e-07
+X_i_3 Z_neg A2 VSS VPW nfet_05v0 W=6.65e-07 L=6e-07
+X_i_4 VSS A3 Z_neg VPW nfet_05v0 W=6.65e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_5 net_0 A1 Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6 net_1 A2 net_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7 VDD A3 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or4_1 A1 A2 A3 A4 Z VDD VNW VPW VSS
+X_i_2 Z_neg A1 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_3 VSS A2 Z_neg VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_4 Z_neg A3 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_5 VSS A4 Z_neg VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_6 net_0 A1 Z_neg VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_7 net_1 A2 net_0 VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_8 net_2 A3 net_1 VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_9 VDD A4 net_2 VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__or4_4 A1 A2 A3 A4 Z VDD VNW VPW VSS
+X_i_5_1_x2_1 Z_neg A4 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_4_1_x2_1 VSS A3 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_3_1_x2_1 Z_neg A2 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_2_1_x2_1 VSS A1 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_2_1_x2_0 Z_neg A1 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_3_1_x2_0 VSS A2 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_4_1_x2_0 Z_neg A3 VSS VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_5_1_x2_0 VSS A4 Z_neg VPW nfet_05v0 W=4.65e-07 L=6e-07
+X_i_0_3_x4_3 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3_x4_2 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3_x4_1 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3_x4_0 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_9_0_m2_1 net_2_0_1 A4 VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_8_0_m2_1 net_1_0_1 A3 net_2_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7_0_m2_1 net_0_0_1 A2 net_1_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6_0_m2_1 Z_neg A1 net_0_0_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_6_0_m2_0 net_0_0_0 A1 Z_neg VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_7_0_m2_0 net_1_0_0 A2 net_0_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_8_0_m2_0 net_2_0_0 A3 net_1_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_9_0_m2_0 VDD A4 net_2_0_0 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_3 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_2 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_1 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3_x4_0 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__tieh Z VDD VNW VPW VSS
+X_n_tran_1 VSS A A VPW nfet_05v0 W=0.82U L=0.600000U
+X_p_tran_2 VDD A Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__xnor2_1 A1 A2 ZN VDD VNW VPW VSS
+X_i_6 net_2 A2 I VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_7 VSS A1 net_2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2 net_0 I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 ZN A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1 net_0 A2 ZN VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_8 I A2 VDD VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_9 VDD A1 I VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_5 ZN I VDD VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_3 net_1 A1 ZN VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_4 VDD A2 net_1 VNW pfet_05v0 W=1.095e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__xor2_1 A1 A2 Z VDD VNW VPW VSS
+X_i_6 I A2 VSS VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_7 VSS A1 I VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_2 Z I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0 net_0 A1 Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_1 VSS A2 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_8 net_2 A2 I VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_9 VDD A1 net_2 VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_5 net_1 I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_3 Z A1 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_4 net_1 A2 Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__xor2_2 A1 A2 Z VDD VNW VPW VSS
+X_i_8 net_2 A2 I VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_9 VSS A1 net_2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_4 net_0 I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 Z_neg A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 net_0 A2 Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_10 I A2 VDD VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_11 VDD A1 I VNW pfet_05v0 W=5.6e-07 L=5e-07
+X_i_7 Z_neg I VDD VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_5 net_1 A1 Z_neg VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_6 VDD A2 net_1 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.SUBCKT gf180mcu_fd_sc_mcu7t5v0__xor2_4 A1 A2 Z VDD VNW VPW VSS
+X_i_8 net_2 A2 I VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_9 VSS A1 net_2 VPW nfet_05v0 W=3.6e-07 L=6e-07
+X_i_4 net_0 I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_2 Z_neg A1 net_0 VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_3 net_0 A2 Z_neg VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_0 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_1 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_2 Z Z_neg VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_0_3 VSS Z_neg Z VPW nfet_05v0 W=8.2e-07 L=6e-07
+X_i_10 I A2 VDD VNW pfet_05v0 W=3.85e-07 L=5e-07
+X_i_11 VDD A1 I VNW pfet_05v0 W=3.85e-07 L=5e-07
+X_i_7 Z_neg I VDD VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_5 net_1 A1 Z_neg VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_6 VDD A2 net_1 VNW pfet_05v0 W=1.095e-06 L=5e-07
+X_i_1_0 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_1 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_2 Z Z_neg VDD VNW pfet_05v0 W=1.22e-06 L=5e-07
+X_i_1_3 VDD Z_neg Z VNW pfet_05v0 W=1.22e-06 L=5e-07
+.ENDS
+.subckt antifuse_digital_top busy clk cs_n miso miso_oe mosi prog_en read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS
+X_0_ prog_en read_en net_23 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_4
+Xclkbuf_0_clk clk net_24 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_0__f_clk net_24 net_25 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_1__f_clk net_24 net_26 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_2__f_clk net_24 net_27 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_3__f_clk net_24 net_28 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_4__f_clk net_24 net_29 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_5__f_clk net_24 net_30 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_6__f_clk net_24 net_31 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkbuf_3_7__f_clk net_24 net_32 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
+Xclkload0 net_25 nc_10_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_4
+Xclkload1 net_26 nc_11_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_4
+Xclkload2 net_27 nc_12_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_3
+Xclkload3 net_28 nc_13_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_2
+Xclkload4 net_29 nc_14_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_2
+Xclkload5 net_30 nc_15_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_4
+Xclkload6 net_32 nc_16_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_3
+Xu_col_dec/_2_ col_sel[0] net_33 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
+Xu_col_dec/_3_ net_23 net_33 col_sel[1] col_onehot[2] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+Xu_col_dec/_4_ col_sel[1] net_34 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
+Xu_col_dec/_5_ net_23 col_sel[0] net_34 col_onehot[1] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+Xu_col_dec/_6_ net_23 net_33 net_34 col_onehot[0] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+Xu_regs/_301_ net_35 miso_oe VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_302_ prog_en read_en net_36 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_303_ net_36 busy VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_304_ net_37 net_38 net_39 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_305_ net_40 net_41 net_42 net_43 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_2
+Xu_regs/_306_ net_44 net_39 net_43 net_45 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_2
+Xu_regs/_307_ net_46 net_47 net_48 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_308_ net_49 net_50 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_309_ net_51 net_52 net_53 net_54 net_55 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
+Xu_regs/_310_ net_35 net_50 net_56 net_55 net_57 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_311_ net_58 net_59 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_312_ net_60 net_61 net_62 net_63 net_64 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_4
+Xu_regs/_313_ net_65 net_59 net_64 net_66 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_314_ net_67 net_66 net_68 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_2
+Xu_regs/_315_ net_69 net_36 net_70 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_316_ net_57 net_68 net_70 net_71 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_2
+Xu_regs/_317_ net_69 net_72 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_318_ net_61 net_62 net_63 net_67 net_73 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs/_319_ net_72 net_73 net_74 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_320_ net_65 net_60 net_74 net_75 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_321_ net_57 net_75 net_76 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_322_ net_65 net_77 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_323_ net_67 net_78 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_324_ net_77 net_78 net_64 net_79 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_326_ net_44 net_39 net_43 net_48 net_80 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs/_327_ net_60 net_61 net_62 net_63 net_81 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or4_1
+Xu_regs/_328_ net_77 net_59 net_67 net_81 net_82 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
+Xu_regs/_329_ net_83 net_80 net_82 net_84 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_332_ net_46 net_47 net_79 net_45 net_85 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi211_2
+Xu_regs/_333_ net_83 net_86 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
+Xu_regs/_334_ net_79 net_84 net_85 net_86 net_87 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_335_ net_65 net_58 net_88 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_336_ net_62 net_63 net_89 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_337_ net_60 net_78 net_89 net_90 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
+Xu_regs/_338_ net_83 net_61 net_88 net_90 net_91 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_1
+Xu_regs/_339_ net_78 net_64 net_91 net_92 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_340_ net_44 net_93 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_341_ net_46 net_44 net_94 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_342_ net_47 net_95 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_343_ net_93 net_48 net_94 net_95 net_96 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai22_1
+Xu_regs/_344_ net_44 net_47 net_46 net_97 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_345_ miso_oe net_49 net_55 net_97 net_98 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai31_1
+Xu_regs/_346_ net_39 net_43 net_99 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_347_ net_83 net_96 net_98 net_99 net_100 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi211_1
+Xu_regs/_348_ net_68 net_100 net_69 net_36 net_101 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
+Xu_regs/_349_ net_87 net_92 net_101 net_102 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_2
+Xu_regs/_350_ net_103 net_104 net_105 net_106 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
+Xu_regs/_351_ net_107 net_108 net_109 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_352_ net_110 net_111 net_112 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_2
+Xu_regs/_353_ net_106 net_109 net_112 net_113 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_2
+Xu_regs/_354_ net_114 net_115 net_116 net_117 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_2
+Xu_regs/_355_ net_118 net_119 net_120 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_356_ net_121 net_117 net_120 net_122 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_2
+Xu_regs/_357_ prog_en net_86 net_123 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_4
+Xu_regs/_358_ net_113 net_122 net_123 net_124 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_359_ net_35 net_50 net_125 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_360_ net_125 net_55 net_126 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_361_ net_76 net_102 net_124 net_126 net_127 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi211_1
+Xu_regs/_362_ net_128 net_129 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_363_ net_130 net_131 net_132 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_364_ net_133 net_134 net_132 net_135 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
+Xu_regs/_365_ net_136 net_137 net_138 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_366_ net_139 net_129 net_135 net_138 net_140 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_367_ prog_en net_140 net_141 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_368_ net_86 net_141 net_142 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_369_ net_45 net_48 net_71 net_127 net_142 net_143 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai32_1
+Xu_regs/_370_ net_57 net_70 net_144 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_371_ net_91 net_144 net_145 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_372_ net_46 net_44 net_146 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_373_ net_83 net_99 net_71 net_147 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_2
+Xu_regs/_374_ net_47 net_146 net_147 net_148 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_375_ net_143 net_145 net_148 net_149 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_376_ net_141 net_145 net_150 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_377_ net_151 net_152 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_378_ net_153 net_154 net_155 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_379_ net_156 net_157 net_158 net_159 net_160 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs/_380_ net_161 net_152 net_155 net_160 net_162 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_381_ net_46 net_47 net_163 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_382_ net_44 net_163 net_147 net_164 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+Xu_regs/_383_ read_en net_162 net_164 net_165 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_384_ net_165 net_166 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_385_ net_167 net_168 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_386_ net_35 net_168 miso VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_387_ net_65 net_58 net_169 net_81 net_170 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs/_388_ net_169 net_36 net_171 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_389_ net_169 net_172 net_171 net_173 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_390_ net_169 col_sel[0] net_64 net_88 net_174 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_391_ net_77 net_58 net_169 net_64 net_175 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_1
+Xu_regs/_392_ net_65 net_59 net_169 net_81 net_176 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
+Xu_regs/_393_ net_177 net_175 net_176 net_83 net_178 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_394_ net_66 net_173 net_174 net_178 net_179 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
+Xu_regs/_395_ row_sel[0] net_170 net_179 net_180 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_396_ net_51 net_53 net_54 net_181 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_1
+Xu_regs/_397_ net_52 net_182 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_398_ net_56 net_183 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_399_ net_184 net_185 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_400_ net_35 net_186 net_185 net_187 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
+Xu_regs/_401_ net_182 net_50 net_183 net_187 net_188 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_402_ net_189 net_190 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_403_ net_78 net_181 net_190 net_191 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_404_ net_181 net_190 net_192 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_405_ net_193 net_192 net_194 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_406_ net_180 net_191 net_194 net_195 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_407_ net_51 net_52 net_183 net_196 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
+Xu_regs/_408_ net_54 net_197 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_409_ net_53 net_197 net_198 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_410_ net_35 net_186 net_185 net_199 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_1
+Xu_regs/_411_ net_196 net_198 net_199 net_200 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_412_ net_54 net_200 net_201 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_413_ miso_oe net_49 net_202 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_414_ net_125 net_202 net_203 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_415_ net_203 net_204 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_416_ net_197 net_199 net_205 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_417_ net_201 net_204 net_205 net_206 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_1
+Xu_regs/_418_ net_139 net_133 net_134 net_132 net_207 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs/_419_ prog_en net_138 net_207 net_208 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_420_ net_91 net_144 net_209 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and2_1
+Xu_regs/_421_ prog_en net_207 net_210 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_422_ net_136 net_210 net_211 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_423_ net_209 net_211 net_212 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_424_ net_213 net_209 net_212 net_137 net_214 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_425_ net_208 net_214 net_215 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_426_ net_59 net_85 net_144 net_216 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_427_ net_47 row_sel[0] net_216 net_217 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_428_ net_58 net_85 net_144 net_218 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_429_ net_47 col_sel[0] net_218 net_219 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_430_ net_161 net_220 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_431_ net_220 read_en net_155 net_221 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_432_ net_151 net_221 net_222 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_433_ net_156 net_222 net_223 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_434_ net_157 net_223 net_158 net_224 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_435_ net_157 net_158 net_223 net_225 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_1
+Xu_regs/_436_ net_224 net_225 net_164 net_226 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_437_ net_157 net_223 net_227 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_438_ net_164 net_227 net_228 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_439_ net_156 net_222 net_229 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_440_ net_223 net_229 net_164 net_230 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_441_ net_44 net_163 net_147 net_231 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_442_ net_151 net_221 net_232 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_443_ net_231 net_222 net_232 net_233 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_444_ net_46 row_sel[1] net_216 net_234 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_445_ net_76 net_102 net_126 net_235 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_446_ net_60 net_88 net_236 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_447_ net_57 net_74 net_236 net_237 net_238 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai31_1
+Xu_regs/_448_ net_235 net_238 net_239 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_449_ net_220 read_en net_240 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_450_ net_153 net_240 net_154 net_241 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_451_ net_221 net_241 net_164 net_242 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_452_ net_153 net_240 net_243 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_453_ net_164 net_243 net_244 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_454_ read_en net_245 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_455_ net_161 net_245 net_246 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_456_ net_240 net_246 net_164 net_247 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_457_ net_248 net_175 net_249 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_458_ net_250 net_192 net_251 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_459_ net_191 net_249 net_251 net_252 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_460_ net_253 net_254 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_461_ net_136 net_210 net_255 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_462_ net_254 net_209 net_212 net_255 net_256 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_463_ prog_en net_257 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_464_ net_139 net_257 net_258 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_465_ net_133 net_132 net_258 net_134 net_259 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai31_1
+Xu_regs/_466_ net_260 net_209 net_261 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_467_ net_209 net_259 net_261 net_210 net_262 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
+Xu_regs/_468_ net_132 net_258 net_263 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_469_ net_133 net_263 net_264 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_470_ net_265 net_264 net_145 net_266 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_471_ net_117 net_267 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_472_ net_103 net_104 net_268 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_473_ net_121 net_269 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_474_ net_113 net_122 net_269 net_123 net_270 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_4
+Xu_regs/_475_ net_105 net_118 net_268 net_270 net_271 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or4_4
+Xu_regs/_476_ net_107 net_108 net_119 net_271 net_272 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs/_477_ net_112 net_272 net_273 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_478_ net_114 net_115 net_273 net_116 net_274 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai31_1
+Xu_regs/_479_ net_267 net_273 net_274 net_148 net_275 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
+Xu_regs/_480_ net_67 net_69 net_189 net_276 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_481_ net_130 net_258 net_131 net_277 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_482_ net_132 net_258 net_277 net_278 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_483_ net_279 net_278 net_145 net_280 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_484_ net_130 net_258 net_281 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_485_ net_282 net_209 net_283 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_486_ net_209 net_281 net_283 net_284 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_487_ net_139 net_257 net_285 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_488_ net_258 net_285 net_286 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_489_ net_177 net_286 net_145 net_287 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_490_ net_82 net_144 net_288 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_491_ net_80 net_288 net_289 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_2
+Xu_regs/_492_ net_213 net_37 net_289 net_290 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_493_ net_253 net_40 net_289 net_291 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_494_ net_260 net_41 net_289 net_292 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_495_ net_265 net_38 net_289 net_293 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_496_ net_279 net_44 net_289 net_294 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_497_ net_282 net_46 net_289 net_295 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_498_ net_177 net_47 net_289 net_296 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_499_ net_200 net_203 net_181 net_297 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_500_ net_52 net_181 net_187 net_298 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_501_ net_204 net_298 net_299 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_502_ net_182 net_297 net_299 net_300 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_503_ net_187 net_203 net_53 net_54 net_301 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
+Xu_regs/_504_ net_51 net_302 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+Xu_regs/_505_ net_181 net_200 net_301 net_302 net_203 net_303 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
+Xu_regs/_506_ net_52 net_50 net_183 net_187 net_304 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_507_ net_40 net_37 net_304 net_305 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_508_ net_41 net_40 net_304 net_306 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_509_ net_38 net_41 net_304 net_307 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_510_ net_44 net_38 net_304 net_308 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_511_ net_46 net_44 net_304 net_309 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_512_ net_245 net_162 net_310 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_513_ net_311 net_172 net_310 net_312 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_514_ net_61 net_67 net_189 net_313 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_515_ net_248 net_42 net_289 net_314 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_516_ net_62 net_61 net_189 net_315 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_517_ net_63 net_62 net_189 net_316 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_518_ net_60 net_63 net_189 net_317 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_519_ net_129 net_208 net_318 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_520_ net_248 net_318 net_145 net_319 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_521_ net_65 net_60 net_189 net_320 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_522_ net_58 net_65 net_189 net_321 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_523_ net_169 net_58 net_189 net_322 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_524_ net_37 net_42 net_304 net_323 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_525_ net_47 net_46 net_304 net_324 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_526_ net_47 net_146 net_325 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_527_ net_83 net_99 net_325 net_71 net_326 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
+Xu_regs/_529_ net_271 net_108 net_119 net_107 net_327 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or4_4
+Xu_regs/_530_ net_110 net_111 net_114 net_327 net_328 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_4
+Xu_regs/_531_ net_328 net_115 net_329 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xnor2_1
+Xu_regs/_532_ net_330 net_329 net_331 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_2
+Xu_regs/_533_ net_110 net_111 net_327 net_332 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_2
+Xu_regs/_534_ net_114 net_332 net_333 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xnor2_1
+Xu_regs/_535_ net_330 net_333 net_334 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_2
+Xu_regs/_536_ net_110 net_327 net_111 net_335 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_537_ net_273 net_335 net_330 net_336 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_538_ net_110 net_327 net_337 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_4
+Xu_regs/_539_ net_330 net_337 net_338 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_540_ net_107 net_108 net_271 net_339 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_1
+Xu_regs/_541_ net_119 net_339 net_340 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_542_ net_327 net_340 net_330 net_341 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_543_ net_52 net_183 net_342 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_544_ net_203 net_297 net_342 net_299 net_183 net_343 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai32_1
+Xu_regs/_545_ net_107 net_271 net_108 net_344 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_546_ net_339 net_344 net_330 net_345 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_547_ net_107 net_271 net_346 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_2
+Xu_regs/_548_ net_330 net_346 net_347 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_549_ net_268 net_270 net_348 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_550_ net_105 net_348 net_118 net_349 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_551_ net_271 net_349 net_330 net_350 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_552_ net_105 net_348 net_351 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_553_ net_330 net_351 net_352 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_554_ net_103 net_270 net_104 net_353 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_555_ net_348 net_353 net_330 net_354 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_556_ net_103 net_270 net_355 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_4
+Xu_regs/_557_ net_330 net_355 net_356 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_558_ net_121 net_124 net_357 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_559_ net_270 net_357 net_330 net_358 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_560_ net_169 net_47 net_304 net_359 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_561_ net_53 net_201 net_360 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_562_ net_203 net_360 net_361 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_563_ net_362 net_231 net_363 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_564_ net_310 net_363 net_364 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_565_ net_213 net_175 net_365 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_566_ net_366 net_192 net_367 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_567_ net_191 net_365 net_367 net_368 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_568_ net_253 net_175 net_369 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_569_ net_370 net_192 net_371 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_570_ net_191 net_369 net_371 net_372 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_571_ net_260 net_175 net_373 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_572_ net_374 net_192 net_375 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_573_ net_191 net_373 net_375 net_376 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_574_ net_169 net_66 net_377 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_575_ net_265 net_175 net_377 net_237 net_378 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_576_ net_379 net_192 net_380 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_577_ net_191 net_378 net_380 net_381 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_578_ net_279 net_175 net_382 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and2_1
+Xu_regs/_579_ read_en net_176 net_377 net_362 net_382 net_383 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
+Xu_regs/_580_ net_384 net_192 net_385 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_581_ net_191 net_383 net_385 net_386 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_582_ net_159 net_225 net_387 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
+Xu_regs/_583_ net_164 net_387 net_388 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_584_ net_169 col_sel[1] net_64 net_88 net_389 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
+Xu_regs/_585_ row_sel[1] net_170 net_377 net_390 net_391 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_586_ net_282 net_175 net_176 prog_en net_392 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs/_587_ net_389 net_391 net_392 net_393 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_1
+Xu_regs/_588_ net_394 net_192 net_395 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_589_ net_191 net_393 net_395 net_396 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_590_ net_46 col_sel[1] net_218 net_397 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_591_ miso_oe net_186 net_185 net_398 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs/_592_ net_384 net_198 net_399 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_593_ net_53 net_54 net_400 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs/_594_ net_394 net_193 net_54 net_401 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
+Xu_regs/_595_ net_379 net_400 net_401 net_53 net_302 net_402 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
+Xu_regs/_596_ net_54 net_370 net_403 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
+Xu_regs/_597_ net_197 net_374 net_403 net_53 net_404 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
+Xu_regs/_598_ net_250 net_400 net_198 net_366 net_51 net_405 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
+Xu_regs/_599_ net_399 net_402 net_404 net_405 net_342 net_406 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
+Xu_regs/_600_ net_398 net_406 net_125 net_407 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_601_ net_168 net_398 net_407 net_408 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs/_602_ net_390 net_148 net_409 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs/_603_ net_257 net_140 net_409 net_410 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
+Xu_regs/_604_ net_364 net_411 net_27 net_362 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_605_ net_247 net_411 net_27 net_161 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_606_ net_244 net_411 net_27 net_153 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_607_ net_242 net_411 net_27 net_154 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_608_ net_233 net_411 net_27 net_151 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_609_ net_230 net_411 net_27 net_156 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_610_ net_228 net_411 net_27 net_157 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_611_ net_226 net_411 net_27 net_158 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_612_ net_388 net_411 net_27 net_159 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_613_ net_219 net_412 net_28 col_sel[0] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_614_ net_397 net_412 net_28 col_sel[1] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_615_ net_217 net_412 net_31 row_sel[0] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_616_ net_234 net_412 net_31 row_sel[1] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_617_ net_239 net_412 net_31 net_237 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_618_ net_195 net_412 net_31 net_193 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_619_ net_396 net_412 net_32 net_394 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_620_ net_386 net_412 net_32 net_384 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_621_ net_381 net_412 net_32 net_379 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_622_ net_376 net_412 net_32 net_374 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_623_ net_372 net_412 net_32 net_370 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_624_ net_368 net_412 net_30 net_366 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_625_ net_252 net_412 net_32 net_250 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_626_ net_358 net_411 net_25 net_121 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_627_ net_356 net_411 net_27 net_103 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_628_ net_354 net_411 net_25 net_104 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_629_ net_352 net_411 net_25 net_105 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_630_ net_350 net_411 net_25 net_118 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_631_ net_347 net_411 net_25 net_107 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_632_ net_345 net_411 net_25 net_108 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_633_ net_341 net_411 net_25 net_119 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_634_ net_338 net_411 net_26 net_110 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_635_ net_336 net_411 net_26 net_111 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_636_ net_334 net_411 net_25 net_114 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_637_ net_331 net_411 net_26 net_115 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_638_ net_275 net_411 net_26 net_116 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_639_ net_322 net_412 net_31 net_58 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_640_ net_321 net_412 net_31 net_65 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_641_ net_320 net_411 net_28 net_60 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_642_ net_317 net_411 net_28 net_63 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_643_ net_316 net_411 net_28 net_62 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_644_ net_315 net_411 net_27 net_61 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_645_ net_313 net_411 net_25 net_67 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_646_ net_276 net_411 net_28 net_69 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_647_ net_312 net_411 net_28 net_172 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_648_ net_296 net_412 net_29 net_177 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffsnq_1
+Xu_regs/_649_ net_295 net_412 net_29 net_282 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_650_ net_294 net_412 net_29 net_279 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_651_ net_293 net_411 net_29 net_265 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_652_ net_292 net_411 net_29 net_260 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_653_ net_291 net_411 net_30 net_253 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_654_ net_290 net_411 net_30 net_213 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_655_ net_314 net_411 net_30 net_248 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_656_ net_287 net_412 net_29 net_139 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_657_ net_284 net_412 net_30 net_130 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_658_ net_280 net_412 net_31 net_131 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_659_ net_266 net_412 net_29 net_133 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_660_ net_262 net_412 net_30 net_134 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_661_ net_256 net_412 net_30 net_136 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_662_ net_215 net_412 net_30 net_137 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_663_ net_319 net_412 net_30 net_128 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_664_ net_359 net_412 net_28 net_47 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_665_ net_324 net_411 net_26 net_46 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_666_ net_309 net_411 net_26 net_44 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_667_ net_308 net_411 net_26 net_38 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_668_ net_307 net_411 net_29 net_41 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_669_ net_306 net_411 net_29 net_40 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_670_ net_305 net_411 net_29 net_37 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_671_ net_323 net_411 net_29 net_42 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_672_ net_206 net_412 net_32 net_54 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_673_ net_361 net_412 net_32 net_53 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_674_ net_303 net_412 net_32 net_51 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_675_ net_300 net_412 net_32 net_52 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_676_ net_343 net_412 net_31 net_56 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_677_ net_408 net_412 net_32 net_167 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_678_ net_410 net_411 net_29 net_390 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_679_ net_149 net_411 net_26 net_83 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_680_ net_150 net_411 net_29 prog_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_681_ net_166 net_411 net_28 read_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_2
+Xu_regs/_682_ cs_n net_412 net_31 net_413 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffsnq_1
+Xu_regs/_683_ net_413 net_412 net_31 net_35 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffsnq_1
+Xu_regs/_684_ net_35 net_412 net_31 net_49 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffsnq_1
+Xu_regs/_685_ sclk net_412 net_31 net_414 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_686_ net_414 net_412 net_31 net_184 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_687_ net_184 net_412 net_32 net_186 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_688_ mosi net_412 net_31 net_415 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_689_ net_415 net_412 net_31 net_169 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_690_ sense_in net_412 net_28 net_416 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_691_ net_416 net_412 net_28 net_311 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_692_ net_417 rst_n net_28 net_418 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
+Xu_regs/_693_ net_418 rst_n net_28 net_412 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_4
+Xu_regs/_694_ net_417 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__tieh
+Xu_regs/place5 net_326 net_330 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
+Xu_regs/place6 net_188 net_189 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
+Xu_regs/place7 net_412 net_411 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
+Xu_row_dec/_2_ row_sel[0] net_419 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
+Xu_row_dec/_3_ net_23 net_419 row_sel[1] row_onehot[2] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+Xu_row_dec/_4_ row_sel[1] net_420 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
+Xu_row_dec/_5_ net_23 row_sel[0] net_420 row_onehot[1] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+Xu_row_dec/_6_ net_23 net_419 net_420 row_onehot[0] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
+.ends
+.subckt program_leg PROG_EN READ_EN VDD VSS BL VPP
+XIL_MN1 IL_PENB PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP1 IL_PENB PROG_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN2 IL_RENB READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP2 IL_RENB READ_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP3a IL_3_MID IL_PENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP3b PON READ_EN IL_3_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN3a PON IL_PENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MN3b PON READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP4a IL_4_MID IL_RENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP4b RON_nc PROG_EN IL_4_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN4a RON_nc IL_RENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MN4b RON_nc PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMN5 PONB PON VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMP5 PONB PON VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMLSP1 PG PGB VPP VPP pfet_06v0 L=0.7u W=0.5u nf=1 m=1
+XMLSP2 PGB PG VPP VPP pfet_06v0 L=0.7u W=0.5u nf=1 m=1
+XMLSN1 PG PON VSS VSS nfet_06v0 L=0.7u W=2u nf=1 m=1
+XMLSN2 PGB PONB VSS VSS nfet_06v0 L=0.7u W=2u nf=1 m=1
+XMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u nf=5 m=1
+XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1
+.ends
+.subckt read_leg PROG_EN READ_EN VCLAMP IREF VDD VSS BL SENSE RDATA
+XIL_MN1 IL_PENB PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP1 IL_PENB PROG_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN2 IL_RENB READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP2 IL_RENB READ_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP3a IL_3_MID IL_PENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP3b PON_nc READ_EN IL_3_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN3a PON_nc IL_PENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MN3b PON_nc READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MP4a IL_4_MID IL_RENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MP4b RON PROG_EN IL_4_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XIL_MN4a RON IL_RENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XIL_MN4b RON PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMSW CS RON BL VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XMCL PIN VCLAMP CS VSS nfet_03v3 L=0.28u W=4u nf=1 m=1
+XMPI PIN PIN VDD VDD pfet_03v3 L=1u W=4u nf=1 m=1
+XMPO SENSE PIN VDD VDD pfet_03v3 L=1u W=4u nf=1 m=1
+XMNI IREF IREF VSS VSS nfet_03v3 L=1u W=2u nf=1 m=1
+XMNO SENSE IREF VSS VSS nfet_03v3 L=1u W=2u nf=1 m=1
+XMN6 SB SENSE VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMP6 SB SENSE VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMN7 RDATA SB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMP7 RDATA SB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+.ends
+.subckt demo_legs PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA
+XPG PROG_EN READ_EN VDD VSS BLG_I VPP program_leg
+XRD PROG_EN READ_EN VCLAMP IREF VDD VSS BLG_I SENSE RDATA read_leg
+.ends
+* LVS reference for layout/cell_candidate1/cell_candidate1.gds.
+* Derived from design/netlists/cell_candidate1.spice (do not edit that file):
+* same subcircuit, same device models and connectivity, with the subcircuit's
+* parameters (wcap, lcap, wacc, lacc) resolved to the drawn Minimum x Minimum
+* geometry point, because klt lvs --reference-form subckt-call cannot carry
+* parameter expressions. Only literal geometry differs from the source netlist.
+.subckt cell_candidate1 BL WL PL VB
+XM1 BL WL CN VB nfet_06v0 L=0.70u W=0.42u nf=1 m=1
+XC1 CN PL cap_nmos_03v3 c_width=1.0u c_length=0.28u m=1
+.ends
+* LVS reference for layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds.
+* Derived from design/netlists/cell_candidate1.spice (do not edit that file):
+* same subcircuit, same device models and connectivity, with the subcircuit's
+* parameters (wcap, lcap, wacc, lacc) resolved to the drawn access Minimum x capacitor 2x
+* geometry point, because klt lvs --reference-form subckt-call cannot carry
+* parameter expressions. Only literal geometry differs from the source netlist.
+.subckt cell_candidate1_Amin_G2x BL WL PL VB
+XM1 BL WL CN VB nfet_06v0 L=0.70u W=0.42u nf=1 m=1
+XC1 CN PL cap_nmos_03v3 c_width=2.0u c_length=0.28u m=1
+.ends
+.subckt array_region_i_3x3 BL_0 BL_1 BL_2 WL_0_I WL_1_I WL_2_I PL_0_I PL_1_I PL_2_I VSS
+Xc_0_0 BL_0 WL_0_I PL_0_I VSS cell_candidate1
+Xc_0_1 BL_1 WL_0_I PL_0_I VSS cell_candidate1_Amin_G2x
+Xc_0_2 BL_2 WL_0_I PL_0_I VSS cell_candidate1
+Xc_1_0 BL_0 WL_1_I PL_1_I VSS cell_candidate1_Amin_G2x
+Xc_1_1 BL_1 WL_1_I PL_1_I VSS cell_candidate1
+Xc_1_2 BL_2 WL_1_I PL_1_I VSS cell_candidate1_Amin_G2x
+Xc_2_0 BL_0 WL_2_I PL_2_I VSS cell_candidate1
+Xc_2_1 BL_1 WL_2_I PL_2_I VSS cell_candidate1_Amin_G2x
+Xc_2_2 BL_2 WL_2_I PL_2_I VSS cell_candidate1
+.ends
+.subckt ls_hv06 IN VDDL VSS OUT OUTB VDDH
+XM1 INB IN VSS VSS nfet_03v3 L=0.28u W=2u nf=1 m=1
+XM2 INB IN VDDL VDDL pfet_03v3 L=0.28u W=4u nf=1 m=1
+XM3 OUTB IN VSS VSS nfet_06v0 L=0.7u W=10u nf=1 m=1
+XM4 OUT INB VSS VSS nfet_06v0 L=0.7u W=10u nf=1 m=1
+XM5 OUT OUTB VDDH VDDH pfet_06v0 L=0.55u W=1u nf=1 m=1
+XM6 OUTB OUT VDDH VDDH pfet_06v0 L=0.55u W=1u nf=1 m=1
+.ends
+.subckt pg_n06 A G B VB
+XM1 A G B VB nfet_06v0 L=0.7u W=20u nf=1 m=1
+.ends
+.subckt array_3x3 RSEL_0 RSEL_1 RSEL_2 CSEL_0 CSEL_1 CSEL_2 BLG_I PLG_I VDDH_I VDDL VSS
+Xregion_I BL_0 BL_1 BL_2 WL_0_I WL_1_I WL_2_I PL_0_I PL_1_I PL_2_I VSS array_region_i_3x3
+XLC_0 CSEL_0 VDDL VSS CG_0 CGB_0 VDDH_I ls_hv06
+XPC_0 BLG_I CG_0 BL_0 VSS pg_n06
+XLC_1 CSEL_1 VDDL VSS CG_1 CGB_1 VDDH_I ls_hv06
+XPC_1 BLG_I CG_1 BL_1 VSS pg_n06
+XLC_2 CSEL_2 VDDL VSS CG_2 CGB_2 VDDH_I ls_hv06
+XPC_2 BLG_I CG_2 BL_2 VSS pg_n06
+XLR_0_I RSEL_0 VDDL VSS WL_0_I RGB_0_I VDDH_I ls_hv06
+XPR_0_I PL_0_I WL_0_I PLG_I VSS pg_n06
+XLR_1_I RSEL_1 VDDL VSS WL_1_I RGB_1_I VDDH_I ls_hv06
+XPR_1_I PL_1_I WL_1_I PLG_I VSS pg_n06
+XLR_2_I RSEL_2 VDDL VSS WL_2_I RGB_2_I VDDH_I ls_hv06
+XPR_2_I PL_2_I WL_2_I PLG_I VSS pg_n06
+.ends
+* Intended demo boundary. The host connects its pad drivers and supplies here.
+.subckt demo_top SCLK CS_N MOSI MISO MISO_OE CLK RST_N VDD VSS VPP VDDH_I VCLAMP IREF LEG_VDD VDDL VSS_ANALOG
+XDIGITAL busy clk cs_n miso miso_oe mosi prog_en read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS antifuse_digital_top
+XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in demo_legs
+XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3
+.ends
