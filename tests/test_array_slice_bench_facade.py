@@ -1,14 +1,17 @@
-"""Facade introspection tests for sim/array-slice-bench (issue #517).
+"""Facade introspection tests for sim/array-slice-bench (issues #517, #690).
 
 The #517 split moved the grading and aggregation library into model.py and
 the Markdown/CSV renderers into render.py, leaving run_bench.py as the CLI
-facade re-exporting both through a module ``__getattr__`` (plus a subset
-eagerly at import) -- the same decomposition #461, #466, #471 and #503
-applied to the sibling experiments. These tests pin the names the facade
-must keep listed, that fullband.py shares -- not re-declares -- the
-selected-path thresholds from model.py and ``REGION_NAME`` / the number
-formatter from render.py, and that the split retired the mutable
-module-global ``_CELLS`` cache and the unused ``per_slice_summary``
+facade re-exporting both. #690 finished that: the facade re-exports the
+library surface through a module ``__getattr__`` / ``__dir__`` pair ONLY --
+the CLI qualifies its own calls ``M.*`` / ``RENDER.*`` and re-binds nothing
+eagerly -- and render.py reads model.py's thresholds and aggregation through
+``M.*`` instead of re-binding them. These tests pin the names the facade
+must keep listed, that the former eager re-bindings stay gone, the
+parameters #690 dropped, that fullband.py shares -- not re-declares -- the
+selected-path thresholds from model.py and ``REGION_NAME`` / ``BAND_ORDER``
+/ the number formatter from render.py, and that the split retired the
+mutable module-global ``_CELLS`` cache and the unused ``per_slice_summary``
 plumbing. The ``dir()``/``__getattr__`` mechanism is tested once in
 sim/harness/tests/test_modload.py and its binding to every runner in
 tests/test_runner_facades.py. unittest; also runs under pytest. No
@@ -32,6 +35,17 @@ def _load():
 
 RB = _load()
 
+# The sibling names the CLI re-bound eagerly before #690, by the sibling that
+# defines them: each must still resolve, now read through the facade.
+EAGER_ALIASES = {
+    "analyze": "M",
+    "slice_section": "RENDER", "write_records": "RENDER", "slice_measurement_view": "RENDER",
+    "_jobs_line": "RENDER", "fullband_record_body": "RENDER", "fullband_measurement_view": "RENDER",
+    "fullband_csv": "RENDER",
+}
+# ...and the model.py names render.py re-bound at import before #690.
+RENDER_EAGER_ALIASES = ("ETA_MIN", "RETURN_MIN", "BL_MIN", "PL_MAX", "ISO_MAX", "R_FIL", "region_tables")
+
 
 class DirParity(unittest.TestCase):
     def test_dir_lists_reexported_library_names(self):
@@ -45,8 +59,7 @@ class DirParity(unittest.TestCase):
 
     def test_own_facade_names_stay_listed(self):
         for n in ("main", "run_full_band", "finish_full_band", "run_klt", "merge_reports",
-                  "slim_payload", "write_report_and_digest", "git", "analyze", "slice_section",
-                  "write_records", "slice_measurement_view", "fullband_csv", "M", "RENDER",
+                  "slim_payload", "write_report_and_digest", "git", "M", "RENDER",
                   "G", "B", "ES", "K", "R", "HERE", "REPO"):
             self.assertIn(n, dir(RB), n)
 
@@ -58,6 +71,30 @@ class DirParity(unittest.TestCase):
                   "REGION_NAME", "fmt_e", "slice_section", "orientation_section",
                   "write_records", "_jobs_line"):
             self.assertTrue(hasattr(RB, n), n)
+
+
+class NoEagerRebindings(unittest.TestCase):
+    def test_sibling_surface_is_read_through_not_rebound(self):
+        self.assertEqual(len(EAGER_ALIASES), 8)
+        for name, src in EAGER_ALIASES.items():
+            with self.subTest(name=name):
+                self.assertNotIn(name, vars(RB), f"{name} is eagerly re-bound again")
+                # dir() advertises the public names only; _jobs_line resolves through __getattr__ alone
+                self.assertEqual(name in dir(RB), not name.startswith("_"), name)
+                self.assertIs(getattr(RB, name), getattr(getattr(RB, src), name))
+
+    def test_render_py_reads_model_py_s_surface_through(self):
+        for name in RENDER_EAGER_ALIASES:
+            with self.subTest(name=name):
+                self.assertNotIn(name, vars(RB.RENDER), f"render.py eagerly re-binds M.{name} again")
+
+
+class DroppedParameters(unittest.TestCase):
+    def test_unused_parameters_are_gone(self):
+        for fn, params in ((RB.M.region_tables, ("per",)),
+                           (RB.finish_full_band, ("F", "record_id", "clean", "now", "bands", "reports"))):
+            with self.subTest(fn=fn.__name__):
+                self.assertEqual(tuple(inspect.signature(fn).parameters), params)
 
 
 class FullBandSharesTheLibrary(unittest.TestCase):
@@ -81,6 +118,10 @@ class FullBandSharesTheLibrary(unittest.TestCase):
     def test_region_name_and_formatter_are_render_py_s_objects(self):
         self.assertIs(self.F.REGION_NAME, self.R.REGION_NAME)
         self.assertIs(self.F.e, self.R.fmt_e)
+
+    def test_band_order_is_render_py_s_object(self):
+        self.assertIs(self.F.BAND_ORDER, self.R.BAND_ORDER)
+        self.assertEqual(self.F.BAND_ORDER, ["I", "II", "III"])
 
     def test_fullband_still_owns_its_analysis_surface(self):
         for n in ("AnalysisError", "budget", "analyze_pgoff", "analyze_nat", "analyze_sel",

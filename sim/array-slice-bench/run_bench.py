@@ -63,17 +63,6 @@ from harness.modload import facade_hooks, load_module  # noqa: E402
 M = load_module(HERE / "model.py", "sim_asb_model")
 RENDER = load_module(HERE / "render.py", "sim_asb_render")
 
-# The library surface the CLI below calls directly (everything else is
-# re-exported lazily through __getattr__).
-analyze = M.analyze
-slice_section = RENDER.slice_section
-write_records = RENDER.write_records
-slice_measurement_view = RENDER.slice_measurement_view
-_jobs_line = RENDER._jobs_line
-fullband_record_body = RENDER.fullband_record_body
-fullband_measurement_view = RENDER.fullband_measurement_view
-fullband_csv = RENDER.fullband_csv
-
 
 # Library surface of model.py/render.py, read through live (see modload.facade_hooks).
 __getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
@@ -164,10 +153,10 @@ def run_full_band(a) -> int:
                 write_report_and_digest(rp, slim_payload(rep))
                 reports[(name, variant)][proc] = rep
                 print(f"wrote {rp.relative_to(REPO)}", flush=True)
-    return finish_full_band(F, record_id, clean, now, bands, reports, a)
+    return finish_full_band(F, record_id, clean, now, bands, reports)
 
 
-def finish_full_band(F, record_id, clean, now, bands, reports, a) -> int:
+def finish_full_band(F, record_id, clean, now, bands, reports) -> int:
     pg, nat, sel = [], [], []
     jobs = []
     problems = []
@@ -180,7 +169,7 @@ def finish_full_band(F, record_id, clean, now, bands, reports, a) -> int:
                 problems.append(f"{name}/{variant}: {ex}")
         for variant in B.LEAK_VARIANTS:
             for proc, r in reports[(name, variant)].items():
-                jobs.append(f"- `{variant}` {name} {proc}: " + ", ".join(_jobs_line({proc: r})) +
+                jobs.append(f"- `{variant}` {name} {proc}: " + ", ".join(RENDER._jobs_line({proc: r})) +
                             f"; corners {r['corner_count']} (pass {r['passed']}, fail {r['failed']}, error {r['errored']}, "
                             f"inconclusive {r['inconclusive']})")
     if problems:
@@ -191,11 +180,11 @@ def finish_full_band(F, record_id, clean, now, bands, reports, a) -> int:
     floor_n = sum(1 for r in pg if r["floor_dominated"])
     rec = HERE / "records" / f"{record_id}.md"
     rec.parent.mkdir(parents=True, exist_ok=True)
-    rec.write_text(fullband_record_body(F, record_id, sha, clean, now, pg, nat, sel, floor_n, sel_bad, jobs))
+    rec.write_text(RENDER.fullband_record_body(F, record_id, sha, clean, now, pg, nat, sel, floor_n, sel_bad, jobs))
     meas = REPO / "measurements" / "array-slice-bench"
     meas.mkdir(parents=True, exist_ok=True)
-    (meas / f"{record_id}.md").write_text(fullband_measurement_view(F, record_id, pg, sel))
-    (meas / f"{record_id}.csv").write_text(fullband_csv(pg))
+    (meas / f"{record_id}.md").write_text(RENDER.fullband_measurement_view(F, record_id, pg, sel))
+    (meas / f"{record_id}.csv").write_text(RENDER.fullband_csv(pg))
     print(f"wrote {rec.relative_to(REPO)}, measurements/array-slice-bench/{record_id}.{{md,csv}}")
     worst = max(pg, key=lambda r: r["total"])
     print(f"worst I_leak,total {worst['total']:.3g} A ({worst['band']} {worst['level']} {worst['process']}/{worst['temp']}C); "
@@ -243,8 +232,8 @@ def main():
                 reps.append((proc, run_klt(sl, proc, a.backend, Path("/tmp") / f"klt-sim-{record_id}-{sl}-{proc}")))
         report = merge_reports([r for _p, r in reps])
         payloads = {proc or "all": slim_payload(r) for proc, r in reps}
-        per = analyze(sl, report, REPO)
-        sec, reach, iso, errors = slice_section(sl, report, per,
+        per = M.analyze(sl, report, REPO)
+        sec, reach, iso, errors = RENDER.slice_section(sl, report, per,
                                                 {k: s for k, (_t, s) in payloads.items()},
                                                 write=not a.no_write)
         sections.append(sec)
@@ -261,13 +250,13 @@ def main():
         for s in sections:
             print("\n".join(s))
         return 0 if worst_bad == 0 else 3
-    text = write_records(record_id, sections, clean, now, repo=REPO)
+    text = RENDER.write_records(record_id, sections, clean, now, repo=REPO)
     rec = HERE / "records" / f"{record_id}.md"
     rec.parent.mkdir(parents=True, exist_ok=True)
     rec.write_text(text)
     meas = REPO / "measurements" / "array-slice-bench" / f"{record_id}.md"
     meas.parent.mkdir(parents=True, exist_ok=True)
-    meas.write_text(slice_measurement_view(record_id, sections))
+    meas.write_text(RENDER.slice_measurement_view(record_id, sections))
     print(f"wrote {rec.relative_to(REPO)} and {meas.relative_to(REPO)}")
     if ES.publish_for_runner("array-slice-bench", record_id, HERE / "reports" / record_id, REPO):
         return 1
