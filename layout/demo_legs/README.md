@@ -69,7 +69,7 @@ against 0.25 mm^2, and the 143.92 um width stays under the 234 um digital
 macro, so it adds no core width. [`demo_top`](../demo_top/README.md) places
 this block as drawn in place of the reserve. `scripts/size_demo_variant.py`
 and `spec/run3-demo-sizing.json` live on PR #599 and are not changed here;
-the measured numbers above are the inputs for that update. The 6 um between
+the measured numbers above are applied there at `0c7bc7e1`. The 6 um between
 the legs and the block's own outline are counted once, as the bounding box
 of both legs and their join. The selector connections add no block area:
 they are three Metal5 runs in [`demo_analog`](../demo_analog/README.md)'s
