@@ -3,8 +3,34 @@
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 
+### 2026-12-02
+
+- **Issue #646** (closed): N = 3 digital macro fails post-route setup at ss_125C_1v62 by 0.43 ns (N = 32 closes it)
+- **PR #695**: fix(rtl): close the N = 3 ss_125C_1v62 setup corner via setup_margin_ns
+- **Issue #693** (closed): Finish sim/ facade and helper cleanup: share check_environment in programming-yield, drop the last eager facade aliases and unused parameters across sim/
+- **PR #694**: refactor(sim): share check_environment in programming-yield, drop the last eager facade aliases and unused parameters
+- **Issue #677** (closed): WORK_PLAN plan-body gate and the installed Guide generator disagree on *(held)* annotations (third recurrence after #420/#430)
+- **PR #692**: test(work-plan): accept generator-emitted hold suffixes by section
+- **PR #675**: rtl: record the five-attempt P&R sweep that left the N = 3 hot-corner setup open
+- **Issue #690** (closed): Deduplicate sim/array-slice-bench/make_bench.py and drop eager facade aliases and unused parameters in array-slice-bench and integrated-transition
+- **PR #691**: refactor(sim): share slice-bench deck builders, drop eager facade aliases
+
 ### 2026-12-01
 
+- **Issue #688** (closed): Deduplicate report loaders, transient probes, level stats, and eager aliases across sim/cell-breakdown-model and sim/program-bias-scheme
+- **PR #689**: refactor: route program-bias-scheme's report decoding, one-cell probes, bench submission and level stats through cell-breakdown-model
+- **Issue #683** (closed): Deduplicate the KLayout GDS drawing, diffing, and metal-stack probe helpers copied across eight layout/ scripts
+- **PR #687**: refactor(layout): share the KLayout GDS drawing, diffing, write and metal-stack probe helpers through layout/gds_helpers.py
+- **Issue #685** (closed): program-read-legs record labels its fleet job ids as environment.remote.job_id, which is a klt 0.7-only path
+- **PR #686**: fix: fleet-job-ids label in MC record covers both klt remote shapes
+- **Issue #682** (closed): program-read-legs failure diagnostics read environment.remote with the pre-klt-0.9 shape (job_id / runner_klt_version / client_klt_version)
+- **PR #684**: fix(sim): read klt 0.9 fleet job records in program-read-legs
+- **Issue #679** (closed): Split sim/demo-legs-post-layout/run_experiment.py (1,215 LOC) into model/benches/render siblings behind facade_hooks and remove dead code
+- **PR #680**: refactor(sim): split demo-legs-post-layout runner into model/benches/render siblings
+- **Issue #678** (closed): Deduplicate sim/program-read-legs/run_experiment.py MC/corner paths, drop redundant eager aliases and unused parameters
+- **PR #681**: refactor(sim): dedupe program-read-legs runner orchestration, drop eager aliases and unused params
+- **PR #662**: feat: route the demo legs to the 3 x 3 array and record the 45-corner post-layout run on the assembly
+- **Issue #632** (closed): Ratification-key review comments are truncated to 4438 characters when posted, losing 13-19 KB of findings
 - **PR #673**: test: import-smoke the two sweep scripts loaded only in-process
 - **PR #672**: test: replace ten copied facade-parity tests with two shared tests
 - **PR #670**: docs(sim): publish 90-pair fleet record 20261201-050946-de604aa and store record 015920
