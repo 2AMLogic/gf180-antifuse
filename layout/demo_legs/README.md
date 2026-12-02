@@ -66,11 +66,14 @@ column's height under the digital macro, so the measured block charges
 18.8 um more height at the 308 um core width (about 5,800 um^2) than the
 reserve does; that is inside the 35 um (+10,768 um^2) the 3 x 3 plan holds
 against 0.25 mm^2, and the 143.92 um width stays under the 234 um digital
-macro, so it adds no core width. `scripts/size_demo_variant.py` and
-`spec/run3-demo-sizing.json` live on PR #599 and are not changed here; the
-measured numbers above are the inputs for that update. The 6 um between the
-legs and the block's own outline are counted once, as the bounding box of
-both legs and their join.
+macro, so it adds no core width. [`demo_top`](../demo_top/README.md) places
+this block as drawn in place of the reserve. `scripts/size_demo_variant.py`
+and `spec/run3-demo-sizing.json` live on PR #599 and are not changed here;
+the measured numbers above are the inputs for that update. The 6 um between
+the legs and the block's own outline are counted once, as the bounding box
+of both legs and their join. The selector connections add no block area:
+they are three Metal5 runs in [`demo_analog`](../demo_analog/README.md)'s
+10 um gap and over the array's own channel region.
 
 ## Verification
 
@@ -103,10 +106,11 @@ is [`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md).
 
 ## Not in this directory
 
-The legs are not yet routed to the 3 x 3 array and its selectors: those
-layouts are #633's and did not exist when this block was drawn. The pin
-lanes above are the interface the assembly routes to. Die-level density,
-the pad ring and the assembled top are #635 and #636.
+The legs are routed to the 3 x 3 array and its selectors in
+[`demo_analog`](../demo_analog/README.md), which composes this block with
+`array_3x3` and joins `BLG_I`, `VSS` and the `PLG_I` plate return on
+Metal5; the pin lanes above are the interface it routes to. Die-level
+density, the pad ring and the assembled top are #635 and #636.
 
 ## Reproduction
 

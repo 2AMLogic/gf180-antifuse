@@ -22,7 +22,6 @@ from harness.modload import load_module  # noqa: E402
 PBS = load_module(THIS_DIR / "run_experiment.py", "sim_pbs_cmp")
 CB = PBS.CB
 CASES = ("assumed", "typ", "floor")
-LEVELS = ["rated"] + [f"{f:g}x" for f in CB.TRIG_FRACTIONS]
 ASSUMED_RUNS = {
     "progc": dict(PBS.EXISTING_PROGC),
     "pbs": {1: "20261015-100043-ff07fee", 2: "20261015-091611-ff07fee", 3: "20261015-093632-ff07fee"},
@@ -39,27 +38,6 @@ def load_manifest() -> dict:
 
 def params_for(base: dict, case: str, n: int) -> dict:
     return CB.apply_vbd_case(base, None if case == "assumed" else case, n)
-
-
-def level_stats(cand, params, res, stim: str) -> dict[str, dict]:
-    """Per level: converged/attempted, programmed (st=1) corners, and the largest |V| of each
-    access-device pair over the level's converged corners (worst corner, within one level only)."""
-    rating = CB.ACCESS_RATING_V[cand.n]
-    out = {}
-    for h in LEVELS:
-        cids = [c for c in res.values if CB.level_label(cand, params, stim, CB.corner_level(c)) == h]
-        ok = [c for c in cids if res.outcome[c]["kind"] == "pass"]
-        sts = [res.values[c].get("st") for c in ok]
-        prog = sum(1 for s in sts if s is not None and s > 0.5) if any(s is not None for s in sts) else None
-        mx = {}
-        for k in CB.ACCESS_PAIRS:
-            xs = [CB.abs_extreme(res.values[c], k) for c in ok]
-            xs = [x for x in xs if x is not None]
-            mx[k] = max(xs) if xs else None
-        out[h] = {"att": len(cids), "ok": len(ok), "prog": prog, "mx": mx,
-                  "over": [k for k, v in mx.items() if v is not None and v > rating],
-                  "vlevel": abs(CB.corner_level(cids[0])) if cids else None}
-    return out
 
 
 def cell(s: dict | None) -> str:
@@ -87,9 +65,8 @@ def program_tables(a, base, man) -> None:
         for case in CASES:
             p = params_for(base, case, n)
             rid = man[case]["progc"][str(n)]
-            loaded[(case, "progc")] = (p, CB.results_from_reports(cand, rid, p, benches=("progc_st", "progc_b1m", "progc_b1l")))
-            rid = man[case]["pbs"][str(n)]
-            loaded[(case, "pbs")] = (p, PBS.load_saved(cand, rid, p))
+            loaded[(case, "progc")] = (p, CB.results_from_reports(rid, benches=("progc_st", "progc_b1m", "progc_b1l")))
+            loaded[(case, "pbs")] = (p, PBS.load_saved(man[case]["pbs"][str(n)]))
         for label, stim, bench, key in sets:
             a(f"**{label}** -- one row per stress level; each cell: level voltage, programmed corners / converged, "
               "converged / attempted, access-device pairs whose largest |V| exceeds the rating (worst corner within the level).")
@@ -99,8 +76,8 @@ def program_tables(a, base, man) -> None:
             st = {}
             for case in CASES:
                 p, res = loaded[(case, key)]
-                st[case] = level_stats(cand, p, res[bench], stim) if bench in res else None
-            for h in LEVELS:
+                st[case] = PBS.level_stats(cand, p, res[bench], stim, rating) if bench in res else None
+            for h in PBS.LEVELS:
                 cells = [cell(st[c][h]) if st[c] else "not run" for c in CASES]
                 chg = []
                 for c in ("typ", "floor"):
@@ -125,24 +102,17 @@ def gwd_table(a, base, man) -> None:
     res_by = {}
     for case in CASES:
         p = params_for(base, case, 3)
-        res_by[case] = (p, PBS.load_saved(cand, man[case]["gwd"], p))
+        res_by[case] = (p, PBS.load_saved(man[case]["gwd"]))
     for b in PBS.GWD_BENCHES:
         a(f"**`{b}`**")
         a("")
         a("| Level | " + " | ".join(CASES) + " |")
         a("|---|---|---|---|")
-        for h in LEVELS:
-            cells = []
-            for case in CASES:
-                p, res = res_by[case]
-                r = res.get(b)
-                if r is None:
-                    cells.append("not run")
-                    continue
-                cids = [c for c in r.values if CB.level_label(cand, p, "trigc", CB.corner_level(c)) == h]
-                good = sum(1 for c in cids if r.outcome[c]["kind"] == "pass" and all(
-                    (x := CB.abs_extreme(r.values[c], k)) is not None and x <= rating for k in CB.ACCESS_PAIRS))
-                cells.append(f"{good}/{len(cids)}")
+        stats = {case: (PBS.level_stats(cand, p, res[b], "trigc", rating) if b in res else None)
+                 for case, (p, res) in res_by.items()}
+        for h in PBS.LEVELS:
+            cells = [f"{stats[case][h]['in_rating']}/{stats[case][h]['att']}" if stats[case] else "not run"
+                     for case in CASES]
             a(f"| {h} | " + " | ".join(cells) + " |")
         a("")
 
@@ -160,7 +130,7 @@ def read_table(a, base, man) -> None:
     stats = {}
     for case in CASES:
         p = params_for(base, case, 3)
-        res = CB.results_from_reports(cand, man[case]["bias"], p, benches=(CB.BIAS_BENCH,))[CB.BIAS_BENCH]
+        res = CB.results_from_reports(man[case]["bias"], benches=(CB.BIAS_BENCH,))[CB.BIAS_BENCH]
         stats[case] = {s.name: CB.bias_stats(res.values, res.corner_status, s) for s in CB.BIAS_SCENARIOS}
     def key(t):
         return (t.get("prog_min"), t.get("prog_min_at"), t.get("zero_f_max"), t.get("zero_f_max_at"),

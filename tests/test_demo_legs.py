@@ -14,6 +14,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGS = ROOT / "layout" / "demo_legs"
@@ -203,6 +204,10 @@ class Extraction(unittest.TestCase):
 
 
 class PostLayoutDeck(unittest.TestCase):
+    """The decks drive the routed demo_analog assembly's extraction (layout/demo_analog), not the
+    standalone legs': every device comes from that extraction, and the deck copy only renames,
+    re-binds, instruments and exposes."""
+
     @classmethod
     def setUpClass(cls):
         cls.DL = load_module(SIM / "run_experiment.py", "demo_legs_post_layout_lib")
@@ -211,30 +216,77 @@ class PostLayoutDeck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             design = Path(td) / "design.ngspice"
             design.write_text(".option temp=27\n")
-            pdk = types.SimpleNamespace(variant="gf180mcuD", design_ngspice=design, revision="test-revision-0000")
+            pdk = types.SimpleNamespace(variant="gf180mcuD", variant_dir=Path(td), design_ngspice=design)
             for bench, variants in cls.DL.VARIANTS.items():
                 for variant in variants:
                     if bench.startswith("prog"):
                         body_dir = Path(td) / f"{bench}.{variant}"
                         body_dir.mkdir()
-                        cls.PROG_DECKS[bench, variant] = cls.DL.build(bench, variant, pdk, body_dir, "/opt/pdk/gf180mcuD")
+                        files = cls.DL.deck_files(bench, variant, pdk, body_dir)
+                        cls.PROG_DECKS[bench, variant] = files["body.spice"], json.loads(files["request.json"])["measurements"]
 
-    def test_anonymous_nets_resolve_by_device_identity(self):
-        text, nodes = self.DL.extracted_text()
-        devices = self.DL.cards(text)
-        self.assertEqual(len(devices), 50)
+    def test_the_decks_read_the_assembly_extraction(self):
+        self.assertEqual(self.DL.EXTRACTED, ROOT / "layout/demo_analog/pex/extracted.spice")
+        self.assertEqual(self.DL.GDS, ROOT / "layout/demo_analog/demo_analog.gds")
+        self.assertEqual(self.DL.CAP_VALUE, {"Gmin": 1.232e-15, "G2x": 2.464e-15})
+        self.assertAlmostEqual(self.DL.V_BD_ASSUMED, 8.0)
+        self.assertEqual(self.DL.ADDRESSES, {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (1, 0),
+                                             "read": (1, 1), "excl": (1, 1)})
+
+    def test_anonymous_nets_resolve_by_device_identity_and_position(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        self.assertEqual(len(self.DL.cards(self.DL.EXTRACTED.read_text())), 110)
+        self.assertEqual(sum(line.startswith("X$") for line in text.splitlines()), 110)
+        self.assertNotIn("\\$", text)
+        self.assertEqual(text.count(" ppolyf_u_2k_6p0 "), 1)
         for key in self.DL.NAMED:
             self.assertEqual(nodes[key], "N_" + key)
-            self.assertNotRegex(text, r"\\\$" + {"RB_TOP": "16", "PG": "12", "PGB": "15", "PON": "9",
-                                                "PONB": "7", "CS": "25", "RON": "22", "PIN": "27",
-                                                "SENSE": "28"}[key] + r"(?!\d)")
-        self.assertEqual(text.count(" ppolyf_u_2k_6p0 "), 1)
-        self.assertEqual(self.DL.cards(text)[0]["model"], "nfet_03v3")
-        # the star resistors the leg currents are read across
-        self.assertEqual(nodes["PROG_CURRENT"][0], "BLG_I__t0")
-        self.assertEqual(nodes["READ_CURRENT"][0], "BLG_I__t1")
-        self.assertAlmostEqual(nodes["PROG_CURRENT"][1], 40.67, delta=0.05)
-        self.assertAlmostEqual(nodes["READ_CURRENT"][1], 9.70, delta=0.05)
+        self.assertEqual(sorted(nodes["PORTS"]), ["BLG_I", "CSEL_0", "CSEL_1", "CSEL_2", "IREF", "PROG_EN", "RDATA", "READ_EN",
+                                                  "RSEL_0", "RSEL_1", "RSEL_2", "VCLAMP", "VDD", "VDDH_I", "VDDL", "VPP", "VSS"])
+        sites = nodes["CELLS"]
+        self.assertEqual(len(sites), 9)
+        for (r, c), site in sites.items():
+            self.assertEqual(site["geom"], "Gmin" if (r + c) % 2 == 0 else "G2x")
+            self.assertEqual(site["position_um"], [172.22 + 12 * c, 1.44 + 9 * r])
+        # the nine extracted linear capacitors re-bound to the PDK model at the drawn width
+        bound = [line for line in text.splitlines() if " cap_nmos_03v3 " in line]
+        self.assertEqual(len(bound), 9)
+        self.assertEqual(sum("c_width=1.0u" in line for line in bound), 5)
+        self.assertEqual(sum("c_width=2.0u" in line for line in bound), 4)
+        self.assertTrue(all("c_length=0.28u m=1" in line for line in bound))
+        self.assertFalse(any(line.startswith("C$") for line in text.splitlines()))
+
+    def test_the_selected_cell_gets_its_branch_ammeter_and_exposed_capacitor(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        sel = nodes["CELLS"][1, 1]
+        self.assertEqual(sel["geom"], "Gmin")
+        self.assertIn(f"R_5_t2 N_AMC N5 {nodes['AMMETER_OHMS']}", text)
+        self.assertIn(f"VAMC N_AMC {sel['bl']} DC 0", text)
+        self.assertEqual((sel["bl"], nodes["SEL_CN"], nodes["SEL_PL"]), ("N5__t2", "N_SEL_CN", "N_SEL_PL"))
+        self.assertEqual(nodes["AMMETER"], "vamc")
+        self.assertEqual(self.DL.ammeter("xmda"), "i(v.xmda.vamc)")
+        text10, nodes10 = self.DL.extracted_text((1, 0))
+        self.assertEqual(nodes10["CELLS"][1, 0]["geom"], "G2x")
+        self.assertIn(f"VAMC N_AMC {nodes10['CELLS'][1, 0]['bl']} DC 0", text10)
+        self.assertNotIn("N_SEL_CN", nodes10["CELLS"][1, 1]["cap_cn"])
+        with self.assertRaises(ValueError):            # a deck copy must find exactly one base-class ballast card
+            self._wrong_extraction()
+
+    def _wrong_extraction(self):
+        with tempfile.TemporaryDirectory() as td:       # never the tracked extraction
+            copy = Path(td) / "extracted.spice"
+            copy.write_text(self.DL.EXTRACTED.read_text().replace(" ppolyf_u_2k ", " ppolyf_u_2k_6p0 "))
+            return self.DL.extracted_text((1, 1), source=copy)
+
+    def test_leg_currents_are_summed_over_their_star_branches(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        self.assertEqual(nodes["PROG_CURRENT"], [("BLG_I__t1", 18.7759721714)])
+        self.assertEqual(len(nodes["READ_CURRENT"]), 5)              # one branch per read-switch finger
+        self.assertEqual(sorted(t for t, _ in nodes["READ_CURRENT"]), [f"BLG_I__t{k}" for k in (2, 5, 6, 7, 8)])
+        self.assertAlmostEqual(nodes["AMMETER_OHMS"], 30.2117, delta=1e-3)
+        self.assertEqual(self.DL.current("xmleg", "mblg", [("blg_i__t0", 40.6698)]), "(v(xmleg.blg_i__t0)-v(mblg))/40.6698")
+        self.assertEqual(self.DL.current("x", "b", [("t1", 1.0), ("t2", 2.0)]), "(v(x.t1)-v(b))/1+(v(x.t2)-v(b))/2")
+        self.assertEqual(self.DL.hub("N3__t0"), "N3")
 
     def test_demo_bias_and_study_pulse_are_the_recorded_ones(self):
         self.assertEqual(self.DL.VPP_DEMO, 6.0)
@@ -242,9 +294,9 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(self.DL.TEMPS, (-40, 27, 125))
         self.assertEqual((self.DL.T1, self.DL.TR, self.DL.TW), (1e-6, 100e-9, 10e-6))
         self.assertEqual(self.DL.RATING_V, 6.0)
+        self.assertEqual(self.DL.RATING_33_V, 3.3)
         self.assertEqual(self.DL.I_TARGET_MAX_ASSUMED, 1e-3)
         self.assertEqual(self.DL.R_PROG_ASSUMED, {"p10k": 1e4, "p100k": 1e5})
-        self.assertEqual(self.DL.ADDRESSES, {"prog_a11_vdd": (1, 1), "prog_a11_ride": (1, 1), "prog_a10_ride": (1, 0)})
         self.assertEqual(self.DL.BATCH_OPTS["capacity_wait_s"], 1800)
         self.assertGreaterEqual(self.DL.BATCH_OPTS["capacity_wait_s"], 600)
 
@@ -259,49 +311,267 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(request["remote"], {"hosts": 5})
         self.assertEqual(self.DL.make_request("read", [], 45)["analysis"], {"kind": "op", "args": ""})
 
-    def test_leg_current_is_read_across_the_terminal_resistor(self):
-        expr = self.DL.current("xmleg", "mblg", ("blg_i__t0", 40.6698))
-        self.assertEqual(expr, "(v(xmleg.blg_i__t0)-v(mblg))/40.6698")
-        self.assertEqual(self.DL.hub("BLG_I__t3"), "BLG_I")
-        self.assertEqual(self.DL.hub("\\$16__t2"), "$16")
+    def test_one_assembly_instance_per_copy_with_ideal_selects(self):
+        ports = ["BLG_I", "CSEL_0", "CSEL_1", "CSEL_2", "IREF", "PROG_EN", "RDATA", "READ_EN", "RSEL_0", "RSEL_1", "RSEL_2",
+                 "VCLAMP", "VDD", "VDDH_I", "VDDL", "VPP", "VSS"]
+        card = self.DL.analog("U", ports, "ublg")
+        words = card.split()
+        self.assertEqual((words[0], words[-1]), ("XUDA", "demo_analog"))
+        mapping = dict(zip(ports, words[1:-1], strict=True))
+        self.assertEqual(mapping["BLG_I"], "ublg")
+        self.assertEqual((mapping["VDD"], mapping["VDDL"], mapping["VDDH_I"], mapping["VPP"], mapping["VSS"], mapping["VCLAMP"]),
+                         ("vdd", "vddl", "vddh", "vpp", "0", "vclamp"))
+        self.assertEqual((mapping["PROG_EN"], mapping["READ_EN"], mapping["RDATA"], mapping["IREF"]),
+                         ("uprog_en", "uread_en", "urdata", "uiref"))
+        with self.assertRaises(ValueError):
+            self.DL.analog("U", ports[:-1], "ublg")
+        selects = self.DL.selects("M", (1, 0))
+        self.assertIn("EMRSEL1 mrsel1 0 vddl 0 1", selects)
+        self.assertIn("EMCSEL0 mcsel0 0 vddl 0 1", selects)
+        self.assertIn("VMCSEL1 mcsel1 0 DC 0", selects)
+        self.assertEqual(sum(line.startswith("E") for line in selects), 2)
+        self.assertEqual(len(selects), 6)
+        self.assertIn("EVDDL vddl 0 vdd 0 1", self.DL.shared_supplies())
+        self.assertIn("BVDDH vddh 0 V = 'v(vdd) + v(vpp)*(af_edge((time-t1)/tr) - af_edge((time-t1-tr-tw)/tr))'", self.DL.ride())
+        self.assertEqual(self.DL.enables("U", 0.0, 1.0), ["IUIREF 0 uiref DC 1.000000e-06", "EUREN uread_en 0 vdd 0 1.000000e+00",
+                                                        "EUPEN uprog_en 0 vdd 0 0.000000e+00"])
+
+    def test_leg_pairs_cover_the_6v_devices_and_the_33v_clamp(self):
+        pairs = {"ds", "gs", "gd", "gb", "db", "sb"}
+        groups = ("sw", "lsp1", "lsp2", "lsn1", "lsn2", "rsw", "cl")
+        self.assertEqual(set(self.DL.LEG_PAIRS), {f"{group}_{pair}" for group in groups for pair in pairs})
+        self.assertEqual(self.DL.CB.TERMINAL_PAIRS["ox"], ("cn", "pl", self.DL.CB.TERMINAL_PAIRS["ox"][2]))
+        self.assertEqual(self.DL.CELL_PAIRS, ("ox",) + tuple(self.DL.CB.ACCESS_PAIRS))
+
+    def test_analysis_reports_failures_and_keeps_the_ride_overstress_apart(self):
+        base = {"isel_mx": 4e-6}
+        for tag in ("sel", "nb0", "nb2"):
+            for key in self.DL.CELL_PAIRS:
+                base[f"{tag}_mx_{key}"] = 9.3 if key == "gb" else 6.2 if key in ("cj", "bj") else 2.0
+                base[f"{tag}_mn_{key}"] = -0.1
+        for key in self.DL.LEG_PAIRS:
+            base[f"leg_mx_{key}_f0"] = {"lsp1_ds": 6.5, "cl_db": 3.49}.get(key, 1.0)
+            base[f"leg_mn_{key}_f0"] = -0.1
+        base.update({"nb0_vbl_mid": 2.1, "nb0_vcn_mid": 2.1, "nb2_vbl_mid": 2.1, "nb2_vcn_mid": 2.1})
+        sites = self.DL.cells(self.DL.cards(self.DL.EXTRACTED.read_text()))
+        table = {"c1": ({}, dict(base)), "c2": ({}, {**base, "isel_mx": 2e-3, "st_end": 1.0})}
+        a = self.DL.analyze_prog(table, sites, (1, 1), "ride")
+        self.assertEqual(a["n"], 2)
+        self.assertEqual(a["compliance"], (2e-3, "c2"))
+        self.assertEqual(a["nb"].keys(), {"(1, 0) G2x", "(1, 2) G2x"})
+        text = " ".join(a["failures"])
+        self.assertIn("compliance", text)
+        self.assertIn("breakdown", text)
+        self.assertIn("selected cj", text)
+        self.assertNotIn("selected gb", text)                       # the ride convention's own overstress
+        self.assertNotIn("wc", text)
+        self.assertIn("lsp1_ds_f0 +6.500 V", text)
+        self.assertIn("cl_db_f0 +3.490 V > 3.3 V", text)
+        self.assertEqual(len(a["legs"]), 90)
+        self.assertEqual(a["legs"]["lsp1_ds_f0"][0], 6.5)
+        a_vdd = self.DL.analyze_prog({"c1": ({}, dict(base, st_end=None))}, sites, (1, 1), "vdd")
+        self.assertIn("access rating: selected gb reaches 9.300 V", " ".join(a_vdd["failures"]))
+        read = self.DL.analyze_read({"c1": ({"VDD": 3.3}, {"u_ird": 1e-12, "p10k_ird": 3e-5, "p100k_ird": 8e-6, "u_vrdata": 0.0,
+                                                                 "p10k_vrdata": 3.3, "p100k_vrdata": 0.1}),
+                                     "c2": ({"VDD": 3.3}, {"u_ird": 1e-12, "p10k_ird": 3e-5, "p100k_ird": 8e-6, "u_vrdata": 0.0,
+                                                          "p10k_vrdata": 3.3, "p100k_vrdata": 3.3})})
+        self.assertEqual([r["wrong"] for r in read["rows"]], [[], [], ["c1"]])
+        self.assertIn("100 kohm (ASSUMED) decided wrong at 1/2", read["failures"][0])
+        excl_row = {"p0r0_bl0_ipg": 1e-12, "p0r0_bl0_ird": 1e-14, "p0r0_bl6_ipg": 1e-15, "p0r0_bl6_ird": -1e-12,
+                    "p1r0_bl0_ipg": 7e-4, "p1r0_bl0_ird": 1e-14, "p1r0_bl6_ipg": 0.0, "p1r0_bl6_ird": -1e-12,
+                    "p0r1_bl0_ipg": 1e-12, "p0r1_bl0_ird": 4.7e-5, "p0r1_bl6_ipg": 1e-15, "p0r1_bl6_ird": -1e-12,
+                    "p1r1_bl0_ipg": 6e-12, "p1r1_bl0_ird": 2e-14, "p1r1_bl6_ipg": 1e-15, "p1r1_bl6_ird": -1e-12}
+        excl = self.DL.analyze_excl({"c1": ({}, excl_row), "c2": ({}, {**excl_row, "p1r1_bl0_ipg": 1e-3})})
+        self.assertEqual([ok for _, ok in excl["rows"]], [True, False])
+        self.assertEqual(excl["bad"], [("c2", "p1r1_bl0", "prog=1.000e-03 read=2.000e-14")])
+        self.assertEqual(excl["on_min"]["program"], (7e-4, "`c1` p1r0_bl0"))
+        self.assertEqual(excl["off_leak"], (1e-3, "`c2` p1r1_bl0 program leg"))
+        # a disabled leg sinking current is as much a violation as one sourcing it
+        sink = self.DL.analyze_excl({"c1": ({}, {**excl_row, "p1r1_bl6_ird": -1e-3})})
+        self.assertEqual([ok for _, ok in sink["rows"]], [False])
+        self.assertEqual(sink["bad"], [("c1", "p1r1_bl6", "prog=1.000e-15 read=-1.000e-03")])
+        self.assertEqual(sink["off_leak"][0], 1e-3)
+
+    def test_probes_sit_on_the_extracted_device_terminals(self):
+        text, nodes = self.DL.extracted_text((1, 1))
+        cards = {line.split()[0]: line.split() for line in text.splitlines() if line.startswith("X$")}
+        terms = nodes["LEG_TERMS"]
+        # Resolve D/S from the schematic drain on each finger. The bulk is
+        # always card terminal four, including when D or S shares its hub.
+        drain = {"sw": "N_RB_TOP", "rsw": "N_CS", "lsn1": "N_PG", "lsn2": "N_PGB",
+                 "lsp1": "N_PG", "lsp2": "N_PGB", "cl": "N_PIN"}
+        for role, devices in nodes["ROLES"].items():
+            for suffix in ("ds", "gs", "gd", "db", "gb", "sb"):
+                expected = []
+                for device in devices:
+                    d, g, s, b = cards[device["name"]][1:5]
+                    if d.split("__")[0] != drain[role]:
+                        d, s = s, d
+                    self.assertEqual(d.split("__")[0], drain[role])
+                    pins = {"d": d, "g": g, "s": s, "b": b}
+                    expected.append(tuple(pins[t] for t in suffix))
+                self.assertEqual(terms[f"{role}_{suffix}"], expected)
+        # each shifter pull-up's drain-source pair is its own drain (PG / PGB) to the VPP source terminal, not PG to PGB
+        for key, drain in (("lsp1_ds", "N_PG__"), ("lsp2_ds", "N_PGB__")):
+            (a, b), = terms[key]
+            self.assertTrue(a.startswith(drain) and b.startswith("VPP__"), (key, a, b))
+        (a, b), = terms["cl_gs"]            # the clamp's gate to its source CS, never to ground
+        self.assertTrue(a.startswith("VCLAMP__") and b.startswith("N_CS__"), (a, b))
+        # every terminal pair belongs to one card, and no probe uses a hub name
+        for key, pairs in terms.items():
+            for a, b in pairs:
+                self.assertIn("__t", a)
+                self.assertIn("__t", b)
+                self.assertNotEqual(a, b)
+                self.assertTrue(any(a in w and b in w for w in cards.values()), (key, a, b))
+        sel = nodes["SELECTED_CELL"]
+        access, = [w for w in cards.values() if w[1] == sel["bl"]]
+        self.assertEqual((access[3], access[4]), (sel["cn"], sel["vb"]))
+        self.assertNotEqual(sel["cap_cn"], sel["cn"])
+        body, meas = self.PROG_DECKS["prog_a11_ride", "b1m"]
+        lines = body.splitlines()
+        self.assertIn("BDsel_ox dsel_ox 0 V = 'v(xmda.n_sel_cn)-v(xmda.n_sel_pl)'", lines)
+        self.assertIn(f"BDsel_cj dsel_cj 0 V = 'v(xmda.{sel['cn'].lower()})-v(xmda.{sel['vb'].lower()})'", lines)
+        self.assertIn(f"BDsel_gb dsel_gb 0 V = 'v(xmda.{sel['wl'].lower()})-v(xmda.{sel['vb'].lower()})'", lines)
+        self.assertFalse([l for l in lines if l.startswith("BD") and "v(0)" in l])
+        for key, pairs in terms.items():
+            for i, (a, b) in enumerate(pairs):
+                self.assertIn(f"BDL_{key}_f{i} dl_{key}_f{i} 0 V = 'v(xmda.{a.lower()})-v(xmda.{b.lower()})'", lines)
+
+    def test_record_inputs_are_verified_and_committed_evidence_is_kept(self):
+        # Both an unverified partial and a historical committed record are refused
+        # before deck generation, storage or deletion.
+        self.assertEqual(self.DL.run(None, None, "20261201-015920-be2fefb", []), 2)
+        self.assertEqual(self.DL.run(None, None, "00000000-000000-nothing", []), 2)
+        self.assertEqual(self.DL.render_only(None, "00000000-000000-nothing", None), 2)
+        self.assertTrue(self.DL.tracked("sim/demo-legs-post-layout/run_experiment.py"))
+        self.assertFalse(self.DL.tracked("sim/demo-legs-post-layout/no-such-file"))
+
+    def test_resume_binds_the_generated_deck_request_models_and_saved_report(self):
+        dl = self.DL
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            model = root / "libs.tech/ngspice/sm141064.ngspice"
+            model.parent.mkdir(parents=True)
+            include = model.parent / "nested.spice"
+            model.write_text(".lib 'nested.spice' typical\n")
+            include.write_text("* device model\n")
+            design = root / "design.ngspice"
+            design.write_text(".option temp=27\n")
+            pdk = types.SimpleNamespace(variant_dir=root, revision="pinned",
+                                        variant="gf180mcuD", design_ngspice=design)
+            def inputs():
+                decks = dl.deck_plan(pdk, "run")
+                return decks, dl.input_fingerprint(pdk, decks)
+
+            decks, original = inputs()
+            (root / "inputs.json").write_text(json.dumps(original))
+            bench = root / "read"
+            bench.mkdir()
+            for name, content in decks["read"].items():
+                (bench / name).write_text(content)
+            report = bench / "report.json"
+            report.write_text('{"status":"pass"}')
+            receipt = dl.report_receipt(original, "read", report)
+            (bench / "report-inputs.json").write_text(json.dumps(receipt))
+            self.assertIsNone(dl.check_inputs(root, inputs()[1]))
+            for setting, value in (("VPP_DEMO", 4), ("TEMPS", (27,))):
+                with mock.patch.object(dl.M, setting, value):
+                    self.assertIsNotNone(dl.check_inputs(root, inputs()[1]))
+            include.write_text("* changed model under same revision\n")
+            self.assertIsNotNone(dl.check_inputs(root, inputs()[1]))
+            for filename in decks["read"]:
+                path = bench / filename
+                path.write_text("changed")
+                self.assertIn(filename, dl.check_inputs(root, original))
+                path.write_text(decks["read"][filename])
+            report.write_text('{"status":"pass_partial"}')
+            self.assertIn("receipt", dl.check_inputs(root, original))
+
+    def test_failed_decks_render_counts_and_diagnostics_without_electrical_conclusions(self):
+        dl = self.DL
+        error = {"corner_id": "ff", "status": "error",
+                 "diagnostics": [{"code": "engine_aborted", "message": "no transient solution"}]}
+        report = {"corner_count": 45, "passed": 0, "failed": 0, "errored": 45,
+                  "inconclusive": 0, "corners": [error]}
+        results = {name: {"status": "error", "report": report} for name in dl.expected_decks()}
+        text = dl.render("failed", results, None)
+        for fragment in ("passed 0, failed 0, errored 45", "No measurements from passing corners",
+                         "`engine_aborted` at `ff`", "no transient solution"):
+            self.assertEqual(text.count(fragment), 7)
+        self.assertNotIn("Failures against the limits", text)
+
+    def test_failed_rerender_keeps_uncommitted_summary_and_never_publishes(self):
+        dl = self.DL
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            exp = root / "sim" / "demo"
+            run = exp / "corners" / "interrupted"
+            run.mkdir(parents=True)
+            (run / "inputs.json").write_text('{"decks": {}}')
+            record = exp / "records" / "interrupted.md"
+            record.parent.mkdir()
+            record.write_text("previous summary")
+            pdk = types.SimpleNamespace(variant_dir=root)
+            with (mock.patch.object(dl, "REPO_ROOT", root), mock.patch.object(dl, "THIS_DIR", exp),
+                  mock.patch.object(dl, "deck_plan", return_value={}),
+                  mock.patch.object(dl, "input_fingerprint", return_value={"decks": {}}),
+                  mock.patch.object(dl.RENDER, "render", side_effect=ValueError("bad report")),
+                  mock.patch.object(dl.ES, "publish_for_runner") as publish, mock.patch.dict(dl.os.environ)):
+                with self.assertRaisesRegex(ValueError, "bad report"):
+                    dl.run(pdk, None, "interrupted", [])
+                publish.assert_not_called()
+            self.assertEqual(record.read_text(), "previous summary")
+
+    def test_outcome_states_the_coverage_it_has(self):
+        report = {"status": "pass_partial", "corner_count": 45, "passed": 40, "failed": 0, "errored": 5, "inconclusive": 0, "corners": []}
+        pex = json.loads((ROOT / "layout/demo_analog/pex/pex_report.json").read_text())
+        self.assertTrue(pex)
+        text = self.DL.render("rid", {"excl": {"status": "pass_partial", "remote": None, "error": None, "report": report}}, None,
+                              expected=["excl", "read"])
+        self.assertNotIn("Every bench passed", text)
+        self.assertIn("corners passed 40 of 45 requested", text)
+        self.assertIn("Not run in this record: `read`", text)
+        self.assertIn("Partial coverage (`pass_partial`): `excl`", text)
 
     def test_selected_cell_current_is_read_through_its_own_bit_line_ammeter(self):
-        """Every program-bench variant puts a 0 V source between the selected
-        column's BL node and the selected cell's own BL pin, with nothing else on
+        """Every program-bench variant splits the selected cell's bit-line star resistor around a
+        0 V source inside the extracted subcircuit, + toward the column net, with nothing else on
         that branch; isel_* read it and ipg_mid/ird_mid read the leg currents."""
         self.assertEqual(set(self.PROG_DECKS), {("prog_a11_vdd", "b1m"), ("prog_a11_ride", "st"),
                                                ("prog_a11_ride", "b1m"), ("prog_a10_ride", "st"),
                                                ("prog_a10_ride", "b1m")})
-        _, nodes = self.DL.extracted_text()
         at = f" AT={self.DL.CB.fmt(self.DL.TMID)}"
         for (bench, variant), (body, meas) in self.PROG_DECKS.items():
             with self.subTest(bench=bench, variant=variant):
                 r, c = self.DL.ADDRESSES[bench]
+                _, nodes = self.DL.extracted_text((r, c))
+                sel = nodes["CELLS"][r, c]
                 lines = body.splitlines()
-                cards = [line.split() for line in lines if line and line[0] not in "*."]
-                by_name = {words[0]: words for words in cards}
-                # column BL node mbl<c> -> ammeter -> mblc -> the selected cell's BL pin
-                self.assertEqual([w for w in cards if w[0].upper() == "VMAMC"],
-                                 [["VMAMC", f"mbl{c}", "mblc", "DC", "0"]])
-                self.assertEqual(by_name[f"XMPC{c}"][1:], ["mblg", f"mcg{c}", f"mbl{c}", "0", "pg_n06"])
-                self.assertEqual(by_name[f"XMC{r}{c}"][1:5], ["mblc", f"mwl{r}", f"mpl{r}", "0"])
-                # nothing but the selected cell hangs off the ammeter's cell side
-                self.assertEqual(sorted(w[0] for w in cards if "mblc" in w[1:]), sorted(["VMAMC", f"XMC{r}{c}"]))
-                for rr in range(3):
-                    if rr != r:
-                        self.assertEqual(by_name[f"XMC{rr}{c}"][1], f"mbl{c}")
+                deck = self.DL.extracted_text((r, c))[0]
+                cards = [line.split() for line in deck.splitlines() if line and line[0] not in "*.+"]
+                # the column net's hub -> star resistor -> N_AMC -> ammeter -> the selected cell's BL terminal
+                self.assertEqual([w for w in cards if w[0] == "VAMC"], [["VAMC", "N_AMC", sel["bl"], "DC", "0"]])
+                resistor, = [w for w in cards if w[0].startswith("R") and "N_AMC" in w[1:]]
+                self.assertEqual(resistor[:3], [f"R_{self.DL.hub(sel['bl'])[1:]}_t{sel['bl'].split('__t')[1]}", "N_AMC", self.DL.hub(sel["bl"])])
+                self.assertEqual(resistor[3], f"{nodes['AMMETER_OHMS']}")
+                self.assertEqual(sorted(w[0] for w in cards if "N_AMC" in w[1:]), sorted(["VAMC", resistor[0]]))
+                # the selected cell's access device is the one card whose drain is that terminal
+                access, = [w for w in cards if len(w) > 4 and w[1] == sel["bl"]]
+                self.assertEqual((access[2], access[3], access[5]), (sel["wl"], sel["cn"], "nfet_06v0"))
                 spice = {m["name"]: m["spice"] for m in meas}
                 units = {m["name"]: m["unit"] for m in meas}
                 currents = ("isel_mx", "isel_mn", "isel_mid", "ipg_mid", "ird_mid")
                 self.assertEqual([units[n] for n in currents], ["A"] * 5)
+                ammeter = self.DL.ammeter("xmda")
                 self.assertEqual([spice[n] for n in ("isel_mx", "isel_mn", "isel_mid")],
-                                 [".meas tran isel_mx MAX i(vmamc)", ".meas tran isel_mn MIN i(vmamc)",
-                                  ".meas tran isel_mid FIND i(vmamc)" + at])
+                                 [f".meas tran isel_mx MAX {ammeter}", f".meas tran isel_mn MIN {ammeter}",
+                                  f".meas tran isel_mid FIND {ammeter}" + at])
                 self.assertEqual([spice[n] for n in ("ipg_mid", "ird_mid")],
                                  [".meas tran ipg_mid FIND v(ipg)" + at, ".meas tran ird_mid FIND v(ird)" + at])
-                self.assertIn(f"BIPG ipg 0 V = '{self.DL.current('xmleg', 'mblg', nodes['PROG_CURRENT'])}'", lines)
-                self.assertIn(f"BIRD ird 0 V = '{self.DL.current('xmleg', 'mblg', nodes['READ_CURRENT'])}'", lines)
-
+                self.assertIn(f"BIPG ipg 0 V = '{self.DL.current('xmda', 'mblg', nodes['PROG_CURRENT'])}'", lines)
+                self.assertIn(f"BIRD ird 0 V = '{self.DL.current('xmda', 'mblg', nodes['READ_CURRENT'])}'", lines)
+                self.assertIn("XMDA mblg mcsel0 mcsel1 mcsel2 miref mprog_en mrdata mread_en mrsel0 mrsel1 mrsel2 vclamp vdd vddh vddl vpp 0 demo_analog", lines)
 
 if __name__ == "__main__":
     unittest.main()

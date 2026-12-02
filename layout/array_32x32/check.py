@@ -6,6 +6,7 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+import sys
 import tempfile
 
 import klayout.db as db
@@ -13,8 +14,8 @@ import klayout.db as db
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 SOURCE = LAYOUT.parent / "design/netlists/array_32x32.spice"
-METAL = (34, 36, 42, 46, 81)
-VIA = (35, 38, 40, 41)
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import METALS, metal_stack_graph, write_gds
 
 
 def committed_region(band):
@@ -73,7 +74,7 @@ def original_pins(layout, cell, master, pins):
         if not (left ^ right).is_empty():
             raise ValueError(f"Imported masks differ on {cell.name} {info}")
     sites = {}
-    for number in METAL:
+    for number in METALS:
         for text in db.Texts(original.shapes(source.layer(number, 10))).each():
             if text.string in sites:
                 raise ValueError(f"Duplicate source terminal on {cell.name}: {text.string}")
@@ -95,26 +96,7 @@ def probe(path, fault=None, hv10_directory=None, target=TARGET):
         placements = inst.cell_inst.size()
         if placements != 1:
             raise ValueError(f"Expected one physical placement for {inst.property(1)}, found {placements}")
-    graph = db.LayoutToNetlist(top.name, layout.dbu)
-    conductors = {}
-    for number in METAL:
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(layer, f"metal_{number}")
-        graph.connect(layer)
-        conductors[number] = layer
-    for i, number in enumerate(VIA):
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(layer, f"via_{number}")
-        graph.connect(layer)
-        graph.connect(conductors[METAL[i]], layer)
-        graph.connect(layer, conductors[METAL[i+1]])
-    graph.extract_netlist()
-
-    def island(number, point):
-        net = graph.probe_net(conductors[number], point)
-        if net is None:
-            raise ValueError(f"Missing conductor at {point} on {number}")
-        return net.cluster_id
+    _, _, island = metal_stack_graph(layout, top)
 
     selectors, public = source_wiring(target)
     connections = defaultdict(set)
@@ -222,9 +204,7 @@ def fault_copy(source, kind, sites, dest, target=TARGET):
         shapes.insert(db.Box(b.x-250, min(a.y,b.y)-250, b.x+250, max(a.y,b.y)+250))
     else:
         raise ValueError(f"Unknown physical control {kind}")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(dest), options)
+    write_gds(layout, dest)
 
 
 def main():

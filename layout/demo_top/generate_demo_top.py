@@ -9,9 +9,11 @@ its pads:
 
   * the digital macro ``antifuse_digital_top`` routed at N = 3
     (rtl/pnr/n3/antifuse_digital_top.gds), top left;
-  * a reserved, unrouted 200 x 50 um block for the program and read legs, their
-    interlock and the local interface, below the macro -- an allowance, not a
-    layout: no leg GDS exists yet (schematics and netlists only);
+  * the program and read legs, ``demo_legs`` (layout/demo_legs, issue #634),
+    below the macro, placed as drawn: 143.92 x 68.80 um, the measured block in
+    place of the 200 x 50 um allowance PR #599 reserved. The legs reach the
+    array's selectors in layout/demo_analog; the chip-level routes between
+    this block and the array are not drawn here;
   * the 3 x 3 array with its selectors, ``array_3x3`` (layout/array_3x3, issue
     #633), placed as drawn, on the right.
 
@@ -105,7 +107,16 @@ DEDICATED = [
 ]
 RING_PITCH = 104  # larger edge pitch of the quarter-slot CoB mask (um)
 PAD_WIDTH, PAD_DEPTH = 75, 350  # asig_5p0 5LM LEF cell footprint (um)
-LEG_WIDTH, LEG_HEIGHT = 200, 50  # unlaid-out allowance for both legs and the local interface
+# The measured legs block in place of the allowance PR #599 reserved for it.
+LEGS = {
+    "path": "layout/demo_legs/demo_legs.gds",
+    "footprint": "layout/demo_legs/footprint.json",
+    "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; "
+              "routed to the array's selectors in layout/demo_analog (#634)",
+    "pins": ["PROG_EN", "READ_EN", "VDD", "VSS", "BLG_I", "VPP", "VCLAMP", "IREF", "RDATA"],
+}
+# PR #599's unrouted allowance for both legs: an input of its placement model only.
+PR599_LEG_WIDTH, PR599_LEG_HEIGHT = 200, 50
 GAP, CHANNEL = 5, 10  # spacing within / between groups (um)
 PAD_CHANNEL = 10  # between the core and the reserved ring positions
 PAD_SIDE_UM, PAD_OPEN_UM = 80.0, 60.0  # the #210 record's bare pad, as layout/run3_top
@@ -113,7 +124,7 @@ MATRIX_PITCH = (12, 9)  # Region I routed bit pitch (layout/array_core/regions.p
 SITE_RULE = "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin"
 CELLS = {"Gmin": "layout/cell_candidate1/cell_candidate1.gds",
          "G2x": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds"}
-PLACED_GDS = {"digital_n3": "rtl/pnr/n3/antifuse_digital_top.gds", "array_3x3": ARRAY["path"]}
+PLACED_GDS = {"digital_n3": "rtl/pnr/n3/antifuse_digital_top.gds", "legs": LEGS["path"], "array_3x3": ARRAY["path"]}
 # inputs of PR #599's compact placement model only; nothing places these directly
 MODEL_GDS = {"level_shifter": "layout/array_addressing/ls_hv06/ls_hv06.gds",
              "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds", **CELLS}
@@ -124,6 +135,7 @@ CORNER_BASIS = {
                           "ss_125C_1v62 (interconnect corner nom). Timing per corner: "
                           "rtl/characterization/REPORT_N3.md.",
     "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
+    "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
     "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
     "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
     "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites.",
@@ -182,22 +194,23 @@ def site_assignment():
 
 
 def placement(masters: dict) -> dict:
-    """Digital macro and leg reserve on the left; array_3x3 as drawn on the right."""
+    """Digital macro over the legs on the left; array_3x3 as drawn on the right."""
     digital_w, digital_h = cell_box(masters["digital_n3"])
+    leg_w, leg_h = cell_box(masters["legs"])
     array_w, array_h = cell_box(masters["array_3x3"])
-    left_w = max(digital_w, LEG_WIDTH)
-    left_h = digital_h + CHANNEL + LEG_HEIGHT
+    left_w = max(digital_w, leg_w)
+    left_h = digital_h + CHANNEL + leg_h
     right_w, right_h = array_w, array_h
     width = 2 * GAP + left_w + CHANNEL + right_w
     height = 2 * GAP + max(left_h, right_h)
-    leg_x = GAP + (left_w - LEG_WIDTH) // 2
+    leg_x = GAP + (left_w - leg_w) // 2
     return {
         "core_outline_um": [width, height],
         "core_area_um2": width * height,
         "left_column_height_um": left_h,
         "right_column_height_um": right_h,
-        "digital_macro_bbox_target_um": [GAP, GAP + LEG_HEIGHT + CHANNEL],
-        "leg_reserve_rect_um": [leg_x, GAP, leg_x + LEG_WIDTH, GAP + LEG_HEIGHT],
+        "digital_macro_bbox_target_um": [GAP, GAP + leg_h + CHANNEL],
+        "legs_bbox_target_um": [leg_x, GAP],
         "array_macro_bbox_target_um": [2 * GAP + left_w + CHANNEL, GAP],
     }
 
@@ -214,8 +227,8 @@ def pr599_model(masters: dict) -> dict:
     pg_w, pg_h = cell_box(masters["pass_gate"])
     site_w, site_h = [max(pitch, *(math.ceil(masters[level][axis]) for level in CELLS))
                       for axis, pitch in enumerate(MATRIX_PITCH)]
-    left_w = max(digital_w, LEG_WIDTH)
-    left_h = digital_h + CHANNEL + LEG_HEIGHT
+    left_w = max(digital_w, PR599_LEG_WIDTH)
+    left_h = digital_h + CHANNEL + PR599_LEG_HEIGHT
     right_w = max(ls_w + GAP + pg_w, N * site_w + GAP)
     right_h = 2 * N * (max(ls_h, pg_h) + GAP) + N * site_h + GAP
     width = 2 * GAP + left_w + CHANNEL + right_w
@@ -284,10 +297,11 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
         "source": PR599,
         "measured_gds_bbox_wh_um": masters,
         "matrix_pitch_um": list(MATRIX_PITCH),
-        "estimated_leg_reserve_um": [LEG_WIDTH, LEG_HEIGHT],
-        "leg_reserve": {"status": "reserved, unrouted space; the legs, their interlock and the local "
-                                  "interface are not laid out (schematics and netlists only)",
-                        "rect_um": pl["leg_reserve_rect_um"]},
+        "legs": {**LEGS, "bbox_wh_um": masters["legs"],
+                 "rect_um": [*pl["legs_bbox_target_um"], round(pl["legs_bbox_target_um"][0] + masters["legs"][0], 3),
+                             round(pl["legs_bbox_target_um"][1] + masters["legs"][1], 3)],
+                 "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634); "
+                           "the chip-level routes between this block and array_3x3 are not drawn here (#636)"},
         "core": {k: pl[k] for k in ("core_outline_um", "core_area_um2", "left_column_height_um",
                                     "right_column_height_um")},
         "placement": pl,
@@ -318,7 +332,8 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
         "corner_basis": CORNER_BASIS,
         "not_claimed": [
             "No routing: the pads, the digital macro and the array are placed, not connected.",
-            "The program and read legs are a reserved allowance, not a layout.",
+            "No routing between the legs and the array at this level: the legs are placed as drawn; "
+            "their routed assembly with the array is layout/demo_analog.",
             "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
             "No chip-level DRC or LVS of this top (follow-up issue).",
             "Programming yield, read margin and the electrical behavior of anything placed here.",
@@ -348,11 +363,9 @@ def draw_block(klt: list[str], work: Path, block_id: str, shapes: list, labels: 
 def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dict:
     pl = table["placement"]
     w, h = pl["core_outline_um"]
-    x0, y0, x1, y1 = pl["leg_reserve_rect_um"]
     sites = table["demo_pads"]["dedicated"]
     outline_shapes = [
         {"layer": [0, 0], "name": "CORE", "rect_um": [0, 0, w, h]},
-        {"layer": [0, 0], "name": "LEG_RESERVE", "rect_um": [x0, y0, x1, y1]},
     ] + [{"layer": [0, 0], "name": f"SITE_{s['pad']}", "rect_um": s["site_rect_um"]} for s in sites]
     pad_shapes, pad_labels = [], []
     half, open_half = PAD_SIDE_UM / 2, PAD_OPEN_UM / 2
@@ -379,6 +392,9 @@ def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dic
     add("array_3x3", {"cell": {"gds_path": str(ROOT / PLACED_GDS["array_3x3"]),
                                "cell_name": boxes["array_3x3"]["cell_name"], "ports": []}},
         pl["array_macro_bbox_target_um"])
+    add("legs", {"cell": {"gds_path": str(ROOT / PLACED_GDS["legs"]),
+                          "cell_name": boxes["legs"]["cell_name"], "ports": []}},
+        pl["legs_bbox_target_um"])
     return {
         "schema": "klt.gen_compose.request/1",
         "pdk": {"variant": "gf180mcuD"},
@@ -437,7 +453,8 @@ def verify_composed(gds: Path, table: dict, boxes: dict) -> dict:
     masters = table["measured_gds_bbox_wh_um"]
     w, h = pl["core_outline_um"]
     expected, bboxes = [], {}
-    for key, label in (("digital_macro_bbox_target_um", "digital_n3"), ("array_macro_bbox_target_um", "array_3x3")):
+    for key, label in (("digital_macro_bbox_target_um", "digital_n3"), ("array_macro_bbox_target_um", "array_3x3"),
+                       ("legs_bbox_target_um", "legs")):
         x, y = pl[key]
         expected.append(f"{label}__{boxes[label]['cell_name']}")  # gen-compose names a block <id>__<cell>
         bboxes[label] = [x, y, round(x + masters[label][0], 3), round(y + masters[label][1], 3)]
