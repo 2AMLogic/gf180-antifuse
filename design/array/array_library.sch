@@ -25,4 +25,5 @@ C {slice_ii_iii.sym} 3300 300 0 0 {name=X7}
 C {band_i.sym} 3800 300 0 0 {name=X8}
 C {band_ii.sym} 4300 300 0 0 {name=X9}
 C {band_iii.sym} 4800 300 0 0 {name=X10}
+C {array_3x3.sym} 5300 300 0 0 {name=X11}
 T {Netlist driver - not a circuit. See the header comment in this file.} 160 120 0 0 0.5 0.5 {}

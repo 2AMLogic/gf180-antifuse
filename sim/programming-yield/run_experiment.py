@@ -22,15 +22,16 @@ workarounds are identical by construction.
 The library itself lives in the siblings model.py (campaign constants, deck
 and request builders, statistical analysis, saved-report loaders) and
 render.py (the record renderer); this file is the CLI driver and re-exports
-their surface, so loading run_experiment.py as a library
-keeps every attribute unchanged.
+their surface through a module ``__getattr__`` / ``__dir__`` pair only -- it
+qualifies its own calls ``M.*`` / ``RENDER.*`` and re-binds nothing eagerly --
+so loading run_experiment.py as a library keeps every attribute unchanged.
+The CLI preflight is sim/cell-breakdown-model's ``check_environment``.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
 import json
-import shutil
 import sys
 import time
 from pathlib import Path
@@ -42,7 +43,6 @@ sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness import evidence_store as ES  # noqa: E402
 from harness.modload import facade_hooks, load_module  # noqa: E402
-from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
@@ -51,11 +51,6 @@ from harness import report as R  # noqa: E402
 # model first: render.py reuses the already-loaded copy from sys.modules.
 M = load_module(THIS_DIR / "model.py", "sim_py_model")
 RENDER = load_module(THIS_DIR / "render.py", "sim_py_render")
-
-BM = M.BM
-CHAR = M.CHAR
-CHECK = M.CHECK
-BD_DIR = M.BD_DIR
 
 
 # Library surface of model.py/render.py, read through live (see modload.facade_hooks).
@@ -67,12 +62,12 @@ __getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 # ---------------------------------------------------------------------------
 
 
-KLT_CMD = BM.KLT_CMD
+KLT_CMD = M.BM.KLT_CMD
 
 
 def run_group(bdir: Path, req: dict) -> tuple[dict | None, str | None]:
     R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
-    report, err = BM.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
+    report, err = M.BM.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
     if report is not None and "corners" in report:
         # gzip: the plain reports are ~1 MB per 300 samples; the content is byte-identical once gunzipped
         gz = bdir / "report.json.gz"
@@ -86,16 +81,16 @@ def run_group(bdir: Path, req: dict) -> tuple[dict | None, str | None]:
 
 
 def snapshot(cand) -> str:
-    return BM.snapshot(cand)
+    return M.BM.snapshot(cand)
 
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
 
-def smoke(pdk, cand, params: dict) -> int:
+def smoke(pdk, cand) -> int:
     """ONE sample, ONE corner, locally -- a debug probe, not evidence."""
-    defaults = CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
+    defaults = M.CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
     work = THIS_DIR / ".work" / f"smoke-{time.strftime('%Y%m%d-%H%M%S')}-c{cand.n}"
     work.mkdir(parents=True)
     tw = M.NOMINAL_TW
@@ -105,7 +100,7 @@ def smoke(pdk, cand, params: dict) -> int:
     req["backend"] = "local"
     (work / "request.json").write_text(json.dumps(req, indent=2))
     t0 = time.time()
-    report, err = BM.run_klt(work / "request.json", work / "klt", "local")
+    report, err = M.BM.run_klt(work / "request.json", work / "klt", "local")
     if report is None or "corners" not in report:
         print(f"smoke: klt failed: {err or report}")
         return 1
@@ -116,7 +111,7 @@ def smoke(pdk, cand, params: dict) -> int:
     return 0 if c["status"] == "pass" else 1
 
 
-def render_only(pdk, cand, rid: str, params: dict, ibound: float, n: int, note: str | None,
+def render_only(cand, rid: str, params: dict, ibound: float, n: int, note: str | None,
                 supersedes: str | None = None) -> int:
     base = ES.run_dir_for_reading("programming-yield", rid, REPO_ROOT, THIS_DIR / "corners" / rid)
     groups, readtab, rerr = M.load_run(cand, rid, base_dir=base)
@@ -129,7 +124,7 @@ def render_only(pdk, cand, rid: str, params: dict, ibound: float, n: int, note: 
     if not snap.exists():
         R.write_once(snap, snapshot(cand))
     R.write_once(THIS_DIR / "records" / f"{rid}.md",
-                 RENDER.render_record(pdk, cand, rid, groups, readtab, rerr, params, dirty, ibound, n, note,
+                 RENDER.render_record(cand, rid, groups, readtab, rerr, params, dirty, ibound, n, note,
                                       supersedes))
     print(f"record: records/{rid}.md (rendered from saved reports)")
     return 0
@@ -153,30 +148,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-readtab", action="store_true", help="skip the programmed-read table request")
     ap.add_argument("--klt", default="klt")
     args = ap.parse_args(argv)
-    KLT_CMD[:] = args.klt.split()
-    try:
-        pdk = P.resolve_pdk(args.pdk_root)
-    except P.PDKNotFoundError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3
-    if not shutil.which(KLT_CMD[0]):
-        print(f"ERROR: {KLT_CMD[0]} not on PATH", file=sys.stderr)
-        return 3
-    params, perr = CHECK.parse_params((BD_DIR / "breakdown_params.spice").read_text())
-    if perr:
-        print("ERROR: breakdown_params.spice fails provenance checks", file=sys.stderr)
-        return 3
+    pdk, params, rc = M.BM.check_environment(args.klt, args.pdk_root)
+    if rc:
+        return rc
     M.PARAMS.update(params)
     print(f"PDK: {pdk.variant} at {pdk.variant_dir} (open_pdks {pdk.revision})")
     if args.check_env:
         print("klt + PDK + parameter file OK.")
         return 0
-    by_n = {c.n: c for c in CHAR.CANDIDATES}
+    by_n = {c.n: c for c in M.CHAR.CANDIDATES}
     if args.render:
-        return render_only(pdk, by_n[int(args.candidates)], args.render, params, args.ibound, args.n, args.note,
+        return render_only(by_n[int(args.candidates)], args.render, params, args.ibound, args.n, args.note,
                            args.supersedes)
     if args.smoke:
-        return smoke(pdk, by_n[int(args.smoke)], params)
+        return smoke(pdk, by_n[int(args.smoke)])
 
     conds = {x for x in args.conds.split(",") if x}
     sizings = [x for x in args.sizings.split(",") if x]
@@ -186,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     rc = 0
     for n_c in [int(x) for x in args.candidates.split(",") if x.strip()]:
         cand = by_n[n_c]
-        defaults = CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
+        defaults = M.CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
         rid = R.allocate_record_id(THIS_DIR, REPO_ROOT)
         print(f"== Candidate {n_c} (Region {cand.region}) record {rid}")
         base = THIS_DIR / "corners" / rid
@@ -201,14 +186,14 @@ def main(argv: list[str] | None = None) -> int:
                 for proc in procs:
                     gdir = base / M.gtag(sz, cnd, proc)
                     gdir.mkdir(parents=True)
-                    body, ms = M.body_yield(pdk, cand, defaults, gdir, BM.FLEET_PDK_VARIANT_DIR, sz, cnd["tw"])
+                    body, ms = M.body_yield(pdk, cand, defaults, gdir, M.BM.FLEET_PDK_VARIANT_DIR, sz, cnd["tw"])
                     R.write_once(gdir / "body.spice", body)
                     jobs.append((f"{sz}/{cnd['tag']}/{proc}", gdir,
                                  M.make_request(cand, pdk, ms, cnd["tw"], [cnd["frac"]], args.n, [proc], temps, M.proc_seed(proc))))
         if cand.n != 3 and not args.no_readtab:
             gdir = base / "readtab"
             gdir.mkdir(parents=True)
-            body, ms = M.body_readtab(pdk, cand, defaults, gdir, BM.FLEET_PDK_VARIANT_DIR)
+            body, ms = M.body_readtab(pdk, cand, defaults, gdir, M.BM.FLEET_PDK_VARIANT_DIR)
             R.write_once(gdir / "body.spice", body)
             jobs.append(("readtab", gdir, M.make_readtab_request(cand, pdk, ms)))
         from concurrent.futures import ThreadPoolExecutor
@@ -226,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         R.write_once(THIS_DIR / "netlist-snapshots" / f"{rid}.spice", snapshot(cand))
         groups, readtab, rerr = M.load_run(cand, rid)
         R.write_once(THIS_DIR / "records" / f"{rid}.md",
-                     RENDER.render_record(pdk, cand, rid, groups, readtab, rerr, params, dirty, args.ibound, args.n,
+                     RENDER.render_record(cand, rid, groups, readtab, rerr, params, dirty, args.ibound, args.n,
                                           args.note, args.supersedes))
         print(f"   record: records/{rid}.md")
         rc |= ES.publish_for_runner("programming-yield", rid, base, REPO_ROOT)

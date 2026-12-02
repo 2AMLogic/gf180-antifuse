@@ -8,7 +8,6 @@ records must agree with the shifter hash of their spacing point.
 import argparse
 import csv
 import gzip
-from hashlib import sha256
 import importlib.util
 import json
 import re
@@ -17,6 +16,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "layout"))
+from native_deck import digest, load_gzip_json  # noqa: E402
+
 RECORDS = HERE / "records"
 MECHANISM = HERE / "mechanism"
 PEX = ROOT / "measurements/guard-spacing-sweep/pex"
@@ -40,15 +42,6 @@ def _load_mechanism():
 
 def load_json(path):
     return json.loads(path.read_text())
-
-
-def load_gzip_json(path):
-    with gzip.open(path, "rt") as stream:
-        return json.load(stream)
-
-
-def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
 
 
 def check_record(name, spacing, archived_rules, problems, root=RECORDS):

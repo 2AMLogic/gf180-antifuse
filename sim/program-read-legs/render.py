@@ -151,7 +151,7 @@ def render_mc_offset(per_point: dict) -> str:
     return "\n".join(L)
 
 
-def render_mc_margin(cand: int, per_point: dict) -> str:
+def render_mc_margin(per_point: dict) -> str:
     names = {"U": "unprogrammed", "Plo": f"programmed, R_prog={B.R_PROG_ASSUMED['lo']/1e3:.0f}k (ASSUMED)",
              "Phi": f"programmed, R_prog={B.R_PROG_ASSUMED['hi']/1e3:.0f}k (ASSUMED)"}
     L = [f"| corner point | side | access sizing | samples | correct | yield (point) | "
@@ -212,7 +212,7 @@ def render_mc_record(record_id, pdk, dirty, n, sections, unevidenced, failures, 
          f"- **Region III**: Candidate 3's read path is unproven (tracked in #75); its programmed-side rows are "
          "reported as measured and are **not** a pass.",
          f"- **PDK**: `{pdk.variant}`, open_pdks `{pdk.revision}`.",
-         f"- **Fleet job ids** (`environment.remote.job_id` per request): "
+         f"- **Fleet job ids** (`job_id` of each `environment.remote` job record, per request): "
          + (", ".join(f"`{k}` {v}" for k, v in sorted(remotes.items())) or "none recorded"),
          "- **Result**:", ""]
     for title, body in sections:
@@ -236,7 +236,7 @@ def render_mc_record(record_id, pdk, dirty, n, sections, unevidenced, failures, 
 # Corner-record
 # ---------------------------------------------------------------------------
 
-def render_record(record_id, pdk, dirty, wanted, sections, unevidenced, failures) -> str:
+def render_record(record_id, pdk, dirty, sections, unevidenced, failures) -> str:
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     L = [f"# Record {record_id}", "",
          f"- **Record ID**: {record_id}",

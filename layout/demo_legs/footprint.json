@@ -1,0 +1,36 @@
+{
+  "block": {
+    "gds": "demo_legs.gds",
+    "sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+    "width_um": 143.92,
+    "height_um": 68.8,
+    "area_um2": 9901.696
+  },
+  "legs": {
+    "program_leg": {
+      "gds": "program_leg/program_leg.gds",
+      "sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
+      "width_um": 140.78,
+      "height_um": 31.46,
+      "area_um2": 4428.939
+    },
+    "read_leg": {
+      "gds": "read_leg/read_leg.gds",
+      "sha256": "7ca53d69cfa9730f743db57ef943c380a75ad82dc4a3aa45abd397ef04314fb1",
+      "width_um": 143.92,
+      "height_um": 31.34,
+      "area_um2": 4510.453
+    }
+  },
+  "allowance": {
+    "width_um": 200,
+    "height_um": 50,
+    "source": "scripts/size_demo_variant.py on PR #599 at 5a79b9e7",
+    "area_um2": 10000
+  },
+  "delta": {
+    "width_um": -56.08,
+    "height_um": 18.8,
+    "area_um2": -98.304
+  }
+}

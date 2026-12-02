@@ -111,6 +111,27 @@ def error_of(report: dict) -> dict | None:
     return report.get("error")
 
 
+def remote_jobs(remote: dict | None) -> list[dict]:
+    """The per-job records of a report's ``environment.remote`` block.
+
+    klt 0.9 reports a fleet: ``remote["fleet"]`` holds one record per shard,
+    each with ``job_id``, ``runner_klt_version``, ``client_klt_version`` and
+    ``runner_compatibility``, and a shard that never launched is ``None``. klt
+    0.7 reported its single job with those keys at the top level of ``remote``.
+    Both shapes come back as a list of job dicts, so a caller reads the same
+    keys either way; ``[]`` when there is no job record (no ``remote``, a
+    local run, an empty or all-unlaunched fleet).
+    """
+    if not isinstance(remote, dict):
+        return []
+    fleet = remote.get("fleet")
+    if isinstance(fleet, list):
+        return [j for j in fleet if isinstance(j, dict)]
+    if remote.get("job_id") is not None:
+        return [remote]
+    return []
+
+
 def run_klt_or_exit(request: Path, outdir: Path, backend: str | None = None, **kw) -> dict:
     """``run_klt`` for scripts that treat any klt failure as fatal."""
     report, diag = run_klt(request, outdir, backend, **kw)

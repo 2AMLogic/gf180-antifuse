@@ -1,15 +1,27 @@
 #!/usr/bin/env bash
-# Re-run place-and-route for antifuse_digital_top (N = 32, the RTL default) and
-# refresh the committed artifacts. One local OpenROAD run; no grid.
-#   rtl/pnr/run_pnr.sh          run and copy outputs next to this script
-#   rtl/pnr/run_pnr.sh --check  cheap provenance check of the committed report
-#   rtl/pnr/run_pnr.sh --rerun  full re-run diffed against the committed report
+# Re-run place-and-route for antifuse_digital_top and refresh the committed
+# artifacts. One local OpenROAD run; no grid.
+#   rtl/pnr/run_pnr.sh              N = 32 (the RTL default), outputs next to this script
+#   rtl/pnr/run_pnr.sh --n3         N = 3 (the nine-bit demo), outputs under rtl/pnr/n3/
+#   rtl/pnr/run_pnr.sh [--n3] --check  cheap provenance check of the committed report
+#   rtl/pnr/run_pnr.sh [--n3] --rerun  full re-run diffed against the committed report
 set -euo pipefail
 # Run from the repo root: the dockerized openroad wrapper mounts only $PWD, and
 # the netlist (rtl/synth) is outside rtl/pnr.
 cd "$(dirname "$0")/../.."
+# N = 32 stays on klayout-tools 0.8.0. The N = 3 request carries
+# constraints.setup_margin_ns, which 0.8.0 silently ignores: it runs such a
+# request without error, emits no timing_repair block and routes without the
+# margin (back to the failing baseline). The field landed in klayout-tools
+# PR #8476 (closing #8464) and no tagged release carries it as of 2026-12-02
+# (latest v0.9.2), so --n3 pins that merge commit, as rtl/run_gate_sim.sh does
+# for its own unreleased rev. KLT_CMD overrides both.
 KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
+KLT_N3=${KLT_CMD:-uvx --from klayout-tools@git+https://github.com/2AMLogic/klayout-tools.git@e2e4ae09267bb916c90ea90efd49b91fcf6fc91f klt}
 D=rtl/pnr
+case "${1:-}" in
+  --n3) D=rtl/pnr/n3; KLT=$KLT_N3; shift ;;
+esac
 REQ=$D/antifuse_digital_top.pnr.json
 REPORT=$D/antifuse_digital_top.pnr.report.json
 PDK_ARGS=(--pdk gf180mcuD)
@@ -17,17 +29,17 @@ case "${1:-}" in
   --check) exec $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --check "$REPORT" ;;
   --rerun) exec $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --check "$REPORT" --rerun ;;
   "") ;;
-  *) echo "usage: $0 [--check|--rerun]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3] [--check|--rerun]" >&2; exit 2 ;;
 esac
 $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --format json > "$REPORT.tmp"
 mv "$REPORT.tmp" "$REPORT"
-python3 -I - "$REPORT" <<'PY'
+python3 -I - "$REPORT" "$D" <<'PY'
 import json, shutil, sys
 r = json.load(open(sys.argv[1]))
-for key, dst in (("gds_path", "rtl/pnr/antifuse_digital_top.gds"),
-                 ("def_path", "rtl/pnr/antifuse_digital_top.def"),
-                 ("verilog_path", "rtl/pnr/antifuse_digital_top_routed.v")):
-    shutil.copyfile(r[key], dst)
+for key, dst in (("gds_path", "antifuse_digital_top.gds"),
+                  ("def_path", "antifuse_digital_top.def"),
+                  ("verilog_path", "antifuse_digital_top_routed.v")):
+    shutil.copyfile(r[key], f"{sys.argv[2]}/{dst}")
 PY
 # PRESERVE_RAW=<path> copies the pre-scrub report aside first, for an evidence
 # run that must show what klt actually emitted before scrubbing (issue #316).
@@ -37,4 +49,5 @@ python3 -I rtl/scrub_report_paths.py "$REPORT"
 # stops the run here instead of letting it into the append-only committed
 # report (issue #316). Exit 3 on findings, 0 clean.
 $KLT env-provenance lint-envelope "$REPORT"
-python3 -I rtl/pnr/attest.py
+# The T1 item 2 attestation binds the N = 32 route only (signoff/manifest.json).
+[ "$D" = rtl/pnr/n3 ] || python3 -I rtl/pnr/attest.py

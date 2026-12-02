@@ -3,8 +3,66 @@
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 
+### 2026-12-02
+
+- **Issue #646** (closed): N = 3 digital macro fails post-route setup at ss_125C_1v62 by 0.43 ns (N = 32 closes it)
+- **PR #695**: fix(rtl): close the N = 3 ss_125C_1v62 setup corner via setup_margin_ns
+- **Issue #693** (closed): Finish sim/ facade and helper cleanup: share check_environment in programming-yield, drop the last eager facade aliases and unused parameters across sim/
+- **PR #694**: refactor(sim): share check_environment in programming-yield, drop the last eager facade aliases and unused parameters
+- **Issue #677** (closed): WORK_PLAN plan-body gate and the installed Guide generator disagree on *(held)* annotations (third recurrence after #420/#430)
+- **PR #692**: test(work-plan): accept generator-emitted hold suffixes by section
+- **PR #675**: rtl: record the five-attempt P&R sweep that left the N = 3 hot-corner setup open
+- **Issue #690** (closed): Deduplicate sim/array-slice-bench/make_bench.py and drop eager facade aliases and unused parameters in array-slice-bench and integrated-transition
+- **PR #691**: refactor(sim): share slice-bench deck builders, drop eager facade aliases
+
+### 2026-12-01
+
+- **Issue #688** (closed): Deduplicate report loaders, transient probes, level stats, and eager aliases across sim/cell-breakdown-model and sim/program-bias-scheme
+- **PR #689**: refactor: route program-bias-scheme's report decoding, one-cell probes, bench submission and level stats through cell-breakdown-model
+- **Issue #683** (closed): Deduplicate the KLayout GDS drawing, diffing, and metal-stack probe helpers copied across eight layout/ scripts
+- **PR #687**: refactor(layout): share the KLayout GDS drawing, diffing, write and metal-stack probe helpers through layout/gds_helpers.py
+- **Issue #685** (closed): program-read-legs record labels its fleet job ids as environment.remote.job_id, which is a klt 0.7-only path
+- **PR #686**: fix: fleet-job-ids label in MC record covers both klt remote shapes
+- **Issue #682** (closed): program-read-legs failure diagnostics read environment.remote with the pre-klt-0.9 shape (job_id / runner_klt_version / client_klt_version)
+- **PR #684**: fix(sim): read klt 0.9 fleet job records in program-read-legs
+- **Issue #679** (closed): Split sim/demo-legs-post-layout/run_experiment.py (1,215 LOC) into model/benches/render siblings behind facade_hooks and remove dead code
+- **PR #680**: refactor(sim): split demo-legs-post-layout runner into model/benches/render siblings
+- **Issue #678** (closed): Deduplicate sim/program-read-legs/run_experiment.py MC/corner paths, drop redundant eager aliases and unused parameters
+- **PR #681**: refactor(sim): dedupe program-read-legs runner orchestration, drop eager aliases and unused params
+- **PR #662**: feat: route the demo legs to the 3 x 3 array and record the 45-corner post-layout run on the assembly
+- **Issue #632** (closed): Ratification-key review comments are truncated to 4438 characters when posted, losing 13-19 KB of findings
+- **PR #673**: test: import-smoke the two sweep scripts loaded only in-process
+- **PR #672**: test: replace ten copied facade-parity tests with two shared tests
+- **PR #670**: docs(sim): publish 90-pair fleet record 20261201-050946-de604aa and store record 015920
+- **PR #669**: test: import-smoke the four native_deck scripts no test loaded
+- **Issue #671** (closed): sweep/check.py and sweep/mechanism.py native_deck path coverage is masked by in-process loading
+- **Issue #667** (closed): The native-deck shared-import path is untested in CI for four of six scripts, and the new read_xref verdict tests skip there
+- **Issue #665** (closed): Deduplicate the facade-parity tests copied across ten runner test suites into one facade_hooks test and one parametrized binding test
+- **Issue #664** (closed): Publish fleet evidence for the 90 terminal pairs on PR 662
+- **Issue #658** (closed): Fold rtl/run_gate_sim_n3.sh into rtl/run_gate_sim.sh --n3
+- **Issue #663** (closed): Deduplicate the native-deck helpers copied across layout/array_32x32 and layout/demo_legs (scrub x3, read_xref x2, digest x5, run x2)
+- **PR #660**: refactor: fold the N = 3 gate-sim runner into rtl/run_gate_sim.sh --n3
+- **PR #666**: refactor(layout): share the native-deck helpers through layout/native_deck.py
+- **Issue #654** (closed): Pin the post-layout demo-leg measurement definitions with tests (selected-cell ammeter, exclusion threshold)
+- **Issue #657** (closed): layout/demo_legs/generate.py: tag() has no production caller after leaf_name's removal
+- **PR #656**: test(sim): pin the selected-cell ammeter in every program-bench deck
+- **PR #659**: refactor: drop unused tag() leaf-name formatter from demo_legs
+
 ### 2026-11-30
 
+- **Issue #633** (closed): Run 3 demo: draw the 3 x 3 array with its row and column selectors
+- **Issue #635** (closed): Run 3 demo: re-size the SPI digital macro for nine bits and assemble the demo top with its pads
+- **Issue #643** (closed): 3 x 3 demo record: pin-interface table does not render, plus two test/naming nits
+- **Issue #645** (closed): Two recorded-evidence tables do not render: unescaped pipes in the header row
+- **Issue #651** (closed): CI check: fail on Markdown tables whose header and delimiter rows disagree in cell count
+- **Issue #652** (closed): CI does not rebuild-and-check layout/demo_top (and layout/run3_top) committed streams
+- **PR #641**: feat: generate the 3 x 3 demo array via the shared array generators
+- **PR #644**: fix: make array_3x3 pin table render, pass assert msg, rename PAIRS
+- **PR #647**: feat: build the N=3 digital macro and assemble the nine-bit demo top with its pad table
+- **PR #649**: fix: escape the |avg| pipes in the integrated-transition pulse table header
+- **PR #650**: feat(layout): lay out the Run 3 demo program and read legs with DRC, LVS and extraction
+- **PR #653**: feat: check Markdown table header widths in CI
+- **PR #655**: ci: rebuild and check demo_top and run3_top streams via PEP-723-pinned scripts
 - **Issue #118** (closed): Attest T1 item 10 repo hygiene for the analog and digital partitions
 - **PR #630**: feat(signoff): attest T1 item 10 repo hygiene for both partitions
 - **Issue #313** (closed): sim/program-read-legs: capacity_wait_s spends the same per-submit subprocess budget as the run, and a subprocess timeout is not retried

@@ -60,7 +60,6 @@ RENDER = load_module(HERE / "render.py", "sim_cdc_klt_postlayout_render")
 __getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
-REQ_DIR = M.REQ_DIR
 RUNS_DIR = HERE / "runs"
 CAPACITY_WAIT_S = "600"
 
@@ -72,7 +71,7 @@ def submit_one(rundir: Path, sub: str, which: str) -> tuple[str, str, bool, str]
     # and K.BACKOFF fleet-refusal retry live in the shared helper.
     backend = os.environ.get("KLT_SIM_BACKEND", "batch")
     ok, detail = RK.submit_request(
-        REQ_DIR / sub / f"{which}.json", rundir / sub / which,
+        M.REQ_DIR / sub / f"{which}.json", rundir / sub / which,
         backend=backend,
         capacity_wait_s=CAPACITY_WAIT_S if backend == "batch" else None,
     )
@@ -91,14 +90,14 @@ def submit_all(rundir: Path, parallel: int, only_missing: bool = False) -> None:
     RK.submit_jobs(rundir, jobs, parallel, submit_one, only_missing=only_missing)
 
 
-def render_readme(rundir: Path, summary: dict, *, timestamp: str | None = None,
+def render_readme(summary: dict, *, timestamp: str | None = None,
                   status_fn=None) -> str:
     """render.py's renderer, with `body_bias_status` read off this facade's
     namespace when it has been patched there (as before the split); an explicit
     `status_fn` wins."""
     if status_fn is None:
         status_fn = globals().get("body_bias_status", M.body_bias_status)
-    return RENDER.render_readme(rundir, summary, timestamp=timestamp, status_fn=status_fn)
+    return RENDER.render_readme(summary, timestamp=timestamp, status_fn=status_fn)
 
 
 def write_summary(rundir: Path, summary: dict) -> Path:
@@ -123,7 +122,7 @@ def write_summary(rundir: Path, summary: dict) -> Path:
 def ingest(rundir: Path) -> None:
     summary = M.collect(rundir)
     write_summary(rundir, summary)
-    (HERE / "README.md").write_text(render_readme(rundir, summary))
+    (HERE / "README.md").write_text(render_readme(summary))
     for n in M.PROBE_ORDER:
         c = summary["cells"][str(n)]
         print(f"c{n}: ioff {NF.sci(c['ioff']['schematic'])} -> {NF.sci(c['ioff']['extracted'])} A; "

@@ -1,0 +1,15 @@
+{
+  "cell": "array_3x3",
+  "left_um": 66.75,
+  "bottom_um": 18.77,
+  "right_um": 257.38,
+  "top_um": 529.13,
+  "width_um": 190.63,
+  "height_um": 510.36,
+  "cells": 9,
+  "selection_pairs": 6,
+  "sizing_core_um": [
+    308,
+    304
+  ]
+}
