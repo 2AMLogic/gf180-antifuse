@@ -117,8 +117,11 @@ def sweep(worst_setup, die_area_um2):
         "",
         f"A sweep of five attempts of the P&R request at the same {CONSTRAINTS['clock_period_ns']} ns ideal clock "
         f"and zero output delay, gated on this SPEF-annotated STA, did not close `{worst_setup['corner']}`: the "
-        f"budget ran out with best {best['slack_ns']:.3f} ns (attempt {best['attempt']}), so the committed route is "
-        f"kept and the timing choice returns to the operator in {SWEEP_ISSUE}. The committed route counts as attempt "
+        f"budget for the first decision block ran out with best {best['slack_ns']:.3f} ns (attempt {best['attempt']}), "
+        f"so the committed route is kept; the 2026-12-01 operator ruling in {SWEEP_ISSUE} keeps the "
+        f"{CONSTRAINTS['clock_period_ns']} ns target (no corner excluded) and directs a re-run against the "
+        f"klayout-tools release carrying {SWEEP_GAP} followed, if `{worst_setup['corner']}` still fails, by "
+        f"restructuring the two `or4_4` stages on the limiting path. The committed route counts as attempt "
         f"1 and is read from the committed reports; the other rows are transcribed from the issue's attempt log "
         f"because their artifacts were not kept. Every trial changed only the seed, except attempt 3, which also "
         f"asked for 45 % utilization; that changed nothing, because the die is already at the floorplan minimum "
@@ -148,7 +151,8 @@ def sweep(worst_setup, die_area_um2):
         "8.7 ns each, and the extracted SPEF adding about 4 ns spread over all nine (more capacitance, and slower "
         "slews compounding through the chain). The pinned flow (klayout-tools 0.8.0) repairs setup only against the "
         "placement-stage estimate, carries no setup margin and never repairs against the global-route estimate or "
-        "the extracted SPEF; that gap is " + SWEEP_GAP + ".",
+        f"the extracted SPEF; that gap is fixed upstream in {SWEEP_GAP} and the pin in this repo has not yet been "
+        "bumped.",
     ]
     return lines
 

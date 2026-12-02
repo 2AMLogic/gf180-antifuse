@@ -96,6 +96,9 @@ class DigitalCharacterizationN3(unittest.TestCase):
         best = max(n3.SWEEP, key=lambda r: r["slack_ns"])
         self.assertIn(f"best {best['slack_ns']:.3f} ns (attempt {best['attempt']})", text)
         self.assertEqual(best["attempt"], 2)
+        self.assertIn("2026-12-01 operator ruling", text)
+        self.assertIn(f"fixed upstream in {n3.SWEEP_GAP}", text)
+        self.assertNotIn("returns to the operator", text)
 
     def test_sweep_baseline_row_must_match_the_committed_sta(self):
         # a transcribed first row that no longer agrees with the committed STA must not render
