@@ -2,9 +2,16 @@
 
 Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
+## Archives
+
+- [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
 
 ### 2026-12-02
 
+- **Issue #634** (closed): Run 3 demo: lay out and route the program and read legs
+- **PR #698**: docs: cite the sizing commit that applies the measured legs footprint
 - **Issue #646** (closed): N = 3 digital macro fails post-route setup at ss_125C_1v62 by 0.43 ns (N = 32 closes it)
 - **PR #695**: fix(rtl): close the N = 3 ss_125C_1v62 setup corner via setup_margin_ns
 - **Issue #693** (closed): Finish sim/ facade and helper cleanup: share check_environment in programming-yield, drop the last eager facade aliases and unused parameters across sim/
@@ -592,7 +599,3 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 - **PR #56**: docs: embed fleet burndown chart and fleet-ops firewall carve-out (#46)
 - **Issue #46** (closed): README: embed the fleet burndown chart (one line)
-
-## Archives
-
-- [2026-09](work_log/WORK_LOG_2026-09.md)
