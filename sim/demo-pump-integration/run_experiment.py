@@ -57,6 +57,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness.modload import load_module  # noqa: E402
 
 DL = load_module(SIM_DIR / "demo-legs-post-layout" / "model.py", "sim_dl_model")
+DL_BENCHES = load_module(SIM_DIR / "demo-legs-post-layout" / "benches.py", "sim_dl_benches")
 CB = DL.CB
 
 PUMP_NETLIST = THIS_DIR / "vendor" / "charge_pump_hv.spice"
@@ -193,25 +194,11 @@ def _analog_inst(nodes: dict, vpp_node: str = "vpp_leg") -> str:
 
 def _leg_and_cell_monitors(nodes: dict, inst: str = "xmda") -> tuple[list[str], list[str]]:
     """Linear difference sources + MAX/MIN .meas lines (smooth Jacobian, matches sim/demo-legs-post-layout)."""
-    lines: list[str] = []
-    meas: list[str] = []
     sel = {**nodes["CELLS"][1, 1], "cap_cn": nodes["SEL_CN"], "pl": nodes["SEL_PL"]}
-    node_map = {"cn": sel["cn"], "pl": sel["pl"], "wl": sel["wl"], "bl": sel["bl"], "vb": sel["vb"]}
-    for key, (a, b, _) in CB.TERMINAL_PAIRS.items():
-        va = f"{inst}.{(sel['cap_cn'] if key == 'ox' and a == 'cn' else node_map[a]).lower()}"
-        vb = f"{inst}.{node_map[b].lower()}"
-        lines.append(f"BDSEL_{key} dsel_{key} 0 V = 'v({va})-v({vb})'")
-        meas.append(f".meas tran sel_mx_{key} MAX v(dsel_{key})")
-        meas.append(f".meas tran sel_mn_{key} MIN v(dsel_{key})")
-    for role in ROLE_LIMITS:
-        for pair in DL.MOS_PAIRS:
-            key = f"{role}_{pair}"
-            for i, (a, b) in enumerate(nodes["LEG_TERMS"][key]):
-                tag = f"{key}_f{i}"
-                lines.append(f"BDL_{tag} dl_{tag} 0 V = 'v({inst}.{a.lower()})-v({inst}.{b.lower()})'")
-                meas.append(f".meas tran leg_mx_{tag} MAX v(dl_{tag})")
-                meas.append(f".meas tran leg_mn_{tag} MIN v(dl_{tag})")
-    return lines, meas
+    meas: list[dict[str, str]] = []
+    lines = DL_BENCHES.cell_pairs("sel", sel, meas, inst)
+    lines += DL_BENCHES.leg_pairs(meas, nodes, inst)
+    return lines, [m["spice"] for m in meas]
 
 
 def build_hookup_deck(bench: str, corner_name: str, models_dir: str, nodes: dict,
