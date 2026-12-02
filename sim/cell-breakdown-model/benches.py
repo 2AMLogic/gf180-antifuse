@@ -2,9 +2,8 @@
 """sim/cell-breakdown-model benches.py -- SPICE deck and `klt sim` request builders.
 
 The #62/#74/#75 deck bodies (`body_*`), the per-bench `klt sim` requests
-(`make_request`, `build_body`) and the netlist snapshot. Imports one-way from
-model.py (loaded via harness.modload under its fixed unique name, reusing the
-copy the CLI facade already loaded); nothing in model.py imports this module.
+(`make_request`, `build_body`) and the netlist snapshot. Reuses the CLI
+facade's model.py and read_bias.py modules when available.
 Module state that model.py mutates in place (`VBD_EBD_OVERRIDE`, armed by
 apply_vbd_case) is read live through `M.` at call time.
 """
@@ -24,6 +23,7 @@ from harness import pdk as P  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
 M = sys.modules.get("sim_cb_model") or load_module(THIS_DIR / "model.py", "sim_cb_model")
+_BIAS = sys.modules.get("sim_cb_read_bias") or load_module(THIS_DIR / "read_bias.py", "sim_cb_read_bias")
 
 fmt = NF.fmt
 
@@ -155,7 +155,7 @@ def body_access(pdk, cand, defaults, body_dir: Path, bench: str, lib_root: str) 
 
 
 def body_bias(pdk, cand, defaults, body_dir: Path, lib_root: str,
-              scenarios: tuple[M.ReadBias, ...] = M.BIAS_SCENARIOS) -> tuple[str, list[dict]]:
+              scenarios: tuple[_BIAS.ReadBias, ...] = _BIAS.BIAS_SCENARIOS) -> tuple[str, list[dict]]:
     """bias_op (Candidate 3 only): per scenario and per access-sizing x
     capacitor-geometry sub-configuration, at the swept corner:
       off_*  unprogrammed cell, WL at an OFF level           -> I_off

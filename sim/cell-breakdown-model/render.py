@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """sim/cell-breakdown-model render.py -- pure Markdown record renderers.
 
-The #62/#75 record renderers (the #74 convergence record is in render_conv.py, whose
-public surface this module re-exports live through modload.facade_hooks) and
-record-comparison helpers. Imports one-way from model.py (loaded via harness.modload
-under its fixed unique name, reusing the copy the CLI facade already loaded); nothing in
-model.py imports this module.
+The #62 standard record renderer and record-comparison helpers. render_any
+delegates the #74 convergence record to render_conv.py and the #75 Candidate 3
+read-bias record to read_bias.py.
 """
 
 from __future__ import annotations
@@ -24,8 +22,9 @@ from harness import corners as C  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
 from harness.modload import facade_hooks, load_module  # noqa: E402
 
-# Reuse the current runner's model, or load one when the renderer is used alone.
+# Reuse the current runner's modules, or load them when the renderer is used alone.
 M = sys.modules.get("sim_cb_model") or load_module(THIS_DIR / "model.py", "sim_cb_model")
+_BIAS = sys.modules.get("sim_cb_read_bias") or load_module(THIS_DIR / "read_bias.py", "sim_cb_read_bias")
 
 # Each runner loads a fresh model. Load the convergence renderer alongside
 # this renderer so its functions bind to the same model, and re-export its
@@ -283,144 +282,6 @@ def render_record(pdk, cand, rid: str, results: dict[str, M.BenchResult], params
     return "\n".join(L)
 
 
-
-def render_bias_record(pdk, cand, rid: str, results: dict[str, M.BenchResult], params: dict,
-                       dirty: bool | None, note: str | None = None) -> str:
-    """Record for the Candidate 3 read-bias study (#75). Every scenario is
-    reported -- feasible or not -- so the choice in
-    spec/candidate3-read-bias-decision.md can be audited against all alternatives."""
-    L: list[str] = []
-    a = L.append
-    r = results[M.BIAS_BENCH]
-    lo, mid, hi = M.CHAR.off_levels(cand)
-    stats = {sc.name: M.bias_stats(r.values, r.corner_status, sc) for sc in M.BIAS_SCENARIOS}
-    volt = {sc.name: M.bias_voltages(r.values, sc, (lo, mid, hi)) for sc in M.BIAS_SCENARIOS}
-    a(f"# Record {rid}")
-    a("")
-    a(f"- **Record ID**: {rid}")
-    a("- **Claim**: issue #75 -- Candidate 3 / Region III read bias. At the #62 placeholder bias (WL on = 0 V, "
-      "n-well 3.3 V) the programmed cell reads below `I_sneak_max`, so `spec/architecture.md#4-sense-scheme`'s "
-      "`I_sneak_max < I_ref < I_prog_min` has no solution. This record compares seven alternative read-bias "
-      "arrangements plus two well-offset sensitivities, each with the programmed and the unprogrammed cell "
-      "simulated at the SAME bias and the leakage bound recomputed at that bias, over the full PVT matrix. "
-      "Decision: `spec/candidate3-read-bias-decision.md`. Candidates 1 and 2 are not touched by this bench "
-      "(their records are the #62 ones).")
-    state = ("; working-tree state at run time not captured" if dirty is None
-             else (", dirty tree at run time)" if dirty else ")"))
-    a(f"- **Netlist provenance**: schematic (design/netlists/{cand.netlist} wrapped by "
-      "design/breakdown/cell_candidates_bd.spice" + state)
-    if note:
-        a(f"- **Run note**: {note}")
-    a("- **Model parameters**: assumed breakdown/filament parameters of `design/breakdown/breakdown_params.spice` "
-      f"(sha256 `{M.sha256(M.BD_DIR / 'breakdown_params.spice')}`); filament rf_med = "
-      f"{params['bd_rf_med']['value']:.4g} ohm, worst case rf_wc = "
-      f"{params['bd_rf_med']['value'] * math.exp(params['bd_zrf_wc']['value'] * params['bd_rf_sig']['value']):.4g} ohm "
-      f"(+{params['bd_zrf_wc']['value']:g} sigma). ALL programmed-cell currents below are CONDITIONAL on these "
-      "assumed filament resistances; none is a gf180 measurement.")
-    a(f"- **Corner matrix run** (one `klt sim` request, one deck, all scenarios as instances): MOS process "
-      f"{', '.join(C.MOS_CORNERS)} x {', '.join(str(t) for t in C.TEMPS_C)} degC x read-rail corner "
-      f"{M.CHAR.V_READ_NOM*0.9:.2f}/{M.CHAR.V_READ_NOM:.2f}/{M.CHAR.V_READ_NOM*1.1:.2f} V (scaled by each scenario's "
-      f"rail factor) = 45 corners; 4 access-sizing x capacitor-geometry sub-configurations per scenario. "
-      f"Geometry levels are the committed netlist's placeholder defaults and x2, NOT the ratified split-axis levels. "
-      f"Unselected-WL OFF levels {lo:g}/{mid:g}/{hi:g} V in every scenario.")
-    if r.klt_env:
-        e0 = r.klt_env
-        rm = e0.get("remote") or {}
-        a(f"- **Execution**: ngspice {e0.get('engine_version')} on the batch fleet (job "
-          f"`{rm.get('job_id')}`, runner klt {rm.get('runner_klt_version')}, client {rm.get('client_klt_version')}, "
-          f"`runner_compatibility: {rm.get('runner_compatibility')}`); models_lib sha256 `{e0.get('models_lib_sha256')}`.")
-    nerr = sum(1 for x in r.corner_status.values() if x != "pass")
-    a(f"- **Bench status**: klt `{r.status}`, {len(r.corner_status)} corners, {nerr} not `pass`"
-      + (f" -- ERROR: {r.error[:400]}" if r.error else ""))
-    a("- **Method**:")
-    a("  - `I_off` = max over {unprogrammed, programmed(median filament)} cells x 3 OFF levels x 4 sub-configs "
-      "of the BL current with WL at an OFF level and PL = 0. The programmed-OFF case is the worst sneak case "
-      "(CN pulled to PL, full V_DS across the OFF device) and is new relative to #62's unprogrammed-only `I_off`.")
-    a(f"  - `I_sneak_max` = (N-1) x `I_off`, N = {M.CHAR.N_GRID} (`spec/split-axis-plan.md`). Currents below "
-      f"abstol ({M.DEFAULT_ABSTOL:g} A) are not resolved by ngspice, and `gmin` = {M.CHAR.GMIN:g} S dominates them; the "
-      "**solver-floor-limited bound** `I_sneak,f` = (N-1) x max(`I_off`, abstol) is therefore the number the "
-      "verdict uses. Model leakage below abstol is UNRESOLVED: the raw values are exactly 0.0 A or +-k x 2^-54 "
-      "(machine-epsilon residue of both signs), i.e. solver roundoff, not model output, and `abs()` in the "
-      "derivation hides the sign. The bound is a resolution floor, not a bound on physical leakage and not a "
-      "prediction.")
-    a("  - `I_zero,f` = `I_sneak,f` + max(selected-unprogrammed current, abstol): the current an UNPROGRAMMED "
-      "selected cell reads together with the N-1 unselected cells. `I_prog` = worst-filament (rf_wc) programmed "
-      "read current, minimum over sub-configs. A bias is **feasible** iff, with no failed corner, "
-      "min over all corners of `I_prog` > max over all corners of `I_zero,f` (a single common `I_ref` exists; "
-      "the window is the ratio). The per-corner pass count (same-corner comparison) is also given.")
-    a("")
-    a("- **Result** (all scenarios; per-corner values in the per-scenario tables):")
-    a("")
-    a("  | Scenario | rail x | WL on [V] | n-well | failed corners | min I_prog [A] (corner) | max I_sneak_max [A] | max I_zero,f [A] | corners with I_prog > I_zero,f | window (I_prog min / I_zero,f max) | feasible |")
-    a("  |---|---|---|---|---|---|---|---|---|---|---|")
-    for sc in M.BIAS_SCENARIOS:
-        st = stats[sc.name]
-        vb = f"{sc.vb_v:g} V fixed" if sc.vb_mode == "fixed" else f"BL {sc.vb_v:+g} V"
-        if "prog_min" in st:
-            a(f"  | `{sc.name}` | {sc.rail_scale:g} | {sc.wl_on:g} | {vb} | {len(st['failed'])} | "
-              f"{sci(st['prog_min'])} (`{st['prog_min_at']}`) | {sci(st['sneak_max'])} | {sci(st['zero_f_max'])} | "
-              f"{st['per_corner_ok']}/{len(st['rows'])} | {st['window']:.3g} | **{'yes' if st['common_iref'] else 'NO'}** |")
-        else:
-            a(f"  | `{sc.name}` | {sc.rail_scale:g} | {sc.wl_on:g} | {vb} | {len(st['failed'])} | n/a | n/a | n/a | 0/0 | n/a | **NO** |")
-    a("")
-    a("- **Junction polarity and oxide checks** (worst over corners, from the measured BL/n-well/CN voltages of the "
-      f"programmed cells; limits: pfet_06v0 {M.PFET06_RATING_V:g} V, cap_pmos_03v3 {M.CAP_RATING_C3_V:g} V; a p+/n-well "
-      f"junction is called reverse/zero-biased if its forward bias stays under {M.JUNCTION_FWD_LIMIT_V:g} V -- an "
-      "ASSUMED screening limit, not a PDK number):")
-    a("")
-    a("  | Scenario | n-well minus BL, min [V] | n-well minus CN, min [V] | gate-to-well max [V] | gate-to-BL max [V] | cell oxide V (BL-PL) max [V] | junctions ok | gate ok | cap ok |")
-    a("  |---|---|---|---|---|---|---|---|---|")
-    for sc in M.BIAS_SCENARIOS:
-        v = volt[sc.name]
-        if not v:
-            a(f"  | `{sc.name}` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |")
-            continue
-        a(f"  | `{sc.name}` | {v['src_well_min']:+.3f} | {v['drn_well_min']:+.3f} | {v['gate_well_max']:.2f} | "
-          f"{v['gate_bl_max']:.2f} | {v['cap_v_max']:.2f} | {'yes' if v['fwd_ok'] else 'NO'} | "
-          f"{'yes' if v['gate_ok'] else 'NO'} | {'yes' if v['cap_ok'] else 'NO'} |")
-    a("")
-    for sc in M.BIAS_SCENARIOS:
-        st = stats[sc.name]
-        a(f"- **`{sc.name}`** -- {sc.note}")
-        if st["failed"]:
-            a(f"  - **FAILED / unresolved corners ({len(st['failed'])})**: "
-              + "; ".join(f"`{c}` (klt `{s_}`, {d})" for c, s_, d in st["failed"]))
-        if not st["rows"]:
-            a("  - no resolved corner")
-            continue
-        a(f"  - Per sub-configuration (access sizing s1/s2 x capacitor geometry g1/g2; splits are not averaged): "
-          + "; ".join(f"{sg}: min I_prog {sci(d['prog'][0])} (`{d['prog'][1]}`), max I_off {sci(d['off'][0])}, "
-                      f"max I_sel-unprog {sci(d['un'][0])}" for sg, d in sorted(st["by_sg"].items())))
-        if st["per_corner_bad"]:
-            a(f"  - corners where I_prog <= I_zero,f: {', '.join('`'+c+'`' for c in st['per_corner_bad'])}")
-        if sc.name == M.CHOSEN_C3_SCENARIO:
-            a("")
-            a("    | Corner | I_prog rf_wc, worst sub-config [A] | I_prog rf_med [A] | I_off (unprog/prog max) [A] | I_sneak_max [A] | I_zero,f [A] | I_prog / I_zero,f |")
-            a("    |---|---|---|---|---|---|---|")
-            for cid, row in st["rows"].items():
-                a(f"    | `{cid}` | {sci(row['i_prog'])} ({row['i_prog_at']}) | {sci(row['i_prog_med'])} | "
-                  f"{sci(row['i_off'])} | {sci(row['i_sneak'])} | {sci(row['i_zero_f'])} | {row['i_prog']/row['i_zero_f']:.3g} |")
-            a("")
-    chosen = stats[M.CHOSEN_C3_SCENARIO]
-    a(f"- **Chosen scenario (as adopted in the decision record)**: `{M.CHOSEN_C3_SCENARIO}`; feasible = "
-      f"**{chosen['common_iref']}**" + (f", window {chosen['window']:.3g}" if "window" in chosen else "")
-      + (f"; failed corners: {len(chosen['failed'])}" if chosen["failed"] else "") + ".")
-    a("- **Caveats**: conditional behavioral simulation, not silicon. Junction leakage, GIDL and well-to-substrate "
-      "terms beyond the PDK model are not characterized; read disturb is NOT established (the oxide voltage is "
-      "listed, the E-model parameters are assumed). Region III only; the program-leg overstress question is #90.")
-    a("- **Links**:")
-    a("  - Decision record: `spec/candidate3-read-bias-decision.md`")
-    a(f"  - Netlist snapshot: `sim/cell-breakdown-model/netlist-snapshots/{rid}.spice`")
-    a(f"  - Request, body, klt report, per-corner decks and logs: artifact store manifest "
-      f"`manifests/artifacts/cell-breakdown-model-{rid}.manifest.json`, entries `{M.BIAS_BENCH}/…`")
-    a("  - Failure being fixed (placeholder bias): `sim/cell-breakdown-model/records/20261009-020416-66efd11.md`")
-    a(f"  - PDK: `{pdk.variant}`, open_pdks `{pdk.revision}` (submit host)")
-    a(f"- **Timestamp / author**: {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, agent-builder")
-    a("- **Supersedes**: (none -- appends; `20261009-020416-66efd11` stays as the placeholder-bias record)")
-    a("")
-    return "\n".join(L)
-
-
 def render_iread(a, rows, results, cand) -> None:
     a("  - **(b) Programmed-cell read current** (BL = read rail, WL fully on, PL = 0, state forced programmed; "
       "minimum over the 4 sub-configurations at each corner). `rf_med` = median filament, `rf_wc` = "
@@ -517,7 +378,7 @@ def render_links(a, rid: str, stored_rid: str | None, pdk) -> None:
 def render_any(pdk, cand, rid: str, results: dict[str, M.BenchResult], params: dict, dirty, note) -> str:
     """A run that includes any #74 bench gets the convergence record; a bias_op-only run (#75) its own."""
     if set(results) == {M.BIAS_BENCH}:
-        return render_bias_record(pdk, cand, rid, results, params, dirty, note)
+        return _BIAS.render_bias_record(pdk, cand, rid, results, params, dirty, note)
     if any(b in M.CONV_BENCHES or b == M.OPSTART_BENCH for b in results):
         return _CONV.render_conv_record(pdk, cand, rid, results, params, dirty, note)
     return render_record(pdk, cand, rid, results, params, dirty, stored_record_id(cand), note)

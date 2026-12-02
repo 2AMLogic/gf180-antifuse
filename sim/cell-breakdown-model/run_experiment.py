@@ -47,8 +47,8 @@ stdlib only; needs `klt` on PATH and a gf180mcuD install the PDK resolver
 finds (sim/harness/pdk.py).
 
 The library itself lives in the siblings model.py (constants, collection and
-analysis), benches.py (deck/request builders) and render.py (record renderers); this
-file is the CLI driver and re-exports their surface, so loading
+analysis), read_bias.py (Candidate 3 read-bias study), benches.py (deck/request
+builders) and render.py (record renderers). This CLI re-exports their surface, so loading
 run_experiment.py as a library (as downstream drivers and tests do) keeps
 every attribute unchanged. The CLI plumbing those drivers share lives here too:
 the environment preflight (check_environment) and the per-bench stage / submit /
@@ -79,14 +79,14 @@ from harness import report as R  # noqa: E402
 # The library siblings are loaded once each under fixed unique names (never a
 # bare `import`, which under python3 -I has no script dir on sys.path and
 # would collide in sys.modules with other experiments' sibling modules).
-# model first: benches.py and render.py reuse the already-loaded copy from sys.modules.
+# Load the model and read-bias study first so the decks and renderers share this runner's copies.
 M = load_module(THIS_DIR / "model.py", "sim_cb_model")
+BIAS = load_module(THIS_DIR / "read_bias.py", "sim_cb_read_bias")
 DECKS = load_module(THIS_DIR / "benches.py", "sim_cb_benches")
 RENDER = load_module(THIS_DIR / "render.py", "sim_cb_render")
 
 
-# Library surface of model.py/benches.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
+__getattr__, __dir__ = facade_hooks(globals(), M, BIAS, DECKS, RENDER)
 
 
 # ---------------------------------------------------------------------------

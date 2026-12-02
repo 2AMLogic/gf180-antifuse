@@ -16,6 +16,7 @@ import inspect
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
@@ -38,11 +39,33 @@ class DirParity(unittest.TestCase):
         self.assertIn("make_request", d)       # benches.py's, called by the CLI
 
     def test_own_facade_names_stay_listed(self):
-        for n in ("main", "smoke", "run_klt", "KLT_CMD", "M", "DECKS", "RENDER"):
+        for n in ("main", "smoke", "run_klt", "KLT_CMD", "M", "BIAS", "DECKS", "RENDER"):
             self.assertIn(n, dir(RE), n)
 
 
 class ReadThrough(unittest.TestCase):
+    def test_read_bias_names_resolve_live(self):
+        for name in ("ReadBias", "BIAS_SCENARIOS", "CHOSEN_C3_SCENARIO", "PFET06_RATING_V",
+                     "JUNCTION_FWD_LIMIT_V", "CAP_RATING_C3_V", "bias_stats", "bias_voltages",
+                     "render_bias_record"):
+            with self.subTest(name=name):
+                self.assertIn(name, dir(RE))
+                with mock.patch.object(RE.BIAS, name, mock.sentinel.replacement):
+                    self.assertIs(getattr(RE, name), mock.sentinel.replacement)
+
+    def test_each_runner_uses_its_own_read_bias_study(self):
+        with mock.patch.dict(sys.modules):
+            second = _load()
+        self.assertIsNot(RE.BIAS, second.BIAS)
+        for runner in (RE, second):
+            self.assertIs(runner.BIAS.M, runner.M)
+            scenarios = inspect.signature(runner.body_bias).parameters["scenarios"].default
+            self.assertIs(scenarios, runner.BIAS.BIAS_SCENARIOS)
+            with mock.patch.object(runner.BIAS, "render_bias_record") as render:
+                args = (None, None, "record", {runner.BIAS_BENCH: None}, {}, None, None)
+                self.assertIs(runner.render_any(*args), render.return_value)
+                render.assert_called_once_with(*args)
+
     def test_vbd_override_reads_through_facade(self):
         # `VBD_EBD_OVERRIDE` is armed in place in model.py (apply_vbd_case);
         # the facade must neither freeze it at load time nor hide it from dir().
