@@ -46,6 +46,32 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(pads["used_physical_pads"], 10 + pads["host_power_pads"])
         self.assertEqual(self.report["standalone_bits_in_budget"], 0)
 
+    def test_host_request_uses_placed_baseline(self):
+        target = self.report["target"]
+        self.assertEqual(target["source"], "layout/demo_top/pad_table.json")
+        table = json.loads((ROOT / target["source"]).read_text())
+        placed = table["area"]["measured_with_array_3x3"]
+        self.assertEqual(target["n"], 3)
+        self.assertEqual(target["bits"], len(table["site_assignment"]["sites"]))
+        self.assertEqual(target["bits"], target["n"] ** 2)
+        self.assertEqual(target["core_outline_um"], placed["core_outline_um"])
+        self.assertEqual(target["core_area_um2"], math.prod(placed["core_outline_um"]))
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        for field, basis in (
+            ("charged_area_um2", "full_ring_pitch"),
+            ("lef_cell_charged_area_um2", "lef_cell_footprint"),
+        ):
+            self.assertEqual(target[field], placed[basis]["total_um2"])
+            self.assertEqual(
+                target[field], target["core_area_um2"] + placed[basis]["pad_area_um2"]
+            )
+            excess = target[field] - self.report["budget_um2"]
+            self.assertGreater(excess, 0)
+            self.assertIn(
+                f"| **{target[field] / 1e6:.6f} mm²** | {excess:,} µm² |", record
+            )
+        self.assertIsNone(self.report["program_read_path"]["committed_area_um2"])
+
     def test_candidates_target_assignment_and_markdown_table(self):
         report = self.report
         pnr = json.loads(
@@ -56,11 +82,12 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(bboxes["A2x_Gmin"], bboxes["Gmin"])
         self.assertEqual(bboxes["A2x_G2x"], bboxes["G2x"])
 
-        candidates = report["candidates"]
+        compact = report["compact_repacking_estimate"]
+        candidates = compact["candidates"]
         self.assertEqual([c["n"] for c in candidates], list(range(2, 33)))
         by_n = {c["n"]: c for c in candidates}
 
-        target = report["target"]
+        target = compact["target"]
         self.assertEqual(target["n"], 3)
         self.assertEqual(target["bits"], 9)
         self.assertEqual(target, by_n[3])
@@ -89,8 +116,8 @@ class DemoSizing(unittest.TestCase):
             {"total": 4, "intact_controls_min": 1, "programmable_max": 3},
         )
 
-        capacity = report["largest_in_budget"]
-        outside = report["first_over_budget"]
+        capacity = compact["largest_in_budget"]
+        outside = compact["first_over_budget"]
         self.assertEqual(capacity, by_n[4])
         self.assertEqual(outside, by_n[5])
         self.assertEqual(outside["n"], capacity["n"] + 1)
@@ -135,7 +162,7 @@ class DemoSizing(unittest.TestCase):
         digital_w, digital_h = map(math.ceil, bboxes["digital"])
         ls_w, _ = map(math.ceil, bboxes["level_shifter"])
         pg_w, _ = map(math.ceil, bboxes["pass_gate"])
-        for entry in self.report["candidates"]:
+        for entry in self.report["compact_repacking_estimate"]["candidates"]:
             n = entry["n"]
             # One strip under the digital macro: its 69 um in the left column
             # height, nothing in the core width.
@@ -166,7 +193,7 @@ class DemoSizing(unittest.TestCase):
         masters = report["measured_gds_bbox_wh_um"]
         pl = sdv.pl_driven_10v_placement(3, masters, [61.72, 26.07], [8.75, 23.18])
         self.assertEqual(
-            report["target"]["core_outline_um"],
+            report["compact_repacking_estimate"]["target"]["core_outline_um"],
             [10 + width + 10 + 54, 10 + 234 + 10 + height],
         )
         self.assertEqual(
@@ -183,11 +210,11 @@ class DemoSizing(unittest.TestCase):
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
         fitting = [
             c["n"]
-            for c in self.report["candidates"]
+            for c in self.report["compact_repacking_estimate"]["candidates"]
             if c["core_area_um2"] + four_cells <= budget
         ]
         self.assertEqual(fitting, [2, 3, 4, 5])
-        for c in self.report["candidates"]:
+        for c in self.report["compact_repacking_estimate"]["candidates"]:
             if c["n"] in (3, 5, 6):
                 area = c["core_area_um2"] + four_cells
                 self.assertIn(f"{area / 1e6:.6f} mm²", record)
@@ -203,6 +230,11 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(fix["core_area_um2"], 117249)
         self.assertEqual(fix["charged_area_um2"], 262849)
         self.assertEqual(fix["over_budget_um2"], 12849)
+        lower_bound = self.report["compact_repacking_estimate"][
+            "pl_driven_8v_lower_bound"
+        ]
+        self.assertEqual(lower_bound["charged_area_um2"], fix["charged_area_um2"])
+        self.assertEqual(lower_bound["lef_cell_charged_area_um2"], 222249)
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
         self.assertIn("363 × 323", record)
         program_path, pad_allocation = record.split(
@@ -217,11 +249,11 @@ class DemoSizing(unittest.TestCase):
                 direction = "over" if delta > 0 else "under"
                 cells.append(f"{area / 1e6:.6f} mm² ({abs(delta):,} µm² {direction})")
             self.assertIn(" | ".join(cells), program_path)
-        for basis, direction in (("charged_site_um", "over"), ("lef_cell_um", "under")):
+        for basis in ("charged_site_um", "lef_cell_um"):
             area = self.report["target"]["core_area_um2"] + 5 * math.prod(pads[basis])
-            margin = abs(self.report["budget_um2"] - area)
+            margin = area - self.report["budget_um2"]
             self.assertIn(
-                f"`{area / 1e6:.6f} mm²` ({margin:,} µm² {direction})", pad_allocation
+                f"`{area / 1e6:.6f} mm²` ({margin:,} µm² over)", pad_allocation
             )
 
     def test_provenance_pins_and_input_hashes(self):
@@ -250,6 +282,9 @@ class DemoSizing(unittest.TestCase):
                 "pnr_report",
                 "economy_report",
                 "pad_table",
+                "placed_pad_table",
+                "pl_driver",
+                "column_inhibit",
                 "regions",
             },
         )

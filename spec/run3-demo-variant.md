@@ -6,7 +6,9 @@ The operator selected the small-area SPI demo as the Run 3 placement target
 (#595) and ruled on PR #599 (`r21-ws10`) to target a **3 × 3 array, nine
 bits**, after reviewing 2 × 2, 3 × 3 and 4 × 4. The earlier 36-cell
 direct-pad quarter-slot floorplan (itself proposed, never ratified) stays on
-tree as the historical comparison, and no ratified line in `spec/` is relaxed.
+tree as the historical comparison. Holding access width at `Amin` is a
+chip-level scope cut for this demo. The ratified 32 × 32 characterization
+plan retains both access widths.
 This block is a pre-silicon device-physics characterization and addressing test
 vehicle, not a qualified commercial OTP macro. Slot or host space remains open
 under #203.
@@ -21,56 +23,50 @@ allowance adds 19 µm to the compact model's core height at N = 3.
 [Operator ruling](https://github.com/2AMLogic/gf180-antifuse/pull/599#issuecomment-7354805195) ·
 [Legs footprint](../layout/demo_legs/footprint.json)
 
-**The nine-bit placement as drawn exceeds the 0.25 mm² allocation.** With the
-routed N=3 digital macro and the 190.63 × 510.36 µm array and selectors,
-the placed core measures **423 × 521 µm**. Four dedicated pads bring it to
-**0.365983 mm² at full ring pitch** or **0.325383 mm² at LEF footprint**.
-The compact model below assumes the six selector pairs can be repacked.
-The routed analog simulation also finds that neither BL-drive bias programs
-a cell at the 6 V demo supply and assumed 8 V breakdown threshold. At 8 V
-the costed components of a PL-driven redesign alone exceed the full-pitch
-allocation by at least 12,849 µm² in the compact model.
+**Host request for the placed BL-driven baseline.** The nine-site core measures
+**423 × 521 µm (220,383 µm²)** with the routed N=3 digital macro, the routed
+legs and the 190.63 × 510.36 µm array with its selectors. The top places
+these blocks and reserves four pad sites. Chip-level routing and signoff are open.
+Issue #595 supplied **about 0.25 mm²** as a starting figure for comparing
+design content on a shared host. The host allocation, charging convention
+and permission to share pins remain open under #203.
 [Placed core and pad charges](../layout/demo_top/pad_table.json) ·
+[Sizing request](https://github.com/2AMLogic/gf180-antifuse/issues/595) ·
+[Slot and host dependency](https://github.com/2AMLogic/gf180-antifuse/issues/203)
+
+| Basis for four dedicated pads | Pad charge | Host area for placed baseline | Excess over comparison budget |
+| --- | ---: | ---: | ---: |
+| Full ring pitch (104 × 350 µm/site) | 145,600 µm² | **0.365983 mm²** | 115,983 µm² |
+| LEF cell footprint (75 × 350 µm/site) | 105,000 µm² | **0.325383 mm²** | 75,383 µm² |
+
+Full pitch reserves the bond position. LEF charging assumes the host absorbs
+the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
+eight host power pads and shared WL bias. **Defer the area commitment for a
+working program/read path.** The extracted BL-driven baseline failed to
+program at 6 V. At an assumed 8 V, even the compact PL-driven estimate starts
+at 0.262849 mm² with four full-pitch pads, before the shared high-side switch
+and shifter redesign. A commitment requires a verified operating point and a
+costed placement for that design.
 [Routed program and read results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
 
-**Request a 3 × 3 Region I array, nine bits (`N = 3`).** The first-order
-BL-driven baseline, with both analog legs at their measured routed footprint,
-uses **308 × 323 µm of core** (`99,484 µm²`).
-For the host request, reserve one full ring position per dedicated pad. A
-pad consumes a bond position on the fixed-pitch mask, so the host cannot
-assign a second pad in the 29 µm between adjacent 75 µm cells on a 104 µm
-pitch. Using the larger edge pitch and the 350 µm LEF cell depth charges
-36,400 µm² per site. Four sites bring the total to **0.245084 mm²**
-(`27,232 µm²/bit` charged, `11,054 µm²/bit` core). This assumes the host
-supplies six digital connections and eight power pads, and the demo can
-share the word-line bias as described below.
+**Why nine sites.** A 2 × 2 array exercises row and column selection. With one
+intact control per geometry it leaves just one programming attempt in each
+group. The operator-selected 3 × 3 checkerboard is the smallest square that
+retains both controls and multiple attempts per geometry (four and three).
+The fixed standalone die is 1,936 × 2,531 µm (4.900016 mm²) at any of these
+bit counts, so zero standalone bits fit the comparison budget. The sibling
+eFuse proposal likewise uses the fixed slot and chooses 2 × 2 to exercise both
+selects. The antifuse experiment also needs within-geometry replication.
+[eFuse decision 0009](https://github.com/2AMLogic/gf180-efuse-otp/blob/62a27318a97ae7f92f0176b8448486d22d8e2395/spec/decisions/0009-minimum-demo-size.md)
 
-If the host absorbs the inter-pad spacing and charges only the LEF cell
-footprint, each site costs 75 × 350 = 26,250 µm². That brings the same baseline
-to **0.204484 mm²**, a difference of 40,600 µm² across four pads (16.2% of
-the 250,000 µm² budget). The host's charging convention is open.
-
-- **Why 3 × 3 over 2 × 2 (`N = 2`, 4 bits):** `N = 2` is the RTL minimum, not
-  an area minimum. Because the `313 µm` digital-plus-leg left column sets core
-  height until `N = 4`, `3 × 3` occupies the **exact same `308 × 323 µm` core
-  and `0.245084 mm²` charged area** as `2 × 2` (`24,871 µm²/bit`), raising the
-  right-hand selector-and-matrix stack from `163 / 313 µm` (`52.1%` height
-  fill) to **`242 / 313 µm` (`77.3%` height fill, `71 µm` vertical slack)**
-  while adding five addressable sites at zero area cost.
-- **Why 3 × 3 over 4 × 4 (`N = 4`, 16 bits):** `4 × 4` is the largest square
-  fitting `0.25 mm²` with full ring positions (`308 × 331 µm` core, `0.247548 mm²`,
-  `15,472 µm²/bit`), where the right-column stack (`321 / 313 µm`, `102.6%`)
-  overtakes the left column and leaves only `2,452 µm²` (`1.0%` of budget)
-  against the uncosted PL-driven switch and shifter redesign and the open
-  program-scheme changes, versus `4,916 µm²` (`2.0%`) plus `71 µm`
-  right-column slack at `3 × 3`. With LEF-cell charging, the largest
-  BL-driven square is 5 × 5 (25 bits, 0.235790 mm²). The next square, 6 × 6,
-  takes 0.266859 mm².
-- **Standalone die floor:** A standalone die fitting `0.25 mm²` carries **zero
-  bits** under the published slot rule; the smallest physical submission
-  outline is **1,936 × 2,531 µm (4.900016 mm²)**. On a standalone slot the
-  die and ring are fixed. Choosing nine sites there buys within-geometry
-  replication at the same die size. [Sizing report](run3-demo-sizing.json)
+**Compact repacking estimate.** The sweep assumes a 54 × 242 µm selector and
+matrix column at N=3 and uses the N=32 digital footprint. Under those
+assumptions 2 × 2 and 3 × 3 each use a 308 × 323 µm core, or 0.245084 mm²
+at full pitch and 0.204484 mm² at LEF footprint. At N=4 the 321 µm selector
+column first exceeds the 313 µm digital-plus-legs column. The largest modelled
+square within 0.25 mm² is 4 × 4 with full-pitch charging and 5 × 5 with LEF
+charging (0.235790 mm², rising to 0.266859 mm² at 6 × 6). The two pad
+conventions differ by 40,600 µm². The 3 × 3 is the only candidate with a committed placement. [Sizing report](run3-demo-sizing.json)
 
 ## What the nine cells measure
 
@@ -144,15 +140,35 @@ decks covered 45 PVT corners each at `VPP = 6.0 V` and assumed `V_bd = 8.0 V`.
   delivers the pulse, but every selected-row access device sees up to
   **9.63 V gate-to-body** against its 6 V rating. Selected-cell junctions
   reach 6.87 V (`cj`) and 6.93 V (`bj`), and the two neighbours reach
-  7.39–7.47 V gate-to-channel. Neither drive triggers modelled breakdown.
-  Peak selected current (5.46 µA) is charging current. Post-breakdown
+  7.39–7.47 V gate-to-channel. These delivery and rating failures are
+  independent of the breakdown model. The NMOS source follower needs a
+  gate above the selected BL by its body-biased threshold to deliver 6 V.
+- At the assumed 8 V reference breakdown voltage, neither tested drive
+  latched the median-quantile breakdown element. Its transition depends on
+  accumulated damage during the pulse. Silicon breakdown and safe stress at
+  6 V remain unknown. Peak selected current (5.46 µA) is charging current. Post-breakdown
   current compliance is unverified.
 - Same-row neighbour capacitor stress stays at or below 2.34 V for `Gmin`
   and 2.32 V for `G2x`, with BL-to-CN below 0.25 V. This bounds disturb for
   the tested BL-driven pulse. Each program deck also flags 42 of 90 leg
-  terminal pairs above their device limits. Readback separates intact cells
-  from the assumed 10 kΩ and 100 kΩ filament states at all 45 corners.
+  terminal pairs above their device limits. The deck's `pass` status
+  excludes these terminal-rating checks. The read test starts from prescribed
+  intact, 10 kΩ and 100 kΩ filament states and distinguishes them at all 45
+  corners. End-to-end readback of a state produced by programming remains open.
   [Extracted 3 × 3 record](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
+
+The separate Region I Monte Carlo campaign used an assumed 8 V reference
+at 1 µs. At minimum access width its simulated success fraction rose from
+1.0% at 7.68 V to 51.3% at 8.00 V and 100% at 8.32 V. All three pulse
+voltages exceed the 6 V device tier. The campaign supplies no 6 V yield
+point. Its constant-field model gives a median time to breakdown of 31 s
+at 6 V across the oxide. Even the fastest allowed draw
+(`ubd = 10⁻⁶`) takes 3.96 ms at that field, beyond a single 12.75 µs
+maximum pulse at 20 MHz. A cell held at or below 6 V for that pulse cannot
+latch at any sampled quantile under those assumptions.
+[Region I yield record](../sim/programming-yield/records/20261013-200244-7932822.md) ·
+[Breakdown model](../design/breakdown/af_breakdown.spice) ·
+[Model parameters](../design/breakdown/breakdown_params.spice)
 
 The historical single-cell benches below used a 1 × 1 µm capacitor, an
 ideal 16 kΩ ballast and `open_pdks c6d73a35`. The demo uses a 0.28 µm
@@ -205,10 +221,11 @@ design pin `f6eeac7d`.
      BLs inhibited, covering both capacitor geometries and access stresses.
    - *Post-breakdown compliance lever (`R_ballast` / `A2x` / `GATE_BIAS`):*
      At 8 V the leg's assumed 1 V compliance drop and 1 mA current limit
-     require at least 7.0 kΩ across PVT. The present ballast gives 5.476 kΩ
-     at ff/125 °C, implying 1.28 mA in this sizing calculation. A larger
-     worst-corner resistance is required. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
-     still open) adds tens of `µm²` to the laid-out legs block; the `90 µm`
+     require at least 7.0 kΩ across PVT. The **hand-calculated** minimum
+     for the present ballast is 5.476 kΩ at ff/125 °C, implying 1.28 mA.
+     Only the typical value has a netlist cross-check. Verify the lengthened
+     ballast across PVT and measure post-breakdown current in the PL transient. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
+     still open) adds tens of `µm²` to the laid-out legs block; the compact model's `90 µm`
      of width slack beside its `144 µm` under the digital macro absorbs that
      growth at `0 µm²` to the core if it widens the block, and any height
      growth adds to the left column one for one. Substituting `A2x`
@@ -217,12 +234,7 @@ design pin `f6eeac7d`.
      include a fifth dedicated pad and a separate WL bias path. The table
      below costs the pad. The bias circuitry remains to be sized.
 
-**Compact placement model.** At
-`N = 3`, `71 µm` of right-column
-vertical slack (`242 / 313 µm`), `90 µm` of width slack beside the `144 ×
-69 µm` placed legs block under the `234 µm` digital macro, and `4,916 µm²`
-(`+16 µm` of core height at `308 µm` width) remain inside `0.25 mm²` under
-the full-pitch convention. At the assumed `V_bd = 8.0 V`, the model budgets 10 V-tier row
+**Compact PL-driven lower bound.** At the assumed `V_bd = 8.0 V`, the model budgets 10 V-tier row
 `PL` drivers. Each of the three rows takes an
 `ls_hv10`-footprint driver (`62 × 27 µm`) beside its `ls_hv06`, and each of
 the three columns takes a `pg_n10`-sized inhibit switch (`9 × 24 µm`). The
@@ -238,9 +250,9 @@ to that core gives these lower bounds and margins against 0.25 mm².
 
 With four full ring positions, fitting even these costed components requires
 recovering 12,849 µm². Under LEF-cell charging, 27,751 µm² remains for omitted
-work. Both columns use the measured legs block and exclude the shared
-high-side switch and shifter redesign, any independent bias circuitry and
-detailed routing. Final area, disturb margin and electrical compliance at
+work. Both columns assume selector repacking and use the present
+legs footprint. They exclude changes to the ballast, the shared high-side
+switch and shifter redesign, any independent bias circuitry and detailed routing. Final area, disturb margin and electrical compliance at
 8 V are open under both conventions.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
@@ -284,8 +296,8 @@ needs a host-approved site and a suitable electrical rating.
 Without host signal sharing, ten signal/bias/program sites consume 0.364 mm²
 at full pitch or 0.262500 mm² at LEF footprint before power or core. For the
 BL-driven baseline with five pads (including private CS or `GATE_BIAS`),
-the 99,484 µm² core plus the pads totals `0.281484 mm²` (31,484 µm² over) at full pitch or
-`0.230734 mm²` (19,266 µm² under) at LEF footprint. The host also owns the
+the placed 220,383 µm² core plus the pads totals `0.402383 mm²` (152,383 µm² over) at full pitch or
+`0.351633 mm²` (101,633 µm² over) at LEF footprint. The host also owns the
 corners, seal, existing frame infrastructure and routes to the block.
 [Region I shifter connections](../design/netlists/band_i.spice) ·
 [Digital ports](../rtl/antifuse_digital_top.v) · [Supply inventory](supply-domains-decision.md) ·
@@ -310,7 +322,9 @@ or terms for sharing a die. [Template](https://mith.ro/gf180mcu-project-template
 ## Reproduce the area budget
 
 Run from the repo root with Python 3 and `klt`. The script measures the
-committed GDS and emits all computed `N = 2..32` candidates.
+committed GDS. Its `target` reads the placed baseline from the hashed
+demo top pad table. All computed `N = 2..32` candidates and both full-pitch
+capacity boundaries appear under `compact_repacking_estimate`.
 `provenance.pdk` records the design's declared `gf180mcuD` variant and
 `open_pdks` pin from the simulation harness. When the local models are
 available, `provenance.local_pdk` records the variant named by the directory the
@@ -331,14 +345,29 @@ python3 -I scripts/size_demo_variant.py --check
 python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
 ```
 
-| BL-driven square array | Core estimate (µm) | Core (µm²) | Four full ring positions (µm²) | Total at full pitch (mm²) | Right-column height fill |
+| Compact BL-driven repacking estimate | Core estimate (µm) | Core (µm²) | Four full ring positions (µm²) | Total at full pitch (mm²) | Right-column height fill |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2 × 2 RTL floor (4 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 163 / 313 µm (52.1%) |
-| 3 × 3 target (9 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 242 / 313 µm (77.3%) |
+| 3 × 3 repacked (9 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 242 / 313 µm (77.3%) |
 | 4 × 4 largest fit at full pitch (16 bits) | 308 × 331 | 101,948 | 145,600 | 0.247548 | 321 / 313 µm (102.6%) |
 | 5 × 5 first over budget at full pitch (25 bits) | 319 × 410 | 130,790 | 145,600 | 0.276390 | 400 / 313 µm (127.8%) |
 
-- **Measured core inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
+To inspect the repacking assumption, run `klt economy --format json` on each
+committed stream. The largest empty region below is the area returned by
+`largest_empty_regions[0].area_um2`. Margins are left/right/bottom/top.
+
+| GDS | Utilization | Bbox tightness | Dead margins (µm) | Largest empty region (µm²) |
+| --- | ---: | ---: | --- | ---: |
+| `layout/array_3x3/array_3x3.gds` | 17.18% | 1.0 | 119.144 / 23.829 / 340.240 / 0 | 47,767.92 |
+| `layout/demo_top/demo_top.gds` | 100% | 1.0 | 0 / 0 / 0 / 0 | none |
+
+The array contains whitespace, but a 54 × 242 µm column offers only
+13,068 µm² against 16,717.73 µm² of drawn union area in the existing stream.
+Fitting it requires geometry changes. The top measurement includes reservation
+geometry and the pad strip (423 × 881 µm extent), so its utilization cannot
+establish routing density. [Placement generator](../layout/demo_top/generate_demo_top.py)
+
+- **Measured compact-model inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
   measure 8.36 × 4.88 µm (`Gmin` / `A2x_Gmin`) and 8.36 × 5.88 µm (`G2x` /
   `A2x_G2x`). Use the routed Region I pitch of 12 × 9 µm per bit. The shifter
   measures 41.78 × 23.59 µm and the pass gate 6.96 × 29.84 µm. The N=32 SPI and

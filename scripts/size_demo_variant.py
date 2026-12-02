@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "sim/harness"))
 import pdk as pdk_pin
 from regions import I
 
+# Issue #595's shared-host comparison figure. Host terms remain open in #203.
 BUDGET = 250_000
 TARGET_N = 3
 VARIANT_DIR_RE = re.compile(r"gf180mcu[A-Z]")
@@ -38,11 +39,14 @@ GDS_MASTERS = {
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
     "digital": "rtl/pnr/antifuse_digital_top.gds",
     "demo_legs": "layout/demo_legs/demo_legs.gds",
+    "pl_driver": "layout/array_addressing/ls_hv10/ls_hv10.gds",
+    "column_inhibit": "layout/array_addressing/pg_n10/pg_n10.gds",
 }
 AUX_INPUTS = {
     "pnr_report": "rtl/pnr/antifuse_digital_top.pnr.report.json",
     "economy_report": "layout/run3_top/economy_report.json",
     "pad_table": "layout/run3_top/pad_table.json",
+    "placed_pad_table": "layout/demo_top/pad_table.json",
     "regions": "layout/array_core/regions.py",
 }
 ENV_STAMP_KEYS = ("host_id", "os", "python_version", "klt_version", "klayout_version")
@@ -127,7 +131,7 @@ def pl_driven_10v_placement(n, masters, driver, inhibit):
 
     Each row gains one active PL driver of the ls_hv10 footprint beside its
     ls_hv06 selector, and each column gains one pg_n10-sized inhibit switch.
-    Not part of the committed sizing report; reproduced by the unit test.
+    The shared high-side switch and shifter redesign are still uncosted.
     """
     ls_w, ls_h = map(math.ceil, masters["level_shifter"])
     pg_w, pg_h = map(math.ceil, masters["pass_gate"])
@@ -235,7 +239,12 @@ def report():
 
     # 2 is the RTL minimum. Evaluate up to the size of the characterized macro.
     candidates = [placement(n, masters) for n in range(2, 33)]
-    target = next(p for p in candidates if p["n"] == TARGET_N)
+    compact_target = next(p for p in candidates if p["n"] == TARGET_N)
+    placed_table = read_json(AUX_INPUTS["placed_pad_table"])
+    placed = placed_table["area"]["measured_with_array_3x3"]
+    pl = pl_driven_10v_placement(
+        TARGET_N, masters, masters["pl_driver"], masters["column_inhibit"]
+    )
     fitting = [p for p in candidates if p["charged_area_um2"] <= BUDGET]
     slot_core = [1052, 1647]  # standard quarter-slot template
     standalone = [
@@ -247,6 +256,7 @@ def report():
     provenance = provenance_block()
     return {
         "budget_um2": BUDGET,
+        "budget_basis": "Shared-host comparison from #595. Host allocation and pad charging remain open under #203.",
         "standard_quarter_slot": {
             "outline_um": die,
             "die_area_um2": math.prod(die),
@@ -275,14 +285,37 @@ def report():
             "measured_bbox_wh_um": masters["demo_legs"],
             "placed_wh_um": list(map(math.ceil, masters["demo_legs"])),
         },
-        "target": target,
+        "target": {
+            "basis": "Placed BL-driven baseline with four dedicated pads",
+            "source": AUX_INPUTS["placed_pad_table"],
+            "n": placed_table["digital_macro"]["n"],
+            "bits": len(placed_table["site_assignment"]["sites"]),
+            "core_outline_um": placed["core_outline_um"],
+            "core_area_um2": placed["core_area_um2"],
+            "charged_area_um2": placed["full_ring_pitch"]["total_um2"],
+            "lef_cell_charged_area_um2": placed["lef_cell_footprint"]["total_um2"],
+        },
         "target_site_assignment": site_assignment(TARGET_N),
-        "largest_in_budget": fitting[-1] if fitting else None,
-        "first_over_budget": next(
-            (p for p in candidates if p["charged_area_um2"] > BUDGET), None
-        ),
+        "program_read_path": {
+            "committed_area_um2": None,
+            "status": "Deferred until a programming-capable path is verified and costed. The extracted BL baseline did not program and the read test used prescribed filament states.",
+        },
+        "compact_repacking_estimate": {
+            "assumptions": "Unplaced selector stack with the N=32 digital footprint. BL-driven capacity uses four full-pitch pads and the comparison budget.",
+            "target": compact_target,
+            "largest_in_budget": fitting[-1] if fitting else None,
+            "first_over_budget": next(
+                (p for p in candidates if p["charged_area_um2"] > BUDGET), None
+            ),
+            "candidates": candidates,
+            "pl_driven_8v_lower_bound": {
+                **pl,
+                "lef_cell_charged_area_um2": pl["core_area_um2"]
+                + len(DEDICATED) * PAD_WIDTH * PAD_DEPTH,
+                "omitted": "Shared high-side switch and shifter redesign, ballast changes, independent bias circuitry and detailed routing",
+            },
+        },
         "standalone_bits_in_budget": max(standalone, default=0),
-        "candidates": candidates,
         "provenance": provenance,
     }
 
