@@ -4,15 +4,13 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-01T17:26:31Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T18:55:13Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#256**: docs(spec): propose constant-voltage TDDB and sub-programming soak plan *(held: champion ratification hold)*
 - **#484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital *(held: champion ratification hold)*
-- **#599**: feat: size the nine-bit (3 × 3) SPI demo for a shared Run 3 slot *(held: champion ratification hold)*
-- **#640**: spec: specify the loaded VPP envelope, pump footprint budget and fallback for the nine-bit demo *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -30,6 +28,7 @@ _None._
 - **#636**: Run 3 demo: DRC, LVS and wafer.space precheck on the assembled demo top *(held)*
 - **#637**: Run 3 demo: generate the program voltage on-die with the gf180-charge-pump and drop the VPP pad *(held)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
+- **#639**: Connect and verify the HV pump and sequencer enable on the nine-bit demo
 
 ## Ready
 
@@ -52,13 +51,13 @@ Issues currently being built (`loom:building`).
 - **#595**: Define the minimum demo-size Run 3 variant (about 0.25 mm²)
 - **#634**: Run 3 demo: lay out and route the program and read legs
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
+- **#639**: Connect and verify the HV pump and sequencer enable on the nine-bit demo
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#662**: feat: route the demo legs to the 3 x 3 array and record the 45-corner post-layout run on the assembly
-- **#675**: rtl: record the five-attempt P&R sweep that left the N = 3 hot-corner setup open
+- **#698**: docs: cite the sizing commit that applies the measured legs footprint
 
 ## Approved (Awaiting Merge)
 
@@ -66,8 +65,6 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#256**: docs(spec): propose constant-voltage TDDB and sub-programming soak plan — closes #255 *(held: champion ratification hold)*
 - **#484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital — closes #176 *(held: champion ratification hold)*
-- **#599**: feat: size the nine-bit (3 × 3) SPI demo for a shared Run 3 slot — closes #595 *(held: champion ratification hold)*
-- **#640**: spec: specify the loaded VPP envelope, pump footprint budget and fallback for the nine-bit demo — closes #638 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -80,7 +77,7 @@ Issues carrying `loom:curated`.
 - **#595**: Define the minimum demo-size Run 3 variant (about 0.25 mm²) *(curated)*
 - **#634**: Run 3 demo: lay out and route the program and read legs *(curated)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)*
-- **#646**: N = 3 digital macro fails post-route setup at ss_125C_1v62 by 0.43 ns (N = 32 closes it) *(curated)* *(held)*
+- **#639**: Connect and verify the HV pump and sequencer enable on the nine-bit demo *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -95,14 +92,14 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 4 |
+| Operator merge-risk holds | 2 |
 | Very important | 0 |
-| Important | 6 |
+| Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 5 |
+| In Progress (`loom:building`) | 6 |
 | Held, no other bucket | 7 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 4 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 2 |
 | Curated | 8 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 2 |
