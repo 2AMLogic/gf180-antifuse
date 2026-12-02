@@ -25,9 +25,6 @@ RING_PITCH = 104  # larger of the quarter-slot CoB mask's two edge pitches (µm)
 PAD_WIDTH, PAD_DEPTH = 75, 350  # asig_5p0 5LM LEF cell dimensions (µm)
 # Reserve one full ring position per dedicated pad in the host allocation.
 PAD_AREA = len(DEDICATED) * RING_PITCH * PAD_DEPTH
-LEG_WIDTH, LEG_HEIGHT = 143.92, 68.8  # measured demo_legs.gds bounding box
-LEGS_GDS = "layout/demo_legs/demo_legs.gds"
-LEGS_GDS_SHA256 = "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296"
 GAP, CHANNEL = 5, 10  # estimated spacing within/between macro groups
 FD_IO_LEF_COMMIT = "40cdef6d74ec5c9b7d596c147df94c98366afc5b"
 PRECHECK_COMMIT = "493be696a6573dc3ff0431f2c5eca061cdbe3733"
@@ -40,6 +37,7 @@ GDS_MASTERS = {
     "level_shifter": "layout/array_addressing/ls_hv06/ls_hv06.gds",
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
     "digital": "rtl/pnr/antifuse_digital_top.gds",
+    "demo_legs": "layout/demo_legs/demo_legs.gds",
 }
 AUX_INPUTS = {
     "pnr_report": "rtl/pnr/antifuse_digital_top.pnr.report.json",
@@ -59,7 +57,8 @@ def bbox(path):
     stats = json.loads(
         subprocess.check_output(["klt", "stats", "--format", "json", path], cwd=ROOT)
     )
-    return [stats["bbox_um"][axis] for axis in ("width", "height")]
+    # The committed streams use a 1 nm grid. Drop floating-point subtraction noise.
+    return [round(stats["bbox_um"][axis], 3) for axis in ("width", "height")]
 
 
 def site_assignment(n):
@@ -92,18 +91,12 @@ def site_assignment(n):
     }
 
 
-def leg_size():
-    """The measured demo_legs.gds bounding box (both legs, their interlocks and
-    the Metal4 join between them), rounded up to whole µm like every other macro."""
-    return [math.ceil(LEG_WIDTH), math.ceil(LEG_HEIGHT)]
-
-
 def placement(n, masters):
     """Digital and legs on the left, selector pairs and matrix on the right."""
     digital_w, digital_h = map(math.ceil, masters["digital"])
     ls_w, ls_h = map(math.ceil, masters["level_shifter"])
     pg_w, pg_h = map(math.ceil, masters["pass_gate"])
-    leg_w, leg_h = leg_size()
+    leg_w, leg_h = map(math.ceil, masters["demo_legs"])
     # Each matrix site covers its largest retained leaf and the Region I pitch.
     cells = [masters["Gmin"], masters["G2x"]]
     site_w, site_h = [
@@ -156,7 +149,7 @@ def pl_driven_10v_placement(n, masters, driver, inhibit):
         + n * site_h
         + GAP
     )
-    left_w = max(math.ceil(masters["digital"][0]), leg_size()[0])
+    left_w = math.ceil(max(masters["digital"][0], masters["demo_legs"][0]))
     width = 2 * GAP + left_w + CHANNEL + right_w
     height = 2 * GAP + max(base["left_column_height_um"], right_h)
     return {
@@ -251,6 +244,7 @@ def report():
         if math.prod(die) <= BUDGET
         and all(size <= limit for size, limit in zip(p["core_outline_um"], slot_core))
     ]
+    provenance = provenance_block()
     return {
         "budget_um2": BUDGET,
         "standard_quarter_slot": {
@@ -274,10 +268,12 @@ def report():
         "matrix_pitch_um": list(I.pitch),
         "digital_die_area_um2": pnr["die_area_um2"],
         "legs_block": {
-            "gds": LEGS_GDS,
-            "gds_sha256": LEGS_GDS_SHA256,
-            "measured_bbox_wh_um": [LEG_WIDTH, LEG_HEIGHT],
-            "placed_wh_um": leg_size(),
+            "gds": GDS_MASTERS["demo_legs"],
+            "gds_sha256": provenance["input_hashes"]["demo_legs"].removeprefix(
+                "sha256:"
+            ),
+            "measured_bbox_wh_um": masters["demo_legs"],
+            "placed_wh_um": list(map(math.ceil, masters["demo_legs"])),
         },
         "target": target,
         "target_site_assignment": site_assignment(TARGET_N),
@@ -287,7 +283,7 @@ def report():
         ),
         "standalone_bits_in_budget": max(standalone, default=0),
         "candidates": candidates,
-        "provenance": provenance_block(),
+        "provenance": provenance,
     }
 
 

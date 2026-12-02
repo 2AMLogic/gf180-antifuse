@@ -118,7 +118,15 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(block["measured_bbox_wh_um"], [143.92, 68.8])
         self.assertEqual(block["placed_wh_um"], [144, 69])
         self.assertEqual(block["gds"], "layout/demo_legs/demo_legs.gds")
-        self.assertRegex("sha256:" + block["gds_sha256"], SHA256_RE)
+        prov = self.report["provenance"]
+        self.assertEqual(prov["paths"]["demo_legs"]["path"], block["gds"])
+        self.assertEqual(
+            prov["input_hashes"]["demo_legs"], "sha256:" + block["gds_sha256"]
+        )
+        self.assertEqual(
+            self.report["measured_gds_bbox_wh_um"]["demo_legs"],
+            block["measured_bbox_wh_um"],
+        )
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
         self.assertIn("**143.92 × 68.80 µm, `9,901.696 µm²`**", record)
         self.assertIn(block["gds_sha256"][:8], record)
@@ -136,6 +144,18 @@ class DemoSizing(unittest.TestCase):
                 entry["core_outline_um"][0],
                 10 + max(digital_w, 144) + 10 + max(ls_w + 5 + pg_w, n * 12 + 5),
             )
+
+    def test_both_placements_use_measured_legs_dimensions(self):
+        masters = dict(self.report["measured_gds_bbox_wh_um"], demo_legs=[240.1, 80.1])
+        # Legs wider than the digital macro must set the width too.
+        bl = sdv.placement(3, masters)
+        pl = sdv.pl_driven_10v_placement(3, masters, [61.72, 26.07], [8.75, 23.18])
+        self.assertEqual(
+            bl["core_outline_um"], [10 + 241 + 10 + 54, 10 + 234 + 10 + 81]
+        )
+        self.assertEqual(
+            pl["core_outline_um"], [10 + 241 + 10 + 109, 10 + 234 + 10 + 81]
+        )
 
     def test_lef_footprint_capacity(self):
         pads = self.report["demo_pads"]
@@ -210,6 +230,7 @@ class DemoSizing(unittest.TestCase):
                 "level_shifter",
                 "pass_gate",
                 "digital",
+                "demo_legs",
                 "pnr_report",
                 "economy_report",
                 "pad_table",

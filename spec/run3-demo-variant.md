@@ -13,12 +13,25 @@ under #203.
 [Operator ruling on #595](https://github.com/2AMLogic/gf180-antifuse/issues/595#issuecomment-7260832405) ·
 [Operator ruling on PR #599](https://github.com/2AMLogic/gf180-antifuse/pull/599#issuecomment-7262266503)
 
-**Revision 2026-12-01 (#634).** Both analog legs are laid out and routed to
-the array's selectors (PR #650, PR #662), so the `200 × 50 µm` unlaid-out
-allowance is replaced by the measured block, **143.92 × 68.80 µm**. Every core,
-charged-area and margin figure below is regenerated from it. The core width
-and both capacity boundaries (`N = 4` at full ring pitch, `N = 5` at LEF
-footprint) are unchanged; the `N = 3` core is `19 µm` taller.
+**Revision 2026-12-02 (#634).** The operator returned this proposal for
+engineering corrections. Layout proceeds against the proposed nine-bit target.
+The sizing script measures the routed legs at **143.92 × 68.80 µm** from
+their GDS and records the stream's SHA-256. Replacing the old 200 × 50 µm
+allowance adds 19 µm to the compact model's core height at N = 3.
+[Operator ruling](https://github.com/2AMLogic/gf180-antifuse/pull/599#issuecomment-7354805195) ·
+[Legs footprint](../layout/demo_legs/footprint.json)
+
+**The nine-bit placement as drawn exceeds the 0.25 mm² allocation.** With the
+routed N=3 digital macro and the 190.63 × 510.36 µm array and selectors,
+the placed core measures **423 × 521 µm**. Four dedicated pads bring it to
+**0.365983 mm² at full ring pitch** or **0.325383 mm² at LEF footprint**.
+The compact model below assumes the six selector pairs can be repacked.
+The routed analog simulation also finds that neither BL-drive bias programs
+a cell at the 6 V demo supply and assumed 8 V breakdown threshold. At 8 V
+the costed components of a PL-driven redesign alone exceed the full-pitch
+allocation by at least 12,849 µm² in the compact model.
+[Placed core and pad charges](../layout/demo_top/pad_table.json) ·
+[Routed program and read results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
 
 **Request a 3 × 3 Region I array, nine bits (`N = 3`).** The first-order
 BL-driven baseline, with both analog legs at their measured routed footprint,
@@ -55,13 +68,16 @@ the 250,000 µm² budget). The host's charging convention is open.
   takes 0.266859 mm².
 - **Standalone die floor:** A standalone die fitting `0.25 mm²` carries **zero
   bits** under the published slot rule; the smallest physical submission
-  outline is **1,936 × 2,531 µm (4.900016 mm²)**. [Sizing report](run3-demo-sizing.json)
+  outline is **1,936 × 2,531 µm (4.900016 mm²)**. On a standalone slot the
+  die and ring are fixed. Choosing nine sites there buys within-geometry
+  replication at the same die size. [Sizing report](run3-demo-sizing.json)
 
 ## What the nine cells measure
 
 Use Candidate 1 (`cap_nmos_03v3` `1.0 × 0.28 µm` for `Gmin`, `2.0 × 0.28 µm`
 for `G2x`, paired with `nfet_06v0`), holding access width at `Amin`
-(`0.30 µm / 0.70 µm`). Assign capacitor geometry in a checkerboard across
+(0.42 × 0.70 µm drawn, 0.30 × 0.70 µm in the historical schematic).
+Assign capacitor geometry in a checkerboard across
 `(row, col) ∈ {0, 1, 2}²` to decouple geometry from linear die gradients:
 
 - **`Gmin` (`cell_candidate1`, 5 sites)** at even `row + col`: `(0,0)`,
@@ -71,7 +87,13 @@ for `G2x`, paired with `nfet_06v0`), holding access width at `Amin`
   `(0,1)`, `(1,0)`, `(1,2)`, `(2,1)`. Keep **at least 1 intact unprogrammed
   control** and up to **3 programmed replicates**.
 
-Every row and every column addresses both `Gmin` and `G2x`. Dropping the `Amin`
+Every row and every column addresses both `Gmin` and `G2x`. The groups share
+a centroid, but corners and edge midpoints sample different radial positions.
+The seven available programming sites support a functional demo with matched
+controls. Per-geometry yield curves require more replicates.
+[Drawn and simulated geometries](../layout/array_3x3/README.md)
+
+Dropping the `Amin`
 vs `A2x` access-width split is a replication choice, not a cell-footprint
 saving: the committed `A2x` leaves (`cell_candidate1_A2x_Gmin` `8.36 ×
 4.88 µm`, `cell_candidate1_A2x_G2x` `8.36 × 5.88 µm`) have the exact outer GDS
@@ -96,12 +118,16 @@ worst-case STA `Fmax = 20.26 MHz` at `ss_125C_1v62`, `65.81 MHz` at
 `clk` cycles (`50 ns` to `12.75 µs` at `20 MHz`, reset `0x01`, `0x00`
 rejected), and `READ_STROBE` holds `read_en` for `READ_SETTLE = 8` `clk`
 cycles (`400 ns` at `20 MHz`) before sampling synchronized `sense_in`. The
-proposed N=3 digital build needs its own timing verification. Analog
-program voltage, target pulse recipe, analog sense settling margin, programming
-yield, read margin and retention are not established by this revision.
+routed N=3 macro meets 50 ns on constrained paths at all 15 STA corners
+(tightest setup slack +3.304 ns at `ss_125C_1v62`). Its nominal SDF run
+passed 21/21 port-level cases. Both routes use ideal-clock STA with four
+unconstrained first-stage synchronizer endpoints and partial SDF annotation
+with omitted IOPATH arcs and incomplete timing checks. The pulse recipe,
+silicon read margin, programming yield and retention remain open.
 [Architecture §5 and amendment A1](architecture.md#5-spi-slave-register-map) ·
 [SPI implementation](spi-register-implementation-decision.md) ·
-[Routed digital characterization](../rtl/characterization/REPORT.md)
+[N=32 characterization](../rtl/characterization/REPORT.md) ·
+[N=3 characterization](../rtl/characterization/REPORT_N3.md)
 
 ### Program-path overstress and open budget impact
 
@@ -109,28 +135,47 @@ The baseline sizing model counts the committed Region I components: three row
 and three column `ls_hv06` / `pg_n06` selector pairs, one `program_leg`
 (`pfet_06v0` high-side switch, VPP-referenced cross-coupled `pfet_06v0` shifter
 and `2 × 7.5 µm` `ppolyf_u_2k_6p0` ballast) and one interlocked `read_leg`
-feeding `sense_in`. That baseline is the **BL-driven** topology of the
-integrated slice (`VPP` switched onto `BL`, `PL` returned to `VSS`). At the
-assumed Candidate 1 breakdown (`V_bd = 8.0 V`, access-device rating `6.0 V`),
-the historical single-cell study used a 1 × 1 µm capacitor, an ideal 16 kΩ
-ballast and `open_pdks c6d73a35`. The demo uses 0.28 µm capacitor length, a
-physical ballast estimated at 7.84 kΩ typical and design pin `f6eeac7d`.
-[Candidate 1 bench record](../sim/program-bias-scheme/records/20261015-100043-ff07fee.md) ·
-[Bench netlist](../sim/program-bias-scheme/netlist-snapshots/20261015-100043-ff07fee.spice)
+feeding `sense_in`. The **BL-driven** slice switches `VPP` onto `BL` and
+returns `PL` to `VSS`. With the extracted legs, array and selectors, seven
+decks covered 45 PVT corners each at `VPP = 6.0 V` and assumed `V_bd = 8.0 V`.
+
+- With `VDDH_I = VDD` (3.3 V nominal), the NMOS pass gates deliver only
+  **1.85–2.95 V** to the selected bit line. Raising `VDDH_I` to `VDD + VPP`
+  delivers the pulse, but every selected-row access device sees up to
+  **9.63 V gate-to-body** against its 6 V rating. Selected-cell junctions
+  reach 6.87 V (`cj`) and 6.93 V (`bj`), and the two neighbours reach
+  7.39–7.47 V gate-to-channel. Neither drive triggers modelled breakdown.
+  Peak selected current (5.46 µA) is charging current. Post-breakdown
+  current compliance is unverified.
+- Same-row neighbour capacitor stress stays at or below 2.34 V for `Gmin`
+  and 2.32 V for `G2x`, with BL-to-CN below 0.25 V. This bounds disturb for
+  the tested BL-driven pulse. Each program deck also flags 42 of 90 leg
+  terminal pairs above their device limits. Readback separates intact cells
+  from the assumed 10 kΩ and 100 kΩ filament states at all 45 corners.
+  [Extracted 3 × 3 record](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
+
+The historical single-cell benches below used a 1 × 1 µm capacitor, an
+ideal 16 kΩ ballast and `open_pdks c6d73a35`. The demo uses a 0.28 µm
+capacitor length, a physical ballast estimated at 7.84 kΩ typical and
+design pin `f6eeac7d`.
 
 1. **BL-driven single-cell bench.** Driving WL at `3.3 V + VPP(t)`
-   overstressed **5 of 6** access-device terminal pairs (`cj`
-   `8.00 V`, `bj` `8.00 V`, `wc` `9.41 V`, `gb` `11.30 V`).
+   overstressed **5 of 6** access-device terminal pairs at `1.0× V_bd` in
+   the median-quantile bench (`wc` 9.41 V, `wb` 7.35 V, `cj` and `bj`
+   8.00 V each, `gb` 11.30 V). The low-quantile `wb` peak was 7.41 V.
+   [BL-driven record](../sim/program-bias-scheme/records/20261015-081141-ece0130.md)
 2. **PL-driven single-cell bench.** Applying `VPP` through the ideal ballast
    to `PL` with `BL = 0 V` and static `WL = 3.3 V` eliminated all
    pre-breakdown overstress (`0` pairs `> 6 V` before breakdown) and all
    gate-pair overstress at `1.0× V_bd` (`wc`, `wb`, `gb ≤ 3.31 V`). It left **2
    post-breakdown pairs (`bc`, `cj` at `6.44 V` at `1.0× V_bd`, `7.31 V` at
-   `1.1× V_bd`) above `6.0 V`** as the program current raised `CN`.
-   The integrated Region I bench instead drives selected WL from
-   `VDDH_I` (5.0 V nominal). Compliance at the demo geometry, ballast and
-   operating bias needs a selected-cell run at the intended PVT corners.
-3. **Changes costed for a possible PL-driven path at 8 V**
+   `1.1× V_bd`) above `6.0 V`** in the median-quantile case. In the
+   low-quantile case both already exceed 6 V at `0.95×` and reach 7.47 V
+   at `1.1×`. Reducing the ballast raises post-breakdown current and `CN`
+   for a given cell. The wider drawn access device tends to pull `CN` down.
+   The historical voltages therefore cannot bound stress in a redesigned demo.
+   [PL-driven record](../sim/program-bias-scheme/records/20261015-100043-ff07fee.md)
+3. **Lower bound for a possible PL-driven path at 8 V**
 
    - *Row `PL` driver stage.* Moving the single `program_leg` from `BLG` to
      `PLG` at `V_bd = 8.0 V` requires a shared-switch redesign. The `program_leg`
@@ -154,12 +199,15 @@ physical ballast estimated at 7.84 kΩ typical and design pin `f6eeac7d`.
      historical `plu_st` cases held WL and BL at 0 V on a single cell.
      The area estimate reserves one inhibit switch per column. Using
      `VDDH_I` for inhibit would also couple the BL precharge level to the
-     selected WL drive. Verify the inhibit scheme in a row transient across
-     PVT with WL asserted, the selected BL grounded and the two neighboring
-     BLs inhibited. Check oxide and access-terminal stress for both
-     geometries before counting on either reserved control surviving.
+     selected WL drive. The routed BL-driven result above used floating
+     neighbouring BLs. The proposed PL-driven inhibit still needs its own
+     row transient with WL asserted, selected BL grounded and the other
+     BLs inhibited, covering both capacitor geometries and access stresses.
    - *Post-breakdown compliance lever (`R_ballast` / `A2x` / `GATE_BIAS`):*
-     Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
+     At 8 V the leg's assumed 1 V compliance drop and 1 mA current limit
+     require at least 7.0 kΩ across PVT. The present ballast gives 5.476 kΩ
+     at ff/125 °C, implying 1.28 mA in this sizing calculation. A larger
+     worst-corner resistance is required. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
      still open) adds tens of `µm²` to the laid-out legs block; the `90 µm`
      of width slack beside its `144 µm` under the digital macro absorbs that
      growth at `0 µm²` to the core if it widens the block, and any height
@@ -169,7 +217,7 @@ physical ballast estimated at 7.84 kΩ typical and design pin `f6eeac7d`.
      include a fifth dedicated pad and a separate WL bias path. The table
      below costs the pad. The bias circuitry remains to be sized.
 
-**The four-pad BL-driven estimate leaves program compliance open.** At
+**Compact placement model.** At
 `N = 3`, `71 µm` of right-column
 vertical slack (`242 / 313 µm`), `90 µm` of width slack beside the `144 ×
 69 µm` placed legs block under the `234 µm` digital macro, and `4,916 µm²`
@@ -181,7 +229,7 @@ the three columns takes a `pg_n10`-sized inhibit switch (`9 × 24 µm`). The
 placement model (`pl_driven_10v_placement` in `scripts/size_demo_variant.py`,
 checked by `tests/test_size_demo_variant.py`) gives a right column `109 µm`
 wide (was `54 µm`) and a `363 × 323 µm` core (`117,249 µm²`). Adding pads
-to that core gives the following totals and margins against 0.25 mm².
+to that core gives these lower bounds and margins against 0.25 mm².
 
 | 10 V PL-driven placement | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
 | --- | ---: | ---: |
@@ -230,6 +278,8 @@ the tunable WL compliance bias (row 9, OI-8). Varying `VDDH_I` changes both
 row and column select drive in the committed band. Four pads are conditional
 on one bias meeting both functions across program and read. If independent
 control is needed, budget five pads (19 physical sites with host sharing).
+The standard template has only four analog sites. A fifth analog function
+needs a host-approved site and a suitable electrical rating.
 
 Without host signal sharing, ten signal/bias/program sites consume 0.364 mm²
 at full pitch or 0.262500 mm² at LEF footprint before power or core. For the
@@ -319,7 +369,7 @@ python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
   them: **143.92 × 68.80 µm, `9,901.696 µm²`**, `56.08 µm` narrower and
   `18.80 µm` taller than the `200 × 50 µm` allowance it replaces; the model
   rounds it to `144 × 69 µm`. Because `144 < 234 µm`
-  (`max(digital_w, LEG_WIDTH)`), the block adds `0 µm` to core width and
+  in the compact model, the block adds `0 µm` to core width and
   `79 µm` (`10 µm` channel + `69 µm` height) to the left column, `19 µm` more
   than the allowance did. The block is counted once, as that one strip: its
   internal routing is inside the `69 µm` and in no other term. The selector
@@ -333,6 +383,6 @@ python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
   and 10 µm between groups. Count the bounding rectangle once, then add the
   four pad sites at their ring positions. The footprint is conditional on
   routing, pad isolation, the selector-and-matrix placement estimate, and the
-  open program-bias disposition above. Physical integration and electrical
-  verification are pending. [Calculation](../scripts/size_demo_variant.py) ·
+  open program-bias disposition above. The as-drawn top exceeds this estimate and
+  still needs chip-level routing and signoff. [Calculation](../scripts/size_demo_variant.py) ·
   [Generated report](run3-demo-sizing.json)

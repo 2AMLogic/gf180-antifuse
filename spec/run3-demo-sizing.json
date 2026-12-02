@@ -69,6 +69,10 @@
     "digital": [
       233.095,
       233.095
+    ],
+    "demo_legs": [
+      143.92,
+      68.8
     ]
   },
   "matrix_pitch_um": [
@@ -567,14 +571,14 @@
   ],
   "provenance": {
     "schema_version": 1,
-    "host_id": "host-f997847d",
+    "host_id": "host-950c5a22",
     "os": {
       "system": "Linux",
       "release": "7.0.0-43-generic",
       "machine": "x86_64"
     },
-    "python_version": "3.13.17",
-    "klt_version": "0.9.3.dev6344+gd4e0c96f909d",
+    "python_version": "3.12.3",
+    "klt_version": "0.9.2.dev111+g978f7464fae1",
     "klayout_version": "0.30.13",
     "paths": {
       "Gmin": {
@@ -603,6 +607,10 @@
       },
       "digital": {
         "path": "rtl/pnr/antifuse_digital_top.gds",
+        "scope": "repo"
+      },
+      "demo_legs": {
+        "path": "layout/demo_legs/demo_legs.gds",
         "scope": "repo"
       },
       "pnr_report": {
@@ -640,10 +648,11 @@
       "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
       "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4",
       "digital": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
+      "demo_legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
       "pnr_report": "sha256:3ecb11f062da5d1545c76898b57bf33fa9abee06824b2b375c52cd9e6d0dfa18",
       "economy_report": "sha256:82c2d7c0f869e698fd1d9c5252c94445bd43e11c25b54319ba7a70ae23fdcc5d",
       "pad_table": "sha256:2d3aa00f1f69dc21567d7ccac0f348eae6f5f7f195782017237af6b5915f16b9",
-      "regions": "sha256:c9b2651ccd7355317f7e836da5e170b65d7851764515e31917c43e64f881df4f"
+      "regions": "sha256:f8167600e3deca405169180d8b9dec3604928805264439e2a0ec1459ee2661fa"
     }
   }
 }
