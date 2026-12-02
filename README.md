@@ -9,6 +9,16 @@ margin, retention) rather than proving one operating point.
 
 ![fleet burndown](https://raw.githubusercontent.com/2AMLogic/2am/main/fleet-metrics/charts/gf180-antifuse.svg)
 
+## Layout
+
+![32×32 addressed antifuse array layout (work in progress)](https://github.com/2AMLogic/gf180-antifuse/releases/download/layout-latest/overview.png)
+
+The [32×32 array GDS](layout/array_32x32/array_32x32.gds) is a work in progress.
+The [rolling release](https://github.com/2AMLogic/gf180-antifuse/releases/tag/layout-latest)
+identifies the pictured commit and GDS checksum. The preview workflow runs only
+the renderer. See the [array verification results](layout/array_32x32/README.md#verification)
+and the [layout records](layout/README.md) for DRC and LVS.
+
 ## What the block is
 
 - **Cell**: thin-oxide MOS capacitor antifuse (programmed by gate-oxide
