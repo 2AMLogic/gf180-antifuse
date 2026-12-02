@@ -1,9 +1,11 @@
-"""Facade and offline rendering tests for sim/integrated-transition (issue #524).
+"""Facade and offline rendering tests for sim/integrated-transition (issues #524, #690).
 
 render.py holds the Markdown/CSV renderers; run_bench.py is the CLI facade
-re-exporting it through ``__getattr__`` / ``__dir__``. The rendering test
-re-grades the committed report archives offline (no simulator) and checks the
-rendered text is byte-identical to the committed measurement files.
+re-exporting it through ``__getattr__`` / ``__dir__`` only -- the CLI
+qualifies its own calls ``RENDER.*`` and re-binds nothing eagerly (#690).
+The rendering test re-grades the committed report archives offline (no
+simulator) and checks the rendered text is byte-identical to the committed
+measurement files.
 """
 import datetime as dt
 import inspect
@@ -20,6 +22,10 @@ from harness.modload import load_module  # noqa: E402
 IT = ROOT / "sim" / "integrated-transition"
 RB = load_module(IT / "run_bench.py", "it_facade_run_bench")
 RID = "20261016-054944-66fb0003"
+
+# The render.py names the CLI re-bound eagerly before #690: each must still
+# resolve, now read through the facade.
+EAGER_ALIASES = {"summary_lines": "RENDER", "write_records": "RENDER"}
 
 
 def _row_cells(line):
@@ -44,6 +50,26 @@ class Facade(unittest.TestCase):
         self.assertNotIn("report_paths", inspect.signature(RB.write_records).parameters)
         self.assertNotIn("hashlib", (IT / "run_bench.py").read_text())
         self.assertNotIn("defaultdict", (IT / "analyze.py").read_text())
+
+
+class NoEagerRebindings(unittest.TestCase):
+    def test_sibling_surface_is_read_through_not_rebound(self):
+        self.assertEqual(len(EAGER_ALIASES), 2)
+        for name, src in EAGER_ALIASES.items():
+            with self.subTest(name=name):
+                self.assertNotIn(name, vars(RB), f"{name} is eagerly re-bound again")
+                self.assertIn(name, dir(RB))
+                self.assertIs(getattr(RB, name), getattr(getattr(RB, src), name))
+
+    def test_make_bench_stays_bound_directly(self):
+        # analyze.py is not a facade_hooks source, so B = A.B is a real binding
+        # the CLI needs (RB.B would not resolve through __getattr__).
+        self.assertIs(RB.B, RB.A.B)
+
+
+class DroppedParameters(unittest.TestCase):
+    def test_unused_parameters_are_gone(self):
+        self.assertEqual(tuple(inspect.signature(RB.A.stress_rows).parameters), ("corner", "d", "man"))
 
 
 class TableShape(unittest.TestCase):

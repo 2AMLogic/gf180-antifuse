@@ -40,15 +40,8 @@ import make_bench as B  # noqa: E402
 # the CLI, through fullband.py, or alone.
 M = sys.modules.get("sim_asb_model") or load_module(THIS_DIR / "model.py", "sim_asb_model")
 
-ETA_MIN = M.ETA_MIN
-RETURN_MIN = M.RETURN_MIN
-BL_MIN = M.BL_MIN
-PL_MAX = M.PL_MAX
-ISO_MAX = M.ISO_MAX
-R_FIL = M.R_FIL
-region_tables = M.region_tables
-
 REGION_NAME = {"I": "Region I (Candidate 1)", "II": "Region II (Candidate 2)", "III": "Region III (Candidate 3)"}
+BAND_ORDER = [b[0] for b in G.BANDS]
 
 
 def fmt_e(x):
@@ -62,7 +55,7 @@ def fmt_e(x):
 
 def slice_section(sl, report, per, report_shas, write=True):
     r0, r1, c0, c1 = G.SLICES[sl]
-    reach, iso, errors = region_tables(sl, per)
+    reach, iso, errors = M.region_tables(per)
     env = report.get("environment", {})
     jobs = report.get("jobs") or [env.get("remote") or {}]
     out = [f"### {sl} (rows {r0}-{r1}, cols {c0}-{c1})", ""]
@@ -78,13 +71,11 @@ def slice_section(sl, report, per, report_shas, write=True):
     if missing:
         out.append(f"- sha256 of the full, un-elided text: none attestable ({', '.join(missing)}: the input "
                    f"report is already coverage-elided); no sidecar written")
-    elif write:
-        shas = ", ".join(f"{k}: `{v}`" for k, v in sorted(report_shas.items()))
-        out.append(f"- per-report sha256 of the full, un-elided text ({shas}); each is committed "
-                   f"beside its report as `{sl}_<process>.report.json.sha256`")
     else:
         shas = ", ".join(f"{k}: `{v}`" for k, v in sorted(report_shas.items()))
-        out.append(f"- per-report sha256 of the full, un-elided text ({shas}); not committed (--no-write)")
+        out.append(f"- per-report sha256 of the full, un-elided text ({shas}); "
+                   + (f"each is committed beside its report as `{sl}_<process>.report.json.sha256`"
+                      if write else "not committed (--no-write)"))
     out.append("")
     out.append("**Selected cell reaches the BL/PL program path** (per region, per capacitor-geometry x "
                "access-sizing sub-combination; worst case over every corner and every selected cell of that "
@@ -93,7 +84,7 @@ def slice_section(sl, report, per, report_shas, write=True):
     out.append("| Region | Cap level | Access level | selections x corners | eta min (worst corner) | "
                "I(PLG)/I(BLG) min | V(BL)/V(BLG) min | V(PL)/V(BLG) max | not meeting criteria |")
     out.append("|---|---|---|---|---|---|---|---|---|")
-    for key in sorted(reach, key=lambda k: (G.BANDS and [b[0] for b in G.BANDS].index(k[0]), k[2], k[3])):
+    for key in sorted(reach, key=lambda k: (BAND_ORDER.index(k[0]), k[2], k[3])):
         lab, cand, cap, acc = key
         t = reach[key]
         out.append(f"| {REGION_NAME[lab]} | {cap} | {acc} | {t['n']} | {fmt_e(t['eta'][0])} ({t['eta'][1]}) | "
@@ -106,7 +97,7 @@ def slice_section(sl, report, per, report_shas, write=True):
     out.append("")
     out.append("| Region | Class | corner x selection instances | worst ratio (corner) | over threshold |")
     out.append("|---|---|---|---|---|")
-    for (lab, cls) in sorted(iso, key=lambda k: ([b[0] for b in G.BANDS].index(k[0]), k[1])):
+    for (lab, cls) in sorted(iso, key=lambda k: (BAND_ORDER.index(k[0]), k[1])):
         u = iso[(lab, cls)]
         out.append(f"| {REGION_NAME[lab]} | {cls} | {u['n']} | {fmt_e(u['worst'][0])} ({u['worst'][1]}) | {u['bad']} |")
     out.append("")
@@ -152,9 +143,9 @@ def write_records(record_id, sections, clean, now, repo: Path = REPO_ROOT):
            f"- **Timestamp / author**: {now:%Y-%m-%dT%H:%M:%SZ} / Claude Sonnet 5.5 (Loom builder, issue #64)",
            "- **Supersedes**: (none)", "",
            "## Acceptance thresholds used (this record's own; not spec numbers)", "",
-           f"eta >= {ETA_MIN}; |I(PLG)|/|I(BLG)| in [{RETURN_MIN}, {1/RETURN_MIN:.3f}]; V(BL)/V(BLG) >= {BL_MIN}; "
-           f"V(PL)/V(BLG) <= {PL_MAX}; unselected-cell and idle-bus current <= {ISO_MAX:g} of the ideal "
-           f"V_BLG/R_FIL, with R_FIL = {R_FIL:g} ohm a **bench-only filament stand-in** (see make_bench.py: it "
+           f"eta >= {M.ETA_MIN}; |I(PLG)|/|I(BLG)| in [{M.RETURN_MIN}, {1/M.RETURN_MIN:.3f}]; V(BL)/V(BLG) >= {M.BL_MIN}; "
+           f"V(PL)/V(BLG) <= {M.PL_MAX}; unselected-cell and idle-bus current <= {M.ISO_MAX:g} of the ideal "
+           f"V_BLG/R_FIL, with R_FIL = {M.R_FIL:g} ohm a **bench-only filament stand-in** (see make_bench.py: it "
            "makes conduction observable at DC; it is not a post-breakdown model). The BLG levels, VDDH rails "
            "and VDDL are bench placeholders, not programming conditions.", "",
            "## Access-device orientation (structural)", "",
