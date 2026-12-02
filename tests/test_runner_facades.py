@@ -33,7 +33,7 @@ from harness.modload import load_module  # noqa: E402
 
 RUNNERS = (
     ("array-slice-bench", "sim/array-slice-bench/run_bench.py", ("M", "RENDER")),
-    ("cell-breakdown-model", "sim/cell-breakdown-model/run_experiment.py", ("M", "DECKS", "RENDER")),
+    ("cell-breakdown-model", "sim/cell-breakdown-model/run_experiment.py", ("M", "BIAS", "DECKS", "RENDER")),
     ("demo-legs-post-layout", "sim/demo-legs-post-layout/run_experiment.py", ("M", "DECKS", "RENDER")),
     ("klt-campaign", "sim/cell-device-characterization/klt/run_klt_campaign.py", ("M", "RENDER")),
     ("post-layout-campaign", "sim/cell-device-characterization/klt/post-layout/run_post_layout_campaign.py",

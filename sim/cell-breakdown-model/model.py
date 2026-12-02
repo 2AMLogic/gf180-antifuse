@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """sim/cell-breakdown-model model.py -- the experiment's shared library.
 
-Bench constants, V_bd sensitivity overrides, report collection/grading, and
-the analysis helpers of the #62/#74/#75 campaigns. The SPICE deck and `klt
-sim` request builders live in the sibling benches.py. The CLI entry point is
-run_experiment.py, which loads this module (and benches.py, render.py) via
-harness.modload and re-exports this surface, so consumers keep loading
-run_experiment.py as the library. benches.py and render.py import one-way
-from this module; nothing here imports them or the CLI.
+Bench constants, V_bd sensitivity overrides, report collection and grading
+shared by the #62/#74/#75 campaigns. The CLI in run_experiment.py re-exports
+this module alongside the read-bias study, deck builders and record renderers.
 """
 
 from __future__ import annotations
@@ -93,45 +89,7 @@ VARIANTS = {
 REGRESSION_VARIANTS = ("st", "b0", "b1")
 BIAS_TAGS = ("lo", "mid", "hi")
 
-# --- Candidate 3 read-bias study (issue #75) --------------------------------
-# One scenario = one complete read-bias arrangement for the Candidate 3 cell:
-# the read rail (BL = rail_scale x the swept VBL corner value), the selected
-# word-line level, and how the access device's n-well (VB) is driven. The
-# unselected word-line OFF levels are NOT a scenario axis: every scenario uses
-# the characterization experiment's own three PMOS OFF levels (VDD -/0/+ 0.3 V
-# with VDD = 3.3 V), so the leakage side is compared at identical WL stimulus.
-# Programmed and unprogrammed cells are always simulated at the SAME scenario
-# bias in the SAME deck (the issue's "same bias" requirement).
-#   vb_mode "fixed": VB = vb_v volts      "track": VB = BL rail + vb_v volts
 BIAS_BENCH = "bias_op"
-
-
-@dataclass(frozen=True)
-class ReadBias:
-    name: str
-    rail_scale: float
-    wl_on: float
-    vb_mode: str
-    vb_v: float
-    note: str
-
-
-BIAS_SCENARIOS: tuple[ReadBias, ...] = (
-    ReadBias("s0_placeholder", 1.0, 0.0, "fixed", 3.3,
-             "inherited placeholder: WL on = 0 V, n-well 3.3 V (reproduces #75)"),
-    ReadBias("s1_wl_neg1", 1.0, -1.0, "fixed", 3.3, "WL driven below ground (-1.0 V), n-well 3.3 V"),
-    ReadBias("s2_wl_neg2", 1.0, -2.0, "fixed", 3.3, "WL driven below ground (-2.0 V), n-well 3.3 V"),
-    ReadBias("s3_vb_track", 1.0, 0.0, "track", 0.0, "n-well lowered to the read rail (VB = BL), WL on = 0 V"),
-    ReadBias("s4_vb_fix1v", 1.0, 0.0, "fixed", 1.0, "n-well lowered to the NOMINAL read rail (fixed 1.0 V), WL on = 0 V"),
-    ReadBias("s5_rail1v8", 1.8, 0.0, "fixed", 3.3, "read rail raised to 1.8 V, WL on = 0 V, n-well 3.3 V"),
-    ReadBias("s6_rail1v8_vb_track", 1.8, 0.0, "track", 0.0, "read rail 1.8 V, n-well tied to the rail, WL on = 0 V"),
-    ReadBias("s7_vb_track_p0v3", 1.0, 0.0, "track", 0.3,
-             "sensitivity: n-well 0.3 V ABOVE the read rail (well-supply offset), WL on = 0 V"),
-    ReadBias("s8_vb_track_m0v3", 1.0, 0.0, "track", -0.3,
-             "sensitivity: n-well 0.3 V BELOW the read rail (source junction forward-biased 0.3 V), WL on = 0 V"),
-)
-# the scenario the decision record (spec/candidate3-read-bias-decision.md) adopts
-CHOSEN_C3_SCENARIO = "s3_vb_track"
 
 
 def within_tol(q: str, x: float, ref: float) -> bool:
@@ -523,110 +481,6 @@ def collect(bench: str, report: dict | None, err: str, bench_dir: Path) -> Bench
                 R.write_once(bench_dir / f"{cid}{suffix}", Path(src).read_text(errors="replace"))
     fill_outcomes(res, report, bench_dir)
     return res
-
-
-# ---------------------------------------------------------------------------
-# Candidate 3 read-bias analysis (issue #75)
-# ---------------------------------------------------------------------------
-
-PFET06_RATING_V = 6.0          # spec/cell-candidates.md: pfet_06v0 6.0 V thick oxide
-JUNCTION_FWD_LIMIT_V = 0.4     # assumed: a p+/n-well junction forward-biased past this is not "reverse/zero bias"
-CAP_RATING_C3_V = 3.3          # cap_pmos_03v3 rated voltage
-
-
-def bias_stats(vals_by_corner: dict[str, dict[str, float | None]], corner_status: dict[str, str],
-               sc: ReadBias, n_grid: int = 32, floor: float = DEFAULT_ABSTOL) -> dict:
-    """Per-scenario summary from derived bias_op values {corner-id: {name: value}}.
-
-    Every corner that is not klt-`pass`, or lacks any of the scenario's current
-    measurements, is a FAILED corner: it is listed and makes the scenario
-    infeasible; it is never dropped from the verdict.
-    Per corner (worst over the 4 access-sizing x capacitor-geometry
-    sub-configurations, which are splits -- per-sub-config values are in `by_sg`):
-      i_off      max over {unprogrammed, programmed} x 3 OFF levels of the OFF current
-      i_sneak    (N-1) x i_off                      (spec/architecture.md Section 3 item 2)
-      i_sneak_f  (N-1) x max(i_off, floor)          solver-floor-limited bound
-      i_zero_f   i_sneak_f + max selected-unprogrammed current (floor-limited): the
-                 current an UNPROGRAMMED selected cell reads together with N-1 unselected cells
-      i_prog     min over sub-configs of the worst-filament programmed read current
-    """
-    n = n_grid - 1
-    rows, failed = {}, []
-    by_sg: dict[str, dict] = {}
-    for cid, vals in sorted(vals_by_corner.items()):
-        pref = (f"ioff_{sc.name}_", f"ioffp_{sc.name}_", f"iun_{sc.name}_", f"iread_pw_{sc.name}_", f"iread_pm_{sc.name}_")
-        mine = {k: v for k, v in vals.items() if k.startswith(pref)}
-        offs = [v for k, v in mine.items() if k.startswith((f"ioff_{sc.name}_", f"ioffp_{sc.name}_"))]
-        uns = [v for k, v in mine.items() if k.startswith(f"iun_{sc.name}_")]
-        pws = {k: v for k, v in mine.items() if k.startswith(f"iread_pw_{sc.name}_")}
-        pms = [v for k, v in mine.items() if k.startswith(f"iread_pm_{sc.name}_")]
-        st = corner_status.get(cid)
-        expect = 4 * 3 * 2 + 4 + 4 + 4   # off+offp, un, pw, pm
-        if st != "pass" or len(mine) != expect or any(v is None for v in mine.values()):
-            failed.append((cid, st, f"{sum(v is not None for v in mine.values())}/{expect} values"))
-            continue
-        i_off = max(offs)
-        un = max(max(uns), floor)
-        rows[cid] = {"i_off": i_off, "i_sneak": n * i_off, "i_sneak_f": n * max(i_off, floor),
-                     "i_zero_f": n * max(i_off, floor) + un, "i_un": max(uns),
-                     "i_prog": min(pws.values()), "i_prog_at": min(pws, key=pws.get).rsplit("_", 1)[-1],
-                     "i_prog_med": min(pms)}
-        for k, v in pws.items():
-            sg = k.rsplit("_", 1)[-1]
-            d = by_sg.setdefault(sg, {"prog": (math.inf, ""), "off": (0.0, ""), "un": (0.0, "")})
-            if v < d["prog"][0]:
-                d["prog"] = (v, cid)
-        for k, v in mine.items():
-            sg = k.rsplit("_", 1)[-1] if not k.startswith(("ioff_", "ioffp_")) else k.rsplit("_", 2)[-2]
-            d = by_sg.setdefault(sg, {"prog": (math.inf, ""), "off": (0.0, ""), "un": (0.0, "")})
-            if k.startswith(("ioff_", "ioffp_")) and v > d["off"][0]:
-                d["off"] = (v, cid)
-            if k.startswith("iun_") and v > d["un"][0]:
-                d["un"] = (v, cid)
-    out = {"scenario": sc.name, "rows": rows, "failed": failed, "by_sg": by_sg, "n": n, "floor": floor}
-    if rows:
-        wp = min(rows, key=lambda c: rows[c]["i_prog"])
-        ws = max(rows, key=lambda c: rows[c]["i_sneak"])
-        wz = max(rows, key=lambda c: rows[c]["i_zero_f"])
-        out.update({
-            "prog_min": rows[wp]["i_prog"], "prog_min_at": wp,
-            "sneak_max": rows[ws]["i_sneak"], "sneak_max_at": ws,
-            "zero_f_max": rows[wz]["i_zero_f"], "zero_f_max_at": wz,
-            "per_corner_ok": sum(r["i_prog"] > r["i_zero_f"] for r in rows.values()),
-            "per_corner_ok_meas": sum(r["i_prog"] > r["i_sneak"] for r in rows.values()),
-            "per_corner_bad": sorted(c for c, r in rows.items() if not r["i_prog"] > r["i_zero_f"]),
-        })
-        out["window"] = out["prog_min"] / out["zero_f_max"]
-        out["window_meas"] = out["prog_min"] / out["sneak_max"] if out["sneak_max"] > 0 else math.inf
-        out["common_iref"] = bool(out["prog_min"] > out["zero_f_max"] and not failed)
-    else:
-        out["common_iref"] = False
-    return out
-
-
-def bias_voltages(vals_by_corner: dict[str, dict[str, float | None]], sc: ReadBias,
-                  wl_off_levels: tuple[float, float, float]) -> dict:
-    """Selected-device terminal voltages and junction/oxide checks for one scenario,
-    from the measured rail/well/CN voltages (worst over corners and sub-configs)."""
-    vb_m, vd_m, vg_wl, vg_bl, stress = [], [], [], [], []
-    for vals in vals_by_corner.values():
-        vbl, vvb = vals.get(f"vbl_{sc.name}"), vals.get(f"vvb_{sc.name}")
-        cns = [v for k, v in vals.items() if k.startswith(f"vcn_pw_{sc.name}_") or k.startswith(f"vcn_pm_{sc.name}_")]
-        if vbl is None or vvb is None or not cns or any(c is None for c in cns):
-            continue
-        vb_m.append(vvb - vbl)                       # source (BL) -> well margin; < 0 = forward-biased
-        vd_m.append(vvb - max(cns))                  # drain (CN) -> well margin
-        wls = (sc.wl_on,) + tuple(wl_off_levels)
-        vg_wl.append(max(abs(w - vvb) for w in wls))  # gate-to-well
-        vg_bl.append(max(abs(w - vbl) for w in wls))  # gate-to-source/drain(BL)
-        stress.append(vbl)                           # oxide of the unprogrammed selected cell sees BL - PL(0)
-    if not vb_m:
-        return {}
-    return {"src_well_min": min(vb_m), "drn_well_min": min(vd_m), "gate_well_max": max(vg_wl),
-            "gate_bl_max": max(vg_bl), "cap_v_max": max(stress),
-            "fwd_ok": min(min(vb_m), min(vd_m)) > -JUNCTION_FWD_LIMIT_V,
-            "gate_ok": max(max(vg_wl), max(vg_bl)) <= PFET06_RATING_V,
-            "cap_ok": max(stress) <= CAP_RATING_C3_V}
 
 
 def level_label(cand, params: dict, stim: str, v: float) -> str:
