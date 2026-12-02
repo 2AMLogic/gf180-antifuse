@@ -40,11 +40,15 @@ Record `20261201-002430-c36e350` used an earlier set of oxide, bulk and leg
 probe bindings. Record `20261130-221823-69d10df` documents a fleet refusal
 on the standalone legs. Their original summaries remain available under `records/`.
 
-**Open acceptance item (#634):** the measured legs outline lives in
-`demo_top`, but the sizing records owned by PR #599 (`scripts/size_demo_variant.py`
-`LEG_WIDTH, LEG_HEIGHT`, `spec/run3-demo-sizing.json`) still hold the old
-200 x 50 values. This PR does not change them; the recalculation is in the
-#599 handoff comment, and #634 stays open until the sizing record carries it.
+**Sizing record (#634):** the measured legs outline lives in `demo_top`. The
+sizing records (`scripts/size_demo_variant.py`, `spec/run3-demo-sizing.json`)
+belong to PR #599 and reach main with that PR. At `0c7bc7e1` (2026-12-01)
+they carry the measured footprint: `LEG_WIDTH, LEG_HEIGHT` are the
+`demo_legs.gds` bounding box, 143.92 x 68.80 um, in place of the 200 x 50 um
+reserve, placed at 144 x 69 um, and the regenerated record makes the N = 3
+core 308 x 323 um. #599 is not ratified; the operator ruling of 2026-12-02 on
+#634 is that the legs do not wait for it. A number that #599's correction
+moves is to be noted on #634.
 
 What the record says, against the limits of `spec/leg-design-record.md` and
 the program-bias study (per deck, worst over its 45 corners):
