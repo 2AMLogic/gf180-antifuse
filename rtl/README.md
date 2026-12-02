@@ -30,8 +30,8 @@ input gives all zeros.
 ## `antifuse_digital_top`
 
 Instantiates `antifuse_spi_regs` and two `antifuse_decode` (row, column).
-Parameters `N`, `ARM_TIMEOUT`, `READ_SETTLE` pass through. Ports are those of
-`antifuse_spi_regs` (unchanged, including the binary `row_sel`/`col_sel`) plus
+Parameters `N`, `ARM_TIMEOUT`, `READ_SETTLE`, `PUMP_WAIT_EN` pass through. Ports are those of
+`antifuse_spi_regs` (unchanged, including the binary `row_sel`/`col_sel`, plus `pump_en` and `pump_ready`) plus
 `row_onehot[N-1:0]` and `col_onehot[N-1:0]`.
 
 Decoder enable: `prog_en | read_en`. No row or column line is selected while
@@ -53,6 +53,7 @@ and are not captured here.
 | `N` | 32 | Grid size, supported 2..256. Address outputs are `clog2(N)` bits. |
 | `ARM_TIMEOUT` | 4096 | `PROG_ARM` lifetime in `clk` cycles (>= 1). |
 | `READ_SETTLE` | 8 | `read_en` duration in `clk` cycles (3..255). |
+| `PUMP_WAIT_EN` | 0 | 0 = external VPP / 32 × 32 die (FIRE asserts `prog_en` immediately); 1 = demo HV pump mode (FIRE is qualified against synchronized `pump_ready` inside `ARM_TIMEOUT`, #639). |
 
 Unsupported values stop simulation at elaboration (`translate_off` block).
 
@@ -67,9 +68,11 @@ Unsupported values stop simulation at elaboration (`translate_off` block).
 | `miso_oe` | out | High while `cs_n` is (synchronized) low; tri-state the pad with it. |
 | `row_sel[clog2(N)-1:0]`, `col_sel[...]` | out | Target cell. Always a valid index (< N); reset 0. Frozen while `busy`. |
 | `prog_en` | out | Program pulse, high for exactly `PULSE_WIDTH` `clk` cycles. Never high with `read_en`. |
-| `read_en` | out | Read leg enable, high for exactly `READ_SETTLE` cycles. Never high while `PROG_ARM` is set or `prog_en` is high. |
+| `read_en` | out | Read leg enable, high for exactly `READ_SETTLE` cycles. Never high while `PROG_ARM` is set, `pump_en` is high, or `prog_en` is high. |
 | `sense_in` | in | Sensed cell state, 1 = programmed. Asynchronous; double-flop synchronized and sampled on the last `read_en` cycle. |
-| `busy` | out | `STATUS.BUSY`: pulse or read in progress. |
+| `busy` | out | `STATUS.BUSY`: pulse, pump startup wait (`PUMP_WAIT_EN=1`), or read settle in progress. |
+| `pump_en` | out | HV pump enable, high from accepted `ARM` through pulse completion (clears on pulse end, disarm, timeout, idle-arm error, or reset; #639). |
+| `pump_ready` | in | Asynchronous HV pump settled indicator (`PGOOD`); double-flop synchronized. When `PUMP_WAIT_EN=1`, a committed `FIRE` waits with `busy=1`, `prog_en=0` until `pump_ready` rises inside the remaining `ARM_TIMEOUT` window, or aborts at timeout with `PROTOCOL_ERROR=1` and zero `prog_en` cycles. Ignored when `PUMP_WAIT_EN=0`. |
 
 ### Host contract: program sequence (amendment A1)
 

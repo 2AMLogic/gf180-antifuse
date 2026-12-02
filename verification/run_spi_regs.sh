@@ -31,24 +31,29 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 status=0
 
-# name  N  READ_SETTLE  ARM_TIMEOUT
+# name  N  READ_SETTLE  ARM_TIMEOUT  PUMP_WAIT_EN
 run_cfg() {
-    local n=$1 settle=$2 to=$3
-    echo "=== config N=$n READ_SETTLE=$settle ARM_TIMEOUT=$to ==="
-    iverilog -g2005 -Wall -o "$work/sim_$n.vvp" \
+    local n=$1 settle=$2 to=$3 pwait=${4:-0}
+    echo "=== config N=$n READ_SETTLE=$settle ARM_TIMEOUT=$to PUMP_WAIT_EN=$pwait ==="
+    iverilog -g2005 -Wall -o "$work/sim_${n}_${pwait}.vvp" \
         -Ptb_antifuse_spi_regs.TB_N="$n" \
         -Ptb_antifuse_spi_regs.TB_SETTLE="$settle" \
         -Ptb_antifuse_spi_regs.TB_TIMEOUT="$to" \
+        -Ptb_antifuse_spi_regs.TB_PUMP_WAIT="$pwait" \
         "$tb" "$rtl" || { echo "compile failed" >&2; status=1; return; }
-    vvp -n "$work/sim_$n.vvp" > "$work/out_$n.txt" 2>&1
-    cat "$work/out_$n.txt"
-    if ! grep -q '^RESULT: ALL .* PASSED' "$work/out_$n.txt" || grep -q 'FAIL' "$work/out_$n.txt"; then
+    vvp -n "$work/sim_${n}_${pwait}.vvp" > "$work/out_${n}_${pwait}.txt" 2>&1
+    cat "$work/out_${n}_${pwait}.txt"
+    if ! grep -q '^RESULT: ALL .* PASSED' "$work/out_${n}_${pwait}.txt" || grep -q 'FAIL' "$work/out_${n}_${pwait}.txt"; then
         status=1
     fi
 }
 
-run_cfg 32 8 4096     # ratified grid size, default settle
-[ "${1:-}" = "--quick" ] || run_cfg 20 200 2048   # second supported N (non power of two, 5-bit address), long settle for BUSY-write tests
+run_cfg 32 8 4096 0     # ratified 32 x 32 characterization grid, external VPP (no pump wait)
+if [ "${1:-}" != "--quick" ]; then
+    run_cfg 3 8 4096 1  # nine-bit Run 3 demo with HV pump enable and pump_ready qualification (#639)
+    run_cfg 3 8 4096 0  # nine-bit Run 3 demo with external VPP fallback (pump_ready bypassed)
+    run_cfg 20 200 2048 0   # second supported N (non power of two, 5-bit address), long settle for BUSY-write tests
+fi
 
 if [ $status -eq 0 ]; then echo "ALL CONFIGURATIONS PASSED"; else echo "SUITE FAILED"; fi
 exit $status

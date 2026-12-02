@@ -89,6 +89,30 @@ come out as linear `C` cards (4.4 fF/um^2 x W x L); the post-layout decks
 re-bind them to the PDK model. The post-layout record is
 [`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md).
 
+## VPP device-limit gap against the #640 working contract (#639)
+
+`demo_analog` drives the shared bit line (`BLG_I`) and ties the selected row's
+plate return (`PLG_I`) to `VSS` inside the assembly. Its program switch
+(`XMSW`, `pfet_06v0`), level shifter (`XMLSP1/2` `pfet_06v0`, `XMLSN1/2`
+`nfet_06v0`), read switch (`nfet_06v0`), and array selectors (`ls_hv06`,
+`pg_n06`) are **6.0 V-tier devices**, and its read clamp (`XMCL`, `nfet_03v3`)
+is a **3.3 V-tier device**; the ballast (`ppolyf_u_2k_6p0`) rating above 6.0 V
+is open (OI-5).
+
+Under the working contract (PR #640 @ `cf2ff73d`, 2026-12-02 operator ruling),
+the proposed light-load `VPP` envelope at this block's single `VPP` Metal5 pin
+(`(19.64, 472.57)` µm) is **9.50–9.70 V** (9.60 V nominal, clamp ≤ 10.0 V).
+That interval does **not** overlap the implemented 6.0 V switch and shifter
+rating (gap ≥ 3.50 V). Driving this routed assembly above 6.0 V from **either**
+an on-die pump or an external F1 supply over-stresses `XMSW`, `XMLSP1/2`,
+`XMLSN1/2`, and `read_leg` `XMSW` beyond 6.0 V and `XMCL` beyond 3.3 V; a
+10 V clamp on `VPP` does not establish device compliance. Additionally, with
+6 V-safe selector bias (`VDDH_I = VDD`), `pg_n06` threshold-drops `BL_1` below
+3 V so the cell cannot break down. Device-compliant programming at the working
+contract voltage requires a 10 V-tier leg/selector redesign (out of scope for
+#639); per-corner terminal-pair evidence for both supplies is recorded in
+[`sim/demo-pump-integration/`](../../sim/demo-pump-integration/README.md).
+
 ## Not in this directory
 
 Die-level density, the pad ring, the digital macro and the assembled top are

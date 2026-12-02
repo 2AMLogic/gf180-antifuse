@@ -16,7 +16,8 @@
 module antifuse_spi_regs #(
     parameter N            = 32,    // grid size, 2..256; row/col address width = clog2(N)
     parameter ARM_TIMEOUT  = 4096,  // PROG_ARM lifetime in clk cycles, >= 1
-    parameter READ_SETTLE  = 8      // read_en duration in clk cycles, 3..255
+    parameter READ_SETTLE  = 8,     // read_en duration in clk cycles, 3..255
+    parameter PUMP_WAIT_EN = 0      // 1 = qualify FIRE on synchronized pump_ready inside ARM_TIMEOUT (#639)
 ) (
     input  wire                 clk,       // free-running sequencer clock
     input  wire                 rst_n,     // active-low reset; async assert, sync release (inside)
@@ -32,7 +33,9 @@ module antifuse_spi_regs #(
     output wire                 prog_en,   // program pulse, high for exactly PULSE_WIDTH clk cycles
     output wire                 read_en,   // read leg enable, high for READ_SETTLE clk cycles
     input  wire                 sense_in,  // sensed cell state, 1 = programmed (async, synchronized here)
-    output wire                 busy       // program pulse or read settle in progress
+    output wire                 busy,      // program pulse, pump startup wait, or read settle in progress
+    output wire                 pump_en,   // HV pump enable, high from accepted ARM through pulse end (#639)
+    input  wire                 pump_ready // HV pump settled indicator (async, synchronized here; used when PUMP_WAIT_EN=1)
 );
 
     // ------------------------------------------------------------------
@@ -90,6 +93,7 @@ module antifuse_spi_regs #(
     reg sck_1, sck_2, sck_d;
     reg mosi_1, mosi_2;
     reg sns_1, sns_2;
+    reg prdy_1, prdy_2;
 
     always @(posedge clk or negedge rst_s) begin
         if (!rst_s) begin
@@ -97,11 +101,13 @@ module antifuse_spi_regs #(
             sck_1 <= 1'b0; sck_2 <= 1'b0; sck_d <= 1'b0;
             mosi_1 <= 1'b0; mosi_2 <= 1'b0;
             sns_1 <= 1'b0; sns_2 <= 1'b0;
+            prdy_1 <= 1'b0; prdy_2 <= 1'b0;
         end else begin
             cs_1 <= cs_n;   cs_2 <= cs_1;   cs_d <= cs_2;
             sck_1 <= sclk;  sck_2 <= sck_1; sck_d <= sck_2;
             mosi_1 <= mosi; mosi_2 <= mosi_1;
             sns_1 <= sense_in; sns_2 <= sns_1;
+            prdy_1 <= pump_ready; prdy_2 <= prdy_1;
         end
     end
 
@@ -117,13 +123,15 @@ module antifuse_spi_regs #(
     reg [7:0]    pw_r;
     reg          arm;                 // PROG_ARM
     reg [CW-1:0] arm_cnt;             // remaining armed cycles
+    reg          fire_wait;           // FIRE committed, waiting for pump_ready inside ARM_TIMEOUT
     reg          strobe;              // PROG_STROBE; high for the whole pulse
     reg [7:0]    pw_cnt;
     reg          rd_busy;             // READ_STROBE in flight
     reg [7:0]    rd_cnt;
     reg          prog_done, read_valid, perr, rdata;
 
-    wire busy_i = strobe | rd_busy;
+    wire pump_ok  = (PUMP_WAIT_EN == 0) ? 1'b1 : prdy_2;
+    wire busy_i   = strobe | rd_busy | fire_wait;
 
     // ------------------------------------------------------------------
     // SPI shifter
@@ -205,12 +213,16 @@ module antifuse_spi_regs #(
     // ------------------------------------------------------------------
     // Sequential logic
     // ------------------------------------------------------------------
+    wire arm_last_cyc = (arm_cnt == {{(CW-1){1'b0}}, 1'b1});
+    wire pump_to_err  = arm && !strobe && arm_last_cyc && !pump_ok && (fire_wait || do_fire);
+
     always @(posedge clk or negedge rst_s) begin
         if (!rst_s) begin
             row_r <= {AW{1'b0}};
             col_r <= {AW{1'b0}};
             pw_r  <= 8'h01;
             arm <= 1'b0;  arm_cnt <= {CW{1'b0}};
+            fire_wait <= 1'b0;
             strobe <= 1'b0; pw_cnt <= 8'h00;
             rd_busy <= 1'b0; rd_cnt <= 8'h00;
             prog_done <= 1'b0; read_valid <= 1'b0; perr <= 1'b0; rdata <= 1'b0;
@@ -237,12 +249,24 @@ module antifuse_spi_regs #(
 
             // ---- arm timeout (flag is high for exactly ARM_TIMEOUT cycles) ----
             if (arm && !strobe) begin
-                if (arm_cnt == {{(CW-1){1'b0}}, 1'b1}) arm <= 1'b0;
-                else arm_cnt <= arm_cnt - 1'b1;
+                if (arm_last_cyc) begin
+                    arm <= 1'b0;
+                    fire_wait <= 1'b0;
+                end else begin
+                    arm_cnt <= arm_cnt - 1'b1;
+                end
             end
 
             // ---- any protocol error drops an idle arm ----
-            if (err && !strobe) arm <= 1'b0;
+            if (err && !strobe && !fire_wait) arm <= 1'b0;
+
+            // ---- pending FIRE launches once pump_ready settles inside ARM_TIMEOUT ----
+            if (fire_wait && pump_ok) begin
+                fire_wait <= 1'b0;
+                strobe <= 1'b1;
+                arm <= 1'b1;            // stays set until the pulse completes
+                pw_cnt <= pw_r;
+            end
 
             // ---- program pulse ----
             if (strobe) begin
@@ -275,16 +299,24 @@ module antifuse_spi_regs #(
                 prog_done <= 1'b0;
             end
             if (do_fire) begin
-                strobe <= 1'b1;
-                arm <= 1'b1;            // stays set until the pulse completes
-                pw_cnt <= pw_r;
+                if (pump_ok) begin
+                    strobe <= 1'b1;
+                    arm <= 1'b1;        // stays set until the pulse completes
+                    pw_cnt <= pw_r;
+                end else if (arm_last_cyc) begin
+                    arm <= 1'b0;        // arm window expired while pump still not ready
+                    fire_wait <= 1'b0;
+                end else begin
+                    fire_wait <= 1'b1;
+                    arm <= 1'b1;
+                end
             end
             if (do_read) begin
                 rd_busy <= 1'b1;
                 rd_cnt <= READ_SETTLE;
                 read_valid <= 1'b0;
             end
-            if (err) perr <= 1'b1;
+            if (err || pump_to_err) perr <= 1'b1;
             else if (clr_perr) perr <= 1'b0;
         end
     end
@@ -297,6 +329,7 @@ module antifuse_spi_regs #(
     assign prog_en = strobe;
     assign read_en = rd_busy;
     assign busy    = busy_i;
+    assign pump_en = arm;
     assign miso_oe = ~cs_2;
     assign miso    = miso_r & ~cs_2;
 
