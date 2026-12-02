@@ -473,7 +473,11 @@ N = 32 one and at its corner, is
 [`characterization/REPORT_N3.md`](characterization/REPORT_N3.md) (generated
 by `characterization/report_n3.py`; `--write` after a re-run). It includes
 one result that is not clean: post-route setup fails at `ss_125C_1v62` by
-0.429 ns on 3 paths, recorded as measured.
+0.429 ns on 3 paths, recorded as measured; the bounded five-attempt P&R sweep
+of #646 on klayout-tools 0.8.0 did not close it (best -0.125 ns, seed 2) and
+is tabulated in the report, and the 2026-12-01 operator ruling on #646 keeps
+the 50 ns target and directs a re-run with the `2AMLogic/klayout-tools#8464`
+release followed, if needed, by restructuring the `or4_4` path.
 
 ```sh
 rtl/synth/n3/run_synth.sh          # klt synthesize with parameters.N = 3
