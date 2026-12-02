@@ -113,4 +113,6 @@ something this top can do by placement.
   density check.
 - Programming yield, read margin, and the electrical behavior of anything
   placed here. The digital macro's own timing at every corner is in
-  `REPORT_N3.md`, including the `ss_125C_1v62` setup failure recorded there.
+  `REPORT_N3.md`; its `ss_125C_1v62` setup result is closed there, and
+  `provenance.input_hashes.digital_n3` in `pad_table.json` binds this
+  placement to that route.

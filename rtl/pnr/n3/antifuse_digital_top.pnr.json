@@ -19,7 +19,8 @@
   "constraints": {
     "clock_port": "clk",
     "clock_period_ns": 50,
-    "output_delay_ns": 0
+    "output_delay_ns": 0,
+    "setup_margin_ns": 6.0
   },
   "power": {
     "power_net": "VDD",

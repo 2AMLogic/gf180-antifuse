@@ -9,10 +9,18 @@ set -euo pipefail
 # Run from the repo root: the dockerized openroad wrapper mounts only $PWD, and
 # the netlist (rtl/synth) is outside rtl/pnr.
 cd "$(dirname "$0")/../.."
+# N = 32 stays on klayout-tools 0.8.0. The N = 3 request carries
+# constraints.setup_margin_ns, which 0.8.0 silently ignores: it runs such a
+# request without error, emits no timing_repair block and routes without the
+# margin (back to the failing baseline). The field landed in klayout-tools
+# PR #8476 (closing #8464) and no tagged release carries it as of 2026-12-02
+# (latest v0.9.2), so --n3 pins that merge commit, as rtl/run_gate_sim.sh does
+# for its own unreleased rev. KLT_CMD overrides both.
 KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
+KLT_N3=${KLT_CMD:-uvx --from klayout-tools@git+https://github.com/2AMLogic/klayout-tools.git@e2e4ae09267bb916c90ea90efd49b91fcf6fc91f klt}
 D=rtl/pnr
 case "${1:-}" in
-  --n3) D=rtl/pnr/n3; shift ;;
+  --n3) D=rtl/pnr/n3; KLT=$KLT_N3; shift ;;
 esac
 REQ=$D/antifuse_digital_top.pnr.json
 REPORT=$D/antifuse_digital_top.pnr.report.json

@@ -8,11 +8,15 @@
 #   rtl/sta/run_sta.sh [--n3] --check  verify input hashes and report shape; no OpenROAD
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# N = 32 stays on klayout-tools 0.8.0. The N = 3 route is produced under the
+# commit pin that carries constraints.setup_margin_ns (see rtl/pnr/run_pnr.sh),
+# and its timing is read under the same build. KLT_CMD overrides both.
 KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
+KLT_N3=${KLT_CMD:-uvx --from klayout-tools@git+https://github.com/2AMLogic/klayout-tools.git@e2e4ae09267bb916c90ea90efd49b91fcf6fc91f klt}
 D=rtl/sta
 P=rtl/pnr
 case "${1:-}" in
-  --n3) D=rtl/sta/n3; P=rtl/pnr/n3; shift ;;
+  --n3) D=rtl/sta/n3; P=rtl/pnr/n3; KLT=$KLT_N3; shift ;;
 esac
 EXTRACT_REQ=$D/antifuse_digital_top.extract.json
 STA_REQ=$D/antifuse_digital_top.sta.json
