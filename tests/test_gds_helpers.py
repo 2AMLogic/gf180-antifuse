@@ -1,0 +1,218 @@
+"""Tests for layout/gds_helpers.py, the shared KLayout helpers behind the
+scripts that draw, diff and probe the GF180 layouts (issue #683).
+
+The array_addressing, demo_legs and demo_analog generators, the addressed-array
+composer and probe, the array_core matrix router and connectivity probe each
+carried a private copy of these until this module. Two check_stream copies had
+lost the per-mask XOR diagnostic, the matrix router's wire had lost its
+orthogonality guard, and no copy had a test. The tests here need the real
+klayout.db wheel and skip without it, so `python3 -I -m unittest discover -s
+tests` stays green on a host with only the standalone binary; the empty stub
+tests/test_demo_legs.py leaves in sys.modules on such a host does not count as
+the wheel. Run them under `uv run --no-project --with klayout==0.30.13 python -m
+unittest tests/test_gds_helpers.py`. Stdlib unittest; also runs under pytest.
+"""
+import contextlib
+import io
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+LAYOUT = ROOT / "layout"
+sys.path.insert(0, str(LAYOUT))
+try:
+    import klayout.db as db
+except ImportError:
+    db = None
+KLAYOUT = getattr(db, "LayoutToNetlist", None)
+BGNLIB, BGNSTR, BOUNDARY, ENDEL = 0x01, 0x05, 0x08, 0x11
+
+
+def records(data):
+    """(record type, data type, payload) of each GDS II record: four header bytes, then the payload."""
+    offset = 0
+    while offset < len(data):
+        length, kind, datatype = struct.unpack(">HBB", data[offset:offset + 4])
+        yield kind, datatype, data[offset + 4:offset + length]
+        offset += length
+
+
+def stream(items):
+    return b"".join(struct.pack(">HBB", len(payload) + 4, kind, datatype) + payload
+                    for kind, datatype, payload in items)
+
+
+def timestamps(path):
+    """Every time field of the library and structure records: year, month, day, hour, minute, second."""
+    return [field for kind, _, payload in records(path.read_bytes()) if kind in (BGNLIB, BGNSTR)
+            for field in struct.unpack(">12H", payload)]
+
+
+def elements_swapped(data):
+    """The stream with its first two drawing elements exchanged, a record order GDS II allows."""
+    items = list(records(data))
+    first, second = (i for i, (kind, _, _) in enumerate(items) if kind == BOUNDARY)
+    first_end, second_end = [i for i, (kind, _, _) in enumerate(items) if kind == ENDEL][:2]
+    return stream(items[:first] + items[second:second_end + 1] + items[first_end + 1:second]
+                  + items[first:first_end + 1] + items[second_end + 1:])
+
+
+@unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
+class GdsHelpers(unittest.TestCase):
+    def setUp(self):
+        import gds_helpers
+        self.helpers = gds_helpers
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        self.layout = db.Layout()
+        self.layout.dbu = 0.001
+        self.top = self.layout.create_cell("top")
+
+    def boxes(self, layer):
+        drawn = db.Region(self.top.shapes(self.layout.layer(layer, 0)))
+        return drawn.count(), drawn.bbox()
+
+    def stream_of(self, name, boxes, text=None, master=False):
+        """A stream of one top cell holding boxes on 34/0, an optional pin text and an optional spare master."""
+        layout = db.Layout()
+        layout.dbu = 0.001
+        top = layout.create_cell("top")
+        for box in boxes:
+            top.shapes(layout.layer(34, 0)).insert(db.DBox(*box))
+        if text:
+            top.shapes(layout.layer(34, 10)).insert(db.DText(text, 0, 0))
+        if master:
+            layout.create_cell("extra")
+        path = self.work / name
+        self.helpers.write_gds(layout, path)
+        return path
+
+    def stack(self):
+        """Metal1 and Metal2 joined by a Via1, a second Metal2 island over a lone Via1, a lone
+        Metal1 pad, and a diffusion that reaches Metal1 only through a contact."""
+        for layer, box in ((34, (0, 0, 2, 2)), (35, (0.9, 0.9, 1.1, 1.1)), (36, (0, 0, 2, 2)), (36, (5, 0, 7, 2)),
+                           (34, (10, 0, 12, 2)), (33, (0.4, 0.4, 0.6, 0.6)), (22, (0, 0.5, 1, 1.5))):
+            self.top.shapes(self.layout.layer(layer, 0)).insert(db.DBox(*box))
+
+    def test_stack_is_the_gf180_five_metal_four_via_set(self):
+        self.assertEqual(self.helpers.METALS, (34, 36, 42, 46, 81))
+        self.assertEqual(self.helpers.VIAS, (35, 38, 40, 41))
+
+    def test_wire_draws_the_centered_box_of_a_horizontal_segment_either_way_round(self):
+        for x, end_x in ((10.0, 30.0), (30.0, 10.0)):
+            with self.subTest(segment=(x, 20.0, end_x, 20.0)):
+                self.top.clear_shapes()
+                self.helpers.wire(self.layout, self.top, 42, x, 20.0, end_x, 20.0)
+                self.assertEqual(self.boxes(42), (1, db.Box(9790, 19790, 30210, 20210)))
+
+    def test_wire_draws_a_vertical_segment_and_a_square_at_the_width_given(self):
+        self.helpers.wire(self.layout, self.top, 46, 5.0, 1.0, 5.0, 4.0)
+        self.assertEqual(self.boxes(46), (1, db.Box(4790, 790, 5210, 4210)))
+        self.helpers.wire(self.layout, self.top, 41, 5.0, 5.0, 5.0, 5.0, 0.26)
+        self.assertEqual(self.boxes(41), (1, db.Box(4870, 4870, 5130, 5130)))
+
+    def test_wire_rejects_a_diagonal_segment_and_draws_nothing(self):
+        with self.assertRaisesRegex(ValueError, "orthogonal"):
+            self.helpers.wire(self.layout, self.top, 42, 0.0, 0.0, 10.0, 10.0)
+        self.assertTrue(self.top.shapes(self.layout.layer(42, 0)).is_empty())
+
+    def test_write_gds_leaves_every_timestamp_at_zero_and_keeps_or_sets_the_grid(self):
+        self.helpers.wire(self.layout, self.top, 34, 0.0, 0.0, 5.0, 0.0, 1.0)
+        first, again, coarse = (self.work / name for name in ("first.gds", "again.gds", "coarse.gds"))
+        self.helpers.write_gds(self.layout, first)
+        self.helpers.write_gds(self.layout, again)
+        self.helpers.write_gds(self.layout, coarse, dbu=0.0005)
+        self.assertEqual(first.read_bytes(), again.read_bytes())
+        for path in (first, coarse):
+            with self.subTest(stream=path.name):
+                self.assertEqual(set(timestamps(path)), {0})
+        for path, dbu, box in ((first, 0.001, db.Box(-500, -500, 5500, 500)),
+                               (coarse, 0.0005, db.Box(-1000, -1000, 11000, 1000))):
+            with self.subTest(stream=path.name):
+                reread = db.Layout()
+                reread.read(str(path))
+                self.assertEqual((reread.dbu, reread.top_cell().bbox()), (dbu, box))
+
+    def test_add_leaf_copies_a_seed_flat_without_its_pin_texts_and_across_grids(self):
+        seed = db.Layout()
+        seed.dbu = 0.001
+        top, inner = seed.create_cell("seed"), seed.create_cell("inner")
+        top.shapes(seed.layer(34, 0)).insert(db.DBox(0, 0, 2, 2))
+        top.shapes(seed.layer(34, 10)).insert(db.DText("A", 0, 0))
+        inner.shapes(seed.layer(34, 0)).insert(db.DBox(0, 0, 1, 1))
+        inner.shapes(seed.layer(34, 10)).insert(db.DText("B", 500, 500))
+        top.insert(db.DCellInstArray(inner.cell_index(), db.DTrans()))
+        path = self.work / "seed.gds"
+        self.helpers.write_gds(seed, path)
+        target = db.Layout()
+        target.dbu = 0.0005
+        leaf = self.helpers.add_leaf(target, path)
+        self.assertIs(leaf, target.cell("seed"))
+        self.assertEqual([cell.name for cell in target.each_cell()], ["seed"])
+        self.assertEqual(sum(1 for _ in leaf.each_inst()), 0)
+        self.assertEqual(db.Region(leaf.shapes(target.layer(34, 0))).bbox(), db.Box(0, 0, 4000, 4000))
+        self.assertEqual([text.string for text in db.Texts(leaf.shapes(target.layer(34, 10))).each()], [])
+
+    def test_check_stream_accepts_identical_and_reordered_streams(self):
+        boxes, text = ((0, 0, 1, 1), (5, 0, 6, 1)), "A"
+        expected, same = self.stream_of("expected.gds", boxes, text=text), self.stream_of("same.gds", boxes, text=text)
+        reordered = self.work / "reordered.gds"
+        reordered.write_bytes(elements_swapped(expected.read_bytes()))
+        self.assertEqual(same.read_bytes(), expected.read_bytes())
+        self.assertNotEqual(reordered.read_bytes(), expected.read_bytes())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertIsNone(self.helpers.check_stream(expected, same))
+            self.assertIsNone(self.helpers.check_stream(expected, reordered))
+        self.assertEqual(out.getvalue(), "expected.gds: identical hierarchy, masks and pin text in different record order\n")
+
+    def test_check_stream_names_the_cell_mask_and_xor_of_a_geometry_difference(self):
+        expected = self.stream_of("expected.gds", ((0, 0, 1, 1), (5, 0, 6, 1)), text="A")
+        taller = self.stream_of("taller.gds", ((0, 0, 1, 1), (5, 0, 6, 2)), text="A")
+        with self.assertRaises(ValueError) as caught:
+            self.helpers.check_stream(expected, taller)
+        self.assertEqual(str(caught.exception), "expected.gds: top mask 34/0 differs at (5000,1000;6000,2000) "
+                         "with XOR area 1000000 square database units")
+
+    def test_check_stream_names_a_missing_master_and_falls_back_for_a_text_difference(self):
+        expected = self.stream_of("expected.gds", ((0, 0, 1, 1), (5, 0, 6, 1)), text="A")
+        relabelled = self.stream_of("relabelled.gds", ((0, 0, 1, 1), (5, 0, 6, 1)), text="B")
+        spare = self.stream_of("spare.gds", ((0, 0, 1, 1), (5, 0, 6, 1)), text="A", master=True)
+        with self.assertRaisesRegex(ValueError, "expected.gds: hierarchy, shape properties or text differs$"):
+            self.helpers.check_stream(expected, relabelled)
+        with self.assertRaisesRegex(ValueError, "spare.gds: missing physical master extra$"):
+            self.helpers.check_stream(spare, expected)
+
+    def test_metal_stack_graph_follows_the_stack_and_separates_islands(self):
+        self.stack()
+        _, conductors, island = self.helpers.metal_stack_graph(self.layout, self.top)
+        self.assertEqual(tuple(conductors), self.helpers.METALS)
+        joined = island(34, db.Point(1000, 1000))
+        self.assertEqual(joined, island(36, db.Point(1000, 1000)))
+        self.assertNotEqual(joined, island(36, db.Point(6000, 1000)))
+        self.assertNotEqual(joined, island(34, db.Point(11000, 1000)))
+        with self.assertRaisesRegex(ValueError, "No 34/0 conductor"):
+            island(34, db.Point(20000, 20000))
+
+    def test_metal_stack_graph_leaves_device_layers_to_the_caller(self):
+        self.stack()
+        graph, conductors, island = self.helpers.metal_stack_graph(self.layout, self.top, extract=False)
+        contacts = db.Region(self.top.begin_shapes_rec(self.layout.layer(33, 0))).merged()
+        diffusion = db.Region(self.top.begin_shapes_rec(self.layout.layer(22, 0))).merged()
+        graph.register(contacts, "contact")
+        graph.connect(contacts)
+        graph.connect(contacts, conductors[34])
+        graph.register(diffusion, "device_22")
+        graph.connect(diffusion)
+        graph.connect(diffusion, contacts)
+        conductors[22] = diffusion
+        graph.extract_netlist()
+        self.assertEqual(island(22, db.Point(500, 1000)), island(34, db.Point(1000, 1800)))
+
+
+if __name__ == "__main__":
+    unittest.main()

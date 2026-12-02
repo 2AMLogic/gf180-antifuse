@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """sim/cell-breakdown-model render.py -- pure Markdown record renderers.
 
-The #62/#75 record renderers (the #74 convergence record is in render_conv.py) and record-comparison helpers. Imports
-one-way from model.py (loaded via harness.modload under its fixed unique
-name, reusing the copy the CLI facade already loaded); nothing in model.py
-imports this module.
+The #62/#75 record renderers (the #74 convergence record is in render_conv.py, whose
+public surface this module re-exports live through modload.facade_hooks) and
+record-comparison helpers. Imports one-way from model.py (loaded via harness.modload
+under its fixed unique name, reusing the copy the CLI facade already loaded); nothing in
+model.py imports this module.
 """
 
 from __future__ import annotations
@@ -21,28 +22,18 @@ SIM_DIR = THIS_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
-from harness.modload import load_module  # noqa: E402
+from harness.modload import facade_hooks, load_module  # noqa: E402
 
 # Reuse the current runner's model, or load one when the renderer is used alone.
 M = sys.modules.get("sim_cb_model") or load_module(THIS_DIR / "model.py", "sim_cb_model")
 
 # Each runner loads a fresh model. Load the convergence renderer alongside
-# this renderer so its re-exported functions bind to the same model.
+# this renderer so its functions bind to the same model, and re-export its
+# public surface live (see modload.facade_hooks): the runner facade reads
+# this module through dir() / __getattr__, so every render_conv.py name stays
+# reachable through both.
 _CONV = load_module(THIS_DIR / "render_conv.py", "sim_cb_render_conv")
-ORIGINAL_TRIGGER_RECORDS = _CONV.ORIGINAL_TRIGGER_RECORDS
-CELL_QUANTITIES = _CONV.CELL_QUANTITIES
-conv_ok = _CONV.conv_ok
-render_conv_record = _CONV.render_conv_record
-render_conv_matrix = _CONV.render_conv_matrix
-render_control = _CONV.render_control
-control_role = _CONV.control_role
-render_attribution = _CONV.render_attribution
-render_opstart = _CONV.render_opstart
-render_conv_trigger = _CONV.render_conv_trigger
-compare_decks = _CONV.compare_decks
-render_conv_regression = _CONV.render_conv_regression
-render_device_limits = _CONV.render_device_limits
-render_prog_current = _CONV.render_prog_current
+__getattr__, __dir__ = facade_hooks(globals(), _CONV)
 
 
 def stored_record_id(cand) -> str | None:
@@ -528,5 +519,5 @@ def render_any(pdk, cand, rid: str, results: dict[str, M.BenchResult], params: d
     if set(results) == {M.BIAS_BENCH}:
         return render_bias_record(pdk, cand, rid, results, params, dirty, note)
     if any(b in M.CONV_BENCHES or b == M.OPSTART_BENCH for b in results):
-        return render_conv_record(pdk, cand, rid, results, params, dirty, note)
+        return _CONV.render_conv_record(pdk, cand, rid, results, params, dirty, note)
     return render_record(pdk, cand, rid, results, params, dirty, stored_record_id(cand), note)

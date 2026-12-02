@@ -112,3 +112,8 @@ jobs:
 
       - name: Check the Run 3 demo legs regenerate byte for byte
         run: uv run --no-project --script layout/demo_legs/generate.py --check
+
+      - name: Probe and LVS-check the routed demo analog assembly
+        run: |
+          uv run --no-project --script layout/demo_analog/generate.py --check
+          uv run --no-project --script layout/demo_analog/check.py

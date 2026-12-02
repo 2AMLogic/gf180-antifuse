@@ -12,8 +12,8 @@ import klayout.db as db
 
 from regions import I, I3, LAYOUT
 KLT = Path(sys.executable).with_name("klt")
-METALS = (34, 36, 42, 46, 81)
-VIAS = (35, 38, 40, 41)
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import METALS, metal_stack_graph
 # Region I bit-line controls: the first of two adjacent bit lines joined by a
 # Metal4 bridge, and the row whose bit line is cut below it.
 BL_FAULTS = {I: (3, 16), I3: (0, 1)}
@@ -80,19 +80,7 @@ def probe(region, gds, fault=None):
     layout = db.Layout()
     layout.read(str(gds))
     top = layout.top_cell()
-    graph = db.LayoutToNetlist(region.top, layout.dbu)
-    metals = {}
-    for number in METALS:
-        metal = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(metal, f"metal_{number}")
-        graph.connect(metal)
-        metals[number] = metal
-    for i, number in enumerate(VIAS):
-        via = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(via, f"via_{number}")
-        graph.connect(via)
-        graph.connect(metals[METALS[i]], via)
-        graph.connect(via, metals[METALS[i + 1]])
+    graph, metals, island = metal_stack_graph(layout, top, extract=False)
     def polygons(number):
         return db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
 
@@ -110,12 +98,6 @@ def probe(region, gds, fault=None):
         graph.connect(material, contacts)
         metals[number] = material
     graph.extract_netlist()
-
-    def island(number, point):
-        net = graph.probe_net(metals[number], point)
-        if net is None:
-            raise ValueError(f"No physical conductor on {number}/0 at {point}")
-        return net.cluster_id
 
     ports = {}
     for metal in METALS:

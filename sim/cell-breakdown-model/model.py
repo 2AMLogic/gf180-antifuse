@@ -451,7 +451,11 @@ BENCHES = ("access_op", "access_ac", "cap_op", "cap_ac", "trigger")   # the #62 
 ALL_BENCHES = BENCHES + CONV_BENCHES + (OPSTART_BENCH, BIAS_BENCH)
 
 
-def corner_key(bench: str, corner: dict, cand, params: dict) -> str:
+def corner_key(bench: str, corner: dict) -> str:
+    """A report corner's id. The supply token is the axis the bench sweeps: the read rail
+    (`access_*`, `bias_op`), the stressed instance (`trigger`), or the signed level on VAMP --
+    `vpp` for the BL-driven `prog*` decks, `pl` for every other VAMP-swept bench (the PL-driven
+    `trig*` decks, `opstart`, and sim/program-bias-scheme's), so their reports decode alike."""
     proc = corner["process"]
     temp = int(round(corner["temperature_c"]))
     sv = corner.get("supply_v") or {}
@@ -460,10 +464,10 @@ def corner_key(bench: str, corner: dict, cand, params: dict) -> str:
     elif bench == "trigger":
         inst = "a" if abs(sv.get("vampa", 0.0)) > 0 else "b"
         tok = C.fmt_node_supply(f"pl{inst}", sv[f"vamp{inst}"])
-    elif bench == OPSTART_BENCH:
+    elif bench in CONV_BENCHES and STIM_DRIVE[conv_split(bench)[0]] == "bl":
+        tok = C.fmt_node_supply("vpp", sv["vamp"])
+    elif "vamp" in sv:
         tok = C.fmt_node_supply("pl", sv["vamp"])
-    elif bench in CONV_BENCHES:
-        tok = C.fmt_node_supply("pl" if STIM_DRIVE[conv_split(bench)[0]] == "pl" else "vpp", sv["vamp"])
     else:
         tok = "nosupply"
     return C.corner_id(proc, temp, tok)
@@ -481,43 +485,43 @@ class BenchResult:
     outcome: dict[str, dict] = field(default_factory=dict)  # corner-id -> classify_failure()
 
 
-def fill_outcomes(res: BenchResult, report: dict, bench_dir: Path, cand, params: dict) -> None:
+def fill_outcomes(res: BenchResult, report: dict, bench_dir: Path) -> None:
     """Per-corner outcome from klt's status/diagnostics and the committed log."""
     for c in report["corners"]:
-        cid = corner_key(res.bench, c, cand, params)
+        cid = corner_key(res.bench, c)
         log = bench_dir / f"{cid}.log"
         res.outcome[cid] = classify_failure(c["status"], c.get("diagnostics") or [],
                                             log.read_text(errors="replace") if log.is_file() else None,
                                             {m["name"].lower(): m["value"] for m in c["measurements"]})
 
 
-def _decode_report(bench: str, report: dict, cand, params: dict) -> BenchResult:
+def _decode_report(bench: str, report: dict) -> BenchResult:
     """BenchResult with environment, per-corner status and derived values filled
     from a klt report (shared by collect() and results_from_reports())."""
     env = report.get("environment", {})
     res = BenchResult(bench=bench, status=report.get("status", "?"), remote=env.get("remote"), klt_env=env)
     for c in report["corners"]:
-        cid = corner_key(bench, c, cand, params)
+        cid = corner_key(bench, c)
         res.corner_status[cid] = c["status"]
         res.values[cid] = derive(bench, {m["name"].lower(): m["value"] for m in c["measurements"]})
     return res
 
 
-def collect(bench: str, report: dict | None, err: str, bench_dir: Path, cand, params: dict) -> BenchResult:
+def collect(bench: str, report: dict | None, err: str, bench_dir: Path) -> BenchResult:
     if report is None or "corners" not in report:
         msg = err
         if report is not None and "error" in report:
             msg = json.dumps(report["error"])
         return BenchResult(bench=bench, status="submit-error", remote=None, error=msg)
-    res = _decode_report(bench, report, cand, params)
+    res = _decode_report(bench, report)
     for c in report["corners"]:
-        cid = corner_key(bench, c, cand, params)
+        cid = corner_key(bench, c)
         art = c.get("artifacts") or {}
         for kind, suffix in (("log", ".log"), ("deck", ".cir")):
             src = art.get(kind)
             if src and Path(src).is_file():
                 R.write_once(bench_dir / f"{cid}{suffix}", Path(src).read_text(errors="replace"))
-    fill_outcomes(res, report, bench_dir, cand, params)
+    fill_outcomes(res, report, bench_dir)
     return res
 
 
@@ -657,8 +661,10 @@ def vox(vals: dict, inst: str) -> str:
     return "n/a" if cn is None or pl is None else f"{cn - pl:.4e}"
 
 
-def results_from_reports(cand, rid: str, params: dict, benches=None,
-                         base_dir: Path | None = None) -> dict[str, BenchResult]:
+def results_from_reports(rid: str, benches=None, base_dir: Path | None = None) -> dict[str, BenchResult]:
+    """Saved reports of a run (each bench's report.json, or its submit-error.txt), read from
+    `base_dir` (default: this experiment's corners/<rid>/). Shared with the downstream drivers
+    that store the same per-bench layout (sim/program-bias-scheme's load_saved)."""
     results: dict[str, BenchResult] = {}
     base = Path(base_dir) if base_dir is not None else THIS_DIR / "corners" / rid
     for bench in benches or ALL_BENCHES:
@@ -666,8 +672,8 @@ def results_from_reports(cand, rid: str, params: dict, benches=None,
         rp = bdir / "report.json"
         if rp.is_file():
             report = json.loads(rp.read_text())
-            res = _decode_report(bench, report, cand, params)
-            fill_outcomes(res, report, bdir, cand, params)
+            res = _decode_report(bench, report)
+            fill_outcomes(res, report, bdir)
         elif (bdir / "submit-error.txt").is_file():
             res = BenchResult(bench=bench, status="submit-error", remote=None,
                               error=(bdir / "submit-error.txt").read_text())

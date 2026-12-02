@@ -107,19 +107,26 @@ class DemoTopModel(unittest.TestCase):
                          ["BLG_I", "CSEL_0", "CSEL_1", "CSEL_2", "PLG_I", "RSEL_0", "RSEL_1", "RSEL_2",
                           "VDDH_I", "VDDL", "VSS"])
 
-    def test_core_and_leg_reserve(self):
+    def test_core_and_legs(self):
         pl = TABLE["placement"]
         self.assertEqual(pl["core_outline_um"], [423, 521])
-        lx0, ly0, lx1, ly1 = pl["leg_reserve_rect_um"]
-        self.assertEqual((lx1 - lx0, ly1 - ly0), (200, 50))
+        lx0, ly0, lx1, ly1 = TABLE["legs"]["rect_um"]
+        self.assertEqual(pl["legs_bbox_target_um"], [lx0, ly0])
+        self.assertEqual((round(lx1 - lx0, 3), round(ly1 - ly0, 3)), tuple(MASTERS["legs"]))
+        footprint = json.loads((ROOT / TABLE["legs"]["footprint"]).read_text())["block"]
+        self.assertEqual(MASTERS["legs"], [footprint["width_um"], footprint["height_um"]])
+        self.assertEqual(TABLE["legs"]["path"], demo.LEGS["path"])
         dx, dy = pl["digital_macro_bbox_target_um"]
-        self.assertLessEqual(ly1 + 10, dy, "leg reserve must sit one channel below the macro")
-        self.assertTrue(dx <= lx0 and lx1 <= dx + 212, "leg reserve must lie within the left column")
+        self.assertLessEqual(ly1 + 10, dy, "the legs must sit one channel below the macro")
+        self.assertTrue(dx <= lx0 and lx1 <= dx + 212, "the legs must lie within the left column")
         ax, ay = pl["array_macro_bbox_target_um"]
         self.assertLessEqual(dx + MASTERS["digital_n3"][0] + 10, ax, "array must clear the digital macro")
         self.assertLessEqual(ax + MASTERS["array_3x3"][0], pl["core_outline_um"][0])
         self.assertLessEqual(ay + MASTERS["array_3x3"][1], pl["core_outline_um"][1])
-        self.assertIn("not laid out", TABLE["leg_reserve"]["status"])
+        self.assertEqual(pl["left_column_height_um"], 291)             # 212 + 10 + 69: the legs replace the 50 um reserve
+        self.assertIn("placed as drawn", TABLE["legs"]["status"])
+        self.assertNotIn("leg_reserve", TABLE)
+        self.assertNotIn("leg_reserve", pl)
 
     def test_checkerboard_recorded_per_site(self):
         a = TABLE["site_assignment"]
@@ -136,7 +143,7 @@ class DemoTopModel(unittest.TestCase):
 
     def test_every_number_group_carries_a_corner_basis(self):
         basis = TABLE["corner_basis"]
-        self.assertEqual(set(basis), {"digital_macro_bbox", "array_macro_bbox", "bitcell_selector_bbox",
+        self.assertEqual(set(basis), {"digital_macro_bbox", "array_macro_bbox", "legs_bbox", "bitcell_selector_bbox",
                                       "core_and_pad_area", "site_assignment"})
         self.assertIn("ss_125C_1v62", basis["digital_macro_bbox"])
         self.assertIn("REPORT_N3", basis["digital_macro_bbox"])
@@ -150,7 +157,8 @@ class DemoTopModel(unittest.TestCase):
 
     def test_gds_present_and_verified(self):
         self.assertGreater((ROOT / "layout/demo_top/demo_top.gds").stat().st_size, 0)
-        self.assertEqual(TABLE["verification"], {"instances": 2, "top_bbox_um": [0, -360, 423, 521]})
+        self.assertEqual(TABLE["verification"], {"instances": 3, "top_bbox_um": [0, -360, 423, 521]})
+        self.assertEqual((demo.PR599_LEG_WIDTH, demo.PR599_LEG_HEIGHT), (200, 50))   # the model's input, not a placement
 
 
 class PinnedReleaseTests(unittest.TestCase):

@@ -16,6 +16,7 @@ from check import fault_copy, probe
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from native_deck import digest, read_xref  # noqa: E402
+from gds_helpers import write_gds  # noqa: E402
 
 SHIFT = HERE.parent / "array_addressing" / "ls_hv10"
 CASES = ("array", "select_open", "row_short", "missing_pwell",
@@ -74,9 +75,7 @@ def physical_fault(source, kind, dest, hv10_directory=None):
         contacts.insert(all_cuts - broken)
     else:
         raise ValueError(f"Unrecognized physical control {kind}")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(dest), options)
+    write_gds(layout, dest)
 
 
 def run(case, out, native, array_layout, hv10_directory=None):

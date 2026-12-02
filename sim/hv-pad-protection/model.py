@@ -74,7 +74,7 @@ def levels(cand, vbd: float) -> list[float]:
 
 # --- deck ----------------------------------------------------------------------
 
-def cell_lines(sfx: str, cand, defaults: dict, vbd: float, pl: str) -> list[str]:
+def cell_lines(sfx: str, cand, defaults: dict, pl: str) -> list[str]:
     """One cell: moscap (CN gate-side, PL plate-side, as design/netlists), access
     path to BL, and the threshold filament. Control polarity follows the drive sign."""
     ctl = (pl, f"CN{sfx}") if sign_of(cand) > 0 else (f"CN{sfx}", pl)
@@ -117,7 +117,7 @@ def body(bench: str, bd: dict, cand, pdk, defaults: dict, vbd: float) -> tuple[s
         o += ["XPD PAD PL hv_pad_direct"]
     else:
         o += ["XPD PAD PL 0 hv_pad_ballast", "BDR DRP 0 V = 'abs(v(pad)-v(pl))'"]
-    o += cell_lines("", cand, defaults, vbd, "PL")
+    o += cell_lines("", cand, defaults, "PL")
     o += ["BAP APAD 0 V = 'abs(v(pad))'", "BAL APL 0 V = 'abs(v(pl))'"]
     if "jn" in bd:
         m, area, pj = bd["jn"], defaults["wcap"] * defaults["lcap"], 2 * (defaults["wcap"] + defaults["lcap"])
@@ -135,7 +135,7 @@ def body(bench: str, bd: dict, cand, pdk, defaults: dict, vbd: float) -> tuple[s
                   f"REXTJ VCABJ PADJ {fnum(R_EXT)}"]
         else:
             o += [f"RLKJ PADJ 0 {fnum(R_LEAK_HIZ)}"]
-        o += cell_lines("J", cand, defaults, vbd, "PLJ")
+        o += cell_lines("J", cand, defaults, "PLJ")
     ms = [("vpad_max", "APAD"), ("vpl_max", "APL"), ("vox_max", "DOX"), ("ifil_max", "IFIL"), ("ipad_max", "IPD")]
     if bd["path"] == "ballast":
         ms.append(("vr_max", "DRP"))
@@ -152,7 +152,7 @@ def body(bench: str, bd: dict, cand, pdk, defaults: dict, vbd: float) -> tuple[s
     return "\n".join(o) + "\n", meas
 
 
-def make_request(bench: str, bd: dict, cand, pdk, meas: list[dict], lvls: list[float]) -> dict:
+def make_request(bd: dict, pdk, meas: list[dict], lvls: list[float]) -> dict:
     rp = RAMPS[bd["ramp"]]
     tstop = T1 + 2 * rp["tr"] + rp["tw"] + rp["tail"]
     return {"netlist": "body.spice", "engine": "ngspice", "backend": CB.KLT_BACKEND, "batch": dict(CB.BATCH_OPTS),
@@ -180,10 +180,11 @@ def collect(report: dict, bd: dict, cand, vbd: float) -> list[dict]:
     return rows
 
 
-def setup(cand_n: int):
+def setup(cand_n: int, pdk=None):
     cands = {c.n: c for c in CHAR.CANDIDATES}
     cand = cands[cand_n]
-    pdk = P.resolve_pdk()
+    if pdk is None:
+        pdk = P.resolve_pdk()
     defaults = CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
     vbd = vbd_of(cand_n, read_params())
     return cand, pdk, defaults, vbd

@@ -105,7 +105,7 @@
       423,
       521
     ],
-    "left_column_height_um": 272,
+    "left_column_height_um": 291,
     "right_column_height_um": 511
   },
   "corner_basis": {
@@ -113,6 +113,7 @@
     "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
     "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
     "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at ss_125C_1v62 (interconnect corner nom). Timing per corner: rtl/characterization/REPORT_N3.md.",
+    "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
     "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites."
   },
   "demo_pads": {
@@ -249,18 +250,32 @@
     "n": 3,
     "path": "rtl/pnr/n3/antifuse_digital_top.gds"
   },
-  "estimated_leg_reserve_um": [
-    200,
-    50
-  ],
-  "leg_reserve": {
-    "rect_um": [
-      11,
-      5,
-      211,
-      55
+  "legs": {
+    "bbox_wh_um": [
+      143.92,
+      68.8
     ],
-    "status": "reserved, unrouted space; the legs, their interlock and the local interface are not laid out (schematics and netlists only)"
+    "footprint": "layout/demo_legs/footprint.json",
+    "path": "layout/demo_legs/demo_legs.gds",
+    "pins": [
+      "PROG_EN",
+      "READ_EN",
+      "VDD",
+      "VSS",
+      "BLG_I",
+      "VPP",
+      "VCLAMP",
+      "IREF",
+      "RDATA"
+    ],
+    "rect_um": [
+      39,
+      5,
+      182.92,
+      73.8
+    ],
+    "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; routed to the array's selectors in layout/demo_analog (#634)",
+    "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634); the chip-level routes between this block and array_3x3 are not drawn here (#636)"
   },
   "matrix_pitch_um": [
     12,
@@ -283,6 +298,10 @@
       211.19,
       211.19
     ],
+    "legs": [
+      143.92,
+      68.8
+    ],
     "level_shifter": [
       41.78,
       23.59
@@ -294,7 +313,7 @@
   },
   "not_claimed": [
     "No routing: the pads, the digital macro and the array are placed, not connected.",
-    "The program and read legs are a reserved allowance, not a layout.",
+    "No routing between the legs and the array at this level: the legs are placed as drawn; their routed assembly with the array is layout/demo_analog.",
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
     "No chip-level DRC or LVS of this top (follow-up issue).",
     "Programming yield, read margin and the electrical behavior of anything placed here.",
@@ -312,14 +331,12 @@
     ],
     "digital_macro_bbox_target_um": [
       5,
-      65
+      84
     ],
-    "left_column_height_um": 272,
-    "leg_reserve_rect_um": [
-      11,
-      5,
-      211,
-      55
+    "left_column_height_um": 291,
+    "legs_bbox_target_um": [
+      39,
+      5
     ],
     "right_column_height_um": 511
   },
@@ -330,6 +347,7 @@
       "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
       "array_3x3": "sha256:6fc0967cb5a4f67e0197ec7336ba44042d2f59f3e9df25fb28a3da55414838ab",
       "digital_n3": "sha256:c4d8273b225ce94bfb194e9e2439249e539af2892e5c14af8d6cd93fffb17714",
+      "legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
       "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
       "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4"
     },
@@ -551,7 +569,7 @@
   },
   "top_cell": "demo_top",
   "verification": {
-    "instances": 2,
+    "instances": 3,
     "top_bbox_um": [
       0,
       -360,

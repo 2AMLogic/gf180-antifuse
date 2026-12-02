@@ -98,7 +98,7 @@ class RunnerTests(unittest.TestCase):
     def test_every_bench_deck_builds_and_names_each_measured_node(self):
         pdk = self.r.P.resolve_pdk()
         for n in (1, 2, 3):
-            cand, pdk, defaults, vbd = self.r.setup(n)
+            cand, pdk, defaults, vbd = self.r.setup(n, pdk)
             for name, bd in self.r.bench_defs(n).items():
                 text, meas = self.r.body(name, bd, cand, pdk, defaults, vbd)
                 with self.subTest(cand=n, bench=name):
@@ -111,6 +111,17 @@ class RunnerTests(unittest.TestCase):
                             self.assertEqual(len(cards), 1, (n, name, node))
                     self.assertEqual(("XPD PAD PL 0 hv_pad_ballast" in text), (bd["path"] == "ballast"))
         self.assertIsNotNone(pdk)
+
+    def test_setup_reuses_a_resolved_pdk_instead_of_resolving_again(self):
+        with mock.patch.object(self.r.P, "resolve_pdk") as rp:
+            for n in (1, 2, 3):
+                with self.subTest(cand=n):
+                    cand, pdk, defaults, vbd = self.r.setup(n, "pre-resolved")
+                    self.assertEqual(cand.n, n)
+                    self.assertIs(pdk, "pre-resolved")
+                    self.assertGreater(defaults["wcap"], 0)
+                    self.assertAlmostEqual(vbd, self.r.vbd_of(n, self.r.read_params()))
+        rp.assert_not_called()
 
     def test_smoke_propagates_corner_status_and_prints_diagnostics(self):
         cases = [

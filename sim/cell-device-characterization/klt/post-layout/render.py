@@ -45,7 +45,7 @@ def _metric_row(label: str, corner: str, entry: dict, unit: str) -> str:
             f"| {fmt_val(entry['delta'], None, unit)} |")
 
 
-def render_readme(rundir: Path, summary: dict, *, timestamp: str | None = None,
+def render_readme(summary: dict, *, timestamp: str | None = None,
                   status_fn=None) -> str:
     """Markdown text of `post-layout/README.md` for `summary` (`model.collect`).
 

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import sys
 import time
-import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -40,7 +39,6 @@ CORNERS = ROOT / "sim" / "programming-yield" / "corners"
 C1_RID = "20261013-200244-7932822"
 C3_RID = "20261013-200250-7932822"
 STORED_BD = {1: "20261009-020137-66efd11", 3: "20261009-020416-66efd11"}
-PDK = types.SimpleNamespace(variant="gf180mcuD", revision="test-revision-0000")
 FROZEN = time.struct_time((2026, 11, 22, 12, 34, 56, 6, 326, 0))
 
 
@@ -50,7 +48,7 @@ def _render(cand_n: int, rid: str) -> tuple[str, dict | None, dict]:
          mock.patch.object(RE.RENDER, "stored_bd_record", return_value=STORED_BD[cand_n]), \
          mock.patch("time.gmtime", return_value=FROZEN):
         groups, readtab, rerr = RE.load_run(BY_N[cand_n], rid, base_dir=CORNERS / rid)
-        out = RE.render_record(PDK, BY_N[cand_n], rid, groups, readtab, rerr, PARAMS, False,
+        out = RE.render_record(BY_N[cand_n], rid, groups, readtab, rerr, PARAMS, False,
                                RE.I_BOUND_DEFAULT, 100, None, None)
     return out, readtab, groups
 
