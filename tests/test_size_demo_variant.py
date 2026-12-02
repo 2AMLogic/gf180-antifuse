@@ -145,16 +145,32 @@ class DemoSizing(unittest.TestCase):
                 10 + max(digital_w, 144) + 10 + max(ls_w + 5 + pg_w, n * 12 + 5),
             )
 
-    def test_both_placements_use_measured_legs_dimensions(self):
-        masters = dict(self.report["measured_gds_bbox_wh_um"], demo_legs=[240.1, 80.1])
-        # Legs wider than the digital macro must set the width too.
-        bl = sdv.placement(3, masters)
+    @unittest.skipUnless(shutil.which("klt"), "alternate GDS measurement needs klt")
+    def test_replacing_legs_stream_updates_hash_and_both_placements(self):
+        # Use the larger analog assembly as a stand-in to exercise both dimensions.
+        alternate = "layout/demo_analog/demo_analog.gds"
+        with patch.dict(sdv.GDS_MASTERS, demo_legs=alternate):
+            report = sdv.report()
+
+        block = report["legs_block"]
+        outline = json.loads((ROOT / "layout/demo_analog/outline.json").read_text())
+        measured = [outline["width_um"], outline["height_um"]]
+        width, height = map(math.ceil, measured)
+        self.assertEqual(block["gds"], alternate)
+        self.assertEqual(
+            block["gds_sha256"],
+            hashlib.sha256((ROOT / alternate).read_bytes()).hexdigest(),
+        )
+        self.assertEqual(block["measured_bbox_wh_um"], measured)
+        self.assertEqual(block["placed_wh_um"], [width, height])
+        masters = report["measured_gds_bbox_wh_um"]
         pl = sdv.pl_driven_10v_placement(3, masters, [61.72, 26.07], [8.75, 23.18])
         self.assertEqual(
-            bl["core_outline_um"], [10 + 241 + 10 + 54, 10 + 234 + 10 + 81]
+            report["target"]["core_outline_um"],
+            [10 + width + 10 + 54, 10 + 234 + 10 + height],
         )
         self.assertEqual(
-            pl["core_outline_um"], [10 + 241 + 10 + 109, 10 + 234 + 10 + 81]
+            pl["core_outline_um"], [10 + width + 10 + 109, 10 + 234 + 10 + height]
         )
 
     def test_lef_footprint_capacity(self):
