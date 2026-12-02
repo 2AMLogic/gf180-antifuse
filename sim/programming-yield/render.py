@@ -384,7 +384,7 @@ def _trailer(a: list[str], rid: str, supersedes: str | None) -> None:
     P_(f"- **Supersedes**: {supersedes or '(none)'}")
 
 
-def render_record(pdk, cand, rid: str, groups, readtab, rerr, params: dict, dirty, ibound: float,
+def render_record(cand, rid: str, groups, readtab, rerr, params: dict, dirty, ibound: float,
                   n: int, note: str | None, supersedes: str | None = None) -> str:
     a: list[str] = []
     vbd = M.vbd_ref(cand, params)

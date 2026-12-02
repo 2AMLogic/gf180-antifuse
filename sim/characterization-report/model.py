@@ -283,7 +283,7 @@ def _corner_disclosure(region: dict, sub_id: str, cid: str, entry: dict) -> dict
             "locator": entry["locator"]}
 
 
-def _populate_sub_configs(region: dict, disc: list, grid: dict, stim: dict, netlist_text: str | None,
+def _populate_sub_configs(region: dict, disc: list, grid: dict, netlist_text: str | None,
                           access_for, cap_for):
     """Fill a loaded record's ``region`` with its sub-configuration grid: the ``.subckt``
     ``netlist_defaults`` read off ``netlist_text`` (the design netlist / frozen snapshot

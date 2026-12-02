@@ -145,10 +145,10 @@ def load_klt_record(root: Path, manifest: dict, sel: dict, sup_map: dict):
     }
 
     # --- geometry from the design netlist the reports' closure pinned, then the grid
-    M._populate_sub_configs(region, disc, grid, stim, None if dp is None else dp.read_text(),
+    M._populate_sub_configs(region, disc, grid, None if dp is None else dp.read_text(),
                             _klt_access_for(reports["access"], stim, sel["access"]["run_dir"], cand),
                             _klt_cap_for(reports["capacitor"], stim, sel["capacitor"]["run_dir"], cand))
-    _klt_cross_check(region, texts["access"], grid, disc, sel)
+    _klt_cross_check(region, texts["access"], grid, disc)
     return region, disc
 
 
@@ -286,7 +286,7 @@ def _klt_cap_corner(leaks: dict | None, caps: dict | None, proc: str, temp: int,
     }
 
 
-def _klt_cross_check(region: dict, text: str, grid: dict, disc: list, sel: dict):
+def _klt_cross_check(region: dict, text: str, grid: dict, disc: list):
     """Recompute each sub-configuration's fast/hot worst |I_off| and slow/cold R_on from
     the run reports and compare with the klt access record's own per-sub-configuration
     lines (the record prints 4 significant digits). Mismatch is an inconsistency disclosure."""
@@ -391,8 +391,8 @@ def load_record(root: Path, manifest: dict, sel: dict, sup_map: dict):
     # --- geometry from the frozen snapshot, then the grid
     stim = manifest["stimulus"][str(sel["candidate"])]
     access_for, cap_for = _legacy_corners(root, logs_path, stim)
-    M._populate_sub_configs(region, disc, grid, stim, (root / snap_path).read_text(), access_for, cap_for)
-    _cross_check(region, text, grid, disc, sel)
+    M._populate_sub_configs(region, disc, grid, (root / snap_path).read_text(), access_for, cap_for)
+    _cross_check(region, text, grid, disc)
     return region, disc
 
 
@@ -447,7 +447,7 @@ def _parse_cap(root: Path, rel: str, stim: dict) -> dict:
     }
 
 
-def _cross_check(region, text, grid, disc, sel):
+def _cross_check(region, text, grid, disc):
     """Recompute the record's headline I_off / R_on for the named corners from the logs
     and compare with the record's own text. Mismatch is an inconsistency disclosure."""
     fh = grid["fast_hot_corner"]

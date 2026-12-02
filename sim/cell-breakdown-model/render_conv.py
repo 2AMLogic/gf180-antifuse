@@ -99,7 +99,7 @@ def render_conv_record(pdk, cand, rid: str, results: dict[str, M.BenchResult], p
           f"`{e0.get('models_lib_sha256')}`.")
     a("- **Result**:")
     render_conv_matrix(a, cand, params, results)
-    render_control(a, cand, params, results, orig_rid)
+    render_control(a, results, orig_rid)
     render_attribution(a, results)
     render_opstart(a, rid, results)
     for stim in M.CONV_STIMULI:
@@ -165,7 +165,7 @@ def render_conv_matrix(a, cand, params, results) -> None:
     a("")
 
 
-def render_control(a, cand, params, results, orig_rid) -> None:
+def render_control(a, results, orig_rid) -> None:
     r = results.get(M.CONTROL_BENCH)
     if r is None or not orig_rid:
         return
