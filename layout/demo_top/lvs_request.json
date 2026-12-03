@@ -5,6 +5,50 @@
     "top": "demo_top",
     "deck_options": {
       "poly_res": "2k"
+    },
+    "pin_source_cells": [
+      "boundary__boundary"
+    ],
+    "declared_pins": [
+      "SCLK",
+      "CS_N",
+      "MOSI",
+      "MISO",
+      "MISO_OE",
+      "CLK",
+      "RST_N",
+      "VDD",
+      "VSS",
+      "VPP",
+      "VDDH_I",
+      "VCLAMP",
+      "IREF",
+      "LEG_VDD",
+      "VDDL",
+      "VSS_ANALOG"
+    ],
+    "rename_declared_pins": true,
+    "label_layers": {
+      "metal0": [
+        34,
+        0
+      ],
+      "metal1": [
+        36,
+        0
+      ],
+      "metal2": [
+        42,
+        0
+      ],
+      "metal3": [
+        46,
+        0
+      ],
+      "metal4": [
+        81,
+        0
+      ]
     }
   },
   "reference": {

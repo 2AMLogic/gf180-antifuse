@@ -90,6 +90,36 @@ ON_DIE_PROGRAM_SUPPLY = {"issue": 637, "removes_dedicated_pad": "VPP"}
 # PR #599's two pad-charging conventions (name, pad width, pad depth) in um: the area model and demo_supply.py both walk it
 PAD_CONVENTIONS = (("full_ring_pitch", RING_PITCH, PAD_DEPTH), ("lef_cell_footprint", PAD_WIDTH, PAD_DEPTH))
 
+# The host boundary of demo_top (issue #723): the sixteen pins of the generated
+# reference's ``demo_top`` subcircuit, in its order, each naming the block pin
+# or dedicated pad whose metal carries it. The generator labels each pin in
+# the composed boundary block for full and mixed-level extraction, and
+# ``generate_reference.py`` writes the same names as the subcircuit's pins.
+# Digital ``VDD``/``VSS`` stay the declaration PR #484 ruled (the DEF binds the
+# library well pins to them); the legs' ``VDD`` and the analog return are the
+# separate ``LEG_VDD`` and ``VSS_ANALOG`` the supply inventory leaves open
+# (OI-2, OI-6, OI-8), so the labels distinguish what the blocks' own ``VDD``
+# and ``VSS`` pin texts cannot.
+BOUNDARY = (
+    ("SCLK", "digital_n3", "sclk"),
+    ("CS_N", "digital_n3", "cs_n"),
+    ("MOSI", "digital_n3", "mosi"),
+    ("MISO", "digital_n3", "miso"),
+    ("MISO_OE", "digital_n3", "miso_oe"),
+    ("CLK", "digital_n3", "clk"),
+    ("RST_N", "digital_n3", "rst_n"),
+    ("VDD", "digital_n3", "VDD"),
+    ("VSS", "digital_n3", "VSS"),
+    ("VPP", "pads", "VPP"),
+    ("VDDH_I", "pads", "VDDH_I"),
+    ("VCLAMP", "pads", "VCLAMP"),
+    ("IREF", "pads", "IREF"),
+    ("LEG_VDD", "legs", "VDD"),
+    ("VDDL", "array_3x3", "VDDL"),
+    ("VSS_ANALOG", "legs", "VSS"),
+)
+BOUNDARY_CELL = "boundary__boundary"  # gen-compose names the label block <id>__<cell>
+
 CORNER_BASIS = {
     "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at "
                           "ss_125C_1v62 (interconnect corner nom). Timing per corner: "

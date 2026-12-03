@@ -1149,10 +1149,7 @@
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu.drc",
@@ -1170,7 +1167,7 @@
       }
     },
     "input": {
-      "content_hash": "sha256:d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4",
+      "content_hash": "sha256:9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10",
       "role": "layout"
     },
     "klayout_version_mismatch": true

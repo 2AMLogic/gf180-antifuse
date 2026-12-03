@@ -48,6 +48,7 @@ def probe(path):
                 point = transform * db.Point(label.x, label.y)
                 rail_islands[label.string][island(34, point)] += 1
     return {
+        "substrate_guard_metal1_island": island(34, db.Point(round(105 / layout.dbu), round(88.5 / layout.dbu))),
         "digital_library_instances": len(stdcells),
         "digital_library_rail_islands": rail_islands,
         "top": top.name,
