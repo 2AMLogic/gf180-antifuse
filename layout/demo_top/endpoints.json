@@ -2,14 +2,14 @@
   "digital_library_instances": 1867,
   "digital_library_rail_islands": {
     "VDD": {
-      "65": 1867
+      "56": 1867
     },
     "VSS": {
-      "64": 1867
+      "52": 1867
     }
   },
   "top": "demo_top",
-  "sha256": "d4be5f8bf9b4a6408213c052956e27d336c09befb71913d51c9e16c25f99efbe",
+  "sha256": "d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4",
   "dbu_um": 0.0005,
   "pins": {
     "array_3x3.BLG_I": {
@@ -18,7 +18,7 @@
         369.38,
         480.11
       ],
-      "island": 58
+      "island": 35
     },
     "array_3x3.CSEL_0": {
       "layer": "81/0",
@@ -26,7 +26,7 @@
         363.38,
         492.61
       ],
-      "island": 30
+      "island": 26
     },
     "array_3x3.CSEL_1": {
       "layer": "81/0",
@@ -34,7 +34,7 @@
         373.38,
         493.86
       ],
-      "island": 61
+      "island": 53
     },
     "array_3x3.CSEL_2": {
       "layer": "81/0",
@@ -42,7 +42,7 @@
         383.38,
         495.11
       ],
-      "island": 419
+      "island": 424
     },
     "array_3x3.PLG_I": {
       "layer": "81/0",
@@ -50,7 +50,7 @@
         401.38,
         496.36
       ],
-      "island": 1646
+      "island": 14
     },
     "array_3x3.RSEL_0": {
       "layer": "81/0",
@@ -58,7 +58,7 @@
         393.38,
         505.11
       ],
-      "island": 1310
+      "island": 1304
     },
     "array_3x3.RSEL_1": {
       "layer": "81/0",
@@ -66,7 +66,7 @@
         403.38,
         506.36
       ],
-      "island": 1648
+      "island": 1632
     },
     "array_3x3.RSEL_2": {
       "layer": "81/0",
@@ -74,7 +74,7 @@
         413.38,
         507.61
       ],
-      "island": 1650
+      "island": 1634
     },
     "array_3x3.VDDH_I": {
       "layer": "81/0",
@@ -82,7 +82,7 @@
         368.38,
         508.86
       ],
-      "island": 25
+      "island": 23
     },
     "array_3x3.VDDL": {
       "layer": "81/0",
@@ -90,7 +90,7 @@
         364.38,
         510.11
       ],
-      "island": 24
+      "island": 22
     },
     "array_3x3.VSS": {
       "layer": "81/0",
@@ -98,7 +98,7 @@
         242.25,
         511.36
       ],
-      "island": 29
+      "island": 14
     },
     "digital_n3.VDD": {
       "layer": "81/0",
@@ -106,7 +106,7 @@
         110.56,
         185.36
       ],
-      "island": 65
+      "island": 56
     },
     "digital_n3.VSS": {
       "layer": "81/0",
@@ -114,7 +114,7 @@
         110.56,
         140.56
       ],
-      "island": 64
+      "island": 52
     },
     "digital_n3.busy": {
       "layer": "36/0",
@@ -122,7 +122,7 @@
         122.04,
         294.93
       ],
-      "island": 1568
+      "island": 1561
     },
     "digital_n3.clk": {
       "layer": "36/0",
@@ -130,7 +130,7 @@
         110.84,
         294.93
       ],
-      "island": 603
+      "island": 591
     },
     "digital_n3.col_onehot[0]": {
       "layer": "36/0",
@@ -138,7 +138,7 @@
         111.96,
         294.93
       ],
-      "island": 1520
+      "island": 26
     },
     "digital_n3.col_onehot[1]": {
       "layer": "36/0",
@@ -146,7 +146,7 @@
         104.12,
         294.93
       ],
-      "island": 1604
+      "island": 53
     },
     "digital_n3.col_onehot[2]": {
       "layer": "36/0",
@@ -154,7 +154,7 @@
         113.08,
         294.93
       ],
-      "island": 1489
+      "island": 424
     },
     "digital_n3.col_sel[0]": {
       "layer": "36/0",
@@ -162,7 +162,7 @@
         114.2,
         294.93
       ],
-      "island": 1211
+      "island": 1203
     },
     "digital_n3.col_sel[1]": {
       "layer": "36/0",
@@ -170,7 +170,7 @@
         115.32,
         294.93
       ],
-      "island": 1461
+      "island": 1455
     },
     "digital_n3.cs_n": {
       "layer": "36/0",
@@ -178,7 +178,7 @@
         108.6,
         294.93
       ],
-      "island": 1644
+      "island": 1630
     },
     "digital_n3.miso": {
       "layer": "36/0",
@@ -186,7 +186,7 @@
         103.0,
         294.93
       ],
-      "island": 1633
+      "island": 1618
     },
     "digital_n3.miso_oe": {
       "layer": "36/0",
@@ -194,7 +194,7 @@
         100.76,
         294.93
       ],
-      "island": 1159
+      "island": 1150
     },
     "digital_n3.mosi": {
       "layer": "36/0",
@@ -202,7 +202,7 @@
         118.68,
         294.93
       ],
-      "island": 1645
+      "island": 1629
     },
     "digital_n3.prog_en": {
       "layer": "36/0",
@@ -210,7 +210,7 @@
         107.48,
         294.93
       ],
-      "island": 455
+      "island": 432
     },
     "digital_n3.read_en": {
       "layer": "36/0",
@@ -218,7 +218,7 @@
         116.44,
         294.93
       ],
-      "island": 1247
+      "island": 1238
     },
     "digital_n3.row_onehot[0]": {
       "layer": "36/0",
@@ -226,7 +226,7 @@
         119.8,
         294.93
       ],
-      "island": 1508
+      "island": 1304
     },
     "digital_n3.row_onehot[1]": {
       "layer": "36/0",
@@ -234,7 +234,7 @@
         105.24,
         294.93
       ],
-      "island": 1643
+      "island": 1632
     },
     "digital_n3.row_onehot[2]": {
       "layer": "36/0",
@@ -242,7 +242,7 @@
         106.36,
         294.93
       ],
-      "island": 1605
+      "island": 1634
     },
     "digital_n3.row_sel[0]": {
       "layer": "36/0",
@@ -250,7 +250,7 @@
         120.92,
         294.93
       ],
-      "island": 1343
+      "island": 1335
     },
     "digital_n3.row_sel[1]": {
       "layer": "36/0",
@@ -258,7 +258,7 @@
         109.72,
         294.93
       ],
-      "island": 1387
+      "island": 1389
     },
     "digital_n3.rst_n": {
       "layer": "36/0",
@@ -266,7 +266,7 @@
         101.88,
         294.93
       ],
-      "island": 1601
+      "island": 1585
     },
     "digital_n3.sclk": {
       "layer": "36/0",
@@ -274,7 +274,7 @@
         99.64,
         294.93
       ],
-      "island": 1291
+      "island": 1282
     },
     "digital_n3.sense_in": {
       "layer": "36/0",
@@ -282,7 +282,7 @@
         117.56,
         294.93
       ],
-      "island": 1560
+      "island": 1553
     },
     "legs.BLG_I": {
       "layer": "42/0",
@@ -290,7 +290,7 @@
         55.64,
         59.84
       ],
-      "island": 40
+      "island": 35
     },
     "legs.IREF": {
       "layer": "42/0",
@@ -298,7 +298,7 @@
         64.64,
         56.09
       ],
-      "island": 54
+      "island": 1
     },
     "legs.PROG_EN": {
       "layer": "42/0",
@@ -306,7 +306,7 @@
         43.64,
         52.34
       ],
-      "island": 26
+      "island": 432
     },
     "legs.RDATA": {
       "layer": "42/0",
@@ -314,7 +314,7 @@
         67.64,
         62.34
       ],
-      "island": 59
+      "island": 1553
     },
     "legs.READ_EN": {
       "layer": "42/0",
@@ -322,7 +322,7 @@
         46.64,
         53.59
       ],
-      "island": 39
+      "island": 1238
     },
     "legs.VCLAMP": {
       "layer": "42/0",
@@ -330,7 +330,7 @@
         61.64,
         54.84
       ],
-      "island": 53
+      "island": 2
     },
     "legs.VDD": {
       "layer": "42/0",
@@ -338,7 +338,7 @@
         49.64,
         57.34
       ],
-      "island": 17
+      "island": 15
     },
     "legs.VPP": {
       "layer": "42/0",
@@ -346,7 +346,7 @@
         58.64,
         23.75
       ],
-      "island": 1
+      "island": 3
     },
     "legs.VSS": {
       "layer": "42/0",
@@ -354,7 +354,7 @@
         52.64,
         58.59
       ],
-      "island": 16
+      "island": 14
     },
     "pads.IREF": {
       "layer": "81/0",
@@ -362,7 +362,7 @@
         364.0,
         -185.0
       ],
-      "island": 2
+      "island": 1
     },
     "pads.VCLAMP": {
       "layer": "81/0",
@@ -370,7 +370,7 @@
         260.0,
         -185.0
       ],
-      "island": 3
+      "island": 2
     },
     "pads.VDDH_I": {
       "layer": "81/0",
@@ -378,7 +378,7 @@
         156.0,
         -185.0
       ],
-      "island": 4
+      "island": 23
     },
     "pads.VPP": {
       "layer": "81/0",
@@ -386,7 +386,7 @@
         52.0,
         -185.0
       ],
-      "island": 5
+      "island": 3
     }
   }
 }

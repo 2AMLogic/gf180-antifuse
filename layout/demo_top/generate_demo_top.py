@@ -11,21 +11,22 @@ its pads:
     (rtl/pnr/n3/antifuse_digital_top.gds), top left;
   * the program and read legs, ``demo_legs`` (layout/demo_legs, issue #634),
     below the macro, placed as drawn: 143.92 x 68.80 um, the measured block in
-    place of the 200 x 50 um allowance PR #599 reserved. The legs reach the
-    array's selectors in layout/demo_analog; the chip-level routes between
-    this block and the array are not drawn here;
+    place of the 200 x 50 um allowance PR #599 reserved;
   * the 3 x 3 array with its selectors, ``array_3x3`` (layout/array_3x3, issue
     #633), placed as drawn, on the right.
 
 Below the core, four bare pad sites at the full ring pitch, one per dedicated
 pad, drawn at the template's pad footprint like layout/run3_top (Metal5 pad,
-pad opening, label) and left unconnected: they are the host's ring positions.
-The 14 host-shared pads (six signals, eight power) are the host's own frame
-pads and are not drawn.
+pad opening, label). The 16 intra-core and dedicated-pad connections (issue
+#722) are routed on top-level Metal2-Metal5 and Via2-Via4 while preserving all
+three block placements, pad sites and external supply boundaries. The 14
+host-shared pads (six signals, eight power) are the host's own frame pads and
+are not drawn.
 
 Writes two committed artifacts beside this script:
 
-  demo_top.gds     the composed top (klt draw + klt gen-compose, placement only)
+  demo_top.gds     the composed top (klt draw + klt gen-compose, with the 16
+                   intra-core and dedicated-pad routes)
   pad_table.json   machine-readable pad table, placement, per-site split
                    axes and area under both pad-charging conventions
 
@@ -126,8 +127,8 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
         "legs": {**LEGS, "bbox_wh_um": masters["legs"],
                  "rect_um": [*pl["legs_bbox_target_um"], round(pl["legs_bbox_target_um"][0] + masters["legs"][0], 3),
                              round(pl["legs_bbox_target_um"][1] + masters["legs"][1], 3)],
-                 "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634); "
-                           "the chip-level routes between this block and array_3x3 are not drawn here (#636)"},
+                 "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634), "
+                           "and joined to digital_n3, array_3x3 and its dedicated pads here (#722)"},
         "core": {k: pl[k] for k in ("core_outline_um", "core_area_um2", "left_column_height_um",
                                     "right_column_height_um")},
         "placement": pl,
@@ -158,11 +159,11 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
         "supply_integration": supply_integration(pl, masters, len(dedicated), shared),
         "corner_basis": CORNER_BASIS,
         "not_claimed": [
-            "No routing: the pads, the digital macro and the array are placed, not connected.",
-            "No routing between the legs and the array at this level: the legs are placed as drawn; "
-            "their routed assembly with the array is layout/demo_analog.",
+            "No host-owned pad wiring: the 14 host-shared pads (SCLK, CS_N, MOSI, MISO, clk, rst_n, "
+            "DVDD x4, DVSS x4), digital VDD/VSS, legs VDD, array VDDL and the analog-return host pad "
+            "assignment remain open (#724).",
             "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
-            "No chip-level DRC or LVS of this top (follow-up issue).",
+            "No final density fill or full intended-top LVS closure (#723, #725).",
             "Programming yield, read margin and the electrical behavior of anything placed here.",
             "PR #599's figures are a citation from its branch, not a ratified sizing.",
         ],
@@ -176,11 +177,289 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
     }
 
 
+# --- Top-level routing (issue #722) --------------------------------------------
+# GF180 5LM layers (Metal2..Metal5 and Via2..Via4) and conservative widths/pads.
+M2, VIA2, M3, VIA3, M4, VIA4, M5 = 36, 38, 42, 40, 46, 41, 81
+M2_W, M3_W, M4_W, M5_W = 0.28, 0.42, 0.42, 0.50
+VIA_CUT = 0.26
+VIA_PAD_M2 = VIA_PAD_M3 = VIA_PAD_M4 = 0.42
+VIA_PAD_M5 = 0.50
+
+# Read placed pin positions and array_3x3 Metal5 channel spans using `klayout -b`
+# so the generator works both under `python3 -I` (no klayout wheel) and `uv run`.
+PIN_READ_SCRIPT = """
+import json
+import pya
+
+METALS = (34, 36, 42, 46, 81)
+M5 = 81
+M5_W = 0.50
+out = {"pins": {}, "array_channels": {}}
+for block_id, spec in REQUEST.items():
+    ly = pya.Layout()
+    ly.read(spec["gds"])
+    top = ly.cell(spec["cell"])
+    dbu = ly.dbu
+    tb = top.bbox()
+    tx = spec["target"][0] - tb.left * dbu
+    ty = spec["target"][1] - tb.bottom * dbu
+    pins = {}
+    for num in METALS:
+        for text in pya.Texts(top.shapes(ly.layer(num, 10))).each():
+            if text.string in pins:
+                raise ValueError(f"Duplicate pin {block_id}.{text.string}")
+            pins[text.string] = [round(text.x * dbu + tx, 4), round(text.y * dbu + ty, 4), num]
+    out["pins"][block_id] = pins
+    if block_id == "array_3x3":
+        metal = pya.Region(top.begin_shapes_rec(ly.layer(M5, 0))).merged()
+        for name, (px, py, _) in pins.items():
+            lx, ly_um = px - tx, py - ty
+            probe = pya.Region(pya.DBox(lx - 0.01, ly_um - 0.01, lx + 0.01, ly_um + 0.01).to_itype(dbu))
+            under = metal.interacting(probe)
+            ub = under.bbox()
+            if under.count() != 1 or abs(ub.bottom * dbu - (ly_um - M5_W / 2)) > 1e-6:
+                raise ValueError(f"array_3x3.{name} does not sit on one Metal5 channel")
+            out["array_channels"][name] = [
+                round(ub.left * dbu + M5_W / 2 + tx, 4),
+                round(ub.right * dbu - M5_W / 2 + tx, 4),
+            ]
+print(json.dumps(out))
+"""
+
+
+def read_placed_pins(table: dict, boxes: dict, work: Path) -> dict:
+    pl = table["placement"]
+    req = {
+        block_id: {
+            "gds": str(ROOT / PLACED_GDS[block_id]),
+            "cell": boxes[block_id]["cell_name"],
+            "target": pl[target_key],
+        }
+        for block_id, target_key in PLACED_TARGETS
+    }
+    script = work / "read_pins.py"
+    script.write_text(f"REQUEST = {json.dumps(req)}\n" + PIN_READ_SCRIPT)
+    return json.loads(run_checked(["klayout", "-b", "-r", str(script)], "klayout -b read_pins"))
+
+
+def _seg(layer: int, x0: float, y0: float, x1: float, y1: float, width: float) -> dict:
+    if x0 != x1 and y0 != y1:
+        raise ValueError(f"Non-orthogonal route segment: ({x0}, {y0}) -> ({x1}, {y1})")
+    half = width / 2
+    return {
+        "layer": [layer, 0],
+        "rect_um": [
+            round(min(x0, x1) - half, 4),
+            round(min(y0, y1) - half, 4),
+            round(max(x0, x1) + half, 4),
+            round(max(y0, y1) + half, 4),
+        ],
+    }
+
+
+def _via3(x: float, y: float) -> list[dict]:
+    return [
+        _seg(M3, x, y, x, y, VIA_PAD_M3),
+        _seg(VIA3, x, y, x, y, VIA_CUT),
+        _seg(M4, x, y, x, y, VIA_PAD_M4),
+    ]
+
+
+def _via4(x: float, y: float) -> list[dict]:
+    return [
+        _seg(M4, x, y, x, y, VIA_PAD_M4),
+        _seg(VIA4, x, y, x, y, VIA_CUT),
+        _seg(M5, x, y, x, y, VIA_PAD_M5),
+    ]
+
+
+def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
+    """Build orthogonal Metal2-Metal5 + Via2-Via4 shapes closing all 16 measured opens.
+
+    Routing follows a strict HV discipline (Metal4 vertical, Metal5 horizontal)
+    through the empty corridors outside the three placed blocks so no two nets
+    share a layer at a crossing and no vias are stacked:
+      * digital_n3 top M2 pins step up M2 -> Via2 -> M3 -> Via3 -> M4 north of
+        the macro; the six row/col onehot nets run straight north on M4 to
+        their array_3x3 Metal5 channel rows and turn east on M5;
+      * legs north-going pins (PROG_EN, READ_EN, RDATA, BLG_I, VSS) extend on
+        M4 into the gap between legs and digital_n3, run east on M5 to the
+        channel between digital_n3 and array_3x3, rise on M4, and land on
+        digital_n3 (via M5 return) or array_3x3 (east on M5);
+      * array_3x3 PLG_I joins array_3x3 VSS by one east-end M5 riser, matching
+        layout/demo_analog/generate.py;
+      * dedicated pads (VPP, VDDH_I, VCLAMP, IREF) enter on M5 outside their
+        pad openings and connect via the empty pad channel below the core.
+    """
+    pl = table["placement"]
+    masters = table["measured_gds_bbox_wh_um"]
+    pins = pin_info["pins"]
+    channels = pin_info["array_channels"]
+    pads = {s["pad"]: s for s in table["demo_pads"]["dedicated"]}
+
+    dig_top = pl["digital_macro_bbox_target_um"][1] + masters["digital_n3"][1]
+    dig_right = pl["digital_macro_bbox_target_um"][0] + masters["digital_n3"][0]
+    arr_left = pl["array_macro_bbox_target_um"][0]
+    legs_top = pl["legs_bbox_target_um"][1] + masters["legs"][1]
+    dig_bottom = pl["digital_macro_bbox_target_um"][1]
+
+    # Non-stacked staircase y-levels north of digital_n3 (clear of digital_n3 top edge)
+    y_v2 = 297.0
+    y_v3 = 298.0
+    if not (y_v2 > dig_top + 1.5 and y_v3 == y_v2 + 1.0):
+        raise ValueError(f"Digital staircase collides with digital_n3 top {dig_top}")
+
+    # Horizontal channel between legs (73.80) and digital_n3 (84.00)
+    y_leg_ch = {"PROG_EN": 76.0, "READ_EN": 77.5, "RDATA": 79.0, "BLG_I": 80.5, "VSS": 82.0}
+    if not (min(y_leg_ch.values()) > legs_top + 1.5 and max(y_leg_ch.values()) < dig_bottom - 1.5):
+        raise ValueError("Horizontal leg channel does not clear legs and digital_n3")
+
+    # Vertical east channel between digital_n3 (216.19) and array_3x3 (232.00)
+    x_east_ch = {"VDDH_I": 218.5, "PROG_EN": 220.5, "READ_EN": 222.5, "RDATA": 224.5, "BLG_I": 226.5, "VSS": 228.5}
+    if not (min(x_east_ch.values()) > dig_right + 1.5 and max(x_east_ch.values()) < arr_left - 2.0):
+        raise ValueError("Vertical east channel does not clear digital_n3 and array_3x3")
+
+    shapes: list[dict] = []
+
+    def dig_to_m4(pin_name: str) -> tuple[float, float]:
+        x, y, layer = pins["digital_n3"][pin_name]
+        if layer != M2:
+            raise ValueError(f"Expected digital_n3.{pin_name} on M2, got {layer}")
+        shapes.extend([
+            _seg(M2, x, y, x, y_v2, M2_W),
+            _seg(M2, x, y_v2, x, y_v2, VIA_PAD_M2),
+            _seg(VIA2, x, y_v2, x, y_v2, VIA_CUT),
+            _seg(M3, x, y_v2, x, y_v3, M3_W),
+            _seg(VIA3, x, y_v3, x, y_v3, VIA_CUT),
+            _seg(M4, x, y_v3, x, y_v3, VIA_PAD_M4),
+        ])
+        return x, y_v3
+
+    def pad_stub_north(pad_name: str, entry_x: float) -> tuple[float, float]:
+        cx, cy = pads[pad_name]["pad_centre_um"]
+        half = PAD_SIDE_UM / 2
+        if not (cx - half + 1.0 <= entry_x <= cx + half - 1.0):
+            raise ValueError(f"Pad {pad_name} entry x={entry_x} outside pad metal [{cx - half}, {cx + half}]")
+        pad_top = cy + half
+        y_in = pad_top - 1.0   # 1.0 um into the 10 um M5 pad rim, 9.0 um clear of the pad opening
+        y_via = pad_top + 5.0  # 5.0 um north of the wide pad metal
+        shapes.append(_seg(M5, entry_x, y_in, entry_x, y_via, M5_W))
+        shapes.extend(_via4(entry_x, y_via))
+        return entry_x, y_via
+
+    # 1. Six row/col onehot selects: digital_n3 -> array_3x3 (straight M4 north, Via4, straight M5 east)
+    select_pairs = (
+        ("row_onehot[0]", "RSEL_0"),
+        ("row_onehot[1]", "RSEL_1"),
+        ("row_onehot[2]", "RSEL_2"),
+        ("col_onehot[0]", "CSEL_0"),
+        ("col_onehot[1]", "CSEL_1"),
+        ("col_onehot[2]", "CSEL_2"),
+    )
+    for dig_pin, arr_pin in select_pairs:
+        dx, dy = dig_to_m4(dig_pin)
+        _, ay, _ = pins["array_3x3"][arr_pin]
+        arr_west = channels[arr_pin][0]
+        shapes.append(_seg(M4, dx, dy, dx, ay, M4_W))
+        shapes.extend(_via4(dx, ay))
+        shapes.append(_seg(M5, dx, ay, arr_west, ay, M5_W))
+
+    # 2. Three digital <-> legs routes (PROG_EN, READ_EN, RDATA)
+    dig_leg_routes = (
+        ("prog_en", "PROG_EN", 302.0),
+        ("read_en", "READ_EN", 304.0),
+        ("sense_in", "RDATA", 306.0),
+    )
+    for dig_pin, leg_pin, y_ret in dig_leg_routes:
+        dx, dy = dig_to_m4(dig_pin)
+        lx, ly, _ = pins["legs"][leg_pin]
+        yc = y_leg_ch[leg_pin]
+        xe = x_east_ch[leg_pin]
+        shapes.append(_seg(M4, lx, ly, lx, yc, M4_W))
+        shapes.extend(_via4(lx, yc))
+        shapes.append(_seg(M5, lx, yc, xe, yc, M5_W))
+        shapes.extend(_via4(xe, yc))
+        shapes.append(_seg(M4, xe, yc, xe, y_ret, M4_W))
+        shapes.extend(_via4(xe, y_ret))
+        shapes.append(_seg(M5, xe, y_ret, dx, y_ret, M5_W))
+        shapes.extend(_via4(dx, y_ret))
+        shapes.append(_seg(M4, dx, y_ret, dx, dy, M4_W))
+
+    # 3. Legs BLG_I -> array BLG_I, and legs VSS -> array VSS
+    for pin_name in ("BLG_I", "VSS"):
+        lx, ly, _ = pins["legs"][pin_name]
+        _, ay, _ = pins["array_3x3"][pin_name]
+        arr_west = channels[pin_name][0]
+        yc = y_leg_ch[pin_name]
+        xe = x_east_ch[pin_name]
+        shapes.append(_seg(M4, lx, ly, lx, yc, M4_W))
+        shapes.extend(_via4(lx, yc))
+        shapes.append(_seg(M5, lx, yc, xe, yc, M5_W))
+        shapes.extend(_via4(xe, yc))
+        shapes.append(_seg(M4, xe, yc, xe, ay, M4_W))
+        shapes.extend(_via4(xe, ay))
+        shapes.append(_seg(M5, xe, ay, arr_west, ay, M5_W))
+
+    # 4. Array PLG_I -> array VSS: east-end M5 riser (as layout/demo_analog/generate.py)
+    plg_east = channels["PLG_I"][1]
+    vss_east = channels["VSS"][1]
+    if not plg_east < vss_east:
+        raise ValueError("array_3x3.PLG_I east end does not fall inside array_3x3.VSS channel")
+    shapes.append(_seg(M5, plg_east, pins["array_3x3"]["PLG_I"][1], plg_east, pins["array_3x3"]["VSS"][1], M5_W))
+
+    # 5. Four dedicated pads: VPP, VDDH_I, VCLAMP, IREF
+    # VPP: straight M4 south from legs.VPP into pads.VPP
+    vpp_x, vpp_y, _ = pins["legs"]["VPP"]
+    _, y_vpp_via = pad_stub_north("VPP", vpp_x)
+    shapes.append(_seg(M4, vpp_x, vpp_y, vpp_x, y_vpp_via, M4_W))
+
+    # VDDH_I: north from pads.VDDH_I on M4 -> M5 east at y=-20 -> M4 north in east channel -> M5 east to array
+    vddh_cx = pads["VDDH_I"]["pad_centre_um"][0]
+    _, y_vddh_via = pad_stub_north("VDDH_I", vddh_cx)
+    y_vddh_ch = -20.0
+    xe_vddh = x_east_ch["VDDH_I"]
+    _, ay_vddh, _ = pins["array_3x3"]["VDDH_I"]
+    shapes.append(_seg(M4, vddh_cx, y_vddh_via, vddh_cx, y_vddh_ch, M4_W))
+    shapes.extend(_via4(vddh_cx, y_vddh_ch))
+    shapes.append(_seg(M5, vddh_cx, y_vddh_ch, xe_vddh, y_vddh_ch, M5_W))
+    shapes.extend(_via4(xe_vddh, y_vddh_ch))
+    shapes.append(_seg(M4, xe_vddh, y_vddh_ch, xe_vddh, ay_vddh, M4_W))
+    shapes.extend(_via4(xe_vddh, ay_vddh))
+    shapes.append(_seg(M5, xe_vddh, ay_vddh, channels["VDDH_I"][0], ay_vddh, M5_W))
+
+    # VCLAMP: use M3 for the pad-channel horizontal bridge so only the bare M5
+    # pad and its 5 um stub contribute to Metal5 thin-gate antenna ratio
+    # (ANT.16_i_ANT.6 <= 400 on legs.VCLAMP's 0.28 x 4.0 um clamp gate).
+    lx, ly, _ = pins["legs"]["VCLAMP"]
+    pcx = pads["VCLAMP"]["pad_centre_um"][0]
+    _, y_pad_via = pad_stub_north("VCLAMP", pcx)
+    y_vclamp_ch = -40.0
+    shapes.append(_seg(M4, lx, ly, lx, y_vclamp_ch, M4_W))
+    shapes.extend(_via3(lx, y_vclamp_ch))
+    shapes.append(_seg(M3, lx, y_vclamp_ch, pcx, y_vclamp_ch, M3_W))
+    shapes.extend(_via3(pcx, y_vclamp_ch))
+    shapes.append(_seg(M4, pcx, y_vclamp_ch, pcx, y_pad_via, M4_W))
+
+    # IREF: M4 south from legs -> M5 east in pad channel -> M4 south into pad stub
+    lx, ly, _ = pins["legs"]["IREF"]
+    pcx = pads["IREF"]["pad_centre_um"][0]
+    _, y_pad_via = pad_stub_north("IREF", pcx)
+    y_iref_ch = -60.0
+    shapes.append(_seg(M4, lx, ly, lx, y_iref_ch, M4_W))
+    shapes.extend(_via4(lx, y_iref_ch))
+    shapes.append(_seg(M5, lx, y_iref_ch, pcx, y_iref_ch, M5_W))
+    shapes.extend(_via4(pcx, y_iref_ch))
+    shapes.append(_seg(M4, pcx, y_iref_ch, pcx, y_pad_via, M4_W))
+
+    return shapes
+
+
 # --- GDS composition -----------------------------------------------------------
 def draw_block(klt: list[str], work: Path, block_id: str, shapes: list, labels: list) -> tuple[dict, tuple]:
     gds = work / f"{block_id}.gds"
-    req = {"shapes": shapes, "labels": labels}
-    resp = json.loads(run_checked(klt + ["draw", "--params", json.dumps(req), "--cell-name", block_id,
+    req_file = work / f"{block_id}_draw.json"
+    req_file.write_text(json.dumps({"shapes": shapes, "labels": labels}))
+    resp = json.loads(run_checked(klt + ["draw", "--params", str(req_file), "--cell-name", block_id,
                                          "-o", str(gds), "--format", "json"], "klt draw"))
     # a drawn block's own bbox corner: anchoring there is the identity translation
     anchor = (resp["bbox_um"]["x0"], resp["bbox_um"]["y0"])
@@ -203,6 +482,8 @@ def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dic
             {"layer": [37, 0], "name": "Pad", "rect_um": [cx - open_half, cy - open_half, cx + open_half, cy + open_half]},
         ]
         pad_labels.append({"layer": [81, 10], "text": s["pad"], "at_um": [cx, cy]})
+    pin_info = read_placed_pins(table, boxes, work)
+    route_shapes = build_route_shapes(table, pin_info)
     blocks, order, targets = [], [], {}
 
     def add(block_id, block, target):
@@ -210,7 +491,11 @@ def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dic
         order.append(block_id)
         targets[block_id] = {"x": float(target[0]), "y": float(target[1])}
 
-    for block_id, shapes, labels in (("reservations", outline_shapes, []), ("pads", pad_shapes, pad_labels)):
+    for block_id, shapes, labels in (
+        ("reservations", outline_shapes, []),
+        ("pads", pad_shapes, pad_labels),
+        ("routes", route_shapes, []),
+    ):
         block, anchor = draw_block(klt, work, block_id, shapes, labels)
         add(block_id, block, anchor)
     for block_id, target_key in PLACED_TARGETS:
@@ -245,7 +530,7 @@ core = pya.Box(0, 0, round(req["core"][0] / dbu), round(req["core"][1] / dbu))
 boxes, names = [], []
 for inst in top.each_inst():
     name = inst.cell.name
-    if "__" in name and name.split("__")[1] in ("reservations", "pads"):
+    if "__" in name and name.split("__")[1] in ("reservations", "pads", "routes"):
         continue
     b = inst.bbox()
     assert b.inside(core), ("outside the core", name, str(b))
