@@ -1,5 +1,6 @@
-"""Record-id allocation, git provenance, the append-only record writer, and
-the committed form of a klt report.
+"""Record-id allocation, git provenance, the append-only record writer, the
+committed form of a klt report, and the shared ``--check`` / write driver of
+the generated-bench CLIs.
 
 Ports the shape of gf180-bandgap's ``sim/harness/report.py``: a
 ``<record-id>`` is ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``; nothing under
@@ -11,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -75,6 +77,31 @@ def write_once(path: Path, content: str) -> None:
 def git_out(repo_root: Path, *args: str) -> str:
     """Stripped stdout of ``git -C repo_root <args>`` ("" on any failure)."""
     return subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, text=True).stdout.strip()
+
+
+def write_or_check_outputs(outputs: dict[Path, str], repo_root: Path, check: bool) -> int:
+    """The ``--check`` / write driver of a generated-bench CLI (make_bench.py).
+
+    ``outputs`` maps each generated file to the text it must hold. ``check``
+    is False: write every file (creating its directory) and print
+    ``wrote: <path relative to repo_root>``. ``check`` is True: write nothing,
+    print ``DRIFT: <rel>`` to stderr for every file that is missing or differs
+    from a fresh generation. -> the process exit status: 1 on any drift in
+    check mode, else 0. Mirrors design/tools/xschem_emit.py's write_or_check
+    under the plainer wording these CLIs always printed (issue #717).
+    """
+    rc = 0
+    for path, text in outputs.items():
+        rel = path.relative_to(repo_root)
+        if check:
+            if not path.exists() or path.read_text() != text:
+                print(f"DRIFT: {rel}", file=sys.stderr)
+                rc = 1
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            print(f"wrote: {rel}")
+    return rc
 
 
 # ---------------------------------------------------------------------------

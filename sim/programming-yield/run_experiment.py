@@ -25,7 +25,8 @@ render.py (the record renderer); this file is the CLI driver and re-exports
 their surface through a module ``__getattr__`` / ``__dir__`` pair only -- it
 qualifies its own calls ``M.*`` / ``RENDER.*`` and re-binds nothing eagerly --
 so loading run_experiment.py as a library keeps every attribute unchanged.
-The CLI preflight is sim/cell-breakdown-model's ``check_environment``.
+The CLI preflight is sim/cell-breakdown-model's ``check_environment`` and its
+one-corner local probe runs through that runner's ``run_local_smoke``.
 """
 from __future__ import annotations
 
@@ -95,12 +96,10 @@ def smoke(pdk, cand) -> int:
     work.mkdir(parents=True)
     tw = M.NOMINAL_TW
     body, ms = M.body_yield(pdk, cand, defaults, work, str(pdk.variant_dir), "min", tw)
-    (work / "body.spice").write_text(body)
     req = M.make_request(cand, pdk, ms, tw, [M.NOMINAL_FRAC], 1, ["moscap_typical"], [27.0], M.MC_SEED)
     req["backend"] = "local"
-    (work / "request.json").write_text(json.dumps(req, indent=2))
     t0 = time.time()
-    report, err = M.BM.run_klt(work / "request.json", work / "klt", "local")
+    report, err = M.BM.run_local_smoke(work, body, req)
     if report is None or "corners" not in report:
         print(f"smoke: klt failed: {err or report}")
         return 1

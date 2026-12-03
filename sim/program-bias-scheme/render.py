@@ -6,9 +6,12 @@ results_from_reports, behind model.load_saved, and summarised per level by
 model.level_stats) into the append-only record bodies under records/: the
 shared record header, the per-corner and per-level terminal-pair extreme
 tables, the BL-driven re-tabulation (render_retab) and the PL-driven /
-gate-well-drive record with its verdict table (render_pl). Imports one-way
-from model.py (loaded via harness.modload under the fixed unique name,
-reusing the copy the CLI facade already loaded), qualifying its surface
+gate-well-drive record with its verdict table (render_pl). The fleet
+`Execution:` bullet and the convergence table inside render_pl are
+cell-breakdown-model's (``M.CB.render_execution_line`` /
+``M.CB.render_convergence_table``, issue #717), shared rather than copied.
+Imports one-way from model.py (loaded via harness.modload under the fixed unique
+name, reusing the copy the CLI facade already loaded), qualifying its surface
 ``M.*`` / ``M.CB.*`` directly; nothing in model.py imports this module.
 """
 
@@ -228,31 +231,13 @@ def render_pl(pdk, cand, rid: str, params: dict, results: dict, note: str | None
     a(f"- **Unselected-cell scheme (`plu`)**: the same PL pulse, stock cell, WL at its OFF level "
       f"({M.off_level(cand):g} V), BL = 0 V; CN is floating (no DC path but gmin), so it is set by capacitive "
       "coupling from PL.")
-    envs = [r.klt_env for r in results.values() if r.klt_env]
-    if envs:
-        e0 = envs[0]
-        rm = e0.get("remote") or {}
-        a(f"- **Execution**: engine ngspice {e0.get('engine_version')} on the batch fleet (runner klt "
-          f"{rm.get('runner_klt_version')}, submitting client {rm.get('client_klt_version')}, "
-          f"`runner_compatibility: {rm.get('runner_compatibility')}`); models_lib sha256 "
-          f"`{e0.get('models_lib_sha256')}`.")
+    M.CB.render_execution_line(a, results)
     a("- **Result**:")
     a("")
     a("  - **(1) Convergence, every attempted corner counted**:")
     a("")
-    a("    | Bench | Description | Attempted | Pass | Timeout | Timestep | Missing | Other | klt | Job |")
-    a("    |---|---|---|---|---|---|---|---|---|---|")
-    for b in M.BENCHES:
-        r = results.get(b)
-        if r is None:
-            continue
-        t = M.CB.tally([o["kind"] for o in r.outcome.values()])
-        job = (r.remote or {}).get("job_id", "?") if r.remote else ("submit-error" if r.error else "?")
-        a(f"    | `{b}` | {M.BENCH_DESC[b]} | {t['attempted']} | {t['pass']} | {t['timeout']} | {t['timestep']} | "
-          f"{t['missing-measurement']} | {t['error']} | `{r.status}` | `{job}` |")
-        if r.error:
-            a(f"    | | ERROR: {r.error[:300]!r} | | | | | | | |")
-    a("")
+    M.CB.render_convergence_table(a, [(b, M.BENCH_DESC[b], results[b]) for b in M.BENCHES if b in results],
+                                  desc_header="Description")
     n = 2
     for b in ("plb_b1m", "plb_b1l", "plb_st", "plu_st") + M.GWD_BENCHES:
         r = results.get(b)

@@ -4,9 +4,9 @@ access-device ratings, per candidate and per PVT corner (issue #90).
 
 Two things, both reusing sim/cell-breakdown-model as a library (deck
 helpers, breakdown wrapper, candidate definitions, corner grid, klt runner,
-environment preflight and per-bench submission), so the stimulus levels, the
-45-corner grid and the assumed breakdown parameters are identical by
-construction:
+environment preflight, per-bench submission and the local smoke runner), so the
+stimulus levels, the 45-corner grid and the assumed breakdown parameters are
+identical by construction:
 
   --retabulate   Re-tabulate the EXISTING fleet evidence of the BL-driven
                  program leg (cell-breakdown-model `progc_*` benches, records
@@ -81,7 +81,6 @@ def smoke(pdk, cand, bench: str, params: dict, idx: int = 3) -> int:
     work = THIS_DIR / ".work" / f"smoke-{time.strftime('%Y%m%d-%H%M%S')}-c{cand.n}-{bench}"
     work.mkdir(parents=True)
     body, ms = M.body_pl(pdk, cand, defaults, work, str(pdk.variant_dir), bench, params)
-    (work / "body.spice").write_text(body)
     req = M.make_request(cand, pdk, ms, params)
     corners = req["corners"]
     corners["process"] = corners["process"][:1]
@@ -89,8 +88,7 @@ def smoke(pdk, cand, bench: str, params: dict, idx: int = 3) -> int:
     vals = corners["supply_v"]["vamp"]
     corners["supply_v"] = {"vamp": [vals[idx]]}        # default index 3 = 1.0 x V_bd
     req["backend"] = "local"
-    (work / "request.json").write_text(json.dumps(req, indent=2))
-    report, err = M.CB.run_klt(work / "request.json", work / "klt", "local")
+    report, err = M.CB.run_local_smoke(work, body, req)
     if report is None or "corners" not in report:
         print(f"smoke {bench}: klt failed: {err or report}")
         return 1

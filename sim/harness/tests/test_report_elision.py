@@ -1,4 +1,5 @@
-"""Targeted tests for the klt-report elision in sim/harness/report.py.
+"""Targeted tests for the klt-report elision in sim/harness/report.py, and for
+the ``--check`` / write driver the generated-bench CLIs share (issue #717).
 
 The elision is the committed form of every klt report this repo writes
 (`sim/array-slice-bench/README.md`), so what it must *not* touch is the
@@ -10,15 +11,20 @@ klt payload, not a hand-built one.  Run:
     python3 -m unittest discover -s sim/harness/tests
 """
 
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent.parent
 sys.path.insert(0, str(HERE.parent.parent))
 from harness import report as R  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 FIXTURE = (REPO / "sim" / "cell-device-characterization" / "klt" / "runs"
            / "20261009-014137-8d6e70b" / "c1_access-2x_cap-2x" / "ioff" / "report.json")
@@ -135,6 +141,77 @@ class KltReportPayload(unittest.TestCase):
         text, _sha = R.klt_report_payload(rep, indent=2)
         full = json.dumps(rep, indent=2) + "\n"
         self.assertLess(len(text), len(full) * 0.8)
+
+
+class WriteOrCheckOutputs(unittest.TestCase):
+    """#717: the ``--check`` / write driver the two generated-bench CLIs
+    (sim/array-slice-bench and sim/integrated-transition make_bench.py) share instead
+    of two identical loops. Write mode lands every file byte-exactly, creating its
+    directory; check mode writes nothing and names each missing or drifted file."""
+
+    OUTPUTS = {"sim/x/testbench/a.spice": "* a\n", "sim/x/testbench/nested/b.json": "{\n}\n"}
+    CHECKED = ("sim/x/testbench/a.spice", "sim/x/testbench/nested/b.json")
+
+    @staticmethod
+    def _tree(root: Path) -> dict:
+        return {p.relative_to(root).as_posix(): p.read_text() for p in root.rglob("*") if p.is_file()}
+
+    def _run(self, outputs, root, check):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = R.write_or_check_outputs(outputs, root, check)
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_write_mode_lands_every_file_and_reports_each(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "repo"
+            (root / "sim" / "x").mkdir(parents=True)
+            rc, out, err = self._run({root / rel: text for rel, text in self.OUTPUTS.items()}, root, False)
+            self.assertEqual((rc, err), (0, ""))
+            self.assertEqual(self._tree(root), self.OUTPUTS)
+            self.assertEqual(out, "".join(f"wrote: {rel}\n" for rel in self.OUTPUTS))
+
+    def test_check_mode_is_silent_and_zero_when_everything_reproduces(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "repo"
+            self._run({root / rel: text for rel, text in self.OUTPUTS.items()}, root, False)
+            before = self._tree(root)
+            rc, out, err = self._run({root / rel: text for rel, text in self.OUTPUTS.items()}, root, True)
+            self.assertEqual((rc, out, err), (0, "", ""))
+            self.assertEqual(self._tree(root), before)
+
+    def test_check_mode_names_drifted_and_missing_files_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "repo"
+            (root / "sim" / "x" / "testbench").mkdir(parents=True)
+            (root / self.CHECKED[0]).write_text("* stale\n")        # drifted; nested/b.json is missing
+            rc, out, err = self._run({root / rel: text for rel, text in self.OUTPUTS.items()}, root, True)
+            self.assertEqual((rc, out), (1, ""))
+            self.assertEqual(err, f"DRIFT: {self.CHECKED[0]}\nDRIFT: {self.CHECKED[1]}\n")
+            self.assertEqual(self._tree(root), {self.CHECKED[0]: "* stale\n"})   # nothing written or repaired
+
+    def test_empty_outputs_is_a_no_op(self):
+        self.assertEqual(self._run({}, Path("/nonexistent"), True), (0, "", ""))
+        self.assertEqual(self._run({}, Path("/nonexistent"), False), (0, "", ""))
+
+
+class GeneratedBenchCliDelegation(unittest.TestCase):
+    """Both make_bench.py entry points hand their outputs() to write_or_check_outputs
+    with their repo root, in either mode, rather than looping by hand."""
+
+    SCRIPTS = ("sim/array-slice-bench/make_bench.py", "sim/integrated-transition/make_bench.py")
+
+    def test_make_bench_mains_delegate_to_the_shared_driver(self):
+        for rel in self.SCRIPTS:
+            with self.subTest(script=rel), mock.patch.dict(sys.modules):
+                B = load_module(REPO / rel, "report_elision_" + Path(rel).parent.name.replace("-", "_"))
+                self.assertIs(B.R, R)
+                for check in (False, True):
+                    with self.subTest(check=check), \
+                         mock.patch.object(R, "write_or_check_outputs", return_value=7) as driver, \
+                         mock.patch.object(sys, "argv", ["make_bench.py"] + (["--check"] if check else [])):
+                        self.assertEqual(B.main(), 7)
+                    driver.assert_called_once_with(B.outputs(), B.REPO, check)
 
 
 if __name__ == "__main__":

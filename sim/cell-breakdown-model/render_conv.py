@@ -2,10 +2,12 @@
 """sim/cell-breakdown-model render_conv.py -- the issue #74 convergence-record renderer.
 
 Moved out of render.py unchanged: render_conv_record and its helpers (control
-comparison, corner attribution, device-limit and program-current tables).
-Imports one-way from model.py (the copy already in sys.modules, as render.py
-does); nothing here imports render.py. render.py re-exports every public name
-so callers reaching them through the renderer or the runner facade are unaffected.
+comparison, corner attribution, device-limit and program-current tables), and
+the fleet `Execution:` bullet and convergence table that sim/program-bias-scheme's
+render_pl shares with it (issue #717). Imports one-way from model.py (the copy
+already in sys.modules, as render.py does); nothing here imports render.py.
+render.py re-exports every public name so callers reaching them through the
+renderer or the runner facade are unaffected.
 """
 
 from __future__ import annotations
@@ -89,14 +91,7 @@ def render_conv_record(pdk, cand, rid: str, results: dict[str, M.BenchResult], p
       + (f"; n-well VB = {cand.vb:g} V + VPP(t)" if cand.polarity == "p" else f"; VB = {cand.vb:g} V (p-substrate tie)")
       + ". Gate (and well) drive riding on VPP is a bench choice: the gate-drive and well levels are "
       "unresolved in `spec/supply-domains-decision.md` rows 8, 9, 15.")
-    envs = [r.klt_env for r in results.values() if r.klt_env]
-    if envs:
-        e0 = envs[0]
-        rm = e0.get("remote") or {}
-        a(f"- **Execution**: engine ngspice {e0.get('engine_version')} on the batch fleet (runner klt "
-          f"{rm.get('runner_klt_version')}, submitting client {rm.get('client_klt_version')}, "
-          f"`runner_compatibility: {rm.get('runner_compatibility')}`); models_lib sha256 "
-          f"`{e0.get('models_lib_sha256')}`.")
+    render_execution_line(a, results)
     a("- **Result**:")
     render_conv_matrix(a, cand, params, results)
     render_control(a, results, orig_rid)
@@ -123,13 +118,42 @@ def render_conv_record(pdk, cand, rid: str, results: dict[str, M.BenchResult], p
     return "\n".join(L)
 
 
+def render_execution_line(a, results: dict[str, M.BenchResult]) -> None:
+    """The fleet `Execution:` bullet: the engine and the klt versions of the run's first
+    environment-bearing bench. Silent when no bench carries a klt environment."""
+    envs = [r.klt_env for r in results.values() if r.klt_env]
+    if envs:
+        e0 = envs[0]
+        rm = e0.get("remote") or {}
+        a(f"- **Execution**: engine ngspice {e0.get('engine_version')} on the batch fleet (runner klt "
+          f"{rm.get('runner_klt_version')}, submitting client {rm.get('client_klt_version')}, "
+          f"`runner_compatibility: {rm.get('runner_compatibility')}`); models_lib sha256 "
+          f"`{e0.get('models_lib_sha256')}`.")
+
+
+def render_convergence_table(a, rows, *, desc_header: str = "Stimulus / variant") -> None:
+    """The 10-column per-bench convergence tally every fleet record of this library carries:
+    one row per `(bench, description, BenchResult)` in `rows`, with an `ERROR:` sub-row under a
+    bench whose submission failed -- ten cells in the header, the separator and the error row
+    alike, which a per-driver copy of this table once got wrong (#717)."""
+    a(f"    | Bench | {desc_header} | Attempted | Pass | Timeout | Timestep | Missing | Other | klt | Job |")
+    a("    |---|---|---|---|---|---|---|---|---|---|")
+    for b, desc, r in rows:
+        job = (r.remote or {}).get("job_id", "?") if r.remote else ("submit-error" if r.error else "?")
+        t = M.tally([o["kind"] for o in r.outcome.values()])
+        a(f"    | `{b}` | {desc} | {t['attempted']} | {t['pass']} | {t['timeout']} | {t['timestep']} | "
+          f"{t['missing-measurement']} | {t['error']} | `{r.status}` | `{job}` |")
+        if r.error:
+            a(f"    | | ERROR: {r.error[:300]!r} | | | | | | | | |")
+    a("")
+
+
 def render_conv_matrix(a, cand, params, results) -> None:
     a("  - **(1) Convergence, every attempted corner counted** (`pass` = klt pass AND every measurement has a "
       "value; failures by kind: `timeout` = 300 s per-corner limit, `timestep` = ngspice \"timestep too "
       "small\", `missing` = ran to the end but a measurement has no value):")
     a("")
-    a("    | Bench | Stimulus / variant | Attempted | Pass | Timeout | Timestep | Missing | Other | klt | Job |")
-    a("    |---|---|---|---|---|---|---|---|---|---|")
+    rows = []
     for b in (M.CONTROL_BENCH,) + M.CONV_BENCHES + (M.OPSTART_BENCH,):
         r = results.get(b)
         if r is None:
@@ -139,13 +163,8 @@ def render_conv_matrix(a, cand, params, results) -> None:
         else:
             desc = "control: #62 two-instance bench, unchanged" if b == M.CONTROL_BENCH else \
             f"{b.split('_')[0]} / {M.CONV_VARIANTS[M.conv_split(b)[1]]}"
-        job = (r.remote or {}).get("job_id", "?") if r.remote else ("submit-error" if r.error else "?")
-        t = M.tally([o["kind"] for o in r.outcome.values()])
-        a(f"    | `{b}` | {desc} | {t['attempted']} | {t['pass']} | {t['timeout']} | {t['timestep']} | "
-          f"{t['missing-measurement']} | {t['error']} | `{r.status}` | `{job}` |")
-        if r.error:
-            a(f"    | | ERROR: {r.error[:300]!r} | | | | | | | | |")
-    a("")
+        rows.append((b, desc, r))
+    render_convergence_table(a, rows)
     a("    Per stress level (pass / attempted), each level over 3 moscap corners x 3 temperatures:")
     a("")
     head = ["rated"] + [f"{f:g}x" for f in M.TRIG_FRACTIONS]

@@ -51,8 +51,9 @@ analysis), read_bias.py (Candidate 3 read-bias study), benches.py (deck/request
 builders) and render.py (record renderers). This CLI re-exports their surface, so loading
 run_experiment.py as a library (as downstream drivers and tests do) keeps
 every attribute unchanged. The CLI plumbing those drivers share lives here too:
-the environment preflight (check_environment) and the per-bench stage / submit /
-persist step (submit_bench).
+the environment preflight (check_environment), the per-bench stage / submit /
+persist / collect step (submit_bench, built on stage_and_run_bench and
+persist_report) and the one-corner local probe runner (run_local_smoke).
 """
 
 from __future__ import annotations
@@ -101,19 +102,35 @@ def run_klt(req_path: Path, outdir: Path, backend: str | None) -> tuple[dict | N
     return K.run_klt(req_path, outdir, backend, klt_cmd=KLT_CMD, retry=K.BACKOFF)
 
 
-def submit_bench(bench: str, bdir: Path, body: str, req: dict) -> M.BenchResult:
-    """Stage ONE bench (body.spice + request.json), submit it to klt, persist the report and its
-    sha256 sidecar, and collect the result (writing submit-error.txt when klt returned none).
-    The per-bench layout every driver of this library stores under corners/<rid>/<bench>/, so
-    the downstream CLIs (sim/program-bias-scheme) stage and submit through here too."""
+def persist_report(bdir: Path, report: dict) -> None:
+    """Write ONE parsed klt report write-once in its committed form (coverage elided) with its
+    sha256 sidecar. Whether a parsed report is persisted at all is the caller's rule, and the
+    two fleet callers differ: submit_bench writes every report before collecting it,
+    sim/hv-pad-protection only one that carries a `corners` key."""
+    text, full_sha = R.klt_report_payload(report, indent=2)
+    R.write_once(bdir / "report.json", text)
+    R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+
+
+def stage_and_run_bench(bdir: Path, body: str, req: dict) -> tuple[dict | None, str]:
+    """Stage ONE bench write-once (body.spice + request.json) and submit it on the request's
+    own backend. -> (report, diagnostic), the run_klt pair untouched. Persisting, collecting
+    and logging stay with the caller (submit_bench here, sim/hv-pad-protection's fleet loop),
+    which disagree on when a parsed report is written."""
     R.write_once(bdir / "body.spice", body)
     R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
+    return run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
+
+
+def submit_bench(bench: str, bdir: Path, body: str, req: dict) -> M.BenchResult:
+    """Stage ONE bench, submit it to klt, persist every parsed report with its sha256 sidecar,
+    and collect the result (writing submit-error.txt when the collection carries an error).
+    The per-bench layout every driver of this library stores under corners/<rid>/<bench>/, so
+    the downstream CLIs (sim/program-bias-scheme) stage and submit through here too."""
     t0 = time.time()
-    report, err = run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
+    report, err = stage_and_run_bench(bdir, body, req)
     if report is not None:
-        text, full_sha = R.klt_report_payload(report, indent=2)
-        R.write_once(bdir / "report.json", text)
-        R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+        persist_report(bdir, report)
     res = M.collect(bench, report, err, bdir)
     if res.error:
         R.write_once(bdir / "submit-error.txt", res.error + "\n")
@@ -121,6 +138,19 @@ def submit_bench(bench: str, bdir: Path, body: str, req: dict) -> M.BenchResult:
     print(f"   {bench}: {res.status} ({len(res.corner_status)} corners, {time.time()-t0:.0f}s, job {job})"
           + (f" ERROR {res.error[:300]}" if res.error else ""), flush=True)
     return res
+
+
+def run_local_smoke(work: Path, body: str, req: dict, *, retry: K.RetryPolicy = K.BACKOFF,
+                    outdir: str = "klt") -> tuple[dict | None, str]:
+    """Stage ONE local corner of a smoke probe (body.spice + request.json; the caller has
+    selected the corner and set the backend to `local`) and run it locally with the active
+    KLT_CMD. -> (report, diagnostic), the K.run_klt pair untouched, so each CLI prints its own
+    first-corner details and picks its exit code. `retry` / `outdir` are the caller's policy:
+    the fleet-refusal backoff into `klt` that this runner's smoke CLIs share, or
+    sim/hv-pad-protection's single submission into `out`. A debug probe, not evidence."""
+    (work / "body.spice").write_text(body)
+    (work / "request.json").write_text(json.dumps(req, indent=2))
+    return K.run_klt(work / "request.json", work / outdir, "local", klt_cmd=KLT_CMD, retry=retry)
 
 
 def smoke(pdk, cand, bench: str, params: dict, pick: list[str] | None = None) -> int:
@@ -131,7 +161,6 @@ def smoke(pdk, cand, bench: str, params: dict, pick: list[str] | None = None) ->
     work = THIS_DIR / ".work" / f"smoke-{time.strftime('%Y%m%d-%H%M%S')}-c{cand.n}-{bench}"
     work.mkdir(parents=True)
     body, ms = DECKS.build_body(bench, pdk, cand, defaults, work, str(pdk.variant_dir), params)
-    (work / "body.spice").write_text(body)
     req = DECKS.make_request(bench, cand, pdk, ms, params)
     corners = req["corners"]
     proc = [p for p in corners["process"] if pick and p["name"] == pick[0]]
@@ -144,8 +173,7 @@ def smoke(pdk, cand, bench: str, params: dict, pick: list[str] | None = None) ->
             idx = int(pick[2])
         corners["supply_v"] = {key: [vals[idx]] for key, vals in corners["supply_v"].items()}
     req["backend"] = "local"
-    (work / "request.json").write_text(json.dumps(req, indent=2))
-    report, err = run_klt(work / "request.json", work / "klt", "local")
+    report, err = run_local_smoke(work, body, req)
     if report is None or "corners" not in report:
         print(f"smoke {bench}: klt failed: {err or report}")
         return 1
@@ -251,7 +279,6 @@ def main(argv: list[str] | None = None) -> int:
     pdk, base_params, rc = check_environment(args.klt, args.pdk_root)
     if rc:
         return rc
-    params = base_params
     print(f"PDK: {pdk.variant} at {pdk.variant_dir} (open_pdks {pdk.revision})")
     if args.check_env:
         print("klt + PDK + parameter file OK.")

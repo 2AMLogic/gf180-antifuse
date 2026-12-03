@@ -47,7 +47,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 TB_DIR = HERE / "testbench"
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "design"))
+from harness import report as R  # noqa: E402  (write_or_check_outputs: the --check / write driver)
 import gen_array as G  # noqa: E402
 import nlflat as N  # noqa: E402
 
@@ -481,17 +483,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    rc = 0
-    for p, t in outputs().items():
-        if a.check:
-            if not p.exists() or p.read_text() != t:
-                print(f"DRIFT: {p.relative_to(REPO)}", file=sys.stderr)
-                rc = 1
-        else:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(t)
-            print(f"wrote: {p.relative_to(REPO)}")
-    return rc
+    return R.write_or_check_outputs(outputs(), REPO, a.check)
 
 
 if __name__ == "__main__":

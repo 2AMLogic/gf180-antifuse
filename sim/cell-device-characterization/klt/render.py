@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """sim/cell-device-characterization/klt/render.py -- the per-region Markdown record.
 
-``render_record`` produces the text of ``records/<run-id>-c<N>.md``. Imports
-one-way from model.py (loaded via harness.modload under its fixed unique
+``render_record`` produces the text of ``records/<run-id>-c<N>.md`` and
+``render_cv_record`` that of the capacitor C-V record; both share the record
+preamble, the ``NOT RESOLVED`` bullet and the footer through the private
+``_record_header`` / ``_render_unresolved`` / ``_record_footer`` helpers
+(issue #717) and stay byte-for-byte identical to the committed records.
+Imports one-way from model.py (loaded via harness.modload under its fixed unique
 name, reusing the copy the CLI facade already loaded); nothing in model.py
 imports this module.
 """
@@ -25,6 +29,52 @@ M = sys.modules.get("sim_cdc_klt_model") or load_module(HERE / "model.py", "sim_
 sci = NF.sci
 
 
+def _record_header(L: list, rid: str, n: int, summary: dict, claim: str, *, pdk_text: str | None,
+                   timestamp: str | None) -> tuple[str, str, str]:
+    """The preamble ``render_record`` and ``render_cv_record`` shared by copy-paste (issue
+    #717): the legacy reproduction baseline, the PDK field and the clock (live unless given),
+    then the title, the record-specific ``claim``, the PDK revision, the netlist provenance and
+    the lead-in of the corner matrix. -> ``(pdk_text, timestamp, leg_id)`` as resolved."""
+    leg_id = summary["regions"].get(str(n), {}).get("legacy_record")
+    if leg_id is None:
+        leg_id = M.legacy_record_for(n)[0]
+    pdk_text = M.pdk_field() if pdk_text is None else pdk_text
+    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if timestamp is None else timestamp
+    L.append(f"# Record {rid}")
+    L.append("")
+    L.append(f"- **Record ID**: {rid}")
+    L.append(claim)
+    L.append(f"- **PDK revision**: {pdk_text}; fleet runner image bakes the same revision (2AMLogic/2am#6871)")
+    L.append(f"- **Netlist provenance**: schematic (`design/netlists/cell_candidate{n}.spice`, included unchanged)")
+    L.append("- **Corner matrix run** (every axis below is a `klt sim` request axis except geometry/sizing):")
+    return pdk_text, timestamp, leg_id
+
+
+def _render_unresolved(L: list, *reports: tuple[str, dict | None]) -> None:
+    """The ``NOT RESOLVED`` bullet of a sub-configuration whose submit produced no usable
+    report, followed by up to two verbatim diagnostics of each report that did come back
+    (``(what, report)`` pairs)."""
+    L.append("    - NOT RESOLVED: the klt submit for this sub-configuration produced no usable report "
+             "(see `submit-errors*.txt` and the per-request `report.json` in the run directory). No local fallback was run.")
+    for w, rep_ in reports:
+        if rep_ is not None:
+            msgs = sorted({d["message"] for c in rep_["corners"] for d in c["diagnostics"]})
+            for m in msgs[:2]:
+                L.append(f"      - `{w}` report diagnostic (verbatim): {m}")
+
+
+def _record_footer(L: list, links: list[str], timestamp: str, prior: str | None, supersedes: str) -> str:
+    """``- **Links**`` with the record's ``links`` lines, the timestamp and the ``Supersedes``
+    line -- ``prior`` is the record this one re-qualifies (``(none)`` when there is none) and
+    ``supersedes`` the text after its id, which names the legacy baseline. -> the record text."""
+    L.append("- **Links**:")
+    L.extend(links)
+    L.append(f"- **Timestamp / author**: {timestamp}, agent-builder")
+    L.append(f"- **Supersedes**: {('`' + prior + '`') if prior else '(none)'} {supersedes}")
+    L.append("")
+    return "\n".join(L)
+
+
 def render_record(rundir: Path, run_id: str, n: int, summary: dict, *,
                   pdk_text: str | None = None, timestamp: str | None = None) -> str:
     """Markdown text of `records/<run_id>-c<n>.md` for candidate `n` of `summary`.
@@ -39,26 +89,16 @@ def render_record(rundir: Path, run_id: str, n: int, summary: dict, *,
     """
     region = M.CANDS[n]
     sc = summary["regions"].get(str(n), {})
-    leg_id = sc.get("legacy_record")
-    if leg_id is None:
-        leg_id = M.legacy_record_for(n)[0]
-    pdk_text = M.pdk_field() if pdk_text is None else pdk_text
-    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if timestamp is None else timestamp
-    L = []
     rid = f"{run_id}-c{n}"
-    L.append(f"# Record {rid}")
-    L.append("")
-    L.append(f"- **Record ID**: {rid}")
-    L.append(
+    L = []
+    pdk_text, timestamp, leg_id = _record_header(
+        L, rid, n, summary,
         "- **Claim**: `spec/architecture.md#3-sneak-path-analysis-partially-programmed-array` "
         "(`I_sneak_max ~= (N-1) x I_off`) and `spec/architecture.md#4-sense-scheme` (the slow/cold "
         f"access-device series-resistance term). Region {region} / Candidate {n} "
         "(`spec/split-axis-plan.md`, `spec/cell-candidates.md`). Re-expression of the access-device "
-        "bench as a `klt sim` request set; the capacitor C-V bench is NOT part of this record."
-    )
-    L.append(f"- **PDK revision**: {pdk_text}; fleet runner image bakes the same revision (2AMLogic/2am#6871)")
-    L.append(f"- **Netlist provenance**: schematic (`design/netlists/cell_candidate{n}.spice`, included unchanged)")
-    L.append("- **Corner matrix run** (every axis below is a `klt sim` request axis except geometry/sizing):")
+        "bench as a `klt sim` request set; the capacitor C-V bench is NOT part of this record.",
+        pdk_text=pdk_text, timestamp=timestamp)
     L.append("  - Access-device MOS process: typical, ff, ss, fs, sf (bundled with `moscap_typical`"
              + ("; Candidate 2 also binds `smbb000149` at the same section" if n == 2 else "") + ")")
     L.append("  - Temperature: -40, 27, 125 degC")
@@ -75,13 +115,7 @@ def render_record(rundir: Path, run_id: str, n: int, summary: dict, *,
         s = sub.split("_", 1)[1]
         L.append(f"  - **{s}**")
         if ri is None or rr is None or ri["errored"] or rr["errored"]:
-            L.append("    - NOT RESOLVED: the klt submit for this sub-configuration produced no usable report "
-                     "(see `submit-errors*.txt` and the per-request `report.json` in the run directory). No local fallback was run.")
-            for w, rep_ in (("ioff", ri), ("ron", rr)):
-                if rep_ is not None:
-                    msgs = sorted({d["message"] for c in rep_["corners"] for d in c["diagnostics"]})
-                    for m in msgs[:2]:
-                        L.append(f"      - `{w}` report diagnostic (verbatim): {m}")
+            _render_unresolved(L, ("ioff", ri), ("ron", rr))
             continue
         pi, pr = M.ioff_points(ri), M.ron_points(rr)
         bad = sum(1 for p in pi + pr if p["status"] != "pass" or (p.get("ioff", p.get("ron")) is None))
@@ -117,14 +151,13 @@ def render_record(rundir: Path, run_id: str, n: int, summary: dict, *,
              f"**{sc.get('headline_ok')}**; all grid values within tolerance: **{sc.get('grid_ok')}**.")
     L.append("  - I_off remains a gmin-floor-limited upper bound exactly as in the legacy record (`.options gmin=1e-13`, "
              "same bench); stated as the `I_ref > I_sneak_max` lower bound only.")
-    L.append("- **Links**:")
-    L.append("  - Request set + generator: `sim/cell-device-characterization/klt/`")
-    L.append(f"  - klt reports (cited from `signoff/manifest.json` where applicable): `sim/cell-device-characterization/klt/runs/{run_id}/`")
-    L.append(f"- **Timestamp / author**: {timestamp}, agent-builder")
-    prior = M.prior_klt_record(n, rid)
-    L.append(f"- **Supersedes**: {('`' + prior + '`') if prior else '(none)'} (PDK re-pin, open_pdks `c6d73a3...` -> `{PDK.PINNED_OPEN_PDKS[:8]}...`; that record is unchanged). Legacy reproduction baseline `{leg_id}` (driver retired, #158) is still compared against above.")
-    L.append("")
-    return "\n".join(L)
+    return _record_footer(
+        L,
+        ["  - Request set + generator: `sim/cell-device-characterization/klt/`",
+         f"  - klt reports (cited from `signoff/manifest.json` where applicable): `sim/cell-device-characterization/klt/runs/{run_id}/`"],
+        timestamp, M.prior_klt_record(n, rid),
+        f"(PDK re-pin, open_pdks `c6d73a3...` -> `{PDK.PINNED_OPEN_PDKS[:8]}...`; that record is unchanged). "
+        f"Legacy reproduction baseline `{leg_id}` (driver retired, #158) is still compared against above.")
 
 
 def render_cv_record(rundir: Path, run_id: str, n: int, summary: dict, *,
@@ -136,32 +169,22 @@ def render_cv_record(rundir: Path, run_id: str, n: int, summary: dict, *,
     """
     region = M.CANDS[n]
     sc = summary["regions"].get(str(n), {})
-    leg_id = sc.get("legacy_record")
-    if leg_id is None:
-        leg_id = M.legacy_record_for(n)[0]
-    pdk_text = M.pdk_field() if pdk_text is None else pdk_text
-    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if timestamp is None else timestamp
-    cand = next(c for c in M.RE.CANDIDATES if c.n == n)
-    biases = M.RE.cv_bias_points(cand)
-    def lab(b: float) -> str:
-        return f"{b:+g} V"
-
-    L = []
     rid = f"{run_id}-c{n}-cv"
-    L.append(f"# Record {rid}")
-    L.append("")
-    L.append(f"- **Record ID**: {rid}")
-    L.append(
+    L = []
+    pdk_text, timestamp, leg_id = _record_header(
+        L, rid, n, summary,
         "- **Claim**: `spec/architecture.md#3-sneak-path-analysis-partially-programmed-array` (the "
         "unprogrammed-cell current floor) and `spec/cell-candidates.md`'s flagged post-breakdown-model gap "
         "(no stock leakage branch exists to characterize; this bench measures what the stock model actually has). "
         f"Region {region} / Candidate {n} (`spec/split-axis-plan.md`, `spec/cell-candidates.md`). Capacitor C-V bench "
         "(pre-breakdown capacitance and leakage through the committed 1T1C cell) re-expressed as a `klt sim` "
-        "request set (issue #603); the access-device bench is NOT part of this record."
-    )
-    L.append(f"- **PDK revision**: {pdk_text}; fleet runner image bakes the same revision (2AMLogic/2am#6871)")
-    L.append(f"- **Netlist provenance**: schematic (`design/netlists/cell_candidate{n}.spice`, included unchanged)")
-    L.append("- **Corner matrix run** (every axis below is a `klt sim` request axis except geometry/sizing):")
+        "request set (issue #603); the access-device bench is NOT part of this record.",
+        pdk_text=pdk_text, timestamp=timestamp)
+    cand = next(c for c in M.RE.CANDIDATES if c.n == n)
+    biases = M.RE.cv_bias_points(cand)
+    def lab(b: float) -> str:
+        return f"{b:+g} V"
+
     L.append("  - Capacitor moscap process: moscap_typical, moscap_ff, moscap_ss; the access device's own MOS "
              "section is fixed at `typical` (its ON conduction is not the quantity under test here)")
     L.append("  - Temperature: -40, 27, 125 degC")
@@ -181,13 +204,7 @@ def render_cv_record(rundir: Path, run_id: str, n: int, summary: dict, *,
         s = sub.split("_", 1)[1]
         L.append(f"  - **{s}**")
         if rl is None or rc is None or rl["errored"] or rc["errored"]:
-            L.append("    - NOT RESOLVED: the klt submit for this sub-configuration produced no usable report "
-                     "(see `submit-errors*.txt` and the per-request `report.json` in the run directory). No local fallback was run.")
-            for w, rep_ in (("ilk", rl), ("cval", rc)):
-                if rep_ is not None:
-                    msgs = sorted({d["message"] for c in rep_["corners"] for d in c["diagnostics"]})
-                    for m in msgs[:2]:
-                        L.append(f"      - `{w}` report diagnostic (verbatim): {m}")
+            _render_unresolved(L, ("ilk", rl), ("cval", rc))
             continue
         pl, pc = M.cv_leak_points(rl), M.cv_cap_points(rc)
         bad = (sum(1 for p in pl if p["status"] != "pass" or p["leak"] is None)
@@ -236,13 +253,10 @@ def render_cv_record(rundir: Path, run_id: str, n: int, summary: dict, *,
              "comparison point for a future breakdown-augmented model's leakage branch. Capacitance values are "
              "pre-breakdown, stock-model results at rated-voltage validity; the bias points are this experiment's "
              "placeholder stimulus, not ratified spec numbers.")
-    L.append("- **Links**:")
-    L.append("  - Request set + generator: `sim/cell-device-characterization/klt/` (`mk_klt_requests.py`)")
-    L.append(f"  - klt reports: `sim/cell-device-characterization/klt/runs/{run_id}/`")
-    L.append(f"- **Timestamp / author**: {timestamp}, agent-builder")
-    prior = M.prior_cv_record(n, rid)
-    L.append(f"- **Supersedes**: {('`' + prior + '`') if prior else '(none)'} (first `klt sim` expression of the "
-             f"capacitor C-V bench, issue #603). Legacy reproduction baseline `{leg_id}` (driver retired, #158) "
-             "is compared against above.")
-    L.append("")
-    return "\n".join(L)
+    return _record_footer(
+        L,
+        ["  - Request set + generator: `sim/cell-device-characterization/klt/` (`mk_klt_requests.py`)",
+         f"  - klt reports: `sim/cell-device-characterization/klt/runs/{run_id}/`"],
+        timestamp, M.prior_cv_record(n, rid),
+        "(first `klt sim` expression of the capacitor C-V bench, issue #603). "
+        f"Legacy reproduction baseline `{leg_id}` (driver retired, #158) is compared against above.")
