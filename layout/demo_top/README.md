@@ -185,11 +185,13 @@ pad). Electrical evidence lives in
 
 **Not ready for pre-GDS disclosure review.** Checked routed cell `demo_top`,
 standalone GDS SHA-256
-`8e317c1df380fadda9d62c37f6ac00629065f8a982229941c84c01c886394916` (issue #723;
-the routed baseline of issue #722 was
-`d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4`, with the
-same metal and no boundary labels; the placed baseline from PR #703 was
-`d0c26f82d436e8613dbc3bcf4d6939a192a05a2a` /
+`9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10` (issue #723,
+adding `boundary__boundary` labels, digital DNWELL isolation, and an outer P+
+substrate guard ring tied through Metal1–Metal5 to `VSS_ANALOG` on metal
+island 14; the historical routed baseline of issue #722 was
+`d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4`, without
+boundary labels, well isolation, or that guard ring; the placed baseline from
+PR #703 was `d0c26f82d436e8613dbc3bcf4d6939a192a05a2a` /
 `d4be5f8bf9b4a6408213c052956e27d336c09befb71913d51c9e16c25f99efbe`).
 This revision reserves a bench VPP pad for the program leg and three further
 dedicated sites for VDDH_I, VCLAMP and IREF. Changing to an integrated supply
