@@ -1,0 +1,756 @@
+{
+  "budget_um2": 250000,
+  "budget_basis": "Shared-host comparison from #595. Host allocation and pad charging remain open under #203.",
+  "standard_quarter_slot": {
+    "outline_um": [
+      1936.0,
+      2531.0
+    ],
+    "die_area_um2": 4900016.0,
+    "core_outline_um": [
+      1052,
+      1647
+    ],
+    "seal_per_edge_um": 26,
+    "physical_pads": 56
+  },
+  "demo_pads": {
+    "dedicated": [
+      "VPP",
+      "VDDH_I",
+      "VCLAMP",
+      "IREF"
+    ],
+    "host_signals": [
+      "SCLK",
+      "CS_N",
+      "MOSI",
+      "MISO",
+      "clk",
+      "rst_n"
+    ],
+    "host_power_pads": 8,
+    "used_physical_pads": 18,
+    "charge_basis": "one full CoB ring pitch per dedicated site, at LEF cell depth",
+    "charged_site_um": [
+      104,
+      350
+    ],
+    "lef_cell_um": [
+      75,
+      350
+    ],
+    "charged_pad_area_um2": 145600
+  },
+  "measured_gds_bbox_wh_um": {
+    "Gmin": [
+      8.36,
+      4.88
+    ],
+    "G2x": [
+      8.36,
+      5.88
+    ],
+    "A2x_Gmin": [
+      8.36,
+      4.88
+    ],
+    "A2x_G2x": [
+      8.36,
+      5.88
+    ],
+    "level_shifter": [
+      41.78,
+      23.59
+    ],
+    "pass_gate": [
+      6.96,
+      29.84
+    ],
+    "digital": [
+      233.095,
+      233.095
+    ],
+    "digital_n3": [
+      211.19,
+      211.19
+    ],
+    "demo_legs": [
+      143.92,
+      68.8
+    ],
+    "pl_driver": [
+      61.72,
+      26.07
+    ],
+    "column_inhibit": [
+      8.75,
+      23.18
+    ]
+  },
+  "matrix_pitch_um": [
+    12,
+    9
+  ],
+  "digital_die_area_um2": 54333.3,
+  "legs_block": {
+    "gds": "layout/demo_legs/demo_legs.gds",
+    "gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+    "measured_bbox_wh_um": [
+      143.92,
+      68.8
+    ],
+    "placed_wh_um": [
+      144,
+      69
+    ]
+  },
+  "target": {
+    "basis": "Placed BL-driven baseline with four dedicated pads",
+    "source": "layout/demo_top/pad_table.json",
+    "n": 3,
+    "bits": 9,
+    "core_outline_um": [
+      423,
+      521
+    ],
+    "core_area_um2": 220383,
+    "charged_area_um2": 365983,
+    "lef_cell_charged_area_um2": 325383
+  },
+  "target_site_assignment": {
+    "rule": "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin",
+    "grid_row_col": [
+      [
+        "Gmin",
+        "G2x",
+        "Gmin"
+      ],
+      [
+        "G2x",
+        "Gmin",
+        "G2x"
+      ],
+      [
+        "Gmin",
+        "G2x",
+        "Gmin"
+      ]
+    ],
+    "counts": {
+      "Gmin": {
+        "total": 5,
+        "intact_controls_min": 1,
+        "programmable_max": 4
+      },
+      "G2x": {
+        "total": 4,
+        "intact_controls_min": 1,
+        "programmable_max": 3
+      }
+    }
+  },
+  "program_read_path": {
+    "committed_area_um2": null,
+    "status": "Deferred until a programming-capable path is verified and costed. The extracted BL baseline did not program. At site (1,1) the DC read returned 0 for intact and 1 for both prescribed filaments (10 and 100 k\u03a9) in all 45 corners. Settling before synchronizer capture remains unverified."
+  },
+  "compact_repacking_estimate": {
+    "assumptions": "Unplaced selector stack. The BL-driven capacity sweep uses the N=32 digital footprint, four full-pitch pads and the comparison budget.",
+    "target": {
+      "n": 3,
+      "bits": 9,
+      "core_outline_um": [
+        308,
+        323
+      ],
+      "core_area_um2": 99484,
+      "charged_area_um2": 245084,
+      "left_column_height_um": 313,
+      "right_column_height_um": 242,
+      "right_column_height_fill": 0.773163
+    },
+    "largest_in_budget": {
+      "n": 4,
+      "bits": 16,
+      "core_outline_um": [
+        308,
+        331
+      ],
+      "core_area_um2": 101948,
+      "charged_area_um2": 247548,
+      "left_column_height_um": 313,
+      "right_column_height_um": 321,
+      "right_column_height_fill": 1.025559
+    },
+    "first_over_budget": {
+      "n": 5,
+      "bits": 25,
+      "core_outline_um": [
+        319,
+        410
+      ],
+      "core_area_um2": 130790,
+      "charged_area_um2": 276390,
+      "left_column_height_um": 313,
+      "right_column_height_um": 400,
+      "right_column_height_fill": 1.277955
+    },
+    "candidates": [
+      {
+        "n": 2,
+        "bits": 4,
+        "core_outline_um": [
+          308,
+          323
+        ],
+        "core_area_um2": 99484,
+        "charged_area_um2": 245084,
+        "left_column_height_um": 313,
+        "right_column_height_um": 163,
+        "right_column_height_fill": 0.520767
+      },
+      {
+        "n": 3,
+        "bits": 9,
+        "core_outline_um": [
+          308,
+          323
+        ],
+        "core_area_um2": 99484,
+        "charged_area_um2": 245084,
+        "left_column_height_um": 313,
+        "right_column_height_um": 242,
+        "right_column_height_fill": 0.773163
+      },
+      {
+        "n": 4,
+        "bits": 16,
+        "core_outline_um": [
+          308,
+          331
+        ],
+        "core_area_um2": 101948,
+        "charged_area_um2": 247548,
+        "left_column_height_um": 313,
+        "right_column_height_um": 321,
+        "right_column_height_fill": 1.025559
+      },
+      {
+        "n": 5,
+        "bits": 25,
+        "core_outline_um": [
+          319,
+          410
+        ],
+        "core_area_um2": 130790,
+        "charged_area_um2": 276390,
+        "left_column_height_um": 313,
+        "right_column_height_um": 400,
+        "right_column_height_fill": 1.277955
+      },
+      {
+        "n": 6,
+        "bits": 36,
+        "core_outline_um": [
+          331,
+          489
+        ],
+        "core_area_um2": 161859,
+        "charged_area_um2": 307459,
+        "left_column_height_um": 313,
+        "right_column_height_um": 479,
+        "right_column_height_fill": 1.530351
+      },
+      {
+        "n": 7,
+        "bits": 49,
+        "core_outline_um": [
+          343,
+          568
+        ],
+        "core_area_um2": 194824,
+        "charged_area_um2": 340424,
+        "left_column_height_um": 313,
+        "right_column_height_um": 558,
+        "right_column_height_fill": 1.782748
+      },
+      {
+        "n": 8,
+        "bits": 64,
+        "core_outline_um": [
+          355,
+          647
+        ],
+        "core_area_um2": 229685,
+        "charged_area_um2": 375285,
+        "left_column_height_um": 313,
+        "right_column_height_um": 637,
+        "right_column_height_fill": 2.035144
+      },
+      {
+        "n": 9,
+        "bits": 81,
+        "core_outline_um": [
+          367,
+          726
+        ],
+        "core_area_um2": 266442,
+        "charged_area_um2": 412042,
+        "left_column_height_um": 313,
+        "right_column_height_um": 716,
+        "right_column_height_fill": 2.28754
+      },
+      {
+        "n": 10,
+        "bits": 100,
+        "core_outline_um": [
+          379,
+          805
+        ],
+        "core_area_um2": 305095,
+        "charged_area_um2": 450695,
+        "left_column_height_um": 313,
+        "right_column_height_um": 795,
+        "right_column_height_fill": 2.539936
+      },
+      {
+        "n": 11,
+        "bits": 121,
+        "core_outline_um": [
+          391,
+          884
+        ],
+        "core_area_um2": 345644,
+        "charged_area_um2": 491244,
+        "left_column_height_um": 313,
+        "right_column_height_um": 874,
+        "right_column_height_fill": 2.792332
+      },
+      {
+        "n": 12,
+        "bits": 144,
+        "core_outline_um": [
+          403,
+          963
+        ],
+        "core_area_um2": 388089,
+        "charged_area_um2": 533689,
+        "left_column_height_um": 313,
+        "right_column_height_um": 953,
+        "right_column_height_fill": 3.044728
+      },
+      {
+        "n": 13,
+        "bits": 169,
+        "core_outline_um": [
+          415,
+          1042
+        ],
+        "core_area_um2": 432430,
+        "charged_area_um2": 578030,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1032,
+        "right_column_height_fill": 3.297125
+      },
+      {
+        "n": 14,
+        "bits": 196,
+        "core_outline_um": [
+          427,
+          1121
+        ],
+        "core_area_um2": 478667,
+        "charged_area_um2": 624267,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1111,
+        "right_column_height_fill": 3.549521
+      },
+      {
+        "n": 15,
+        "bits": 225,
+        "core_outline_um": [
+          439,
+          1200
+        ],
+        "core_area_um2": 526800,
+        "charged_area_um2": 672400,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1190,
+        "right_column_height_fill": 3.801917
+      },
+      {
+        "n": 16,
+        "bits": 256,
+        "core_outline_um": [
+          451,
+          1279
+        ],
+        "core_area_um2": 576829,
+        "charged_area_um2": 722429,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1269,
+        "right_column_height_fill": 4.054313
+      },
+      {
+        "n": 17,
+        "bits": 289,
+        "core_outline_um": [
+          463,
+          1358
+        ],
+        "core_area_um2": 628754,
+        "charged_area_um2": 774354,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1348,
+        "right_column_height_fill": 4.306709
+      },
+      {
+        "n": 18,
+        "bits": 324,
+        "core_outline_um": [
+          475,
+          1437
+        ],
+        "core_area_um2": 682575,
+        "charged_area_um2": 828175,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1427,
+        "right_column_height_fill": 4.559105
+      },
+      {
+        "n": 19,
+        "bits": 361,
+        "core_outline_um": [
+          487,
+          1516
+        ],
+        "core_area_um2": 738292,
+        "charged_area_um2": 883892,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1506,
+        "right_column_height_fill": 4.811502
+      },
+      {
+        "n": 20,
+        "bits": 400,
+        "core_outline_um": [
+          499,
+          1595
+        ],
+        "core_area_um2": 795905,
+        "charged_area_um2": 941505,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1585,
+        "right_column_height_fill": 5.063898
+      },
+      {
+        "n": 21,
+        "bits": 441,
+        "core_outline_um": [
+          511,
+          1674
+        ],
+        "core_area_um2": 855414,
+        "charged_area_um2": 1001014,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1664,
+        "right_column_height_fill": 5.316294
+      },
+      {
+        "n": 22,
+        "bits": 484,
+        "core_outline_um": [
+          523,
+          1753
+        ],
+        "core_area_um2": 916819,
+        "charged_area_um2": 1062419,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1743,
+        "right_column_height_fill": 5.56869
+      },
+      {
+        "n": 23,
+        "bits": 529,
+        "core_outline_um": [
+          535,
+          1832
+        ],
+        "core_area_um2": 980120,
+        "charged_area_um2": 1125720,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1822,
+        "right_column_height_fill": 5.821086
+      },
+      {
+        "n": 24,
+        "bits": 576,
+        "core_outline_um": [
+          547,
+          1911
+        ],
+        "core_area_um2": 1045317,
+        "charged_area_um2": 1190917,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1901,
+        "right_column_height_fill": 6.073482
+      },
+      {
+        "n": 25,
+        "bits": 625,
+        "core_outline_um": [
+          559,
+          1990
+        ],
+        "core_area_um2": 1112410,
+        "charged_area_um2": 1258010,
+        "left_column_height_um": 313,
+        "right_column_height_um": 1980,
+        "right_column_height_fill": 6.325879
+      },
+      {
+        "n": 26,
+        "bits": 676,
+        "core_outline_um": [
+          571,
+          2069
+        ],
+        "core_area_um2": 1181399,
+        "charged_area_um2": 1326999,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2059,
+        "right_column_height_fill": 6.578275
+      },
+      {
+        "n": 27,
+        "bits": 729,
+        "core_outline_um": [
+          583,
+          2148
+        ],
+        "core_area_um2": 1252284,
+        "charged_area_um2": 1397884,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2138,
+        "right_column_height_fill": 6.830671
+      },
+      {
+        "n": 28,
+        "bits": 784,
+        "core_outline_um": [
+          595,
+          2227
+        ],
+        "core_area_um2": 1325065,
+        "charged_area_um2": 1470665,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2217,
+        "right_column_height_fill": 7.083067
+      },
+      {
+        "n": 29,
+        "bits": 841,
+        "core_outline_um": [
+          607,
+          2306
+        ],
+        "core_area_um2": 1399742,
+        "charged_area_um2": 1545342,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2296,
+        "right_column_height_fill": 7.335463
+      },
+      {
+        "n": 30,
+        "bits": 900,
+        "core_outline_um": [
+          619,
+          2385
+        ],
+        "core_area_um2": 1476315,
+        "charged_area_um2": 1621915,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2375,
+        "right_column_height_fill": 7.587859
+      },
+      {
+        "n": 31,
+        "bits": 961,
+        "core_outline_um": [
+          631,
+          2464
+        ],
+        "core_area_um2": 1554784,
+        "charged_area_um2": 1700384,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2454,
+        "right_column_height_fill": 7.840256
+      },
+      {
+        "n": 32,
+        "bits": 1024,
+        "core_outline_um": [
+          643,
+          2543
+        ],
+        "core_area_um2": 1635149,
+        "charged_area_um2": 1780749,
+        "left_column_height_um": 313,
+        "right_column_height_um": 2533,
+        "right_column_height_fill": 8.092652
+      }
+    ],
+    "pl_driven_8v_estimates": {
+      "by_digital_macro": {
+        "N=32": {
+          "digital_gds": "rtl/pnr/antifuse_digital_top.gds",
+          "core_outline_um": [
+            363,
+            323
+          ],
+          "core_area_um2": 117249,
+          "four_pads": {
+            "full_pitch_total_um2": 262849,
+            "full_pitch_margin_um2": -12849,
+            "lef_cell_total_um2": 222249,
+            "lef_cell_margin_um2": 27751
+          },
+          "five_pads": {
+            "full_pitch_total_um2": 299249,
+            "full_pitch_margin_um2": -49249,
+            "lef_cell_total_um2": 248499,
+            "lef_cell_margin_um2": 1501
+          }
+        },
+        "N=3": {
+          "digital_gds": "rtl/pnr/n3/antifuse_digital_top.gds",
+          "core_outline_um": [
+            341,
+            301
+          ],
+          "core_area_um2": 102641,
+          "four_pads": {
+            "full_pitch_total_um2": 248241,
+            "full_pitch_margin_um2": 1759,
+            "lef_cell_total_um2": 207641,
+            "lef_cell_margin_um2": 42359
+          },
+          "five_pads": {
+            "full_pitch_total_um2": 284641,
+            "full_pitch_margin_um2": -34641,
+            "lef_cell_total_um2": 233891,
+            "lef_cell_margin_um2": 16109
+          }
+        }
+      },
+      "omitted": "Shared high-side switch and shifter redesign, ballast changes, independent bias circuitry and detailed routing"
+    }
+  },
+  "standalone_bits_in_budget": 0,
+  "provenance": {
+    "schema_version": 1,
+    "host_id": "host-4dedca95",
+    "os": {
+      "system": "Linux",
+      "release": "7.0.0-44-generic",
+      "machine": "x86_64"
+    },
+    "python_version": "3.12.3",
+    "klt_version": "0.9.2.dev111+g978f7464fae1",
+    "klayout_version": "0.30.14",
+    "paths": {
+      "Gmin": {
+        "path": "layout/cell_candidate1/cell_candidate1.gds",
+        "scope": "repo"
+      },
+      "G2x": {
+        "path": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds",
+        "scope": "repo"
+      },
+      "A2x_Gmin": {
+        "path": "layout/cell_candidate1_A2x_Gmin/cell_candidate1_A2x_Gmin.gds",
+        "scope": "repo"
+      },
+      "A2x_G2x": {
+        "path": "layout/cell_candidate1_A2x_G2x/cell_candidate1_A2x_G2x.gds",
+        "scope": "repo"
+      },
+      "level_shifter": {
+        "path": "layout/array_addressing/ls_hv06/ls_hv06.gds",
+        "scope": "repo"
+      },
+      "pass_gate": {
+        "path": "layout/array_addressing/pg_n06/pg_n06.gds",
+        "scope": "repo"
+      },
+      "digital": {
+        "path": "rtl/pnr/antifuse_digital_top.gds",
+        "scope": "repo"
+      },
+      "digital_n3": {
+        "path": "rtl/pnr/n3/antifuse_digital_top.gds",
+        "scope": "repo"
+      },
+      "demo_legs": {
+        "path": "layout/demo_legs/demo_legs.gds",
+        "scope": "repo"
+      },
+      "pl_driver": {
+        "path": "layout/array_addressing/ls_hv10/ls_hv10.gds",
+        "scope": "repo"
+      },
+      "column_inhibit": {
+        "path": "layout/array_addressing/pg_n10/pg_n10.gds",
+        "scope": "repo"
+      },
+      "pnr_report": {
+        "path": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+        "scope": "repo"
+      },
+      "economy_report": {
+        "path": "layout/run3_top/economy_report.json",
+        "scope": "repo"
+      },
+      "pad_table": {
+        "path": "layout/run3_top/pad_table.json",
+        "scope": "repo"
+      },
+      "placed_pad_table": {
+        "path": "layout/demo_top/pad_table.json",
+        "scope": "repo"
+      },
+      "regions": {
+        "path": "layout/array_core/regions.py",
+        "scope": "repo"
+      }
+    },
+    "local_pdk": {
+      "variant": "gf180mcuD",
+      "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "pdk": {
+      "variant": "gf180mcuD",
+      "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "fd_io_lef_commit": "40cdef6d74ec5c9b7d596c147df94c98366afc5b",
+      "precheck_commit": "493be696a6573dc3ff0431f2c5eca061cdbe3733"
+    },
+    "input_hashes": {
+      "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+      "G2x": "sha256:c291881ec1a5908a1f290a28c914d191f9230b12eb9dfdb1937e1f2cf3736dc3",
+      "A2x_Gmin": "sha256:e42ae36dfb056da1a3954118c98c63be1341783b7275e3a8c4a113ff8287de1f",
+      "A2x_G2x": "sha256:977bf49d703ba0a5402a7e9210ac0acb41be92fdc0b065e49d57f7ce76a65799",
+      "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
+      "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4",
+      "digital": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
+      "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
+      "demo_legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "pl_driver": "sha256:e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
+      "column_inhibit": "sha256:6c1fbd4dcad6f4b3c9db162d441e1b2c290cbb7a4d5f7ba35785b9cbbef5b4de",
+      "pnr_report": "sha256:3ecb11f062da5d1545c76898b57bf33fa9abee06824b2b375c52cd9e6d0dfa18",
+      "economy_report": "sha256:82c2d7c0f869e698fd1d9c5252c94445bd43e11c25b54319ba7a70ae23fdcc5d",
+      "pad_table": "sha256:2d3aa00f1f69dc21567d7ccac0f348eae6f5f7f195782017237af6b5915f16b9",
+      "placed_pad_table": "sha256:9ba0a85acfd8e596a31788a99f89ecc1fa3cc347590a09788ad00c8f577d7d52",
+      "regions": "sha256:f8167600e3deca405169180d8b9dec3604928805264439e2a0ec1459ee2661fa"
+    }
+  }
+}
