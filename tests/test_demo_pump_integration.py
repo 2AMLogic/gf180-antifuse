@@ -2,14 +2,24 @@
 
 import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "sim/demo-pump-integration"))
-import run_experiment as pi  # noqa: E402
+sys.path.insert(0, str(ROOT / "sim"))
+from harness.modload import load_module  # noqa: E402
+
+# The CLI facade over model.py/benches.py/render.py, loaded under a fixed unique
+# name (never a bare `import run_experiment`, which collides in sys.modules with
+# every other experiment's run_experiment.py during discovery).
+pi = load_module(ROOT / "sim/demo-pump-integration/run_experiment.py", "sim_dpi_runner")
+
+
+def includes(deck_text):
+    return [line.split('"')[1] for line in deck_text.splitlines() if line.startswith(".include ")]
 
 
 class DemoPumpIntegrationTests(unittest.TestCase):
@@ -36,6 +46,55 @@ class DemoPumpIntegrationTests(unittest.TestCase):
                 self.assertNotIn("../", deck_text, "klt sim forbids parent-dir includes")
                 for inc in d["inputs"]:
                     self.assertTrue((td / inc).is_file(), (d["id"], inc))
+
+    def test_bench_lists_are_defined_once_and_exposed_through_the_facade(self):
+        self.assertEqual(pi.BENCHES, (*pi.HOOKUP_BENCHES, "backfeed_en_low", *pi.LOAD_BENCHES))
+        self.assertEqual(len(pi.BENCHES), len(set(pi.BENCHES)))
+        for name in ("stage_inputs", "build_deck", "render_matrix", "render_markdown",
+                     "HOOKUP_BENCHES", "LOAD_BENCHES"):
+            self.assertIn(name, dir(pi))
+        self.assertTrue(callable(pi.build_deck))
+
+    def test_build_deck_batch_uses_bare_includes_and_local_uses_inc_dir(self):
+        _extraction, nodes = pi.DL.extracted_text((1, 1))
+        models = "/models"
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            for bench in pi.BENCHES:
+                with self.subTest(bench=bench):
+                    batch = pi.build_deck(bench, "nominal", models, nodes)
+                    local = pi.build_deck(bench, "nominal", models, nodes, inc_dir=td)
+                    staged = [p for p in includes(batch) if not p.startswith(models + "/")]
+                    self.assertTrue(staged)
+                    for p in staged:                       # bare filenames beside the batch deck
+                        self.assertNotIn("/", p)
+                    local_inc = includes(local)
+                    for p in staged:                       # the same files under inc_dir for the local probe
+                        self.assertIn(str(td / p), local_inc)
+                    # apart from the staging directory the two decks are the same text
+                    self.assertEqual(batch, local.replace(str(td) + "/", ""))
+
+    def test_render_matrix_decks_come_from_build_deck(self):
+        _extraction, nodes = pi.DL.extracted_text((1, 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            req = pi.render_matrix(td)
+            for d in req["decks"]:
+                bench, corner = d["id"].split("__")
+                self.assertEqual((td / d["deck"]).read_text(),
+                                 pi.build_deck(bench, corner, pi.FLEET_MODELS, nodes), d["id"])
+
+    def test_cli_help_advertises_the_rendered_deck_count(self):
+        runner = ROOT / "sim/demo-pump-integration" / "run_experiment.py"
+        expected = f"render all {len(pi.BENCHES) * len(pi.SENTINELS)} sentinel decks"
+        self.assertEqual(expected, "render all 40 sentinel decks")
+        for argv in (["--help"], ["render", "--help"]):
+            with self.subTest(argv=argv):
+                r = subprocess.run([sys.executable, "-I", str(runner), *argv],
+                                   capture_output=True, text=True, cwd=ROOT)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(expected, r.stdout)
+                self.assertNotIn("35 sentinel", r.stdout)
 
     def test_parse_log_and_summarize_roles(self):
         sample = """

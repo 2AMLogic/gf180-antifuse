@@ -65,6 +65,24 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
 
+## Layout
+
+```
+sim/demo-pump-integration/
+  model.py              library: bench constants and assumptions, log parsing and analysis
+  benches.py            library: SPICE deck and `klt sim` request builders (staging, dispatch, batch matrix)
+  render.py             library: Markdown record renderer
+  run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
+  vendor/               pinned supplier candidate `charge_pump_hv.spice`
+  records/              committed evidence (append-only)
+```
+
+`model.py`, `benches.py` and `render.py` import one-way (model first) and are
+loaded by `run_experiment.py` through `harness.modload.facade_hooks` under
+fixed `sys.modules` names (`sim_dpi_model`, `sim_dpi_benches`,
+`sim_dpi_render`), so loading `run_experiment.py` as a library keeps every
+attribute unchanged; tests load it under `sim_dpi_runner`.
+
 ## Reproduction
 
 ```sh
