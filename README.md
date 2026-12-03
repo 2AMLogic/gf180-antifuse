@@ -34,10 +34,12 @@ and the [layout records](layout/README.md) for DRC and LVS.
 
 ## Status
 
-The nine-bit Run 3 demo at `d0c26f82` measures **423 × 521 µm** at its core.
-With four dedicated pads, full ring pitch charges **0.365983 mm²** and LEF
-footprint charges **0.325383 mm²**. Both exceed 0.25 mm². The placement has
-open connections and is **not ready for pre-GDS disclosure review**.
+The routed nine-bit Run 3 demo passes standalone LVS across its analog and
+digital blocks. All 5,132 devices, 2,364 nets and 16 boundary pins match.
+The core measures **423 × 521 µm**. With four dedicated pads, the area is
+**0.365983 mm²** at full ring pitch or **0.325383 mm²** by LEF footprint.
+Both exceed the 0.25 mm² budget. Host pad and supply wiring, fill, and the
+final die checks are still pending before pre-GDS disclosure review.
 [Checked layout and findings](layout/demo_top/README.md#standalone-findings)
 
 The analog design includes the three antifuse cell candidates, the 32 × 32

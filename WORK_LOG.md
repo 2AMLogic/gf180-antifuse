@@ -11,6 +11,10 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-03
 
+- **Issue #255** (closed): Measurement plan: constant-voltage time-to-breakdown statistics (Weibull slope, voltage acceleration) and a sub-programming soak
+- **PR #256**: docs(spec): propose constant-voltage TDDB and sub-programming soak plan
+- **Issue #738** (closed): Correct the verified GDS hash and guard description in demo_top standalone findings
+- **PR #740**: docs: record verified demo_top GDS hash and substrate guard
 - **Issue #723** (closed): Close intended-top LVS on the routed digital and analog demo blocks
 - **PR #736**: feat(demo_top): verify intended-top LVS across both domains
 - **Issue #731** (closed): Run 3 keep-clear model puts the low-end near pin's first trunk leg at the pin's y; the router draws it one escape stub lower
