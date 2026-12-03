@@ -17,10 +17,16 @@ derived tables against the committed sources they must agree with.
      the assembler hard-fails on before writing a request);
   5. the routing planes: no two bundle nets share a plane where their
      bounding boxes overlap (BL metal4 / WL metal3 / VB metal2 / PL metal5);
-  6. --check's release guard (issue #568): the check stops before composing
+  6. the six low-end pad legs (issue #728): the keep-clear centrelines are
+      read off the chain the compose request waypoints describe, so they
+      reach the padring port each request names, follow a moved pad record,
+      and are what the router drew for the committed request (the PATH
+      records of the committed run3_top.gds, read with the stdlib) -- and two
+      same-plane legs driven onto one pad port are refused;
+  7. --check's release guard (issue #568): the check stops before composing
      under any klt release but the recorded one, and still byte-compares
      under it;
-  7. the module split (issue #623): the `assemble_run3_top` facade hands out
+  8. the module split (issue #623): the `assemble_run3_top` facade hands out
      the `floorplan` / `routing` / `postprocess` siblings' own objects, and
      the dead symbols the split removed stay gone.
 """
@@ -31,6 +37,7 @@ import inspect
 import io
 import json
 import re
+import struct
 import sys
 import tempfile
 import tomllib
@@ -56,6 +63,105 @@ def pep723_metadata(path):
     start = lines.index("# /// script")
     end = lines.index("# ///", start + 1)
     return tomllib.loads("\n".join(line[1:] for line in lines[start + 1:end]))
+
+
+# The left-driven bundle nets whose pad leg leaves the group's lowest pin
+# (BUNDLE_NETS "low"), and the gf180mcu stream layers their trunks run on.
+LOW_END_PAD_NETS = tuple(sorted(
+    net for net, (_role, _trunk_x, connect_at) in asm.BUNDLE_NETS.items()
+    if connect_at == "low"))
+GF180_METAL_LAYER = {"metal3": (42, 0), "metal4": (46, 0)}
+
+# GDS II record types: the stream's units, a structure's bounds and name, and
+# the records of a PATH element.
+GDS_UNITS, GDS_BGNSTR, GDS_STRNAME, GDS_ENDSTR = 0x03, 0x05, 0x06, 0x07
+GDS_PATH, GDS_LAYER, GDS_DATATYPE, GDS_WIDTH, GDS_XY, GDS_ENDEL = (
+    0x09, 0x0D, 0x0E, 0x0F, 0x10, 0x11)
+
+
+def gds_records(data):
+    """(record type, payload) of each GDS II record: a four-byte header
+    (length, type, data type), then the payload."""
+    offset = 0
+    while offset < len(data):
+        length, kind, _datatype = struct.unpack_from(">HBB", data, offset)
+        yield kind, data[offset + 4:offset + length]
+        offset += length
+
+
+def gds_paths(path, cell_name):
+    """Every PATH element drawn directly in `cell_name` of the GDS II stream
+    at `path`, as {"layer", "datatype", "width_um", "points_um"}: the drawn
+    centrelines in um, read from the stream's own records (no klt, no
+    klayout)."""
+    um_per_dbu = None
+    in_structure = current = False
+    element = None
+    out = []
+    for kind, payload in gds_records(path.read_bytes()):
+        if kind == GDS_UNITS:
+            # an 8-byte GDS real: sign, excess-64 base-16 exponent, 56-bit
+            # mantissa fraction; the second one is metres per database unit
+            exponent = (payload[8] & 0x7F) - 64
+            um_per_dbu = int.from_bytes(payload[9:], "big") / 2 ** 56 \
+                * 16.0 ** exponent * 1e6
+        elif kind == GDS_BGNSTR:
+            in_structure, current, element = True, False, None
+        elif kind == GDS_STRNAME:
+            current = (in_structure
+                       and payload.rstrip(b"\x00") == cell_name.encode())
+        elif kind == GDS_ENDSTR:
+            in_structure = current = False
+        elif not current:
+            continue
+        elif kind == GDS_PATH:
+            element = {}
+        elif kind == GDS_ENDEL:
+            if element is not None:
+                out.append(element)
+            element = None
+        elif element is not None:
+            if kind == GDS_LAYER:
+                element["layer"] = struct.unpack(">h", payload)[0]
+            elif kind == GDS_DATATYPE:
+                element["datatype"] = struct.unpack(">h", payload)[0]
+            elif kind == GDS_WIDTH:
+                element["width_um"] = struct.unpack(">i", payload)[0] * um_per_dbu
+            elif kind == GDS_XY:
+                element["points_um"] = [
+                    (x * um_per_dbu, y * um_per_dbu)
+                    for x, y in struct.iter_unpack(">ii", payload)]
+    return out
+
+
+def centreline_chain(segments, start, end):
+    """The ordered points of the connected run of segments from `start` to
+    `end` (the one with fewest segments where more than one exists), or
+    None when no run reaches `end`."""
+    neighbours = {}
+    for x1, y1, x2, y2 in segments:
+        neighbours.setdefault((x1, y1), set()).add((x2, y2))
+        neighbours.setdefault((x2, y2), set()).add((x1, y1))
+    came_from = {start: None}
+    queue = [start]
+    while queue and end not in came_from:
+        point = queue.pop(0)
+        for other in neighbours.get(point, ()):
+            if other not in came_from:
+                came_from[other] = point
+                queue.append(other)
+    if end not in came_from:
+        return None
+    chain = []
+    point = end
+    while point is not None:
+        chain.append(point)
+        point = came_from[point]
+    return chain[::-1]
+
+
+def rounded(points):
+    return [(round(x, 4), round(y, 4)) for x, y in points]
 
 
 class Run3TopAssemblyTest(unittest.TestCase):
@@ -218,6 +324,120 @@ class Run3TopAssemblyTest(unittest.TestCase):
                 self.assertEqual(
                     directions[(source["block"], source["port"])],
                     asm.NEAR_PIN_FACING, source)
+
+    def _pad_ports(self, pads):
+        """name -> (x, y) of the padring ports a request built from `pads`
+        names (floorplan.padring_ports)."""
+        return {port["name"]: (port["x_um"], port["y_um"])
+                for port in asm.padring_ports(pads)}
+
+    def _low_end_pad_leg(self, net, nets, paths, ports):
+        """One low-end bundle net's pad leg: (its source pin point, the
+        request's waypoints, the ordered points of the checked centrelines
+        from that pin to the pad port, the pad port point)."""
+        role = asm.BUNDLE_NETS[net][0]
+        entry = next(n for n in nets if n["net"] == net)
+        leg = next(leg for leg in entry["legs"]
+                   if leg["to_pin"] == {"block": "pads_bottom", "port": net})
+        row = next(r for r in self.rows if r["name"] == leg["from_pin"]["block"])
+        ox, oy = row["origin"]
+        px, py = asm.PIN_OFFSET_UM[row["cell"]][leg["from_pin"]["port"]]
+        start, end = (round(ox + px, 4), round(oy + py, 4)), ports[net]
+        return (start, leg["waypoints_um"],
+                centreline_chain(paths[net][role], start, end), end)
+
+    def test_low_end_pad_legs_reach_their_pad_ports(self):
+        # Issue #728: the centrelines the keep-clear check compares are read
+        # off the chain the compose request describes -- source pin, escape
+        # stub, elbows, pad approach -- so every low-end leg ends at the
+        # padring port its request names. The hand-written list they replace
+        # looped back to the instance pin and never left the cell column, so
+        # nothing the check compared ever reached a pad.
+        ports = self._pad_ports(self.pads)
+        for net in LOW_END_PAD_NETS:
+            with self.subTest(net=net):
+                start, waypoints, points, end = self._low_end_pad_leg(
+                    net, self.nets, self.paths, ports)
+                self.assertIsNotNone(points, net)
+                self.assertEqual(points[0], start)
+                self.assertEqual(points[-1], end)
+                for (x1, y1), (x2, y2) in zip(points, points[1:]):
+                    self.assertTrue(x1 == x2 or y1 == y2, (net, points))
+                # the committed request is retained: the climb x and the
+                # trunk x, both at the join y
+                _role, trunk_x, _connect_at = asm.BUNDLE_NETS[net]
+                y_join = start[1] - asm.PIN_LADDER_CLEAR_UM
+                self.assertEqual(waypoints,
+                                 [[start[0] - asm.PIN_X_JOIN_OFFSET_UM, y_join],
+                                  [trunk_x, y_join]])
+
+    def test_low_end_pad_leg_follows_its_pad_record(self):
+        # The pad end is the port padring_ports places at its pad's inner
+        # edge, never a transcribed coordinate: moving L37 (BL_C1_Amin) in
+        # memory moves that leg's approach with it and leaves the other five
+        # low-end legs exactly where they were.
+        pad_table = json.loads(
+            (ROOT / "layout" / "run3_top" / "pad_table.json").read_text())
+        moved_x = asm.BOTTOM_PAD_X["L37"] + 5.0
+        with mock.patch.dict(asm.BOTTOM_PAD_X, {"L37": moved_x}):
+            moved = asm.build_pads(pad_table)
+            nets, paths, _facing = asm.build_connectivity(self.rows, moved)
+            ports = self._pad_ports(moved)
+        _start, _waypoints, points, end = self._low_end_pad_leg(
+            "BL_C1_Amin", nets, paths, ports)
+        self.assertIsNotNone(points)
+        self.assertEqual(end, (moved_x, asm.BUNDLE_PAD_Y + asm.PAD_SIDE_UM / 2.0))
+        self.assertEqual(points[-1], end)
+        self.assertEqual(points[-2], (moved_x, points[0][1] - asm.PIN_LADDER_CLEAR_UM))
+        for net in LOW_END_PAD_NETS:
+            if net != "BL_C1_Amin":
+                self.assertEqual(paths[net], self.paths[net], net)
+
+    def test_coincident_same_plane_pad_ports_fail_keep_clear(self):
+        # Issue #728's finding: with BL_C1_Amin's pad set to BL_C1_A2x's x,
+        # both Metal4 pad legs come down x = 450 onto one coincident port
+        # and touch. The hand-written centrelines never reached either port,
+        # so build_connectivity passed its 3 um assertion on that input.
+        pad_table = json.loads(
+            (ROOT / "layout" / "run3_top" / "pad_table.json").read_text())
+        shared_x = asm.BOTTOM_PAD_X["L38"]
+        with mock.patch.dict(asm.BOTTOM_PAD_X, {"L37": shared_x}):
+            moved = asm.build_pads(pad_table)
+            ports = self._pad_ports(moved)
+            self.assertEqual(ports["BL_C1_Amin"], ports["BL_C1_A2x"])
+            self.assertEqual(ports["BL_C1_Amin"], (shared_x, 170.0))
+            with self.assertRaises(SystemExit) as raised:
+                asm.build_connectivity(self.rows, moved)
+        message = str(raised.exception)
+        self.assertIn("keep-clear failure on metal4", message)
+        for net in ("BL_C1_Amin", "BL_C1_A2x"):
+            self.assertIn(net, message)
+        self.assertIn("(margin 3.0)", message)
+        self.assertIn(f"({shared_x}, ", message)
+
+    def test_low_end_pad_legs_match_the_routed_geometry(self):
+        # The centrelines model klt gen-compose's backbone: one route width
+        # of stub out of each port along its direction, x-first elbows
+        # between the waypoints, and a cleanup that drops the trunk waypoint
+        # the path only turns back from. The model must be what the router
+        # drew for the committed request: each leg's PATH record in the
+        # committed run3_top.gds (the recorded klt 0.9.2 stream), read back
+        # from the stream's own records.
+        drawn = gds_paths(ROOT / "layout" / "run3_top" / "run3_top.gds", "run3_top")
+        ports = self._pad_ports(self.pads)
+        for net in LOW_END_PAD_NETS:
+            with self.subTest(net=net):
+                start, _waypoints, points, end = self._low_end_pad_leg(
+                    net, self.nets, self.paths, ports)
+                self.assertIsNotNone(points, net)
+                layer = GF180_METAL_LAYER[asm.BUNDLE_NETS[net][0]]
+                legs = [path for path in drawn
+                        if (path["layer"], path["datatype"]) == layer
+                        and rounded(path["points_um"])[0] == start
+                        and rounded(path["points_um"])[-1] == end]
+                self.assertEqual(len(legs), 1, net)
+                self.assertEqual(rounded(points), rounded(legs[0]["points_um"]))
+                self.assertEqual(round(legs[0]["width_um"], 4), asm.BUNDLE_WIDTH_UM)
 
     def test_wl_clamps_deferred_substrate_tap_drawn(self):
         # The WL antenna remedy is evaluated but NOT drawn (deferred to the
