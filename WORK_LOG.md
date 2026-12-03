@@ -11,6 +11,8 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-03
 
+- **Issue #723** (closed): Close intended-top LVS on the routed digital and analog demo blocks
+- **PR #736**: feat(demo_top): verify intended-top LVS across both domains
 - **Issue #731** (closed): Run 3 keep-clear model puts the low-end near pin's first trunk leg at the pin's y; the router draws it one escape stub lower
 - **PR #735**: fix: model clearance for every Run 3 bundle leg
 - **Issue #717** (closed): Deduplicate shared sim/ smoke, bench-staging, convergence-table, KLT-record, and make_bench --check helpers
