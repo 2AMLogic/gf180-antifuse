@@ -32,6 +32,7 @@ def _load():
 
 
 RE = _load()
+markdown_cells = load_module(ROOT / "scripts" / "check_markdown_tables.py", "check_markdown_tables").cells
 BY_N = {c.n: c for c in RE.CHAR.CANDIDATES}
 PARAMS, _ERR = RE.CB.CHECK.parse_params((RE.CB.BD_DIR / "breakdown_params.spice").read_text())
 RID = "19700101-000000-nosuchrun"
@@ -94,15 +95,11 @@ class ConvergenceErrorRow(unittest.TestCase):
 
     PDK = types.SimpleNamespace(variant="gf180mcuD", revision="test-revision-0000")
 
-    @staticmethod
-    def _cells(line: str) -> int:
-        return len(line.strip().strip("|").split("|"))
-
     def _render(self, *results):
         return RE.RENDER.render_pl(self.PDK, BY_N[1], RID, PARAMS, {r.bench: r for r in results}, None)
 
     def test_submission_error_row_has_the_header_cell_count(self):
-        res = RE.CB.BenchResult(bench="plb_st", status="submit-error", remote=None, error="klt exited 1")
+        res = RE.CB.BenchResult(bench="plb_st", status="submit-error", remote=None, error="expected local | batch")
         lines = self._render(res).split("\n")
         header, = [ln for ln in lines if ln.strip().startswith("| Bench |")]
         row, = [ln for ln in lines if ln.strip().startswith("| `plb_st` |")]
@@ -111,8 +108,8 @@ class ConvergenceErrorRow(unittest.TestCase):
                                         "Missing | Other | klt | Job |")
         self.assertEqual(row.strip(), "| `plb_st` | PL-driven through ballast, selected cell, stock cell (no "
                                       "breakdown element) | 0 | 0 | 0 | 0 | 0 | 0 | `submit-error` | `submit-error` |")
-        self.assertEqual(error.strip(), "| | ERROR: 'klt exited 1' | | | | | | | | |")
-        self.assertEqual([self._cells(ln) for ln in (header, row, error)], [10, 10, 10])
+        self.assertEqual([len(markdown_cells(ln.strip())) for ln in (header, row, error)], [10, 10, 10])
+        self.assertEqual(error.strip(), r"| | ERROR: 'expected local \| batch' | | | | | | | | |")
 
     def test_table_and_execution_line_are_cell_breakdown_models(self):
         conv = RE.CB.RENDER._CONV

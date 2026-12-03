@@ -144,7 +144,8 @@ def render_convergence_table(a, rows, *, desc_header: str = "Stimulus / variant"
         a(f"    | `{b}` | {desc} | {t['attempted']} | {t['pass']} | {t['timeout']} | {t['timestep']} | "
           f"{t['missing-measurement']} | {t['error']} | `{r.status}` | `{job}` |")
         if r.error:
-            a(f"    | | ERROR: {r.error[:300]!r} | | | | | | | | |")
+            diagnostic = repr(r.error[:300]).replace("|", r"\|")
+            a(f"    | | ERROR: {diagnostic} | | | | | | | | |")
     a("")
 
 

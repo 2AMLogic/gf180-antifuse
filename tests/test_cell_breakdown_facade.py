@@ -36,6 +36,7 @@ def _load():
 
 
 RE = _load()
+markdown_cells = load_module(ROOT / "scripts" / "check_markdown_tables.py", "check_markdown_tables").cells
 BY_N = {c.n: c for c in RE.CHAR.CANDIDATES}
 PARAMS, _ERR = RE.CHECK.parse_params((RE.BD_DIR / "breakdown_params.spice").read_text())
 
@@ -145,10 +146,6 @@ class ConvergenceTable(unittest.TestCase):
     SEPARATOR = "    |---|---|---|---|---|---|---|---|---|---|"
     ERROR_ROW = "    | | ERROR: 'boom' | | | | | | | | |"
 
-    @staticmethod
-    def _cells(line: str) -> int:
-        return len(line.strip().strip("|").split("|"))
-
     def test_error_sub_row_has_the_header_cell_count(self):
         res = RE.BenchResult(bench="trig1_st", status="submit-error", remote=None, error="boom")
         lines = []
@@ -156,7 +153,7 @@ class ConvergenceTable(unittest.TestCase):
         self.assertEqual(lines, [self.HEADER, self.SEPARATOR,
                                  "    | `trig1_st` | trig1 / stock cell (no breakdown element) | 0 | 0 | 0 | 0 | 0 | 0 "
                                  "| `submit-error` | `submit-error` |", self.ERROR_ROW, ""])
-        self.assertEqual([self._cells(ln) for ln in (lines[0], lines[1], lines[3])], [10, 10, 10])
+        self.assertEqual([len(markdown_cells(ln.strip())) for ln in (lines[0], lines[1], lines[3])], [10, 10, 10])
 
     def test_rows_tally_every_attempted_corner_and_take_the_description_header(self):
         res = RE.BenchResult(bench="plb_st", status="pass", remote={"job_id": "j1"})
@@ -169,7 +166,7 @@ class ConvergenceTable(unittest.TestCase):
             "    | Bench | Description | Attempted | Pass | Timeout | Timestep | Missing | Other | klt | Job |",
             self.SEPARATOR,
             "    | `plb_st` | PL-driven through ballast | 2 | 1 | 0 | 1 | 0 | 0 | `pass` | `j1` |", ""])
-        self.assertEqual(self._cells(lines[2]), 10)
+        self.assertEqual(len(markdown_cells(lines[2].strip())), 10)
 
     def test_no_rows_is_just_the_header(self):
         lines = []
@@ -188,7 +185,7 @@ class ConvergenceTable(unittest.TestCase):
                          [(RE.CONTROL_BENCH, "control: #62 two-instance bench, unchanged", res)])
         self.assertEqual((lines[2], lines[3]), (self.HEADER, self.SEPARATOR))
         self.assertEqual(lines[5], self.ERROR_ROW)
-        self.assertEqual(self._cells(lines[5]), self._cells(lines[2]))
+        self.assertEqual(len(markdown_cells(lines[5].strip())), len(markdown_cells(lines[2].strip())))
 
 
 class SharedStaging(unittest.TestCase):
