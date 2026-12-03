@@ -11,6 +11,18 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-03
 
+- **Issue #726** (closed): Refresh demo-sizing evidence after the placed pad table changed
+- **PR #729**: fix: refresh the placed pad table hash in Run 3 demo sizing
+- **Issue #708** (closed): Reuse the post-layout stress probes in the nine-bit pump bench
+- **PR #710**: refactor(sim): share post-layout stress probes with the pump bench
+- **Issue #595** (closed): Define the minimum demo-size Run 3 variant (about 0.25 mm²)
+- **PR #599**: feat: size the nine-bit (3 × 3) SPI demo for a shared Run 3 slot
+- **Issue #636** (closed): Run 3 demo: DRC, LVS and wafer.space precheck on the assembled demo top
+- **PR #703**: test: record intended-top LVS and quarter-slot precheck for the nine-bit demo
+- **Issue #714** (closed): Split layout/demo_top/generate_demo_top.py (682 LOC) into demo_floorplan and demo_supply siblings and remove dead/duplicated code
+- **PR #718**: refactor(layout): split demo_top generator into floorplan and supply siblings
+- **Issue #696** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
+- **PR #715**: ci: render the layout preview without text labels
 - **Issue #709** (closed): Deduplicate rtl/characterization report validators and CLI plumbing, and drop unused parameters in report_n3.py
 - **PR #713**: refactor(rtl): share evidence checks across digital characterization reports
 - **Issue #707** (closed): Finish layout/ shared-helper consolidation: share klt lvs, seed/terminal, via, and master-pin helpers, adopt native_deck in sweep/pex.py, and drop unused parameters
