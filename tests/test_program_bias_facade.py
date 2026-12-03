@@ -11,7 +11,10 @@ with sim/cell-breakdown-model are that module's (not parallel copies), the
 parameters #688 dropped, and the per-level statistics both render.py and
 compare_vbd.py format. They also pin that the cell-breakdown-model module
 state render.py's common_header reads at call time still reads through to the
-owning module. The ``dir()`` / ``__getattr__`` mechanism is tested once in
+owning module. #717 adds the three KLT responses submit_bench can get (a
+passing report, no JSON, a structured error) against the exact files it
+leaves behind, and the --smoke entry point's submission at K.run_klt. The
+``dir()`` / ``__getattr__`` mechanism is tested once in
 sim/harness/tests/test_modload.py and its binding to every runner in
 tests/test_runner_facades.py. unittest; also runs under pytest. No
 simulator is invoked.
@@ -126,7 +129,9 @@ class SharedWithCellBreakdownModel(unittest.TestCase):
             self.assertEqual(RE.CB.check_environment("nope", None), (None, {}, 3))
         self.assertIn("ERROR: nope not on PATH", err.getvalue())
 
-    def test_submit_bench_stages_persists_and_collects(self):
+    def test_submit_bench_persists_a_passing_report(self):
+        # persistence case 1 of the #717 table: a parsed report with a populated `corners`
+        # list -> report.json + its sidecar, no error file, status pass
         log = Path(tempfile.mkdtemp()) / "x.log"
         log.write_text("ngspice-46 done\n")
         cid = "moscap_typical_27c_pl-8p00v"
@@ -134,30 +139,127 @@ class SharedWithCellBreakdownModel(unittest.TestCase):
                   "corners": [{"process": "moscap_typical", "temperature_c": 27.0, "supply_v": {"vamp": -8.0},
                                "status": "pass", "measurements": [{"name": "MX_WC", "value": 1.5}],
                                "diagnostics": [], "artifacts": {"log": str(log)}}]}
+        req = {"netlist": "body.spice"}
         text, full_sha = RE.R.klt_report_payload(report, indent=2)
         with tempfile.TemporaryDirectory() as td, \
-             mock.patch.object(RE.CB, "run_klt", return_value=(report, "")), \
+             mock.patch.object(RE.CB, "run_klt", return_value=(report, "")) as klt, \
              contextlib.redirect_stdout(io.StringIO()) as out:
-            res = RE.CB.submit_bench("plb_b1m", Path(td), "* body\n", {"netlist": "body.spice"})
+            res = RE.CB.submit_bench("plb_b1m", Path(td), "* body\n", req)
+            klt.assert_called_once_with(Path(td) / "request.json", Path(td) / ".work" / "klt", None)
             self.assertEqual((Path(td) / "body.spice").read_text(), "* body\n")
-            self.assertEqual(json.loads((Path(td) / "request.json").read_text()), {"netlist": "body.spice"})
+            self.assertEqual((Path(td) / "request.json").read_text(), json.dumps(req, indent=2) + "\n")
             self.assertEqual((Path(td) / "report.json").read_text(), text)
             self.assertEqual((Path(td) / "report.json.sha256").read_text(), full_sha + "\n")
             self.assertEqual((Path(td) / f"{cid}.log").read_text(), "ngspice-46 done\n")
-            self.assertFalse((Path(td) / "submit-error.txt").exists())
+            self.assertEqual(sorted(p.name for p in Path(td).iterdir()),
+                             ["body.spice", f"{cid}.log", "report.json", "report.json.sha256", "request.json"])
         self.assertEqual((res.status, res.remote, res.values[cid], res.outcome[cid]["kind"]),
                          ("pass", {"job_id": "j1"}, {"mx_wc": 1.5}, "pass"))
         self.assertEqual(out.getvalue(), f"   plb_b1m: pass (1 corners, 0s, job j1)\n")
 
-    def test_submit_bench_persists_a_submit_error(self):
+    def test_submit_bench_persists_a_missing_report_as_an_error_file_only(self):
+        # persistence case 2: no JSON and the diagnostic `boom` -> submit-error.txt alone
         with tempfile.TemporaryDirectory() as td, \
-             mock.patch.object(RE.CB, "run_klt", return_value=(None, "boom")), \
+             mock.patch.object(RE.CB, "run_klt", return_value=(None, "boom")) as klt, \
              contextlib.redirect_stdout(io.StringIO()) as out:
             res = RE.CB.submit_bench("plb_b1m", Path(td), "* body\n", {"netlist": "body.spice"})
+            klt.assert_called_once()
             self.assertEqual((Path(td) / "submit-error.txt").read_text(), "boom\n")
-            self.assertFalse((Path(td) / "report.json").exists())
+            self.assertEqual(sorted(p.name for p in Path(td).iterdir()),
+                             ["body.spice", "request.json", "submit-error.txt"])
         self.assertEqual((res.status, res.error), ("submit-error", "boom"))
         self.assertEqual(out.getvalue(), "   plb_b1m: submit-error (0 corners, 0s, job None) ERROR boom\n")
+
+    def test_submit_bench_persists_a_structured_error_with_its_report(self):
+        # persistence case 3: a parsed report carrying an error and no `corners` key.
+        # submit_bench persists EVERY parsed report before collecting it, so the report and
+        # its sidecar land too, beside an error file holding the JSON-quoted error.
+        report = {"error": "failed"}
+        text, full_sha = RE.R.klt_report_payload(report, indent=2)
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(RE.CB, "run_klt", return_value=(report, "")) as klt, \
+             contextlib.redirect_stdout(io.StringIO()) as out:
+            res = RE.CB.submit_bench("plb_b1m", Path(td), "* body\n", {"netlist": "body.spice"})
+            klt.assert_called_once()
+            self.assertEqual((Path(td) / "report.json").read_text(), text)
+            self.assertEqual((Path(td) / "report.json.sha256").read_text(), full_sha + "\n")
+            self.assertEqual((Path(td) / "submit-error.txt").read_text(), '"failed"\n')
+            self.assertEqual(sorted(p.name for p in Path(td).iterdir()),
+                             ["body.spice", "report.json", "report.json.sha256", "request.json", "submit-error.txt"])
+        self.assertEqual((res.status, res.error, res.remote), ("submit-error", '"failed"', None))
+        self.assertEqual(out.getvalue(), '   plb_b1m: submit-error (0 corners, 0s, job None) ERROR "failed"\n')
+
+
+class SmokeProbe(unittest.TestCase):
+    """#717: --smoke stages and runs its one corner through cell-breakdown-model's
+    run_local_smoke. KLT is mocked at K.run_klt: the fleet-refusal BACKOFF policy on the
+    local backend under the active KLT_CMD (the --klt the shared preflight recorded), the
+    deck and the one-corner request staged once under the work dir, and the full (report,
+    diagnostic) pair handed back for the CLI to print its measurements and pick its exit."""
+
+    PASS = {"corners": [{"corner_id": "moscap_typical_27c_pl-8p00v", "status": "pass",
+                         "measurements": [{"name": "VOX_MAX", "value": 1.5}, {"name": "ST_END", "value": 1.0}]}]}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pdk = RE.CB.P.resolve_pdk()
+
+    def _smoke(self, report, diag=""):
+        with tempfile.TemporaryDirectory() as td:
+            old, RE.THIS_DIR = RE.THIS_DIR, Path(td)
+            out = io.StringIO()
+            try:
+                with mock.patch.object(RE.CB.P, "resolve_pdk", return_value=self.pdk), \
+                     mock.patch.object(RE.CB.shutil, "which", return_value="/bin/klt"), \
+                     mock.patch.object(RE.CB.K, "run_klt", return_value=(report, diag)) as klt, \
+                     contextlib.redirect_stdout(out):
+                    rc = RE.main(["--smoke", "1:plb_st", "--klt", "uvx --from klt==1 klt"])
+                cmd = list(klt.call_args.kwargs["klt_cmd"])
+            finally:
+                RE.THIS_DIR = old
+                RE.CB.KLT_CMD[:] = ["klt"]
+            work, = (Path(td) / ".work").iterdir()
+            staged = {p.name: p.read_text() for p in work.iterdir()}
+            return rc, out.getvalue(), klt, cmd, work, staged
+
+    def _assert_one_local_submission(self, klt, cmd, work, staged):
+        klt.assert_called_once()
+        self.assertEqual(klt.call_args.args, (work / "request.json", work / "klt", "local"))
+        self.assertEqual(cmd, ["uvx", "--from", "klt==1", "klt"])
+        self.assertIs(klt.call_args.kwargs["retry"], RE.CB.K.BACKOFF)
+        self.assertEqual(sorted(staged), ["body.spice", "request.json"])
+        req = json.loads(staged["request.json"])
+        self.assertEqual((req["netlist"], req["backend"]), ("body.spice", "local"))
+        self.assertEqual((len(req["corners"]["process"]), req["corners"]["temperature_c"]),
+                         (1, [27.0]))
+        # index 3 of the deck's levels = 1.0 x V_bd
+        self.assertEqual(req["corners"]["supply_v"],
+                         {"vamp": [round(RE.CB.conv_levels(BY_N[1], PARAMS, "trigc")[3], 6)]})
+
+    def test_passing_corner_prints_its_measurements_and_returns_zero(self):
+        rc, printed, klt, cmd, work, staged = self._smoke(self.PASS, "klt stderr")
+        self.assertEqual(rc, 0)
+        self._assert_one_local_submission(klt, cmd, work, staged)
+        self.assertIn("Candidate 1 plb_st (tran, #90)", staged["body.spice"])
+        self.assertEqual(printed, f"smoke c1 plb_st: moscap_typical_27c_pl-8p00v status=pass; work dir {work}\n"
+                                  "   VOX_MAX = 1.5\n   ST_END = 1.0\n")
+
+    def test_non_passing_corner_returns_one(self):
+        report = {"corners": [{"corner_id": "cx", "status": "timestep",
+                               "measurements": [{"name": "VOX_MAX", "value": None}]}]}
+        rc, printed, klt, cmd, work, staged = self._smoke(report)
+        self.assertEqual(rc, 1)
+        self._assert_one_local_submission(klt, cmd, work, staged)
+        self.assertEqual(printed, f"smoke c1 plb_st: cx status=timestep; work dir {work}\n   VOX_MAX = None\n")
+
+    def test_missing_report_or_corners_key_takes_the_failure_path(self):
+        for report, diag, line in ((None, "boom", "smoke plb_st: klt failed: boom"),
+                                   ({"error": "failed"}, "", "smoke plb_st: klt failed: {'error': 'failed'}")):
+            with self.subTest(report=report):
+                rc, printed, klt, cmd, work, staged = self._smoke(report, diag)
+                self.assertEqual(rc, 1)
+                self._assert_one_local_submission(klt, cmd, work, staged)
+                self.assertEqual(printed, line + "\n")
 
 
 class DroppedParameters(unittest.TestCase):

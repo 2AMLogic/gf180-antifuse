@@ -26,6 +26,11 @@ claim (that is sim/programming-yield).
     python3 sim/hv-pad-protection/run_experiment.py --candidates 1,2,3   # fleet
     python3 sim/hv-pad-protection/run_experiment.py --smoke 2:c1_f       # ONE local corner
     python3 sim/hv-pad-protection/run_experiment.py --check RECORD_ID    # re-apply the rules
+
+Bench staging, submission and report persistence (stage_and_run_bench,
+persist_report) and the one-corner local probe (run_local_smoke, here with a
+single submission) are sim/cell-breakdown-model's; this file keeps its own
+rule that only a report carrying a `corners` key is persisted.
 """
 
 from __future__ import annotations
@@ -62,14 +67,12 @@ def smoke(spec: str) -> int:
     work = REPO_ROOT / "sim" / ".artifact-scratch" / "hv-pad-smoke"
     work.mkdir(parents=True, exist_ok=True)
     text, meas = M.body(bench, defs[bench], cand, pdk, defaults, vbd)
-    (work / "body.spice").write_text(text)
     req = M.make_request(defs[bench], pdk, meas, lv)
     cr = req["corners"]
     cr["process"], cr["temperature_c"], cr["supply_v"] = cr["process"][:1], [27.0], {"vamp": [lv[3]]}
     req["backend"] = "local"
     req.pop("batch", None)
-    (work / "request.json").write_text(json.dumps(req))
-    report, err = M.CB.K.run_klt(work / "request.json", work / "out", "local", klt_cmd=M.CB.KLT_CMD)
+    report, err = M.CB.run_local_smoke(work, text, req, retry=M.CB.K.NO_RETRY, outdir="out")
     if report is None or not report.get("corners"):
         print("smoke FAILED:", err or report)
         return 1
@@ -127,11 +130,9 @@ def main(argv: list[str] | None = None) -> int:
             bdir = base / f"c{n}" / bench
             bdir.mkdir(parents=True, exist_ok=False)
             text, meas = M.body(bench, defs[bench], cand, pdk, defaults, vbd)
-            R.write_once(bdir / "body.spice", text)
             req = M.make_request(defs[bench], pdk, meas, lv)
-            R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
             t0 = time.time()
-            report, err = M.CB.run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
+            report, err = M.CB.stage_and_run_bench(bdir, text, req)
             if report is None or "corners" not in report:
                 msg = err if report is None else json.dumps(report.get("error"))
                 R.write_once(bdir / "submit-error.txt", str(msg) + "\n")
@@ -139,9 +140,7 @@ def main(argv: list[str] | None = None) -> int:
                 rc = 1
                 print(f"   {bench}: SUBMIT ERROR {str(msg)[:200]}", flush=True)
                 continue
-            text, full_sha = R.klt_report_payload(report, indent=2)
-            R.write_once(bdir / "report.json", text)
-            R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+            M.CB.persist_report(bdir, report)
             results[bench] = M.collect(report, defs[bench], cand, vbd)
             env = report.get("environment", {})
             print(f"   {bench}: {report.get('status')} ({len(report['corners'])} corners, {time.time() - t0:.0f}s, "

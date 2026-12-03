@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import inspect
 import io
+import json
 import os
 import sys
 import tempfile
@@ -124,6 +125,10 @@ class RunnerTests(unittest.TestCase):
         rp.assert_not_called()
 
     def test_smoke_propagates_corner_status_and_prints_diagnostics(self):
+        # #717: the probe stages and runs through cell-breakdown-model's run_local_smoke with
+        # this runner's own policy -- ONE submission (K.NO_RETRY), into `out`, `batch` removed
+        # from the request -- and prints the first corner's status, measurements and
+        # diagnostics from the (report, diagnostic) pair it is handed.
         cases = [
             ("pass", {"corners": [{"status": "pass", "measurements": [{"name": "vox_max", "value": 1.02}]}]},
              0, ("pass", "{'vox_max': 1.02}")),
@@ -135,6 +140,7 @@ class RunnerTests(unittest.TestCase):
              1, ("timeout", "{'vox_max': None}", "wall_timeout")),
             ("empty", {"corners": []}, 1, ("smoke FAILED:",)),
         ]
+        cand, _pdk, _, vbd = self.r.setup(3)
         for label, report, expected_rc, fragments in cases:
             with self.subTest(case=label), tempfile.TemporaryDirectory() as td:
                 out = io.StringIO()
@@ -145,11 +151,136 @@ class RunnerTests(unittest.TestCase):
                         contextlib.redirect_stdout(out):
                     rc = self.r.main(["--smoke", "3:astd_f"])
                 self.assertEqual(rc, expected_rc)
-                run_klt.assert_called_once()
+                work = Path(td) / "sim" / ".artifact-scratch" / "hv-pad-smoke"
+                run_klt.assert_called_once_with(work / "request.json", work / "out", "local",
+                                                klt_cmd=self.r.CB.KLT_CMD, retry=self.r.CB.K.NO_RETRY)
+                self.assertEqual(self.r.CB.K.NO_RETRY.max_submits, 1)
+                staged = {p.name: p.read_text() for p in work.iterdir()}
+                self.assertEqual(sorted(staged), ["body.spice", "request.json"])
+                self.assertIn("bench astd_f (tran, #210)", staged["body.spice"])
+                req = json.loads(staged["request.json"])
+                self.assertEqual((req["netlist"], req["backend"]), ("body.spice", "local"))
+                self.assertNotIn("batch", req)                  # the fleet block has no place locally
+                corners = req["corners"]
+                self.assertEqual((len(corners["process"]), corners["temperature_c"], corners["supply_v"]),
+                                 (1, [27.0], {"vamp": [self.r.levels(cand, vbd)[3]]}))
                 printed = out.getvalue()
                 for fragment in fragments:
                     self.assertIn(fragment, printed)
 
+
+class FleetSubmissionTests(unittest.TestCase):
+    """#717: the fleet loop stages and submits each bench through cell-breakdown-model's
+    stage_and_run_bench and persists through its persist_report, keeping this runner's own
+    rule that only a report carrying a `corners` key (a present empty list included) is
+    written. KLT is mocked at K.run_klt, publishing is stubbed and everything lands in a
+    temporary experiment dir."""
+
+    PASS = {"status": "pass", "environment": {"remote": {"job_id": "j1"}},
+            "corners": [{"process": "typical", "temperature_c": 27.0, "supply_v": {"vamp": 8.0},
+                         "status": "pass", "measurements": [{"name": "vox_max", "value": 1.0}],
+                         "diagnostics": [], "artifacts": {}}]}
+
+    def _fleet(self, klt_side_effect, benches="astd_f"):
+        """main(['--candidates', '1', '--benches', benches]) against a temporary experiment dir
+        -> (rc, stdout, {relative path: text} of every file written, the K.run_klt calls,
+        the publish call, the experiment dir)."""
+        with tempfile.TemporaryDirectory() as td:
+            old, RUN.THIS_DIR = RUN.THIS_DIR, Path(td)
+            out = io.StringIO()
+            try:
+                with mock.patch.object(RUN.CB.K, "run_klt", side_effect=klt_side_effect) as klt, \
+                     mock.patch.object(RUN.ES, "publish_for_runner", return_value=0) as publish, \
+                     mock.patch("time.sleep"), contextlib.redirect_stdout(out):
+                    rc = RUN.main(["--candidates", "1", "--benches", benches])
+            finally:
+                RUN.THIS_DIR = old
+            files = {p.relative_to(Path(td)).as_posix(): p.read_text()
+                     for p in Path(td).rglob("*") if p.is_file()}
+            return rc, out.getvalue(), files, klt.call_args_list, publish.call_args, Path(td)
+
+    @staticmethod
+    def _bench_files(files, bench):
+        return {Path(f).name: t for f, t in files.items() if f"/c1/{bench}/" in f}
+
+    def _assert_bench_submitted_once(self, call, files, bench, td):
+        """The bench was staged (deck + request) and submitted exactly once on the request's
+        own backend through the shared BACKOFF runner; -> the bench's staged and written files."""
+        bdir = td / Path(next(f for f in files if f"/c1/{bench}/" in f)).parent
+        self.assertEqual(call.args, (bdir / "request.json", bdir / ".work" / "klt", None))
+        self.assertIs(call.kwargs["klt_cmd"], RUN.CB.KLT_CMD)
+        self.assertIs(call.kwargs["retry"], RUN.CB.K.BACKOFF)
+        staged = self._bench_files(files, bench)
+        self.assertIn("* gf180-antifuse sim/hv-pad-protection", staged["body.spice"])
+        req = json.loads(staged["request.json"])
+        self.assertEqual(req["netlist"], "body.spice")
+        self.assertIn("batch", req)                       # the fleet block stays on a fleet submit
+        return staged
+
+    def test_passing_report_is_persisted_with_its_sidecar(self):
+        rc, printed, files, calls, publish, td = self._fleet([(self.PASS, "")])
+        self.assertEqual(rc, 0)
+        call, = calls
+        staged = self._assert_bench_submitted_once(call, files, "astd_f", td)
+        text, full_sha = RUN.R.klt_report_payload(self.PASS, indent=2)
+        self.assertEqual(staged, {"body.spice": staged["body.spice"], "request.json": staged["request.json"],
+                                  "report.json": text, "report.json.sha256": full_sha + "\n"})
+        record, = [f for f in files if f.startswith("records/")]
+        self.assertIn("   astd_f: pass (1 corners, 0s, job j1)\n", printed)
+        rid = Path(record).stem
+        self.assertEqual(publish.args, ("hv-pad-protection", rid, td / "corners" / rid, RUN.REPO_ROOT))
+        self.assertEqual(sorted(f for f in files if not f.startswith("records/")),
+                         [f"corners/{rid}/c1/astd_f/body.spice", f"corners/{rid}/c1/astd_f/report.json",
+                          f"corners/{rid}/c1/astd_f/report.json.sha256", f"corners/{rid}/c1/astd_f/request.json",
+                          f"corners/{rid}/run-provenance.json"])
+
+    def test_missing_report_leaves_only_the_error_file_and_fails_the_run(self):
+        rc, printed, files, calls, publish, td = self._fleet([(None, "boom")])
+        self.assertEqual(rc, 1)
+        call, = calls
+        staged = self._assert_bench_submitted_once(call, files, "astd_f", td)
+        self.assertEqual(staged, {"body.spice": staged["body.spice"], "request.json": staged["request.json"],
+                                  "submit-error.txt": "boom\n"})
+        self.assertIn("   astd_f: SUBMIT ERROR boom\n", printed)
+        record, = [t for f, t in files.items() if f.startswith("records/")]
+        self.assertIn("submit failed: boom", record)
+        publish.assert_called_once()
+
+    def test_structured_error_without_corners_leaves_only_the_error_file(self):
+        # hv-pad checks for the `corners` key BEFORE persisting, unlike submit_bench, which
+        # writes every parsed report and so lands this one beside its error file
+        rc, printed, files, calls, _publish, td = self._fleet([({"error": "failed"}, "")])
+        self.assertEqual(rc, 1)
+        call, = calls
+        staged = self._assert_bench_submitted_once(call, files, "astd_f", td)
+        self.assertEqual(staged, {"body.spice": staged["body.spice"], "request.json": staged["request.json"],
+                                  "submit-error.txt": '"failed"\n'})
+        self.assertIn('   astd_f: SUBMIT ERROR "failed"\n', printed)
+
+    def test_present_empty_corners_list_is_persisted_like_any_report(self):
+        report = {"status": "pass", "corners": []}
+        rc, _printed, files, calls, _publish, td = self._fleet([(report, "")])
+        self.assertEqual(rc, 0)
+        call, = calls
+        staged = self._assert_bench_submitted_once(call, files, "astd_f", td)
+        text, full_sha = RUN.R.klt_report_payload(report, indent=2)
+        self.assertEqual((staged["report.json"], staged["report.json.sha256"]), (text, full_sha + "\n"))
+        self.assertNotIn("submit-error.txt", staged)
+
+    def test_failed_bench_is_recorded_and_the_loop_continues(self):
+        rc, printed, files, calls, publish, td = self._fleet([(None, "boom"), (self.PASS, "")],
+                                                               benches="astd_f,c0_f")
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(calls), 2)
+        failed, passed = self._bench_files(files, "astd_f"), self._bench_files(files, "c0_f")
+        self.assertEqual((failed["submit-error.txt"], "report.json" in failed), ("boom\n", False))
+        self.assertEqual((passed["report.json.sha256"], "submit-error.txt" in passed),
+                         (RUN.R.klt_report_payload(self.PASS, indent=2)[1] + "\n", False))
+        record, = [t for f, t in files.items() if f.startswith("records/")]
+        self.assertIn("submit failed: boom", record)
+        self.assertEqual(printed.count("== Candidate 1"), 1)
+        self.assertIn("   astd_f: SUBMIT ERROR boom\n   c0_f: pass (1 corners, 0s, job j1)\n", printed)
+        publish.assert_called_once()
 
 class FacadeTests(unittest.TestCase):
     def test_library_names_resolve_to_the_owning_sibling(self):
