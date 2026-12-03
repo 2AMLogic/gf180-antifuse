@@ -1,6 +1,5 @@
 """Regression checks for the N = 3 routed digital macro record (REPORT_N3.md)."""
 
-import copy
 import sys
 import unittest
 from pathlib import Path
@@ -8,25 +7,47 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "rtl/characterization"))
+sys.path.insert(0, str(ROOT / "tests"))
 import report_n3 as n3  # noqa: E402
+from test_digital_characterization import CharacterizationTestCase  # noqa: E402
 
 
-class DigitalCharacterizationN3(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.paths = (n3.SYNTH, n3.PNR, n3.STA, n3.STA_REQ, n3.SDF_STA_REQ, n3.SDF_REQ, n3.FV, n3.SDF,
-                     n3.N32_SYNTH, n3.N32_PNR, n3.N32_FV, n3.PNR_REQ)
-        cls.evidence = [n3.read(ROOT / p) for p in cls.paths]
-
-    def check_bad(self, index, modify, diagnostic):
-        evidence = list(self.evidence)
-        evidence[index] = copy.deepcopy(evidence[index])
-        modify(evidence[index])
-        with self.assertRaisesRegex((KeyError, ValueError), diagnostic):
-            n3.measure(*evidence)
+class DigitalCharacterizationN3(CharacterizationTestCase):
+    report = n3
+    paths = (
+        n3.SYNTH,
+        n3.PNR,
+        n3.STA,
+        n3.STA_REQ,
+        n3.SDF_STA_REQ,
+        n3.SDF_REQ,
+        n3.FV,
+        n3.SDF,
+        n3.N32_FV,
+        n3.PNR_REQ,
+    )
 
     def test_committed_record_is_fresh(self):
         self.assertEqual((ROOT / n3.REPORT).read_text(), n3.render())
+
+    def test_render_checks_the_measured_n32_suite(self):
+        read = n3.read
+        path32 = ROOT / "verification/cocotb/report_digital_top.json"
+        fv32 = read(path32)
+        original = fv32["tests"][0]
+
+        def read_evidence(path):
+            return fv32 if ROOT / path == path32 else read(path)
+
+        with mock.patch.object(n3, "read", side_effect=read_evidence):
+            for change, diagnostic in (
+                ({"status": "failed"}, "skipped or failed"),
+                ({"status": "skipped"}, "skipped or failed"),
+                ({"name": "renamed_passing_case"}, "case sets differ"),
+            ):
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, diagnostic):
+                    fv32["tests"][0] = {**original, **change}
+                    n3.render()
 
     def test_record_states_closure_at_the_tightest_corner(self):
         # the route is closed: every corner meets setup, and the record says so with the measured slack
@@ -89,9 +110,11 @@ class DigitalCharacterizationN3(unittest.TestCase):
     def test_request_report_and_pin_must_carry_the_closing_margin(self):
         # the STA request keeps the true clock; the margin lives in the P&R request and its echo
         self.assertEqual(self.evidence[3]["constraints"], n3.CONSTRAINTS)
-        self.assertEqual(self.evidence[11]["constraints"], {**n3.CONSTRAINTS, "setup_margin_ns": n3.SETUP_MARGIN_NS})
-        self.check_bad(11, lambda r: r["constraints"].update(setup_margin_ns=4.0), "P&R timing constraints")
-        self.check_bad(11, lambda r: r["constraints"].pop("setup_margin_ns"), "P&R timing constraints")
+        self.assertEqual(
+            self.evidence[9]["constraints"], {**n3.CONSTRAINTS, "setup_margin_ns": n3.SETUP_MARGIN_NS}
+        )
+        self.check_bad(9, lambda r: r["constraints"].update(setup_margin_ns=4.0), "P&R timing constraints")
+        self.check_bad(9, lambda r: r["constraints"].pop("setup_margin_ns"), "P&R timing constraints")
         self.assertEqual(self.evidence[1]["timing_repair"],
                          {"setup_margin_ns": n3.SETUP_MARGIN_NS, "hold_margin_ns": None, "parasitic_basis": "placement"})
         self.check_bad(1, lambda p: p["timing_repair"].update(setup_margin_ns=None), "setup_margin_ns")
