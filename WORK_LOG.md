@@ -11,6 +11,18 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-03
 
+- **Issue #731** (closed): Run 3 keep-clear model puts the low-end near pin's first trunk leg at the pin's y; the router draws it one escape stub lower
+- **PR #735**: fix: model clearance for every Run 3 bundle leg
+- **Issue #717** (closed): Deduplicate shared sim/ smoke, bench-staging, convergence-table, KLT-record, and make_bench --check helpers
+- **PR #719**: refactor(sim): deduplicate runner, renderer and make_bench helpers
+- **Issue #722** (closed): Route and probe the 16 measured opens on the nine-site demo_top
+- **PR #734**: feat(demo_top): route 16 intra-core and dedicated-pad opens on metal
+- **Issue #728** (closed): Derive Run 3 low-end clearance segments from the routed pad legs
+- **PR #732**: fix: derive Run 3 low-end keep-clear centrelines from the routed pad leg
+- **Issue #712** (closed): Split sim/demo-pump-integration/run_experiment.py (800 LOC) into model, benches, and render siblings behind facade_hooks
+- **PR #733**: refactor(sim): split demo-pump-integration into model/benches/render
+- **Issue #720** (closed): Program-bias --render crashes when a saved KLT error report has no corners
+- **PR #727**: fix: reload a saved structured klt error as submit-error instead of crashing
 - **Issue #726** (closed): Refresh demo-sizing evidence after the placed pad table changed
 - **PR #729**: fix: refresh the placed pad table hash in Run 3 demo sizing
 - **Issue #708** (closed): Reuse the post-layout stress probes in the nine-bit pump bench
