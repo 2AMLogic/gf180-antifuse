@@ -319,31 +319,34 @@ EXPECTED_ENDPOINT_GROUPS = frozenset({
     frozenset({"digital_n3.sense_in", "legs.RDATA"}),
     # 1 shared bit-line join (legs -> array)
     frozenset({"legs.BLG_I", "array_3x3.BLG_I"}),
-    # 2 analog return joins forming one triple (legs.VSS, array.VSS, array.PLG_I)
-    frozenset({"legs.VSS", "array_3x3.VSS", "array_3x3.PLG_I"}),
-    # 4 dedicated pad routes
-    frozenset({"pads.VPP", "legs.VPP"}),
-    frozenset({"pads.VDDH_I", "array_3x3.VDDH_I"}),
-    frozenset({"pads.VCLAMP", "legs.VCLAMP"}),
-    frozenset({"pads.IREF", "legs.IREF"}),
-    # 16 isolated singletons (host-owned signals/supplies, separate analog supplies, unused digital outs)
-    frozenset({"array_3x3.VDDL"}),
-    frozenset({"digital_n3.VDD"}),
-    frozenset({"digital_n3.VSS"}),
+    # the analog return island: the two block returns, the plate return and its boundary label
+    frozenset({"legs.VSS", "array_3x3.VSS", "array_3x3.PLG_I", "boundary.VSS_ANALOG"}),
+    # 4 dedicated pad routes, each closed by its boundary label at the pad centre
+    frozenset({"pads.VPP", "legs.VPP", "boundary.VPP"}),
+    frozenset({"pads.VDDH_I", "array_3x3.VDDH_I", "boundary.VDDH_I"}),
+    frozenset({"pads.VCLAMP", "legs.VCLAMP", "boundary.VCLAMP"}),
+    frozenset({"pads.IREF", "legs.IREF", "boundary.IREF"}),
+    # separate supplies, each named by its boundary label
+    frozenset({"array_3x3.VDDL", "boundary.VDDL"}),
+    frozenset({"digital_n3.VDD", "boundary.VDD"}),
+    frozenset({"digital_n3.VSS", "boundary.VSS"}),
+    frozenset({"legs.VDD", "boundary.LEG_VDD"}),
+    # the 7 host signals on the macro pins the host routes to
+    frozenset({"digital_n3.sclk", "boundary.SCLK"}),
+    frozenset({"digital_n3.cs_n", "boundary.CS_N"}),
+    frozenset({"digital_n3.mosi", "boundary.MOSI"}),
+    frozenset({"digital_n3.miso", "boundary.MISO"}),
+    frozenset({"digital_n3.miso_oe", "boundary.MISO_OE"}),
+    frozenset({"digital_n3.clk", "boundary.CLK"}),
+    frozenset({"digital_n3.rst_n", "boundary.RST_N"}),
+    # 5 isolated singletons: unused digital outputs
     frozenset({"digital_n3.busy"}),
-    frozenset({"digital_n3.clk"}),
     frozenset({"digital_n3.col_sel[0]"}),
     frozenset({"digital_n3.col_sel[1]"}),
-    frozenset({"digital_n3.cs_n"}),
-    frozenset({"digital_n3.miso"}),
-    frozenset({"digital_n3.miso_oe"}),
-    frozenset({"digital_n3.mosi"}),
     frozenset({"digital_n3.row_sel[0]"}),
     frozenset({"digital_n3.row_sel[1]"}),
-    frozenset({"digital_n3.rst_n"}),
-    frozenset({"digital_n3.sclk"}),
-    frozenset({"legs.VDD"}),
 })
+BOUNDARY_PINS = tuple(pin for pin, _, _ in demo_floorplan.BOUNDARY)
 
 
 def partition_by_island(pins: dict) -> frozenset[frozenset[str]]:
@@ -363,10 +366,12 @@ class EndpointConnectivityTests(unittest.TestCase):
 
     def test_expected_partition_shape(self):
         sizes = sorted(len(g) for g in EXPECTED_ENDPOINT_GROUPS)
-        self.assertEqual(sizes.count(1), 16)
-        self.assertEqual(sizes.count(2), 14)
-        self.assertEqual(sizes.count(3), 1)
-        self.assertEqual(sum(sizes), 47)
+        self.assertEqual(sizes.count(1), 5)
+        self.assertEqual(sizes.count(2), 21)
+        self.assertEqual(sizes.count(3), 4)
+        self.assertEqual(sizes.count(4), 1)
+        self.assertEqual(sum(sizes), 63)
+        self.assertEqual(len(BOUNDARY_PINS), 16)
 
     def test_routed_endpoints_match_expected_pin_groups(self):
         self.assertEqual(self.endpoints["top"], "demo_top")
@@ -388,9 +393,28 @@ class EndpointConnectivityTests(unittest.TestCase):
         self.assertNotEqual(pins["digital_n3.VDD"]["island"], pins["legs.VDD"]["island"])
         self.assertNotEqual(pins["digital_n3.VDD"]["island"], pins["array_3x3.VDDL"]["island"])
 
+    def test_boundary_labels_name_separate_supplies_and_the_host_signals(self):
+        pins = self.endpoints["pins"]
+        islands = {pin: pins[f"boundary.{pin}"]["island"] for pin in BOUNDARY_PINS}
+        self.assertEqual(len(set(islands.values())), 16, "two boundary pins share a metal island")
+        # the digital return and the analog return, the digital rail and the legs' rail, are apart on metal
+        self.assertEqual(islands["VSS"], pins["digital_n3.VSS"]["island"])
+        self.assertEqual(islands["VSS_ANALOG"], pins["legs.VSS"]["island"])
+        self.assertNotEqual(islands["VSS"], islands["VSS_ANALOG"])
+        self.assertEqual(islands["VDD"], pins["digital_n3.VDD"]["island"])
+        self.assertEqual(islands["LEG_VDD"], pins["legs.VDD"]["island"])
+        self.assertNotEqual(islands["VDD"], islands["LEG_VDD"])
+        self.assertEqual(islands["VDDL"], pins["array_3x3.VDDL"]["island"])
+        # every boundary label sits on the metal of the block pin or pad that carries its net
+        for pin, block, source in demo_floorplan.BOUNDARY:
+            owner = "pads" if block == "pads" else block
+            self.assertEqual(pins[f"boundary.{pin}"]["island"], pins[f"{owner}.{source}"]["island"], pin)
+            self.assertEqual(pins[f"boundary.{pin}"]["layer"], pins[f"{owner}.{source}"]["layer"], pin)
+        self.assertNotEqual(islands["MISO"], islands["MISO_OE"])
+
     def test_negative_controls_detect_opens_swapped_bits_and_shorts(self):
         all_pins = sorted(frozenset().union(*EXPECTED_ENDPOINT_GROUPS))
-        # Placed baseline control: all 47 pins on distinct islands
+        # Placed baseline control: every pin on a distinct island
         placed_baseline = {pin: {"island": idx} for idx, pin in enumerate(all_pins)}
         self.assertNotEqual(partition_by_island(placed_baseline), EXPECTED_ENDPOINT_GROUPS)
 
@@ -400,6 +424,14 @@ class EndpointConnectivityTests(unittest.TestCase):
             for pin in group:
                 valid[pin] = {"island": idx}
         self.assertEqual(partition_by_island(valid), EXPECTED_ENDPOINT_GROUPS)
+        # Without the boundary labels the 47 block and pad pins still form 14 pairs, one triple and 16 singletons
+        block_and_pad = {pin: entry for pin, entry in valid.items() if not pin.startswith("boundary.")}
+        sizes = sorted(len(g) for g in partition_by_island(block_and_pad))
+        self.assertEqual((sizes.count(1), sizes.count(2), sizes.count(3), sum(sizes)), (16, 14, 1, 47))
+        # A boundary label that lands on the wrong return: VSS_ANALOG on the digital VSS island
+        wrong = {pin: dict(entry) for pin, entry in valid.items()}
+        wrong["boundary.VSS_ANALOG"]["island"] = wrong["boundary.VSS"]["island"]
+        self.assertNotEqual(partition_by_island(wrong), EXPECTED_ENDPOINT_GROUPS)
 
         # Swapping two RSEL destinations preserves all group sizes (14 pairs, 1 triple, 16 singletons)
         swapped = {pin: dict(entry) for pin, entry in valid.items()}
@@ -419,10 +451,211 @@ class EndpointConnectivityTests(unittest.TestCase):
 
     def test_refreshed_reports_bind_to_committed_gds_hash(self):
         expected = f"sha256:{self.gds_sha256}"
-        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json"):
+        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json", "lvs_analog_report.json"):
             report = json.loads((ROOT / "layout/demo_top" / name).read_text())
             actual = report.get("provenance", {}).get("input", {}).get("content_hash")
             self.assertEqual(actual, expected, f"{name} is not bound to current demo_top.gds")
+
+
+DEMO = ROOT / "layout/demo_top"
+DIGITAL_REQUEST, ANALOG_REQUEST = "lvs_report.json", "lvs_analog_report.json"
+BOXES = {"digital_n3": "digital_n3__antifuse_digital_top", "legs": "legs__demo_legs", "array_3x3": "array_3x3__array_3x3"}
+
+
+def request(name):
+    return json.loads((DEMO / name).read_text())
+
+
+def subckt(text, name):
+    """The pin list of ``.subckt <name> ...`` in a SPICE reference."""
+    line = next(l for l in text.splitlines() if l.split()[:2] == [".subckt", name])
+    return line.split()[2:]
+
+
+class IntendedTopLvsTests(unittest.TestCase):
+    """The intended-top LVS pair on the committed artifacts (issue #723), offline.
+
+    The requests themselves need the PDK and about three minutes; what is
+    checked here is that the two committed requests, the generated reference
+    and the committed reports agree with one another and with the stream.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.reference = (DEMO / "reference.spice").read_text()
+        cls.digital, cls.analog = request("lvs_request.json"), request("lvs_analog_request.json")
+        cls.digital_report, cls.analog_report = json.loads((DEMO / DIGITAL_REQUEST).read_text()), json.loads((DEMO / ANALOG_REQUEST).read_text())
+        cls.gds_sha256 = hashlib.sha256((DEMO / "demo_top.gds").read_bytes()).hexdigest()
+        cls.reference_sha256 = hashlib.sha256((DEMO / "reference.spice").read_bytes()).hexdigest()
+
+    def test_boundary_is_the_reference_interface_and_the_blocks_keep_their_own_pins(self):
+        self.assertEqual(subckt(self.reference, "demo_top"), list(BOUNDARY_PINS))
+        self.assertEqual(subckt(self.reference, "demo_top_digital"), list(BOUNDARY_PINS))
+        # the analog request cannot declare the digital rails: the legs' own VDD pin text would match
+        self.assertEqual(subckt(self.reference, "demo_top_analog"), [p for p in BOUNDARY_PINS if p not in ("VDD", "VSS")])
+        self.assertEqual(demo_floorplan.LEGS["pins"], subckt(self.reference, "demo_legs"))
+        self.assertEqual(demo_floorplan.ARRAY["pins"], subckt(self.reference, "array_3x3"))
+        for pin in ("VPP", "VDDH_I", "VCLAMP", "IREF"):
+            self.assertIn(pin, BOUNDARY_PINS)
+        self.assertIn("MISO", BOUNDARY_PINS)
+        self.assertIn("MISO_OE", BOUNDARY_PINS)
+        # separate data and enable reach the boundary through the macro's own pins
+        digital = " ".join(subckt(self.reference, "antifuse_digital_top"))
+        for name, block, source in demo_floorplan.BOUNDARY:
+            self.assertEqual(block, "pads" if block == "pads" else block)
+            if block == "digital_n3":
+                self.assertIn(source, digital.split())
+
+    def test_boxes_are_named_as_the_top_instantiates_their_blocks(self):
+        for block, rel in demo_floorplan.PLACED_GDS.items():
+            self.assertEqual(BOXES[block], f"{block}__{Path(rel).stem}")
+        # a box restates its block's interface; the digital one the macro's
+        self.assertEqual(subckt(self.reference, BOXES["legs"]), subckt(self.reference, "demo_legs"))
+        self.assertEqual(subckt(self.reference, BOXES["array_3x3"]), subckt(self.reference, "array_3x3"))
+        self.assertEqual(subckt(self.reference, BOXES["digital_n3"]), subckt(self.reference, "antifuse_digital_top"))
+        for line in self.reference.splitlines():
+            if line.startswith(".subckt") and line.split()[1] in BOXES.values():
+                box = line.split()[1]
+                body = self.reference.split(line + "\n", 1)[1].split("\n", 1)[0]
+                self.assertEqual(body, ".ends", f"{box} must be pin-only")
+
+    def test_each_domain_top_instantiates_the_other_domains_boxes(self):
+        lines = self.reference.splitlines()
+        for top, boxed in (("demo_top_digital", ("legs__demo_legs", "array_3x3__array_3x3")),
+                           ("demo_top_analog", ("digital_n3__antifuse_digital_top",))):
+            start = lines.index(next(l for l in lines if l.startswith(f".subckt {top} ")))
+            body = lines[start + 1:lines.index(".ends", start)]
+            self.assertEqual([l.split()[0] for l in body], ["XDIGITAL", "XLEGS", "XARRAY"])
+            self.assertEqual(sorted(l.split()[-1] for l in body if l.split()[-1] in boxed), sorted(boxed))
+            # the same three instance lines as the complete circuit, each with its own callee
+            full = lines[lines.index(next(l for l in lines if l.startswith(".subckt demo_top "))):]
+            for line, complete in zip(body, full[1:4]):
+                self.assertEqual(line.rsplit(" ", 1)[0], complete.rsplit(" ", 1)[0])
+
+    def test_each_request_boxes_the_other_domain_and_anchors_the_boundary(self):
+        d, a = self.digital, self.analog
+        for spec in (d, a):
+            self.assertEqual(spec["layout"]["file"], "demo_top.gds")
+            self.assertEqual(spec["layout"]["pin_source_cells"], [demo_floorplan.BOUNDARY_CELL])
+            self.assertTrue(spec["layout"]["rename_declared_pins"])
+            self.assertEqual(spec["reference"]["netlist"], "reference.spice")
+            self.assertFalse(spec["options"]["flatten_layout"], "the boxes must stay circuits to pair with their stubs")
+            self.assertTrue(spec["options"]["anchor_top_level_pins"])
+            self.assertTrue(spec["options"]["strict_top_level_pin_count"])
+            self.assertEqual(spec["options"]["flatten_reference"], spec["layout"]["abstract_cells"], "exactly the boxed cells stay un-flattened on the reference")
+        self.assertEqual(d["layout"]["abstract_cells"], [BOXES["legs"], BOXES["array_3x3"]])
+        self.assertEqual(a["layout"]["abstract_cells"], [BOXES["digital_n3"]])
+        self.assertEqual(d["reference"]["top"], "demo_top_digital")
+        self.assertEqual(a["reference"]["top"], "demo_top_analog")
+        self.assertEqual(d["layout"]["declared_pins"], list(BOUNDARY_PINS))
+        self.assertEqual(a["layout"]["declared_pins"], subckt(self.reference, "demo_top_analog"))
+        self.assertEqual(d["reference"]["device_map"], a["reference"]["device_map"])
+        self.assertEqual(d["reference"]["device_map"]["nfet_05v0"], "nfet")
+
+    def test_committed_reports_match_on_this_stream_and_reference(self):
+        d, a = self.digital_report, self.analog_report
+        for report, spec, top, devices, nets, pins, boxes in (
+            (d, self.digital, "DEMO_TOP_DIGITAL", 5022, 2311, 16, {"legs__demo_legs": 9, "array_3x3__array_3x3": 11}),
+            (a, self.analog, "DEMO_TOP_ANALOG", 110, 84, 14, {"digital_n3__antifuse_digital_top": 23}),
+        ):
+            self.assertEqual((report["status"], report["error_count"], report["mismatch_count"] > 0), ("match", 0, True), top)
+            self.assertEqual(report["reference_top"], top)
+            self.assertEqual(report["environment"]["layout_sha256"], self.gds_sha256)
+            self.assertEqual(report["environment"]["reference_sha256"], self.reference_sha256)
+            self.assertEqual(report["provenance"]["input"]["content_hash"], f"sha256:{self.gds_sha256}")
+            self.assertEqual(report["counts"]["devices"], {"layout": devices, "reference": devices, "matched": devices})
+            self.assertEqual(report["counts"]["nets"], {"layout": nets, "reference": nets, "matched": nets + sum(boxes.values())})
+            self.assertEqual(report["counts"]["pins"], {"layout": pins, "reference": pins, "matched": pins + sum(boxes.values())})
+            self.assertEqual({c["cell"]: c["pin_count"] for c in report["abstracted_cells"]}, boxes)
+            self.assertEqual(report["body_verification"]["status"], "verified")
+            anchored = next(m for m in report["mismatches"] if m["category"] == "topology.top_level_pins_anchored")
+            self.assertEqual(sorted(anchored["details"]["pins"]), sorted(spec["layout"]["declared_pins"]))
+            self.assertFalse([m for m in report["mismatches"] if m["severity"] == "error"])
+        # 5,132 devices in all: the macro's 5,022 MOS, the legs' 50 and the array's 60 cards
+        self.assertEqual(d["counts"]["devices"]["layout"] + a["counts"]["devices"]["layout"], 5132)
+        pairs = {(e["layout"], e["reference"]) for e in d["net_correspondence"] if e.get("pin")}
+        for pin in ("VSS", "VSS_ANALOG", "VDD", "LEG_VDD", "MISO", "MISO_OE"):
+            self.assertIn((pin, pin), pairs)
+
+    def test_controls_fail_both_requests_on_a_cut_route_and_a_return_short(self):
+        controls = json.loads((DEMO / "lvs_controls.json").read_text())
+        self.assertEqual(controls["source_gds_sha256"], self.gds_sha256)
+        self.assertEqual(controls["reference_sha256"], self.reference_sha256)
+        expected = {
+            "open_route": {"digital": {"net.split", "topology"}, "analog": {"net.split", "device.unmatched"}},
+            "short_returns": {"digital": {"net.merged", "pin.count", "pin.declared_short", "topology"},
+                              "analog": {"hints.rejected", "net.unmatched", "topology"}},
+        }
+        self.assertEqual(set(controls["controls"]), set(expected))
+        for name, control in controls["controls"].items():
+            self.assertNotEqual(control["scratch_gds_sha256"], self.gds_sha256)
+            for key, verdict in control["requests"].items():
+                self.assertEqual((verdict["status"], verdict["error_count"] > 0), ("mismatch", True), (name, key))
+                self.assertEqual(set(verdict["category_error_counts"]), expected[name][key], (name, key))
+                self.assertEqual(verdict["layout_sha256"], control["scratch_gds_sha256"])
+                self.assertEqual(verdict["reference_sha256"], self.reference_sha256)
+        cut = controls["controls"]["open_route"]["requests"]["analog"]["findings"][0]
+        self.assertEqual((cut["category"], cut["net"]["layout"]), ("net.split", "RSEL_0"))
+        short = controls["controls"]["short_returns"]["requests"]["analog"]["findings"][0]
+        self.assertEqual((short["category"], short["net"]["layout"]), ("hints.rejected", "VSS_ANALOG"))
+
+    def test_controls_record_disconnected_and_shorted_endpoints_separately_from_lvs_mismatch(self):
+        controls = json.loads((DEMO / "lvs_controls.json").read_text())["controls"]
+        self.assertEqual(
+            controls["open_route"]["endpoint_changes"],
+            {
+                "removed_groups": [["array_3x3.RSEL_0", "digital_n3.row_onehot[0]"]],
+                "added_groups": [["array_3x3.RSEL_0"], ["digital_n3.row_onehot[0]"]],
+            },
+        )
+        self.assertEqual(
+            controls["short_returns"]["endpoint_changes"],
+            {
+                "removed_groups": [
+                    ["array_3x3.PLG_I", "array_3x3.VSS", "boundary.VSS_ANALOG", "legs.VSS"],
+                    ["boundary.VSS", "digital_n3.VSS"],
+                ],
+                "added_groups": [
+                    [
+                        "array_3x3.PLG_I",
+                        "array_3x3.VSS",
+                        "boundary.VSS",
+                        "boundary.VSS_ANALOG",
+                        "digital_n3.VSS",
+                        "legs.VSS",
+                    ]
+                ],
+            },
+        )
+
+    def test_lvs_controls_check_compares_committed_verdicts_and_detects_drift(self):
+        import copy
+
+        import lvs_controls
+
+        committed = json.loads((DEMO / "lvs_controls.json").read_text())
+        with mock.patch.object(lvs_controls, "run", return_value=copy.deepcopy(committed)):
+            self.assertEqual(lvs_controls.main(["--check"]), 0)
+
+        drifted_status = copy.deepcopy(committed)
+        drifted_status["controls"]["open_route"]["requests"]["digital"]["status"] = "match"
+        with mock.patch.object(lvs_controls, "run", return_value=drifted_status):
+            self.assertEqual(lvs_controls.main(["--check"]), 1)
+
+        drifted_scratch = copy.deepcopy(committed)
+        drifted_scratch["controls"]["open_route"]["scratch_gds_sha256"] = "0" * 64
+        with mock.patch.object(lvs_controls, "run", return_value=drifted_scratch):
+            self.assertEqual(lvs_controls.main(["--check"]), 1)
+
+        drifted_endpoints = copy.deepcopy(committed)
+        drifted_endpoints["controls"]["open_route"]["endpoint_changes"] = {"removed_groups": [], "added_groups": []}
+        with mock.patch.object(lvs_controls, "run", return_value=drifted_endpoints):
+            self.assertEqual(lvs_controls.main(["--check"]), 1)
+
+        drifted_source = copy.deepcopy(committed)
+        drifted_source["source_gds_sha256"] = "0" * 64
+        with mock.patch.object(lvs_controls, "run", return_value=drifted_source):
+            self.assertEqual(lvs_controls.main(["--check"]), 1)
 
 
 if __name__ == "__main__":

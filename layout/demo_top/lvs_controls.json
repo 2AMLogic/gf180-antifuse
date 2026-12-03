@@ -1,0 +1,299 @@
+{
+  "schema": "demo-top-lvs-controls/1",
+  "source_gds_sha256": "8e317c1df380fadda9d62c37f6ac00629065f8a982229941c84c01c886394916",
+  "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+  "requests": {
+    "digital": "lvs_request.json",
+    "analog": "lvs_analog_request.json"
+  },
+  "controls": {
+    "open_route": {
+      "fault": "Metal4 46/0 of the routes cell routes__routes minus [118.8, 399.5, 120.8, 400.5] um",
+      "scratch_gds_sha256": "820ae461ea4fc26b20d70b87af1fd0bd40caa5544d2a302d0285b1cb84524c46",
+      "endpoint_changes": {
+        "removed_groups": [
+          [
+            "array_3x3.RSEL_0",
+            "digital_n3.row_onehot[0]"
+          ]
+        ],
+        "added_groups": [
+          [
+            "array_3x3.RSEL_0"
+          ],
+          [
+            "digital_n3.row_onehot[0]"
+          ]
+        ]
+      },
+      "requests": {
+        "digital": {
+          "request": "lvs_request.json",
+          "status": "mismatch",
+          "error_count": 2,
+          "category_error_counts": {
+            "net.split": 1,
+            "topology": 1
+          },
+          "counts": {
+            "nets": {
+              "layout": 2312,
+              "reference": 2311,
+              "matched": 2330
+            },
+            "devices": {
+              "layout": 5022,
+              "reference": 5022,
+              "matched": 5022
+            },
+            "pins": {
+              "layout": 16,
+              "reference": 16,
+              "matched": 36
+            }
+          },
+          "layout_sha256": "820ae461ea4fc26b20d70b87af1fd0bd40caa5544d2a302d0285b1cb84524c46",
+          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "findings": [
+            {
+              "category": "net.split",
+              "severity": "error",
+              "side": "layout",
+              "net": {
+                "layout": "\\$1895",
+                "reference": null
+              },
+              "description": "a reference net's role is divided across multiple layout nets"
+            },
+            {
+              "category": "topology",
+              "severity": "error",
+              "side": "both",
+              "net": null,
+              "description": "subcircuit instance could not be matched to a counterpart"
+            }
+          ]
+        },
+        "analog": {
+          "request": "lvs_analog_request.json",
+          "status": "mismatch",
+          "error_count": 4,
+          "category_error_counts": {
+            "device.unmatched": 3,
+            "net.split": 1
+          },
+          "counts": {
+            "nets": {
+              "layout": 85,
+              "reference": 84,
+              "matched": 106
+            },
+            "devices": {
+              "layout": 110,
+              "reference": 110,
+              "matched": 107
+            },
+            "pins": {
+              "layout": 14,
+              "reference": 14,
+              "matched": 37
+            }
+          },
+          "layout_sha256": "820ae461ea4fc26b20d70b87af1fd0bd40caa5544d2a302d0285b1cb84524c46",
+          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "findings": [
+            {
+              "category": "net.split",
+              "severity": "error",
+              "side": "layout",
+              "net": {
+                "layout": "RSEL_0",
+                "reference": null
+              },
+              "description": "a reference net's role is divided across multiple layout nets"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            }
+          ]
+        }
+      }
+    },
+    "short_returns": {
+      "fault": "Metal5 81/0 bridge [104.75, 81.75, 105.25, 138.5] um in the top cell",
+      "scratch_gds_sha256": "aedbecea9e4ac069f6e338bc0d53a8be99f98c0864713e10c8a4503804aeff68",
+      "endpoint_changes": {
+        "removed_groups": [
+          [
+            "array_3x3.PLG_I",
+            "array_3x3.VSS",
+            "boundary.VSS_ANALOG",
+            "legs.VSS"
+          ],
+          [
+            "boundary.VSS",
+            "digital_n3.VSS"
+          ]
+        ],
+        "added_groups": [
+          [
+            "array_3x3.PLG_I",
+            "array_3x3.VSS",
+            "boundary.VSS",
+            "boundary.VSS_ANALOG",
+            "digital_n3.VSS",
+            "legs.VSS"
+          ]
+        ]
+      },
+      "requests": {
+        "digital": {
+          "request": "lvs_request.json",
+          "status": "mismatch",
+          "error_count": 5,
+          "category_error_counts": {
+            "net.merged": 1,
+            "pin.count": 1,
+            "pin.declared_short": 1,
+            "topology": 2
+          },
+          "counts": {
+            "nets": {
+              "layout": 2310,
+              "reference": 2311,
+              "matched": 2329
+            },
+            "devices": {
+              "layout": 5022,
+              "reference": 5022,
+              "matched": 5022
+            },
+            "pins": {
+              "layout": 15,
+              "reference": 16,
+              "matched": 36
+            }
+          },
+          "layout_sha256": "aedbecea9e4ac069f6e338bc0d53a8be99f98c0864713e10c8a4503804aeff68",
+          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "findings": [
+            {
+              "category": "net.merged",
+              "severity": "error",
+              "side": "reference",
+              "net": {
+                "layout": null,
+                "reference": "VSS_ANALOG"
+              },
+              "description": "multiple reference nets were collapsed into one layout net"
+            },
+            {
+              "category": "pin.declared_short",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "promoted pin net 'VSS|VSS_ANALOG' carries 2+ declared pin names (VSS, VSS_ANALOG) -- not renamed (--rename-declared-pins reports this, never repairs it): one conductor carrying two declared interface pins is a short between interface pins, "
+            },
+            {
+              "category": "pin.count",
+              "severity": "error",
+              "side": "both",
+              "net": null,
+              "description": "top-level pin count differs: layout circuit 'demo_top' declares 15 pin(s), reference circuit 'DEMO_TOP_DIGITAL' declares 16 (options.strict_top_level_pin_count)"
+            },
+            {
+              "category": "topology",
+              "severity": "error",
+              "side": "both",
+              "net": null,
+              "description": "subcircuit instance could not be matched to a counterpart"
+            },
+            {
+              "category": "topology",
+              "severity": "error",
+              "side": "both",
+              "net": null,
+              "description": "subcircuit instance could not be matched to a counterpart"
+            }
+          ]
+        },
+        "analog": {
+          "request": "lvs_analog_request.json",
+          "status": "mismatch",
+          "error_count": 3,
+          "category_error_counts": {
+            "hints.rejected": 1,
+            "net.unmatched": 1,
+            "topology": 1
+          },
+          "counts": {
+            "nets": {
+              "layout": 83,
+              "reference": 84,
+              "matched": 105
+            },
+            "devices": {
+              "layout": 110,
+              "reference": 110,
+              "matched": 110
+            },
+            "pins": {
+              "layout": 14,
+              "reference": 14,
+              "matched": 37
+            }
+          },
+          "layout_sha256": "aedbecea9e4ac069f6e338bc0d53a8be99f98c0864713e10c8a4503804aeff68",
+          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "findings": [
+            {
+              "category": "hints.rejected",
+              "severity": "error",
+              "side": "both",
+              "net": {
+                "layout": "VSS_ANALOG",
+                "reference": "VSS_ANALOG"
+              },
+              "description": "top-level pin 'VSS_ANALOG' is declared on both sides, so options.anchor_top_level_pins asserted that its layout net and its reference net are the same node -- and the comparer did not confirm that pairing. The two sides disagree about what "
+            },
+            {
+              "category": "net.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": {
+                "layout": null,
+                "reference": "VSS"
+              },
+              "description": "reference net has no layout counterpart"
+            },
+            {
+              "category": "topology",
+              "severity": "error",
+              "side": "both",
+              "net": null,
+              "description": "subcircuit instance could not be matched to a counterpart"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

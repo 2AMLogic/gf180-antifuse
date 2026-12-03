@@ -9,7 +9,7 @@
     }
   },
   "top": "demo_top",
-  "sha256": "d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4",
+  "sha256": "8e317c1df380fadda9d62c37f6ac00629065f8a982229941c84c01c886394916",
   "dbu_um": 0.0005,
   "pins": {
     "array_3x3.BLG_I": {
@@ -97,6 +97,134 @@
       "xy_um": [
         242.25,
         511.36
+      ],
+      "island": 14
+    },
+    "boundary.CLK": {
+      "layer": "36/0",
+      "xy_um": [
+        110.84,
+        294.93
+      ],
+      "island": 591
+    },
+    "boundary.CS_N": {
+      "layer": "36/0",
+      "xy_um": [
+        108.6,
+        294.93
+      ],
+      "island": 1630
+    },
+    "boundary.IREF": {
+      "layer": "81/0",
+      "xy_um": [
+        364.0,
+        -185.0
+      ],
+      "island": 1
+    },
+    "boundary.LEG_VDD": {
+      "layer": "42/0",
+      "xy_um": [
+        49.64,
+        57.34
+      ],
+      "island": 15
+    },
+    "boundary.MISO": {
+      "layer": "36/0",
+      "xy_um": [
+        103.0,
+        294.93
+      ],
+      "island": 1618
+    },
+    "boundary.MISO_OE": {
+      "layer": "36/0",
+      "xy_um": [
+        100.76,
+        294.93
+      ],
+      "island": 1150
+    },
+    "boundary.MOSI": {
+      "layer": "36/0",
+      "xy_um": [
+        118.68,
+        294.93
+      ],
+      "island": 1629
+    },
+    "boundary.RST_N": {
+      "layer": "36/0",
+      "xy_um": [
+        101.88,
+        294.93
+      ],
+      "island": 1585
+    },
+    "boundary.SCLK": {
+      "layer": "36/0",
+      "xy_um": [
+        99.64,
+        294.93
+      ],
+      "island": 1282
+    },
+    "boundary.VCLAMP": {
+      "layer": "81/0",
+      "xy_um": [
+        260.0,
+        -185.0
+      ],
+      "island": 2
+    },
+    "boundary.VDD": {
+      "layer": "81/0",
+      "xy_um": [
+        110.56,
+        185.36
+      ],
+      "island": 56
+    },
+    "boundary.VDDH_I": {
+      "layer": "81/0",
+      "xy_um": [
+        156.0,
+        -185.0
+      ],
+      "island": 23
+    },
+    "boundary.VDDL": {
+      "layer": "81/0",
+      "xy_um": [
+        364.38,
+        510.11
+      ],
+      "island": 22
+    },
+    "boundary.VPP": {
+      "layer": "81/0",
+      "xy_um": [
+        52.0,
+        -185.0
+      ],
+      "island": 3
+    },
+    "boundary.VSS": {
+      "layer": "81/0",
+      "xy_um": [
+        110.56,
+        140.56
+      ],
+      "island": 52
+    },
+    "boundary.VSS_ANALOG": {
+      "layer": "42/0",
+      "xy_um": [
+        52.64,
+        58.59
       ],
       "island": 14
     },

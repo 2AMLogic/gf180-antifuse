@@ -5,11 +5,23 @@
     "top": "demo_top",
     "deck_options": {
       "poly_res": "2k"
-    }
+    },
+    "abstract_cells": [
+      "legs__demo_legs",
+      "array_3x3__array_3x3"
+    ],
+    "pin_source_cells": [
+      "boundary__boundary"
+    ],
+    "declared_pins": [
+      "SCLK", "CS_N", "MOSI", "MISO", "MISO_OE", "CLK", "RST_N",
+      "VDD", "VSS", "VPP", "VDDH_I", "VCLAMP", "IREF", "LEG_VDD", "VDDL", "VSS_ANALOG"
+    ],
+    "rename_declared_pins": true
   },
   "reference": {
     "netlist": "reference.spice",
-    "top": "demo_top",
+    "top": "demo_top_digital",
     "form": "subckt-call",
     "deck": "gf180mcu",
     "device_map": {
@@ -22,8 +34,11 @@
     }
   },
   "options": {
-    "flatten_layout": true,
-    "flatten_reference": true,
+    "flatten_layout": false,
+    "flatten_reference": [
+      "legs__demo_legs",
+      "array_3x3__array_3x3"
+    ],
     "combine_devices": false,
     "anchor_top_level_pins": true,
     "strict_top_level_pin_count": true

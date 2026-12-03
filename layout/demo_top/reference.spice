@@ -1270,3 +1270,22 @@ XDIGITAL busy clk cs_n miso miso_oe mosi prog_en read_en rst_n sclk sense_in col
 XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in demo_legs
 XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3
 .ends
+* Mixed-level tops for the intended-top LVS pair (issue #723): one substrate domain
+* at transistor level, the other domain's blocks as pin-only boxes named as
+* generate_demo_top.py instantiates them.
+.subckt digital_n3__antifuse_digital_top busy clk cs_n miso miso_oe mosi prog_en read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS
+.ends
+.subckt legs__demo_legs PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA
+.ends
+.subckt array_3x3__array_3x3 RSEL_0 RSEL_1 RSEL_2 CSEL_0 CSEL_1 CSEL_2 BLG_I PLG_I VDDH_I VDDL VSS
+.ends
+.subckt demo_top_digital SCLK CS_N MOSI MISO MISO_OE CLK RST_N VDD VSS VPP VDDH_I VCLAMP IREF LEG_VDD VDDL VSS_ANALOG
+XDIGITAL busy clk cs_n miso miso_oe mosi prog_en read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS antifuse_digital_top
+XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in legs__demo_legs
+XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3__array_3x3
+.ends
+.subckt demo_top_analog SCLK CS_N MOSI MISO MISO_OE CLK RST_N VPP VDDH_I VCLAMP IREF LEG_VDD VDDL VSS_ANALOG
+XDIGITAL busy clk cs_n miso miso_oe mosi prog_en read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS digital_n3__antifuse_digital_top
+XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in demo_legs
+XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3
+.ends

@@ -21,7 +21,9 @@ pad opening, label). The 16 intra-core and dedicated-pad connections (issue
 #722) are routed on top-level Metal2-Metal5 and Via2-Via4 while preserving all
 three block placements, pad sites and external supply boundaries. The 14
 host-shared pads (six signals, eight power) are the host's own frame pads and
-are not drawn.
+are not drawn. A label-only ``boundary`` block names the sixteen nets of the
+host interface where the host reaches them (issue #723), so intended-top LVS
+promotes exactly that interface.
 
 Writes two committed artifacts beside this script:
 
@@ -75,7 +77,7 @@ KLT_RELEASE = "0.9.2"  # the stream the committed GDS was composed with
 sys.path.insert(0, str(HERE))
 
 from demo_floorplan import (  # noqa: E402,F401  facade re-exports
-    ARRAY, BUDGET_UM2, CELLS, CHANNEL, CORNER_BASIS, DEDICATED, GAP,
+    ARRAY, BOUNDARY, BOUNDARY_CELL, BUDGET_UM2, CELLS, CHANNEL, CORNER_BASIS, DEDICATED, GAP,
     HOST_POWER_PADS, HOST_SIGNALS, LEGS, MATRIX_PITCH, MODEL_GDS, N,
     ON_DIE_PROGRAM_SUPPLY, PAD_CHANNEL, PAD_CONVENTIONS, PAD_DEPTH, PAD_OPEN_UM,
     PAD_SIDE_UM, PAD_WIDTH, PLACED_GDS, PLACED_TARGETS, PR599, PR599_LEG_HEIGHT,
@@ -163,7 +165,8 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
             "DVDD x4, DVSS x4), digital VDD/VSS, legs VDD, array VDDL and the analog-return host pad "
             "assignment remain open (#724).",
             "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
-            "No final density fill or full intended-top LVS closure (#723, #725).",
+            "No final density fill (#725); the intended-top LVS pair (#723) compares the digital "
+            "domain and the analog domain in two mixed-level requests on this stream.",
             "Programming yield, read margin and the electrical behavior of anything placed here.",
             "PR #599's figures are a citation from its branch, not a ratified sizing.",
         ],
@@ -454,6 +457,38 @@ def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
     return shapes
 
 
+def build_boundary_labels(table: dict, pin_info: dict) -> list[dict]:
+    """One text per ``BOUNDARY`` entry, on the label purpose of the metal that carries it.
+
+    A block pin's label sits at that pin's own drawn text position; a pad's at
+    the pad centre. The texts name the sixteen nets the generated reference
+    declares as ``demo_top`` pins, so ``klt lvs`` can promote exactly them
+    (``layout.pin_source_cells``) and anchor each to its same-named reference
+    pin, whatever other labels the placed blocks carry on the same metal.
+    """
+    pads = {s["pad"]: s for s in table["demo_pads"]["dedicated"]}
+    labels = []
+    for name, block, pin in BOUNDARY:
+        if block == "pads":
+            x, y = pads[pin]["pad_centre_um"]
+            layer = M5
+        else:
+            x, y, layer = pin_info["pins"][block][pin]
+        labels.append({"layer": [layer, 10], "text": name, "at_um": [x, y]})
+    return labels
+
+
+def build_boundary_shapes(table: dict) -> list[dict]:
+    """The boundary block's one shape: the core outline as an annotation box.
+
+    ``klt draw`` writes no labels-only cell, so the block carries the same
+    kind of 0/0 reservation box ``reservations`` does -- outside every deck's
+    connectivity graph and every DRC rule.
+    """
+    w, h = table["placement"]["core_outline_um"]
+    return [{"layer": [0, 0], "name": "BOUNDARY", "rect_um": [0, 0, w, h]}]
+
+
 # --- GDS composition -----------------------------------------------------------
 def draw_block(klt: list[str], work: Path, block_id: str, shapes: list, labels: list) -> tuple[dict, tuple]:
     gds = work / f"{block_id}.gds"
@@ -484,6 +519,7 @@ def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dic
         pad_labels.append({"layer": [81, 10], "text": s["pad"], "at_um": [cx, cy]})
     pin_info = read_placed_pins(table, boxes, work)
     route_shapes = build_route_shapes(table, pin_info)
+    boundary_labels = build_boundary_labels(table, pin_info)
     blocks, order, targets = [], [], {}
 
     def add(block_id, block, target):
@@ -495,6 +531,7 @@ def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dic
         ("reservations", outline_shapes, []),
         ("pads", pad_shapes, pad_labels),
         ("routes", route_shapes, []),
+        ("boundary", build_boundary_shapes(table), boundary_labels),
     ):
         block, anchor = draw_block(klt, work, block_id, shapes, labels)
         add(block_id, block, anchor)
@@ -530,7 +567,7 @@ core = pya.Box(0, 0, round(req["core"][0] / dbu), round(req["core"][1] / dbu))
 boxes, names = [], []
 for inst in top.each_inst():
     name = inst.cell.name
-    if "__" in name and name.split("__")[1] in ("reservations", "pads", "routes"):
+    if "__" in name and name.split("__")[1] in ("reservations", "pads", "routes", "boundary"):
         continue
     b = inst.bbox()
     assert b.inside(core), ("outside the core", name, str(b))
