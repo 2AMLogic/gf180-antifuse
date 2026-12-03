@@ -4,12 +4,25 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
 
+### 2026-12-03
+
+- **Issue #709** (closed): Deduplicate rtl/characterization report validators and CLI plumbing, and drop unused parameters in report_n3.py
+- **PR #713**: refactor(rtl): share evidence checks across digital characterization reports
+- **Issue #707** (closed): Finish layout/ shared-helper consolidation: share klt lvs, seed/terminal, via, and master-pin helpers, adopt native_deck in sweep/pex.py, and drop unused parameters
+- **PR #711**: refactor: share KLT runners and GF180 layout primitives
+
 ### 2026-12-02
 
+- **Issue #701** (closed): Extract Candidate 3 read-bias study (#75) out of sim/cell-breakdown-model/model.py and render.py into read_bias.py
+- **PR #706**: refactor: consolidate the Candidate 3 read-bias study
+- **PR #704**: ci: publish a rolling preview of the 32×32 antifuse array
+- **Issue #639** (closed): Connect and verify the HV pump and sequencer enable on the nine-bit demo
+- **PR #705**: feat(demo): add HV pump handshake, sim benches and area handoff
 - **Issue #634** (closed): Run 3 demo: lay out and route the program and read legs
 - **PR #698**: docs: cite the sizing commit that applies the measured legs footprint
 - **Issue #646** (closed): N = 3 digital macro fails post-route setup at ss_125C_1v62 by 0.43 ns (N = 32 closes it)
@@ -594,8 +607,3 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 ### 2026-10-09
 
 - **Issue #71** (closed): Auditor Capability Request: Python 3 unavailable for simulation runner smoke checks
-
-### 2026-10-03
-
-- **PR #56**: docs: embed fleet burndown chart and fleet-ops firewall carve-out (#46)
-- **Issue #46** (closed): README: embed the fleet burndown chart (one line)
