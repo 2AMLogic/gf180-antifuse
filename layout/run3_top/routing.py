@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import sys
 
-from floorplan import (BUNDLE_NETS, BUNDLE_PAD_Y, BUNDLE_WIDTH_UM, COL_X_LEFT,
-                       COL_X_RIGHT, GROUP_OF_NET, PIN_LADDER_CLEAR_UM,
+from floorplan import (BUNDLE_NETS, BUNDLE_WIDTH_UM, COL_X_LEFT, COL_X_RIGHT,
+                       GROUP_OF_NET, PIN_DIRECTION, PIN_LADDER_CLEAR_UM,
                        SUBSTRATE_NET, SUBSTRATE_TRUNK_X, bundle_pad,
                        c3_tap_branch, instance_ports, pad_block, pad_centre,
                        padring_ports)
@@ -27,10 +27,9 @@ PIN_X_JOIN_OFFSET_UM = 0.75  # climb x: west of the pin, clear of its neighbours
 # order, one right-angle elbow (x first, then y) between consecutive points
 # that share neither an x nor a y, and a cleanup that drops every interior
 # point collinear with its kept neighbours -- which also erases a waypoint
-# the path reaches only to turn back from. The low-end pad leg is described
-# once by that chain: the request's waypoints and the keep-clear centrelines
-# are both read off it (issue #728), and tests/test_run3_top_assembly.py
-# holds the centrelines to the PATH records of the committed run3_top.gds.
+# the path reaches only to turn back from. The keep-clear check uses this
+# chain for every bundle leg in the request. The assembly tests compare its
+# centrelines with the PATH records in the committed run3_top.gds.
 _DIRECTION_VECTORS = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}
 _EPS_UM = 1e-9
 
@@ -123,7 +122,6 @@ def build_connectivity(rows: list[dict],
     nets: list[dict] = []
     paths: dict[str, dict[str, list]] = {}
     facing: dict[tuple[str, str], int] = {}
-    pad_ports = {port["name"]: port for port in padring_ports(pads)}
 
     # -- private plates: one straight Metal5 run per instance, pad-y aligned --
     for row in rows:
@@ -149,58 +147,45 @@ def build_connectivity(rows: list[dict],
         if col_x is not None:
             pins = [(r, p) for r, p in pins if r["origin"][0] == col_x]
         assert pins, net
+        pins.sort(key=lambda p: p[1][1], reverse=connect_at == "high")
+        near_row, near = pins[0]
         if connect_at == "low":
-            pins.sort(key=lambda p: p[1][1])
-            near = pins[0]
-        else:
-            pins.sort(key=lambda p: -p[1][1])
-            near = pins[0]
-        pad_x = bundle_pad(net, pads)["x"]
+            # Both the first trunk leg and the pad leg leave this pin.
+            facing[(near_row["name"], port)] = NEAR_PIN_FACING
         legs = []
-        segs = []
         for (row_a, p_a), (row_b, p_b) in zip(pins, pins[1:]):
             legs.append({
                 "from_pin": {"block": row_a["name"], "port": port},
                 "to_pin": {"block": row_b["name"], "port": port},
                 "waypoints_um": [[trunk_x, p_a[1]], [trunk_x, p_b[1]]],
             })
-            segs += [(p_a[0], p_a[1], trunk_x, p_a[1]),
-                     (trunk_x, p_a[1], trunk_x, p_b[1]),
-                     (trunk_x, p_b[1], p_b[0], p_b[1])]
-        # pad leg. C3's trunks are their own pads' verticals rising to the
-        # group's highest pin. Left-driven groups leave their lowest pin down
-        # its climb and run to the trunk at a y BELOW the group's lowest pin
-        # ladder pads (PIN_LADDER_CLEAR_UM), so no horizontal ever passes
-        # another pin's ladder pads. The router draws that chain from the
-        # pin's escape stub to the padring port the request names (x-first
-        # elbows, then its collinear cleanup): what reaches the pad is the
-        # run from the climb x to the pad's x at the join y, then the drop
-        # down the pad's own port; the trunk waypoint only turns the path
-        # back and is erased. The keep-clear centrelines are the chain's, so
-        # they cover the pad approach the check used to miss (issue #728).
+        # C3 approaches its pad vertical from the highest pin. Left-driven
+        # groups turn below the lowest pin's ladder pads.
         pad_ref = {"block": pad_block(pad_signal, pads), "port": pad_signal}
         if connect_at == "high":
-            legs.append({
-                "from_pin": {"block": near[0]["name"], "port": port},
-                "to_pin": pad_ref,
-                "waypoints_um": [[trunk_x, near[1][1]]],
-            })
-            segs += [(pad_x, BUNDLE_PAD_Y, trunk_x, near[1][1])]
+            waypoints = [[trunk_x, near[1]]]
         else:
-            y_join = near[1][1] - PIN_LADDER_CLEAR_UM
-            waypoints = [[near[1][0] - PIN_X_JOIN_OFFSET_UM, y_join],
+            y_join = near[1] - PIN_LADDER_CLEAR_UM
+            waypoints = [[near[0] - PIN_X_JOIN_OFFSET_UM, y_join],
                          [trunk_x, y_join]]
-            pad_port = pad_ports[pad_signal]
-            legs.append({
-                "from_pin": {"block": near[0]["name"], "port": port},
-                "to_pin": pad_ref,
-                "waypoints_um": waypoints,
-            })
-            facing[(near[0]["name"], port)] = NEAR_PIN_FACING
-            segs += _segments(_routed_leg(
-                near[1], NEAR_PIN_FACING, waypoints,
-                (pad_port["x_um"], pad_port["y_um"]),
-                pad_port["direction_deg"], BUNDLE_WIDTH_UM))
+        legs.append({"from_pin": {"block": near_row["name"], "port": port},
+                     "to_pin": pad_ref, "waypoints_um": waypoints})
+
+        # Each block contributes one port to this bundle.
+        endpoints = {}
+        for row, xy in pins:
+            direction = facing.get((row["name"], port), PIN_DIRECTION[row["cell"]][port])
+            endpoints[row["name"]] = (xy, direction)
+        pad_port, = padring_ports([bundle_pad(pad_signal, pads)])
+        endpoints[pad_ref["block"]] = ((pad_port["x_um"], pad_port["y_um"]),
+                                       pad_port["direction_deg"])
+        segs = []
+        for leg in legs:
+            start, start_dir = endpoints[leg["from_pin"]["block"]]
+            end, end_dir = endpoints[leg["to_pin"]["block"]]
+            points = _routed_leg(start, start_dir, leg["waypoints_um"],
+                                 end, end_dir, BUNDLE_WIDTH_UM)
+            segs.extend(_segments(points))
         refs = [{"block": r["name"], "port": port} for r, _ in pins]
         refs.append(pad_ref)
         role = BUNDLE_NETS[net][0]
