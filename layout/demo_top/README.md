@@ -1,9 +1,11 @@
 # demo_top — the nine-bit Run 3 demo block and its pad table
 
-`demo_top.gds` places what the 3 × 3 SPI-addressed antifuse demo needs between
-its pads, in one core, with the digital macro re-sized for nine bits. It is a
-**placement, not a routed chip**: nothing here is connected, the analog legs are
-the measured block placed as drawn, and intended-top LVS reports a mismatch. The sizing it
+`demo_top.gds` places and routes the intra-core and dedicated-pad connections
+of what the 3 × 3 SPI-addressed antifuse demo needs between its pads, in one
+core, with the digital macro re-sized for nine bits. The 16 previously open
+intra-core and dedicated-pad connections are routed on top-level Metal2–Metal5
+and Via2–Via4 (issue #722), while host-owned pad wiring (#724), final density
+fill (#725), and intended-top LVS closure (#723) remain open. The sizing it
 follows is PR #599 (`feature/issue-595` @ `5a79b9e7`), which was open under a
 ratification hold and not on `main` when this was generated: its pad counts
 and charging conventions are cited from that branch, not restated as ratified.
@@ -62,9 +64,9 @@ Coordinates are µm in the top cell, origin at the core's lower-left corner.
 | Block | Where | What |
 |---|---|---|
 | `antifuse_digital_top` at N = 3 | x 5, y 84 → 211.19 µm square | The routed nine-bit macro, `rtl/pnr/n3/antifuse_digital_top.gds`; measured and characterized in [`rtl/characterization/REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md). |
-| `demo_legs` | x 39, y 5 → 143.92 × 68.80 µm | The program and read legs with their interlocks and join, **placed as drawn** ([`layout/demo_legs`](../demo_legs/README.md), issue #634): the measured block in place of PR #599's 200 × 50 µm allowance. The legs reach the array's selectors in [`layout/demo_analog`](../demo_analog/README.md); the chip-level routes between this block and `array_3x3` are not drawn here (the opens are measured below). |
+| `demo_legs` | x 39, y 5 → 143.92 × 68.80 µm | The program and read legs with their interlocks and join, **placed as drawn** ([`layout/demo_legs`](../demo_legs/README.md), issue #634): the measured block in place of PR #599's 200 × 50 µm allowance. Connected to `digital_n3`, `array_3x3` and its three dedicated pads (`VPP`, `VCLAMP`, `IREF`) on top-level Metal3–Metal5 (#722). |
 | `array_3x3` | x 232, y 5 → 190.63 × 510.36 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
-| Dedicated pad sites | y −360 → −10, x 0–416 | Four bare pads (Metal5, 60 µm opening, label) at the template footprint, one per 104 × 350 µm ring position, unconnected. |
+| Dedicated pad sites | y −360 → −10, x 0–416 | Four bare pads (Metal5, 60 µm opening, label) at the template footprint, one per 104 × 350 µm ring position, routed to `legs.VPP`, `array_3x3.VDDH_I`, `legs.VCLAMP` and `legs.IREF` (#722). |
 
 The composed stream is verified after every run by reading it back with
 KLayout: all three blocks lie inside the core without overlapping, each sits
@@ -154,11 +156,13 @@ pad). Electrical evidence lives in
 
 ## Not claimed
 
-- No routing, no pad cell, clamp or ESD structure; the dedicated sites are bare
-  pads at the template footprint.
-- No routing between the legs and the array at this level: the legs are placed
-  as drawn, and their routed assembly with the array is `layout/demo_analog`.
-- The host pad wiring, final density fill and electrical signoff remain open.
+- No pad cell, clamp or ESD structure; the dedicated sites are bare pads at
+  the template footprint.
+- No host-owned pad wiring: the 14 host-shared pads (`SCLK`, `CS_N`, `MOSI`,
+  `MISO`, `clk`, `rst_n`, `DVDD` ×4, `DVSS` ×4), digital `VDD`/`VSS`, `legs.VDD`,
+  `array_3x3.VDDL`, and host assignment of the analog return remain open (#724).
+- Final density fill (#725), closure of the full intended-top LVS comparison
+  (#723), and electrical signoff remain open.
 - Programming yield, read margin, and the electrical behavior of anything
   placed here. The digital macro's own timing at every corner is in
   `REPORT_N3.md`; its `ss_125C_1v62` setup result is closed there, and
@@ -167,9 +171,11 @@ pad). Electrical evidence lives in
 
 ## Standalone findings
 
-**Not ready for pre-GDS disclosure review.** Checked design
-`d0c26f82d436e8613dbc3bcf4d6939a192a05a2a`, cell `demo_top`, standalone GDS
-SHA-256 `d4be5f8bf9b4a6408213c052956e27d336c09befb71913d51c9e16c25f99efbe`.
+**Not ready for pre-GDS disclosure review.** Checked routed cell `demo_top`,
+standalone GDS SHA-256
+`d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4` (issue #722;
+previous placed baseline from PR #703 was `d0c26f82d436e8613dbc3bcf4d6939a192a05a2a` /
+`d4be5f8bf9b4a6408213c052956e27d336c09befb71913d51c9e16c25f99efbe`).
 This revision reserves a bench VPP pad for the program leg and three further
 dedicated sites for VDDH_I, VCLAMP and IREF. Changing to an integrated supply
 under #637 or #639 requires checking the resulting top. The generator's readback and the
@@ -181,10 +187,10 @@ The 423 × 881 µm envelope includes the pad strip.
 
 | Check on this GDS | Result | Attribution |
 |---|---|---|
-| [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 83 exercised rules | The report lists the exercised rules, inapplicable layers and unmodeled rules. |
-| [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
-| [Intended-top LVS](lvs_report.json) | Mismatch, 205 errors | 2,378 layout nets versus 2,364 intended, 2,309 paired. Both have 5,132 devices, of which 5,033 paired. KLT reports 59 split and 45 merged nets, 99 unmatched devices, one rejected VSS anchor and one pin-count error. |
-| [wafer.space precheck of the composed quarter slot](precheck/README.md) | Rejected | Separate die, hash, deck pin, stage results and frame-only control in the linked report. |
+| [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 83 exercised rules | Unchanged from the placed baseline (0 new markers from top-level routing). The report lists the exercised rules, inapplicable layers and unmodeled rules. |
+| [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | Unchanged from the placed baseline (0 new spacing, width, via, enclosure or antenna markers from top-level routing; `VCLAMP` uses a Metal3 pad-channel bridge to stay within `ANT.16_i_ANT.6`). `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
+| [Intended-top LVS](lvs_report.json) | Mismatch, 12,830 errors | 2,363 layout nets versus 2,364 intended (down from 2,378 on the placed baseline as the 16 routed opens collapsed 15 previously separate net pairs/triple; 475 paired). Both have 5,132 devices (521 paired). KLT reports 1,884 split and 1,885 merged nets, 9,060 unmatched device records, and one pin-count error (435 layout pins versus 16 reference pins); full LVS closure is tracked in #723. |
+| [wafer.space precheck of the composed quarter slot](precheck/README.md) | Rejected (placed baseline `d0c26f82`) | Separate die, hash, deck pin, stage results and frame-only control from the earlier placed revision in the linked report; filled-die precheck is tracked in #725. |
 
 The hierarchy contains Candidate 1 and its G2x split. It contains no
 `nfet_10v0_asym` cell, and neither standalone deck reports a PCell-internal
@@ -203,52 +209,54 @@ anchors same-name boundary pins and checks the pin count. It maps the library's
 5 V MOS model names to KLT's extracted NFET/PFET classes for topology.
 Oxide-flavour equivalence, resistor value and capacitor geometry are outside this comparison.
 
-KLT promoted internal layout labels to pins and reports 450 layout pins versus
-16 reference pins. The reported `matched` pin count of 451 exceeds both sides.
-To resolve ambiguously named pins, the [endpoint probe](probe_endpoints.py)
-independently traverses Metal1–Metal5 and their four via layers in the standalone GDS.
-All 47 block and pad labels land on distinct metal islands. The table gives their
-island IDs in endpoint order. No two of these labeled endpoints are metal-shorted
-or swapped onto one another. KLT's merged/split diagnostics elsewhere in the
-device graph remain open until a routed top can be compared. [Coordinates and layers](endpoints.json)
+KLT promoted internal layout labels to pins and reports 435 layout pins versus
+16 reference pins (anchoring `IREF`, `VCLAMP`, `VDDH_I`, `VDDL` and `VPP`).
+To resolve ambiguously named pins independently of LVS pin promotion, the
+[endpoint probe](probe_endpoints.py) traverses Metal1–Metal5 and their four via
+layers in the standalone GDS. Across the 47 block and pad labels, the routed GDS
+partitions cleanly into **14 intended pairs, one triple (`legs.VSS`,
+`array_3x3.VSS`, `array_3x3.PLG_I`) and 16 isolated singletons** — closing all
+16 opens measured on the placed baseline (where all 47 pins were singletons)
+with zero shorts or swapped bits (`tests/test_demo_top.py`). Full intended-top
+LVS closure remains open under #723. [Coordinates and layers](endpoints.json)
 
 | Expected endpoints | Observed metal islands | Disposition |
 |---|---|---|
-| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1508→1310, 1643→1648, 1605→1650 | Three opens |
-| Digital `col_onehot[0,1,2]` → array `CSEL_0,1,2` | 1520→30, 1604→61, 1489→419 | Three opens |
-| Digital `prog_en` / `read_en` → legs `PROG_EN` / `READ_EN` | 455→26, 1247→39 | Two opens |
-| Legs `RDATA` → digital `sense_in` | 59→1560 | Open |
-| Legs `BLG_I` → array `BLG_I` | 40→58 | Open |
-| Legs `VSS` → array `VSS` ← array `PLG_I` | 16→29←1646 | Both return connections open on metal. The extraction deck uses a common substrate. |
-| Dedicated pads `VPP`, `VDDH_I`, `VCLAMP`, `IREF` → legs `VPP`, array `VDDH_I`, legs `VCLAMP`, legs `IREF` | 5→1, 4→25, 3→53, 2→54 | Four opens. LVS lists like-named pairs for all four pins. |
+| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1304→1304, 1632→1632, 1634→1634 | Connected (3 of 3) |
+| Digital `col_onehot[0,1,2]` → array `CSEL_0,1,2` | 26→26, 53→53, 424→424 | Connected (3 of 3) |
+| Digital `prog_en` / `read_en` → legs `PROG_EN` / `READ_EN` | 432→432, 1238→1238 | Connected (2 of 2) |
+| Legs `RDATA` → digital `sense_in` | 1553→1553 | Connected |
+| Legs `BLG_I` → array `BLG_I` | 35→35 | Connected |
+| Legs `VSS` → array `VSS` ← array `PLG_I` | 14→14←14 | Connected on metal (3-pin return island). Separate from digital `VSS` (52) on metal. |
+| Dedicated pads `VPP`, `VDDH_I`, `VCLAMP`, `IREF` → legs `VPP`, array `VDDH_I`, legs `VCLAMP`, legs `IREF` | 3→3, 23→23, 2→2, 1→1 | Connected (4 of 4) |
 
 **Supply pairs.** The routed DEF declares `VDD (PIN VDD) (* VNW) (* VDD)`
 and `VSS (PIN VSS) (* VPW) (* VSS)`. On metal, all 1,867 placed library
 instances (including physical-only cells) reach the digital macro's own VDD
-island 65 and VSS island 64 at their same-name Metal1 rail labels.
+island 56 and VSS island 52 at their same-name Metal1 rail labels.
 The intended-top LVS lists layout VDD → reference VDD and a second layout
-VDD → LEG_VDD, and warns of two disconnected VDD nets. It rejects VSS → VSS
-and reports a merge involving VSS_ANALOG. Its dedicated gate-level power checker
-reads `unchecked` for this SPICE reference. Host DVDD/DVSS → digital VDD/VSS
-await host routing. VNW and VPW are bound within the reference library according
-to the DEF and excluded as independent pin expectations under
-[#484](https://github.com/2AMLogic/gf180-antifuse/pull/484) and
-[#631](https://github.com/2AMLogic/gf180-antifuse/issues/631).
+VDD → LEG_VDD, and warns of two disconnected VDD nets. Its dedicated gate-level
+power checker reads `unchecked` for this SPICE reference. Host DVDD/DVSS →
+digital VDD/VSS await host routing (#724). VNW and VPW are bound within the
+reference library according to the DEF and excluded as independent pin
+expectations under [#484](https://github.com/2AMLogic/gf180-antifuse/pull/484)
+and [#631](https://github.com/2AMLogic/gf180-antifuse/issues/631).
 
-Legs VDD (island 17) is LEG_VDD. Array VDDL (24) is VDDL. The analog reference
-exposes separate supply pins and joins the two analog returns. Assignment of
-each positive rail and the analog return to a host pad is unresolved. The
-reference keeps those three external nodes separate from digital VDD/VSS.
+Legs VDD (island 15) is LEG_VDD. Array VDDL (22) is VDDL. The analog reference
+exposes separate supply pins and joins the two analog returns (island 14).
+Assignment of each positive rail and the analog return to a host pad is
+unresolved. The layout and reference both keep those three external nodes
+separate from digital VDD (56) and VSS (52) on metal.
 [Supply inventory, OI-2, OI-6 and OI-8](../../spec/supply-domains-decision.md)
 
-**Host boundary.** The host supplies SCLK→sclk (1291), CS_N→cs_n (1644),
-MOSI→mosi (1645), clk→clk (603) and rst_n→rst_n (1601). Digital miso (1633)
-and miso_oe (1159) are separate data and output-enable inputs to the host
+**Host boundary.** The host supplies SCLK→sclk (1282), CS_N→cs_n (1630),
+MOSI→mosi (1629), clk→clk (591) and rst_n→rst_n (1585). Digital miso (1618)
+and miso_oe (1150) are separate data and output-enable inputs to the host
 MISO driver. The host must release the pad when the synchronized select
-deasserts. KLT lists these seven logical correspondences. The six physical
-signal pads and four DVDD/four DVSS pads belong to the host and their wires
-are absent from the standalone GDS. Digital busy, row_sel and col_sel have no
-assigned host pads. [Pad table](pad_table.json) · [Output-enable logic](../../rtl/antifuse_spi_regs.v)
+deasserts. The six physical signal pads and four DVDD/four DVSS pads belong to
+the host and their wires are absent from the standalone GDS. Digital busy
+(1561), row_sel (1335, 1389) and col_sel (1203, 1455) have no assigned host
+pads. [Pad table](pad_table.json) · [Output-enable logic](../../rtl/antifuse_spi_regs.v)
 
 ### Replay the standalone checks
 

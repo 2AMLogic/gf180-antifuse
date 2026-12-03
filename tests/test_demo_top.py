@@ -305,5 +305,125 @@ class PinnedReleaseTests(unittest.TestCase):
             self.assertIn(command, ci)
 
 
+EXPECTED_ENDPOINT_GROUPS = frozenset({
+    # 6 row/col select routes (digital -> array)
+    frozenset({"digital_n3.row_onehot[0]", "array_3x3.RSEL_0"}),
+    frozenset({"digital_n3.row_onehot[1]", "array_3x3.RSEL_1"}),
+    frozenset({"digital_n3.row_onehot[2]", "array_3x3.RSEL_2"}),
+    frozenset({"digital_n3.col_onehot[0]", "array_3x3.CSEL_0"}),
+    frozenset({"digital_n3.col_onehot[1]", "array_3x3.CSEL_1"}),
+    frozenset({"digital_n3.col_onehot[2]", "array_3x3.CSEL_2"}),
+    # 3 digital <-> legs control/sense routes
+    frozenset({"digital_n3.prog_en", "legs.PROG_EN"}),
+    frozenset({"digital_n3.read_en", "legs.READ_EN"}),
+    frozenset({"digital_n3.sense_in", "legs.RDATA"}),
+    # 1 shared bit-line join (legs -> array)
+    frozenset({"legs.BLG_I", "array_3x3.BLG_I"}),
+    # 2 analog return joins forming one triple (legs.VSS, array.VSS, array.PLG_I)
+    frozenset({"legs.VSS", "array_3x3.VSS", "array_3x3.PLG_I"}),
+    # 4 dedicated pad routes
+    frozenset({"pads.VPP", "legs.VPP"}),
+    frozenset({"pads.VDDH_I", "array_3x3.VDDH_I"}),
+    frozenset({"pads.VCLAMP", "legs.VCLAMP"}),
+    frozenset({"pads.IREF", "legs.IREF"}),
+    # 16 isolated singletons (host-owned signals/supplies, separate analog supplies, unused digital outs)
+    frozenset({"array_3x3.VDDL"}),
+    frozenset({"digital_n3.VDD"}),
+    frozenset({"digital_n3.VSS"}),
+    frozenset({"digital_n3.busy"}),
+    frozenset({"digital_n3.clk"}),
+    frozenset({"digital_n3.col_sel[0]"}),
+    frozenset({"digital_n3.col_sel[1]"}),
+    frozenset({"digital_n3.cs_n"}),
+    frozenset({"digital_n3.miso"}),
+    frozenset({"digital_n3.miso_oe"}),
+    frozenset({"digital_n3.mosi"}),
+    frozenset({"digital_n3.row_sel[0]"}),
+    frozenset({"digital_n3.row_sel[1]"}),
+    frozenset({"digital_n3.rst_n"}),
+    frozenset({"digital_n3.sclk"}),
+    frozenset({"legs.VDD"}),
+})
+
+
+def partition_by_island(pins: dict) -> frozenset[frozenset[str]]:
+    """Group qualified pin names by their measured metal-stack island id."""
+    by_island: dict[int, set[str]] = {}
+    for pin, entry in pins.items():
+        by_island.setdefault(entry["island"], set()).add(pin)
+    return frozenset(frozenset(group) for group in by_island.values())
+
+
+class EndpointConnectivityTests(unittest.TestCase):
+    """Physical pin-island membership on demo_top.gds (issue #722)."""
+
+    def setUp(self):
+        self.endpoints = json.loads((ROOT / "layout/demo_top/endpoints.json").read_text())
+        self.gds_sha256 = hashlib.sha256((ROOT / "layout/demo_top/demo_top.gds").read_bytes()).hexdigest()
+
+    def test_expected_partition_shape(self):
+        sizes = sorted(len(g) for g in EXPECTED_ENDPOINT_GROUPS)
+        self.assertEqual(sizes.count(1), 16)
+        self.assertEqual(sizes.count(2), 14)
+        self.assertEqual(sizes.count(3), 1)
+        self.assertEqual(sum(sizes), 47)
+
+    def test_routed_endpoints_match_expected_pin_groups(self):
+        self.assertEqual(self.endpoints["top"], "demo_top")
+        self.assertEqual(self.endpoints["sha256"], self.gds_sha256)
+        pins = self.endpoints["pins"]
+        expected_pins = frozenset().union(*EXPECTED_ENDPOINT_GROUPS)
+        self.assertEqual(set(pins), expected_pins)
+        self.assertEqual(partition_by_island(pins), EXPECTED_ENDPOINT_GROUPS)
+
+    def test_digital_stdcell_rails_remain_on_digital_supply_islands(self):
+        pins = self.endpoints["pins"]
+        rails = self.endpoints["digital_library_rail_islands"]
+        total = self.endpoints["digital_library_instances"]
+        self.assertEqual(total, 1867)
+        for supply in ("VDD", "VSS"):
+            pin_island = str(pins[f"digital_n3.{supply}"]["island"])
+            self.assertEqual(rails[supply], {pin_island: total})
+        self.assertNotEqual(pins["digital_n3.VSS"]["island"], pins["array_3x3.VSS"]["island"])
+        self.assertNotEqual(pins["digital_n3.VDD"]["island"], pins["legs.VDD"]["island"])
+        self.assertNotEqual(pins["digital_n3.VDD"]["island"], pins["array_3x3.VDDL"]["island"])
+
+    def test_negative_controls_detect_opens_swapped_bits_and_shorts(self):
+        all_pins = sorted(frozenset().union(*EXPECTED_ENDPOINT_GROUPS))
+        # Placed baseline control: all 47 pins on distinct islands
+        placed_baseline = {pin: {"island": idx} for idx, pin in enumerate(all_pins)}
+        self.assertNotEqual(partition_by_island(placed_baseline), EXPECTED_ENDPOINT_GROUPS)
+
+        # Build a valid synthetic mapping with arbitrary island IDs
+        valid = {}
+        for idx, group in enumerate(sorted(EXPECTED_ENDPOINT_GROUPS, key=sorted), start=100):
+            for pin in group:
+                valid[pin] = {"island": idx}
+        self.assertEqual(partition_by_island(valid), EXPECTED_ENDPOINT_GROUPS)
+
+        # Swapping two RSEL destinations preserves all group sizes (14 pairs, 1 triple, 16 singletons)
+        swapped = {pin: dict(entry) for pin, entry in valid.items()}
+        swapped["array_3x3.RSEL_0"]["island"], swapped["array_3x3.RSEL_1"]["island"] = (
+            swapped["array_3x3.RSEL_1"]["island"],
+            swapped["array_3x3.RSEL_0"]["island"],
+        )
+        swapped_partition = partition_by_island(swapped)
+        self.assertEqual(sorted(len(g) for g in swapped_partition), sorted(len(g) for g in EXPECTED_ENDPOINT_GROUPS))
+        self.assertNotEqual(swapped_partition, EXPECTED_ENDPOINT_GROUPS)
+
+        # Shorting two distinct nets together fails
+        shorted = {pin: dict(entry) for pin, entry in valid.items()}
+        shorted["legs.VPP"]["island"] = shorted["array_3x3.VDDH_I"]["island"]
+        shorted["pads.VPP"]["island"] = shorted["array_3x3.VDDH_I"]["island"]
+        self.assertNotEqual(partition_by_island(shorted), EXPECTED_ENDPOINT_GROUPS)
+
+    def test_refreshed_reports_bind_to_committed_gds_hash(self):
+        expected = f"sha256:{self.gds_sha256}"
+        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json"):
+            report = json.loads((ROOT / "layout/demo_top" / name).read_text())
+            actual = report.get("provenance", {}).get("input", {}).get("content_hash")
+            self.assertEqual(actual, expected, f"{name} is not bound to current demo_top.gds")
+
+
 if __name__ == "__main__":
     unittest.main()

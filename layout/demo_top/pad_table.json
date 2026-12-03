@@ -275,7 +275,7 @@
       73.8
     ],
     "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; routed to the array's selectors in layout/demo_analog (#634)",
-    "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634); the chip-level routes between this block and array_3x3 are not drawn here (#636)"
+    "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634), and joined to digital_n3, array_3x3 and its dedicated pads here (#722)"
   },
   "matrix_pitch_um": [
     12,
@@ -320,10 +320,9 @@
     ]
   },
   "not_claimed": [
-    "No routing: the pads, the digital macro and the array are placed, not connected.",
-    "No routing between the legs and the array at this level: the legs are placed as drawn; their routed assembly with the array is layout/demo_analog.",
+    "No host-owned pad wiring: the 14 host-shared pads (SCLK, CS_N, MOSI, MISO, clk, rst_n, DVDD x4, DVSS x4), digital VDD/VSS, legs VDD, array VDDL and the analog-return host pad assignment remain open (#724).",
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
-    "No chip-level DRC or LVS of this top (follow-up issue).",
+    "No final density fill or full intended-top LVS closure (#723, #725).",
     "Programming yield, read margin and the electrical behavior of anything placed here.",
     "PR #599's figures are a citation from its branch, not a ratified sizing."
   ],
