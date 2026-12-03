@@ -20,15 +20,17 @@ render() refuses to build the report while that row disagrees with the
 committed P&R or STA report.
 """
 
-import argparse
-import hashlib
 import json
 import math
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-TOP = "antifuse_digital_top"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from replay_sdf import NOMINAL as SDF_CORNER
+from replay_sdf import ROOT as ROOT
+from replay_sdf import TOP, digest, read, require
+from report import CONSTRAINTS, check_routed_sta, passed_cases, run_cli
+
 SYNTH = f"rtl/synth/n3/{TOP}.synth.report.json"
 SYNTH_REQ = f"rtl/synth/n3/{TOP}.synth.json"
 NETLIST = f"rtl/synth/n3/{TOP}_synth.v"
@@ -49,7 +51,6 @@ REPORT = "rtl/characterization/REPORT_N3.md"
 INPUTS = (SYNTH, SYNTH_REQ, NETLIST, PNR, PNR_REQ, STA, STA_REQ, SDF_STA_REQ, FV, FV_REQ, SDF,
           SDF_REQ, SUITE, f"rtl/pnr/n3/{TOP}.gds", f"rtl/pnr/n3/{TOP}.def",
           f"rtl/pnr/n3/{TOP}_routed.v", f"rtl/sta/n3/{TOP}.spef")
-CONSTRAINTS = {"clock_port": "clk", "clock_period_ns": 50, "output_delay_ns": 0}
 # The N = 3 P&R request adds what closes ss_125C_1v62 (issue #646); the STA
 # request keeps CONSTRAINTS alone, so the reported slack is against the true clock.
 SETUP_MARGIN_NS = 6.0
@@ -57,7 +58,6 @@ SETUP_MARGIN_NS = 6.0
 # PR #8476): the pin rtl/pnr/run_pnr.sh --n3 and rtl/sta/run_sta.sh --n3 use.
 KLT_PIN = "e2e4ae09267bb916c90ea90efd49b91fcf6fc91f"
 KLT_SHORT = "g" + KLT_PIN[:12]  # what a pinned build reports after the "+"
-SDF_CORNER = "tt_025C_1v80"
 SWEEP_ISSUE = "#646"
 SWEEP_GAP = "2AMLogic/klayout-tools#8464"
 # The five seed-sweep attempts of issue #646 (its first ruling) at ss_125C_1v62,
@@ -93,31 +93,6 @@ MARGIN = (
     {"setup_margin_ns": SETUP_MARGIN_NS, "place_wns_ns": 6.2799, "inflow_ns": 4.63818,
      "slack_ns": 3.3044, "tns_ns": 0.0, "paths": 0, "kept": "committed route"},
 )
-
-
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
-
-
-def read(path):
-    return json.loads((ROOT / path).read_text())
-
-
-def digest(path):
-    return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
-
-
-def passed(report):
-    tests = report["tests"]
-    require(
-        report["status"] == "pass"
-        and report["test_count"] == report["passed_count"] == 21
-        and report["failed_count"] == report["skipped_count"] == 0
-        and all(t["status"] == "passed" for t in tests),
-        "functional envelope has a missing, skipped or failed case",
-    )
-    return sorted(t["name"] for t in tests)
 
 
 def closure(worst_setup, pnr, inflow, klt):
@@ -240,24 +215,11 @@ def closure(worst_setup, pnr, inflow, klt):
     return lines
 
 
-def measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotated, synth32, pnr32, fv32,
-            pnr_request):
+def measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotated, fv32, pnr_request):
     require(synth["parameters"] == {"N": 3} and synth["status"] == "ok", "synth was not run at N = 3")
     require(synth["structural"]["latches"] == 0, "latches in the synthesized netlist")
-    require(
-        pnr["status"] == "ok"
-        and pnr["stage_reached"] == "route"
-        and sta["status"] == "ok"
-        and sta["geometry_source"] == "routed"
-        and sta["clock_mode"] == "ideal",
-        "missing completed routed implementation or ideal-clock STA",
-    )
-    for report, path in ((pnr, NETLIST), (sta, f"rtl/pnr/n3/{TOP}.def")):
-        require(
-            report["provenance"]["input"]["content_hash"] == "sha256:" + digest(path),
-            f"provenance does not match the committed {path}",
-        )
-    require(request["constraints"] == CONSTRAINTS, "unexpected implementation timing constraints")
+    check_routed_sta(pnr, sta, request, netlist_path=NETLIST, def_path=f"rtl/pnr/n3/{TOP}.def")
+    require(sta["clock_mode"] == "ideal", "missing completed routed implementation or ideal-clock STA")
     require(
         pnr_request["constraints"] == {**CONSTRAINTS, "setup_margin_ns": SETUP_MARGIN_NS},
         "unexpected P&R timing constraints",
@@ -280,8 +242,6 @@ def measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotat
     for key in ("core_area_um2", "die_area_um2", "utilization_pct", "wirelength_um"):
         require(type(pnr[key]) in (float, int) and math.isfinite(pnr[key]) and pnr[key] > 0, f"invalid {key}")
     for c in sta["corners"]:
-        for metric in ("worst_slack_ns", "worst_hold_slack_ns", "estimated_power_mw", "fmax_mhz"):
-            require(type(c[metric]) in (float, int) and math.isfinite(c[metric]), f"{c['corner']}: invalid {metric}")
         a = c["spef_annotation"]
         require(a["annotation_complete"] and a["design_nets_annotated"] == a["design_nets_total"],
                 f"{c['corner']}: SPEF annotation incomplete")
@@ -295,8 +255,10 @@ def measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotat
         and len({json.dumps(c["constraint_completeness"], sort_keys=True) for c in sta["corners"]}) == 1,
         "SPEF coverage or CDC exceptions differ across corners",
     )
-    names = passed(zero)
-    require(names == passed(annotated) == passed(fv32), "case sets differ between N = 3 and N = 32")
+    require(
+        passed_cases(zero, 21) == passed_cases(annotated, 21) == passed_cases(fv32, 21),
+        "case sets differ between N = 3 and N = 32",
+    )
     require(not zero["environment"]["sdf"] and zero["environment"]["env"] == {}, "zero-delay run is not plain")
     sdf_env = annotated["environment"]
     require(sdf_env["sdf"]["annotated"] and sdf_env["sdf"]["partial"], "SDF run is not annotated")
@@ -313,11 +275,10 @@ def measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotat
 
 def render():
     synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotated, pnr_request = [
-        read(ROOT / p) for p in (SYNTH, PNR, STA, STA_REQ, SDF_STA_REQ, SDF_REQ, FV, SDF, PNR_REQ)
+        read(p) for p in (SYNTH, PNR, STA, STA_REQ, SDF_STA_REQ, SDF_REQ, FV, SDF, PNR_REQ)
     ]
-    synth32, pnr32, fv32 = [read(ROOT / p) for p in (N32_SYNTH, N32_PNR, N32_FV)]
-    measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotated, synth32, pnr32, fv32,
-            pnr_request)
+    synth32, pnr32, fv32 = [read(p) for p in (N32_SYNTH, N32_PNR, N32_FV)]
+    measure(synth, pnr, sta, request, sdf_sta_request, fv_request, zero, annotated, fv32, pnr_request)
     inflow = {c["name"]: c["setup_slack_ns"] for c in pnr["corners"]}
     corners = sta["corners"]
     nets = corners[0]["spef_annotation"]
@@ -443,19 +404,9 @@ def render():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true")
-    args = parser.parse_args()
-    markdown = render()
-    if args.write:
-        (ROOT / REPORT).write_text(markdown)
-    else:
-        require((ROOT / REPORT).read_text() == markdown, f"stale {REPORT}; rerun with --write")
-    print(f"{REPORT} {'written' if args.write else 'verified'}: N = 3 route, 15 STA corners, 21/21 zero-delay and SDF")
+    wrote = run_cli(__doc__, lambda: {REPORT: render()})
+    print(f"{REPORT} {'written' if wrote else 'verified'}: N = 3 route, 15 STA corners, 21/21 zero-delay and SDF")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (KeyError, OSError, TypeError, ValueError) as error:
-        sys.exit(str(error))
+    main()
