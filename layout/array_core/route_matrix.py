@@ -15,7 +15,7 @@ from assemble_run3_top import PIN_OFFSET_UM
 from candidate1_points import POINTS as C1_POINTS
 from candidate2_points import POINTS as C2_POINTS
 from candidate3_points import POINTS as C3_POINTS
-from gds_helpers import METALS, VIAS, wire as box_wire, write_gds
+from gds_helpers import METALS, VIAS, via, wire as box_wire, write_gds
 
 # Region III wide-access cells sit outside the representative Run 3 assembly.
 # Their plate landing shares the existing diffusion strap, and each body
@@ -113,8 +113,7 @@ def draw(region, dest):
 
     def ladder(x, y, lower, upper):
         for i in range(lower - 1, upper - 1):
-            wire(VIAS[i], x, y, x, y, 0.26)
-            wire(METALS[i + 1], x, y, x, y)
+            via(layout, top, METALS[i + 1], VIAS[i], x, y, width=0.50)
 
     def label(name, metal, x, y):
         top.shapes(layout.layer(metal, 10)).insert(db.DText(name, x, y))

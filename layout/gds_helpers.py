@@ -36,6 +36,40 @@ def wire(layout, cell, layer, x, y, end_x, end_y, width=0.42):
     cell.shapes(layout.layer(layer, 0)).insert(bounds)
 
 
+def via(layout, cell, upper, cut, x, y, width=0.42, cut_width=0.26):
+    """Draw a via cut and its upper-metal pad at the same center."""
+    wire(layout, cell, cut, x, y, x, y, cut_width)
+    wire(layout, cell, upper, x, y, x, y, width)
+
+
+def read_top_pins(path, name, dbu, *, clear=True):
+    """Read master pin names, metal layers and coordinates in micrometers."""
+    layout = db.Layout()
+    layout.read(str(path))
+    top = layout.top_cell()
+    if layout.dbu != dbu or top is None or top.name != name:
+        raise ValueError(f"Different grid or master name in {name}")
+    pins = {}
+    for metal in METALS:
+        shapes = top.shapes(layout.layer(metal, 10))
+        for text in db.Texts(shapes).each():
+            if text.string in pins:
+                raise ValueError(f"Duplicate {name} port {text.string}")
+            pins[text.string] = (metal, text.x * dbu, text.y * dbu)
+        if clear:
+            shapes.clear()
+    return layout, top, pins
+
+
+def sort_instances_yx(cell):
+    """Restore row/column placement order before writing a copied master."""
+    instances = sorted(((i.cell_inst, i.prop_id) for i in cell.each_inst()),
+                       key=lambda row: (row[0].trans.disp.y, row[0].trans.disp.x))
+    cell.clear_insts()
+    for placement, properties in instances:
+        cell.insert(placement, properties)
+
+
 def write_gds(layout, path, *, dbu=None):
     """Write layout to path without a timestamp, on the given grid when one is named."""
     options = db.SaveLayoutOptions()

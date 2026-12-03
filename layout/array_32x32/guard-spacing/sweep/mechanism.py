@@ -62,14 +62,13 @@ def edge_table(pairs, centers):
 def summarize(instrument_flat, instrument_deep, cell_report, spacing):
     flat = {rule: instrument_flat["rules"][rule] for rule in TRACKED}
     deep = {rule: instrument_deep["rules"][rule] for rule in TRACKED}
+    mdn_edges = edge_table(flat["MDN.5c"]["separation_pairs_ncompsd_pcomp"], flat["MDN.5c"]["centers"])
     return {
         "guard_spacing_um": spacing,
         "mdn5c": {
             "ncomp_clusters": [p["bbox"] for p in flat["MDN.5c"]["ncompsd_extents"]],
-            "edge_table": edge_table(flat["MDN.5c"]["separation_pairs_ncompsd_pcomp"], flat["MDN.5c"]["centers"]),
-            "edges_without_tap_within_limit": [row["edge"] for row in
-                                               edge_table(flat["MDN.5c"]["separation_pairs_ncompsd_pcomp"],
-                                                          flat["MDN.5c"]["centers"]) if not row["within_limit"]],
+            "edge_table": mdn_edges,
+            "edges_without_tap_within_limit": [row["edge"] for row in mdn_edges if not row["within_limit"]],
             "error_edges_flat": flat["MDN.5c"]["final"],
             "error_edges_deep": deep["MDN.5c"]["final"],
         },

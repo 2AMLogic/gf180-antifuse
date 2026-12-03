@@ -12,17 +12,19 @@ every corner.
 import argparse
 from collections import defaultdict
 import csv
-import gzip
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "layout"))
+from native_deck import digest, run, write_gzip_json
+
 SHIFTER = ROOT / "layout/array_addressing"
 POINTS = (0.0, 2.5, 5.0, 10.0, 15.0)
 KLT = ["uvx", "--from", "klayout-tools==0.9.2", "klt"]
@@ -47,8 +49,8 @@ def parasitics(path):
 
 def extract(spacing, work, output, args):
     cells = work / f"cells-{spacing:g}um"
-    subprocess.run(["uv", "run", "--script", str(SHIFTER / "generate.py"), "--spaced-hv10-output", str(cells),
-                    "--guard-spacing-um", repr(spacing)], check=True, capture_output=True, text=True)
+    run(["uv", "run", "--script", str(SHIFTER / "generate.py"), "--spaced-hv10-output", str(cells),
+         "--guard-spacing-um", repr(spacing)])
     gds = cells / "ls_hv10/ls_hv10.gds"
     reference = cells / "ls_hv10/reference.spice"
     destination = output / f"{spacing:g}um"
@@ -61,8 +63,7 @@ def extract(spacing, work, output, args):
     if checked.returncode != 4:
         raise RuntimeError(f"klt pex exited {checked.returncode} at {spacing} µm:\n{checked.stderr[-3000:]}")
     report = json.loads(checked.stdout)
-    with gzip.open(destination / "pex_report.json.gz", "wt") as stream:
-        json.dump(report, stream)
+    write_gzip_json(destination / "pex_report.json.gz", report)
     legs, ground, coupling = parasitics(netlist)
     rows = []
     for net in sorted(legs):
@@ -72,9 +73,9 @@ def extract(spacing, work, output, args):
                      "c_coupling_ff": f"{coupling.get(net, 0) * 1e15:.4f}"})
     record = {
         "guard_spacing_um": f"{spacing:g}",
-        "layout_sha256": sha256(gds.read_bytes()).hexdigest(),
-        "reference_sha256": sha256(reference.read_bytes()).hexdigest(),
-        "netlist_sha256": sha256(netlist.read_bytes()).hexdigest(),
+        "layout_sha256": digest(gds),
+        "reference_sha256": digest(reference),
+        "netlist_sha256": digest(netlist),
         "report": "pex_report.json.gz",
         "netlist": "extracted.spice",
         "extractor": {"klt_version": report["provenance"]["klt_version"], "deck": report["provenance"]["deck"],

@@ -18,7 +18,7 @@ TOP = "array_32x32"
 BANDS = ("I", "II", "III")
 CONTROLS = ("ls_hv06", "ls_hv10", "pg_n06", "pg_n10")
 sys.path.insert(0, str(LAYOUT))
-from gds_helpers import wire as box_wire, write_gds
+from gds_helpers import read_top_pins, sort_instances_yx, wire as box_wire, write_gds
 
 
 @dataclass(frozen=True)
@@ -54,30 +54,11 @@ def master_path(name):
 
 
 def import_master(layout, name, directory):
-    original = db.Layout()
-    original.read(str(directory / (name + ".gds")))
-    src = original.top_cell()
-    if original.dbu != layout.dbu or src.name != name:
-        raise ValueError(f"Different grid or master name in {name}")
-    pins = {}
-    for metal in (34, 36, 42, 46, 81):
-        index = original.layer(metal, 10)
-        for text in db.Texts(src.shapes(index)).each():
-            if text.string in pins:
-                raise ValueError(f"Duplicate {name} port {text.string}")
-            pins[text.string] = (metal, text.x * original.dbu, text.y * original.dbu)
-        # Replace only the top-level terminals. Internal conductor masks remain.
-        src.shapes(index).clear()
+    _source_layout, src, pins = read_top_pins(directory / (name + ".gds"), name, layout.dbu)
     dest = layout.create_cell(name)
     dest.copy_tree(src)
     if name.startswith("array_region_"):
-        # copy_tree traverses KLayout's spatial index in platform-dependent
-        # order. Restore explicit row/column order before the GDS writer.
-        instances = sorted(((i.cell_inst, i.prop_id) for i in dest.each_inst()),
-                           key=lambda row: (row[0].trans.disp.y, row[0].trans.disp.x))
-        dest.clear_insts()
-        for placement, properties in instances:
-            dest.insert(placement, properties)
+        sort_instances_yx(dest)
     return dest, pins
 
 

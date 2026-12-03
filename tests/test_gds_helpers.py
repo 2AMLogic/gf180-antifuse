@@ -120,6 +120,51 @@ class GdsHelpers(unittest.TestCase):
             self.helpers.wire(self.layout, self.top, 42, 0.0, 0.0, 10.0, 10.0)
         self.assertTrue(self.top.shapes(self.layout.layer(42, 0)).is_empty())
 
+    def test_via_keeps_the_same_cut_for_both_pad_widths(self):
+        for kwargs, half_pad in (({}, 210), ({"width": 0.50}, 250)):
+            with self.subTest(kwargs=kwargs):
+                self.top.clear_shapes()
+                self.helpers.via(self.layout, self.top, 36, 35, 1, 2, **kwargs)
+                self.assertEqual(self.boxes(35), (1, db.Box(870, 1870, 1130, 2130)))
+                self.assertEqual(self.boxes(36), (1, db.Box(1000 - half_pad, 2000 - half_pad,
+                                                           1000 + half_pad, 2000 + half_pad)))
+
+    def test_read_top_pins_can_clear_labels_and_preserves_child_labels(self):
+        path = self.work / "pins.gds"
+        child = self.layout.create_cell("child")
+        child.shapes(self.layout.layer(34, 10)).insert(db.Text("internal", 0, 0))
+        self.top.insert(db.CellInstArray(child.cell_index(), db.Trans()))
+        self.top.shapes(self.layout.layer(34, 10)).insert(db.Text("A", 1000, 2000))
+        self.top.shapes(self.layout.layer(81, 10)).insert(db.Text("B", -500, 250))
+        self.helpers.write_gds(self.layout, path)
+        for kwargs, remaining in (({}, 0), ({"clear": False}, 1)):
+            with self.subTest(kwargs=kwargs):
+                layout, top, pins = self.helpers.read_top_pins(path, "top", 0.001, **kwargs)
+                self.assertEqual(pins, {"A": (34, 1, 2), "B": (81, -0.5, 0.25)})
+                for metal in (34, 81):
+                    self.assertEqual(top.shapes(layout.layer(metal, 10)).size(), remaining)
+                self.assertEqual(layout.cell("child").shapes(layout.layer(34, 10)).size(), 1)
+
+    def test_read_top_pins_checks_the_master_grid_name_and_duplicate_ports(self):
+        path = self.stream_of("master.gds", [], text="A")
+        for name, grid in (("other", 0.001), ("top", 0.0005)):
+            with self.subTest(name=name, grid=grid), self.assertRaises(ValueError):
+                self.helpers.read_top_pins(path, name, grid)
+        for metal in (34, 81):
+            self.top.shapes(self.layout.layer(metal, 10)).insert(db.Text("A", 0, 0))
+        self.helpers.write_gds(self.layout, path)
+        with self.assertRaisesRegex(ValueError, "Duplicate top port A"):
+            self.helpers.read_top_pins(path, "top", 0.001)
+
+    def test_sort_instances_orders_by_y_then_x_and_keeps_properties(self):
+        child = self.layout.create_cell("child")
+        for x, y, label in ((-1, 2, "last"), (3, 0, "middle"), (1, 0, "first")):
+            placed = self.top.insert(db.CellInstArray(child.cell_index(), db.Trans(x, y)))
+            placed.set_property(1, label)
+        self.helpers.sort_instances_yx(self.top)
+        self.assertEqual([(i.trans.disp.x, i.trans.disp.y, i.property(1)) for i in self.top.each_inst()],
+                         [(1, 0, "first"), (3, 0, "middle"), (-1, 2, "last")])
+
     def test_write_gds_leaves_every_timestamp_at_zero_and_keeps_or_sets_the_grid(self):
         self.helpers.wire(self.layout, self.top, 34, 0.0, 0.0, 5.0, 0.0, 1.0)
         first, again, coarse = (self.work / name for name in ("first.gds", "again.gds", "coarse.gds"))

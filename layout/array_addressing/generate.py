@@ -3,10 +3,6 @@
 # ///
 """Generate the GF180 array's pass gates and level shifters from real PDK devices."""
 import argparse
-import getpass
-import json
-import os
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -17,7 +13,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 KLT = Path(sys.executable).with_name("klt")
 sys.path.insert(0, str(HERE.parent))
-from gds_helpers import add_leaf, check_stream, wire, write_gds
+from gds_helpers import add_leaf, check_stream, via, wire, write_gds
+from native_deck import mos_seed_params, mos_terminals, run_klt_seed
 
 # Leaf name, target model, drawn gate length and total physical width in µm.
 # LDPMOS has two 4 µm fingers at minimum, versus 5 µm total in ls_hv10.spice.
@@ -40,39 +37,23 @@ CELLS = {
 
 
 def generate_devices(work):
-    # The PDK reads USER while registering its external KLayout PCell library.
-    env = dict(os.environ)
-    env.setdefault("USER", getpass.getuser())
     for name, (model, length, width) in DEVICES.items():
-        flavor = model.split("_")[0]
         if model.endswith("_asym"):
             # Request the original per-finger pull-up width. The measured PDK
             # clamp to 4 µm is recorded in the as-drawn reference.
             params = {"w": 2.5 if name == "ldp8" else width / 2, "l": length}
-            args = ["gen", "--pdk", "gf180mcuA", "--pdk-pcell",
-                    "gf180mcu_klayoutapi/" + model]
+            args = ["--pdk-pcell", "gf180mcu_klayoutapi/" + model]
         else:
-            params = dict(w_um=width, l_um=length, rows=1, cols=1, dummy=0,
-                          flavor=flavor, gate_contact=True, add_guard_ring=True,
-                          ring_gap_side="E", ring_gap_um=1.0, ring_gap_offset_um=-0.7)
-            if model.endswith("_06v0"):
-                params["voltage_flavor"] = "medium_voltage"
-                if flavor == "pfet":
-                    params["ring_padding_um"] = 1.29
-            args = ["gen", "mos_array", "--pdk", "gf180mcuA"]
-        args += ["--params", json.dumps(params), "--cell-name", name, "-o",
-                 str(work / (name + ".gds")), "--format", "json"]
-        result = subprocess.run([KLT, *args], capture_output=True, text=True, env=env)
-        if result.returncode:
-            raise RuntimeError(f"Could not generate {model}: {result.stderr}")
-        (work / (name + ".json")).write_text(result.stdout)
+            params = mos_seed_params(model, length, width)
+            args = ["mos_array"]
+        run_klt_seed(KLT, work, args, params, name)
 
 
 def device_terminals(kind, work, pins):
     """Metal1 contacts and the Metal2 escape x for each real terminal."""
-    drain, gate, source, body = pins
     model, _, width = DEVICES[kind]
     if model.endswith("_asym"):
+        drain, gate, source, body = pins
         gate_y = width / 4 + (1.21 if kind == "ldp8" else 0.91)
         contacts = [(source, -1.72, 0), (source, 1.72, 0), (drain, 0, 0),
                     (gate, -0.87, gate_y), (gate, 0.87, gate_y), (body, 2.48, 0)]
@@ -80,13 +61,7 @@ def device_terminals(kind, work, pins):
             # The inner N+ ring contacts DNWELL. The outer P+ guard is substrate.
             contacts.append(("VSS", 6., 0))
         return [(net, x, y, x) for net, x, y in contacts]
-    ports = {p["name"]: p for p in json.loads((work / (kind + ".json")).read_text())["ports"]}
-    terminals = []
-    for pin, net, dx in (("U0_S", source, -0.30), ("U0_D", drain, 0.32),
-                         ("U0_G", gate, 0), ("TAP_W", body, -0.55)):
-        x, y = ports[pin]["x_um"], ports[pin]["y_um"]
-        terminals.append((net, x, y, x + dx))
-    return terminals
+    return mos_terminals(work, kind, pins)
 
 
 def draw(name, work, destination, guard_spacing_um=0.0):
@@ -102,10 +77,6 @@ def draw(name, work, destination, guard_spacing_um=0.0):
     right = 0.
     endpoints = []
 
-    def via(upper, cut, x, y):
-        wire(layout, top, cut, x, y, x, y, 0.26)
-        wire(layout, top, upper, x, y, x, y)
-
     for call, kind in zip(calls, CELLS[name], strict=True):
         model, length, width = DEVICES[kind]
         if model != call[5]:
@@ -118,7 +89,7 @@ def draw(name, work, destination, guard_spacing_um=0.0):
         right = x + bounds.right + 1.2
         top.insert(db.DCellInstArray(cell.cell_index(), db.DTrans(db.DVector(x, y))))
         for net, px, py, lane in device_terminals(kind, work, call[1:5]):
-            via(36, 35, px + x, py + y)
+            via(layout, top, 36, 35, px + x, py + y)
             wire(layout, top, 36, px + x, py + y, lane + x, py + y)
             endpoints.append((net, lane + x, py + y))
         fingers = 2 if model.endswith("_asym") else 1
@@ -126,7 +97,7 @@ def draw(name, work, destination, guard_spacing_um=0.0):
     buses = {net: round(top.dbbox().top + 2 + 1.25 * i, 3) for i, net in enumerate(nets)}
     for net, x, y in endpoints:
         wire(layout, top, 36, x, y, x, buses[net])
-        via(42, 38, x, buses[net])
+        via(layout, top, 42, 38, x, buses[net])
     for net, y in buses.items():
         left = min(x for n, x, _ in endpoints if n == net)
         wire(layout, top, 42, left, y, right + 1, y)

@@ -119,7 +119,7 @@ def check_consistency(records, problems):
         problems.append("15 µm shifter is not the #583 candidate")
 
 
-def check_mechanism(name, spacing, records, problems, root=MECHANISM):
+def check_mechanism(name, spacing, problems, root=MECHANISM):
     """Recompute each summary from its raw outputs; keep null distances and cell findings as data."""
     directory = root / name
     summary = load_json(directory / "summary.json")
@@ -197,7 +197,7 @@ def problems_found(records_dir=RECORDS, mechanism_dir=MECHANISM, pex_dir=PEX):
         if not (mechanism_dir / name).is_dir() or not (pex_dir / name).is_dir():
             problems.append(f"{name}: mechanism or extraction record missing")
             continue
-        check_mechanism(name, spacing, records, problems, mechanism_dir)
+        check_mechanism(name, spacing, problems, mechanism_dir)
         pex_records[name] = check_pex(name, spacing, records, problems, pex_dir)
     if len(pex_records) == len(POINTS):
         nets = {name: anonymous_nets_normalized(row["net"] for row in evidence["rows"])

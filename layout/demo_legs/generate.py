@@ -11,11 +11,7 @@ interface net has its pin on a fixed x lane shared by both legs, so demo_legs
 stacks the legs and joins them with straight Metal4 runs.
 """
 import argparse
-import getpass
-import hashlib
 import json
-import os
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -28,7 +24,9 @@ NETLISTS = ROOT / "design/netlists"
 KLT = Path(sys.executable).with_name("klt")
 sys.path.insert(0, str(HERE.parent))
 from gds_helpers import add_leaf as seed_leaf
-from gds_helpers import check_stream, wire, write_gds
+from gds_helpers import check_stream, read_top_pins, sort_instances_yx, via, wire, write_gds
+from native_deck import digest, mos_seed_params, mos_terminals, run_klt_seed
+
 LEGS = ("program_leg", "read_leg")
 TOP = "demo_legs"
 # Interface of the composed block in schematic order; BLG_I is the Region I
@@ -64,32 +62,13 @@ def leaf_of(model, length, width):
 
 
 def generate_devices(work):
-    # The PDK reads USER while registering its external KLayout PCell library.
-    env = dict(os.environ)
-    env.setdefault("USER", getpass.getuser())
     for name, (model, length, width, fingers) in MOS.items():
-        flavor = model.split("_")[0]
-        params = dict(w_um=width / fingers, l_um=length, fingers=fingers, rows=1, cols=1, dummy=0,
-                      flavor=flavor, gate_contact=True, add_guard_ring=True,
-                      ring_gap_side="E", ring_gap_um=1.0, ring_gap_offset_um=-0.7)
-        if model.endswith("_06v0"):
-            params["voltage_flavor"] = "medium_voltage"
-            if flavor == "pfet":
-                params["ring_padding_um"] = 1.29
-        run_seed(work, env, "mos_array", params, name)
+        params = mos_seed_params(model, length, width, fingers=fingers)
+        run_klt_seed(KLT, work, ["mos_array"], params, name)
     for name, (model, length, width) in RES.items():
         params = dict(length_um=length, width_um=width, spacing_um=0.5, num=1,
                       dummy=0, rows=1, series=False, flavor="2k", snap=True)
-        run_seed(work, env, "res_array", params, name)
-
-
-def run_seed(work, env, generator, params, name):
-    args = [generator, "--pdk", "gf180mcuA", "--params", json.dumps(params), "--cell-name", name,
-            "-o", str(work / (name + ".gds")), "--format", "json"]
-    result = subprocess.run([KLT, "gen", *args], capture_output=True, text=True, env=env)
-    if result.returncode:
-        raise RuntimeError(f"Could not generate {name}: {result.stderr}")
-    (work / (name + ".json")).write_text(result.stdout)
+        run_klt_seed(KLT, work, ["res_array"], params, name)
 
 
 def add_leaf(layout, path):
@@ -170,14 +149,7 @@ def device_terminals(kind, work, nets):
             x, y = ports[pin]["x_um"], ports[pin]["y_um"]
             terminals.append((net, x, y, x + dx))
         return terminals
-    drain, gate, source, body = nets
-    ports = {p["name"]: p for p in json.loads((work / (kind + ".json")).read_text())["ports"]}
-    terminals = []
-    for pin, net, dx in (("U0_S", source, -0.30), ("U0_D", drain, 0.32),
-                         ("U0_G", gate, 0), ("TAP_W", body, -0.55)):
-        x, y = ports[pin]["x_um"], ports[pin]["y_um"]
-        terminals.append((net, x, y, x + dx))
-    return terminals
+    return mos_terminals(work, kind, nets)
 
 
 def draw_leg(leg, work, destination):
@@ -193,10 +165,6 @@ def draw_leg(leg, work, destination):
     nets = list(ports)
     pin_of = {"BL": "BLG_I"}
 
-    def via(upper, cut, x, y):
-        wire(layout, top, cut, x, y, x, y, 0.26)
-        wire(layout, top, upper, x, y, x, y)
-
     for instance, nets_of_device, model, length, width in rows:
         if model.startswith("ppolyf"):
             kind, fingers = next(n for n, v in RES.items() if v == (model, length, width)), 1
@@ -210,7 +178,7 @@ def draw_leg(leg, work, destination):
         placement = top.insert(db.DCellInstArray(cell.cell_index(), db.DTrans(db.DVector(x, y))))
         placement.set_property(1, instance)
         for net, px, py, lane in device_terminals(kind, work, nets_of_device):
-            via(36, 35, px + x, py + y)
+            via(layout, top, 36, 35, px + x, py + y)
             wire(layout, top, 36, px + x, py + y, lane + x, py + y)
             endpoints.append((net, lane + x, py + y))
             if net not in nets:
@@ -220,7 +188,7 @@ def draw_leg(leg, work, destination):
     pins = {}
     for net, x, y in endpoints:
         wire(layout, top, 36, x, y, x, buses[net])
-        via(42, 38, x, buses[net])
+        via(layout, top, 42, 38, x, buses[net])
     for net, y in buses.items():
         # Interface channels span the whole row so the pin lanes line up.
         public = net in ports and pin_of.get(net, net) in INTERFACE
@@ -239,20 +207,8 @@ def draw_leg(leg, work, destination):
 
 
 def import_master(layout, name, directory):
-    original = db.Layout()
-    original.read(str(directory / name / (name + ".gds")))
-    src = original.top_cell()
-    if original.dbu != layout.dbu or src.name != name:
-        raise ValueError(f"Different grid or master name in {name}")
-    pins = {}
-    for metal in (34, 36, 42, 46, 81):
-        index = original.layer(metal, 10)
-        for text in db.Texts(src.shapes(index)).each():
-            if text.string in pins:
-                raise ValueError(f"Duplicate {name} port {text.string}")
-            pins[text.string] = (metal, text.x * original.dbu, text.y * original.dbu)
-        # Replace only the top-level terminals. Internal conductor masks remain.
-        src.shapes(index).clear()
+    original, src, pins = read_top_pins(directory / name / (name + ".gds"), name, layout.dbu)
+
     def place(cell, inst):
         array = inst.cell_inst
         array.cell_index = layout.cell(inst.cell.name).cell_index()
@@ -279,13 +235,7 @@ def import_master(layout, name, directory):
             dest.shapes(layout.layer(original.get_info(index))).insert(src.shapes(index))
     for inst in src.each_inst():
         place(dest, inst)
-    # copy_tree traverses KLayout's spatial index in platform-dependent
-    # order. Restore the generator's placement order before the GDS writer.
-    instances = sorted(((i.cell_inst, i.prop_id) for i in dest.each_inst()),
-                       key=lambda row: (row[0].trans.disp.y, row[0].trans.disp.x))
-    dest.clear_insts()
-    for placement, properties in instances:
-        dest.insert(placement, properties)
+    sort_instances_yx(dest)
     return dest, pins
 
 
@@ -326,8 +276,7 @@ def compose(destination):
             raise ValueError(f"{name} pin lanes differ between the legs: {sorted(xs)}")
         x = xs.pop()
         for _, _, y in sites:
-            wire(layout, top, 40, x, y, x, y, 0.26)
-            wire(layout, top, 46, x, y, x, y)
+            via(layout, top, 46, 40, x, y)
         if len(sites) == 2:
             ys = sorted(y for _, _, y in sites)
             wire(layout, top, 46, x, ys[0], x, ys[1])
@@ -345,17 +294,17 @@ ALLOWANCE = {"width_um": 200, "height_um": 50, "source": "scripts/size_demo_vari
 
 def footprint(destination):
     """Measured size and revision of the routed block beside the allowance."""
-    def measure(name, path):
+    def measure(path):
         layout = db.Layout()
         layout.read(str(path))
         box = layout.top_cell().dbbox()
         width, height = round(box.width(), 3), round(box.height(), 3)
         return {"gds": path.relative_to(destination).as_posix(),
-                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "sha256": digest(path),
                 "width_um": width, "height_um": height, "area_um2": round(width * height, 3)}
 
-    block = measure(TOP, destination / (TOP + ".gds"))
-    legs = {leg: measure(leg, destination / leg / (leg + ".gds")) for leg in LEGS}
+    block = measure(destination / (TOP + ".gds"))
+    legs = {leg: measure(destination / leg / (leg + ".gds")) for leg in LEGS}
     area = ALLOWANCE["width_um"] * ALLOWANCE["height_um"]
     record = {"block": block, "legs": legs, "allowance": {**ALLOWANCE, "area_um2": area},
               "delta": {key + "_um": round(block[key + "_um"] - ALLOWANCE[key + "_um"], 3)

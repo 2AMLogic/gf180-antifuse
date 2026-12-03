@@ -15,9 +15,11 @@ scripts with no KLayout dependency import the rest as they are. Import this
 module by putting ``layout/`` on ``sys.path`` from the script that uses it.
 """
 from collections import Counter
+import getpass
 import gzip
 from hashlib import sha256
 import json
+import os
 import re
 import subprocess
 
@@ -55,6 +57,57 @@ def run(command, **kwargs):
     if result.returncode:
         raise RuntimeError(f"{command[0]} failed ({result.returncode}):\n{result.stderr[-4000:]}")
     return result.stdout
+
+
+def run_klt_lvs(klt, request_path, gds, reference, work, *, expected_exit):
+    """Run a copy of the LVS request with the caller's inputs and expected exit codes."""
+    request = json.loads(request_path.read_text())
+    request["layout"]["file"] = str(gds)
+    request["reference"]["netlist"] = str(reference)
+    path = work / "check.json"
+    path.write_text(json.dumps(request))
+    result = subprocess.run([klt, "lvs", path, "--format", "json"], check=False, capture_output=True, text=True)
+    if result.returncode not in expected_exit:
+        raise ValueError(f"LVS exit {result.returncode}: {result.stdout[:380]} {result.stderr[-4000:]}")
+    return json.loads(result.stdout)
+
+
+def mos_seed_params(model, length, width, *, fingers=None):
+    """Build the mos_array seed parameters from the drawn length and total width."""
+    flavor = model.split("_")[0]
+    params = {"w_um": width, "l_um": length, "rows": 1, "cols": 1, "dummy": 0, "flavor": flavor,
+              "gate_contact": True, "add_guard_ring": True,
+              "ring_gap_side": "E", "ring_gap_um": 1.0, "ring_gap_offset_um": -0.7}
+    if fingers is not None:
+        params.update(fingers=fingers, w_um=width / fingers)
+    if model.endswith("_06v0"):
+        params["voltage_flavor"] = "medium_voltage"
+        if flavor == "pfet":
+            params["ring_padding_um"] = 1.29
+    return params
+
+
+def run_klt_seed(klt, work, generator_args, params, name, *, pdk="gf180mcuA"):
+    """Generate a seed GDS and save KLT's port report alongside it."""
+    # The PDK reads USER while registering its external KLayout PCell library.
+    env = os.environ.copy()
+    if "USER" not in env:
+        env["USER"] = getpass.getuser()
+    report = run([klt, "gen", *generator_args, "--pdk", pdk, "--params", json.dumps(params),
+                  "--cell-name", name, "-o", str(work / (name + ".gds")), "--format", "json"], env=env)
+    (work / (name + ".json")).write_text(report)
+
+
+def mos_terminals(work, kind, nets):
+    """Metal1 contacts and Metal2 escape x coordinates of a mos_array seed."""
+    drain, gate, source, body = nets
+    ports = {p["name"]: p for p in json.loads((work / (kind + ".json")).read_text())["ports"]}
+    terminals = []
+    for pin, net, dx in (("U0_S", source, -0.30), ("U0_D", drain, 0.32),
+                         ("U0_G", gate, 0), ("TAP_W", body, -0.55)):
+        x, y = ports[pin]["x_um"], ports[pin]["y_um"]
+        terminals.append((net, x, y, x + dx))
+    return terminals
 
 
 def read_xref(path):
