@@ -4,19 +4,20 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T20:52:49Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T01:11:07Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#256**: docs(spec): propose constant-voltage TDDB and sub-programming soak plan *(held: champion ratification hold)*
 - **#484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital *(held: champion ratification hold)*
+- **#599**: feat: size the nine-bit (3 × 3) SPI demo for a shared Run 3 slot *(held: champion ratification hold)*
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-_None._
+- **#696**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(held)*
 
 ## Important
 
@@ -27,13 +28,13 @@ _None._
 - **#636**: Run 3 demo: DRC, LVS and wafer.space precheck on the assembled demo top
 - **#637**: Run 3 demo: generate the program voltage on-die with the gf180-charge-pump and drop the VPP pad *(held)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
-- **#639**: Connect and verify the HV pump and sequencer enable on the nine-bit demo
+- **#696**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#712**: Split sim/demo-pump-integration/run_experiment.py (800 LOC) into model, benches, and render siblings behind facade_hooks
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -50,14 +51,14 @@ Issues currently being built (`loom:building`).
 - **#595**: Define the minimum demo-size Run 3 variant (about 0.25 mm²)
 - **#636**: Run 3 demo: DRC, LVS and wafer.space precheck on the assembled demo top
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
-- **#639**: Connect and verify the HV pump and sequencer enable on the nine-bit demo
+- **#708**: Reuse the post-layout stress probes in the nine-bit pump bench
+- **#714**: Split layout/demo_top/generate_demo_top.py (682 LOC) into demo_floorplan and demo_supply siblings and remove dead/duplicated code
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#599**: feat: size the nine-bit (3 × 3) SPI demo for a shared Run 3 slot
-- **#640**: spec: specify the loaded VPP envelope, pump footprint budget and fallback for the nine-bit demo
+- **#715**: ci: render the layout preview without text labels
 
 ## Approved (Awaiting Merge)
 
@@ -65,6 +66,9 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 
 - **#256**: docs(spec): propose constant-voltage TDDB and sub-programming soak plan — closes #255 *(held: champion ratification hold)*
 - **#484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital — closes #176 *(held: champion ratification hold)*
+- **#599**: feat: size the nine-bit (3 × 3) SPI demo for a shared Run 3 slot — closes #595 *(held: champion ratification hold)*
+- **#703**: test: record intended-top LVS and quarter-slot precheck for the nine-bit demo — closes #636
+- **#710**: refactor(sim): share post-layout stress probes with the pump bench — closes #708
 
 ## Proposed
 
@@ -77,12 +81,12 @@ Issues carrying `loom:curated`.
 - **#595**: Define the minimum demo-size Run 3 variant (about 0.25 mm²) *(curated)*
 - **#636**: Run 3 demo: DRC, LVS and wafer.space precheck on the assembled demo top *(curated)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)*
-- **#639**: Connect and verify the HV pump and sequencer enable on the nine-bit demo *(curated)*
+- **#696**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(curated)* *(held)*
+- **#714**: Split layout/demo_top/generate_demo_top.py (682 LOC) into demo_floorplan and demo_supply siblings and remove dead/duplicated code *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#560**: Draw each Run 3 top-edge power pad in a single strip *(hermit)* *(held)*
-- **#701**: Extract Candidate 3 read-bias study (#75) out of sim/cell-breakdown-model/model.py and render.py into read_bias.py *(hermit)*
 
 ## Epics
 
@@ -93,15 +97,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
-| Very important | 0 |
+| Operator merge-risk holds | 3 |
+| Very important | 1 |
 | Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 6 |
-| Held, no other bucket | 7 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 8 |
-| Architect / Hermit proposals | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 7 |
+| Held, no other bucket | 6 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 5 |
+| Curated | 9 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
