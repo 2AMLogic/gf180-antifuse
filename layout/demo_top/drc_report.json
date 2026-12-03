@@ -55,6 +55,7 @@
       "241/0"
     ],
     "layers_checked": [
+      "12/0",
       "21/0",
       "22/0",
       "30/0",
@@ -105,6 +106,7 @@
       "contact.ongrid.1",
       "contact.space.1",
       "contact.width.1",
+      "dnwell.ongrid.1",
       "dualgate.ongrid.1",
       "dualgate.space.1",
       "dualgate.width.1",
@@ -180,7 +182,6 @@
       "cap_mk.ongrid.1",
       "comp.separation.guard_ring_mk.1",
       "diode_mk.ongrid.1",
-      "dnwell.ongrid.1",
       "drc_bjt.ongrid.1",
       "efuse_mk.enclosing.lvs_source.1",
       "efuse_mk.ongrid.1",
@@ -478,6 +479,7 @@
       "contact.ongrid.1",
       "contact.space.1",
       "contact.width.1",
+      "dnwell.ongrid.1",
       "dualgate.ongrid.1",
       "dualgate.space.1",
       "dualgate.width.1",
@@ -564,10 +566,6 @@
       },
       {
         "id": "diode_mk.ongrid.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "dnwell.ongrid.1",
         "reason": "no_applicable_geometry"
       },
       {
@@ -739,7 +737,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:8e317c1df380fadda9d62c37f6ac00629065f8a982229941c84c01c886394916",
+      "content_hash": "sha256:9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10",
       "role": "layout"
     },
     "klayout_version_mismatch": true

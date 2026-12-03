@@ -165,8 +165,8 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
             "DVDD x4, DVSS x4), digital VDD/VSS, legs VDD, array VDDL and the analog-return host pad "
             "assignment remain open (#724).",
             "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
-            "No final density fill (#725); the intended-top LVS pair (#723) compares the digital "
-            "domain and the analog domain in two mixed-level requests on this stream.",
+            "No final density fill (#725); the full demo_top LVS request (#723) compares the digital "
+            "macro, legs and array together on this stream.",
             "Programming yield, read margin and the electrical behavior of anything placed here.",
             "PR #599's figures are a citation from its branch, not a ratified sizing.",
         ],
@@ -458,7 +458,7 @@ def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
 
 
 def build_boundary_labels(table: dict, pin_info: dict) -> list[dict]:
-    """One text per ``BOUNDARY`` entry, on the label purpose of the metal that carries it.
+    """Mark each boundary pin on its metal for both full and mixed-level extraction.
 
     A block pin's label sits at that pin's own drawn text position; a pad's at
     the pad centre. The texts name the sixteen nets the generated reference
@@ -474,7 +474,10 @@ def build_boundary_labels(table: dict, pin_info: dict) -> list[dict]:
             layer = M5
         else:
             x, y, layer = pin_info["pins"][block][pin]
-        labels.append({"layer": [layer, 10], "text": name, "at_um": [x, y]})
+        # The complete-block extraction reads only these drawing-purpose texts.
+        # Standard label-purpose texts also serve the boxed diagnostics and probe.
+        for purpose in (0, 10):
+            labels.append({"layer": [layer, purpose], "text": name, "at_um": [x, y]})
     return labels
 
 
@@ -617,6 +620,8 @@ def generate(klt: list[str], work: Path) -> tuple[Path, str]:
     if parsed.get("unrouted_nets") or parsed.get("status") not in (None, "ok", "unrouted"):
         sys.exit(f"unexpected compose status: {resp[:400]}")
     gds = Path(parsed["gds_path"])
+    run_checked(["klayout", "-b", "-rd", f"gds_path={gds}", "-r", str(HERE / "isolate_digital.py")],
+                "klayout -b isolate digital return")
     table["verification"] = verify_composed(gds, table, boxes)
     return gds, emit(table)
 

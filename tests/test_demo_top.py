@@ -400,6 +400,7 @@ class EndpointConnectivityTests(unittest.TestCase):
         # the digital return and the analog return, the digital rail and the legs' rail, are apart on metal
         self.assertEqual(islands["VSS"], pins["digital_n3.VSS"]["island"])
         self.assertEqual(islands["VSS_ANALOG"], pins["legs.VSS"]["island"])
+        self.assertEqual(self.endpoints["substrate_guard_metal1_island"], islands["VSS_ANALOG"])
         self.assertNotEqual(islands["VSS"], islands["VSS_ANALOG"])
         self.assertEqual(islands["VDD"], pins["digital_n3.VDD"]["island"])
         self.assertEqual(islands["LEG_VDD"], pins["legs.VDD"]["island"])
@@ -451,14 +452,14 @@ class EndpointConnectivityTests(unittest.TestCase):
 
     def test_refreshed_reports_bind_to_committed_gds_hash(self):
         expected = f"sha256:{self.gds_sha256}"
-        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json", "lvs_analog_report.json"):
+        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json", "lvs_digital_report.json", "lvs_analog_report.json"):
             report = json.loads((ROOT / "layout/demo_top" / name).read_text())
             actual = report.get("provenance", {}).get("input", {}).get("content_hash")
             self.assertEqual(actual, expected, f"{name} is not bound to current demo_top.gds")
 
 
 DEMO = ROOT / "layout/demo_top"
-DIGITAL_REQUEST, ANALOG_REQUEST = "lvs_report.json", "lvs_analog_report.json"
+DIGITAL_REPORT, ANALOG_REPORT = "lvs_digital_report.json", "lvs_analog_report.json"
 BOXES = {"digital_n3": "digital_n3__antifuse_digital_top", "legs": "legs__demo_legs", "array_3x3": "array_3x3__array_3x3"}
 
 
@@ -473,18 +474,18 @@ def subckt(text, name):
 
 
 class IntendedTopLvsTests(unittest.TestCase):
-    """The intended-top LVS pair on the committed artifacts (issue #723), offline.
+    """Whole-block LVS and its two mixed-level diagnostics (issue #723).
 
     The requests themselves need the PDK and about three minutes; what is
-    checked here is that the two committed requests, the generated reference
+    checked here is that the committed requests, the generated reference
     and the committed reports agree with one another and with the stream.
     """
 
     @classmethod
     def setUpClass(cls):
         cls.reference = (DEMO / "reference.spice").read_text()
-        cls.digital, cls.analog = request("lvs_request.json"), request("lvs_analog_request.json")
-        cls.digital_report, cls.analog_report = json.loads((DEMO / DIGITAL_REQUEST).read_text()), json.loads((DEMO / ANALOG_REQUEST).read_text())
+        cls.digital, cls.analog = request("lvs_digital_request.json"), request("lvs_analog_request.json")
+        cls.digital_report, cls.analog_report = json.loads((DEMO / DIGITAL_REPORT).read_text()), json.loads((DEMO / ANALOG_REPORT).read_text())
         cls.gds_sha256 = hashlib.sha256((DEMO / "demo_top.gds").read_bytes()).hexdigest()
         cls.reference_sha256 = hashlib.sha256((DEMO / "reference.spice").read_bytes()).hexdigest()
 
@@ -552,6 +553,29 @@ class IntendedTopLvsTests(unittest.TestCase):
         self.assertEqual(d["reference"]["device_map"], a["reference"]["device_map"])
         self.assertEqual(d["reference"]["device_map"]["nfet_05v0"], "nfet")
 
+    def test_complete_routed_block_matches_the_intended_sixteen_pin_circuit(self):
+        spec = request("lvs_request.json")
+        self.assertNotIn("abstract_cells", spec["layout"])
+        self.assertEqual(spec["layout"]["file"], "demo_top.gds")
+        self.assertEqual(spec["reference"]["netlist"], "reference.spice")
+        self.assertEqual(spec["layout"]["top"], spec["reference"]["top"])
+        self.assertEqual(spec["reference"]["top"], "demo_top")
+        self.assertEqual(spec["layout"]["declared_pins"], list(BOUNDARY_PINS))
+        for key in ("flatten_layout", "flatten_reference", "anchor_top_level_pins", "strict_top_level_pin_count"):
+            self.assertIs(spec["options"][key], True)
+        report = request("lvs_report.json")
+        self.assertEqual((report["status"], report["error_count"]), ("match", 0))
+        self.assertFalse(report.get("abstracted_cells"))
+        self.assertEqual(report["reference_top"], "DEMO_TOP")
+        self.assertEqual(report["environment"]["layout_sha256"], self.gds_sha256)
+        self.assertEqual(report["environment"]["reference_sha256"], self.reference_sha256)
+        for kind, total in (("devices", 5132), ("nets", 2364), ("pins", 16)):
+            self.assertEqual(report["counts"][kind], dict(layout=total, reference=total, matched=total))
+        anchors = next(m for m in report["mismatches"] if m["category"] == "topology.top_level_pins_anchored")
+        self.assertCountEqual(anchors["details"]["pins"], BOUNDARY_PINS)
+        self.assertFalse(report["options"]["ignore_mos_bulk"])
+        self.assertEqual(report["body_verification"]["status"], "verified")
+
     def test_committed_reports_match_on_this_stream_and_reference(self):
         d, a = self.digital_report, self.analog_report
         for report, spec, top, devices, nets, pins, boxes in (
@@ -577,7 +601,7 @@ class IntendedTopLvsTests(unittest.TestCase):
         for pin in ("VSS", "VSS_ANALOG", "VDD", "LEG_VDD", "MISO", "MISO_OE"):
             self.assertIn((pin, pin), pairs)
 
-    def test_controls_fail_both_requests_on_a_cut_route_and_a_return_short(self):
+    def test_controls_fail_all_requests_on_a_cut_route_and_a_return_short(self):
         controls = json.loads((DEMO / "lvs_controls.json").read_text())
         self.assertEqual(controls["source_gds_sha256"], self.gds_sha256)
         self.assertEqual(controls["reference_sha256"], self.reference_sha256)
@@ -589,9 +613,13 @@ class IntendedTopLvsTests(unittest.TestCase):
         self.assertEqual(set(controls["controls"]), set(expected))
         for name, control in controls["controls"].items():
             self.assertNotEqual(control["scratch_gds_sha256"], self.gds_sha256)
+            self.assertEqual(set(control["requests"]), {"full", "digital", "analog"})
             for key, verdict in control["requests"].items():
                 self.assertEqual((verdict["status"], verdict["error_count"] > 0), ("mismatch", True), (name, key))
-                self.assertEqual(set(verdict["category_error_counts"]), expected[name][key], (name, key))
+                if key == "full":
+                    self.assertIn("net.split" if name == "open_route" else "pin.count", verdict["category_error_counts"])
+                else:
+                    self.assertEqual(set(verdict["category_error_counts"]), expected[name][key], (name, key))
                 self.assertEqual(verdict["layout_sha256"], control["scratch_gds_sha256"])
                 self.assertEqual(verdict["reference_sha256"], self.reference_sha256)
         cut = controls["controls"]["open_route"]["requests"]["analog"]["findings"][0]
@@ -656,6 +684,47 @@ class IntendedTopLvsTests(unittest.TestCase):
         drifted_source["source_gds_sha256"] = "0" * 64
         with mock.patch.object(lvs_controls, "run", return_value=drifted_source):
             self.assertEqual(lvs_controls.main(["--check"]), 1)
+
+    def test_control_rejects_undetected_fault_even_when_summary_agrees(self):
+        import tempfile
+
+        import lvs_controls
+
+        summary = json.loads((DEMO / "lvs_controls.json").read_text())
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lvs_controls, "HERE", Path(tmp)):
+            output = Path(tmp) / "lvs_controls.json"
+            for control in lvs_controls.CONTROLS:
+                for request in lvs_controls.REQUESTS:
+                    verdict = summary["controls"][control]["requests"][request]
+                    original = verdict.copy()
+                    for status, count in (("match", 0), ("mismatch", 0), ("match", 1)):
+                        with self.subTest(control=control, request=request, status=status, count=count):
+                            verdict.update(status=status, error_count=count)
+                            output.write_text(json.dumps(summary))
+                            before = output.read_bytes()
+                            with mock.patch.object(lvs_controls, "run", return_value=summary):
+                                self.assertEqual(lvs_controls.main([]), 1)
+                                self.assertEqual(output.read_bytes(), before)
+                                self.assertEqual(lvs_controls.main(["--check", "--only", control]), 1)
+                    verdict.update(original)
+
+    def test_single_control_requires_check_and_preserves_summary(self):
+        import tempfile
+
+        import lvs_controls
+
+        committed = (DEMO / "lvs_controls.json").read_bytes()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lvs_controls, "HERE", Path(tmp)):
+            output = Path(tmp) / "lvs_controls.json"
+            output.write_bytes(committed)
+            for name in lvs_controls.CONTROLS:
+                with self.subTest(control=name), mock.patch.object(lvs_controls, "run", return_value=json.loads(committed)) as run:
+                    with self.assertRaises(SystemExit) as error:
+                        lvs_controls.main(["--only", name])
+                    self.assertEqual(error.exception.code, 2)
+                    run.assert_not_called()
+                    self.assertEqual(lvs_controls.main(["--check", "--only", name]), 0)
+                    self.assertEqual(output.read_bytes(), committed)
 
 
 if __name__ == "__main__":

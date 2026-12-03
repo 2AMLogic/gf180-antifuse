@@ -322,7 +322,7 @@
   "not_claimed": [
     "No host-owned pad wiring: the 14 host-shared pads (SCLK, CS_N, MOSI, MISO, clk, rst_n, DVDD x4, DVSS x4), digital VDD/VSS, legs VDD, array VDDL and the analog-return host pad assignment remain open (#724).",
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
-    "No final density fill (#725); the intended-top LVS pair (#723) compares the digital domain and the analog domain in two mixed-level requests on this stream.",
+    "No final density fill (#725); the full demo_top LVS request (#723) compares the digital macro, legs and array together on this stream.",
     "Programming yield, read margin and the electrical behavior of anything placed here.",
     "PR #599's figures are a citation from its branch, not a ratified sizing."
   ],

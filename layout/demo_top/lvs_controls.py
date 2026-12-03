@@ -1,13 +1,12 @@
 # /// script
-# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
+# dependencies = ["klayout==0.30.13"]
 # ///
-"""Negative controls for the intended-top LVS pair (issue #723).
+"""Negative controls for the intended-top LVS and its domain diagnostics (issue #723).
 
 Each control copies the committed ``demo_top.gds`` to a scratch directory,
-applies one fault, and replays both committed requests (``lvs_request.json``
-and ``lvs_analog_request.json``) against the scratch stream with the reference
-and every request option unchanged. A control passes when both requests
-return ``mismatch``.
+applies one fault, and replays the complete and both mixed-level requests
+with the same reference and options. A control passes when all three requests
+return ``mismatch`` with at least one error.
 
 ``open_route``
     Cuts the Metal4 run of the ``row_onehot[0]`` route north of the digital
@@ -21,7 +20,7 @@ endpoint groups from ``probe_endpoints.py`` alongside, per request, the status,
 error count, error categories and the error mismatches naming the faulted nets
 first.
 ``--check`` replays both controls and compares the verdicts with the
-committed summary; ``--only`` runs one control.
+committed summary. Use ``--check --only NAME`` to replay one control.
 """
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 GDS = HERE / "demo_top.gds"
-REQUESTS = {"digital": "lvs_request.json", "analog": "lvs_analog_request.json"}
+REQUESTS = {"full": "lvs_request.json", "digital": "lvs_digital_request.json", "analog": "lvs_analog_request.json"}
 M4, M5 = (46, 0), (81, 0)
 ROUTES_CELL = "routes__routes"
 # The row_onehot[0] route rises on Metal4 at x = 119.8 from y = 298 to the
@@ -51,7 +50,8 @@ ROUTE_CUT_UM = [118.8, 399.5, 120.8, 400.5]
 # draws no other Metal5 below its strap.
 RETURN_BRIDGE_UM = [104.75, 81.75, 105.25, 138.5]
 NAMED_NETS = {"open_route": ("ROW_ONEHOT[0]", "RSEL_0"), "short_returns": ("VSS", "VSS_ANALOG")}
-KLT = ["uvx", "--from", "klayout-tools==0.9.2", "--with", "klayout==0.30.13", "klt"]
+KLT = ["uvx", "--from",
+       "git+https://github.com/2AMLogic/klayout-tools.git@52ae123a1674887e854358d8125cb000828705b4", "--with", "klayout==0.30.13", "klt"]
 
 
 def sha256(path: Path) -> str:
@@ -85,7 +85,7 @@ CONTROLS = {"open_route": open_route, "short_returns": short_returns}
 
 
 def run_request(klt: list[str], request: Path, gds: Path, work: Path) -> dict:
-    """Replay one committed request on the scratch stream; the full report is kept beside it."""
+    """Replay a request with the committed reference and options on the faulted stream."""
     spec = json.loads(request.read_text())
     spec["layout"]["file"] = str(gds)
     spec["reference"]["netlist"] = str(HERE / "reference.spice")
@@ -170,12 +170,21 @@ def run(klt: list[str], controls: list[str], work: Path) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="replay and compare the verdicts with lvs_controls.json")
-    parser.add_argument("--only", choices=sorted(CONTROLS), help="run one control")
+    parser.add_argument("--only", choices=sorted(CONTROLS), help="check one control (requires --check)")
     args = parser.parse_args(argv)
+    if args.only and not args.check:
+        parser.error("--only requires --check; regeneration writes the complete set of controls")
     controls = [args.only] if args.only else list(CONTROLS)
     output = HERE / "lvs_controls.json"
     with tempfile.TemporaryDirectory() as tmp:
         summary = run(KLT, controls, Path(tmp))
+    for name in controls:
+        for key in REQUESTS:
+            verdict = summary["controls"][name]["requests"][key]
+            if verdict["status"] != "mismatch" or verdict["error_count"] <= 0:
+                print(f"demo_top: {name} / {key} expected a mismatch with errors, "
+                      f"got {verdict['status']} with {verdict['error_count']} errors", file=sys.stderr)
+                return 1
     if args.check:
         committed = json.loads(output.read_text())
         top_fields = ("source_gds_sha256", "reference_sha256", "requests")

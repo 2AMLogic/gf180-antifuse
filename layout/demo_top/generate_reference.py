@@ -1,7 +1,7 @@
 """Generate the intended demo netlist from routed Verilog, DEF and the block schematics.
 
 Writes ``demo_top`` (the complete intended circuit) and the two mixed-level tops
-the intended-top LVS pair compares (``domain_tops``).
+the diagnostic LVS requests compare (``domain_tops``).
 """
 
 import argparse
@@ -127,16 +127,11 @@ def generate():
 
 
 def domain_tops(names, pins, blocks, instances):
-    """The two mixed-level tops the intended-top LVS compares (issue #723).
+    """Digital and analog diagnostics alongside the complete intended circuit.
 
-    The deck's p-substrate is one global node: every substrate tie in the
-    stream lands on it, so a flat extraction joins the digital ``VSS`` to the
-    analog return through the common substrate and no flat compare can keep
-    the sixteen-pin boundary. Each top therefore compares one domain at
-    transistor level with the other domain's blocks as pin-only boxes, named
-    as ``generate_demo_top.py`` instantiates them (``klt lvs`` pairs a box
-    with its same-named reference circuit), so the substrate resolves within
-    one domain as the separate returns intend. The digital supply boundary
+    Each diagnostic opens one domain to transistor level. The other domain's
+    blocks use pin-only boxes with the cell names assigned by composition.
+    KLT pairs each box with its same-named reference. The digital supply boundary
     belongs to ``demo_top_digital``: in ``demo_top_analog`` the macro is a box
     with no devices on ``VDD``/``VSS``, and the legs' own ``VDD`` pin text
     would otherwise collide with ``declared_pins`` under ``rename_declared_pins``
@@ -145,7 +140,7 @@ def domain_tops(names, pins, blocks, instances):
     boxes = {block: f"{block}__{Path(rel).stem}" for block, rel in PLACED_GDS.items()}
     box_pins = {**blocks, "digital_n3": " ".join(pins)}
     out = [
-        "* Mixed-level tops for the intended-top LVS pair (issue #723): one substrate domain",
+        "* Diagnostic mixed-level tops (issue #723): one substrate domain",
         "* at transistor level, the other domain's blocks as pin-only boxes named as",
         "* generate_demo_top.py instantiates them.",
     ]

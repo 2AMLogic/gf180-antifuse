@@ -92,8 +92,8 @@ PAD_CONVENTIONS = (("full_ring_pitch", RING_PITCH, PAD_DEPTH), ("lef_cell_footpr
 
 # The host boundary of demo_top (issue #723): the sixteen pins of the generated
 # reference's ``demo_top`` subcircuit, in its order, each naming the block pin
-# or dedicated pad whose metal carries it. ``generate_demo_top.py`` draws one
-# label per entry (a ``boundary`` block in the composed stream) and
+# or dedicated pad whose metal carries it. The generator labels each pin in
+# the composed boundary block for full and mixed-level extraction, and
 # ``generate_reference.py`` writes the same names as the subcircuit's pins.
 # Digital ``VDD``/``VSS`` stay the declaration PR #484 ruled (the DEF binds the
 # library well pins to them); the legs' ``VDD`` and the analog return are the

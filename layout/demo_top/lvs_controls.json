@@ -1,15 +1,16 @@
 {
   "schema": "demo-top-lvs-controls/1",
-  "source_gds_sha256": "8e317c1df380fadda9d62c37f6ac00629065f8a982229941c84c01c886394916",
-  "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+  "source_gds_sha256": "9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10",
+  "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
   "requests": {
-    "digital": "lvs_request.json",
+    "full": "lvs_request.json",
+    "digital": "lvs_digital_request.json",
     "analog": "lvs_analog_request.json"
   },
   "controls": {
     "open_route": {
       "fault": "Metal4 46/0 of the routes cell routes__routes minus [118.8, 399.5, 120.8, 400.5] um",
-      "scratch_gds_sha256": "820ae461ea4fc26b20d70b87af1fd0bd40caa5544d2a302d0285b1cb84524c46",
+      "scratch_gds_sha256": "832bb564dd93a53b2ad0b47f0ccacefc560cd1bff9baa31133b18b828713345b",
       "endpoint_changes": {
         "removed_groups": [
           [
@@ -27,8 +28,71 @@
         ]
       },
       "requests": {
-        "digital": {
+        "full": {
           "request": "lvs_request.json",
+          "status": "mismatch",
+          "error_count": 4,
+          "category_error_counts": {
+            "device.unmatched": 3,
+            "net.split": 1
+          },
+          "counts": {
+            "nets": {
+              "layout": 2365,
+              "reference": 2364,
+              "matched": 2363
+            },
+            "devices": {
+              "layout": 5132,
+              "reference": 5132,
+              "matched": 5129
+            },
+            "pins": {
+              "layout": 16,
+              "reference": 16,
+              "matched": 16
+            }
+          },
+          "layout_sha256": "832bb564dd93a53b2ad0b47f0ccacefc560cd1bff9baa31133b18b828713345b",
+          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "findings": [
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "reference",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "net.split",
+              "severity": "error",
+              "side": "layout",
+              "net": {
+                "layout": "\\$1898",
+                "layout_id": 1895,
+                "reference": null,
+                "reference_id": null
+              },
+              "description": "a reference net's role is divided across multiple layout nets"
+            }
+          ]
+        },
+        "digital": {
+          "request": "lvs_digital_request.json",
           "status": "mismatch",
           "error_count": 2,
           "category_error_counts": {
@@ -52,16 +116,18 @@
               "matched": 36
             }
           },
-          "layout_sha256": "820ae461ea4fc26b20d70b87af1fd0bd40caa5544d2a302d0285b1cb84524c46",
-          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "layout_sha256": "832bb564dd93a53b2ad0b47f0ccacefc560cd1bff9baa31133b18b828713345b",
+          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
           "findings": [
             {
               "category": "net.split",
               "severity": "error",
               "side": "layout",
               "net": {
-                "layout": "\\$1895",
-                "reference": null
+                "layout": "\\$1892",
+                "layout_id": 1592,
+                "reference": null,
+                "reference_id": null
               },
               "description": "a reference net's role is divided across multiple layout nets"
             },
@@ -99,8 +165,8 @@
               "matched": 37
             }
           },
-          "layout_sha256": "820ae461ea4fc26b20d70b87af1fd0bd40caa5544d2a302d0285b1cb84524c46",
-          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "layout_sha256": "832bb564dd93a53b2ad0b47f0ccacefc560cd1bff9baa31133b18b828713345b",
+          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
           "findings": [
             {
               "category": "net.split",
@@ -108,7 +174,9 @@
               "side": "layout",
               "net": {
                 "layout": "RSEL_0",
-                "reference": null
+                "layout_id": 91,
+                "reference": null,
+                "reference_id": null
               },
               "description": "a reference net's role is divided across multiple layout nets"
             },
@@ -139,7 +207,7 @@
     },
     "short_returns": {
       "fault": "Metal5 81/0 bridge [104.75, 81.75, 105.25, 138.5] um in the top cell",
-      "scratch_gds_sha256": "aedbecea9e4ac069f6e338bc0d53a8be99f98c0864713e10c8a4503804aeff68",
+      "scratch_gds_sha256": "6f323e4ddac3f42bfdeaa2762bec04b0f150163c39cebc0286605041c53c036b",
       "endpoint_changes": {
         "removed_groups": [
           [
@@ -165,8 +233,102 @@
         ]
       },
       "requests": {
-        "digital": {
+        "full": {
           "request": "lvs_request.json",
+          "status": "mismatch",
+          "error_count": 12829,
+          "category_error_counts": {
+            "device.unmatched": 9062,
+            "net.merged": 1883,
+            "net.split": 1882,
+            "pin.count": 1,
+            "pin.declared_short": 1
+          },
+          "counts": {
+            "nets": {
+              "layout": 2363,
+              "reference": 2364,
+              "matched": 477
+            },
+            "devices": {
+              "layout": 5132,
+              "reference": 5132,
+              "matched": 521
+            },
+            "pins": {
+              "layout": 15,
+              "reference": 16,
+              "matched": 16
+            }
+          },
+          "layout_sha256": "6f323e4ddac3f42bfdeaa2762bec04b0f150163c39cebc0286605041c53c036b",
+          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "findings": [
+            {
+              "category": "net.merged",
+              "severity": "error",
+              "side": "reference",
+              "net": {
+                "layout": null,
+                "layout_id": null,
+                "reference": "VSS",
+                "reference_id": 8
+              },
+              "description": "multiple reference nets were collapsed into one layout net"
+            },
+            {
+              "category": "pin.declared_short",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "promoted pin net 'VSS|VSS_ANALOG' carries 2+ declared pin names (VSS, VSS_ANALOG) -- not renamed (--rename-declared-pins reports this, never repairs it): one conductor carrying two declared interface pins is a short between interface pins, "
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            },
+            {
+              "category": "device.unmatched",
+              "severity": "error",
+              "side": "layout",
+              "net": null,
+              "description": "device has no counterpart on the other side"
+            }
+          ]
+        },
+        "digital": {
+          "request": "lvs_digital_request.json",
           "status": "mismatch",
           "error_count": 5,
           "category_error_counts": {
@@ -192,8 +354,8 @@
               "matched": 36
             }
           },
-          "layout_sha256": "aedbecea9e4ac069f6e338bc0d53a8be99f98c0864713e10c8a4503804aeff68",
-          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "layout_sha256": "6f323e4ddac3f42bfdeaa2762bec04b0f150163c39cebc0286605041c53c036b",
+          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
           "findings": [
             {
               "category": "net.merged",
@@ -201,7 +363,9 @@
               "side": "reference",
               "net": {
                 "layout": null,
-                "reference": "VSS_ANALOG"
+                "layout_id": null,
+                "reference": "VSS_ANALOG",
+                "reference_id": 35
               },
               "description": "multiple reference nets were collapsed into one layout net"
             },
@@ -261,8 +425,8 @@
               "matched": 37
             }
           },
-          "layout_sha256": "aedbecea9e4ac069f6e338bc0d53a8be99f98c0864713e10c8a4503804aeff68",
-          "reference_sha256": "5bc505a0767e861822d207706e528e8b0930febcf8567562302b5009475e4193",
+          "layout_sha256": "6f323e4ddac3f42bfdeaa2762bec04b0f150163c39cebc0286605041c53c036b",
+          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
           "findings": [
             {
               "category": "hints.rejected",
@@ -270,7 +434,9 @@
               "side": "both",
               "net": {
                 "layout": "VSS_ANALOG",
-                "reference": "VSS_ANALOG"
+                "layout_id": 105,
+                "reference": "VSS_ANALOG",
+                "reference_id": 36
               },
               "description": "top-level pin 'VSS_ANALOG' is declared on both sides, so options.anchor_top_level_pins asserted that its layout net and its reference net are the same node -- and the comparer did not confirm that pairing. The two sides disagree about what "
             },
@@ -280,7 +446,9 @@
               "side": "reference",
               "net": {
                 "layout": null,
-                "reference": "VSS"
+                "layout_id": null,
+                "reference": "VSS",
+                "reference_id": 52
               },
               "description": "reference net has no layout counterpart"
             },
