@@ -1,0 +1,58 @@
+{
+  "stages_run": [
+    "KLayout.ReadLayout",
+    "KLayout.CheckTopLevel",
+    "KLayout.CheckSize",
+    "KLayout.CheckPadMask",
+    "KLayout.GenerateID",
+    "KLayout.Render",
+    "KLayout.Density",
+    "Checker.KLayoutDensity",
+    "KLayout.ZeroAreaPolygons",
+    "Checker.KLayoutZeroAreaPolygons",
+    "KLayout.Antenna",
+    "Checker.KLayoutAntenna",
+    "Magic.DRC",
+    "Checker.MagicDRC",
+    "KLayout.DRC",
+    "Checker.KLayoutDRC",
+    "KLayout.WriteLayout"
+  ],
+  "top": "demo_quarter",
+  "slot": "0p5x0p5",
+  "pdk": "gf180mcuD",
+  "runs": {
+    "demo_quarter.oas": {
+      "input_sha256": "6c1ceea53f538fed395a8d4a9930226b37b70778834ab38369d68b29d1903118",
+      "exit_code": 1,
+      "metrics": {
+        "klayout__density_error__count": 108,
+        "klayout__zero_area_polygons__count": 0,
+        "klayout__antenna_error__count": 0,
+        "magic__drc_error__count": 2,
+        "klayout__drc_error__count": 0
+      },
+      "warnings": [
+        "2 Magic DRC errors found."
+      ],
+      "errors": [
+        "108 KLayout density errors found. - deferred"
+      ]
+    },
+    "frame_only.oas": {
+      "input_sha256": "cb5752e9528a2d300628ce06dcf242bca2f2bb30ff55359fefd31c59276ece60",
+      "exit_code": 1,
+      "metrics": {
+        "klayout__density_error__count": 62,
+        "klayout__zero_area_polygons__count": 0,
+        "klayout__antenna_error__count": 0,
+        "magic__drc_error__count": 0,
+        "klayout__drc_error__count": 0
+      },
+      "warnings": [],
+      "errors": [
+        "62 KLayout density errors found. - deferred"
+      ]
+    }
+  }
+}

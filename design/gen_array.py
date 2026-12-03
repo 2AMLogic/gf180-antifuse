@@ -24,6 +24,9 @@ WHAT IT EMITS
   design/array/array_32x32.{sch,sym}   the full 32 x 32 array + addressing
   design/array/slice_*.{sch,sym}       reduced slices, same generator, same
                                        absolute (row, col) coordinates
+  design/array/array_3x3.{sch,sym}     the Run 3 nine-bit demo window, same
+                                       generator, same absolute coordinates,
+                                       access width held at "min"
   design/array/array_library.sch       netlist driver (see cells/cell_library.sch)
 
 WHAT IS RATIFIED AND WHAT IS A CONVENTION OF THIS FILE
@@ -107,6 +110,19 @@ BAND_SLICES = {
     "band_iii": (0, 3, 22, 31),
 }
 
+# Run 3 nine-bit demo (issue #633; PR #599 "What the nine cells measure"): the
+# 3 x 3 window at rows 0-2 and columns 0-2 of the N=32 array, so its cells are
+# the full array's cells at those sites except for one deliberate difference:
+# the access level is HELD AT "min" for every cell (split_access=False below)
+# and only the capacitor checkerboard is split. PR #599 divides nine sites
+# across the two capacitor geometries precisely so that each keeps within-
+# geometry replicates plus an intact control; the 2x2-block access checkerboard
+# would instead leave five programmable sites over four groups. A window here
+# therefore has the full array's capacitor at every site and Amin access.
+DEMOS = {
+    "array_3x3": (0, 2, 0, 2),
+}
+
 # pass-gate / level-shifter family per candidate (spec/architecture.md 1.1:
 # nfet_06v0-class for Candidate 1/3, nfet_10v0_asym-class for Candidate 2).
 PG_CELL = {1: "pg_n06", 2: "pg_n10", 3: "pg_n06"}
@@ -154,7 +170,7 @@ def cell_defaults(cand: int) -> dict[str, str]:
     return {k: d[k] for k in keys}
 
 
-def level_indices(r: int, c: int, c0: int) -> tuple[int, int]:
+def level_indices(r: int, c: int, c0: int, split_access: bool = True) -> tuple[int, int]:
     """(capacitor level, access level), each 0 = "min", 1 = "2x".
 
     CONVENTION (not ratified - see module docstring). Coordinates are
@@ -164,9 +180,12 @@ def level_indices(r: int, c: int, c0: int) -> tuple[int, int]:
       access level    : 2x2-block checkerboard,  (r//2 + c'//2) mod 2
     The two are independent (all four combinations occur in every 2x2 block
     pair) and neither forms a contiguous stripe.
+
+    split_access=False holds the access level at "min" (the Run 3 demo
+    window, see DEMOS); the capacitor level is unchanged.
     """
     cp = c - c0
-    return (r + cp) % 2, (r // 2 + cp // 2) % 2
+    return (r + cp) % 2, ((r // 2 + cp // 2) % 2 if split_access else 0)
 
 
 # PROVISIONAL stamp repeated in every generated array/slice source. Items (a)-(e)
@@ -185,11 +204,11 @@ PROVISIONAL_NOTE = [
 ]
 
 
-def cell_params(r: int, c: int) -> tuple[int, dict[str, str]]:
+def cell_params(r: int, c: int, split_access: bool = True) -> tuple[int, dict[str, str]]:
     label, cand = band_of_col(c)
     c0 = next(lo for lab, lo, _hi, _cd in BANDS if lab == label)
     d = cell_defaults(cand)
-    ci, ai = level_indices(r, c, c0)
+    ci, ai = level_indices(r, c, c0, split_access)
     return cand, {
         "wcap": scale_token(d["wcap"], 2) if ci else d["wcap"],
         "lcap": d["lcap"],
@@ -319,7 +338,8 @@ def gen_pg(family: str) -> tuple[str, str]:
 CELL_PITCH_X, CELL_PITCH_Y = 400, 220
 
 
-def gen_array(name: str, r0: int, r1: int, c0: int, c1: int) -> tuple[str, str]:
+def gen_array(name: str, r0: int, r1: int, c0: int, c1: int,
+              split_access: bool = True) -> tuple[str, str]:
     rows = list(range(r0, r1 + 1))
     cols = list(range(c0, c1 + 1))
     bands = [b for b in BANDS if any(b[1] <= c <= b[2] for c in cols)]
@@ -338,6 +358,14 @@ def gen_array(name: str, r0: int, r1: int, c0: int, c1: int) -> tuple[str, str]:
         "Per-cell wcap/lcap/wacc/lacc and candidate type follow the region map in",
         "spec/split-axis-plan.md; design/check-array.py fails if they drift.",
         "",
+    ]
+    if not split_access:
+        comment += [
+            "This window holds the access level at 'min' in every cell (PR #599), so",
+            "convention (b) below splits the capacitor checkerboard only.",
+            "",
+        ]
+    comment += [
         "Nets: BL_<c> column bit line; WL_<r>_<band> / PL_<r>_<band> word / plate line",
         "of one row segment; BLG_<band> / PLG_<band> per-band global bus the (out of",
         "scope) program / read legs attach to; CSEL_<c> / RSEL_<r> single-ended",
@@ -353,7 +381,7 @@ def gen_array(name: str, r0: int, r1: int, c0: int, c1: int) -> tuple[str, str]:
     for r in rows:
         for c in cols:
             label, cand = band_of_col(c)
-            _, p = cell_params(r, c)
+            _, p = cell_params(r, c, split_access)
             i, j = c - c0, r - r0
             x = 400 + CELL_PITCH_X * i
             y = 300 + CELL_PITCH_Y * j
@@ -433,7 +461,7 @@ def gen_array(name: str, r0: int, r1: int, c0: int, c1: int) -> tuple[str, str]:
 
 
 def gen_driver() -> str:
-    names = ["ls_hv06", "ls_hv10", "pg_n06", "pg_n10", "array_32x32", *SLICES, *BAND_SLICES]
+    names = ["ls_hv06", "ls_hv10", "pg_n06", "pg_n10", "array_32x32", *SLICES, *BAND_SLICES, *DEMOS]
     comment = [
         "gf180-antifuse: netlist driver for the array and addressing-stage library.",
         "GENERATED by design/gen_array.py. Not a circuit.",
@@ -466,6 +494,10 @@ def all_outputs() -> dict[Path, str]:
     out[ARRAY_DIR / "array_32x32.sym"] = sym
     for nm, (r0, r1, c0, c1) in {**SLICES, **BAND_SLICES}.items():
         sch, sym = gen_array(nm, r0, r1, c0, c1)
+        out[ARRAY_DIR / f"{nm}.sch"] = sch
+        out[ARRAY_DIR / f"{nm}.sym"] = sym
+    for nm, (r0, r1, c0, c1) in DEMOS.items():
+        sch, sym = gen_array(nm, r0, r1, c0, c1, split_access=False)
         out[ARRAY_DIR / f"{nm}.sch"] = sch
         out[ARRAY_DIR / f"{nm}.sym"] = sym
     out[ARRAY_DIR / "array_library.sch"] = gen_driver()

@@ -8,7 +8,6 @@ records must agree with the shifter hash of their spacing point.
 import argparse
 import csv
 import gzip
-from hashlib import sha256
 import importlib.util
 import json
 import re
@@ -17,6 +16,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "layout"))
+from native_deck import digest, load_gzip_json  # noqa: E402
+
 RECORDS = HERE / "records"
 MECHANISM = HERE / "mechanism"
 PEX = ROOT / "measurements/guard-spacing-sweep/pex"
@@ -40,15 +42,6 @@ def _load_mechanism():
 
 def load_json(path):
     return json.loads(path.read_text())
-
-
-def load_gzip_json(path):
-    with gzip.open(path, "rt") as stream:
-        return json.load(stream)
-
-
-def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
 
 
 def check_record(name, spacing, archived_rules, problems, root=RECORDS):
@@ -126,7 +119,7 @@ def check_consistency(records, problems):
         problems.append("15 µm shifter is not the #583 candidate")
 
 
-def check_mechanism(name, spacing, records, problems, root=MECHANISM):
+def check_mechanism(name, spacing, problems, root=MECHANISM):
     """Recompute each summary from its raw outputs; keep null distances and cell findings as data."""
     directory = root / name
     summary = load_json(directory / "summary.json")
@@ -204,7 +197,7 @@ def problems_found(records_dir=RECORDS, mechanism_dir=MECHANISM, pex_dir=PEX):
         if not (mechanism_dir / name).is_dir() or not (pex_dir / name).is_dir():
             problems.append(f"{name}: mechanism or extraction record missing")
             continue
-        check_mechanism(name, spacing, records, problems, mechanism_dir)
+        check_mechanism(name, spacing, problems, mechanism_dir)
         pex_records[name] = check_pex(name, spacing, records, problems, pex_dir)
     if len(pex_records) == len(POINTS):
         nets = {name: anonymous_nets_normalized(row["net"] for row in evidence["rows"])

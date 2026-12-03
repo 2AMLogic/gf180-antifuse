@@ -2,9 +2,8 @@
 """sim/cell-breakdown-model benches.py -- SPICE deck and `klt sim` request builders.
 
 The #62/#74/#75 deck bodies (`body_*`), the per-bench `klt sim` requests
-(`make_request`, `build_body`) and the netlist snapshot. Imports one-way from
-model.py (loaded via harness.modload under its fixed unique name, reusing the
-copy the CLI facade already loaded); nothing in model.py imports this module.
+(`make_request`, `build_body`) and the netlist snapshot. Reuses the CLI
+facade's model.py and read_bias.py modules when available.
 Module state that model.py mutates in place (`VBD_EBD_OVERRIDE`, armed by
 apply_vbd_case) is read live through `M.` at call time.
 """
@@ -24,6 +23,7 @@ from harness import pdk as P  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
 M = sys.modules.get("sim_cb_model") or load_module(THIS_DIR / "model.py", "sim_cb_model")
+_BIAS = sys.modules.get("sim_cb_read_bias") or load_module(THIS_DIR / "read_bias.py", "sim_cb_read_bias")
 
 fmt = NF.fmt
 
@@ -81,7 +81,7 @@ def body_header(pdk: P.PDKPaths, body_dir: Path, title: str, cand, bench: str, l
     )
 
 
-def geometry(cand, defaults: dict, sizing: str, geom: str) -> str:
+def geometry(defaults: dict, sizing: str, geom: str) -> str:
     wacc = defaults["wacc"] * M.CHAR.sizing_multiplier(sizing)
     wcap = defaults["wcap"] * M.CHAR.sizing_multiplier(geom)
     return f"wcap={fmt(wcap)} lcap={fmt(defaults['lcap'])} wacc={fmt(wacc)} lacc={fmt(defaults['lacc'])}"
@@ -126,7 +126,7 @@ def body_access(pdk, cand, defaults, body_dir: Path, bench: str, lib_root: str) 
                 f"VWLHI WLHI 0 DC {fmt(hi)}", f"VWLON WLON 0 DC {fmt(cand.wl_on)}"]
         for s in M.CHAR.SIZING_LEVELS:
             for g in M.CHAR.GEOM_LEVELS:
-                geo = geometry(cand, defaults, s, g)
+                geo = geometry(defaults, s, g)
                 sg = M.sg_tag(s, g)
                 for b, wl in zip(M.BIAS_TAGS, ("WLLO", "WLMID", "WLHI")):
                     for v in M.REGRESSION_VARIANTS:
@@ -145,7 +145,7 @@ def body_access(pdk, cand, defaults, body_dir: Path, bench: str, lib_root: str) 
         ms.append(meas("ac", "vi_bl", "vi(bl)", M.F_RON, "V"))
         for s in M.CHAR.SIZING_LEVELS:
             for g in M.CHAR.GEOM_LEVELS:
-                geo = geometry(cand, defaults, s, g)
+                geo = geometry(defaults, s, g)
                 for v in M.REGRESSION_VARIANTS:
                     t = f"{v}_{M.sg_tag(s, g)}"
                     out.append(f"VM_{t} BL B_{t} 0")
@@ -155,7 +155,7 @@ def body_access(pdk, cand, defaults, body_dir: Path, bench: str, lib_root: str) 
 
 
 def body_bias(pdk, cand, defaults, body_dir: Path, lib_root: str,
-              scenarios: tuple[M.ReadBias, ...] = M.BIAS_SCENARIOS) -> tuple[str, list[dict]]:
+              scenarios: tuple[_BIAS.ReadBias, ...] = _BIAS.BIAS_SCENARIOS) -> tuple[str, list[dict]]:
     """bias_op (Candidate 3 only): per scenario and per access-sizing x
     capacitor-geometry sub-configuration, at the swept corner:
       off_*  unprogrammed cell, WL at an OFF level           -> I_off
@@ -186,7 +186,7 @@ def body_bias(pdk, cand, defaults, body_dir: Path, lib_root: str,
         ms.append(meas("dc", f"vvb_{n}", f"v(vb_{n})", M.DC_AT, "V"))
         for s_ in M.CHAR.SIZING_LEVELS:
             for g in M.CHAR.GEOM_LEVELS:
-                geo = geometry(cand, defaults, s_, g)
+                geo = geometry(defaults, s_, g)
                 sg = M.sg_tag(s_, g)
                 for b, wl in zip(M.BIAS_TAGS, ("WLLO", "WLMID", "WLHI")):
                     t = f"off_{n}_{sg}_{b}"
@@ -226,7 +226,7 @@ def body_cap(pdk, cand, defaults, body_dir: Path, bench: str, lib_root: str) -> 
     ms: list[dict] = []
     for s in M.CHAR.SIZING_LEVELS:
         for g in M.CHAR.GEOM_LEVELS:
-            geo = geometry(cand, defaults, s, g)
+            geo = geometry(defaults, s, g)
             for k in range(1, 6):
                 for v in M.REGRESSION_VARIANTS:
                     t = f"{v}_{M.sg_tag(s, g)}_{k}"
@@ -252,7 +252,7 @@ def body_trigger(pdk, cand, defaults, body_dir: Path, lib_root: str) -> tuple[st
     # slope discontinuity of a PULSE corner at these voltages (README)
     out.append("BSH SH 0 V = '0.5*(1-cos(pi*min(max((time-t1)/tr,0),1)))"
                " - 0.5*(1-cos(pi*min(max((time-t1-tr-tw)/tr,0),1)))'")
-    geo = geometry(cand, defaults, "min", "min")
+    geo = geometry(defaults, "min", "min")
     ms: list[dict] = []
     for inst, ubd in (("a", 0.5), ("b", M.UBD_LOW)):
         out.append(f"VAMP{inst.upper()} AMP{inst.upper()} 0 DC 0")
@@ -297,6 +297,40 @@ def edge_lines(edge: str) -> list[str]:
     raise ValueError(edge)
 
 
+def single_cell_probes(out: list[str], ms: list[dict], cand, defaults: dict, var: str, cur: str, ammeter: str,
+                       vmid: tuple[str, ...] = (), dmg: bool = False) -> None:
+    """The one-cell transient deck's DUT and its probe cards, shared by the #74 benches
+    (body_conv) and sim/program-bias-scheme's PL-driven body_pl: the XDUT line at
+    process-minimum geometry, every terminal pair's difference as a top-level node with its
+    MAX / MIN over the whole transient, the mid-pulse oxide and CN voltages, the CN voltage at
+    the end, and the branch ammeter `ammeter`'s current (mid-pulse, MAX, MIN) logged as `cur`.
+    `vmid` names further nodes logged mid-pulse (`bl`, `pl`); a `b1*` variant adds the
+    breakdown state at the end and mid-pulse, and with `dmg` the damage at the end."""
+    geo = geometry(defaults, "min", "min")
+    out.append(f"XDUT BL WL PL VB {conv_dut(cand, var, geo)}")
+    cn = conv_cn(var)
+    node = {"cn": cn, "pl": "pl", "wl": "wl", "bl": "bl", "vb": "vb"}
+    # terminal differences as top-level nodes (ngspice .meas does not take
+    # v(a,b) on hierarchical names); these B-sources load nothing
+    for k, (p, n, _) in M.TERMINAL_PAIRS.items():
+        out.append(f"BD{k.upper()} D{k.upper()} 0 V = 'v({node[p]})-v({node[n]})'")
+        ms.append({"name": f"mx_{k}", "spice": f".meas tran mx_{k} MAX v(d{k})", "unit": "V"})
+        ms.append({"name": f"mn_{k}", "spice": f".meas tran mn_{k} MIN v(d{k})", "unit": "V"})
+    ms.append(meas("tran", "vox_mid", "v(dox)", M.TRIG_TMID, "V"))
+    ms.append(meas("tran", "vcn_mid", f"v({cn})", M.TRIG_TMID, "V"))
+    for v in vmid:
+        ms.append(meas("tran", f"v{v}_mid", f"v({v})", M.TRIG_TMID, "V"))
+    ms.append(meas("tran", "vcn_end", f"v({cn})", M.TRIG_TMEAS, "V"))
+    ms.append(meas("tran", f"{cur}_mid", f"i({ammeter})", M.TRIG_TMID, "A"))
+    ms.append({"name": f"{cur}_mx", "spice": f".meas tran {cur}_mx MAX i({ammeter})", "unit": "A"})
+    ms.append({"name": f"{cur}_mn", "spice": f".meas tran {cur}_mn MIN i({ammeter})", "unit": "A"})
+    if var.startswith("b1"):
+        ms.append(meas("tran", "st", "v(xdut.xbd.st)", M.TRIG_TMEAS, "1"))
+        if dmg:
+            ms.append(meas("tran", "dmg", "v(xdut.xbd.dmg)", M.TRIG_TMEAS, "1"))
+        ms.append(meas("tran", "st_mid", "v(xdut.xbd.st)", M.TRIG_TMID, "1"))
+
+
 def body_conv(pdk, cand, defaults, body_dir: Path, lib_root: str, bench: str,
               params: dict) -> tuple[str, list[dict]]:
     stim, var = M.conv_split(bench)
@@ -326,29 +360,8 @@ def body_conv(pdk, cand, defaults, body_dir: Path, lib_root: str, bench: str,
         else:
             out.append(f"VVB VB 0 DC {fmt(cand.vb)}")
         out.append("VPL PL 0 DC 0")
-    geo = geometry(cand, defaults, "min", "min")
-    out.append(f"XDUT BL WL PL VB {conv_dut(cand, var, geo)}")
-    cn = conv_cn(var)
-    node = {"cn": cn, "pl": "pl", "wl": "wl", "bl": "bl", "vb": "vb"}
     ms: list[dict] = []
-    # terminal differences as top-level nodes (ngspice .meas does not take
-    # v(a,b) on hierarchical names); these B-sources load nothing
-    for k, (p, n, _) in M.TERMINAL_PAIRS.items():
-        out.append(f"BD{k.upper()} D{k.upper()} 0 V = 'v({node[p]})-v({node[n]})'")
-        ms.append({"name": f"mx_{k}", "spice": f".meas tran mx_{k} MAX v(d{k})", "unit": "V"})
-        ms.append({"name": f"mn_{k}", "spice": f".meas tran mn_{k} MIN v(d{k})", "unit": "V"})
-    ms.append(meas("tran", "vox_mid", "v(dox)", M.TRIG_TMID, "V"))
-    ms.append(meas("tran", "vcn_mid", f"v({cn})", M.TRIG_TMID, "V"))
-    ms.append(meas("tran", "vbl_mid", "v(bl)", M.TRIG_TMID, "V"))
-    ms.append(meas("tran", "vpl_mid", "v(pl)", M.TRIG_TMID, "V"))
-    ms.append(meas("tran", "vcn_end", f"v({cn})", M.TRIG_TMEAS, "V"))
-    ms.append(meas("tran", "ibl_mid", "i(vbl)", M.TRIG_TMID, "A"))
-    ms.append({"name": "ibl_mx", "spice": ".meas tran ibl_mx MAX i(vbl)", "unit": "A"})
-    ms.append({"name": "ibl_mn", "spice": ".meas tran ibl_mn MIN i(vbl)", "unit": "A"})
-    if var.startswith("b1"):
-        ms.append(meas("tran", "st", "v(xdut.xbd.st)", M.TRIG_TMEAS, "1"))
-        ms.append(meas("tran", "dmg", "v(xdut.xbd.dmg)", M.TRIG_TMEAS, "1"))
-        ms.append(meas("tran", "st_mid", "v(xdut.xbd.st)", M.TRIG_TMID, "1"))
+    single_cell_probes(out, ms, cand, defaults, var, "ibl", "vbl", vmid=("bl", "pl"), dmg=True)
     return "\n".join(out) + "\n", ms
 
 

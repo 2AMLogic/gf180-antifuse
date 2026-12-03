@@ -21,12 +21,16 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent))
+from native_deck import digest, load_gzip_json, run, scrub  # noqa: E402
+
 TOP = "array_32x32"
 GDS = TOP + ".gds"
 DECK = Path("gf180mcuD/libs.tech/klayout/tech/drc")
@@ -39,34 +43,6 @@ COORD = re.compile(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)")
 ARCHIVES = {"unfilled": "drc_native_report.json.gz",
             "density": "density/native-drc.json.gz",
             "guard-spacing": "guard-spacing/native-drc.json.gz"}
-
-
-def digest(path):
-    with open(path, "rb") as stream:
-        return sha256(stream.read()).hexdigest()
-
-
-def load(path):
-    with gzip.open(path, "rt") as stream:
-        return json.load(stream)
-
-
-def scrub(value):
-    """Drop the host's PDK root from deck paths, as the archived reports do."""
-    if isinstance(value, str):
-        return re.sub(r"^/.*/(?=gf180mcuD/)", "", value)
-    if isinstance(value, list):
-        return [scrub(item) for item in value]
-    if isinstance(value, dict):
-        return {key: scrub(item) for key, item in value.items()}
-    return value
-
-
-def run(command, **kwargs):
-    result = subprocess.run(command, capture_output=True, text=True, **kwargs)
-    if result.returncode:
-        raise RuntimeError(f"{command[0]} failed ({result.returncode}):\n{result.stderr[-4000:]}")
-    return result.stdout
 
 
 def markers(report, rules=None):
@@ -323,7 +299,7 @@ def main():
             build = work / name
             build.mkdir()
             BUILDERS[name](build, args)
-            archive = load(HERE / ARCHIVES[name])
+            archive = load_gzip_json(HERE / ARCHIVES[name])
             record = capture(name, build / GDS, build / "run", out / name, args, binary, archive,
                              categories[name])
             inputs.append((name, build / GDS))

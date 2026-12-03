@@ -11,17 +11,19 @@ each NCOMP-cluster and DNWELL edge to the nearest P+ tap.
 """
 
 import argparse
-import gzip
 import json
-import re
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "layout"))
+from native_deck import run, scrub, write_gzip_json  # noqa: E402
+
 SHIFTER = ROOT / "layout/array_addressing"
 POINTS = (0.0, 2.5, 5.0, 10.0, 15.0)
 TRACKED = ("MDN.5c", "MDP.4b")
@@ -29,28 +31,9 @@ KLT = ["uvx", "--from", "klayout-tools==0.9.2", "klt"]
 LIMIT_UM = 15.0
 
 
-def run(command, allowed=(0,), env=None):
-    result = subprocess.run(command, capture_output=True, text=True, env=env)
-    if result.returncode not in allowed:
-        raise RuntimeError(f"{' '.join(map(str, command[:3]))} exited {result.returncode}:\n{result.stderr[-3000:]}")
-    return result.stdout
-
-
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(path, "wt") as stream:
-        json.dump(data, stream)
-
-
-def scrub(value):
-    """Drop the host's PDK root from deck paths, as the archived reports do."""
-    if isinstance(value, str):
-        return re.sub(r"^/.*/(?=gf180mcuD/)", "", value)
-    if isinstance(value, list):
-        return [scrub(item) for item in value]
-    if isinstance(value, dict):
-        return {key: scrub(item) for key, item in value.items()}
-    return value
+    write_gzip_json(path, data)
 
 
 def collinear(edge, segment):
@@ -79,14 +62,13 @@ def edge_table(pairs, centers):
 def summarize(instrument_flat, instrument_deep, cell_report, spacing):
     flat = {rule: instrument_flat["rules"][rule] for rule in TRACKED}
     deep = {rule: instrument_deep["rules"][rule] for rule in TRACKED}
+    mdn_edges = edge_table(flat["MDN.5c"]["separation_pairs_ncompsd_pcomp"], flat["MDN.5c"]["centers"])
     return {
         "guard_spacing_um": spacing,
         "mdn5c": {
             "ncomp_clusters": [p["bbox"] for p in flat["MDN.5c"]["ncompsd_extents"]],
-            "edge_table": edge_table(flat["MDN.5c"]["separation_pairs_ncompsd_pcomp"], flat["MDN.5c"]["centers"]),
-            "edges_without_tap_within_limit": [row["edge"] for row in
-                                               edge_table(flat["MDN.5c"]["separation_pairs_ncompsd_pcomp"],
-                                                          flat["MDN.5c"]["centers"]) if not row["within_limit"]],
+            "edge_table": mdn_edges,
+            "edges_without_tap_within_limit": [row["edge"] for row in mdn_edges if not row["within_limit"]],
             "error_edges_flat": flat["MDN.5c"]["final"],
             "error_edges_deep": deep["MDN.5c"]["final"],
         },

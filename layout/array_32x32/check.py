@@ -4,7 +4,9 @@
 """Probe the addressed array using only physical metal, vias and original pin sites."""
 import argparse
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
+import sys
 import tempfile
 
 import klayout.db as db
@@ -12,20 +14,45 @@ import klayout.db as db
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 SOURCE = LAYOUT.parent / "design/netlists/array_32x32.spice"
-METAL = (34, 36, 42, 46, 81)
-VIA = (35, 38, 40, 41)
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import METALS, metal_stack_graph, write_gds
 
 
-def source_wiring():
+def committed_region(band):
+    return LAYOUT / ("array_region_" + band.lower())
+
+
+@dataclass(frozen=True)
+class Target:
+    """One addressed-array stream: its netlist, expected populations, the
+    directory holding each band's master GDS, and the nets the open and
+    short controls cut and bridge. The defaults are the 32 x 32 array.
+    """
+    source: Path = SOURCE
+    top: str = "array_32x32"
+    selector_calls: int = 256
+    public_pins: int = 75
+    cells_per_band: dict = field(default_factory=lambda: {"I": 352, "II": 352, "III": 320})
+    region_cells: dict = field(default_factory=lambda: {"I": "array_region_i", "II": "array_region_ii",
+                                                        "III": "array_region_iii"})
+    region_directory: object = committed_region
+    open_net: str = "CSEL_7"
+    short_nets: tuple = ("RSEL_0", "RSEL_1")
+
+
+TARGET = Target()
+
+
+def source_wiring(target):
     calls = {}
-    for line in SOURCE.read_text().splitlines():
+    for line in target.source.read_text().splitlines():
         words = line.split()
-        if words[:2] == [".subckt", "array_32x32"]:
+        if words[:2] == [".subckt", target.top]:
             public = set(words[2:])
         if words and words[0].startswith(("XLC_", "XPC_", "XLR_", "XPR_")):
             fields = [v for v in words if "=" not in v]
             calls[fields[0]] = (fields[-1], fields[1:-1])
-    if len(calls) != 256 or len(public) != 75:
+    if len(calls) != target.selector_calls or len(public) != target.public_pins:
         raise ValueError("Incomplete addressing schematic")
     return calls, public
 
@@ -47,7 +74,7 @@ def original_pins(layout, cell, master, pins):
         if not (left ^ right).is_empty():
             raise ValueError(f"Imported masks differ on {cell.name} {info}")
     sites = {}
-    for number in METAL:
+    for number in METALS:
         for text in db.Texts(original.shapes(source.layer(number, 10))).each():
             if text.string in sites:
                 raise ValueError(f"Duplicate source terminal on {cell.name}: {text.string}")
@@ -57,7 +84,7 @@ def original_pins(layout, cell, master, pins):
     return sites
 
 
-def probe(path, fault=None, hv10_directory=None):
+def probe(path, fault=None, hv10_directory=None, target=TARGET):
     layout = db.Layout()
     layout.read(str(path))
     top = layout.top_cell()
@@ -69,28 +96,9 @@ def probe(path, fault=None, hv10_directory=None):
         placements = inst.cell_inst.size()
         if placements != 1:
             raise ValueError(f"Expected one physical placement for {inst.property(1)}, found {placements}")
-    graph = db.LayoutToNetlist(top.name, layout.dbu)
-    conductors = {}
-    for number in METAL:
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(layer, f"metal_{number}")
-        graph.connect(layer)
-        conductors[number] = layer
-    for i, number in enumerate(VIA):
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
-        graph.register(layer, f"via_{number}")
-        graph.connect(layer)
-        graph.connect(conductors[METAL[i]], layer)
-        graph.connect(layer, conductors[METAL[i+1]])
-    graph.extract_netlist()
+    _, _, island = metal_stack_graph(layout, top)
 
-    def island(number, point):
-        net = graph.probe_net(conductors[number], point)
-        if net is None:
-            raise ValueError(f"Missing conductor at {point} on {number}")
-        return net.cluster_id
-
-    selectors, public = source_wiring()
+    selectors, public = source_wiring(target)
     connections = defaultdict(set)
     public_sites = {}
     for text in db.Texts(top.shapes(layout.layer(81, 10))).each():
@@ -100,10 +108,10 @@ def probe(path, fault=None, hv10_directory=None):
         public_sites[text.string] = point
         connections[text.string].add(island(81, point))
     if public_sites.keys() != public:
-        raise ValueError("Public 75-port array interface differs from the schematic")
+        raise ValueError(f"Public {target.public_pins}-port array interface differs from the schematic")
     sites = {}
     seen = set()
-    expected_instances = set(selectors) | {"Xregion_I", "Xregion_II", "Xregion_III"}
+    expected_instances = set(selectors) | {f"Xregion_{band}" for band in target.cells_per_band}
     for inst in top.each_inst():
         ident = inst.property(1)
         if ident not in expected_instances or ident in seen:
@@ -113,11 +121,11 @@ def probe(path, fault=None, hv10_directory=None):
         name = cell.name
         if ident.startswith("Xregion_"):
             band = ident.removeprefix("Xregion_")
-            kind = "array_region_" + band.lower()
-            master = LAYOUT / kind
-            leaf_calls = [line.split() for line in SOURCE.read_text().splitlines()
+            kind = target.region_cells[band]
+            master = target.region_directory(band)
+            leaf_calls = [line.split() for line in target.source.read_text().splitlines()
                           if line.startswith("Xc_") and line.split()[2].endswith("_" + band)]
-            if len(leaf_calls) != (320 if band == "III" else 352):
+            if len(leaf_calls) != target.cells_per_band[band]:
                 raise ValueError(f"Unexpected cell population in Region {band}")
             formal = sorted({net for fields in leaf_calls for net in fields[1:5]})
             nets = formal
@@ -138,24 +146,24 @@ def probe(path, fault=None, hv10_directory=None):
     if seen != expected_instances:
         raise ValueError("Incomplete set of selector and array instances")
     opens = {net for net, values in connections.items() if len(values) != 1}
-    if opens != ({"CSEL_7"} if fault in ("open", "bridge-open") else set()):
+    if opens != ({target.open_net} if fault in ("open", "bridge-open") else set()):
         raise ValueError(f"Unexpected disconnected address/supply nets: {sorted(opens)}")
     by_island = defaultdict(set)
     for name, islands in connections.items():
         for i in islands:
             by_island[i].add(name)
     shorts = {tuple(sorted(nets)) for nets in by_island.values() if len(nets) > 1}
-    if shorts != ({("RSEL_0", "RSEL_1")} if fault == "short" else set()):
+    if shorts != ({target.short_nets} if fault == "short" else set()):
         raise ValueError(f"Unexpected aliases: {sorted(shorts)}")
     return public_sites, len(connections)
 
 
-def fault_copy(source, kind, sites, dest):
+def fault_copy(source, kind, sites, dest, target=TARGET):
     layout = db.Layout()
     layout.read(str(source))
     top = layout.top_cell()
     if kind == "open":
-        port = sites["CSEL_7"]
+        port = sites[target.open_net]
         x, y = port.x, port.y - round(2 / layout.dbu)
         shapes = top.shapes(layout.layer(46, 0))
         original = db.Region(shapes)
@@ -164,7 +172,7 @@ def fault_copy(source, kind, sites, dest):
         shapes.insert(original - db.Region(cut))
     elif kind == "bridge-open":
         # Cut the near-source M5 jumper on the column-select input.
-        port = sites["CSEL_7"]
+        port = sites[target.open_net]
         shapes = top.shapes(layout.layer(81, 0))
         jumps = [shape.bbox() for shape in shapes.each()
                  if shape.bbox().center().x == port.x and shape.bbox().height() == 2500
@@ -189,16 +197,14 @@ def fault_copy(source, kind, sites, dest):
             transform.angle = 45.0
         inst.cplx_trans = transform
     elif kind == "short":
-        a, b = sites["RSEL_0"], sites["RSEL_1"]
+        a, b = (sites[net] for net in target.short_nets)
         # Join the two M5 landing pads along their adjacent channel rows.
         shapes = top.shapes(layout.layer(81, 0))
         shapes.insert(db.Box(min(a.x, b.x)-250, a.y-250, max(a.x, b.x)+250, a.y+250))
         shapes.insert(db.Box(b.x-250, min(a.y,b.y)-250, b.x+250, max(a.y,b.y)+250))
     else:
         raise ValueError(f"Unknown physical control {kind}")
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
-    layout.write(str(dest), options)
+    write_gds(layout, dest)
 
 
 def main():

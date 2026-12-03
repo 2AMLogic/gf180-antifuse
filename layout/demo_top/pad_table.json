@@ -1,0 +1,972 @@
+{
+  "area": {
+    "budget_um2": 250000,
+    "measured_with_array_3x3": {
+      "core_area_um2": 220383,
+      "core_outline_um": [
+        423,
+        521
+      ],
+      "full_ring_pitch": {
+        "pad_area_um2": 145600,
+        "pad_um": [
+          104,
+          350
+        ],
+        "total_mm2": 0.365983,
+        "total_um2": 365983
+      },
+      "lef_cell_footprint": {
+        "pad_area_um2": 105000,
+        "pad_um": [
+          75,
+          350
+        ],
+        "total_mm2": 0.325383,
+        "total_um2": 325383
+      },
+      "within_budget": {
+        "full_ring_pitch": false,
+        "lef_cell_footprint": false
+      }
+    },
+    "pr599_model_with_n3_macro": {
+      "core_area_um2": 80652,
+      "core_outline_um": [
+        286,
+        282
+      ],
+      "full_ring_pitch": {
+        "pad_area_um2": 145600,
+        "pad_um": [
+          104,
+          350
+        ],
+        "total_mm2": 0.226252,
+        "total_um2": 226252
+      },
+      "lef_cell_footprint": {
+        "pad_area_um2": 105000,
+        "pad_um": [
+          75,
+          350
+        ],
+        "total_mm2": 0.185652,
+        "total_um2": 185652
+      },
+      "note": "PR #599's placement model with the N = 3 digital macro: the six selector pairs assumed to pack into a 54 x 242 um column. array_3x3 as drawn is not that shape, so this core cannot be built from the committed macro."
+    },
+    "pr599_with_n32_macro": {
+      "branch": "feature/issue-595",
+      "commit": "5a79b9e77ddc91c6b57421dd0953a81877014070",
+      "core_area_um2": 93632,
+      "core_outline_um": [
+        308,
+        304
+      ],
+      "digital_bbox_wh_um": [
+        233.095,
+        233.095
+      ],
+      "full_ring_pitch_mm2": 0.239232,
+      "lef_cell_footprint_mm2": 0.198632,
+      "note": "PR #599 budgeted the N = 32 macro (234 um) at every N and a compact selector stack; neither assumption survives the committed N = 3 route and array_3x3.",
+      "on_main": false,
+      "pr": 599,
+      "status": "open under a champion ratification hold when this generator was written; cited, not ratified"
+    }
+  },
+  "array_macro": {
+    "bbox_wh_um": [
+      190.63,
+      510.36
+    ],
+    "note": "placed as drawn, selectors in six 80 um strips; its README's outline is what this top must place",
+    "outline": "layout/array_3x3/outline.json",
+    "path": "layout/array_3x3/array_3x3.gds",
+    "pins": [
+      "RSEL_0",
+      "RSEL_1",
+      "RSEL_2",
+      "CSEL_0",
+      "CSEL_1",
+      "CSEL_2",
+      "BLG_I",
+      "PLG_I",
+      "VDDH_I",
+      "VDDL",
+      "VSS"
+    ],
+    "source": "issue #633, PR #641: rows 0-2 x columns 0-2 of Region I with their six selector pairs, LVS-matched and physically probed on its own"
+  },
+  "core": {
+    "core_area_um2": 220383,
+    "core_outline_um": [
+      423,
+      521
+    ],
+    "left_column_height_um": 291,
+    "right_column_height_um": 511
+  },
+  "corner_basis": {
+    "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
+    "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
+    "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
+    "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at ss_125C_1v62 (interconnect corner nom). Timing per corner: rtl/characterization/REPORT_N3.md.",
+    "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
+    "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites."
+  },
+  "demo_pads": {
+    "charge_basis": "one full CoB ring pitch per dedicated site, at LEF cell depth",
+    "charged_pad_area_um2": 145600,
+    "charged_site_um": [
+      104,
+      350
+    ],
+    "counts_match_pr599": {
+      "dedicated": 4,
+      "match": true,
+      "shared": 14
+    },
+    "dedicated": [
+      {
+        "direction": "bidir",
+        "pad": "VPP",
+        "pad_centre_um": [
+          52.0,
+          -185.0
+        ],
+        "purpose": "Program supply from the bench for the program leg's high-side switch; a bare, isolated bond site. Clamp bypass and electrical rating are open (#210 record).",
+        "site_rect_um": [
+          0,
+          -360,
+          104,
+          -10
+        ]
+      },
+      {
+        "direction": "bidir",
+        "pad": "VDDH_I",
+        "pad_centre_um": [
+          156.0,
+          -185.0
+        ],
+        "purpose": "Region I level-shifters' high-side rail (supply inventory row 6): sets the row and column select drive in the committed band.",
+        "site_rect_um": [
+          104,
+          -360,
+          208,
+          -10
+        ]
+      },
+      {
+        "direction": "bidir",
+        "pad": "VCLAMP",
+        "pad_centre_um": [
+          260.0,
+          -185.0
+        ],
+        "purpose": "Read-leg clamp bias.",
+        "site_rect_um": [
+          208,
+          -360,
+          312,
+          -10
+        ]
+      },
+      {
+        "direction": "bidir",
+        "pad": "IREF",
+        "pad_centre_um": [
+          364.0,
+          -185.0
+        ],
+        "purpose": "Read-leg reference current.",
+        "site_rect_um": [
+          312,
+          -360,
+          416,
+          -10
+        ]
+      }
+    ],
+    "dedicated_count": 4,
+    "host_power": [
+      "DVDD x4",
+      "DVSS x4"
+    ],
+    "host_power_pads": 8,
+    "host_signals": [
+      {
+        "direction": "input",
+        "host_must_provide": "SPI mode 0 clock, f_clk >= 8 x f_SCLK; changes MOSI on its falling edge",
+        "pad": "SCLK"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "SPI frame select; >= 4 clk cycles of setup and hold around the frame",
+        "pad": "CS_N"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "SPI data in, MSB first, stable around the SCLK rising edge",
+        "pad": "MOSI"
+      },
+      {
+        "direction": "bidir",
+        "host_must_provide": "SPI data out; tri-stated by the macro's miso_oe, so the host pad must honor it",
+        "pad": "MISO"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "free-running sequencer clock, 50 ns period at the characterized corner",
+        "pad": "clk"
+      },
+      {
+        "direction": "input",
+        "host_must_provide": "active-low asynchronous reset; low for at least one clk edge",
+        "pad": "rst_n"
+      }
+    ],
+    "lef_cell_um": [
+      75,
+      350
+    ],
+    "lef_pad_area_um2": 105000,
+    "on_die_program_supply": {
+      "dedicated_count_after": 3,
+      "issue": 637,
+      "removes_dedicated_pad": "VPP",
+      "statement": "If the on-die program supply (issue #637, gf180-charge-pump) lands, the dedicated VPP pad is removed and the dedicated count drops to 3; the 14 host-shared pads are unchanged."
+    },
+    "shared_count": 14,
+    "used_physical_pads": 18
+  },
+  "digital_macro": {
+    "bbox_wh_um": [
+      211.19,
+      211.19
+    ],
+    "n": 3,
+    "path": "rtl/pnr/n3/antifuse_digital_top.gds"
+  },
+  "legs": {
+    "bbox_wh_um": [
+      143.92,
+      68.8
+    ],
+    "footprint": "layout/demo_legs/footprint.json",
+    "path": "layout/demo_legs/demo_legs.gds",
+    "pins": [
+      "PROG_EN",
+      "READ_EN",
+      "VDD",
+      "VSS",
+      "BLG_I",
+      "VPP",
+      "VCLAMP",
+      "IREF",
+      "RDATA"
+    ],
+    "rect_um": [
+      39,
+      5,
+      182.92,
+      73.8
+    ],
+    "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; routed to the array's selectors in layout/demo_analog (#634)",
+    "status": "placed as drawn; routed to the array's selectors in layout/demo_analog (#634); the chip-level routes between this block and array_3x3 are not drawn here (#636)"
+  },
+  "matrix_pitch_um": [
+    12,
+    9
+  ],
+  "measured_gds_bbox_wh_um": {
+    "G2x": [
+      8.36,
+      5.88
+    ],
+    "Gmin": [
+      8.36,
+      4.88
+    ],
+    "array_3x3": [
+      190.63,
+      510.36
+    ],
+    "digital_n3": [
+      211.19,
+      211.19
+    ],
+    "iso_level_shifter": [
+      61.72,
+      26.07
+    ],
+    "iso_pass_gate": [
+      8.75,
+      23.18
+    ],
+    "legs": [
+      143.92,
+      68.8
+    ],
+    "level_shifter": [
+      41.78,
+      23.59
+    ],
+    "pass_gate": [
+      6.96,
+      29.84
+    ]
+  },
+  "not_claimed": [
+    "No routing: the pads, the digital macro and the array are placed, not connected.",
+    "No routing between the legs and the array at this level: the legs are placed as drawn; their routed assembly with the array is layout/demo_analog.",
+    "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
+    "No chip-level DRC or LVS of this top (follow-up issue).",
+    "Programming yield, read margin and the electrical behavior of anything placed here.",
+    "PR #599's figures are a citation from its branch, not a ratified sizing."
+  ],
+  "placement": {
+    "array_macro_bbox_target_um": [
+      232,
+      5
+    ],
+    "core_area_um2": 220383,
+    "core_outline_um": [
+      423,
+      521
+    ],
+    "digital_macro_bbox_target_um": [
+      5,
+      84
+    ],
+    "left_column_height_um": 291,
+    "legs_bbox_target_um": [
+      39,
+      5
+    ],
+    "right_column_height_um": 511
+  },
+  "provenance": {
+    "geometry_basis": "capacitor W/L: spec/capacitor-geometry-decision.md; access W/L: the drawn XM1 literals of layout/cell_*/lvs_reference.spice (layout/run3_top/generate_run3_top.py)",
+    "input_hashes": {
+      "G2x": "sha256:c291881ec1a5908a1f290a28c914d191f9230b12eb9dfdb1937e1f2cf3736dc3",
+      "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+      "array_3x3": "sha256:6fc0967cb5a4f67e0197ec7336ba44042d2f59f3e9df25fb28a3da55414838ab",
+      "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
+      "iso_level_shifter": "sha256:e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
+      "iso_pass_gate": "sha256:6c1fbd4dcad6f4b3c9db162d441e1b2c290cbb7a4d5f7ba35785b9cbbef5b4de",
+      "legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
+      "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4"
+    },
+    "klt_version": "0.9.2"
+  },
+  "schema": "demo-top-pad-table/1",
+  "site_assignment": {
+    "counts": {
+      "G2x": {
+        "intact_controls_min": 1,
+        "programmable_max": 3,
+        "total": 4
+      },
+      "Gmin": {
+        "intact_controls_min": 1,
+        "programmable_max": 4,
+        "total": 5
+      }
+    },
+    "rule": "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin",
+    "sites": [
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          80,
+          20
+        ],
+        "col": 0,
+        "row": 0
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          92,
+          20
+        ],
+        "col": 1,
+        "row": 0
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          104,
+          20
+        ],
+        "col": 2,
+        "row": 0
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          80,
+          29
+        ],
+        "col": 0,
+        "row": 1
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          92,
+          29
+        ],
+        "col": 1,
+        "row": 1
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          104,
+          29
+        ],
+        "col": 2,
+        "row": 1
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          80,
+          38
+        ],
+        "col": 0,
+        "row": 2
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "G2x",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "2.0",
+          "0.28"
+        ],
+        "cell_um": [
+          92,
+          38
+        ],
+        "col": 1,
+        "row": 2
+      },
+      {
+        "access": "Amin",
+        "access_device": "nfet_06v0",
+        "access_l_w_um": [
+          "0.70",
+          "0.42"
+        ],
+        "candidate": "C1",
+        "capacitor": "Gmin",
+        "capacitor_device": "cap_nmos_03v3",
+        "capacitor_w_l_um": [
+          "1.0",
+          "0.28"
+        ],
+        "cell_um": [
+          104,
+          38
+        ],
+        "col": 2,
+        "row": 2
+      }
+    ]
+  },
+  "source": {
+    "branch": "feature/issue-595",
+    "commit": "5a79b9e77ddc91c6b57421dd0953a81877014070",
+    "on_main": false,
+    "pr": 599,
+    "status": "open under a champion ratification hold when this generator was written; cited, not ratified"
+  },
+  "supply_integration": {
+    "configurations": [
+      {
+        "charged_pad_delta_vs_external_f1": 0,
+        "dedicated_count": 4,
+        "dedicated_pads": [
+          "VPP",
+          "VDDH_I",
+          "VCLAMP",
+          "IREF"
+        ],
+        "extra_bias_pad_count": 0,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.365983,
+          "known_physical_total_um2": 365983,
+          "pad_area_um2": 145600,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 0,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 365983
+        },
+        "host_shared_count": 14,
+        "includes_pump": false,
+        "isolation_cell_footprint_lower_bound_um2": 0,
+        "isolation_needed": false,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.325383,
+          "known_physical_total_um2": 325383,
+          "pad_area_um2": 105000,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 0,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 325383
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "Selected #636 handoff configuration for 2026-12-16 GDS: bare bonded VPP pad retained (F1), external source only.",
+        "packaged_external_programming": true,
+        "probe_only_charged": false,
+        "probe_only_count": 0,
+        "probe_only_pads": [],
+        "pump_area_status": "none (0 um^2)",
+        "routing_area_status": "0 um^2 (placement-only baseline)",
+        "variant": "external_f1",
+        "vpp_pad_removed": false
+      },
+      {
+        "charged_pad_delta_vs_external_f1": 1,
+        "dedicated_count": 5,
+        "dedicated_pads": [
+          "VPP",
+          "VDDH_I",
+          "VCLAMP",
+          "IREF",
+          "GATE_BIAS"
+        ],
+        "extra_bias_pad_count": 1,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": -36400,
+          "known_physical_delta_vs_external_f1_um2": 36400,
+          "known_physical_total_mm2": 0.402383,
+          "known_physical_total_um2": 402383,
+          "pad_area_um2": 182000,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 36400,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 402383
+        },
+        "host_shared_count": 14,
+        "includes_pump": false,
+        "isolation_cell_footprint_lower_bound_um2": 0,
+        "isolation_needed": false,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": -26250,
+          "known_physical_delta_vs_external_f1_um2": 26250,
+          "known_physical_total_mm2": 0.351633,
+          "known_physical_total_um2": 351633,
+          "pad_area_um2": 131250,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 26250,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 351633
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "External F1 with optional dedicated GATE_BIAS pad if WL compliance bias needs independent control.",
+        "packaged_external_programming": true,
+        "probe_only_charged": false,
+        "probe_only_count": 0,
+        "probe_only_pads": [],
+        "pump_area_status": "none (0 um^2)",
+        "routing_area_status": "0 um^2 (placement-only baseline)",
+        "variant": "external_f1_gate_bias",
+        "vpp_pad_removed": false
+      },
+      {
+        "charged_pad_delta_vs_external_f1": 0,
+        "dedicated_count": 4,
+        "dedicated_pads": [
+          "VPP",
+          "VDDH_I",
+          "VCLAMP",
+          "IREF"
+        ],
+        "extra_bias_pad_count": 0,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.365983,
+          "known_physical_total_um2": 365983,
+          "pad_area_um2": 145600,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 787037
+        },
+        "host_shared_count": 14,
+        "includes_pump": true,
+        "isolation_cell_footprint_lower_bound_um2": 1890,
+        "isolation_needed": true,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.325383,
+          "known_physical_total_um2": 325383,
+          "pad_area_um2": 105000,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 746437
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "Working fallback F1 retains the bonded VPP site and saves ZERO pads; strictly increases total area by A_pump + A_iso + A_route.",
+        "packaged_external_programming": true,
+        "probe_only_charged": false,
+        "probe_only_count": 0,
+        "probe_only_pads": [],
+        "pump_area_status": "awaiting pinned routed GDS macro (no physical pump area exists yet)",
+        "routing_area_status": "unmeasured (awaiting routed pump macro and top routing)",
+        "variant": "pump_f1_bonded_fallback",
+        "vpp_pad_removed": false
+      },
+      {
+        "charged_pad_delta_vs_external_f1": 0,
+        "dedicated_count": 3,
+        "dedicated_pads": [
+          "VDDH_I",
+          "VCLAMP",
+          "IREF"
+        ],
+        "extra_bias_pad_count": 0,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.365983,
+          "known_physical_total_um2": 365983,
+          "pad_area_um2": 145600,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 787037
+        },
+        "host_shared_count": 14,
+        "includes_pump": true,
+        "isolation_cell_footprint_lower_bound_um2": 1890,
+        "isolation_needed": true,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.325383,
+          "known_physical_total_um2": 325383,
+          "pad_area_um2": 105000,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 746437
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "F2 probe-only VPP pad charged like a dedicated site (#640 s4.1 default): saves zero area and loses packaged external programming.",
+        "packaged_external_programming": false,
+        "probe_only_charged": true,
+        "probe_only_count": 1,
+        "probe_only_pads": [
+          "VPP"
+        ],
+        "pump_area_status": "awaiting pinned routed GDS macro (no physical pump area exists yet)",
+        "routing_area_status": "unmeasured (awaiting routed pump macro and top routing)",
+        "variant": "pump_f2_probe_only_charged",
+        "vpp_pad_removed": false
+      },
+      {
+        "charged_pad_delta_vs_external_f1": -1,
+        "dedicated_count": 3,
+        "dedicated_pads": [
+          "VDDH_I",
+          "VCLAMP",
+          "IREF"
+        ],
+        "extra_bias_pad_count": 0,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": 36400,
+          "known_physical_delta_vs_external_f1_um2": -36400,
+          "known_physical_total_mm2": 0.329583,
+          "known_physical_total_um2": 329583,
+          "pad_area_um2": 109200,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 384654,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 750637
+        },
+        "host_shared_count": 14,
+        "includes_pump": true,
+        "isolation_cell_footprint_lower_bound_um2": 1890,
+        "isolation_needed": true,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": 26250,
+          "known_physical_delta_vs_external_f1_um2": -26250,
+          "known_physical_total_mm2": 0.299133,
+          "known_physical_total_um2": 299133,
+          "pad_area_um2": 78750,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 394804,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 720187
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "F2 probe-only VPP pad if host exempts unbonded sites (unconfirmed): pad credit is 36,400 / 26,250 um^2, still an area increase under PR #173's estimate; loses packaged external programming.",
+        "packaged_external_programming": false,
+        "probe_only_charged": false,
+        "probe_only_count": 1,
+        "probe_only_pads": [
+          "VPP"
+        ],
+        "pump_area_status": "awaiting pinned routed GDS macro (no physical pump area exists yet)",
+        "routing_area_status": "unmeasured (awaiting routed pump macro and top routing)",
+        "variant": "pump_f2_probe_only_free",
+        "vpp_pad_removed": false
+      },
+      {
+        "charged_pad_delta_vs_external_f1": -1,
+        "dedicated_count": 3,
+        "dedicated_pads": [
+          "VDDH_I",
+          "VCLAMP",
+          "IREF"
+        ],
+        "extra_bias_pad_count": 0,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": 36400,
+          "known_physical_delta_vs_external_f1_um2": -36400,
+          "known_physical_total_mm2": 0.329583,
+          "known_physical_total_um2": 329583,
+          "pad_area_um2": 109200,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 382764,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 748747
+        },
+        "host_shared_count": 14,
+        "includes_pump": true,
+        "isolation_cell_footprint_lower_bound_um2": 0,
+        "isolation_needed": false,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": 26250,
+          "known_physical_delta_vs_external_f1_um2": -26250,
+          "known_physical_total_mm2": 0.299133,
+          "known_physical_total_um2": 299133,
+          "pad_area_um2": 78750,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 392914,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 718297
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "VPP pad actually omitted (F4): only variant credited with removing the dedicated VPP pad (-36,400 / -26,250 um^2). Still an area increase (+382,764 full / +392,914 LEF) under PR #173's non-physical estimate; no external fallback if pump misses voltage.",
+        "packaged_external_programming": false,
+        "probe_only_charged": false,
+        "probe_only_count": 0,
+        "probe_only_pads": [],
+        "pump_area_status": "awaiting pinned routed GDS macro (no physical pump area exists yet)",
+        "routing_area_status": "unmeasured (awaiting routed pump macro and top routing)",
+        "variant": "pump_only_f4",
+        "vpp_pad_removed": true
+      },
+      {
+        "charged_pad_delta_vs_external_f1": 0,
+        "dedicated_count": 4,
+        "dedicated_pads": [
+          "VDDH_I",
+          "VCLAMP",
+          "IREF",
+          "GATE_BIAS"
+        ],
+        "extra_bias_pad_count": 1,
+        "full_ring_pitch": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.365983,
+          "known_physical_total_um2": 365983,
+          "pad_area_um2": 145600,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 419164,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 785147
+        },
+        "host_shared_count": 14,
+        "includes_pump": true,
+        "isolation_cell_footprint_lower_bound_um2": 0,
+        "isolation_needed": false,
+        "lef_cell_footprint": {
+          "break_even_pump_plus_iso_plus_route_um2": 0,
+          "known_physical_delta_vs_external_f1_um2": 0,
+          "known_physical_total_mm2": 0.325383,
+          "known_physical_total_um2": 325383,
+          "pad_area_um2": 105000,
+          "provisional_delta_with_pr173_est_and_iso_lb_um2": 419164,
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 744547
+        },
+        "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
+        "note": "Pump-only (VPP omitted) plus dedicated GATE_BIAS pad: net pad count unchanged (4), total area increases by A_pump + A_route.",
+        "packaged_external_programming": false,
+        "probe_only_charged": false,
+        "probe_only_count": 0,
+        "probe_only_pads": [],
+        "pump_area_status": "awaiting pinned routed GDS macro (no physical pump area exists yet)",
+        "routing_area_status": "unmeasured (awaiting routed pump macro and top routing)",
+        "variant": "pump_only_f4_gate_bias",
+        "vpp_pad_removed": true
+      }
+    ],
+    "isolation_lower_bound": {
+      "cells": [
+        "layout/array_addressing/pg_n10/pg_n10.gds",
+        "layout/array_addressing/ls_hv10/ls_hv10.gds"
+      ],
+      "ls_hv10_ceil_um": [
+        62,
+        27
+      ],
+      "note": "Unrouted cell-footprint lower bound only; needed when pump output shares VPP with F1/F2 external fallback because PR #173 draws 14.5-37.6 mA at 10 V with EN=0.",
+      "pg_n10_ceil_um": [
+        9,
+        24
+      ],
+      "unrouted_cell_area_um2": 1890
+    },
+    "issue": 639,
+    "physical_comparison_status": "awaiting_routed_pump_macro",
+    "selected_for_636": {
+      "configuration": "external_f1",
+      "dedicated_pads": [
+        "VPP",
+        "VDDH_I",
+        "VCLAMP",
+        "IREF"
+      ],
+      "demo_top_gds": "layout/demo_top/demo_top.gds",
+      "electrical_limits_on_programming": [
+        "Committed demo_analog/demo_legs uses 6 V-tier switch (pfet_06v0) and shifter (pfet_06v0/nfet_06v0): non-overlap with the 9.50-9.70 V working contract (gap >= 3.50 V; simulated 6 V leg peaks up to 10.65 V at 9.60 V external VPP and 10.23 V even with the 8.3-8.8 V candidate pump). A 10 V-tier leg redesign (out of scope for #639) is required before claiming device-compliant programming above 6.0 V.",
+        "Under 6 V-safe selector bias (VDDH_I = VDD), the pg_n06 column pass gate threshold-drops the bit line below 3 V so C1 cannot break down even at VPP = 9.60 V; riding VDDH_I = VDD + VPP reaches the cell but over-stresses the 6 V row/column access and selector gates.",
+        "Ballast resistor ppolyf_u_2k_6p0 voltage rating above 6.0 V remains OPEN (OI-5).",
+        "External F1 bare VPP pad has no on-die ESD clamp and inherits spec/hv-pad-protection-decision.md and spec/run3-bench-fixture-requirements.md (series resistor, compliance-limited source, HV-rated package/probe setup)."
+      ],
+      "gds_target_date": "2026-12-16",
+      "host_shared_count": 14,
+      "outstanding_pump_measurements": [
+        "Pinned routed HV pump GDS macro (DRC/LVS clean) and physical macro area before any physical pump-area delta can be claimed.",
+        "Upstream pump revision meeting the working contract 9.50-9.70 V light-load band, forward body-junction compliance, and <= 50 uA backfeed at 10 V with EN=0 (or on-die 10 V isolation switch layout).",
+        "Re-run switched-load ripple/droop/recovery once #638 ratifies the post-breakdown load current (1.8 mA provisional hard-short bound vs 112.7 uA 45-corner PL-driven C1 evidence).",
+        "Re-synthesize/re-P&R the N=3 digital macro (rtl/pnr/n3) if on-die pump_en/pump_ready ports (#639 RTL) are adopted in silicon instead of external-source mode."
+      ],
+      "packaged_external_programming": true,
+      "probe_programming": true,
+      "rationale": "No pinned routed GDS macro exists yet for the supplier's HV pump (2AMLogic/gf180-charge-pump#147, PR #173 @ dfb683c7 is a schematic netlist delivering 8.0-9.0 V at 0.25 mA with a forward body-junction exceedance, 14.5-37.6 mA backfeed at 10 V with EN=0, and a 0.419 mm^2 first-order area estimate). Hand off the external-source F1 configuration to #636 so DRC/LVS/precheck stay on the 2026-12-16 GDS schedule.",
+      "used_physical_pads": 18
+    },
+    "supplier_candidate": {
+      "commit": "dfb683c7f5c4a82b87b9f593fb4a76e45887e0fa",
+      "first_order_estimate_status": "non-physical schematic first-order model (94 pump + 26 periphery MIM units + active at 35% util); NOT a routed GDS macro",
+      "first_order_estimate_um2": 419164,
+      "gds_target_date": "2026-12-16",
+      "issue": 147,
+      "netlist_path": "design/charge_pump_hv.spice",
+      "netlist_sha256": "c320153119bfa88c7d512f51d904fcfa216375b89018f7c050e0ba03f2cfa6d8",
+      "pr": 173,
+      "repo": "2AMLogic/gf180-charge-pump",
+      "reported_band_v": [
+        8.0,
+        9.0
+      ],
+      "reported_load_ma": 0.25,
+      "routed_macro_gds": null
+    },
+    "working_contract": {
+      "commit": "cf2ff73df7f6a928520c9c4dea6c024d7ac77fec",
+      "pl_driven_45corner_c1_max_ua": 112.7,
+      "pr": 640,
+      "provisional_hard_short_ma": 1.8,
+      "status": "provisional working contract under 2026-12-02 operator ruling (not yet ratified under #638)",
+      "vpp_light_load_range_v": [
+        9.5,
+        9.7
+      ],
+      "vpp_nominal_v": 9.6
+    }
+  },
+  "top_cell": "demo_top",
+  "verification": {
+    "instances": 3,
+    "top_bbox_um": [
+      0,
+      -360,
+      423,
+      521
+    ]
+  }
+}

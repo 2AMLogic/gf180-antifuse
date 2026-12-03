@@ -7,9 +7,12 @@ import json
 import math
 import re
 import sys
+from pathlib import Path
 
-from replay_sdf import ROOT, TOP, NOMINAL, STRESS, SDF_INPUTS, digest, read
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from replay_sdf import NOMINAL, ROOT, SDF_INPUTS, STRESS, TOP, digest, read, require
 
+CONSTRAINTS = {"clock_port": "clk", "clock_period_ns": 50, "output_delay_ns": 0}
 PNR = f"rtl/pnr/{TOP}.pnr.report.json"
 STA = f"rtl/sta/{TOP}.sta.report.json"
 FV = "verification/cocotb/report_digital_top.json"
@@ -52,13 +55,9 @@ ROWS = {
         "decoder_onehot_all_indices",
     ],
 }
+REQUIRED_TESTS = {name for group in ROWS.values() for name in group}
 OMITTED_PATHS = {"iopath_cond_expression": 1070, "iopath_ifnone_edge_modpath": 144}
 ASYNC = ["u_regs/_730_/D", "u_regs/_733_/D", "u_regs/_736_/D", "u_regs/_738_/D"]
-
-
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
 
 
 def names(rows, key):
@@ -70,7 +69,7 @@ def names(rows, key):
 def check_inputs(campaign):
     require(set(campaign["source_sha256"]) == set(SDF_INPUTS), "incomplete campaign input list")
     for path, expected in campaign["source_sha256"].items():
-        require(digest(ROOT / path) == expected, f"campaign source hash mismatch: {path}")
+        require(digest(path) == expected, f"campaign source hash mismatch: {path}")
     for path in (
         "rtl/sta/inputs.sha256",
         "verification/cocotb/inputs_digital_top.sha256",
@@ -78,14 +77,10 @@ def check_inputs(campaign):
     ):
         for line in (ROOT / path).read_text().splitlines():
             expected, name = line.split()
-            require(digest(ROOT / name) == expected, f"source hash mismatch: {name}")
+            require(digest(name) == expected, f"source hash mismatch: {name}")
 
 
-def measure(pnr, sta, request, zero, annotated, campaign):
-    corners = request["pdk"]["corners"]
-    require(len(corners) == len(set(corners)) == 15, "expected 15 distinct requested corners")
-    require(set(names(pnr["corners"], "name")) == set(corners), "P&R corner set differs")
-    require(set(names(sta["corners"], "corner")) == set(corners), "STA corner set differs")
+def check_routed_sta(pnr, sta, request, *, netlist_path, def_path):
     require(
         pnr["status"] == "ok"
         and pnr["stage_reached"] == "route"
@@ -94,25 +89,44 @@ def measure(pnr, sta, request, zero, annotated, campaign):
         "missing completed routed implementation or STA",
     )
     require(
-        pnr["provenance"]["input"]["content_hash"] == "sha256:" + digest(ROOT / pnr["netlist"]["path"]),
-        "P&R netlist source mismatch",
+        pnr["provenance"]["input"]["content_hash"] == "sha256:" + digest(netlist_path),
+        f"P&R netlist source mismatch: provenance does not match the committed {netlist_path}",
     )
     require(
-        sta["provenance"]["input"]["content_hash"] == "sha256:" + digest(ROOT / sta["def_path"]["path"]),
-        "STA route input mismatch",
+        sta["provenance"]["input"]["content_hash"] == "sha256:" + digest(def_path),
+        f"STA route input mismatch: provenance does not match the committed {def_path}",
     )
-    require(
-        request["constraints"] == {"clock_port": "clk", "clock_period_ns": 50, "output_delay_ns": 0},
-        "unexpected implementation timing constraints",
-    )
-    require(
-        all(math.isfinite(pnr[k]) and pnr[k] > 0 for k in ("core_area_um2", "die_area_um2")), "invalid routed area"
-    )
+    require(request["constraints"] == CONSTRAINTS, "unexpected implementation timing constraints")
     for c in sta["corners"]:
         for metric in ("worst_slack_ns", "worst_hold_slack_ns", "estimated_power_mw", "fmax_mhz"):
             require(
                 type(c[metric]) in (float, int) and math.isfinite(c[metric]), f"{c['corner']}: invalid {metric}"
             )
+
+
+def passed_cases(report, count, diagnostic="functional envelope has a missing, skipped or failed case"):
+    require(
+        report["status"] == "pass"
+        and report["test_count"] == report["passed_count"] == count
+        and report["failed_count"] == report["skipped_count"] == 0
+        and all(test["status"] == "passed" for test in report["tests"]),
+        diagnostic,
+    )
+    cases = set(names(report["tests"], "name"))
+    require(len(cases) == count, f"{diagnostic}: case sets differ from the reported count")
+    return cases
+
+
+def measure(pnr, sta, request, zero, annotated, campaign):
+    corners = request["pdk"]["corners"]
+    require(len(corners) == len(set(corners)) == 15, "expected 15 distinct requested corners")
+    require(set(names(pnr["corners"], "name")) == set(corners), "P&R corner set differs")
+    require(set(names(sta["corners"], "corner")) == set(corners), "STA corner set differs")
+    check_routed_sta(pnr, sta, request, netlist_path=pnr["netlist"]["path"], def_path=sta["def_path"]["path"])
+    require(
+        all(math.isfinite(pnr[k]) and pnr[k] > 0 for k in ("core_area_um2", "die_area_um2")), "invalid routed area"
+    )
+    for c in sta["corners"]:
         require(c["estimated_power_mw"] > 0 and c["fmax_mhz"] > 0, f"{c['corner']}: missing PPA measurement")
         require(
             c["timing_status"] == "constrained"
@@ -139,16 +153,9 @@ def measure(pnr, sta, request, zero, annotated, campaign):
             f"{c['corner']}: CDC exceptions changed",
         )
 
-    tests = {t for group in ROWS.values() for t in group}
+    diagnostic = "nominal functional envelope has a missing, skipped or failed required test"
     for report in (zero, annotated):
-        require(
-            report["status"] == "pass"
-            and set(names(report["tests"], "name")) == tests
-            and report["test_count"] == report["passed_count"] == len(tests)
-            and report["failed_count"] == report["skipped_count"] == 0
-            and all(t["status"] == "passed" for t in report["tests"]),
-            "nominal functional envelope has a missing, skipped or failed required test",
-        )
+        require(passed_cases(report, len(REQUIRED_TESTS), diagnostic) == REQUIRED_TESTS, diagnostic)
     require(
         not zero["environment"]["sdf"] and annotated["environment"]["sdf"]["annotated"],
         "functional check modes differ",
@@ -161,7 +168,7 @@ def measure(pnr, sta, request, zero, annotated, campaign):
     )
     require(
         annotated["environment"]["sdf"]["partial"]
-        and annotated["environment"]["env"]["ANTIFUSE_GATE_CLOCK_NS"] == "50",
+        and annotated["environment"]["env"]["ANTIFUSE_GATE_CLOCK_NS"] == str(CONSTRAINTS["clock_period_ns"]),
         "nominal timing annotation or cadence changed",
     )
     runs = {}
@@ -180,7 +187,7 @@ def measure(pnr, sta, request, zero, annotated, campaign):
             and r["source_content_hash"] == annotated["provenance"]["input"]["content_hash"],
             f"{key}: functional source mismatch",
         )
-        require(set(r["outcomes"]) == tests, f"{key}: missing or unexpected test")
+        require(set(r["outcomes"]) == REQUIRED_TESTS, f"{key}: missing or unexpected test")
         if key == (STRESS[0], 25):
             require(
                 r["status"] == "fail"
@@ -211,8 +218,8 @@ def measure(pnr, sta, request, zero, annotated, campaign):
 
 
 def render():
-    pnr, sta, zero, annotated, campaign = [read(ROOT / p) for p in (PNR, STA, FV, SDF, CAMPAIGN)]
-    request = read(ROOT / f"rtl/sta/{TOP}.sta.json")
+    pnr, sta, zero, annotated, campaign = [read(p) for p in (PNR, STA, FV, SDF, CAMPAIGN)]
+    request = read(f"rtl/sta/{TOP}.sta.json")
     check_inputs(campaign)
     runs = measure(pnr, sta, request, zero, annotated, campaign)
     lines = [
@@ -265,7 +272,7 @@ def render():
             "spec/spi-register-implementation-decision.md",
         }
     ):
-        lines.append(f"| `{path}` | `{digest(ROOT / path)}` |")
+        lines.append(f"| `{path}` | `{digest(path)}` |")
     lines += [
         "",
         "## Reproduction",
@@ -303,23 +310,25 @@ def render():
     return {REPORT: markdown, ENVELOPE: json.dumps(envelope, indent=2) + "\n"}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_cli(description, render_outputs, stale_hint=""):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    for p, output in render().items():
-        if args.write:
-            (ROOT / p).write_text(output)
-        else:
-            require(
-                (ROOT / p).read_text() == output,
-                f"stale {p}; rerun with --write after verifying the source evidence",
-            )
+    try:
+        for path, output in render_outputs().items():
+            if args.write:
+                (ROOT / path).write_text(output)
+            else:
+                require((ROOT / path).read_text() == output, f"stale {path}; rerun with --write{stale_hint}")
+    except (KeyError, OSError, TypeError, ValueError) as error:
+        sys.exit(str(error))
+    return args.write
+
+
+def main():
+    run_cli(__doc__, render, stale_hint=" after verifying the source evidence")
     print("Routed digital characterization verified: 15 PVT corners, 315/315 tests and paired 25 ns controls.")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (KeyError, OSError, TypeError, ValueError) as error:
-        sys.exit(str(error))
+    main()

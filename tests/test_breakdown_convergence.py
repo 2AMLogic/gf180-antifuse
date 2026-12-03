@@ -77,9 +77,22 @@ class CornerIds(unittest.TestCase):
 
     def test_corner_key_for_single_instance_benches(self):
         c = {"process": "moscap_ss", "temperature_c": -40.0, "supply_v": {"vamp": 8.69}}
-        self.assertEqual(RE.corner_key("prog_b1m", c, CAND[3], PARAMS), "moscap_ss_-40c_vpp8p69v")
+        self.assertEqual(RE.corner_key("prog_b1m", c), "moscap_ss_-40c_vpp8p69v")
         c["supply_v"] = {"vamp": -8.69}
-        self.assertEqual(RE.corner_key("trig1_st", c, CAND[3], PARAMS), "moscap_ss_-40c_pl-8p69v")
+        self.assertEqual(RE.corner_key("trig1_st", c), "moscap_ss_-40c_pl-8p69v")
+
+    def test_corner_key_names_every_other_vamp_bench_by_its_pl_level(self):
+        # the BL-driven progc_* benches take the vpp token; every other VAMP-swept bench
+        # (opstart, program-bias-scheme's PL-driven decks) the signed PL level, so they
+        # share cell-breakdown-model's report decoding instead of a parallel one
+        c = {"process": "moscap_ss", "temperature_c": -40.0, "supply_v": {"vamp": -8.69}}
+        self.assertEqual(RE.corner_key(RE.OPSTART_BENCH, c), "moscap_ss_-40c_pl-8p69v")
+        for bench in ("plb_b1m", "plu_st", "gwa_b1l"):
+            self.assertEqual(RE.corner_key(bench, c), "moscap_ss_-40c_pl-8p69v", bench)
+        self.assertEqual(RE.corner_key("progc_st", dict(c, supply_v={"vamp": 8.69})), "moscap_ss_-40c_vpp8p69v")
+        # a bench with no VAMP axis keeps the nosupply token
+        self.assertEqual(RE.corner_key("cap_op", {"process": "moscap_ss", "temperature_c": -40.0}),
+                         "moscap_ss_-40c_nosupply")
 
     def test_level_labels_cover_every_level(self):
         for n, cand in CAND.items():

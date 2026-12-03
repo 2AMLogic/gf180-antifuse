@@ -106,7 +106,7 @@ def body_text(cand, wcap, lcap, wacc, lacc, sizing, geometry) -> str:
     )
 
 
-def common(cand) -> dict:
+def common() -> dict:
     return {
         "netlist": "body.spice",
         "engine": "ngspice",
@@ -123,7 +123,7 @@ def ioff_request(cand) -> dict:
         for off in (lo, mid, hi):
             vbl.append(v)
             vwl.append(round(off, 6))
-    req = common(cand)
+    req = common()
     req["corners"] = {
         "process": process_axis(cand),
         "supply_v": {"vbl": vbl, "vwl": vwl},
@@ -141,7 +141,7 @@ def ioff_request(cand) -> dict:
 
 
 def ron_request(cand) -> dict:
-    req = common(cand)
+    req = common()
     req["corners"] = {
         "process": process_axis(cand),
         "supply_v": {"vbl": list(READ_V), "vwl": [cand.wl_on] * len(READ_V)},
@@ -204,7 +204,7 @@ def cv_corners(cand) -> dict:
 
 
 def cv_common(cand) -> dict:
-    req = common(cand)
+    req = common()
     req["netlist"] = CV_BODY
     req["corners"] = cv_corners(cand)
     req["options"]["timeout_s"] = CV_TIMEOUT_S

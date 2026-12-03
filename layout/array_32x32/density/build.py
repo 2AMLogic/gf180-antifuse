@@ -5,7 +5,6 @@
 """Apply GF180 density fill to the addressed array and verify the original masks."""
 
 import argparse
-from hashlib import sha256
 import os
 from pathlib import Path
 import subprocess
@@ -16,6 +15,10 @@ from urllib.request import urlopen
 import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+from gds_helpers import write_gds
+from native_deck import digest
+
 FILL = "https://raw.githubusercontent.com/2AMLogic/gf180-efuse-otp/a8e9d4b05a0c3e42896e36e69d1335263221e02d/layout/fill_partitions.py"
 FILL_SHA = "945cf0d3ebac6e2342eb029c3e293320e28dea642fa928d18b65f8c1916c8c17"
 MASKS = {(layer, 4) for layer in (22, 30, 34, 36, 42, 46, 81)}
@@ -44,11 +47,9 @@ def publish(source, filled, scratch, output):
     added = [(i, db.Region(fill.shapes(i))) for i in layers]
     placed[0].delete()
     layout.delete_cell(fill.cell_index())
-    options = db.SaveLayoutOptions()
-    options.gds2_write_timestamps = False
     # Reload the stripped stream to discard unused GDS layer-table entries.
     stripped = scratch / "stripped.gds"
-    layout.write(str(stripped), options)
+    write_gds(layout, stripped)
     restored = db.Layout()
     restored.read(str(stripped))
     original = db.Layout()
@@ -64,7 +65,7 @@ def publish(source, filled, scratch, output):
         for polygon in sorted(region.each(), key=lambda item: item.to_s()):
             shapes.insert(polygon)
     staged = scratch / "verified.gds"
-    layout.write(str(staged), options)
+    write_gds(layout, staged)
     os.replace(staged, output)
 
 
@@ -89,7 +90,7 @@ def main():
             script = scratch / "fill_partitions.py"
             with urlopen(FILL, timeout=30) as response:
                 script.write_bytes(response.read())
-        if sha256(script.read_bytes()).hexdigest() != FILL_SHA:
+        if digest(script) != FILL_SHA:
             raise ValueError("Unexpected GF180 fill generator")
         filled = scratch / "hierarchical.gds"
         subprocess.run(

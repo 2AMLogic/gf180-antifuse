@@ -1,0 +1,392 @@
+"""Check the Run 3 placement request against the routed and pad-frame inputs."""
+
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = ROOT / "spec/run3-demo-sizing.json"
+sys.path.insert(0, str(ROOT / "sim/harness"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import pdk as pdk_pin
+import size_demo_variant as sdv
+
+ENV_STAMP_KEYS = {"host_id", "os", "python_version", "klt_version", "klayout_version"}
+SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+HOST_ID_RE = re.compile(r"^host-[0-9a-f]{8}$")
+
+
+class DemoSizing(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.report = json.loads(REPORT.read_text())
+
+    def test_pad_counts_and_shuttle_floor(self):
+        slot = self.report["standard_quarter_slot"]
+        old_pads = json.loads((ROOT / "layout/run3_top/pad_table.json").read_text())[
+            "pads"
+        ]
+        self.assertEqual(slot["physical_pads"], len(old_pads) + 8)
+        self.assertEqual(slot["outline_um"], [1936, 2531])
+        self.assertEqual(slot["die_area_um2"], 1936 * 2531)
+        pads = self.report["demo_pads"]
+        self.assertEqual(set(pads["dedicated"]), {"VPP", "VDDH_I", "VCLAMP", "IREF"})
+        self.assertEqual(
+            set(pads["host_signals"]), {"SCLK", "CS_N", "MOSI", "MISO", "clk", "rst_n"}
+        )
+        self.assertEqual(pads["used_physical_pads"], 10 + pads["host_power_pads"])
+        self.assertEqual(self.report["standalone_bits_in_budget"], 0)
+
+    def test_host_request_uses_placed_baseline(self):
+        target = self.report["target"]
+        self.assertEqual(target["source"], "layout/demo_top/pad_table.json")
+        table = json.loads((ROOT / target["source"]).read_text())
+        placed = table["area"]["measured_with_array_3x3"]
+        self.assertEqual(target["n"], 3)
+        self.assertEqual(target["bits"], len(table["site_assignment"]["sites"]))
+        self.assertEqual(target["bits"], target["n"] ** 2)
+        self.assertEqual(target["core_outline_um"], placed["core_outline_um"])
+        self.assertEqual(target["core_area_um2"], math.prod(placed["core_outline_um"]))
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        for field, basis in (
+            ("charged_area_um2", "full_ring_pitch"),
+            ("lef_cell_charged_area_um2", "lef_cell_footprint"),
+        ):
+            self.assertEqual(target[field], placed[basis]["total_um2"])
+            self.assertEqual(
+                target[field], target["core_area_um2"] + placed[basis]["pad_area_um2"]
+            )
+            excess = target[field] - self.report["budget_um2"]
+            self.assertGreater(excess, 0)
+            self.assertIn(
+                f"| **{target[field] / 1e6:.6f} mm²** | {excess:,} µm² |", record
+            )
+        self.assertIsNone(self.report["program_read_path"]["committed_area_um2"])
+
+    def test_candidates_target_assignment_and_markdown_table(self):
+        report = self.report
+        pnr = json.loads(
+            (ROOT / "rtl/pnr/antifuse_digital_top.pnr.report.json").read_text()
+        )
+        self.assertEqual(report["digital_die_area_um2"], pnr["die_area_um2"])
+        bboxes = report["measured_gds_bbox_wh_um"]
+        self.assertEqual(bboxes["A2x_Gmin"], bboxes["Gmin"])
+        self.assertEqual(bboxes["A2x_G2x"], bboxes["G2x"])
+
+        compact = report["compact_repacking_estimate"]
+        candidates = compact["candidates"]
+        self.assertEqual([c["n"] for c in candidates], list(range(2, 33)))
+        by_n = {c["n"]: c for c in candidates}
+
+        target = compact["target"]
+        self.assertEqual(target["n"], 3)
+        self.assertEqual(target["bits"], 9)
+        self.assertEqual(target, by_n[3])
+        self.assertEqual(by_n[2]["core_outline_um"], target["core_outline_um"])
+        self.assertEqual(by_n[2]["charged_area_um2"], target["charged_area_um2"])
+        self.assertEqual(target["left_column_height_um"], 313)
+        self.assertEqual(target["right_column_height_um"], 242)
+        self.assertAlmostEqual(target["right_column_height_fill"], 242 / 313, places=6)
+
+        assign = report["target_site_assignment"]
+        grid = assign["grid_row_col"]
+        self.assertEqual(len(grid), 3)
+        for r in range(3):
+            self.assertEqual(len(grid[r]), 3)
+            self.assertEqual({grid[r][c] for c in range(3)}, {"Gmin", "G2x"})
+            self.assertEqual({grid[c][r] for c in range(3)}, {"Gmin", "G2x"})
+        flat = [cell for row in grid for cell in row]
+        self.assertEqual(flat.count("Gmin"), 5)
+        self.assertEqual(flat.count("G2x"), 4)
+        self.assertEqual(
+            assign["counts"]["Gmin"],
+            {"total": 5, "intact_controls_min": 1, "programmable_max": 4},
+        )
+        self.assertEqual(
+            assign["counts"]["G2x"],
+            {"total": 4, "intact_controls_min": 1, "programmable_max": 3},
+        )
+
+        capacity = compact["largest_in_budget"]
+        outside = compact["first_over_budget"]
+        self.assertEqual(capacity, by_n[4])
+        self.assertEqual(outside, by_n[5])
+        self.assertEqual(outside["n"], capacity["n"] + 1)
+
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        for entry in [by_n[2], target, capacity, outside]:
+            w, h = entry["core_outline_um"]
+            lh = entry["left_column_height_um"]
+            rh = entry["right_column_height_um"]
+            pct = entry["right_column_height_fill"] * 100
+            self.assertEqual(entry["bits"], entry["n"] ** 2)
+            self.assertEqual(entry["charged_area_um2"], w * h + 4 * 104 * 350)
+            self.assertIn(
+                f"| {w} × {h} | {w * h:,} | {4 * 104 * 350:,} | "
+                f"{entry['charged_area_um2'] / 1e6:.6f} | "
+                f"{rh} / {lh} µm ({pct:.1f}%) |",
+                record,
+            )
+        self.assertLessEqual(target["charged_area_um2"], report["budget_um2"])
+        self.assertLessEqual(capacity["charged_area_um2"], report["budget_um2"])
+        self.assertGreater(outside["charged_area_um2"], report["budget_um2"])
+
+    def test_measured_legs_block_counted_once(self):
+        block = self.report["legs_block"]
+        self.assertEqual(block["measured_bbox_wh_um"], [143.92, 68.8])
+        self.assertEqual(block["placed_wh_um"], [144, 69])
+        self.assertEqual(block["gds"], "layout/demo_legs/demo_legs.gds")
+        prov = self.report["provenance"]
+        self.assertEqual(prov["paths"]["demo_legs"]["path"], block["gds"])
+        self.assertEqual(
+            prov["input_hashes"]["demo_legs"], "sha256:" + block["gds_sha256"]
+        )
+        self.assertEqual(
+            self.report["measured_gds_bbox_wh_um"]["demo_legs"],
+            block["measured_bbox_wh_um"],
+        )
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        self.assertIn("**143.92 × 68.80 µm, `9,901.696 µm²`**", record)
+        self.assertIn(block["gds_sha256"][:8], record)
+
+        bboxes = self.report["measured_gds_bbox_wh_um"]
+        digital_w, digital_h = map(math.ceil, bboxes["digital"])
+        ls_w, _ = map(math.ceil, bboxes["level_shifter"])
+        pg_w, _ = map(math.ceil, bboxes["pass_gate"])
+        for entry in self.report["compact_repacking_estimate"]["candidates"]:
+            n = entry["n"]
+            # One strip under the digital macro: its 69 um in the left column
+            # height, nothing in the core width.
+            self.assertEqual(entry["left_column_height_um"], digital_h + 10 + 69)
+            self.assertEqual(
+                entry["core_outline_um"][0],
+                10 + max(digital_w, 144) + 10 + max(ls_w + 5 + pg_w, n * 12 + 5),
+            )
+
+    @unittest.skipUnless(shutil.which("klt"), "alternate GDS measurement needs klt")
+    def test_replacing_legs_stream_updates_hash_and_both_placements(self):
+        # Use the larger analog assembly as a stand-in to exercise both dimensions.
+        alternate = "layout/demo_analog/demo_analog.gds"
+        with patch.dict(sdv.GDS_MASTERS, demo_legs=alternate):
+            report = sdv.report()
+
+        block = report["legs_block"]
+        outline = json.loads((ROOT / "layout/demo_analog/outline.json").read_text())
+        measured = [outline["width_um"], outline["height_um"]]
+        width, height = map(math.ceil, measured)
+        self.assertEqual(block["gds"], alternate)
+        self.assertEqual(
+            block["gds_sha256"],
+            hashlib.sha256((ROOT / alternate).read_bytes()).hexdigest(),
+        )
+        self.assertEqual(block["measured_bbox_wh_um"], measured)
+        self.assertEqual(block["placed_wh_um"], [width, height])
+        masters = report["measured_gds_bbox_wh_um"]
+        compact = report["compact_repacking_estimate"]
+        self.assertEqual(
+            compact["target"]["core_outline_um"],
+            [10 + width + 10 + 54, 10 + 234 + 10 + height],
+        )
+        variants = compact["pl_driven_8v_estimates"]["by_digital_macro"]
+        for macro, master in (("N=32", "digital"), ("N=3", "digital_n3")):
+            digital_height = math.ceil(masters[master][1])
+            self.assertEqual(
+                variants[macro]["core_outline_um"],
+                [10 + width + 10 + 109, 10 + digital_height + 10 + height],
+            )
+
+    def test_lef_footprint_capacity(self):
+        pads = self.report["demo_pads"]
+        self.assertEqual(pads["charged_site_um"], [104, 350])
+        self.assertEqual(pads["lef_cell_um"], [75, 350])
+        cell_area = math.prod(pads["lef_cell_um"])
+        four_cells = len(pads["dedicated"]) * cell_area
+        budget = self.report["budget_um2"]
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        fitting = [
+            c["n"]
+            for c in self.report["compact_repacking_estimate"]["candidates"]
+            if c["core_area_um2"] + four_cells <= budget
+        ]
+        self.assertEqual(fitting, [2, 3, 4, 5])
+        for c in self.report["compact_repacking_estimate"]["candidates"]:
+            if c["n"] in (3, 5, 6):
+                area = c["core_area_um2"] + four_cells
+                self.assertIn(f"{area / 1e6:.6f} mm²", record)
+
+    def test_program_path_pad_budget_sensitivity(self):
+        variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
+        ]
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        program_path, pad_allocation = record.split(
+            "## Pad allocation and shuttle floor"
+        )
+        pads = self.report["demo_pads"]
+        for macro, gds, outline, four_pad_margin in (
+            ("N=32", "rtl/pnr/antifuse_digital_top.gds", [363, 323], -12849),
+            ("N=3", "rtl/pnr/n3/antifuse_digital_top.gds", [341, 301], 1759),
+        ):
+            with self.subTest(macro=macro):
+                estimate = variants[macro]
+                self.assertEqual(estimate["digital_gds"], gds)
+                self.assertEqual(estimate["core_outline_um"], outline)
+                self.assertEqual(estimate["core_area_um2"], math.prod(outline))
+                self.assertEqual(
+                    estimate["four_pads"]["full_pitch_margin_um2"], four_pad_margin
+                )
+                for count, key in ((4, "four_pads"), (5, "five_pads")):
+                    cells = [macro, str(count)]
+                    for basis, dimensions in (
+                        ("full_pitch", pads["charged_site_um"]),
+                        ("lef_cell", pads["lef_cell_um"]),
+                    ):
+                        total = math.prod(outline) + count * math.prod(dimensions)
+                        margin = self.report["budget_um2"] - total
+                        self.assertEqual(estimate[key][f"{basis}_total_um2"], total)
+                        self.assertEqual(estimate[key][f"{basis}_margin_um2"], margin)
+                        direction = "under" if margin >= 0 else "over"
+                        cells.append(
+                            f"{total / 1e6:.6f} mm² ({abs(margin):,} µm² {direction})"
+                        )
+                    self.assertIn("| " + " | ".join(cells) + " |", program_path)
+        for basis in ("charged_site_um", "lef_cell_um"):
+            area = self.report["target"]["core_area_um2"] + 5 * math.prod(pads[basis])
+            margin = area - self.report["budget_um2"]
+            self.assertIn(
+                f"`{area / 1e6:.6f} mm²` ({margin:,} µm² over)", pad_allocation
+            )
+
+    def test_provenance_pins_and_input_hashes(self):
+        prov = self.report["provenance"]
+        self.assertEqual(prov["schema_version"], 1)
+        self.assertRegex(prov["host_id"], HOST_ID_RE)
+        self.assertTrue(prov["klt_version"])
+        self.assertTrue(prov["python_version"])
+        self.assertEqual(prov["pdk"]["variant"], "gf180mcuD")
+        self.assertEqual(prov["pdk"]["open_pdks"], pdk_pin.PINNED_OPEN_PDKS)
+
+        paths = prov["paths"]
+        hashes = prov["input_hashes"]
+        self.assertEqual(set(paths), set(hashes))
+        self.assertGreaterEqual(
+            set(paths),
+            {
+                "Gmin",
+                "G2x",
+                "A2x_Gmin",
+                "A2x_G2x",
+                "level_shifter",
+                "pass_gate",
+                "digital",
+                "digital_n3",
+                "demo_legs",
+                "pnr_report",
+                "economy_report",
+                "pad_table",
+                "placed_pad_table",
+                "pl_driver",
+                "column_inhibit",
+                "regions",
+            },
+        )
+        for label, entry in paths.items():
+            self.assertEqual(entry["scope"], "repo")
+            rel = entry["path"]
+            self.assertFalse(rel.startswith("/"))
+            digest = hashes[label]
+            self.assertRegex(digest, SHA256_RE)
+            actual = "sha256:" + hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+            self.assertEqual(digest, actual, label)
+
+    @unittest.skipUnless(shutil.which("klt"), "provenance needs klt")
+    def test_local_pdk_observation(self):
+        def install(root, name):
+            base = Path(root) / name
+            models = base / "libs.tech/ngspice"
+            models.mkdir(parents=True)
+            for model in ("design.ngspice", "sm141064.ngspice", "smbb000149.ngspice"):
+                (models / model).touch()
+            (base / "SOURCES").write_text(f"open_pdks {pdk_pin.PINNED_OPEN_PDKS}\n")
+            return base
+
+        pinned = pdk_pin.PINNED_OPEN_PDKS
+        with tempfile.TemporaryDirectory() as tmp:
+            d = install(tmp, "gf180mcuD")
+            c = install(tmp, "gf180mcuC")
+            other = install(tmp, "stray")
+            with patch.dict(os.environ, {"GF180_PDK_PATH": str(d), "PDK": "gf180mcuD"}):
+                prov = sdv.provenance_block()
+                self.assertEqual(
+                    prov["local_pdk"], {"variant": "gf180mcuD", "open_pdks": pinned}
+                )
+                # PDK setting alone must not relabel the directory actually read.
+                with patch.dict(os.environ, {"GF180_PDK_PATH": str(c)}):
+                    wrong = sdv.provenance_block()
+                self.assertEqual(wrong["local_pdk"]["variant"], "gf180mcuC")
+                with self.assertRaisesRegex(ValueError, "declared pin"):
+                    sdv.strip_env_stamp({"provenance": wrong})
+                mismatch = subprocess.run(
+                    [
+                        sys.executable,
+                        "-I",
+                        str(ROOT / "scripts/size_demo_variant.py"),
+                        "--check",
+                    ],
+                    env={**os.environ, "GF180_PDK_PATH": str(c)},
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(mismatch.returncode, 1)
+                self.assertIn("differs from the declared pin", mismatch.stderr)
+                self.assertNotIn("Traceback", mismatch.stderr)
+                # A directory that does not name a variant leaves it unverified.
+                with patch.dict(os.environ, {"GF180_PDK_PATH": str(other)}):
+                    unnamed = sdv.provenance_block()
+                self.assertEqual(
+                    unnamed["local_pdk"], {"variant": None, "open_pdks": pinned}
+                )
+                sdv.strip_env_stamp({"provenance": unnamed})
+                (d / "SOURCES").write_text("open_pdks wrong-revision\n")
+                with self.assertRaises(pdk_pin.PDKRevisionMismatchError):
+                    sdv.provenance_block()
+
+    @unittest.skipUnless(shutil.which("klt"), "regeneration needs klt")
+    def test_regenerate_from_committed_gds(self):
+        cmd = [sys.executable, "-I", str(ROOT / "scripts/size_demo_variant.py")]
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "GF180_PDK_PATH": tmp, "PDK": "gf180mcuC"}
+            check = subprocess.check_output(
+                [*cmd, "--check"], cwd=ROOT, env=env, text=True
+            )
+            fresh = json.loads(subprocess.check_output(cmd, cwd=ROOT, env=env))
+        self.assertIn("unverified", check)
+        self.assertIsNone(fresh["provenance"]["local_pdk"])
+        committed = json.loads(REPORT.read_text())
+        for doc in (committed, fresh):
+            doc["provenance"].pop("local_pdk")
+            for key in ENV_STAMP_KEYS:
+                self.assertIn(key, doc["provenance"])
+                doc["provenance"].pop(key)
+        self.assertEqual(fresh, committed)
+        subprocess.run(
+            ["klt", "env-provenance", "lint-envelope", str(REPORT)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

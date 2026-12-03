@@ -77,7 +77,7 @@ def header(title: str, rel_netlists: str) -> list[str]:
     ]
 
 
-def common_sources(cand: dict | None = None) -> list[str]:
+def common_sources() -> list[str]:
     return [
         f"VDD vdd 0 DC {fmt(VDD_NOM)}",
         f"VCLAMP vclamp 0 DC {fmt(VCLAMP_NOM)}",

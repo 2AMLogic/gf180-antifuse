@@ -9,6 +9,16 @@ margin, retention) rather than proving one operating point.
 
 ![fleet burndown](https://raw.githubusercontent.com/2AMLogic/2am/main/fleet-metrics/charts/gf180-antifuse.svg)
 
+## Layout
+
+![32×32 addressed antifuse array layout (work in progress)](https://github.com/2AMLogic/gf180-antifuse/releases/download/layout-latest/overview.png)
+
+The [32×32 array GDS](layout/array_32x32/array_32x32.gds) is a work in progress.
+The [rolling release](https://github.com/2AMLogic/gf180-antifuse/releases/tag/layout-latest)
+identifies the pictured commit and GDS checksum. The preview workflow runs only
+the renderer. See the [array verification results](layout/array_32x32/README.md#verification)
+and the [layout records](layout/README.md) for DRC and LVS.
+
 ## What the block is
 
 - **Cell**: thin-oxide MOS capacitor antifuse (programmed by gate-oxide
@@ -23,6 +33,12 @@ margin, retention) rather than proving one operating point.
   what is on-die vs. off-die).
 
 ## Status
+
+The nine-bit Run 3 demo at `d0c26f82` measures **423 × 521 µm** at its core.
+With four dedicated pads, full ring pitch charges **0.365983 mm²** and LEF
+footprint charges **0.325383 mm²**. Both exceed 0.25 mm². The placement has
+open connections and is **not ready for pre-GDS disclosure review**.
+[Checked layout and findings](layout/demo_top/README.md#standalone-findings)
 
 The analog design includes the three antifuse cell candidates, the 32 × 32
 array and its row/column selectors, and the program and read legs.

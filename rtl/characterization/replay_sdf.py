@@ -31,12 +31,17 @@ SDF_INPUTS = (
 )
 
 
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
 
 
 def read(path):
-    return json.loads(path.read_text())
+    return json.loads((ROOT / path).read_text())
 
 
 @contextmanager
@@ -54,33 +59,42 @@ def observed(report, corner, period, sdf):
     """Keep measured fields, discarding local paths, elapsed wall times and simulator logs."""
     env = report["environment"]
     annotation = env["sdf"]
-    if (
-        env["random_seed"] != 1
-        or report["hdl_toplevel"] != TOP
-        or report["testbench"] != "test_antifuse_digital_top"
-    ):
-        raise ValueError(f"{corner}: unexpected circuit, testbench or random seed")
-    if not annotation["annotated"] or not annotation["partial"] or annotation["corner"] != "typ":
-        raise ValueError(f"{corner}: unexpected SDF annotation scope")
-    if env["env"]["ANTIFUSE_GATE_CLOCK_NS"] != str(period) or annotation["file"].split("/")[-1] != sdf.name:
-        raise ValueError(f"{corner}: stimulus period or SDF filename mismatch")
+    require(
+        env["random_seed"] == 1
+        and report["hdl_toplevel"] == TOP
+        and report["testbench"] == "test_antifuse_digital_top",
+        f"{corner}: unexpected circuit, testbench or random seed",
+    )
+    require(
+        annotation["annotated"] and annotation["partial"] and annotation["corner"] == "typ",
+        f"{corner}: unexpected SDF annotation scope",
+    )
+    require(
+        env["env"]["ANTIFUSE_GATE_CLOCK_NS"] == str(period) and annotation["file"].split("/")[-1] == sdf.name,
+        f"{corner}: stimulus period or SDF filename mismatch",
+    )
     checksum = digest(sdf)
-    if report["provenance"]["sdf_sha256"].removeprefix("sha256:") != checksum:
-        raise ValueError(f"{corner}: annotation reports a different SDF digest")
+    require(
+        report["provenance"]["sdf_sha256"].removeprefix("sha256:") == checksum,
+        f"{corner}: annotation reports a different SDF digest",
+    )
     dropped = {key: entry["count"] for key, entry in annotation["dropped"].items()}
     warning_lines = dropped.pop("timingcheck")
     # Icarus lacks SDF timing-check support. A warning interleaved with cocotb output
     # can lose its prefix in the native transcript scanner. Count the actual sections
     # in the hash-verified OpenSTA file independently of transcript line framing.
     timing_sections = len(re.findall(rb"(?im)^[ \t]*\(TIMINGCHECK(?=[\s)])", sdf.read_bytes()))
-    if not 0 < warning_lines <= timing_sections:
-        raise ValueError(f"{corner}: invalid timing-check diagnostics for {timing_sections} SDF sections")
+    require(
+        0 < warning_lines <= timing_sections,
+        f"{corner}: invalid timing-check diagnostics for {timing_sections} SDF sections",
+    )
     rows = {test["name"]: test["status"] for test in report["tests"]}
-    if len(rows) != report["test_count"] or len(report["tests"]) != report["test_count"]:
-        raise ValueError(f"{corner}: inconsistent or duplicate test names")
+    require(
+        len(rows) == report["test_count"] == len(report["tests"]),
+        f"{corner}: inconsistent or duplicate test names",
+    )
     for key, status in (("passed_count", "passed"), ("failed_count", "failed"), ("skipped_count", "skipped")):
-        if report[key] != list(rows.values()).count(status):
-            raise ValueError(f"{corner}: wrong {key}")
+        require(report[key] == list(rows.values()).count(status), f"{corner}: wrong {key}")
     return {
         "corner": corner,
         "sequencer_period_ns": period,
@@ -114,15 +128,18 @@ def run_sdf(klt, pdk_root):
     request["pdk"]["corners"] = corners
     with temporary_request(STA, request) as path:
         result = run("sta", path, "--pdk", "gf180mcuD", "--pdk-root", pdk_root, "--format", "json")
-    if [row["corner"] for row in result["corners"]] != corners:
-        raise ValueError("STA did not emit the requested corners in order")
+    require(
+        [row["corner"] for row in result["corners"]] == corners, "STA did not emit the requested corners in order"
+    )
     timing_files = {}
     for row in result["corners"]:
         corner = row["corner"]
         sdf = STA / ".klt" / "sta" / f"{TOP}.{corner}.sdf"
         output = row["sdf"]
-        if output["path"] != str(sdf.relative_to(ROOT)) or output["content_hash"] != "sha256:" + digest(sdf):
-            raise ValueError(f"{corner}: STA reports a different output path or file")
+        require(
+            output["path"] == str(sdf.relative_to(ROOT)) and output["content_hash"] == "sha256:" + digest(sdf),
+            f"{corner}: STA reports a different output path or file",
+        )
         # Only OpenSTA's changing DATE line is removed. All delay data stays untouched.
         sdf.write_bytes(
             b"".join(
@@ -160,7 +177,7 @@ def run_sdf(klt, pdk_root):
 
 def make_record(runs, timing_files):
     return {
-        "source_sha256": {p: digest(ROOT / p) for p in SDF_INPUTS},
+        "source_sha256": {p: digest(p) for p in SDF_INPUTS},
         "timing_file_sha256": dict(sorted(timing_files.items())),
         "runs": sorted(runs, key=lambda r: (-r["sequencer_period_ns"], r["corner"])),
     }

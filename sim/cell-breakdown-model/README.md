@@ -165,10 +165,11 @@ Requirements: `klt` on `PATH` and a gf180mcuD install that
 ```
 sim/cell-breakdown-model/
   model.py              library: bench constants, collection and grading
+  read_bias.py          library: #75 Candidate 3 read-bias scenarios, analysis and record renderer
   benches.py            library: SPICE deck and `klt sim` request builders
-  render.py             library: record renderers (standard, bias); re-exports render_conv.py
+  render.py             library: standard record renderer and dispatch for all three record types
   render_conv.py        library: #74 convergence-record renderer
-  run_experiment.py     CLI driver / record writer; library facade re-exporting model.py + benches.py + render.py (stdlib only)
+  run_experiment.py     CLI driver and record writer, re-exports the library modules (stdlib only)
   .work/                git-ignored: local --smoke probe debris with host paths
   records/, corners/, netlist-snapshots/   written by each successful run (append-only)
 ```
@@ -180,7 +181,7 @@ the characterization experiment's `run_experiment.py` as a library, so
 candidate definitions, the OFF-bias levels, the C–V bias points, the
 1.0 V ±10 % read rail, `gmin = 1e-13` and the geometry levels are identical
 by construction. This experiment's own `run_experiment.py` is the CLI
-facade over `model.py` / `render.py` (see "Layout").
+facade over the library modules listed above.
 
 | Bench | Analysis | Corners | Instances per deck |
 |---|---|---|---|

@@ -1,0 +1,31 @@
+{
+  "layout": {
+    "file": "demo_top.gds",
+    "deck": "gf180mcu",
+    "top": "demo_top",
+    "deck_options": {
+      "poly_res": "2k"
+    }
+  },
+  "reference": {
+    "netlist": "reference.spice",
+    "top": "demo_top",
+    "form": "subckt-call",
+    "deck": "gf180mcu",
+    "device_map": {
+      "ppolyf_u_2k_6p0": {
+        "kind": "resistor",
+        "class": "ppolyf_u_2k"
+      },
+      "nfet_05v0": "nfet",
+      "pfet_05v0": "pfet"
+    }
+  },
+  "options": {
+    "flatten_layout": true,
+    "flatten_reference": true,
+    "combine_devices": false,
+    "anchor_top_level_pins": true,
+    "strict_top_level_pin_count": true
+  }
+}

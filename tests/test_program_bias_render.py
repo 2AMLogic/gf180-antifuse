@@ -36,14 +36,14 @@ class LoadSavedBaseDir(unittest.TestCase):
         base = Path(tempfile.mkdtemp()) / "fetched"
         (base / "plb_st").mkdir(parents=True)
         (base / "plb_st" / "submit-error.txt").write_text("boom\n")
-        res = RE.load_saved(BY_N[1], RID, PARAMS, base_dir=base)
+        res = RE.load_saved(RID, base_dir=base)
         self.assertEqual(set(res), {"plb_st"})
         self.assertEqual(res["plb_st"].status, "submit-error")
         self.assertIn("boom", res["plb_st"].error)
 
     def test_load_saved_missing_base_returns_empty(self):
         with tempfile.TemporaryDirectory() as td:
-            res = RE.load_saved(BY_N[1], RID, PARAMS, base_dir=Path(td) / "fetched")
+            res = RE.load_saved(RID, base_dir=Path(td) / "fetched")
         self.assertEqual(res, {})
 
 
@@ -68,8 +68,10 @@ class RetabGuard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             old_this, RE.THIS_DIR = RE.THIS_DIR, Path(td)
             try:
-                with mock.patch.object(RE.P, "resolve_pdk", return_value=None), \
-                     mock.patch.object(RE.shutil, "which", return_value="/usr/bin/true"), \
+                # the CLI environment preflight (klt on PATH, PDK, parameter file) is
+                # cell-breakdown-model's check_environment, reached through the facade's CB
+                with mock.patch.object(RE.CB.P, "resolve_pdk", return_value=None), \
+                     mock.patch.object(RE.CB.shutil, "which", return_value="/usr/bin/true"), \
                      contextlib.redirect_stderr(io.StringIO()) as err:
                     rc = RE.main(["--retabulate", "--candidates", "1", "--retab-src", RID])
             finally:

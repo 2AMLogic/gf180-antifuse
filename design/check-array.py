@@ -38,7 +38,10 @@ and asserts, per band and per instance:
      with check 2 (every cell's first pin is its column's BL_<col> net) this
      is the "Candidate 2 band keeps drain-to-BL orientation" check.
   7. Every slice instance carries the same candidate and parameters as the same
-     absolute (row, col) in the full array.
+     absolute (row, col) in the full array. The Run 3 demo window
+     (array_3x3) carries the same candidate and capacitor at the same site,
+     with its access width held at "min" and its capacitor level still a
+     checkerboard.
 
 Exit status 0 = no drift, 1 = drift (each violation printed), 2 = could not run.
 stdlib only; run with `python3 -I`.
@@ -59,6 +62,9 @@ from harness import numfmt  # noqa: E402
 NL = DESIGN / "netlists"
 N = 32
 SLICES = ("slice_i_ii", "slice_ii_iii")
+# Run 3 demo window (gen_array.py DEMOS): same cells as the full array at the
+# same sites, with the access level held at "min".
+DEMOS = ("array_3x3",)
 BAND_LABELS = ("I", "II", "III")
 
 PG_FAMILY = {1: "pg_n06", 2: "pg_n10", 3: "pg_n06"}
@@ -192,6 +198,44 @@ def check_array(inst, bands, label: str, rows: range, cols: range):
     return cells
 
 
+def check_demo(inst, bands, label: str, full: dict):
+    """Checks 1, 2 and 5 over a demo window, then check 7 with the one
+    difference the demo plan makes: the access level is held at "min", so
+    candidate and capacitor geometry equal the full array's cell at the same
+    site while wacc/lacc equal the cell subcircuit's own default."""
+    rs = sorted({int(m.group(1)) for n in inst if (m := re.fullmatch(r"Xc_(\d+)_\d+", n))})
+    cs = sorted({int(m.group(1)) for n in inst if (m := re.fullmatch(r"Xc_\d+_(\d+)", n))})
+    if not rs or not cs:
+        err(f"{label}: no cell instances")
+        return
+    cells = check_array(inst, bands, label, range(rs[0], rs[-1] + 1), range(cs[0], cs[-1] + 1))
+    levels = {}
+    for (r, c), (cand, p) in cells.items():
+        d = cell_defaults(cand)
+        if not (numfmt.close(p["wacc"], d["wacc"]) and numfmt.close(p["lacc"], d["lacc"])):
+            err(f"{label}: cell ({r},{c}) access wacc/lacc = {p['wacc']:g}/{p['lacc']:g}, the demo holds it at "
+                f"the minimum {d['wacc']:g}/{d['lacc']:g}")
+        if (r, c) not in full:
+            err(f"{label}: cell ({r},{c}) is outside the full array")
+            continue
+        fcand, fp = full[r, c]
+        if cand != fcand or any(not numfmt.close(fp[k], p[k]) for k in ("wcap", "lcap")):
+            err(f"{label}: cell ({r},{c}) capacitor {cand} {p['wcap']:g}/{p['lcap']:g} differs from "
+                f"array_32x32's {fcand} {fp['wcap']:g}/{fp['lcap']:g}")
+        if numfmt.close(p["wcap"], d["wcap"]) and numfmt.close(p["lcap"], d["lcap"]):
+            levels[r, c] = 0
+        elif numfmt.close(p["wcap"], 2 * d["wcap"]) and numfmt.close(p["lcap"], d["lcap"]):
+            levels[r, c] = 1
+    for (r, c), ci in levels.items():
+        for nb in ((r, c + 1), (r + 1, c)):
+            if nb in levels and levels[nb] == ci:
+                err(f"{label}: capacitor level not a checkerboard at ({r},{c})-{nb}")
+    if levels and set(levels.values()) != {0, 1}:
+        err(f"{label}: only one capacitor level present")
+    print(f"ok: {label} rows {rs[0]}-{rs[-1]} cols {cs[0]}-{cs[-1]}: {len(cells)} cells at minimum access, "
+          f"{sum(levels.values())} at 2x capacitor width")
+
+
 def check_levels(cells, bands):
     """Check 3 and 4, on the full array."""
     for blab, lo, hi, cand in bands:
@@ -299,6 +343,9 @@ def main() -> int:
             if key not in cells or cells[key][0] != cand or any(not numfmt.close(cells[key][1][k], p[k]) for k in p):
                 err(f"{sl}: cell {key} differs from the same cell of array_32x32")
         print(f"ok: {sl} rows {rs[0]}-{rs[-1]} cols {cs[0]}-{cs[-1]} straddles {'|'.join(sorted(labs, key=BAND_LABELS.index))}")
+
+    for demo in DEMOS:
+        check_demo(parse_instances(NL / f"{demo}.spice"), bands, demo, cells)
 
     if errors:
         print(f"\nDRIFT: {len(errors)} violation(s) against {SPEC.relative_to(ROOT)}:", file=sys.stderr)

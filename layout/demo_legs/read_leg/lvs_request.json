@@ -1,0 +1,5 @@
+{
+  "layout": {"file": "read_leg.gds", "deck": "gf180mcu", "top": "read_leg"},
+  "reference": {"netlist": "reference.spice", "top": "read_leg", "form": "subckt-call", "deck": "gf180mcu"},
+  "options": {"flatten_layout": true, "flatten_reference": true, "combine_devices": false}
+}

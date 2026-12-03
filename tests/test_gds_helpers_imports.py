@@ -1,0 +1,81 @@
+"""Import-smoke tests for every gds_helpers consumer (issue #683).
+
+tests/test_demo_legs.py and tests/test_demo_analog.py load two of the
+generators in-process with klayout.db stubbed, but the first script loaded
+puts layout/ on sys.path and caches gds_helpers in sys.modules for the rest,
+so a script whose own path setup broke would still import there; the others
+are loaded by nothing else. Each is loaded here in a fresh interpreter with
+klayout.db stubbed, as tests/test_native_deck_imports.py does for native_deck,
+and every name it is meant to draw from the shared module is checked to be
+that module's object. A subprocess per script is what keeps the check honest:
+in the test process the first script loaded would do the same for the rest.
+The stub and the sibling modules the runners import by bare name (check,
+generate, regions) never reach the test process either. No klayout wheel and
+no PDK are needed: the scripts do their work under `if __name__ == "__main__"`.
+Stdlib unittest; also runs under pytest.
+"""
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+LAYOUT = ROOT / "layout"
+ARRAY = LAYOUT / "array_32x32"
+CORE = LAYOUT / "array_core"
+HELPERS = LAYOUT / "gds_helpers.py"
+
+# (script, the directory a launcher puts on sys.path before the script runs, the
+# shared names the script binds; "helper as alias" where a script keeps its own
+# wrapper of the same name)
+SCRIPTS = (
+    (LAYOUT / "array_addressing/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
+    (LAYOUT / "demo_legs/generate.py", None, ("add_leaf as seed_leaf", "check_stream", "read_top_pins",
+                                               "sort_instances_yx", "via", "wire", "write_gds")),
+    (LAYOUT / "demo_analog/generate.py", None, ("check_stream", "wire", "write_gds")),
+    (LAYOUT / "demo_analog/check.py", None, ("metal_stack_graph",)),
+    (LAYOUT / "demo_legs/native_lvs.py", None, ("write_gds",)),
+    (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
+    (ARRAY / "density/build.py", None, ("write_gds",)),
+    (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),
+    (ARRAY / "native_lvs.py", ARRAY, ("write_gds",)),
+    (CORE / "route_matrix.py", CORE, ("METALS", "VIAS", "via", "wire as box_wire", "write_gds")),
+    (CORE / "check_matrix.py", CORE, ("METALS", "metal_stack_graph")),
+)
+
+PROBE = """\
+import sys
+import types
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from harness.modload import load_module
+for name in ("klayout", "klayout.db"):
+    sys.modules.setdefault(name, types.ModuleType(name))
+if sys.argv[3]:
+    sys.path.insert(0, sys.argv[3])
+script = load_module(sys.argv[2], "gds_helpers_import_smoke")
+helpers = sys.modules["gds_helpers"]
+assert Path(helpers.__file__).resolve() == Path(sys.argv[4]), helpers.__file__
+for name in sys.argv[5:]:
+    helper, _, alias = name.partition(" as ")
+    assert getattr(script, alias or helper) is getattr(helpers, helper), name
+"""
+
+
+class GdsHelpersImports(unittest.TestCase):
+    def test_each_script_binds_its_shared_names_to_the_shared_module(self):
+        """The second column is the directory a script needs on sys.path before it
+        loads: both array_core scripts and array_32x32/native_lvs.py import a
+        sibling (regions, check) by bare name before they touch sys.path
+        themselves, and their launchers put that directory there."""
+        for script, sibling_dir, names in SCRIPTS:
+            with self.subTest(script=script.relative_to(ROOT).as_posix()):
+                result = subprocess.run(
+                    [sys.executable, "-I", "-B", "-c", PROBE, str(ROOT / "sim"), str(script),
+                     str(sibling_dir or ""), str(HELPERS), *names],
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

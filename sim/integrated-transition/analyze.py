@@ -198,7 +198,7 @@ def grade(sl: str, corner: dict) -> dict:
 _CELL = re.compile(r"\.xc_(\d+)_(\d+)\.")
 
 
-def stress_rows(sl: str, corner: dict, d: dict, man: dict):
+def stress_rows(corner: dict, d: dict, man: dict):
     """Yield (key, device, model, pair, region, role, cls, peak, limit, source) for each probe."""
     m = {x["name"]: x["value"] for x in corner["measurements"]}
     sr, sc = d["cell"]

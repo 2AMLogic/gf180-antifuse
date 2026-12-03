@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Gate-level functional verification of the routed antifuse_digital_top.
+#   rtl/run_gate_sim.sh              N = 32 (the RTL default): reports under verification/cocotb
+#   rtl/run_gate_sim.sh --n3         N = 3 (the nine-bit demo): the rtl/pnr/n3 route, *_n3 reports
+#   rtl/run_gate_sim.sh [--n3] --check  verify both committed reports locally, no simulator needed
+#   rtl/run_gate_sim.sh [--n3] --sdf    regenerate the post-route SDF and its annotated report
 # No arguments refresh the zero-delay evidence. --sdf regenerates the
 # post-route SDF and its annotated report. --check verifies both locally.
+# The N = 3 target leaves the N = 32 reports and signoff pin alone; its suite is
+# verification/cocotb/test_antifuse_digital_top_n3.py (see its docstring for why
+# the N = 32 suite is imported rather than edited).
 # Pinned to klayout-tools git rev 6bd18bbc8637 (unreleased; the `pdk` request
 # block it carries is what keeps host PDK paths out of the committed request --
 # klayout-tools#6977 -- and its report envelope emits checkout-free artifact
@@ -12,28 +19,42 @@ cd "$(dirname "$0")/.."
 KLT=${KLT_CMD:-uvx --python 3.12 --from "klayout-tools[functional-verification]@git+https://github.com/2AMLogic/klayout-tools.git@6bd18bbc8637f6d767b3c24e77bd5db7a39e4bbe" klt}
 PIN=6bd18bbc8637f6d767b3c24e77bd5db7a39e4bbe
 D=verification/cocotb
-NET=rtl/pnr/antifuse_digital_top_routed.v
-REQ=$D/request_digital_top.json
-REPORT=$D/report_digital_top.json
-SUMS=$D/inputs_digital_top.sha256
-SDF_STA_REQ=rtl/sta/antifuse_digital_top.sdf.json
-SDF_REQ=$D/request_digital_top_sdf.json
-SDF_REPORT=$D/report_digital_top_sdf.json
-SDF=rtl/sta/.klt/sta/antifuse_digital_top.tt_025C_1v80.sdf
-INPUTS=("$NET" "$D/test_antifuse_digital_top.py" "$REQ")
-SDF_SUMS=$D/inputs_digital_top_sdf.sha256
+PNR_DIR=rtl/pnr
+STA_DIR=rtl/sta
+SUF=
+N3=
+SUITE=$D/test_antifuse_digital_top.py
+SUITE_INPUTS=("$SUITE")
+SDF_OUT=$D/.klt/sdf
+case "${1:-}" in
+  --n3) PNR_DIR=rtl/pnr/n3; STA_DIR=rtl/sta/n3; SUF=_n3; N3=1
+        SUITE=$D/test_antifuse_digital_top_n3.py
+        SUITE_INPUTS=("$SUITE" "$D/test_antifuse_digital_top.py")
+        SDF_OUT=$D/.klt/n3-sdf
+        shift ;;
+esac
+NET=$PNR_DIR/antifuse_digital_top_routed.v
+REQ=$D/request_digital_top$SUF.json
+REPORT=$D/report_digital_top$SUF.json
+SUMS=$D/inputs_digital_top$SUF.sha256
+SDF_STA_REQ=$STA_DIR/antifuse_digital_top.sdf.json
+SDF_REQ=$D/request_digital_top_sdf$SUF.json
+SDF_REPORT=$D/report_digital_top_sdf$SUF.json
+SDF=$STA_DIR/.klt/sta/antifuse_digital_top.tt_025C_1v80.sdf
+INPUTS=("$NET" "${SUITE_INPUTS[@]}" "$REQ")
+SDF_SUMS=$D/inputs_digital_top_sdf$SUF.sha256
 FV_ARGS=(--format json)
 if [[ -n "${PDK_ROOT:-}" ]]; then FV_ARGS+=(--pdk-root "$PDK_ROOT"); fi
 
 check_report() {
-python3 -I - "$1" "$2" "$3" "$NET" "$PIN" "$D/test_antifuse_digital_top.py" "$SDF_STA_REQ" "$SDF" "${4:-}" <<'PY'
+python3 -I - "$1" "$2" "$3" "$NET" "$SUITE" "$PIN" "$SDF_STA_REQ" "$SDF" "${4:-}" "$N3" <<'PY'
 import hashlib, json, re, sys
 from pathlib import Path
-rep, request, mode, net, pin, suite, sta_request, sdf_path, live_sdf = sys.argv[1:]
+rep, request, mode, net, suite, pin, sta_request, sdf_path, live_sdf, n3 = sys.argv[1:]
 r = json.load(open(rep))
 assert r["schema_version"] == 2, r["schema_version"]
 assert r["engine"] == "icarus" and r["hdl_toplevel"] == "antifuse_digital_top"
-assert r["testbench"] == "test_antifuse_digital_top"
+assert r["testbench"] == Path(suite).stem
 assert r["status"] == "pass", r["status"]
 assert r["failed_count"] == 0 and r["skipped_count"] == 0 and r["passed_count"] == r["test_count"] > 0
 e = r["environment"]
@@ -47,28 +68,38 @@ if mode == "sdf":
     period = json.loads(Path(sta_request).read_text())["constraints"]["clock_period_ns"]
     assert int(e["env"]["ANTIFUSE_GATE_CLOCK_NS"]) == period
     assert e["sdf"]["annotated"] is True and e["sdf"]["corner"] == "typ"
-    assert e["sdf"]["file"] == sdf_path
-    sys.path.insert(0, str(Path("scripts").resolve()))
-    from check_signoff_pins import verify_routed_sdf
-    citation = json.loads(Path("signoff/manifest.json").read_text())["evidence"]["7.digital"]
-    verify_routed_sdf(citation, r, Path(live_sdf) if live_sdf else None)
+    assert e["sdf"]["partial"] is True and e["sdf"]["file"] == sdf_path
+    if n3:  # no signoff pin for N = 3
+        if live_sdf:  # a live replay: the normalized SDF on disk is what the report hashed
+            digest = hashlib.sha256(Path(live_sdf).read_bytes()).hexdigest()
+            assert r["provenance"]["sdf_sha256"] == digest, \
+                f"normalized SDF drifted from the report: {r['provenance']['sdf_sha256']} != {digest}"
+    else:
+        sys.path.insert(0, str(Path("scripts").resolve()))
+        from check_signoff_pins import verify_routed_sdf
+        citation = json.loads(Path("signoff/manifest.json").read_text())["evidence"]["7.digital"]
+        verify_routed_sdf(citation, r, Path(live_sdf) if live_sdf else None)
 else:
     assert e["sdf"] is None
 assert e["initial_state"] is None
 assert r["provenance"]["klt_git_commit"] == pin, r["provenance"]["klt_git_commit"]
 srcs = e["sources"]
-netrel = "rtl/pnr/antifuse_digital_top_routed.v"
-assert any(s["path"] == netrel and s["scope"] == "repo" and
+assert any(s["path"] == net and s["scope"] == "repo" and
            s["sha256"] == hashlib.sha256(Path(net).read_bytes()).hexdigest()
            for s in srcs), srcs
 ext = [s for s in srcs if s["scope"] == "external"]
 assert len(ext) == 2 and all(s["path"] is None and s["sha256"] for s in ext), \
     "PDK cell models (primitives + library) must be the two external sources"
-names = {t["name"] for t in r["tests"]}
-for want in ("reset_values_and_idle_outputs", "program_full_sequence",
-             "decoder_onehot_all_indices", "read_settle_cycle_count_and_data",
-             "arm_timeout_expires", "arm_timeout_boundary"):
-    assert want in names, want
+if n3:  # same 21 cases as the N = 32 suite, by name
+    n32 = json.loads(Path("verification/cocotb/report_digital_top.json").read_text())
+    assert sorted(t["name"] for t in r["tests"]) == sorted(t["name"] for t in n32["tests"])
+    assert r["test_count"] == 21
+else:
+    names = {t["name"] for t in r["tests"]}
+    for want in ("reset_values_and_idle_outputs", "program_full_sequence",
+                 "decoder_onehot_all_indices", "read_settle_cycle_count_and_data",
+                 "arm_timeout_expires", "arm_timeout_boundary"):
+        assert want in names, want
 # port-only discipline: no hierarchical reference into the netlist beyond
 # <dut>.<port>.value / <dut>._log, whichever way the suite spells the receiver
 # (dut, self.dut, b.dut or any attribute chain ending in dut, or the d = self.dut
@@ -96,17 +127,17 @@ case "${1:-}" in
     live_sdf=$SDF
     REPORT=$SDF_REPORT
     REQ=$SDF_REQ
-    FV_ARGS+=(-o "$D/.klt/sdf")
+    FV_ARGS+=(-o "$SDF_OUT")
     SUMS=$SDF_SUMS
-    INPUTS=("$NET" "$D/test_antifuse_digital_top.py" "$REQ" "$SDF_STA_REQ"
-            rtl/pnr/antifuse_digital_top.def rtl/sta/antifuse_digital_top.spef)
+    INPUTS=("$NET" "${SUITE_INPUTS[@]}" "$REQ" "$SDF_STA_REQ"
+            "$PNR_DIR/antifuse_digital_top.def" "$STA_DIR/antifuse_digital_top.spef")
     $KLT sta "$SDF_STA_REQ" --pdk gf180mcuD --format json > /dev/null
     # OpenSTA writes a wall-clock DATE into every generated SDF. This optional
     # header has no timing content. Omit it for a stable provenance digest.
     sed '/^ (DATE "/d' "$SDF" > "$SDF.tmp"
     mv "$SDF.tmp" "$SDF"
     ;;
-  *) echo "usage: $0 [--check|--sdf]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3] [--check|--sdf]" >&2; exit 2 ;;
 esac
 
 tmp=$(mktemp -d)

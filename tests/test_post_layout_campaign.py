@@ -311,15 +311,9 @@ class Cli(unittest.TestCase):
 
 
 class FacadeParity(unittest.TestCase):
-    """run_post_layout_campaign.py is the CLI facade over model.py + render.py (#625):
-    ``dir()`` does not consult ``__getattr__``, so every public sibling name must
-    be listed by ``__dir__`` and resolve through the facade, as the pre-split
-    single file exposed all of them."""
-
-    def test_dir_does_not_raise_and_is_sorted(self):
-        d = dir(C)
-        self.assertIsInstance(d, list)
-        self.assertEqual(d, sorted(d))
+    """run_post_layout_campaign.py is the CLI facade over model.py + render.py (#625);
+    the ``dir()``/``__getattr__`` mechanism is tested once in
+    sim/harness/tests/test_modload.py, its binding in tests/test_runner_facades.py."""
 
     def test_dir_lists_the_pre_split_library_names(self):
         d = dir(C)
@@ -327,14 +321,6 @@ class FacadeParity(unittest.TestCase):
                   "dut_error", "leg_ioff_worst", "leg_ron", "job_id", "delta", "collect", "pex_report",
                   "body_bias_status", "check_extraction", "fmt_val", "sci"):
             self.assertIn(n, d, n)
-
-    def test_every_public_sibling_name_is_listed_and_resolves(self):
-        d = dir(C)
-        for n in dir(C.M) + dir(C.RENDER):
-            if n.startswith("_"):
-                continue
-            self.assertIn(n, d, n)
-            self.assertTrue(hasattr(C, n), n)
 
     def test_own_facade_names_stay_listed(self):
         for n in ("main", "ingest", "submit_one", "submit_all", "render_readme", "write_summary",
@@ -348,6 +334,7 @@ class FacadeParity(unittest.TestCase):
         self.assertIs(C.fmt_val, C.RENDER.fmt_val)
         self.assertIs(C.RENDER.M, C.M)
         self.assertIs(C.REQ_DIR, C.M.REQ_DIR)
+        self.assertNotIn("REQ_DIR", vars(C), "resolved live, not an eager = M.REQ_DIR copy")
         self.assertNotIn("_load_verified_leg", dir(C))
 
     def test_helpers_and_axes_are_the_shared_ones_not_restated(self):
@@ -397,7 +384,7 @@ class MetricRow(unittest.TestCase):
         c = s["cells"]["1"]
         self.assertIsNone(c["ron"]["delta"])                     # the invariant the row relies on
         self.assertIsNotNone(c["ioff"]["delta"])
-        out = C.render_readme(rd, s, timestamp=README_TIMESTAMP)
+        out = C.render_readme(s, timestamp=README_TIMESTAMP)
         rows = [l for l in out.splitlines() if l.startswith("| I_off") or l.startswith("| R_on")]
         ioff, ron = rows[0], rows[1]                             # Candidate 1 is rendered first
         self.assertEqual(ioff, next(l for l in (PL / "README.md").read_text().splitlines()
@@ -420,23 +407,23 @@ class CommittedRunRegression(unittest.TestCase):
 
     def test_render_readme_reproduces_the_committed_readme(self):
         committed = (PL / "README.md").read_text()
-        self.assertEqual(C.render_readme(RUN, self.summary, timestamp=README_TIMESTAMP), committed)
-        self.assertEqual(C.RENDER.render_readme(RUN, self.summary, timestamp=README_TIMESTAMP), committed)
+        self.assertEqual(C.render_readme(self.summary, timestamp=README_TIMESTAMP), committed)
+        self.assertEqual(C.RENDER.render_readme(self.summary, timestamp=README_TIMESTAMP), committed)
 
     def test_without_a_timestamp_the_wall_clock_is_used(self):
         frozen = time.strptime(README_TIMESTAMP, "%Y-%m-%dT%H:%M:%SZ")
         with mock.patch("time.gmtime", return_value=frozen):
-            out = C.render_readme(RUN, self.summary)
+            out = C.render_readme(self.summary)
         self.assertEqual(out, (PL / "README.md").read_text())
         before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        line = next(l for l in C.render_readme(RUN, self.summary).splitlines()
+        line = next(l for l in C.render_readme(self.summary).splitlines()
                     if l.startswith("- **Timestamp**: "))
         after = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.assertIn(line, {f"- **Timestamp**: {before}", f"- **Timestamp**: {after}"})
 
     def test_without_a_status_fn_the_model_lookup_is_used(self):
         with mock.patch.object(C.M, "body_bias_status", return_value="unbiased") as st:
-            out = C.render_readme(RUN, self.summary, timestamp=README_TIMESTAMP)
+            out = C.render_readme(self.summary, timestamp=README_TIMESTAMP)
         self.assertEqual(st.call_args_list, [mock.call(1), mock.call(3), mock.call(2)])
         self.assertIn("`body_bias.status` per cell: C1 `unbiased`, C3 `unbiased`, C2 `unbiased`", out)
         self.assertNotIn("`body_bias.status: \"biased\"` for all three cells", out)
@@ -446,18 +433,18 @@ class CommittedRunRegression(unittest.TestCase):
         off its own namespace when patched there, as the pre-split single file did;
         undone, the name resolves through model.py again."""
         with mock.patch.object(C, "body_bias_status", return_value="unbiased"):
-            out = C.render_readme(RUN, self.summary, timestamp=README_TIMESTAMP)
+            out = C.render_readme(self.summary, timestamp=README_TIMESTAMP)
         self.assertIn("`body_bias.status` per cell: C1 `unbiased`, C3 `unbiased`, C2 `unbiased`", out)
         self.assertNotIn("body_bias_status", vars(C))
         self.assertIs(C.body_bias_status, C.M.body_bias_status)
 
     def test_wrapper_forwards_the_renderer_parameters(self):
         with mock.patch.object(C.RENDER, "render_readme", return_value="X") as rr:
-            self.assertEqual(C.render_readme(RUN, self.summary, timestamp="T"), "X")
-        rr.assert_called_once_with(RUN, self.summary, status_fn=C.M.body_bias_status, timestamp="T")
+            self.assertEqual(C.render_readme(self.summary, timestamp="T"), "X")
+        rr.assert_called_once_with(self.summary, status_fn=C.M.body_bias_status, timestamp="T")
 
     def test_wrapper_respects_an_explicit_status_fn(self):
-        out = C.render_readme(RUN, self.summary, timestamp=README_TIMESTAMP, status_fn=lambda n: "explicit")
+        out = C.render_readme(self.summary, timestamp=README_TIMESTAMP, status_fn=lambda n: "explicit")
         self.assertIn("`body_bias.status` per cell: C1 `explicit`, C3 `explicit`, C2 `explicit`", out)
 
 

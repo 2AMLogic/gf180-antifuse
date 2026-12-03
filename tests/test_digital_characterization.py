@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,24 +15,40 @@ import report as char  # noqa: E402
 import replay_sdf  # noqa: E402
 
 
-class DigitalCharacterization(unittest.TestCase):
+class CharacterizationTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.evidence = [
-            char.read(ROOT / p)
-            for p in (char.PNR, char.STA, f"rtl/sta/{char.TOP}.sta.json", char.FV, char.SDF, char.CAMPAIGN)
-        ]
+        cls.evidence = [cls.report.read(path) for path in cls.paths]
 
     def check_bad(self, stream_index, modify, diagnostic):
         evidence = list(self.evidence)
         evidence[stream_index] = copy.deepcopy(evidence[stream_index])
         modify(evidence[stream_index])
         with self.assertRaisesRegex((KeyError, ValueError), diagnostic):
-            char.measure(*evidence)
+            self.report.measure(*evidence)
+
+
+class DigitalCharacterization(CharacterizationTestCase):
+    report = char
+    paths = (char.PNR, char.STA, f"rtl/sta/{char.TOP}.sta.json", char.FV, char.SDF, char.CAMPAIGN)
 
     def test_committed_record_is_fresh(self):
         for path, expected in char.render().items():
             self.assertEqual((ROOT / path).read_text(), expected)
+
+    def test_isolated_report_entry_points(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for script in ("report.py", "report_n3.py"):
+                with self.subTest(script=script):
+                    result = subprocess.run(
+                        [sys.executable, "-I", str(ROOT / "rtl/characterization" / script)],
+                        cwd=directory,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("verified", result.stdout)
 
     def test_missing_or_duplicate_corner(self):
         self.check_bad(1, lambda sta: sta["corners"].pop(), "STA corner set")

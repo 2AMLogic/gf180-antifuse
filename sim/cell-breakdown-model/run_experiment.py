@@ -47,10 +47,12 @@ stdlib only; needs `klt` on PATH and a gf180mcuD install the PDK resolver
 finds (sim/harness/pdk.py).
 
 The library itself lives in the siblings model.py (constants, collection and
-analysis), benches.py (deck/request builders) and render.py (record renderers); this
-file is the CLI driver and re-exports their surface, so loading
+analysis), read_bias.py (Candidate 3 read-bias study), benches.py (deck/request
+builders) and render.py (record renderers). This CLI re-exports their surface, so loading
 run_experiment.py as a library (as downstream drivers and tests do) keeps
-every attribute unchanged.
+every attribute unchanged. The CLI plumbing those drivers share lives here too:
+the environment preflight (check_environment) and the per-bench stage / submit /
+persist step (submit_bench).
 """
 
 from __future__ import annotations
@@ -77,14 +79,14 @@ from harness import report as R  # noqa: E402
 # The library siblings are loaded once each under fixed unique names (never a
 # bare `import`, which under python3 -I has no script dir on sys.path and
 # would collide in sys.modules with other experiments' sibling modules).
-# model first: benches.py and render.py reuse the already-loaded copy from sys.modules.
+# Load the model and read-bias study first so the decks and renderers share this runner's copies.
 M = load_module(THIS_DIR / "model.py", "sim_cb_model")
+BIAS = load_module(THIS_DIR / "read_bias.py", "sim_cb_read_bias")
 DECKS = load_module(THIS_DIR / "benches.py", "sim_cb_benches")
 RENDER = load_module(THIS_DIR / "render.py", "sim_cb_render")
 
 
-# Library surface of model.py/benches.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
+__getattr__, __dir__ = facade_hooks(globals(), M, BIAS, DECKS, RENDER)
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +99,28 @@ KLT_CMD = ["klt"]
 
 def run_klt(req_path: Path, outdir: Path, backend: str | None) -> tuple[dict | None, str]:
     return K.run_klt(req_path, outdir, backend, klt_cmd=KLT_CMD, retry=K.BACKOFF)
+
+
+def submit_bench(bench: str, bdir: Path, body: str, req: dict) -> M.BenchResult:
+    """Stage ONE bench (body.spice + request.json), submit it to klt, persist the report and its
+    sha256 sidecar, and collect the result (writing submit-error.txt when klt returned none).
+    The per-bench layout every driver of this library stores under corners/<rid>/<bench>/, so
+    the downstream CLIs (sim/program-bias-scheme) stage and submit through here too."""
+    R.write_once(bdir / "body.spice", body)
+    R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
+    t0 = time.time()
+    report, err = run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
+    if report is not None:
+        text, full_sha = R.klt_report_payload(report, indent=2)
+        R.write_once(bdir / "report.json", text)
+        R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+    res = M.collect(bench, report, err, bdir)
+    if res.error:
+        R.write_once(bdir / "submit-error.txt", res.error + "\n")
+    job = (res.remote or {}).get("job_id") if res.remote else None
+    print(f"   {bench}: {res.status} ({len(res.corner_status)} corners, {time.time()-t0:.0f}s, job {job})"
+          + (f" ERROR {res.error[:300]}" if res.error else ""), flush=True)
+    return res
 
 
 def smoke(pdk, cand, bench: str, params: dict, pick: list[str] | None = None) -> int:
@@ -159,7 +183,7 @@ def parse_supersedes(spec: str | None) -> dict[int, str]:
 def render_only(pdk, cand, rid: str, params: dict, note: str | None = None, vbd_case: str | None = None,
                 prior: str | None = None) -> int:
     base = ES.run_dir_for_reading("cell-breakdown-model", rid, REPO_ROOT, THIS_DIR / "corners" / rid)
-    results = M.results_from_reports(cand, rid, params, base_dir=base)
+    results = M.results_from_reports(rid, base_dir=base)
     if not results:
         print(f"ERROR: no saved reports for {rid} (disk or artifact store)", file=sys.stderr)
         return 2
@@ -170,6 +194,28 @@ def render_only(pdk, cand, rid: str, params: dict, note: str | None = None, vbd_
                               M.sensitivity_block(vbd_case, cand.n, params)))
     print(f"record: records/{rid}.md (rendered from saved reports)")
     return 0
+
+
+def check_environment(klt_cmd: str, pdk_root: str | None) -> tuple[P.PDKPaths | None, dict, int]:
+    """The CLI preflight this runner and every downstream driver of it (sim/program-bias-scheme)
+    run before any work: the klt command (recorded in KLT_CMD for run_klt), a gf180mcuD install
+    the PDK resolver finds, and a breakdown_params.spice that passes its provenance checks.
+    Returns (pdk, parsed params, exit code); a non-zero code has its reason printed already."""
+    KLT_CMD[:] = klt_cmd.split()
+    try:
+        pdk = P.resolve_pdk(pdk_root)
+    except P.PDKNotFoundError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return None, {}, 3
+    if not shutil.which(KLT_CMD[0]):
+        print(f"ERROR: {KLT_CMD[0]} not on PATH", file=sys.stderr)
+        return None, {}, 3
+    base_params, perr = M.CHECK.parse_params((BD_DIR / "breakdown_params.spice").read_text())
+    if perr:
+        print("ERROR: breakdown_params.spice fails provenance checks; run design/breakdown/check_params.py",
+              file=sys.stderr)
+        return None, {}, 3
+    return pdk, base_params, 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -202,21 +248,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="klt command (space-separated), e.g. a version-pinned `uvx --from ... klt` to "
                          "pre-flight a request against the fleet runner's klt with --smoke")
     args = ap.parse_args(argv)
-    KLT_CMD[:] = args.klt.split()
-
-    try:
-        pdk = P.resolve_pdk(args.pdk_root)
-    except P.PDKNotFoundError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3
-    if not shutil.which(KLT_CMD[0]):
-        print(f"ERROR: {KLT_CMD[0]} not on PATH", file=sys.stderr)
-        return 3
-    base_params, perr = M.CHECK.parse_params((BD_DIR / "breakdown_params.spice").read_text())
-    if perr:
-        print("ERROR: breakdown_params.spice fails provenance checks; run design/breakdown/check_params.py",
-              file=sys.stderr)
-        return 3
+    pdk, base_params, rc = check_environment(args.klt, args.pdk_root)
+    if rc:
+        return rc
     params = base_params
     print(f"PDK: {pdk.variant} at {pdk.variant_dir} (open_pdks {pdk.revision})")
     if args.check_env:
@@ -260,22 +294,8 @@ def main(argv: list[str] | None = None) -> int:
             bdir = THIS_DIR / "corners" / rid / bench
             bdir.mkdir(parents=True, exist_ok=False)  # corners/<rid>/ itself exists (run-provenance.json)
             body, ms = DECKS.build_body(bench, pdk, cand, defaults, bdir, M.fleet_lib_root(pdk), params)
-            R.write_once(bdir / "body.spice", body)
-            req = DECKS.make_request(bench, cand, pdk, ms, params)
-            R.write_once(bdir / "request.json", json.dumps(req, indent=2) + "\n")
-            t0 = time.time()
-            report, err = run_klt(bdir / "request.json", bdir / ".work" / "klt", None)
-            if report is not None:
-                text, full_sha = R.klt_report_payload(report, indent=2)
-                R.write_once(bdir / "report.json", text)
-                R.write_once(bdir / "report.json.sha256", full_sha + "\n")
-            res = M.collect(bench, report, err, bdir, cand, params)
-            if res.error:
-                R.write_once(bdir / "submit-error.txt", res.error + "\n")
+            res = submit_bench(bench, bdir, body, DECKS.make_request(bench, cand, pdk, ms, params))
             results[bench] = res
-            job = (res.remote or {}).get("job_id") if res.remote else None
-            print(f"   {bench}: {res.status} ({len(res.corner_status)} corners, {time.time()-t0:.0f}s, job {job})"
-                  + (f" ERROR {res.error[:300]}" if res.error else ""))
             if res.status not in ("pass", "pass_partial"):
                 rc = 1
         R.write_once(THIS_DIR / "netlist-snapshots" / f"{rid}.spice", DECKS.snapshot(cand))

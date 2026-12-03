@@ -128,7 +128,7 @@ def analyze(sl: str, report: dict, repo: Path = REPO_ROOT) -> list[dict]:
     return per
 
 
-def region_tables(sl: str, per: list[dict]):
+def region_tables(per: list[dict]):
     """Per region and per (cap, acc) sub-combination worst cases."""
     reach = defaultdict(lambda: {"n": 0, "bad": 0, "eta": (9e9, None), "ret": (9e9, None),
                                   "bl": (9e9, None), "pl": (0.0, None), "err": 0})
@@ -144,7 +144,7 @@ def region_tables(sl: str, per: list[dict]):
         t = reach[key]
         t["n"] += 1
         t["bad"] += 0 if g["reach_ok"] else 1
-        for fld, k, better in (("eta", "eta", min), ("ret", "return", min), ("bl", "bl", min)):
+        for fld, k in (("eta", "eta"), ("ret", "return"), ("bl", "bl")):
             if g[k] < t[fld][0]:
                 t[fld] = (g[k], f"{tag} sel=({sr},{sc})")
         if g["pl"] > t["pl"][0]:
