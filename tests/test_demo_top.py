@@ -6,15 +6,22 @@ compose itself is checked by ``generate_demo_top.py --check``.
 """
 
 import hashlib
+import inspect
 import json
+import subprocess
 import sys
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "layout/demo_top"))
+import demo_floorplan  # noqa: E402
+import demo_supply  # noqa: E402
 import generate_demo_top as demo  # noqa: E402
+sys.path.insert(0, str(ROOT / "layout/run3_top"))
+import floorplan  # noqa: E402  layout/run3_top's, as tests/test_run3_top_assembly.py imports it
 
 TABLE = json.loads((ROOT / "layout/demo_top/pad_table.json").read_text())
 MASTERS = TABLE["measured_gds_bbox_wh_um"]
@@ -214,6 +221,72 @@ class DemoTopModel(unittest.TestCase):
         self.assertEqual(handoff["dedicated_pads"], ["VPP", "VDDH_I", "VCLAMP", "IREF"])
         self.assertGreaterEqual(len(handoff["outstanding_pump_measurements"]), 4)
         self.assertGreaterEqual(len(handoff["electrical_limits_on_programming"]), 4)
+
+
+class ModuleSplitFacadeTests(unittest.TestCase):
+    """The module split (issue #714): ``generate_demo_top`` is a facade over
+    the ``demo_floorplan`` and ``demo_supply`` siblings. It must hand out the
+    siblings' own objects -- an in-memory edit through the facade
+    (``mock.patch.dict(demo.PR599, ...)``) has to reach the code that reads
+    the name -- and the ``demo_`` names keep the siblings from being
+    ``layout/run3_top/floorplan.py`` to ``unittest discover -s tests``."""
+
+    def test_facade_reexports_the_sibling_modules_objects(self):
+        floorplan_names = ("ROOT", "TOP", "PR599", "DEDICATED", "RING_PITCH",
+                           "PAD_WIDTH", "PAD_DEPTH", "PLACED_GDS", "MODEL_GDS",
+                           "PLACED_TARGETS", "PAD_CONVENTIONS", "cell_box",
+                           "placement", "pr599_model", "pad_sites",
+                           "top_bbox_um", "area")
+        supply_names = ("WORKING_CONTRACT_640", "SUPPLIER_CANDIDATE_173",
+                        "supply_integration")
+        for mod, names in ((demo_floorplan, floorplan_names),
+                           (demo_supply, supply_names)):
+            for name in names:
+                self.assertIs(getattr(demo, name), getattr(mod, name),
+                              f"{mod.__name__}.{name}")
+
+    def test_every_sibling_definition_is_on_the_facade(self):
+        # The facade promise is the whole public surface, not only the names
+        # the tests name: every public name a sibling defines (its constants
+        # and functions, not what it imports) is reachable as demo.<name>.
+        for mod in (demo_floorplan, demo_supply):
+            defined = {name for name, value in vars(mod).items()
+                       if not name.startswith("_")
+                       and inspect.getmodule(value) in (None, mod)}
+            self.assertTrue(defined, mod.__name__)
+            self.assertEqual(sorted(defined - set(vars(demo))), [],
+                             mod.__name__)
+
+    def test_sibling_names_do_not_collide_with_run3_top_floorplan(self):
+        # Discovery loads this suite and tests/test_run3_top_assembly.py in one
+        # interpreter: a sibling named floorplan.py would be layout/run3_top's.
+        self.assertEqual(Path(demo_floorplan.__file__).resolve(), ROOT / "layout/demo_top/demo_floorplan.py")
+        self.assertEqual(Path(demo_supply.__file__).resolve(), ROOT / "layout/demo_top/demo_supply.py")
+        self.assertEqual(Path(floorplan.__file__).resolve(), ROOT / "layout/run3_top/floorplan.py")
+        self.assertIs(sys.modules["demo_floorplan"], demo_floorplan)
+        self.assertIs(sys.modules["demo_supply"], demo_supply)
+        self.assertIs(sys.modules["floorplan"], floorplan)
+
+    def test_siblings_import_alone_without_the_facade(self):
+        # Each sibling finds layout/run3_top and its demo_ peer itself: no
+        # generate_demo_top has run to set sys.path up in a fresh -I interpreter.
+        code = ("import sys; sys.path.insert(0, 'layout/demo_top'); "
+                "import demo_supply, demo_floorplan, generate_run3_top; "
+                "print(demo_floorplan.N, demo_supply.WORKING_CONTRACT_640['pr'], demo_floorplan.run3 is generate_run3_top)")
+        r = subprocess.run([sys.executable, "-I", "-c", code], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "3 640 True"), r.stderr)
+
+    def test_top_bbox_um_is_the_committed_extent(self):
+        self.assertEqual(demo.top_bbox_um(TABLE["placement"]["core_outline_um"], TABLE["demo_pads"]["dedicated"]),
+                         TABLE["verification"]["top_bbox_um"])
+
+    def test_pr599_model_makes_no_site_assignment(self):
+        # The split dropped a dead site_assignment() call that pr599_model
+        # discarded; its placement depends on the macro footprints only.
+        with mock.patch.object(demo_floorplan, "site_assignment",
+                               side_effect=AssertionError("pr599_model must not assign sites")):
+            model = demo.pr599_model(MASTERS)
+        self.assertEqual(model["core_outline_um"], TABLE["area"]["pr599_model_with_n3_macro"]["core_outline_um"])
 
 
 class PinnedReleaseTests(unittest.TestCase):

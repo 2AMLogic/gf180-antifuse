@@ -41,6 +41,20 @@ uv run --no-project --script layout/demo_top/generate_demo_top.py --check
 `tests/test_demo_top.py` checks the placement model and the table offline, and
 that the header's pin and the CI step name this release.
 
+`generate_demo_top.py` is the compose driver and CLI. The model it builds the
+pad table from lives in two sibling modules it imports and re-exports, so
+`import generate_demo_top as demo` keeps every model name:
+
+- `demo_floorplan.py` — PR #599's cited proposal, the placement, the reserved
+  pad sites and the area under both pad-charging conventions (pure geometry,
+  on `layout/run3_top/generate_run3_top.py` for the ratified device geometry).
+- `demo_supply.py` — the external-vs-pump supply comparison and the #636
+  handoff (#639), on top of `demo_floorplan`.
+
+The `demo_` prefixes keep the siblings from being `layout/run3_top/floorplan.py`
+to `unittest discover -s tests`, which loads both layout suites in one
+interpreter.
+
 ## What is in the core
 
 Coordinates are µm in the top cell, origin at the core's lower-left corner.
