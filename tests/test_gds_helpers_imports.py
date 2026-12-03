@@ -1,7 +1,5 @@
 """Import-smoke tests for every gds_helpers consumer (issue #683).
 
-layout/gds_helpers.py serves the eight layout/ scripts that draw, diff and
-probe the GF180 layouts, plus the two native_lvs.py fault writers.
 tests/test_demo_legs.py and tests/test_demo_analog.py load two of the
 generators in-process with klayout.db stubbed, but the first script loaded
 puts layout/ on sys.path and caches gds_helpers in sys.modules for the rest,
@@ -31,15 +29,17 @@ HELPERS = LAYOUT / "gds_helpers.py"
 # shared names the script binds; "helper as alias" where a script keeps its own
 # wrapper of the same name)
 SCRIPTS = (
-    (LAYOUT / "array_addressing/generate.py", None, ("add_leaf", "check_stream", "wire", "write_gds")),
-    (LAYOUT / "demo_legs/generate.py", None, ("add_leaf as seed_leaf", "check_stream", "wire", "write_gds")),
+    (LAYOUT / "array_addressing/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
+    (LAYOUT / "demo_legs/generate.py", None, ("add_leaf as seed_leaf", "check_stream", "read_top_pins",
+                                               "sort_instances_yx", "via", "wire", "write_gds")),
     (LAYOUT / "demo_analog/generate.py", None, ("check_stream", "wire", "write_gds")),
     (LAYOUT / "demo_analog/check.py", None, ("metal_stack_graph",)),
     (LAYOUT / "demo_legs/native_lvs.py", None, ("write_gds",)),
-    (ARRAY / "generate.py", None, ("wire as box_wire", "write_gds")),
+    (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
+    (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),
     (ARRAY / "native_lvs.py", ARRAY, ("write_gds",)),
-    (CORE / "route_matrix.py", CORE, ("METALS", "VIAS", "wire as box_wire", "write_gds")),
+    (CORE / "route_matrix.py", CORE, ("METALS", "VIAS", "via", "wire as box_wire", "write_gds")),
     (CORE / "check_matrix.py", CORE, ("METALS", "metal_stack_graph")),
 )
 

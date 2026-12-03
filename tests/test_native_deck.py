@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = ROOT / "layout"
@@ -50,6 +51,76 @@ class Imports(unittest.TestCase):
                 f"sys.path.insert(0, {str(LAYOUT)!r}); import native_deck")
         result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class KltHelpers(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+
+    def test_lvs_rewrites_only_inputs_and_checks_the_callers_exit_policy(self):
+        request = self.work / "template.json"
+        template = {"layout": {"file": "old.gds", "top": "array"},
+                    "reference": {"netlist": "old.spice"}, "options": {"flatten_layout": True}}
+        request.write_text(json.dumps(template))
+        gds, reference = self.work / "fault.gds", self.work / "ref.spice"
+        command = ["klt", "lvs", self.work / "check.json", "--format", "json"]
+        for expected in ((0,), (3,), (0, 3)):
+            for code in (0, 3, 2):
+                proc = subprocess.CompletedProcess(command, code, '{"status":"mismatch"}', "diagnostic")
+                with self.subTest(expected=expected, code=code), mock.patch(
+                        "native_deck.subprocess.run", return_value=proc) as invoke:
+                    args = ("klt", request, gds, reference, self.work)
+                    if code in expected:
+                        self.assertEqual(native_deck.run_klt_lvs(*args, expected_exit=expected), {"status": "mismatch"})
+                    else:
+                        with self.assertRaisesRegex(ValueError, f"LVS exit {code}.*diagnostic"):
+                            native_deck.run_klt_lvs(*args, expected_exit=expected)
+                    invoke.assert_called_once_with(command, check=False, capture_output=True, text=True)
+        self.assertEqual(json.loads(request.read_text()), template)
+        self.assertEqual(json.loads((self.work / "check.json").read_text()), {
+            **template, "layout": {"file": str(gds), "top": "array"}, "reference": {"netlist": str(reference)}})
+
+    def test_mos_seed_params_preserve_finger_width_and_voltage_options(self):
+        common = {"l_um": 0.7, "rows": 1, "cols": 1, "dummy": 0, "gate_contact": True, "add_guard_ring": True,
+                  "ring_gap_side": "E", "ring_gap_um": 1.0, "ring_gap_offset_um": -0.7}
+        self.assertEqual(native_deck.mos_seed_params("pfet_03v3", 0.7, 10),
+                         dict(common, flavor="pfet", w_um=10))
+        self.assertEqual(native_deck.mos_seed_params("nfet_06v0", 0.7, 10, fingers=5),
+                         dict(common, flavor="nfet", w_um=2, fingers=5, voltage_flavor="medium_voltage"))
+        self.assertEqual(native_deck.mos_seed_params("pfet_06v0", 0.7, 10, fingers=1),
+                         dict(common, flavor="pfet", w_um=10, fingers=1, voltage_flavor="medium_voltage",
+                              ring_padding_um=1.29))
+
+    def test_seed_cli_defaults_user_and_writes_the_port_report(self):
+        params = {"w": 2.5}
+        report = '{"ports": []}'
+        for env, user, options in (({}, "fallback", {}), ({"USER": "operator"}, "operator", {"pdk": "gf180mcuD"})):
+            with (self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True),
+                  mock.patch("getpass.getuser", return_value="fallback"),
+                  mock.patch("native_deck.subprocess.run",
+                             return_value=subprocess.CompletedProcess([], 0, report, "")) as invoke):
+                native_deck.run_klt_seed("klt", self.work, ["--pdk-pcell", "external"], params, "seed", **options)
+                self.assertEqual(invoke.call_args.args[0],
+                                 ["klt", "gen", "--pdk-pcell", "external", "--pdk", options.get("pdk", "gf180mcuA"),
+                                  "--params", json.dumps(params), "--cell-name", "seed",
+                                  "-o", str(self.work / "seed.gds"), "--format", "json"])
+                self.assertEqual(invoke.call_args.kwargs["env"]["USER"], user)
+                self.assertEqual((self.work / "seed.json").read_text(), report)
+
+    def test_failed_seed_does_not_publish_a_port_report(self):
+        proc = subprocess.CompletedProcess([], 1, "", "bad seed")
+        with mock.patch("native_deck.subprocess.run", return_value=proc), self.assertRaisesRegex(RuntimeError, "bad seed"):
+            native_deck.run_klt_seed("klt", self.work, ["mos_array"], {}, "failed")
+        self.assertFalse((self.work / "failed.json").exists())
+
+    def test_mos_terminals_match_port_names_and_apply_escape_offsets(self):
+        ports = [{"name": name, "x_um": x, "y_um": 2 * x}
+                 for x, name in enumerate(("U0_D", "TAP_W", "U0_G", "U0_S"))]
+        (self.work / "fet.json").write_text(json.dumps({"ports": ports}))
+        self.assertEqual(native_deck.mos_terminals(self.work, "fet", ["D", "G", "S", "B"]),
+                         [("S", 3, 6, 2.7), ("D", 0, 0, 0.32), ("G", 2, 4, 2), ("B", 1, 2, 1 - 0.55)])
 
 
 class Scrub(unittest.TestCase):

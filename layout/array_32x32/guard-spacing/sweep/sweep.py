@@ -90,6 +90,7 @@ def sweep_point(spacing, work, records, args):
     report = json.loads(checked.stdout)
     binary = args.klayout_binary or shutil.which("klayout")
     binary_version = run([binary, "-v"]).strip() if binary else None
+    tracked = marker_list(report, TRACKED)
     record = {
         "guard_spacing_um": spacing,
         "shifter_sha256": digest(cells / "ls_hv10/ls_hv10.gds"),
@@ -100,9 +101,9 @@ def sweep_point(spacing, work, records, args):
             "total": report["violation_count"],
             "rule_counts": report["rule_counts"],
             "tracked_counts": {rule: report["rule_counts"].get(rule, 0) for rule in TRACKED},
-            "tracked_markers": marker_list(report, TRACKED),
-            "shifter_tracked_markers": [m for m in marker_list(report, TRACKED) if m["cell"] in SHIFTER_CELLS],
-            "surviving_mdn5c_marker": any(m["cell"] == SURVIVOR_CELL for m in marker_list(report, ("MDN.5c",))),
+            "tracked_markers": tracked,
+            "shifter_tracked_markers": [m for m in tracked if m["cell"] in SHIFTER_CELLS],
+            "surviving_mdn5c_marker": any(m["rule"] == "MDN.5c" and m["cell"] == SURVIVOR_CELL for m in tracked),
             "category_count": len(report["coverage_assertion"]["observed_names"]),
             "coverage_satisfied": report["coverage_assertion"]["satisfied"],
             "klt_exit_status": checked.returncode,

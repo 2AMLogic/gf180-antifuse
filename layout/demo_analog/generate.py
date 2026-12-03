@@ -28,7 +28,6 @@ Writes demo_analog.gds, reference.spice and outline.json beside this script.
 `--check` regenerates into a scratch directory and byte-compares.
 """
 import argparse
-import hashlib
 import json
 import sys
 import tempfile
@@ -58,10 +57,7 @@ M5, VIA4, M4 = 81, 41, 46
 FILES = (f"{TOP}.gds", "reference.spice", "outline.json")
 sys.path.insert(0, str(LAYOUT))
 from gds_helpers import check_stream, wire, write_gds
-
-
-def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+from native_deck import digest
 
 
 def import_block(layout, name):
@@ -218,9 +214,9 @@ def draw(destination):
 
     box = top.dbbox()
     width, height = round(box.width(), 3), round(box.height(), 3)
-    inputs = {name: {"gds": BLOCKS[name].relative_to(LAYOUT.parent).as_posix(), "sha256": sha256(BLOCKS[name]),
+    inputs = {name: {"gds": BLOCKS[name].relative_to(LAYOUT.parent).as_posix(), "sha256": digest(BLOCKS[name]),
                      "reference": REFERENCES[name].relative_to(LAYOUT.parent).as_posix(),
-                     "reference_sha256": sha256(REFERENCES[name])} for name in BLOCKS}
+                     "reference_sha256": digest(REFERENCES[name])} for name in BLOCKS}
     outline = {
         "cell": TOP,
         "bbox_um": [round(box.left, 3), round(box.bottom, 3), round(box.right, 3), round(box.top, 3)],

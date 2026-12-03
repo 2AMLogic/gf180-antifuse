@@ -27,7 +27,6 @@ one of its controls.
     uv run --no-project --script layout/demo_analog/check.py      # PDK_ROOT set
 """
 import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -46,6 +45,7 @@ WIDTH = 0.5
 BLOCKS = {"demo_legs": (42, 46), "array_3x3": (81, 81)}     # pin text layer, conductor to probe
 sys.path.insert(0, str(LAYOUT))
 from gds_helpers import metal_stack_graph
+from native_deck import run_klt_lvs
 
 
 def outline():
@@ -160,15 +160,8 @@ def pin_swap(out):
 
 
 def lvs(gds, work):
-    request = json.loads((HERE / "lvs_request.json").read_text())
-    request["layout"]["file"] = str(gds)
-    request["reference"]["netlist"] = str(HERE / "reference.spice")
-    path = work / "check.json"
-    path.write_text(json.dumps(request))
-    run = subprocess.run([KLT, "lvs", path, "--format", "json"], capture_output=True, text=True)
-    if run.returncode not in (0, 3):
-        raise ValueError(f"LVS exit {run.returncode}: {run.stdout[:380]} {run.stderr}")
-    return json.loads(run.stdout)
+    return run_klt_lvs(KLT, HERE / "lvs_request.json", gds, HERE / "reference.spice", work,
+                       expected_exit=(0, 3))
 
 
 def expect_lvs(report, fault):
@@ -196,12 +189,12 @@ def expect_lvs(report, fault):
 def main():
     gds = HERE / f"{TOP}.gds"
     print(f"Intact physical probe: {expect_probe(gds)}")
-    print(f"Intact LVS: {expect_lvs(lvs(gds, Path(tempfile.mkdtemp())), None)}")
-    committed = json.loads((HERE / "lvs_report.json").read_text())
-    if committed["status"] != "match" or committed["error_count"]:
-        raise ValueError("The committed LVS report is not a match")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
+        print(f"Intact LVS: {expect_lvs(lvs(gds, work), None)}")
+        committed = json.loads((HERE / "lvs_report.json").read_text())
+        if committed["status"] != "match" or committed["error_count"]:
+            raise ValueError("The committed LVS report is not a match")
         for kind in ("BLG_I", "PLG_I", "VSS", "short"):
             fault = work / f"{kind}.gds"
             fault_copy(kind, fault)

@@ -107,7 +107,7 @@ class GuardSpacingSweepTest(unittest.TestCase):
 
     def _problems(self, root):
         problems = []
-        self.check.check_mechanism("0um", 0.0, {}, problems, root)
+        self.check.check_mechanism("0um", 0.0, problems, root)
         return problems
 
     def test_check_accepts_fresh_capture_with_null_distances_and_cell_findings(self):

@@ -1,8 +1,6 @@
 """Probe the GDS connectivity without connecting equal text labels."""
 import gzip
-import hashlib
 import json
-import subprocess
 import sys
 import tempfile
 from collections import Counter
@@ -14,6 +12,8 @@ from regions import I, I3, LAYOUT
 KLT = Path(sys.executable).with_name("klt")
 sys.path.insert(0, str(LAYOUT))
 from gds_helpers import METALS, metal_stack_graph
+from native_deck import digest, run_klt_lvs
+
 # Region I bit-line controls: the first of two adjacent bit lines joined by a
 # Metal4 bridge, and the row whose bit line is cut below it.
 BL_FAULTS = {I: (3, 16), I3: (0, 1)}
@@ -223,15 +223,8 @@ def fault_layout(region, source, kind, dest):
 
 def lvs(region, gds, work, intact, directory=None):
     directory = directory or region.directory
-    request = json.loads((directory / "lvs_request.json").read_text())
-    request["layout"]["file"] = str(gds)
-    request["reference"]["netlist"] = str(directory / "reference.spice")
-    path = work / "check.json"
-    path.write_text(json.dumps(request))
-    run = subprocess.run([KLT, "lvs", path, "--format", "json"], capture_output=True, text=True)
-    if run.returncode != (0 if intact else 3):
-        raise ValueError(f"LVS exit {run.returncode}: {run.stdout[:380]} {run.stderr}")
-    report = json.loads(run.stdout)
+    report = run_klt_lvs(KLT, directory / "lvs_request.json", gds, directory / "reference.spice", work,
+                         expected_exit=(0 if intact else 3,))
     counts = report["counts"]
     placements = len(region.rows) * len(region.columns)
     ports = len(region.columns) + 2 * len(region.rows) + 1
@@ -254,7 +247,7 @@ def lvs(region, gds, work, intact, directory=None):
 
 def main(region):
     gds = region.directory / (region.top + ".gds")
-    digest = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+    expected_digest = "sha256:" + digest(gds)
     reports = ["lvs_report.json", "drc_report.json", "drc_native_report.json"]
     if region.name in ("II", "III"):
         reports.append("erc_report.json")
@@ -264,7 +257,7 @@ def main(region):
             report = json.loads(gzip.decompress(path.with_suffix(".json.gz").read_bytes()))
         else:
             report = json.loads(path.read_text())
-        if report["provenance"]["input"]["content_hash"] != digest:
+        if report["provenance"]["input"]["content_hash"] != expected_digest:
             raise ValueError(f"{name} was produced from a different GDS")
     committed = json.loads((region.directory / "lvs_report.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:

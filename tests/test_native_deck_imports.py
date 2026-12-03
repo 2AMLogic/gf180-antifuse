@@ -1,18 +1,9 @@
 """Import-smoke tests for every native_deck consumer (issues #667, #671).
 
-layout/native_deck.py serves six scripts. tests/test_guard_spacing_sweep.py loads
-the sweep's check.py and mechanism.py in-process, but by the time its setUpClass
-runs the test process has already imported tests/test_native_deck.py, which puts
-layout/ on sys.path, so a path-broken copy of either still imports there; the
-array replay, the sweep runner and both native_lvs.py runners are loaded by
-nothing else. Each of the six is loaded here in a fresh interpreter with
-klayout.db stubbed, as tests/test_demo_legs.py stubs it for the generator. A
-subprocess per script is what keeps the check honest: in the test process the
-first script loaded would do the same for the rest, so a script whose own path
-setup broke would still import. The stub and the sibling modules the runners
-import by bare name (check, generate) never reach the test process either. No
-klayout wheel and no PDK are needed: the scripts do their work under
-`if __name__ == "__main__"`. Stdlib unittest; also runs under pytest.
+Loading a script in a fresh interpreter checks its own sys.path setup before
+another script can import and cache native_deck. Each consumer must bind the
+helpers it uses to the corresponding objects in layout/native_deck.py. The
+probe stubs klayout.db so these checks can also run without the wheel or PDK.
 """
 from pathlib import Path
 import subprocess
@@ -25,6 +16,14 @@ ARRAY = LAYOUT / "array_32x32"
 DECK = LAYOUT / "native_deck.py"
 
 SCRIPTS = (
+    (ARRAY / "guard-spacing/sweep/pex.py", None, ("digest", "run", "write_gzip_json")),
+    (ARRAY / "density/build.py", None, ("digest",)),
+    (LAYOUT / "array_core/check_matrix.py", LAYOUT / "array_core", ("digest", "run_klt_lvs")),
+    (LAYOUT / "array_3x3/check.py", None, ("digest", "run_klt_lvs")),
+    (LAYOUT / "demo_analog/check.py", None, ("run_klt_lvs",)),
+    (LAYOUT / "demo_analog/generate.py", None, ("digest",)),
+    (LAYOUT / "array_addressing/generate.py", None, ("mos_seed_params", "mos_terminals", "run_klt_seed")),
+    (LAYOUT / "demo_legs/generate.py", None, ("digest", "mos_seed_params", "mos_terminals", "run_klt_seed")),
     (ARRAY / "replay.py", None, ("digest", "load_gzip_json", "run", "scrub")),
     (ARRAY / "guard-spacing/sweep/sweep.py", None, ("digest", "load_gzip_json", "run", "scrub",
                                                      "write_gzip_json")),
@@ -55,8 +54,8 @@ for name in sys.argv[5:]:
 class NativeDeckImports(unittest.TestCase):
     def test_each_script_binds_its_native_deck_names_to_the_shared_module(self):
         """The second table column is the directory a script needs on sys.path before it
-        loads: array_32x32/native_lvs.py imports its sibling check by bare name before it
-        touches sys.path itself, and its launcher puts the script directory there."""
+        loads. Some runners import siblings by bare name, so their launchers
+        supply the script directory."""
         for script, sibling_dir, names in SCRIPTS:
             with self.subTest(script=script.relative_to(ROOT).as_posix()):
                 result = subprocess.run(

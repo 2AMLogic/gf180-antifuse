@@ -2,17 +2,17 @@
 # dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
 # ///
 """Verify the 3 x 3 demo array: physical connectivity and the LVS fault controls."""
-import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
+sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(LAYOUT / "array_core"))
+from native_deck import digest, run_klt_lvs
 from regions import I3  # noqa: E402
 import check_matrix  # noqa: E402
 import route_matrix  # noqa: E402
@@ -47,19 +47,11 @@ def target(directory):
 
 
 def lvs(gds, work, intact, fault=None):
-    request = json.loads((HERE / "lvs_request.json").read_text())
-    request["layout"]["file"] = str(gds)
-    request["reference"]["netlist"] = str(HERE / "reference.spice")
-    path = work / "check.json"
-    path.write_text(json.dumps(request))
-    run = subprocess.run([KLT, "lvs", path, "--format", "json"], capture_output=True, text=True)
     # An isolated pin leaves KLT's summary verdict at "match" (the 32 x 32
     # README records the same for the native deck); only the net count and
     # the pin pairing expose it.
-    verdict = 3 if fault == "short" else 0
-    if run.returncode != verdict:
-        raise ValueError(f"LVS exit {run.returncode}: {run.stdout[:380]} {run.stderr}")
-    report = json.loads(run.stdout)
+    report = run_klt_lvs(KLT, HERE / "lvs_request.json", gds, HERE / "reference.spice", work,
+                         expected_exit=(3 if fault == "short" else 0,))
     counts = report["counts"]
     pins = {(p["layout"], p["reference"]) for p in report["net_correspondence"] if p["pin"]}
     if intact:
@@ -100,9 +92,9 @@ def region(work, masters):
 
 def main():
     gds = HERE / (TOP + ".gds")
-    digest = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
+    expected_digest = "sha256:" + digest(gds)
     for name in REPORTS:
-        if json.loads((HERE / name).read_text())["provenance"]["input"]["content_hash"] != digest:
+        if json.loads((HERE / name).read_text())["provenance"]["input"]["content_hash"] != expected_digest:
             raise ValueError(f"{name} was produced from a different GDS")
     committed = json.loads((HERE / "lvs_report.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
