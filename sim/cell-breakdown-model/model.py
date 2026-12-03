@@ -518,7 +518,11 @@ def vox(vals: dict, inst: str) -> str:
 def results_from_reports(rid: str, benches=None, base_dir: Path | None = None) -> dict[str, BenchResult]:
     """Saved reports of a run (each bench's report.json, or its submit-error.txt), read from
     `base_dir` (default: this experiment's corners/<rid>/). Shared with the downstream drivers
-    that store the same per-bench layout (sim/program-bias-scheme's load_saved)."""
+    that store the same per-bench layout (sim/program-bias-scheme's load_saved). Only a report
+    carrying a `corners` key is decoded (an empty list included: its reported status is kept);
+    a structured klt failure (submit_bench saves its `{"error": ...}` document as report.json
+    beside submit-error.txt) reloads as the same submit-error result as a bench that got no
+    report. Reads only: nothing is written back into the run directory."""
     results: dict[str, BenchResult] = {}
     base = Path(base_dir) if base_dir is not None else THIS_DIR / "corners" / rid
     for bench in benches or ALL_BENCHES:
@@ -526,9 +530,12 @@ def results_from_reports(rid: str, benches=None, base_dir: Path | None = None) -
         rp = bdir / "report.json"
         if rp.is_file():
             report = json.loads(rp.read_text())
-            res = _decode_report(bench, report)
-            fill_outcomes(res, report, bdir)
-        elif (bdir / "submit-error.txt").is_file():
+            if "corners" in report:
+                res = _decode_report(bench, report)
+                fill_outcomes(res, report, bdir)
+                results[bench] = res
+                continue
+        if (bdir / "submit-error.txt").is_file():
             res = BenchResult(bench=bench, status="submit-error", remote=None,
                               error=(bdir / "submit-error.txt").read_text())
         else:
