@@ -125,8 +125,8 @@ collect = CB.collect
 
 def load_saved(rid: str, base_dir: Path | None = None) -> dict:
     """This experiment's saved reports of `rid` (its BENCHES only), from `base_dir` or
-    corners/<rid>/; a bench with a report.json is decoded, one with only a submit-error.txt
-    is a submit-error result."""
+    corners/<rid>/; a bench whose report.json carries corners is decoded, a failed submission
+    (its submit-error.txt, whether or not klt also returned an error document) is a submit-error result."""
     return CB.results_from_reports(rid, benches=BENCHES,
                                    base_dir=Path(base_dir) if base_dir is not None else THIS_DIR / "corners" / rid)
 

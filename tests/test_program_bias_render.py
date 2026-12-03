@@ -1,5 +1,6 @@
 """Tests for program-bias-scheme --render on a consumed (store-held) run (issue #356),
-and for the --retabulate empty-source refusal (issue #362).
+for the --retabulate empty-source refusal (issue #362), and for a saved run in
+which one bench's klt submission failed with a structured error (issue #720).
 
 After the evidence store removes a run's in-tree sources, --render must (a) read
 through run_dir_for_reading so the stored copy is fetched back, and (b) refuse to
@@ -10,8 +11,10 @@ a source record with neither a manifest nor a run dir.
 """
 import contextlib
 import io
+import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -29,6 +32,7 @@ RE = _load()
 BY_N = {c.n: c for c in RE.CHAR.CANDIDATES}
 PARAMS, _ERR = RE.CB.CHECK.parse_params((RE.CB.BD_DIR / "breakdown_params.spice").read_text())
 RID = "19700101-000000-nosuchrun"
+PDK = types.SimpleNamespace(variant="gf180mcuD", revision="test-revision-0000")
 
 
 class LoadSavedBaseDir(unittest.TestCase):
@@ -45,6 +49,62 @@ class LoadSavedBaseDir(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             res = RE.load_saved(RID, base_dir=Path(td) / "fetched")
         self.assertEqual(res, {})
+
+
+class StructuredKltError(unittest.TestCase):
+    """A bench whose klt submission failed with a structured error (issue #720)."""
+
+    PASSING = {"status": "pass", "environment": {"remote": {"job_id": "j1"}},
+               "corners": [{"process": "moscap_typical", "temperature_c": 27.0, "supply_v": {"vamp": -8.0},
+                            "status": "pass", "measurements": [{"name": "MX_WC", "value": 1.5}],
+                            "diagnostics": [], "artifacts": {}}]}
+
+    @staticmethod
+    def _submit(root: Path, bench: str, run_klt: tuple) -> None:
+        bdir = root / "corners" / RID / bench
+        bdir.mkdir(parents=True)
+        with mock.patch.object(RE.CB, "run_klt", return_value=run_klt), contextlib.redirect_stdout(io.StringIO()):
+            RE.CB.submit_bench(bench, bdir, "* body\n", {"netlist": "body.spice"})
+
+    def test_render_names_the_failed_bench_beside_a_passing_one(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._submit(root, "plb_st", ({"error": "failed"}, ""))
+            self._submit(root, "plb_b1m", (self.PASSING, ""))
+            self.assertEqual(sorted(p.name for p in (root / "corners" / RID / "plb_st").iterdir()),
+                             ["body.spice", "report.json", "report.json.sha256", "request.json", "submit-error.txt"])
+            self.assertFalse((root / "corners" / RID / "plb_b1m" / "submit-error.txt").exists())
+            with mock.patch.object(RE, "THIS_DIR", root), \
+                 mock.patch.object(RE.CB, "check_environment", return_value=(PDK, PARAMS, 0)), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                rc = RE.main(["--render", RID, "--candidates", "1"])
+            self.assertEqual(rc, 0)
+            record = (root / "records" / f"{RID}.md").read_text()
+        rows = {ln.split("|")[1].strip().strip("`"): ln for ln in record.splitlines()
+                if ln.startswith("    | `plb_")}
+        self.assertEqual(set(rows), {"plb_st", "plb_b1m"})
+        self.assertRegex(rows["plb_st"], r"\| 0 \| 0 \| 0 \| 0 \| 0 \| 0 \| `submit-error` \| `submit-error` \|$")
+        self.assertRegex(rows["plb_b1m"], r"\| 1 \| 1 \| 0 \| 0 \| 0 \| 0 \| `pass` \| `j1` \|$")
+        errors = [ln for ln in record.splitlines() if "ERROR:" in ln]
+        self.assertEqual(len(errors), 1)
+        self.assertIn("ERROR: '\"failed\"\\n'", errors[0])
+
+    def test_reader_decodes_a_present_empty_corners_list_and_never_an_error_document(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            for bench, report in (("plb_st", {"status": "pass_partial", "corners": []}),
+                                  ("plb_b1m", {"error": "failed"})):
+                (base / bench).mkdir()
+                (base / bench / "report.json").write_text(json.dumps(report))
+            (base / "plb_b1m" / "submit-error.txt").write_text('"failed"\n')
+            before = sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+            res = RE.load_saved(RID, base_dir=base)
+            after = sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+        self.assertEqual(after, before)
+        self.assertEqual(set(res), {"plb_st", "plb_b1m"})
+        self.assertEqual((res["plb_st"].status, res["plb_st"].values, res["plb_st"].outcome),
+                         ("pass_partial", {}, {}))
+        self.assertEqual((res["plb_b1m"].status, res["plb_b1m"].error), ("submit-error", '"failed"\n'))
 
 
 class RenderOnlyGuard(unittest.TestCase):
