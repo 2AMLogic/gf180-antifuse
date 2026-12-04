@@ -68,5 +68,39 @@ class OpenAreaTest(unittest.TestCase):
         self.assertLess(after["full_macro_area_um2"], before["full_macro_area_um2"])
 
 
+@unittest.skipIf(db is None, "requires Python KLayout")
+class OrientationControlTest(unittest.TestCase):
+    """The MDN.10d control record is bound to a rebuildable layout and its report."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "orientation_control", ARRAY / "compact/orientation_control.py"
+        )
+        cls.control = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.control)
+        evidence = json.loads((ARRAY / "compact/evidence.json").read_text())
+        cls.record = evidence["native_drc"]["orientation_control"]
+
+    def test_control_layout_rebuilds_to_the_recorded_hash(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            gds = Path(temp) / "orientation_control.gds"
+            self.control.build(gds)
+            fingerprint = hashlib.sha256(gds.read_bytes()).hexdigest()
+        self.assertEqual(fingerprint, self.record["gds_sha256"])
+
+    def test_committed_report_marks_only_the_rotated_copy(self):
+        counted = self.control.markers(ARRAY / "compact" / self.record["database"])
+        self.assertEqual(counted, self.record["MDN.10d_marker_cells"])
+        self.assertEqual(sum(counted.values()), 2)
+        self.assertTrue(all(cell.endswith(":r90") for cell in counted))
+        self.assertEqual(
+            self.record["MDN.10d_markers"],
+            {"rotated_original": 2, "unrotated_original": 0},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

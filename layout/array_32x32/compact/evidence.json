@@ -240,8 +240,28 @@
       "source": "layout/cell_candidate2/cell_candidate2.gds",
       "device": "acc__acc",
       "placements": "Isolated original transistor at (0, 0), R0; identical original transistor at (30, 0) \u00b5m, R90.",
+      "script": "orientation_control.py",
+      "gds_sha256": "987a981c0763b5ba4a090fac696d84deca05d28f8aa3bd0eb82ed800bc5476b2",
+      "platform": "macos_arm64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "decks": "all",
+      "threads": 1,
       "MDN.10d_markers": {
-        "rotated_original": 2
+        "rotated_original": 2,
+        "unrotated_original": 0
+      },
+      "MDN.10d_marker_cells": {
+        "nfet_10v0_asym:r90": 2
+      },
+      "database": "orientation-control.lyrdb.gz",
+      "deck_rule": {
+        "file": "gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/ldnmos.rb",
+        "sha256": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+        "line": 240,
+        "text": "mdn_10d_field   = ncomp.and(poly2_drawn).sized(1.um, 0).and(poly2_drawn)",
+        "note": "The poly-on-field region is grown along x only, so the check depends on device orientation."
       }
     },
     "ubuntu_x86_64": {
@@ -265,6 +285,32 @@
         "PL.8": 1
       },
       "database": "native-linux.lyrdb.gz"
+    },
+    "macos_arm64_rerun": {
+      "date": "2026-12-04",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "marker_count": 353,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10c": 6,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MDN.5c": 45,
+        "MDP.4b": 43,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "database": null,
+      "note": "Same binary, deck and GDS as macos_arm64. Only MDP.4b differs (90 recorded, 43 here). Counts only; the marker database of this run is not committed."
     }
   },
   "curated_drc": {
