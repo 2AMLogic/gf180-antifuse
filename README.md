@@ -48,7 +48,9 @@ The [addressed array layout](layout/array_32x32/README.md) connects all 1,024
 cells across three regions of 352, 352 and 320 cells. Native GF180D LVS
 matches all 2,944 devices, 1,611 nets and 75 external pins. Inside the
 device bounding rectangle, 9.39% of the compact layout is open. The full
-macro occupies 0.1722 mm² and has outstanding native DRC findings.
+macro occupies 0.1722 mm² and has outstanding native DRC findings, including
+MDN.10d on all 352 rotated Region II access transistors. The released
+KLT 0.9.2 LVS deck reports a mismatch (1,910 of 3,511 devices matched).
 The [design inventory](design/README.md) describes how the circuits connect.
 Each region records its own layout checks. [Region I](layout/array_region_i/README.md),
 [Region II](layout/array_region_ii/README.md), [Region III](layout/array_region_iii/README.md).
