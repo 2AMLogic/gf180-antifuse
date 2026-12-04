@@ -11,6 +11,8 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-04
 
+- **PR #747**: fix: verify digital well ties on the routed GDS
+- **Issue #631** (closed): Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
 - **PR #484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital
 - **Issue #176** (closed): T1 item 4 (LVS clean, digital partition): klt lvs against the gate-level netlist with power_connectivity
 
