@@ -125,3 +125,6 @@ verification/cocotb/.klt/
 
 # Repo Skills Codex-side machine-local install metadata (never committed)
 .agents/skills/repo/.install-local.json
+
+# Local squad tool state
+.squad/

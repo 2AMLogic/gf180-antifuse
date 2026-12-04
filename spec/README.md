@@ -20,3 +20,11 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`pdk-pcell-drc-exception-decision.md`](pdk-pcell-drc-exception-decision.md) — scoped DRC exception for findings inside unmodified PDK PCell geometry only (operator ruling 2026-11-15, #299)
 - [`digital-lvs-well-pins-decision.md`](digital-lvs-well-pins-decision.md) — digital LVS checks the supply pins and their well ties on the routed GDS (#484, #631)
 - [`work-plan-gate-decision.md`](work-plan-gate-decision.md) — WORK_PLAN plan-body gate: hold suffixes the installed Guide generator emits, by section; hand-added ones stay banned (operator ruling 2026-12-01, #677; supersedes #420/#430)
+- [`measurement-matrix.md`](measurement-matrix.md) — measurement matrix and extraction protocol for programming yield, read margin and retention (ratified, with open retention stress points)
+- [`leg-design-record.md`](leg-design-record.md) — program-leg and read-leg design choices at transistor level (design-stage record)
+- [`spi-register-implementation-decision.md`](spi-register-implementation-decision.md) — SPI register file and sequencer implementation choices, with Amendment A1
+- [`hv-pad-protection-decision.md`](hv-pad-protection-decision.md) — program-voltage pad and protection approach for the Run 3 test chip (proposed)
+- [`program-bias-scheme-proposed-decision.md`](program-bias-scheme-proposed-decision.md) — program bias scheme against access-device ratings (proposed)
+- [`tddb-weibull-plan-proposed.md`](tddb-weibull-plan-proposed.md) — constant-voltage time-to-breakdown and sub-programming soak plan (proposed)
+- [`vbd-sensitivity-comparison-proposed.md`](vbd-sensitivity-comparison-proposed.md) — program and read evidence at sourced V_bd sensitivity points (proposed)
+- [`run3-demo-sizing.json`](run3-demo-sizing.json) — area and pad budget data for the Run 3 demo
