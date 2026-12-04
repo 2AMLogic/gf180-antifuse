@@ -11,6 +11,7 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-04
 
+- **PR #751**: chore(repo-skills): install Repo Skills v0.27.8
 - **PR #747**: fix: verify digital well ties on the routed GDS
 - **Issue #631** (closed): Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
 - **PR #484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital
