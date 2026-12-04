@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["klayout==0.30.13"]
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
 # ///
 """Compose the physical memory bands and their selection pairs."""
 import argparse
@@ -96,7 +96,29 @@ def selectors(source):
     return calls
 
 
+def add_capacitor_wells(layout, top, master, x, y, expected):
+    # The non-DNWELL GF180 cap_nmos PCell draws LVPWELL exactly on the
+    # capacitor active island (draw_cap_mos.py, cap_mos_inst). Native LVS
+    # requires its P2 plate on that layer. Preserve all imported masks.
+    def polygons(number, datatype=0):
+        return db.Region(master.begin_shapes_rec(layout.layer(number, datatype))).merged()
+
+    active = polygons(22)
+    gate = active & polygons(30) & polygons(166, 5)
+    body = active.interacting(gate)
+    if body.count() != expected or not (body & (polygons(21) | polygons(12))).is_empty():
+        raise ValueError(f"Unexpected non-DNWELL NMOS capacitor population in {master.name}")
+    shift = db.Trans(round(x / layout.dbu), round(y / layout.dbu))
+    # Region iterators also traverse a platform-dependent spatial tree.
+    for polygon in sorted(body.each(), key=lambda p: (p.bbox().bottom, p.bbox().left)):
+        top.shapes(layout.layer(204, 0)).insert(polygon.transformed(shift))
+
+
 def draw(destination, hv10_directory=None, assembly=None):
+    if assembly is None and hv10_directory is None:
+        from compact.build import build
+        with tempfile.TemporaryDirectory() as temp:
+            return build(destination, Path(temp))
     array = assembly or Assembly()
     source = array.source.read_text()
     public = spice_interface(source, array.top)
@@ -139,23 +161,6 @@ def draw(destination, hv10_directory=None, assembly=None):
         wire(cut, x, y, x, y, 0.26)
         wire(46, x, y, x, y)
 
-    def add_capacitor_wells(master, x, y, expected):
-        # The non-DNWELL GF180 cap_nmos PCell draws LVPWELL exactly on the
-        # capacitor active island (draw_cap_mos.py, cap_mos_inst). Native LVS
-        # requires its P2 plate on that layer. Preserve all imported masks.
-        def polygons(number, datatype=0):
-            return db.Region(master.begin_shapes_rec(layout.layer(number, datatype))).merged()
-
-        active = polygons(22)
-        gate = active & polygons(30) & polygons(166, 5)
-        body = active.interacting(gate)
-        if body.count() != expected or not (body & (polygons(21) | polygons(12))).is_empty():
-            raise ValueError(f"Unexpected non-DNWELL NMOS capacitor population in {master.name}")
-        shift = db.Trans(round(x / layout.dbu), round(y / layout.dbu))
-        # Region iterators also traverse a platform-dependent spatial tree.
-        for polygon in sorted(body.each(), key=lambda p: (p.bbox().bottom, p.bbox().left)):
-            top.shapes(layout.layer(204, 0)).insert(polygon.transformed(shift))
-
     left = 0.
     for band in array.bands:
         name = regions[band][0]
@@ -164,7 +169,7 @@ def draw(destination, hv10_directory=None, assembly=None):
         instance = "Xregion_" + band
         place(name, instance, origin, bottom)
         if band in ("I", "II"):
-            add_capacitor_wells(masters[name], origin, bottom, cells[band])
+            add_capacitor_wells(layout, top, masters[name], origin, bottom, cells[band])
         references.append(" ".join([instance, *interfaces[name], name]))
         for pin in interfaces[name]:
             metal, local_x, local_y = terminals[name][pin]

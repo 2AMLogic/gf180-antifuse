@@ -59,7 +59,7 @@ The archived reports carry it at both anchors.
 
 The harness reproduces both anchor layouts byte for byte: the 0 µm filled
 GDS is the committed density baseline, its shifter is the committed
-`ls_hv10.gds` and its unfilled array is the committed `array_32x32.gds`; the
+`ls_hv10.gds` and its unfilled array is the archived `baseline/array_32x32.gds`; the
 15 µm shifter, unfilled array and filled GDS match the #583 hashes. Five rule
 counts (`CO.4`, `DF.13_MV`, `DF.6_MV`, `MDN.17`, `PL.4_MV`) equal the archives
 at both anchors. The entire difference is the three rules `MDN.10c`,

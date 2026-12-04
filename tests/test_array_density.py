@@ -20,7 +20,7 @@ class ArrayDensityTest(unittest.TestCase):
     def test_delivered_layout_and_report_provenance(self):
         evidence = json.loads((FILLED / "evidence.json").read_text())
         self.assertEqual(
-            sha256((ARRAY / "array_32x32.gds").read_bytes()).hexdigest(),
+            sha256((ARRAY / "baseline/array_32x32.gds").read_bytes()).hexdigest(),
             evidence["input_gds_sha256"],
         )
         with gzip.open(FILLED / "array_32x32.gds.gz", "rb") as stream:

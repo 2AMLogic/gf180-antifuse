@@ -71,7 +71,7 @@ def publish(source, filled, scratch, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=HERE.parent / "array_32x32.gds")
+    parser.add_argument("--input", type=Path, default=HERE.parent / "baseline/array_32x32.gds")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--fill-script",

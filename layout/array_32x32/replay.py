@@ -84,7 +84,7 @@ def rdb_markers(path, dbu):
 
 
 def unfilled(work, args):
-    shutil.copy(HERE / GDS, work / GDS)
+    shutil.copy(HERE / "baseline" / GDS, work / GDS)
 
 
 def density(work, args):
