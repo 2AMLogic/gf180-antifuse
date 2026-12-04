@@ -87,7 +87,11 @@ excepted under this record, not as cleared.
 
 ## Open items
 
-- Report the x-only MDN.10d implementation to the PDK maintainers.
+- Reported upstream on 2026-12-04 with a proposed fix:
+  `fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv` issue #58 and
+  PR #59. With that fix the array reports no MDN.10d marker in either
+  orientation. If it is merged and the pinned PDK moves to include it, this
+  exception is no longer needed.
 - Confirm how the shuttle precheck treats these markers.
 - Re-run both controls on Ubuntu. The recorded runs are macOS arm64.
 
