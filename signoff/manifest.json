@@ -42,6 +42,20 @@
         "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
       }
     ],
+    "11.digital": [
+      {
+        "file": "layout/erc/digital_erc_report.json",
+        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
+      },
+      {
+        "file": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+        "content_hash": "sha256:fbfd2c8044ecdee829d2f3f5b23904763bab8c38ef377848d0b9bf430ff8df4b"
+      },
+      {
+        "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
+        "content_hash": "sha256:0f2a9f5f30b0387c8054233d358afcb10f765e3a22a27a81ba333fd9878434a2"
+      }
+    ],
     "9.digital": {
       "file": "signoff/attestations/item-9-digital.json",
       "content_hash": "sha256:9de9885208fb24ea0c535002f1ff8fd768026e6c4278e325362fdd321745b619"

@@ -71,7 +71,7 @@ doc) or on any drift from the committed report.
 
 ## Current verdict
 
-`tier: null` — **14 of 22 T1 items met** (six analog and eight digital),
+`tier: null` — **15 of 22 T1 items met** (six analog and nine digital),
 graded against `design-evidence-tiers.md` at
 `sha256:a26b90262320d0fbd32b3f549a02b6300832706041797a559d8bf6bdb62efdc7`
 (the copy bundled in klayout-tools `0.8.0`, which is the
@@ -97,6 +97,7 @@ changes either, this paragraph moves with it.
 | 10.analog Repo hygiene | met | `signoff/attestations/item-10.json`, a `klt signoff --attest 10` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-10.json`; the manifest pins the inventory's sha256. Repo-level evidence, cited once per partition: seven `hygiene` files present and sha256-pinned in the envelope (`README.md`, `LICENSE`, `.github/workflows/ci.yml` and the four spec documents `README.md`'s table cites) and three `audit` commands passing from the repository root -- `npm run check:ci`, `./signoff/verify.sh`, `./design/check-netlists.sh` -- the same offline checks the workflow's `design netlist checks` job runs. See "Item 10 (both partitions)" below. |
 | 10.digital Repo hygiene | met | The same envelope and inventory pin as `10.analog`: `signoff/attestations/item-10.json`. |
 | 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.8.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
+| 11.digital Power delivery (structural) | met | Compound citation `[layout/erc/digital_erc_report.json, rtl/pnr/antifuse_digital_top.pnr.report.json, rtl/pnr/antifuse_digital_top.lvs.report.json]`, each part pinned to its own provenance input (ERC to the routed GDS sha256, P&R to the synthesized netlist it placed, LVS to the extracted layout netlist). `power.pdn: true`, tapcell master `gf180mcu_fd_sc_mcu7t5v0__filltie`, straps on Metal1, Metal4 and Metal5 (all inside the ERC stackup); `power_connectivity.status: match`. Structural supply-continuity and tie evidence for the digital partition's `VDD`/`VSS` on the routed top; not an IR-drop, electromigration or antenna claim. See "Item 11" below. |
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
 The layout citation for `2.analog` covers the addressed 32 × 32 array.
@@ -569,6 +570,44 @@ the recorded paths resolve against the report's directory; re-check with
   supply/tie check, not an antenna, IR-drop or electromigration claim.
 - `signoff/verify.sh` accepts a list-valued evidence entry for this compound
   citation and checks each part.
+
+**`11.digital` is `met`** (issue #177) with the compound citation
+`[layout/erc/digital_erc_report.json, rtl/pnr/antifuse_digital_top.pnr.report.json, rtl/pnr/antifuse_digital_top.lvs.report.json]`
+-- the digital partition's well-tie ERC run, the `klt place-and-route`
+response that built the grid, and item 4's own LVS report, in that order.
+What that does and does not say:
+
+- ERC (`klayout-tools==0.8.0`, spec `layout/erc/supplies_digital.json`, on the
+  routed GDS; `layout/erc/README.md`, "Digital partition"):
+  `erc_status: clean`, `erc_finding_count: 0`; `VDD` and `VSS` each resolve to
+  one island and no finding names either. Both ties were checked with zero
+  missing-tie findings: `nwell_vdd` against drawn Nwell (21/0), and `psub_vss`,
+  which rests on an **asserted** substrate region
+  (`ties_checked_by_well_assertion`), as the analog row's tie does.
+- Place-and-route: `status: ok`, `stage_reached: route`, `power.pdn: true`,
+  tapcell master `gf180mcu_fd_sc_mcu7t5v0__filltie` (220 tapcells placed),
+  straps on Metal1, Metal4 and Metal5 -- each inside the ERC spec's stackup.
+- LVS: item 4's report, `power_connectivity.status: match` (2313 instances,
+  `VDD`/`VSS`, zero findings). This row needs `match`; `unchecked` does not
+  satisfy it, unlike item 4 itself.
+- **Each part is pinned to its own provenance input**: the ERC part to the
+  routed GDS sha256, the P&R part to the synthesized netlist it placed
+  (`rtl/synth/antifuse_digital_top_synth.v`), the LVS part to the extracted
+  layout netlist. The three artifacts describe one layout through the other
+  citations of the same files: `4.digital` binds that LVS report to the
+  routed GDS through `rtl/pnr/antifuse_digital_top.gds.lvs.sha256`, and the
+  `2.digital` attestation pins the committed GDS and names this P&R response
+  as its `source`.
+- The pinned `0.8.0` grader re-hashes no input for a `place-and-route`
+  response (the citation renders `input_verified: null` for that part), so
+  `scripts/check_signoff_pins.py` does it offline: it re-hashes the netlist
+  the response names against the pin, as it does for every other cited part.
+- Neither supply declares `nets[].roles` (both share the strap layers), so the
+  citation renders `supply_unlabelled_islands: {}`: the severed-rail half of
+  "one island" (an unlabelled orphan conductor) is **not measured** here.
+- The ERC run is `--findings-only` with the antenna tables omitted, so its
+  antenna half is `not_checked`. As for the analog row, none of this is an
+  IR-drop, electromigration or current-capacity claim.
 
 ## Disclosures the grader reports but does not enforce
 
