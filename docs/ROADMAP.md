@@ -140,4 +140,5 @@ klayout-tools#4410 and a release carrying #4363; **#225** on a
 - A 32x32 array, on-die mux, SPI or sense path on the Run 3 chip (#203), or
   on-die program-voltage generation (`spec/program-voltage-decision.md`).
 - Waivers, hand-edited PCell geometry or device swaps for Candidate 2 (#207).
-- A visibility change, or application or use-case content (`CLAUDE.md`).
+- Application or use-case content (`CLAUDE.md`). The repo is public under
+  Apache-2.0 (PR #518); any further visibility change is the operator's.
