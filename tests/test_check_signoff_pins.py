@@ -127,6 +127,36 @@ class FunctionalSourceTests(unittest.TestCase):
                 csp._functional_source_hash(root, report, [1, 0, 2])
 
 
+class LvsGdsPinTests(unittest.TestCase):
+    """4.digital must bind the LVS citation to the routed GDS bytes."""
+
+    def tree(self, td, pin_bytes=b"gds-bytes", cite=True):
+        h = sha(b"gds-bytes")
+        pin = "rtl/pnr/top.gds.lvs.sha256"
+        (Path(td) / pin).parent.mkdir(parents=True, exist_ok=True)
+        (Path(td) / pin).write_text(f"{sha(pin_bytes)[7:]}  top.gds\n")
+        part = {"file": "layout/cell_candidate1/lvs_report.json", "content_hash": h}
+        if cite:
+            part.update({"gds": GDS, "gds_pin": pin})
+        return build_tree(td, evidence={"4.digital": part})
+
+    def test_matching_pin_passes(self):
+        with tempfile.TemporaryDirectory() as td:
+            self.assertEqual(csp.check_pins(self.tree(td)), [])
+
+    def test_mismatched_pin_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            errs = csp.check_pins(self.tree(td, pin_bytes=b"previous-route"))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("re-run rtl/pnr/run_lvs.sh", errs[0])
+
+    def test_citation_without_gds_pin_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            errs = csp.check_pins(self.tree(td, cite=False))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("gds_pin", errs[0])
+
+
 class GoodTreeTests(unittest.TestCase):
     def test_all_citation_styles_pass(self):
         """file (DRC/ERC), layout (LVS), provenance.input.path (attestations)

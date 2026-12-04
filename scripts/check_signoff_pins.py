@@ -77,6 +77,32 @@ def verify_routed_sdf(citation: dict, report: dict, sdf: Path | None = None) -> 
             raise ValueError(f"normalized SDF {sdf} hashes to {actual}, expected {expected}")
 
 
+def verify_lvs_gds_pin(root: Path, citation: dict) -> None:
+    """Bind the 4.digital LVS citation to the routed GDS it was extracted from.
+
+    The LVS report pins the extracted SPICE, not the GDS. rtl/pnr/run_lvs.sh
+    records the GDS digest it extracted from beside the GDS; the citation names
+    both files and this check requires the recorded digest to equal the GDS's
+    current bytes, so a re-routed GDS cannot inherit a stale LVS verdict.
+    """
+    gds_ref, pin_ref = citation.get("gds"), citation.get("gds_pin")
+    if not isinstance(gds_ref, str) or not isinstance(pin_ref, str):
+        raise ValueError("4.digital must name the routed 'gds' and its 'gds_pin' file")
+    try:
+        recorded = (root / pin_ref).read_text().split()[0]
+    except (OSError, IndexError) as exc:
+        raise ValueError(f"routed-GDS pin {pin_ref} unreadable or empty ({exc})")
+    if not re.fullmatch(r"[0-9a-f]{64}", recorded):
+        raise ValueError(f"routed-GDS pin {pin_ref} does not start with a sha256 digest")
+    try:
+        actual = hashlib.sha256((root / gds_ref).read_bytes()).hexdigest()
+    except OSError as exc:
+        raise ValueError(f"routed GDS {gds_ref} unreadable ({exc})")
+    if actual != recorded:
+        raise ValueError(f"routed GDS {gds_ref} hashes to {actual} but the LVS pin {pin_ref} "
+                         f"records {recorded}; re-run rtl/pnr/run_lvs.sh")
+
+
 def _functional_source_hash(root: Path, envelope: dict, order: list) -> str:
     """Replay the producer's path-sorted multi-source hash, including PDK model pins."""
     sources = envelope.get("environment", {}).get("sources", [])
@@ -161,6 +187,11 @@ def _check_evidence(root: Path, manifest: dict,
         if row == "7.digital":
             try:
                 verify_routed_sdf(part, envelope)
+            except ValueError as exc:
+                errs.append(f"{where}: {exc}")
+        if row == "4.digital":
+            try:
+                verify_lvs_gds_pin(root, part)
             except ValueError as exc:
                 errs.append(f"{where}: {exc}")
         if "source_hash_order" in part:

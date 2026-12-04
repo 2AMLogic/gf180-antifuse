@@ -119,6 +119,13 @@ for item, where, entry in checks:
                     verify_routed_sdf(entry, json.load(report))
             except (ValueError, OSError) as exc:
                 problems.append(f"{where}: {exc}")
+        elif item == "4.digital":
+            sys.path.insert(0, os.path.join(repo_root, "scripts"))
+            from check_signoff_pins import verify_lvs_gds_pin
+            try:
+                verify_lvs_gds_pin(__import__("pathlib").Path(repo_root), entry)
+            except ValueError as exc:
+                problems.append(f"{where}: {exc}")
     elif "command" not in entry:
         problems.append(f"{where} has neither a 'file' nor a 'command'")
 
