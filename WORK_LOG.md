@@ -9,6 +9,11 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital
+- **Issue #176** (closed): T1 item 4 (LVS clean, digital partition): klt lvs against the gate-level netlist with power_connectivity
+
 ### 2026-12-03
 
 - **Issue #255** (closed): Measurement plan: constant-voltage time-to-breakdown statistics (Weibull slope, voltage acceleration) and a sub-programming soak
