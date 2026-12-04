@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["klayout==0.30.13", "docopt==0.6.2"]
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2", "docopt==0.6.2"]
 # ///
 """Run the installed GF180D native deck and read the actual cross-reference database."""
 import argparse

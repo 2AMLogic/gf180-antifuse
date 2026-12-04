@@ -1,5 +1,40 @@
 # Addressed 32 × 32 antifuse array
 
+The compact array packs 1,024 antifuse cells and all 128 row and column selector pairs into a 0.172185 mm² macro. **9.3875%** of the device bounding rectangle is open. The three memory regions retain their 11, 11 and 10 logical columns and all four drawn cell variants per region. [Current GDS](array_32x32.gds) · [Measurement and verification record](compact/evidence.json)
+
+| Metric | Original floorplan | Compact floorplan |
+| --- | ---: | ---: |
+| Device bounding rectangle | 2,497.75 × 1,268.58 µm | 759.49 × 202.16 µm |
+| Device rectangle area | 3.168596 mm² | 0.153538 mm² |
+| Empty area in that rectangle | 2.517632 mm² | 0.014413 mm² |
+| Empty fraction | 79.4558% | **9.3875%** |
+| Full macro area, including external routing | 5.131226 mm² | 0.172185 mm² |
+
+The measurement uses the tight bounding box of recursive COMP (22/0). Inside it, the union of all original functional mask layers covers each point once, including regions occupied by metal over field oxide. Dummy-fill layers are excluded. The compact stream contains no dummy fill. Independent macOS and Linux rebuilds produced byte-identical GDS and SPICE files. [Measurement code](compact/area.py) · [Original GDS](baseline/array_32x32.gds)
+
+The conventional memory banks share like body taps between adjacent cells. In Region II, horizontal 10 V access transistors sit beside their capacitors. Alternating row spacing preserves their full guard enclosures. The selectors sit beside the array and above the shorter memory banks. Their 6 V pass gates use two parallel 10 µm fingers for the original 20 µm total width. M4 and M5 carry routes across the devices. Supply trunks and the global programming and return buses use 1.6 µm metal.
+
+## Verification
+
+Native GF180D LVS matched **2,944 devices, 1,611 nets and 75 same-named external pins** against the original as-drawn reference. An independent metal-and-via probe reached all 459 interface nets across 256 selector instances and the three memory banks. The probe detected opens at either end of CSEL_7 and a short between RSEL_1 and RSEL_2. [Native cross-reference](compact/native.lvsdb.gz) · [Physical checker](check.py)
+
+Native GF180D DRC on the same stream reported **259 unwaived markers on Ubuntu x86-64 and 400 on macOS arm64** (KLayout 0.30.12, variant D, all decks, one thread). Both runs found seven density markers and eight MDN.10d markers on the rotated Region II access devices. Compared with the original 252-marker Ubuntu run, the compact array clears the COMP density finding and adds those eight MDN.10d markers. An isolated control with the original 10 V transistor at 0° and 90° produced two MDN.10d markers on the rotated copy alone. The additional macOS findings are in MDN.10c, MDN.5c and MDP.4b. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json)
+
+The separate released KLT 0.9.2 LVS comparison keeps parallel fingers separate. It reports a mismatch with 3,596 drawn devices versus 3,511 reference devices, including the 85 additional physical fingers of the folded 6 V switches. Its curated DRC reports 16,849 markers. [Comparison counts](compact/evidence.json)
+
+Run from the repository root with the pinned GF180D PDK installed, `PDK_ROOT` set and its native KLayout executable on PATH.
+
+```sh
+uv run --script layout/array_32x32/compact/area.py
+uv run --script layout/array_32x32/generate.py --check
+uv run --script layout/array_32x32/check.py
+uv run --script layout/array_32x32/native_lvs.py --output /tmp/compact-lvs
+```
+
+## Archived floorplan
+
+The following records describe the original floorplan, including the historical reports in this directory, its density-filled variant and its guard-spacing sweep. [Original unfilled GDS](baseline/array_32x32.gds)
+
 The 2,769.16 × 1,852.99 µm macro implements the 75-pin analog array in
 `design/netlists/array_32x32.spice`. Its three routed regions contain 352
 C1, 352 C2 and 320 C3 cells. Each of the 32 column paths and 96 band-specific
@@ -20,7 +55,7 @@ outside-DNWELL `cap_nmos` PCell in the pinned GF180 PDK
 (`draw_cap_mos.py:cap_mos_inst`). Without that layer, the native LVS deck
 recognizes only the 320 PMOS capacitors.
 
-## Verification
+### Archived verification
 
 | Check | Result |
 | --- | --- |
@@ -60,7 +95,7 @@ device diffusion geometry. Full array interconnect parasitics, read/program
 margin, and oxide-antifuse behavior require separate measurements.
 [Corner measurements](../array_addressing/shifter_corners.csv)
 
-## Reproduction
+### Reproducing the archived floorplan
 
 Set `PDK_ROOT` to open_pdks revision
 `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The unfilled archive committed at
@@ -73,12 +108,14 @@ used the repository's ngspice 47p1 build.
 
 ```sh
 uv run --no-project --script layout/array_addressing/generate.py --check
-uv run --no-project --script layout/array_32x32/generate.py --check
-uv run --no-project --script layout/array_32x32/check.py
-uv run --no-project --script layout/array_32x32/native_lvs.py --output /tmp/array-native
+uv run --no-project --script layout/array_32x32/generate.py --hv10-directory layout/array_addressing/ls_hv10 --output /tmp/array-baseline
+cmp /tmp/array-baseline/array_32x32.gds layout/array_32x32/baseline/array_32x32.gds
+uv run --no-project --script layout/array_32x32/check.py --array-layout /tmp/array-baseline/array_32x32.gds
+uv run --no-project --script layout/array_32x32/native_lvs.py --array-layout /tmp/array-baseline/array_32x32.gds --output /tmp/array-native
 python3 layout/array_addressing/check_shifter.py \
   --native-cir /tmp/array-native/shifter/ls_hv10.cir --output /tmp/shifter.csv
-cd layout/array_32x32
+cp layout/array_32x32/{lvs_request.json,native_drc_categories.txt} /tmp/array-baseline/
+cd /tmp/array-baseline
 uvx --from klayout-tools==0.9.2 klt lvs lvs_request.json --format json
 uvx --from klayout-tools==0.9.2 klt drc array_32x32.gds --deck gf180mcu --top array_32x32 --format json
 klayout -v > klayout-version.txt

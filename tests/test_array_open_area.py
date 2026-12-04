@@ -1,0 +1,72 @@
+"""Regression checks for projected empty area of the unfilled addressed array."""
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+try:
+    import klayout.db as db
+except ImportError:
+    db = None
+
+ARRAY = Path(__file__).resolve().parents[1] / "layout/array_32x32"
+
+
+class EvidenceTest(unittest.TestCase):
+    def test_evidence_identifies_the_delivered_layout(self):
+        record = json.loads((ARRAY / "compact/evidence.json").read_text())
+        fingerprint = hashlib.sha256(
+            (ARRAY / "array_32x32.gds").read_bytes()
+        ).hexdigest()
+        self.assertEqual(record["compact"]["gds_sha256"], fingerprint)
+        self.assertEqual(record["native_drc"]["gds_sha256"], fingerprint)
+        result = record["native_lvs"]["cases"]["array"]
+        self.assertEqual(result["tested_gds_sha256"], fingerprint)
+        self.assertTrue(result["strict_match"])
+
+
+@unittest.skipIf(db is None, "requires Python KLayout")
+class OpenAreaTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "open_area", ARRAY / "compact/area.py"
+        )
+        cls.metric = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.metric)
+
+    def test_union_clipping_hierarchy_and_strict_threshold(self):
+        layout = db.Layout()
+        top = layout.create_cell("test")
+        device = layout.create_cell("tap")
+        device.shapes(layout.layer(22, 0)).insert(db.Box(0, 0, 10, 100))
+        top.insert(db.CellInstArray(device.cell_index(), db.Trans()))
+        top.insert(db.CellInstArray(device.cell_index(), db.Trans(90, 0)))
+        top.shapes(layout.layer(34, 0)).insert(db.Box(-20, 0, 80, 100))
+        top.shapes(layout.layer(46, 0)).insert(db.Box(0, 0, 80, 100))
+        top.shapes(layout.layer(22, 4)).insert(db.Box(-50, -50, 150, 150))
+        self.assertEqual(self.metric.areas(layout), (db.Box(0, 0, 100, 100), 1000))
+        with self.assertRaisesRegex(ValueError, "below 10%"):
+            self.metric.require_compact(layout)
+        top.shapes(layout.layer(34, 0)).insert(db.Box(80, 0, 81, 100))
+        self.metric.require_compact(layout)
+
+    def test_delivered_streams(self):
+        before = self.metric.measure(ARRAY / "baseline/array_32x32.gds")
+        after = self.metric.measure(ARRAY / "array_32x32.gds")
+        self.assertAlmostEqual(before["empty_percent"], 79.45576438, places=6)
+        self.assertLess(after["empty_percent"], 10)
+        evidence = json.loads((ARRAY / "compact/evidence.json").read_text())
+        for measured, recorded in (
+            (before, evidence["original"]),
+            (after, evidence["compact"]),
+        ):
+            self.assertEqual(measured, {key: recorded[key] for key in measured})
+        self.assertLess(after["device_box_area_um2"], before["device_box_area_um2"])
+        self.assertLess(after["full_macro_area_um2"], before["full_macro_area_um2"])
+
+
+if __name__ == "__main__":
+    unittest.main()

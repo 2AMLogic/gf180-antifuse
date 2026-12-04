@@ -4,7 +4,7 @@
   "evidence": {
     "2.analog": {
       "file": "layout/array_32x32/layout.attest.json",
-      "content_hash": "sha256:7aca07104fcc644950bdacc48dff0416ec7b671bfb38616a17452571c885a0c5"
+      "content_hash": "sha256:9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"
     },
     "2.digital": {
       "file": "rtl/pnr/antifuse_digital_top.attest.json",
