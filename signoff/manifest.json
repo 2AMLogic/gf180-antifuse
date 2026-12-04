@@ -20,7 +20,7 @@
     },
     "4.digital": {
       "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
-      "content_hash": "sha256:0f2a9f5f30b0387c8054233d358afcb10f765e3a22a27a81ba333fd9878434a2",
+      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
       "gds": "rtl/pnr/antifuse_digital_top.gds",
       "gds_pin": "rtl/pnr/antifuse_digital_top.gds.lvs.sha256"
     },
