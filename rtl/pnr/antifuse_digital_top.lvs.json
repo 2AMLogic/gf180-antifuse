@@ -1,5 +1,13 @@
 {
-  "layout": {"netlist": "antifuse_digital_top.gate.spice", "top": "antifuse_digital_top"},
+  "portable_paths": true,
+  "layout": {
+    "file": "antifuse_digital_top.gds",
+    "top": "antifuse_digital_top",
+    "deck": "gf180mcu",
+    "abstract_cells": ["gf180mcu_fd_sc_mcu7t5v0__*"],
+    "abstract_cell_lef": ["$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef"],
+    "def_net_names": true
+  },
   "reference": {
     "netlist": "antifuse_digital_top_routed.v",
     "top": "antifuse_digital_top",
@@ -8,6 +16,6 @@
     "pdk": "gf180mcuD"
   },
   "options": {
-    "power_connectivity": {"expected_nets": {"VDD": "VDD", "VSS": "VSS"}}
+    "power_connectivity": {"expected_nets": {"VDD": "VDD", "VSS": "VSS", "VNW": "VDD", "VPW": "VSS"}}
   }
 }

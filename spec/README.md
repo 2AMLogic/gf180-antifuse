@@ -18,5 +18,5 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`run3-c2-fallback-proposed.md`](run3-c2-fallback-proposed.md) — Run 3 fallback variant: bare-capacitor Candidate 2 (`2F`), native-runset census and cost comparison (proposed)
 - [`capacitor-geometry-decision.md`](capacitor-geometry-decision.md) — capacitor-geometry split levels: Minimum and 2x-area W/L per moscap device (implements the ratified "process-minimum legal W/L")
 - [`pdk-pcell-drc-exception-decision.md`](pdk-pcell-drc-exception-decision.md) — scoped DRC exception for findings inside unmodified PDK PCell geometry only (operator ruling 2026-11-15, #299)
-- [`digital-lvs-well-pins-decision.md`](digital-lvs-well-pins-decision.md) — digital LVS declares VDD/VSS only; well pins return under #631 (operator ruling 2026-11-30, #484)
+- [`digital-lvs-well-pins-decision.md`](digital-lvs-well-pins-decision.md) — digital LVS checks the supply pins and their well ties on the routed GDS (#484, #631)
 - [`work-plan-gate-decision.md`](work-plan-gate-decision.md) — WORK_PLAN plan-body gate: hold suffixes the installed Guide generator emits, by section; hand-added ones stay banned (operator ruling 2026-12-01, #677; supersedes #420/#430)
