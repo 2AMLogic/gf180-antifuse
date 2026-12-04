@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T10:21:22Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T12:20:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,6 +27,7 @@ _None._
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
 - **#724**: Connect the routed demo to the agreed Run 3 host pads and supplies *(held)*
 - **#725**: Fill the wired quarter die and record native DRC, curated DRC and wafer.space precheck *(held)*
+- **#745**: test flake: CI 'design netlist checks' cancelled by stalled KLayout apt fetch in install step
 
 ## Ready
 
@@ -45,20 +46,19 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#177**: T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match
-- **#631**: Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#744**: feat(signoff): cite digital ERC, P&R and LVS as 11.digital
+- **#744**: feat(signoff): cite digital ERC, P&R and LVS as 11.digital *(held)*
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#747**: fix: verify digital well ties on the routed GDS — closes #631
+_None._
 
 ## Proposed
 
@@ -67,7 +67,6 @@ Issues carrying `loom:curated`.
 - **#12**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
 - **#177**: T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match *(curated)*
 - **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)* *(held)*
-- **#631**: Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells *(curated)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)*
 - **#696**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(curated)* *(held)*
 
@@ -86,13 +85,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 2 |
-| Important | 5 |
+| Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 6 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 5 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
