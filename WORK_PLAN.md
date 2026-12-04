@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T05:54:44Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T10:21:22Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -32,7 +32,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#631**: Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -45,6 +45,7 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#177**: T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match
+- **#631**: Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo
 
 ## PRs Awaiting Review
@@ -57,7 +58,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#747**: fix: verify digital well ties on the routed GDS — closes #631
 
 ## Proposed
 
@@ -86,11 +87,11 @@ Issues carrying `loom:curated`.
 | Operator merge-risk holds | 0 |
 | Very important | 2 |
 | Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 6 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 2 |
