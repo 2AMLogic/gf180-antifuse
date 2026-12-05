@@ -44,6 +44,11 @@ def table(header: list[str], rows: list[list[str]]) -> str:
     return "\n".join(out)
 
 
+def num(x: float) -> str:
+    """A resistance in ohm without an exponent where plain digits are shorter to read."""
+    return f"{x:.4g}" if abs(x) < 1000 else f"{x:g}"
+
+
 def ua(amps: float | None) -> str:
     return "n/a" if amps is None else f"{amps * 1e6:.3f}"
 
@@ -69,13 +74,25 @@ def graded(value: float | None, limit: float) -> str:
     return "n/a" if value is None else ("**over**" if abs(value) > limit else "within")
 
 
+def _pick(rows, name: str, key) -> tuple[float | None, str]:
+    """The row maximising ``key(value)`` and its corner label; the first row wins a tie,
+    so a table reads the same whatever order the corners are listed in."""
+    hit_row, hit = None, None
+    for r in rows:
+        val = r.get(name)
+        if val is not None and (hit is None or key(val) > hit):
+            hit_row, hit = r, key(val)
+    return (hit, hit_row.corner) if hit_row is not None else (None, "")
+
+
 def worst(rows, name: str) -> tuple[float | None, str]:
     """Largest |value| of one measurement over ``rows`` and its corner label."""
-    return max(((abs(r.get(name)), r.corner) for r in rows if r.get(name) is not None), default=(None, ""))
+    return _pick(rows, name, abs)
 
 
 def maxof(rows, name: str) -> tuple[float | None, str]:
-    return max(((r.get(name), r.corner) for r in rows if r.get(name) is not None), default=(None, ""))
+    """Largest value of one measurement over ``rows`` and its corner label."""
+    return _pick(rows, name, lambda x: x)
 
 
 def span(values: list[float], digits: int = 3) -> str:
@@ -123,6 +140,7 @@ def params_of(prov: dict) -> dict:
 
 
 def hold_rows(res, orient: str, pin: float, vwl: float | None = None) -> list[M.Row]:
+    """The rows of one hold deck (``orient`` names it; its rows carry no orientation)."""
     if res is None:
         return []
     out = [r for r in res.rows if abs(r.supply.get("vset", 0.0) - pin) < 1e-9]
@@ -155,7 +173,7 @@ def stress_block(res, orient: str, params: dict, pin: float, vwl: float | None) 
         for geom in M.GEOMS:
             for z in (M.filament_z(1.0, params), 0.0):
                 tag = f"{access}_{geom}_{M.ztag(z)}"
-                cells = [f"`{access}`", geom, f"{M.filament_ohms(z, params):.4g}"]
+                cells = [f"`{access}`", geom, num(M.filament_ohms(z, params))]
                 for k in M.ACCESS_PAIRS:
                     val, _corner = worst(rows, f"{tag}_{k}")
                     cells.append("n/a" if val is None else f"{val:.3f}")
@@ -178,7 +196,7 @@ def filament_block(res, orient: str, params: dict, pin: float, vwl: float | None
         pair, top, corner = worst_pair(rows, tag)
         cn = [r.get(f"{tag}_vcn") for r in rows if r.get(f"{tag}_vcn") is not None]
         drv = [r.get(f"{tag}_vdrv") for r in rows if r.get(f"{tag}_vdrv") is not None]
-        out.append([f"{z:+.4f}", f"{M.filament_ohms(z, params):.4g}", ua(cur), ccorner,
+        out.append([f"{z:+.4f}", num(M.filament_ohms(z, params)), ua(cur), ccorner,
                     span(cn), span(drv), pair, f"{top:.3f}", corner, graded(top, M.ACCESS_LIMIT_V)])
     return table(["z", "filament [ohm]", "pin current [uA], max over PVT", "corner", "CN [V] over PVT",
                   "driven node [V] over PVT", "worst pair", "worst [V]", "corner", "vs 6.0 V"], out)
@@ -381,7 +399,7 @@ def findings(results, params: dict) -> str:
         verdict = nodata
     elif top_pl > M.ACCESS_LIMIT_V and top_bl > M.ACCESS_LIMIT_V:
         verdict = ("**REPRODUCED** in both orientations, and not only for the forced short: at this pin the "
-                   f"drawn cell overstresses the access device up to a {max(stressed):.4g} ohm filament "
+                   f"drawn cell overstresses the access device up to a {num(max(stressed))} ohm filament "
                    "(PL-driven ladder)" if stressed else "**REPRODUCED** in both orientations")
     else:
         verdict = "**REFUTED**: no access terminal pair exceeds 6.0 V in the hold"
@@ -434,7 +452,7 @@ def findings(results, params: dict) -> str:
     intact_ctl = sum(1 for g in M.GEOMS for r in (results.get(f"end_pl_drawn_{g}_v9p5").rows
                                                  if results.get(f"end_pl_drawn_{g}_v9p5") else [])
                      if M.classify(r.get("st_p50")) == "fail")
-    needed = [n for _t, _k, n in counts["bench030"] + counts["drawn"] + counts["bl"] + mc + pad + pad_mc]
+    needed = [n for _t, _k, n in counts["bench030"] + counts["drawn"] + counts["bl"]]   # the verdict's own decks
     def show(seq, unit):
         return ", ".join(f"{k}/{n} at {t:g} {unit}" for t, k, n in seq) if seq and min(n for _t, _k, n in seq) \
             else nodata
@@ -442,7 +460,8 @@ def findings(results, params: dict) -> str:
     if not needed or min(needed) == 0:
         verdict = nodata
     else:
-        a, b, n = counts["bench030"][0][1], counts["bench030"][3][1], counts["bench030"][0][2]
+        first, last = counts["bench030"][0], next(c for c in counts["bench030"] if c[0] == 3000)
+        a, b, n = first[1], last[1], first[2]
         head = ("The control reproduces PR #640 (30/30 to 0/30). " if (a, b, n) == (n, 0, 30)
                 else f"The control reads {a}/{n} at 10 ps and {b}/{n} at 3 ns (PR #640: 30/30 and 0/30). ")
         verdict = (head + "**REPRODUCED** in PR #640's bench at the drawn width. It is a property of the edge "

@@ -180,6 +180,7 @@ CLK = 50e-9
 T0 = 1e-9                # the edge starts 1 ns into every cell deck (PR #640)
 T0_PAD = 100e-9          # the pad-path decks: 100 ns for the supplies to settle under uic
 TSTEP = 20e-12
+T_SOFT = 0.5e-9         # the hold decks bring their sources up from zero over this time (see benches.py)
 T_TAIL = 9e-9            # simulated past the deadline, to time late completions
 T_DEADLINE = CLK         # after the edge onset (51 ns absolute in the cell decks: PR #640's read instant)
 ST_SAMPLES_NS = (44.0, 46.0, 48.0, 49.0, 49.5, 50.0, 50.5, 51.0, 52.0, 53.0, 54.0, 55.0, 58.0)

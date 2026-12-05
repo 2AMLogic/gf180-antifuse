@@ -53,6 +53,7 @@ import argparse
 import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -138,13 +139,37 @@ def persist(bdir: Path, suffix: str, report: dict, *, gz: bool) -> None:
     R.write_once(bdir / f"report{suffix}.json.sha256", full_sha + "\n")
 
 
-def stage(deck, pdk, params: dict, bdir: Path) -> dict[str, dict]:
-    """Write the deck's body and request(s) once; -> {suffix: request}."""
-    body, meas, supply = DECKS.build(deck, pdk, bdir, params)
-    R.write_once(bdir / "body.spice", body)
+def has_report(bdir: Path, suffix: str, mc: bool) -> bool:
+    return (bdir / f"report{suffix}.json{'.gz' if mc else ''}").is_file()
+
+
+def stage(deck, pdk, params: dict, bdir: Path) -> dict[str, dict] | None:
+    """Write the deck's body and request(s); -> {suffix: request}, or None.
+
+    A resume never rewrites the inputs of a saved report. When the deck
+    already holds one, its body and requests are regenerated and must be
+    byte-identical (None if they are not), and only a missing request is
+    added. A deck directory without any report is an interrupted attempt and
+    is staged afresh.
+    """
+    body, meas, supply = DECKS.build(deck, pdk, params, bdir)
     reqs = DECKS.requests(deck, pdk, meas, supply, deck.t0)
-    for suffix, req in reqs.items():
-        R.write_once(bdir / f"request{suffix}.json", json.dumps(req, indent=2) + "\n")
+    files = {"body.spice": body,
+             **{f"request{sfx}.json": json.dumps(req, indent=2) + "\n" for sfx, req in reqs.items()}}
+    saved = [name for name in files if name != "body.spice" and has_report(bdir, name[len("request"):-len(".json")], deck.mc)]
+    if saved:
+        for name, text in files.items():
+            path = bdir / name
+            if path.exists() and path.read_text() != text:
+                return None
+        for name, text in files.items():
+            if not (bdir / name).exists():
+                R.write_once(bdir / name, text)
+        return reqs
+    if bdir.exists():
+        shutil.rmtree(bdir)        # an attempt that never produced a report
+    for name, text in files.items():
+        R.write_once(bdir / name, text)
     return reqs
 
 
@@ -226,16 +251,25 @@ def run(pdk, params: dict, args) -> int:
     results, todo, rc, failed = {}, [], 0, set()
     for deck in decks:
         bdir = root / deck.name
+        reqs = stage(deck, pdk, params, bdir)
+        if reqs is None:
+            print(f"ERROR: {deck.name} holds a saved report whose deck or request would change; a resume "
+                  "never rewrites one -- start a new record", file=sys.stderr)
+            return 2
         if M.report_paths(bdir):
             res = M.load_deck(deck.name, bdir)
-            if res.ok:
+            if not res.ok:
+                print(f"ERROR: {deck.name} holds a report that did not pass ({res.status}); a resume never "
+                      "rewrites one -- start a new record", file=sys.stderr)
+                return 2
+            missing = {sfx: req for sfx, req in reqs.items() if not has_report(bdir, sfx, deck.mc)}
+            if not missing:
                 results[deck.name] = res
                 print(f"   {deck.name}: {res.status} (saved report reused)", flush=True)
                 continue
-            print(f"ERROR: {deck.name} holds a report that did not pass ({res.status}); a resume never "
-                  "rewrites one -- start a new record", file=sys.stderr)
-            return 2
-        todo.append((deck, bdir, stage(deck, pdk, params, bdir)))
+            todo.append((deck, bdir, missing))
+            continue
+        todo.append((deck, bdir, reqs))
     t_start = time.time()
     with ThreadPoolExecutor(max_workers=args.workers) as ex:      # fleet submits, not local simulation
         futures = {ex.submit(submit, deck, bdir, suffix): (deck, bdir)

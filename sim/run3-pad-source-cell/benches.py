@@ -81,21 +81,32 @@ def window(meas: list[dict], name: str, quantity: str, t_from: float, t_to: floa
                  "unit": unit})
 
 
-def pin_lines(t0: float, rb: float, cp: float, trp_ps: float) -> list[str]:
-    """The swept pin amplitude, the ramp, and the ballast / shunt / leakage placeholders."""
-    return [
+def pin_lines(t0: float, rb: float, cp: float, trp_ps: float, soft: bool = False) -> list[str]:
+    """The swept pin amplitude, the ramp, and the ballast / shunt / leakage placeholders.
+
+    ``soft`` adds a raised-cosine ``v(soft)`` that brings every source of the
+    deck up from zero over ``T_SOFT``. Under ``uic`` a deck whose sources
+    jump at t = 0 starts from an inconsistent state; with the forty forced
+    filaments of a hold deck that failed the initial time point at some
+    corners. From zero the zero state is the exact solution, and the hold is
+    read 50 ns later, where the start no longer matters.
+    """
+    lines = [
         f".param t0={fmt(t0)} ileak={fmt(M.ILEAK)} rb={fmt(rb)} cp={fmt(cp)}",
         ".param v0={ileak*rb}",
         f"VTRPS trps 0 DC {trp_ps:g}",
         "BRAMP ramp 0 V = 'min(max((time-t0)/(v(trps)*1p),0),1)'",
     ]
+    if soft:
+        lines.append(f"BSOFT soft 0 V = '0.5*(1-cos(pi*min(max(time/{fmt(M.T_SOFT)},0),1)))'")
+    return lines
 
 
-def driven(tag: str) -> list[str]:
+def driven(tag: str, soft: bool = False) -> list[str]:
     """One driven node: ideal pin behind an ammeter, ballast, shunt and leakage."""
     p = tag.lower()
     return [
-        f"BPIN{p} am{p} 0 V = 'v0 + (v(vset)-v0)*v(ramp)'",
+        f"BPIN{p} am{p} 0 V = 'v0 + (v(vset)-v0)*v(ramp)'" + ("*v(soft)'" if soft else "'"),
         f"VAMM{p} am{p} pin{p} 0 DC 0",
         f"RB{p} pin{p} drv{p} {{rb}}",
         f"CPL{p} drv{p} 0 {{cp}}",
@@ -108,28 +119,28 @@ def geometry_line(geo: dict, wacc: float) -> str:
             f"wacc={fmt(wacc)} lacc={fmt(float(geo['lacc']))}")
 
 
-def cell_line(tag: str, orient: str, geo: dict, wacc: float, state: str) -> list[str]:
+def cell_line(tag: str, orient: str, geo: dict, wacc: float, state: str, gate: str = "vwl") -> list[str]:
     """The cell instance in one drive orientation, with its gate bias."""
     p = tag.lower()
     dims = geometry_line(geo, wacc)
     if orient == "pl":
-        return [f"X{p} 0 vwl drv{p} 0 cell_candidate1_bd {dims} {state}"]
+        return [f"X{p} 0 {gate} drv{p} 0 cell_candidate1_bd {dims} {state}"]
     return [
         f"BWL{p} wl{p} 0 V = 'v(vdd) + v(pin{p})'",
         f"X{p} drv{p} wl{p} 0 0 cell_candidate1_bd {dims} {state}",
     ]
 
 
-def nodes_of(tag: str, orient: str) -> dict[str, str]:
+def nodes_of(tag: str, orient: str, gate: str = "vwl") -> dict[str, str]:
     p = tag.lower()
     shared = {"cn": f"x{p}.xc.cn", "vb": "0"}
     if orient == "pl":
-        return {**shared, "pl": f"drv{p}", "bl": "0", "wl": "vwl"}
+        return {**shared, "pl": f"drv{p}", "bl": "0", "wl": gate}
     return {**shared, "pl": "0", "bl": f"drv{p}", "wl": f"wl{p}"}
 
 
-def pair_probes(tag: str, orient: str) -> list[str]:
-    p, node = tag.lower(), nodes_of(tag, orient)
+def pair_probes(tag: str, orient: str, gate: str = "vwl") -> list[str]:
+    p, node = tag.lower(), nodes_of(tag, orient, gate)
     return [f"BD{p}_{k} d{p}_{k} 0 V = 'v({node[a]})-v({node[b]})'"
             for k, (a, b, _kind) in M.PAIRS.items() if k in M.ACCESS_PAIRS]
 
@@ -160,9 +171,15 @@ def hold_body(pdk, body_dir: Path, orient: str, params: dict) -> tuple[str, list
     the deadline, where the PR #640 hold case is steady.
     """
     L = [header(pdk, body_dir, f"hold: {orient}-driven cell, forced-formed filament ladder").rstrip()]
-    L += pin_lines(M.T0, M.RB_MIN, M.CP_QUAL, M.TRP_PS_HOLD)
+    L += pin_lines(M.T0, M.RB_MIN, M.CP_QUAL, M.TRP_PS_HOLD, soft=True)
     L.append(f"VSET vset 0 DC {M.PIN_HOLD_REF:g}")
-    L.append("VWL vwl 0 DC 3.3" if orient == "pl" else f"VDD vdd 0 DC {M.VDD_NOM:g}")
+    gate = "vwl"
+    if orient == "pl":
+        # the swept WL bias feeds the gate through the soft start
+        L += ["VWL vwl 0 DC 3.3", "BWL wlg 0 V = 'v(vwl)*v(soft)'"]
+        gate = "wlg"
+    else:
+        L += [f"VDDSET vddset 0 DC {M.VDD_NOM:g}", "BVDD vdd 0 V = 'v(vddset)*v(soft)'"]
     meas: list[dict] = []
     t_read = M.T0 + M.T_DEADLINE
     widths = M.access_widths()
@@ -171,9 +188,9 @@ def hold_body(pdk, body_dir: Path, orient: str, params: dict) -> tuple[str, list
             geo = M.drawn_geometry()[geom]
             for z in M.z_grid(params):
                 tag = f"{access}_{geom}_{M.ztag(z)}"
-                L += driven(tag)
-                L += cell_line(tag, orient, geo, widths[access], f"bden=1 prog=1 dyn=0 ubd=0.5 zrf={z:.6f}")
-                L += pair_probes(tag, orient)
+                L += driven(tag, soft=True)
+                L += cell_line(tag, orient, geo, widths[access], f"bden=1 prog=1 dyn=0 ubd=0.5 zrf={z:.6f}", gate)
+                L += pair_probes(tag, orient, gate)
                 driven_find(meas, tag, t_read, M.T0, t_stop(M.T0))
                 pair_find(meas, tag, t_read)
     pins = list(M.PIN_V)
@@ -292,9 +309,11 @@ def pad_body(pdk, body_dir: Path, formed: bool, mc: bool, params: dict) -> tuple
     window(meas, "ipin_mx", "i(vamm)", t0, deadline, "A")
     for k in M.ACCESS_PAIRS:
         find(meas, f"sel_{k}", f"v(dsel_{k})", deadline)
-    supply = {"vdd": [M.VDD_NOM] if mc else list(M.VDD_V)}
-    supply["vpp"] = list(M.PIN_V if formed else M.PIN_PAD_END)
-    return "\n".join(L) + "\n", meas, supply
+    # klt zips supply arrays by index rather than crossing them: spell the cross product out
+    vdds = [M.VDD_NOM] if mc else list(M.VDD_V)
+    pins = list(M.PIN_V if formed else M.PIN_PAD_END)
+    return "\n".join(L) + "\n", meas, {"vdd": [vdd for vdd in vdds for _ in pins],
+                                         "vpp": [pin for _ in vdds for pin in pins]}
 
 
 def build(deck, pdk, body_dir: Path, params: dict) -> tuple[str, list[dict], dict]:
