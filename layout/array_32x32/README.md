@@ -149,7 +149,7 @@ The archived full-array reports and the new Linux and macOS runs use the same in
 
 | Archive | Commit | Host and executable | Raw RDB, run log | Package fingerprint | `ldnmos.rb` / `ldpmos.rb` hashes |
 | --- | --- | --- | --- | --- | --- |
-| Unfilled, `drc_native_report.json.gz` | `cd3d66dd`, after `9589b35e` and `9668cf58` | macOS with CLI 0.30.14, per the reproduction note above, which entered in the same commit; the report embeds a `/Users/rwalters` deck path | Not kept | None | Unknown |
+| Unfilled, `drc_native_report.json.gz` | `cd3d66dd`, after `9589b35e` and `9668cf58` | macOS with CLI 0.30.14, per the reproduction note above, which entered in the same commit; the report embeds a `<home>` deck path | Not kept | None | Unknown |
 | Density-filled, `density/native-drc.json.gz` | `96e7fd2d`, after `f3c71c25` | Unknown; deck path already scrubbed | Not kept | None | Unknown |
 | Guard-spaced, `guard-spacing/native-drc.json.gz` | `0af17736` | Unknown; deck path already scrubbed | Not kept | None | Unknown |
 
