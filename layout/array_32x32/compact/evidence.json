@@ -261,7 +261,7 @@
         "sha256": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
         "line": 240,
         "text": "mdn_10d_field   = ncomp.and(poly2_drawn).sized(1.um, 0).and(poly2_drawn)",
-        "note": "The poly-on-field region is grown along x only, so the check depends on device orientation."
+        "note": "The poly-over-ncomp region is grown along x only and the result is clipped to poly, so the check depends on device orientation."
       }
     },
     "ubuntu_x86_64": {
