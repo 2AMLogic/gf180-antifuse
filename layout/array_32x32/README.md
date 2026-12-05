@@ -75,7 +75,7 @@ recognizes only the 320 PMOS capacitors.
 | 10 V shifter body | In native LVS both LDPMOS bodies and sources reach VDDH. Removing the 52 CONTACTs from one inner N+ ring leaves just its body anonymous. The outer guard and original labels remain. Native LVS rejects it. |
 | 10 V shifter size | The official LDPMOS PCell draws two 4 µm fingers at minimum. Native LVS matches 8 µm total and rejects the original 5 µm source width. |
 | KLT 0.9.2 LVS | The released deck finds 3,511 devices on each side with fingers separate. It leaves 86 additional body nets on the 43 asymmetric shifters. Its LVS remains mismatched. |
-| Curated DRC | 16,849 markers. The report assigns every marker to an asymmetric device or cell master. |
+| Curated DRC | 16,849 markers ([report](drc_report.json.gz)). The report assigns every marker to an asymmetric device or cell master. |
 | Native GF180D DRC | All 771 expected categories were checked. The parent reports 948 antenna markers. The regenerated macro reports zero in two runs. There are 263–266 other markers on both layouts; three MDP.4b markers in the imported ls_hv10 master vary between repeats. The archived report contains 266. A Linux replay of the same stream returns 252: none of the 14 archived MDN.10c, MDN.5c and MDP.4b markers reproduces. No waiver is applied. |
 
 The native comparison uses the twelve as-drawn bitcell geometries. Twenty-four
@@ -132,8 +132,12 @@ uvx --from klayout-tools==0.9.2 klt drc array_32x32.gds --engine klayout --pdk g
 
 `native_results.json` records strict pin matching and the native verdict
 separately for each control. The native inventory contains the 763 base categories and eight data-dependent
-density categories observed on both versions of this macro. Both DRC reports retain their complete marker
-coordinates in gzip-compressed JSON. A new native report names the executable that ran the deck beside it;
+density categories observed on both versions of this macro. Both DRC reports on the original floorplan
+(GDS SHA-256 `7aca0710…`, now `baseline/array_32x32.gds`) retain their complete marker
+coordinates in gzip-compressed JSON: [`drc_report.json.gz`](drc_report.json.gz) is the curated
+deck's (`klt drc --deck gf180mcu`, KLT 0.9.2, the `--deck gf180mcu` command above) and
+`drc_native_report.json.gz` the native deck's. Neither covers the compact floorplan, whose
+curated-deck counts are in `compact/evidence.json`. A new native report names the executable that ran the deck beside it;
 `replay.py` below does this for all three streams and keeps the raw database and log.
 
 ### Native MDN and MDP replay

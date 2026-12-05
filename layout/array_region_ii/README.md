@@ -59,7 +59,16 @@ uv run --no-project --script scripts/check_analog_tap_contacts.py
 ```
 
 From this directory, run the following commands with KLT 0.9.2. The full
-curated DRC and structural ERC outputs are stored as gzip-compressed JSON.
+curated DRC and structural ERC outputs are stored as gzip-compressed JSON:
+the second command's report is [`drc_report.json.gz`](drc_report.json.gz)
+(9,152 markers, the curated-deck row above) and the fourth command's is
+[`erc_report.json.gz`](erc_report.json.gz) (`erc_status: clean`: 384
+floating-gate checks, the `VSS` missing-tie and net-connectivity checks
+pass; every antenna check is skipped for a missing PDK antenna table, so
+`status` is `not_checked`). Both pin the committed GDS in
+`provenance.input.content_hash` (SHA-256 `149b171e…`). `check.py` reads the
+two compressed reports through `../array_core/check_matrix.py` and fails if
+either was produced from a different GDS.
 
 ```sh
 klt lvs lvs_request.json --format json
