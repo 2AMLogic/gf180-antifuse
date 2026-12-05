@@ -84,11 +84,12 @@ The per-candidate device names are also tabulated in
 
 ## Reproducing results
 
-Run these commands from the repo root. The design checks below ran on a
-shared worker on 2026-10-09, the simulation driver checks on 2026-11-23,
-and the signoff regrade on 2026-11-26.
+Run these commands from the repo root. Each command below was re-run on a
+shared worker on 2026-12-05 at `main` @ `d6a5fa7a`, except the eight Cold
+start campaigns, which are not run there. The netlist export used the host's
+`klt` 0.10.1.dev333; the `signoff/` row used its own pinned build.
 
-**Tools and PDK.** `xschem` 3.4.7, `ngspice` 46, `python3` (stdlib only for
+**Tools and PDK.** `xschem` 3.4.7, `ngspice` 47, `python3` (stdlib only for
 `sim/`), and the gf180mcu PDK (`gf180mcuD`, `open_pdks` commit
 `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, the revision recorded in
 [`spec/cell-candidates.md`](spec/cell-candidates.md)). Point `PDK_ROOT` at a
@@ -97,12 +98,12 @@ root containing `gf180mcuD/` (scripts fall back to `~/.ciel`; install with `pip 
 
 | Dir | Command | Outcome |
 |---|---|---|
-| `design/` | `design/regen-netlists.sh --check` | ran OK: all three netlists reproduce exactly. (Without `--check` it rewrites `design/netlists/`.) |
-| `design/` | `design/check-netlists.sh` | ran OK: reproducibility, ngspice elaboration, capacitor-geometry sweep all pass. |
-| `design/` | `design/run_analog_cold_start.sh` | ran OK on a worker with no working `xschem` (failing stub first on `PATH`): prints `ANALOG COLD START PASSED`, ~1 s wall-clock. Runs `check-netlists.sh --skip-regen`: ngspice elaboration, capacitor-geometry sweep, region-map drift, slice smoke and leg interlock truth table at the typical corner. It skips the reproducibility step, including the generator checks. Elaboration and mechanism only: no corners, no device evidence. |
-| `sim/` | `--help` on each of the eight Cold start commands in [`sim/README.md`](sim/README.md) | ran OK (2026-11-23): every driver printed its usage directly, including the worked-example flags (`--check-env`, `--probe`, `--mc`, `--resume`). |
+| `design/` | `design/regen-netlists.sh --check` | ran OK: all 17 netlists reproduce exactly, six from the cell and leg drivers and eleven from the array driver. (Without `--check` it rewrites `design/netlists/`.) |
+| `design/` | `design/check-netlists.sh` | ran OK: all seven checks pass — netlist reproducibility, ngspice elaboration, the capacitor-geometry sweep, region-map drift, slice smoke, the leg interlock truth table and the drawn-versus-simulated geometry basis. |
+| `design/` | `design/run_analog_cold_start.sh` | ran OK on a worker with no working `xschem` (failing stub first on `PATH`): prints `ANALOG COLD START PASSED`, about 1 s wall-clock. Runs `check-netlists.sh --skip-regen`: ngspice elaboration, capacitor-geometry sweep, region-map drift, slice smoke and leg interlock truth table at the typical corner, plus the geometry-basis record check. It skips the reproducibility step, including the generator checks. Elaboration and mechanism only: no corners, no device evidence. |
+| `sim/` | `--help` on each of the eight Cold start commands in [`sim/README.md`](sim/README.md) | ran OK (2026-12-05): every driver printed its usage directly, including the worked-example flags (`--check-env`, `--probe`, `--mc`, `--resume`). |
 | `sim/` | the eight Cold start campaigns themselves | **not run here**: every experiment submits its PVT grid as `klt sim` requests instead of looping ngspice locally — to the klt batch fleet when `KLT_SIM_BACKEND=batch` is exported as on the dispatch workers (four drivers also pin `"backend": "batch"` in their requests; the other four default to `local` if `KLT_SIM_BACKEND` is unset — see [`sim/README.md`](sim/README.md); fleet job id in `environment.remote` of each report), and the shared worker does not run the grid itself. Existing results are in each experiment's `records/` (append-only; a re-run mints a new record). |
-| `signoff/` | `./signoff/verify.sh` | Passed on 2026-11-26 with the pinned `klayout-tools==0.8.0`. The fresh grade matched the committed report byte for byte, with 11 of 22 T1 items met. The committed report has since been regraded and now records 14 of 22 ([`signoff/README.md`](signoff/README.md)). |
+| `signoff/` | `./signoff/verify.sh` | Passed on 2026-12-05 with the pinned `klayout-tools==0.8.0`. The fresh grade matched the committed report byte for byte, with 14 of 22 T1 items met (six analog, eight digital) and `tier: null` ([`signoff/README.md`](signoff/README.md)). |
 
 Methodology, record format and how to read results:
 [`design/README.md`](design/README.md), [`sim/README.md`](sim/README.md),
