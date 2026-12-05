@@ -45,6 +45,10 @@
 #      ppolyf_u_2k_6p0 ballast), and the interlock block's truth table
 #      (PON = PROG_EN & ~READ_EN, RON = READ_EN & ~PROG_EN) holds at the typical
 #      corner. Structure only; the PVT bench is sim/program-read-legs/.
+#      The bit-line test path (issue #781) likewise: its netlist elaborates,
+#      every control gate is EN & ~PROG_EN, and each calibration rung selected
+#      on its own reads its own resistance. Structure only; the PVT record is
+#      sim/run3-test-path/.
 #
 # One further check closes the design/ <-> layout/ geometry boundary (issue #292):
 #
@@ -285,6 +289,53 @@ pg="$(val "v(xpg.pg)")"
 awk -v v="${pg}" 'BEGIN { exit !(v < 0.5) }' || {
   echo "FAIL: program leg enabled but switch gate xpg.pg = ${pg} (expected ~0 V)" >&2; exit 1; }
 echo "ok: program leg elaborates; switch gate at ${pg} V when enabled"
+
+# The bit-line test path (issue #781): its netlist elaborates (incl. the three
+# ppolyf_u_2k_6p0 calibration resistors), every control gate is EN & ~PROG_EN,
+# and each calibration rung selected on its own reads its own resistance.
+TP_LOG="${SCRATCH}/test_path.log"
+cp "${DESIGN_DIR}/netlists/test_path.spice" "${DESIGN_DIR}/tb/tb_test_path.spice" "${SCRATCH}/"
+if ! ( cd "${SCRATCH}" && ngspice -b tb_test_path.spice ) > "${TP_LOG}" 2>&1 \
+   || grep -qiE '^[[:space:]]*(error|fatal)' "${TP_LOG}"; then
+  echo "ERROR: test_path netlist failed to elaborate:" >&2
+  sed 's/^/    /' "${TP_LOG}" >&2
+  exit 1
+fi
+# value of "<name> = <v>" from the ngspice log
+tpval() { awk -v n="$1" '$1 == n { v = $3 } END { if (v == "") exit 1; print v }' "${TP_LOG}"; }
+# XI0: TS_EN = 1, every other enable 0, PROG_EN = 0 -> only G_T high.
+# XI1: the same with PROG_EN = 1 -> G_T low: a program pulse turns the switch off.
+for gate in g_t g_n g_p g_s g_a g_b g_c; do
+  tpval "v(xi0.${gate})" >/dev/null || { echo "ERROR: no v(xi0.${gate}) in log" >&2; exit 1; }
+done
+gt="$(tpval "v(xi0.g_t)")"
+other="$(for g in g_n g_p g_s g_a g_b g_c; do tpval "v(xi0.${g})"; done | sort -g | tail -1)"
+forced="$(tpval "v(xi1.g_t)")"
+awk -v gt="${gt}" -v other="${other}" -v forced="${forced}" 'BEGIN { exit !(gt > 3.0 && other < 0.3 && forced < 0.3) }' || {
+  echo "FAIL: test-path control gates: G_T=${gt} (PROG_EN=0), others up to ${other}, G_T=${forced} with PROG_EN=1" >&2
+  exit 1; }
+echo "ok: test path elaborates; G = EN & ~PROG_EN (TS_EN alone: G_T=${gt} V; PROG_EN forces ${forced} V)"
+# One calibration rung at a time with BLG_I at 1.0 V: (V/I of the rung) - (V/I
+# of the short) is the rung's own resistance, within 10 % of its nominal
+# 2000 ohm/sq value. The rungs are 2.5x and 10x apart, so a wrong rung selected
+# cannot pass. Typical corner only - not a result.
+# ohm_1_over <current> : 1 / |current|, or 0 when the current reads 0.
+ohm_1_over() { awk -v i="$1" 'BEGIN { if (i < 0) i = -i; printf "%.6g", (i > 0) ? 1.0 / i : 0 }'; }
+r_short="$(ohm_1_over "$(tpval "i(vbld)")")"
+check_rung() {
+  local name="$1" src="$2" nominal="$3" r ok
+  r="$(awk -v r="$(ohm_1_over "$(tpval "i(${src})")")" -v rs="${r_short}" 'BEGIN { printf "%.6g", r - rs }')"
+  ok="$(awk -v r="${r}" -v n="${nominal}" 'BEGIN { print (r >= 0.9 * n && r <= 1.1 * n) ? "yes" : "no" }')"
+  if [[ "${ok}" != "yes" ]]; then
+    echo "FAIL: test-path calibration rung ${name}: ${r} ohm against nominal ${nominal} ohm (short rung ${r_short} ohm)" >&2
+    exit 1
+  fi
+  printf 'ok: test path calibration rung %s reads %s ohm (nominal %s ohm; short rung %s ohm)\n' \
+    "${name}" "${r}" "${nominal}" "${r_short}"
+}
+check_rung rc1 "vbla" 4000
+check_rung rc2 "vblb" 10000
+check_rung rc3 "vblc" 100000
 
 echo
 echo "== 7. drawn vs simulated geometry basis (issue #292) =="
