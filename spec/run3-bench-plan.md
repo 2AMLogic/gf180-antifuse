@@ -15,6 +15,11 @@ physical-programming safety statement, and the `measurements/` layout. Does
 **not** run any measurement, set pad/HV structure (#210) or change the
 floorplan (#206). Silicon is not expected before Q2 2027 at the earliest.
 
+**Revision 2026-12-05 (#770).** Adds §12: what the nine-bit SPI demo's
+dedicated `VPP` pad places on the bench source, taken from the simulation
+record cited there. Nothing above it changes; the pad set point (OPEN-B9)
+and the disposition of the access-device overstress (#775) stay open.
+
 ## Context
 
 The chip has no SPI path, no on-die sense amplifier and no on-die `I_ref`
@@ -293,6 +298,41 @@ to the Run 3 directory is out of scope for this record. Records are
 append-only (matrix record §6); a re-measurement is a new record whose
 `Supersedes` names the earlier one.
 
+## 12. Nine-bit demo: the VPP pad source (revision 2026-12-05, #770)
+
+**Scope of this section.** The nine-bit SPI demo programs through its on-die
+program leg (`spec/run3-demo-variant.md`, `spec/leg-design-record.md`):
+`FIRE` raises `PROG_EN`, and the bench holds `VPP` as a level on the
+dedicated pad. This section states what that places on the bench source. It
+relaxes nothing above and sets no pad voltage. Every number comes from one
+simulation record of the committed cell and leg,
+[`sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md),
+and is conditional on that record's **assumed** breakdown model: none is a
+measurement.
+
+| # | Requirement on the VPP source | Basis | Status |
+|---|---|---|---|
+| V1 | `VPP` is a level, present and settled at the pad before the `ARM`/`FIRE` that programs. The bench does not shape the programming pulse: `PROG_EN` and the on-die leg do. | `spec/leg-design-record.md` §1 item 1; record, Finding 3: a 2 to 3 ns edge at the ballast input costs the 99.9 % cell the one-cycle deadline, and the committed leg's own turn-on already takes that long (68 to 86 % of the pad 2 ns after `PROG_EN`) | derived (model) |
+| V2 | Current capability at the set voltage, without droop: at least 2.1 mA. | record, committed-path hold: 0.81 mA in the hold with a 1 ohm filament and a 2.06 mA inrush peak over 9.50 to 10.00 V, PVT and VDD; the peak rounded up | derived (model) |
+| V3 | Source compliance, if set, stays above the inrush peak; below it the edge is clipped. The on-die ballast, not the source, bounds the post-breakdown current. | record: the passive ceiling is the pad voltage over the ballast, 1.8 mA at 9.85 V over 5476 ohm (`spec/leg-design-record.md` §2) | derived (model) |
+| V4 | If a procedure steps `VPP` at the pad inside the pulse window instead of using `PROG_EN` (not the SPI path), the voltage at the ballast input reaches its final value within 1 ns of the step. | record, Finding 3 ladder at 9.65 V: 30 of 30 cases latched in one cycle up to 1 ns, 26 of 30 at 2 ns, 0 of 30 at 3 ns | derived (model) |
+
+**Condition recorded, not a source requirement.** Anywhere on PR #640's
+proposed 9.50 to 9.85 V envelope the selected cell's 6 V access device is
+overstressed in the post-breakdown hold: 8.69 to 8.95 V drain-to-source over
+PVT when the pad drives the plate (9.06 V at the 10.0 V clamp; 8.09 V even
+at the 10 kohm median filament), or `VDD` + pad on its gate under the
+committed BL-driven `ride` drive. The record relaxes no limit. Whether that
+overstress is accepted for this vehicle, or the access path is changed
+before the GDS, is the operator's ruling (#775).
+
+**Endpoint against the pad voltage (record evidence, not a set point).**
+Through the committed path the one-cycle endpoint follows the pad voltage:
+at 9.60 V and 9.65 V every one of the 45 fixed-quantile cases (site (1,1),
+0.999 cell, PVT and VDD) latched by the deadline, at 9.50 V none did; over
+the Monte Carlo population 96.8 % [95.8, 97.6] latched at 9.50 V and 100 %
+[99.7, 100.0] at 9.60 V and 9.65 V. The set point is **OPEN-B9**.
+
 ## Open items (explicit; no numbers invented)
 
 - **OPEN-B1**: maximum ramp voltage and rated compliance current; set by the
@@ -309,6 +349,10 @@ append-only (matrix record §6); a re-measurement is a new record whose
 - **OPEN-B7**: `I_prog_thr`, `I_unprog_hi` and the drift criterion.
 - **OPEN-B8**: the single ramp rate and settle intervals. The dependence of
   V_bd on ramp rate is unmeasured here.
+- **OPEN-B9**: the `VPP` set point at the nine-bit demo's pad (PR #640's
+  9.50 to 9.85 V envelope is proposed and parked), and the disposition of
+  the access-device overstress every point of that envelope produces: the
+  operator's ruling on #775 (§12).
 - Inherited from the matrix record: OPEN-M2 (read bias and temperature
   matrix); retention (OPEN-R1 to R5) is not part of this chip's questions.
 
@@ -323,6 +367,10 @@ append-only (matrix record §6); a re-measurement is a new record whose
   `spec/candidate3-read-bias-decision.md`: PROPOSED, unratified.
 - `spec/vbd-sensitivity-comparison-proposed.md` (conditional on assumed V_bd).
 - `spec/run3-bench-fixture-requirements.md` (pad-ring needs of the bench fixture, delivery form and measurement route; cross-reference only).
+- `spec/leg-design-record.md` §1-§2 and
+  `sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md` (the demo's
+  `VPP` source requirements of §12; model-derived, conditional on assumed
+  breakdown statistics).
 
 ## Decision
 
@@ -330,6 +378,8 @@ Propose: the eight measurement cells of §1 with one record each per quantity;
 the procedure of §3; the V_bd, resistance and margin extraction of §4-§7 with
 the outcome classes of §6 (partial conduction is a separate outcome);
 the exact-rank-test detection criterion of §8 as the stated minimum
-detectable effect, per comparison and unpooled; and the safety statement of
-§10. Numeric limits stay OPEN (B1-B8) until the HV pad record, the first
-unprogrammed characterization and the operator's go-ahead provide them.
+detectable effect, per comparison and unpooled; the safety statement of
+§10; and the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
+demo. Numeric limits stay OPEN (B1-B9) until the HV pad record, the first
+unprogrammed characterization, the operator's go-ahead and the ruling on
+#775 provide them.
