@@ -420,6 +420,9 @@ def read_report(path: Path) -> dict:
 
 
 def report_paths(bdir: Path) -> list[Path]:
+    """A deck's saved klt reports (plain, or gzipped for a Monte Carlo deck); [] when none."""
+    if not bdir.is_dir():
+        return []
     return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))
 
 
