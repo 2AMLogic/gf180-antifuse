@@ -205,7 +205,7 @@ Commands are copyable from the repository root:
 | [program-read-legs](program-read-legs/README.md) | `python3 sim/program-read-legs/run_experiment.py` |
 | [programming-yield](programming-yield/README.md) | `python3 sim/programming-yield/run_experiment.py` |
 
-Two further experiments are not in this table: [demo-legs-post-layout](demo-legs-post-layout/README.md) and [demo-pump-integration](demo-pump-integration/README.md). Each has its own `run_experiment.py` and README.
+Three further experiments are not in this table: [demo-legs-post-layout](demo-legs-post-layout/README.md), [demo-pump-integration](demo-pump-integration/README.md) and [run3-pad-source-cell](run3-pad-source-cell/README.md). Each has its own `run_experiment.py` and README.
 
 Each experiment owns its own corner grid, flags and record format rather
 than being forced through one generic contract (see the
