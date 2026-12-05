@@ -532,6 +532,108 @@
       "category_error_counts": {},
       "body_verification": "verified",
       "inspected_bodies": 1920
+    },
+    "release_0_10_0": {
+      "combined": {
+        "report": "curated-lvs-0.10.0.json.gz",
+        "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1697,
+            "reference": 1611,
+            "matched": 1524
+          },
+          "devices": {
+            "layout": 2944,
+            "reference": 2944,
+            "matched": 2858
+          },
+          "pins": {
+            "layout": 75,
+            "reference": 75,
+            "matched": 76
+          }
+        },
+        "category_counts": {
+          "device.body_unverified": 1,
+          "device.geometry_not_compared": 3,
+          "device.placeholder_value": 3,
+          "device.unmatched": 86,
+          "net.merged": 1,
+          "net.split": 87,
+          "topology": 1,
+          "topology.flattened": 1
+        },
+        "unmatched_devices": {
+          "pfet": 86
+        },
+        "merged_nets": [
+          "VDDH_II"
+        ],
+        "split_nets": {
+          "named": [
+            "VDDH_II"
+          ],
+          "anonymous": 86
+        },
+        "body_verification": "unverified"
+      },
+      "combine_incomplete": {
+        "report": "curated-lvs-0.10.0-combine-incomplete.json.gz",
+        "command": "the combined request with --format json and a .json output path",
+        "runs": {
+          "combine_incomplete": 6,
+          "combined": 3
+        },
+        "status": "inconclusive",
+        "counts": {
+          "nets": {
+            "layout": 1697,
+            "reference": 1611,
+            "matched": 677
+          },
+          "devices": {
+            "layout": 3596,
+            "reference": 3511,
+            "matched": 1910
+          },
+          "pins": {
+            "layout": 75,
+            "reference": 75,
+            "matched": 80
+          }
+        },
+        "category_counts": {
+          "device.body_unverified": 1,
+          "device.combine_incomplete": 1,
+          "device.geometry_not_compared": 3,
+          "device.placeholder_value": 3,
+          "device.unmatched": 3287,
+          "net.merged": 762,
+          "net.split": 848,
+          "topology": 1,
+          "topology.flattened": 1
+        },
+        "unmatched_devices": {
+          "CAP_NMOS_03V3": 352,
+          "CAP_PMOS_03V3": 320,
+          "NFET": 437,
+          "PFET": 492
+        },
+        "body_verification": "unverified",
+        "merged_nets": 762,
+        "split_nets": {
+          "named": 5,
+          "anonymous": 843
+        }
+      },
+      "retry": {
+        "combine_devices_max_attempts": 25,
+        "runs": 6,
+        "combined": 6
+      },
+      "runs_writing_json_gz": 25
     }
   },
   "linux_regeneration_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"

@@ -143,6 +143,30 @@ class CuratedLvsTest(unittest.TestCase):
             self.fix["counts"]["pins"]["matched"], native["pairs"]["pin"]["Match"]
         )
 
+    def test_released_0_10_0_lacks_the_fix_and_its_combining_can_fail(self):
+        released = self.separate["release_0_10_0"]
+        combined = self.report(released["combined"])
+        incomplete = self.report(released["combine_incomplete"])
+        self.assertEqual(
+            released["combined"]["report"], self.runner.REPORTS["release_0_10_0"]
+        )
+        for report, status in ((combined, "mismatch"), (incomplete, "inconclusive")):
+            self.assertEqual(report["provenance"]["klt_version"], "0.10.0")
+            self.assertEqual(report["status"], status)
+            self.assertEqual(report["options"]["combine_devices"], True)
+            self.assertEqual(report["body_verification"]["status"], "unverified")
+            for key in ("layout_sha256", "reference_sha256"):
+                self.assertEqual(
+                    report["environment"][key], self.combined["environment"][key]
+                )
+        for key in ("counts", "category_counts"):
+            self.assertEqual(combined[key], released["combined"][key])
+            self.assertEqual(incomplete[key], released["combine_incomplete"][key])
+        self.assertEqual(combined["counts"], self.combined["counts"])
+        self.assertNotIn("device.combine_incomplete", combined["category_counts"])
+        self.assertEqual(incomplete["category_counts"]["device.combine_incomplete"], 1)
+        self.assertEqual(incomplete["counts"], self.separate["counts"])
+
     def test_residual_is_the_archived_floorplan_residual(self):
         archived = json.loads((ARRAY / "lvs_report.json").read_text())
         for report, fingers in ((self.combined, 1), (self.control, 2), (archived, 2)):

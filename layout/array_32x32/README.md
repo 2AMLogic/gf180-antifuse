@@ -36,12 +36,13 @@ The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the U
 | 0.9.2, fingers separate, reference pass gate drawn as two fingers | 3,596, 3,596, 3,424 | 1,524 | 172 | 1 | 87 |
 | 0.9.2, fingers combined | 2,944, 2,944, 2,858 | 1,524 | 86 | 1 | 87 |
 | Commit `08a0865f`, fingers combined | 2,944, 2,944, 2,944 | 1,611 | 0 | 0 | 0 |
+| 0.10.0, fingers combined | 2,944, 2,944, 2,858 | 1,524 | 86 | 1 | 87 |
 
 **The finger count sets the size of the recorded mismatch.** With the reference's pass gate drawn as two fingers, the same fingers-separate request leaves 172 unmatched devices, 1 merged net and 87 split nets. Combining fingers against the committed reference leaves 86, 1 and 87. Both leave the same 86 devices that the archived floorplan recorded as 172 finger-level devices, with the same merged and split nets ([report](lvs_report.json)). The 0.9.2 report never names the folded fingers, so nothing in it points at the request option ([klayout-tools#8970](https://github.com/2AMLogic/klayout-tools/issues/8970)).
 
-**The remaining findings come from the 43 asymmetric 10 V level shifters and are a deck gap.** The 86 unmatched devices are the two 10 V PMOS pull-ups of each `ls_hv10`. Each sits in a deep N-well with a contacted N+ ring and no N-well shape, and 0.9.2 leaves each of their bodies on an anonymous net. That gives 86 layout nets more than the reference has and reports `VDDH_II` as both split and merged. The native GF180D deck resolves those bodies, which is why it matches. A build of klayout-tools at commit `08a0865f`, which connects such a body through its native tap ([klayout-tools#8896](https://github.com/2AMLogic/klayout-tools/issues/8896)), matches all 2,944 devices, 1,611 nets and 75 pins with fingers combined and verifies all 1,920 bodies. Neither the 0.9.2 nor the 0.10.0 release contains that fix as of 2026-12-05, so the released deck's verdict stays `mismatch` until a release carries it.
+**The remaining findings come from the 43 asymmetric 10 V level shifters and are a deck gap.** The 86 unmatched devices are the two 10 V PMOS pull-ups of each `ls_hv10`. Each sits in a deep N-well with a contacted N+ ring and no N-well shape, and 0.9.2 leaves each of their bodies on an anonymous net. That gives 86 layout nets more than the reference has and reports `VDDH_II` as both split and merged. The native GF180D deck resolves those bodies, which is why it matches. A build of klayout-tools at commit `08a0865f`, which connects such a body through its native tap ([klayout-tools#8896](https://github.com/2AMLogic/klayout-tools/issues/8896)), matches all 2,944 devices, 1,611 nets and 75 pins with fingers combined and verifies all 1,920 bodies. Neither the 0.9.2 nor the 0.10.0 release contains that fix as of 2026-12-05, and 0.10.0 leaves the same 86 devices, so the released verdict stays `mismatch` until a release carries it. 0.10.0 also combines fingers unreliably on this stream. Six of nine runs whose report path ended in `.json` stopped with `device.combine_incomplete` (status `inconclusive`) and the fingers-separate counts. None of the 25 runs that wrote `.json.gz` did, and none of six runs did with `combine_devices_max_attempts: 25`. That is KLayout's order-dependent device combination, which klt reports as klayout-tools#1185.
 
-The KLT curated DRC reports 16,849 markers. [Counts](compact/evidence.json) · [Combined report](compact/curated-lvs.json.gz) · [Two-finger control report](compact/curated-lvs-two-finger-control.json.gz) · [Fix-commit report](compact/curated-lvs-fix-08a0865f.json.gz)
+The KLT curated DRC reports 16,849 markers. [Counts](compact/evidence.json) · [Combined report](compact/curated-lvs.json.gz) · [Two-finger control report](compact/curated-lvs-two-finger-control.json.gz) · [Fix-commit report](compact/curated-lvs-fix-08a0865f.json.gz) · [0.10.0 combined report](compact/curated-lvs-0.10.0.json.gz) · [0.10.0 incomplete report](compact/curated-lvs-0.10.0-combine-incomplete.json.gz)
 
 Run from the repository root with the pinned GF180D PDK installed, `PDK_ROOT` set and its native KLayout executable on PATH.
 
@@ -51,10 +52,10 @@ uv run --script layout/array_32x32/generate.py --check
 uv run --script layout/array_32x32/check.py
 uv run --script layout/array_32x32/native_lvs.py --output /tmp/compact-lvs
 uv run --script layout/array_32x32/compact/repeat.py --output "$(mktemp -d)/linux"
-uv run --script layout/array_32x32/compact/klt_lvs.py --case combined --case two_finger_control --case fix_commit
+uv run --script layout/array_32x32/compact/klt_lvs.py --case combined --case two_finger_control --case release_0_10_0 --case fix_commit
 ```
 
-`klt_lvs.py` needs no PDK. The `combined` and `two_finger_control` cases use the released 0.9.2 deck, and `fix_commit` builds klayout-tools at that commit. `--case separate --output DIR` repeats the recorded fingers-separate run. Each 0.9.2 case takes about five minutes.
+`klt_lvs.py` needs no PDK. The `combined` and `two_finger_control` cases use the released 0.9.2 deck, `release_0_10_0` the 0.10.0 release, and `fix_commit` builds klayout-tools at that commit. `--case separate --output DIR` repeats the recorded fingers-separate run. Each 0.9.2 case takes about five minutes.
 
 ## Archived floorplan
 
