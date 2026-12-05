@@ -11,6 +11,14 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-05
 
+- **PR #776**: feat(sim): reproduce the PR #640 cell findings on the drawn Run 3 demo cell, VPP pad as source
+- **Issue #770** (closed): Run 3 demo cell: check access-device stress, hold current and VPP rise-time sensitivity with the pad as source
+- **PR #774**: docs(array_32x32): record the cause of the KLT 0.9.2 LVS mismatch
+- **Issue #762** (closed): Find the cause of the KLT 0.9.2 LVS mismatch on the compact array_32x32
+- **PR #773**: chore: replace machine-path prefixes in 28 committed reports
+- **Issue #759** (closed): Machine paths in tracked reports and in closed issue #37
+- **PR #771**: docs(array_32x32): name Ubuntu x86-64 the native DRC reference on a second matching run
+- **Issue #760** (closed): Native DRC marker counts vary between macOS runs (MDP.4b); Ubuntu reference rests on one run
 - **PR #769**: docs: restate README and ROADMAP status from a 2026-12-05 re-check
 - **PR #768**: chore: remove six unreferenced by-products, name three kept reports
 - **PR #767**: fix: run KLayout-dependent layout tests in CI, failing on skips
