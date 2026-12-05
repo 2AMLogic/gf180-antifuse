@@ -24,7 +24,9 @@ Native GF180D DRC on the same stream reported **259 unwaived markers on Ubuntu x
 
 The pinned deck's MDN.10d check is direction-specific. It takes the poly over the transistor's N-type COMP (`ncomp.and(poly2_drawn)`), grows that region along x only (`sized(1.um, 0)`) and clips the result to poly (`rule_decks/ldnmos.rb` line 240), so the same unmodified geometry passes at 0° and fails at 90°. This explains the finding and does not dispose of it: whether the process permits this transistor at 90° is undecided (issue #754).
 
-The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the Ubuntu run does not report. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json) These macOS-only counts are not stable: a re-run on 2026-12-04 with the same binary, deck and GDS reported 353 markers, with MDP.4b at 43 instead of 90. Every rule the Ubuntu run reports had the same count in all three runs, so the Ubuntu run is the stable reference. The PDK decks call `pmap`, which macOS lacks; macOS runs need a stand-in on `PATH`.
+The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the Ubuntu run does not report. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json) These macOS-only counts are not stable: they vary from run to run. Three macOS runs of the same binary, deck and GDS reported 400, 353 and 323 markers, with MDP.4b at 90, 43 and 13; the last two ran on 2026-12-04, the third in the review of PR #755. Every rule the Ubuntu run reports had the same count in all three runs.
+
+**Ubuntu x86-64 is the reference platform for the native DRC counts of this stream.** A second Ubuntu run on 2026-12-05, with the same executable (SHA-256 `1e67b171…`), the same deck and the same GDS, returned the same 259 markers. The two databases agree marker by marker on rule, cell and shape and differ only in the deck path each generator records. [Second Ubuntu run](compact/repeats/linux-x86_64/evidence.json) · [Its raw database](compact/repeats/linux-x86_64/native.lyrdb.gz) · [Its run log](compact/repeats/linux-x86_64/native.log.gz) That evidence covers this one executable: no other Ubuntu build has run the stream, and the cause of the macOS variation is still unknown. MDN.10c, MDN.5c and MDP.4b therefore stay open for signoff, as they do for the archived floorplan below. The PDK decks call `pmap`, which macOS lacks; macOS runs need a stand-in on `PATH`.
 
 **The separate released KLT 0.9.2 LVS comparison is a mismatch.** It matches 1,910 of 3,511 reference devices and 677 of 1,611 reference nets, with 3,287 unmatched-device, 762 merged-net and 848 split-net findings. It extracts 3,596 drawn devices, 85 more than the reference. The run kept parallel fingers separate (`combine_devices: false`); the folded 6 V switches add 85 physical fingers, but no run with combining enabled is recorded, so the cause of the mismatch is unverified. The KLT curated DRC reports 16,849 markers. [Comparison counts](compact/evidence.json)
 
@@ -35,6 +37,7 @@ uv run --script layout/array_32x32/compact/area.py
 uv run --script layout/array_32x32/generate.py --check
 uv run --script layout/array_32x32/check.py
 uv run --script layout/array_32x32/native_lvs.py --output /tmp/compact-lvs
+uv run --script layout/array_32x32/compact/repeat.py --output "$(mktemp -d)/linux"
 ```
 
 ## Archived floorplan
