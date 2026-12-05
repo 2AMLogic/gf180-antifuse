@@ -46,8 +46,8 @@ def volts(x: float | None) -> str:
     return "n/a" if x is None else f"{x:.3f}"
 
 
-def select(res, **want) -> list:
-    return [r for r in res.rows if all(r.supply.get(k) == v for k, v in want.items())]
+def select(rows: list, **want) -> list:
+    return [r for r in rows if all(r.supply.get(k) == v for k, v in want.items())]
 
 
 def values(rows: list, key: str) -> list[float]:
@@ -56,7 +56,7 @@ def values(rows: list, key: str) -> list[float]:
 
 def peak(rows: list, key: str) -> tuple[float | None, str]:
     """(largest |reading|, its corner) over the rows; (None, '-') when none."""
-    row = M.argmax(rows, lambda r: abs(r.get(key)) if r.get(key) is not None else None)
+    row = M.argmax(rows, key)
     return (abs(row.get(key)), row.corner_id) if row else (None, "-")
 
 
@@ -138,7 +138,7 @@ def pulse_tables(results: dict, name: str) -> list[str]:
         return []
     out = []
     for vpp in M.VPP_V:
-        rows = select(res, vpp=vpp)
+        rows = select(res.rows, vpp=vpp)
         blg_lo, blg_hi = M.rng(values(rows, "blg_dead"))
         out += ["", f"### {name} at VPP = {vpp:g} V (bit line at the deadline: {volts(blg_lo)} .. {volts(blg_hi)} V)", "",
                 "| Switch | pulse to gate | pulse to other terminal | pulse to bulk | over 6 V | worst corner |",
@@ -162,10 +162,10 @@ def sw_off_section(results: dict) -> list[str]:
     res = results.get("sw_off")
     if res is None:
         return []
-    committed = select(res, vpp=M.VPP_COMMITTED)
+    committed = select(res.rows, vpp=M.VPP_COMMITTED)
+    envelope = [r for r in res.rows if r.supply.get("vpp", 0.0) >= M.VPP_ENVELOPE[0]]
     test_max = max(peak(committed, f"{t}_{pair}_mx")[0] or 0.0 for t in "tnpsabc" for pair in M.PAIR_NAMES)
     line_max = max(peak(committed, f"{t}_{pair}_mx")[0] or 0.0 for t in ("rd", "pc") for pair in M.PAIR_NAMES)
-    envelope = [r for r in res.rows if r.supply.get("vpp", 0.0) >= M.VPP_ENVELOPE[0]]
     env_max = max(peak(envelope, f"{t}_{pair}_mx")[0] or 0.0 for t in "tnpsabc" for pair in M.PAIR_NAMES)
     env_line = max(peak(envelope, f"{t}_{pair}_mx")[0] or 0.0 for t in ("rd", "pc") for pair in M.PAIR_NAMES)
     out = ["", "## 2. What the test switch sees during a program pulse (`sw_off`)", "",
@@ -175,6 +175,15 @@ def sw_off_section(results: dict) -> list[str]:
            "last column names the corner of the largest of the three. The two rows below the rule are the "
            "bit line's own switches, read the same way, for comparison.", ""]
     out += pulse_tables(results, "sw_off")
+    out += ["", "The bench-held pads with every enable low: current averaged over the last 10 ns of the "
+            "pulse, largest over the 15 PVT points and three VDD values, and its corner.", "",
+            "| VPP (V) | force pad (A) | sense pad (A) | protected pad (A) | worst corner |", "|---:|---:|---:|---:|---|"]
+    for vpp in M.VPP_V:
+        rows = select(res.rows, vpp=vpp)
+        cur = {node: peak(rows, f"i{node}_pulse") for node in ("btf", "bts", "btp")}
+        worst = max(cur, key=lambda k: cur[k][0] or 0.0)
+        out.append(f"| {vpp:g} | {amps(cur['btf'][0])} | {amps(cur['bts'][0])} | {amps(cur['btp'][0])} | "
+                   f"{cur[worst][1]} |")
     out += ["", f"**Reading.** At the committed 6.0 V pad the largest pair on any test-path switch is "
             f"{volts(test_max)} V, against {volts(line_max)} V on the bit line's own switches"
             + (" (both within" if max(test_max, line_max) <= M.SWITCH_LIMIT_V else " (at least one over")
@@ -191,17 +200,19 @@ def sw_held_section(results: dict) -> list[str]:
     out = ["", "## 3. The on-die gate with every enable held high (`sw_held`)", "",
            "Every control enable tied to VDD for the whole run, so before `PROG_EN` rises the gates are "
            "high and the switches on. Each cell is the largest reading over the settled pulse window "
-           "(from 1 ns after `PROG_EN` to its fall) and the 15 PVT points and three VDD values.", "",
+           "(from 1 ns after `PROG_EN` to its fall) and the 15 PVT points and three VDD values; a pad "
+           "current is the average over the last 10 ns of the pulse (see Assumptions).", "",
            "| VPP (V) | largest switch-gate voltage (V) | largest current into the force pad (A) | "
            "largest current into the sense pad (A) | largest current into the protected pad (A) | gate forced low |",
            "|---:|---:|---:|---:|---:|:---:|"]
     verdict = True
     for vpp in M.VPP_V:
-        rows = select(res, vpp=vpp)
+        rows = select(res.rows, vpp=vpp)
         gates = {t: peak(rows, f"{t}_gate_mx") for t in "tnpsabc"}
         gmax = max(gates.items(), key=lambda kv: kv[1][0] or 0.0)
-        imax = {node: peak(rows, f"i{node}_mx")[0] for node in ("btf", "btp", "bts")}
-        ok = (gmax[1][0] or 0.0) <= M.GATE_LOW_V and all((v or 0.0) <= M.HELD_CURRENT_A for v in imax.values())
+        imax = {node: peak(rows, f"i{node}_pulse")[0] for node in ("btf", "btp", "bts")}
+        ok = (gmax[1][0] is not None and all(v is not None for v in imax.values())
+              and gmax[1][0] <= M.GATE_LOW_V and all(v <= M.HELD_CURRENT_A for v in imax.values()))
         verdict &= ok
         out.append(f"| {vpp:g} | {volts(gmax[1][0])} (`{gmax[0].upper()}`) | {amps(imax['btf'])} | "
                    f"{amps(imax['bts'])} | {amps(imax['btp'])} | {'yes' if ok else 'NO'} |")
@@ -217,25 +228,28 @@ def sw_held_section(results: dict) -> list[str]:
 
 
 def release_table(res) -> list[str]:
-    """What a held enable reconnects once PROG_EN falls: the bit line is still charged."""
+    """What a held enable lets out once PROG_EN falls: the bit line's own charge."""
     out = ["", "The gate protects the cells, not the bench. When `PROG_EN` falls the bit line is still at "
-            "the pulse level and a held enable turns its switch back on: the 10 ns after the pulse, "
-            "largest over the 15 PVT points and three VDD values.", "",
+            "the pulse level, the program leg is off, and a held enable turns its switch back on: the "
+            "line's own charge flows out through the pads and nothing holds the line up. Largest gate "
+            "voltage in the 10 ns after the pulse, net charge through each pad in its first 5 ns, and the "
+            "largest current averaged over its last 5 ns; over the 15 PVT points and three VDD values.", "",
             "| VPP (V) | bit line at the fall (V) | largest gate after the fall (V) | "
-            "largest current into the force pad (A) | into the sense pad (A) | into the protected pad (A) |",
-            "|---:|---:|---:|---:|---:|---:|"]
+            "charge into the force pad (C) | into the sense pad (C) | into the protected pad (C) | "
+            "current after it (A) |", "|---:|---:|---:|---:|---:|---:|---:|"]
     for vpp in M.VPP_V:
-        rows = select(res, vpp=vpp)
+        rows = select(res.rows, vpp=vpp)
         blg = peak(rows, "blg_dead")[0]
         gate = max(peak(rows, f"{t}_gate_rel")[0] or 0.0 for t in "tnpsabc")
-        cur = {node: peak(rows, f"i{node}_rel")[0] for node in ("btf", "btp", "bts")}
-        out.append(f"| {vpp:g} | {volts(blg)} | {volts(gate)} | {amps(cur['btf'])} | {amps(cur['bts'])} | "
-                   f"{amps(cur['btp'])} |")
-    out += ["", "A pad the bench holds at 0 V sinks that current until the enable is lowered; an open pad "
-            "rises to the bit line's potential. The bench procedure keeps every enable low through a "
-            "program pulse; the on-die gate is the second line of defence for the one-shot sites."]
+        charge = {node: peak(rows, f"i{node}_dump")[0] for node in ("btf", "btp", "bts")}
+        cur = max(peak(rows, f"i{node}_rel")[0] or 0.0 for node in ("btf", "btp", "bts"))
+        out.append(f"| {vpp:g} | {volts(blg)} | {volts(gate)} | {amps(charge['btf'])} | {amps(charge['bts'])} | "
+                   f"{amps(charge['btp'])} | {amps(cur)} |")
+    out += ["", "The charges are in coulombs. A pad the bench holds sees its charge as a current spike a "
+            "fraction of a ns long; an open pad takes a share of it and rises by that charge over its own "
+            "capacitance. The bench procedure keeps every enable low through a program pulse; the on-die "
+            "gate is the second line of defence for the one-shot sites."]
     return out
-
 
 def path_tables(results: dict, name: str) -> list[str]:
     res = results.get(name)
@@ -247,18 +261,23 @@ def path_tables(results: dict, name: str) -> list[str]:
     for tag, _on, _read, text in M.PATH_COPIES:
         if tag in ("fl", "fg"):
             continue
-        cells = [rspan(select(res, vdd=vdd_nom, **{f"v{tag}_f": v}), tag) for v in M.VREAD_V]
+        cells = [rspan(select(res.rows, vdd=vdd_nom, **{f"v{tag}_f": v}), tag) for v in M.VREAD_V]
         out.append(f"| {text} | " + " | ".join(cells) + " |")
     out += ["", "| Floor at VDD = 3.30 V: current at the force node, all other switches off | "
             + " | ".join(f"{v:g} V" for v in M.VREAD_V) + " |", "|---|" + "---:|" * len(M.VREAD_V)]
     for tag, label in (("fl", "sense and protected pads open"), ("fg", "sense and protected pads held at 0 V")):
-        cells = [span(select(res, vdd=vdd_nom, **{f"v{tag}_f": v}), f"{tag}_i") for v in M.VREAD_V]
+        cells = [span(select(res.rows, vdd=vdd_nom, **{f"v{tag}_f": v}), f"{tag}_i") for v in M.VREAD_V]
         out.append(f"| {label} | " + " | ".join(cells) + " |")
+    out += ["", "| Floor by temperature: current at the force node at 1.0 V, sense and protected pads open, "
+            "range over the five process sections and three VDD values | -40 C | 27 C | 125 C |",
+            "|---|---:|---:|---:|"]
+    cells = [span([r for r in select(res.rows, vfl_f=M.VREAD_REF) if r.temp_c == temp], "fl_i") for temp in M.TEMPS]
+    out.append("| range over process and VDD | " + " | ".join(cells) + " |")
     out += ["", "| Reading at 1.0 V, over VDD | 2.97 V | 3.30 V | 3.63 V |", "|---|---:|---:|---:|"]
     for tag, _on, _read, text in M.PATH_COPIES:
         if tag in ("fl", "fg"):
             continue
-        cells = [rspan(select(res, vdd=vdd, **{f"v{tag}_f": M.VREAD_REF}), tag) for vdd in M.VDD_V]
+        cells = [rspan(select(res.rows, vdd=vdd, **{f"v{tag}_f": M.VREAD_REF}), tag) for vdd in M.VDD_V]
         out.append(f"| {text} | " + " | ".join(cells) + " |")
     return out
 
@@ -302,7 +321,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
            "sites (section 3) -- and the acceptance line \"post-layout simulation of the path's own leakage and "
            "series resistance across PVT\" (section 4). The precheck question is answered from the public "
            "sources in `spec/run3-test-path-decision.md`; no deck here simulates it.",
-           "- **Netlist provenance**: `pad_leak` wraps the committed copy of the pad cell's clamps "
+           f"- **Netlist provenance**: `pad_leak` wraps the committed copy of the pad cell's clamps "
            "(`design/hv-pad/hv_pad_path.spice`, checked at run time against the pad library file). "
            "`sw_off` / `sw_held` are schematic level: `design/netlists/{leg_interlock,program_leg,read_leg,"
            "test_path}.spice` around `layout/array_3x3/reference.spice` (the array and its selectors at the "
@@ -339,6 +358,11 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
             "are at the solver's double-precision floor and are printed `< 1e-15`.",
             "- The pad cell's reverse currents are the PDK diode models' (level 3, the `dio` section at the "
             "pinned open_pdks revision), not characterised leakage data: no figure here is a silicon promise.",
+            "- A pad current is `.meas AVG` over a steady window or `.meas INTEG` over the release, never "
+            "a point reading or a maximum: the pad sources are ideal stamps on nodes coupled to the deck "
+            "through capacitors alone, and ngspice's trapezoidal rule rings their branch current at the "
+            "timestep (alternating sign, decaying over tens of ns, hundreds of uA at its start), which an "
+            "average or an integral over a whole number of steps cancels.",
             "- `path_*` decks: the ratio V/I at the stated bias, not a small-signal resistance; the sense and "
             "protected pads are ideal 0 V sources or open, never pad cells (the pad cell's own leakage is "
             "section 1). Process corners only, no Monte Carlo.",
@@ -372,29 +396,38 @@ def verdicts(results: dict) -> list[str]:
                    "cell when hot, in the model.")
     res = results.get("sw_off")
     if res:
-        committed = select(res, vpp=M.VPP_COMMITTED)
-        test_max = max(peak(committed, f"{t}_{pair}_mx")[0] or 0.0 for t in "tnpsabc" for pair in M.PAIR_NAMES)
-        envelope = [r for r in res.rows if r.supply.get("vpp", 0.0) >= M.VPP_ENVELOPE[0]]
-        env_max = max(peak(envelope, f"{t}_{pair}_mx")[0] or 0.0 for t in "tnpsabc" for pair in M.PAIR_NAMES)
-        out.append(f"2. During a program pulse the test switch's pulse-to-gate and pulse-to-bulk pairs follow "
-                   f"the bit line: {volts(test_max)} V at most at the {M.VPP_COMMITTED:g} V pad"
-                   + (", within" if test_max <= M.SWITCH_LIMIT_V else ", over")
-                   + f" the {M.SWITCH_LIMIT_V:g} V tier; {volts(env_max)} V at most over the proposed envelope, "
-                   "over the tier exactly as the bit line's own switches are. It needs the bit-line path's "
-                   "rating.")
+        pairs = [peak(select(res.rows, vpp=v), f"{t}_{pair}_mx")[0] for v in M.VPP_V for t in "tnpsabc"
+                 for pair in M.PAIR_NAMES]
+        if None in pairs:
+            out.append("2. `sw_off`: a terminal-pair reading is missing; no verdict.")
+        else:
+            committed = select(res.rows, vpp=M.VPP_COMMITTED)
+            test_max = max(peak(committed, f"{t}_{pair}_mx")[0] for t in "tnpsabc" for pair in M.PAIR_NAMES)
+            envelope = [r for r in res.rows if r.supply.get("vpp", 0.0) >= M.VPP_ENVELOPE[0]]
+            env_max = max(peak(envelope, f"{t}_{pair}_mx")[0] for t in "tnpsabc" for pair in M.PAIR_NAMES)
+            out.append(f"2. During a program pulse the test switch's pulse-to-gate and pulse-to-bulk pairs follow "
+                       f"the bit line: {volts(test_max)} V at most at the {M.VPP_COMMITTED:g} V pad"
+                       + (", within" if test_max <= M.SWITCH_LIMIT_V else ", over")
+                       + f" the {M.SWITCH_LIMIT_V:g} V tier; {volts(env_max)} V at most over the proposed envelope, "
+                       "over the tier exactly as the bit line's own switches are. It needs the bit-line path's "
+                       "rating.")
     res = results.get("sw_held")
     if res:
-        gates = [peak(select(res, vpp=v), f"{t}_gate_mx")[0] or 0.0 for v in M.VPP_V for t in "tnpsabc"]
-        cur = [peak(select(res, vpp=v), f"i{node}_mx")[0] or 0.0 for v in M.VPP_V for node in ("btf", "btp", "bts")]
-        out.append(f"3. With every enable held high through the pulse no switch gate exceeds {volts(max(gates))} V "
-                   f"and no pad carries more than {amps(max(cur))} A: the on-die gate holds "
-                   + ("(limits " if max(gates) <= M.GATE_LOW_V and max(cur) <= M.HELD_CURRENT_A else ", AGAINST limits ")
-                   + f"{M.GATE_LOW_V:g} V and {M.HELD_CURRENT_A:.0e} A).")
+        gates = [peak(select(res.rows, vpp=v), f"{t}_gate_mx")[0] for v in M.VPP_V for t in "tnpsabc"]
+        cur = [peak(select(res.rows, vpp=v), f"i{node}_pulse")[0] for v in M.VPP_V for node in ("btf", "btp", "bts")]
+        if None in gates or None in cur:
+            out.append("3. `sw_held`: a gate or pad-current reading is missing; no verdict.")
+        else:
+            out.append(f"3. With every enable held high through the pulse no switch gate exceeds {volts(max(gates))} V "
+                       f"and no pad carries more than {amps(max(cur))} A: the on-die gate "
+                       + ("holds (limits " if max(gates) <= M.GATE_LOW_V and max(cur) <= M.HELD_CURRENT_A
+                          else "DOES NOT HOLD (limits ")
+                       + f"{M.GATE_LOW_V:g} V and {M.HELD_CURRENT_A:.0e} A).")
     for name in ("path_sch", "path_pex"):
         res = results.get(name)
         if res:
-            ts = rspan(select(res, vdd=3.30, vts_f=M.VREAD_REF), "ts")
-            fl = M.rng(values(select(res, vdd=3.30, vfl_f=M.VREAD_REF), "fl_i"))
+            ts = rspan(select(res.rows, vdd=3.30, vts_f=M.VREAD_REF), "ts")
+            fl = M.rng(values(select(res.rows, vdd=3.30, vfl_f=M.VREAD_REF), "fl_i"))
             out.append(f"4. `{name}`: force switch {ts} ohm at 1.0 V and VDD 3.30 V over PVT; floor with the "
                        f"other pads open at most {amps(fl[1])} A at 1.0 V.")
     return out

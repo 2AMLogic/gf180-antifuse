@@ -167,6 +167,8 @@ T0 = 100e-9            # the pulse starts 100 ns into every deck (supplies settl
 TSTEP = 20e-12
 T_SETTLE = 1e-9       # the gate has had this long to fall once PROG_EN rises
 T_TAIL = 10e-9
+WINDOW = 10e-9        # a pad current is the average over this steady window (benches.mean)
+DUMP = 5e-9           # after PROG_EN falls: the charge a held enable lets out (INTEG), then the settled current
 T_STOP = T0 + CLK + T_TAIL
 RISE_NS = (1.0, 2.0, 5.0, 10.0, 50.0)
 

@@ -129,6 +129,26 @@ def release(meas: list[dict], name: str, quantity: str, t_from: float, t_to: flo
     window(meas, f"{name}_rel", quantity, t_from, t_to, unit)
 
 
+def dump(meas: list[dict], name: str, quantity: str, t_from: float, t_to: float) -> None:
+    """The net charge through a pad source over a window (`.meas INTEG`); the ring cancels in an integral too."""
+    meas.append({"name": name, "spice": f".meas tran {name} INTEG {quantity} FROM={fmt(t_from)} TO={fmt(t_to)}",
+                 "unit": "C"})
+
+
+def mean(meas: list[dict], name: str, quantity: str, t_from: float, t_to: float, unit: str = "A") -> None:
+    """A current's average over a steady window.
+
+    The pad sources are ideal stamps on nodes that reach the rest of the deck
+    through capacitors alone, and ngspice's trapezoidal rule rings their branch
+    currents at the timestep (alternating sign, decaying over tens of ns; a
+    `.meas MAX` of them reads the ring, hundreds of uA, not the current). The
+    ring alternates every step, so an average over a whole number of steps
+    cancels it; the window is at the fixed maximum step.
+    """
+    meas.append({"name": name, "spice": f".meas tran {name} AVG {quantity} FROM={fmt(t_from)} TO={fmt(t_to)}",
+                 "unit": unit})
+
+
 # ---------------------------------------------------------------------------
 # Deck families
 # ---------------------------------------------------------------------------
@@ -166,20 +186,22 @@ def pulse_body(pdk, body_dir: Path, held: bool) -> tuple[str, list[dict], dict]:
     and read legs, the ``ls_hv06`` / ``pg_n06`` selectors and the nine drawn
     cells of ``layout/array_3x3/reference.spice`` (site (1,1) selected,
     ``VDDH_I = VDD``), and the test path on ``BLG_I`` with its force,
-    protected and sense pads held at 0 V by the bench. ``held`` ties every
-    control enable to VDD for the whole run, the bench error the on-die gate
-    must survive: each switch gate is EN & ~PROG_EN.
+    protected and sense pads held at 0 V by the bench. ``PROG_EN`` falls at
+    ``t0 + tclk`` and the run continues ``T_TAIL`` past that. ``held`` ties
+    every control enable to VDD for the whole run, the bench error the on-die
+    gate must survive: each switch gate is EN & ~PROG_EN.
     """
     what = "every enable held high" if held else "every enable low"
     L = [header(pdk, f"{'sw_held' if held else 'sw_off'}: one program pulse, test path on the bit line, {what}",
                 1e-15).rstrip()]
     L += [include(body_dir, M.NETLISTS / f"{name}.spice") for name in M.PULSE_NETLISTS]
     L += [include(body_dir, M.ARRAY_REFERENCE), include(body_dir, M.SCHEMATIC_NETLIST)]
-    L += [f".param t0={fmt(M.T0)}", "VTRPS trps 0 DC 10",
+    L += [f".param t0={fmt(M.T0)} tclk={fmt(M.CLK)}", "VTRPS trps 0 DC 10",
           "BRAMP ramp 0 V = 'min(max((time-t0)/(v(trps)*1p),0),1)'",
+          "BRAMP2 ramp2 0 V = 'min(max((time-t0-tclk)/(v(trps)*1p),0),1)'",
           "VDD vdd 0 DC 3.3", "EVDDL vddl 0 vdd 0 1",
           f"VPP vpp_pad 0 DC {M.VPP_COMMITTED:g}", "VAMM vpp_pad vpp 0 DC 0",
-          "EVDDH vddh 0 vdd 0 1", "BPEN prog_en 0 V = 'v(vdd)*v(ramp)'",
+          "EVDDH vddh 0 vdd 0 1", "BPEN prog_en 0 V = 'v(vdd)*(v(ramp)-v(ramp2))'",
           "VREAD read_en 0 DC 0", "VCLAMP vclamp 0 DC 1.8", "IREF 0 iref DC 1u",
           "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VRSEL2 rsel2 0 DC 0",
           "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1", "VCSEL2 csel2 0 DC 0",
@@ -210,16 +232,14 @@ def pulse_body(pdk, body_dir: Path, held: bool) -> tuple[str, list[dict], dict]:
         find(meas, name, quantity, td, unit, "tran")
     for pad in ("btf", "btp", "bts"):
         find(meas, f"v{pad}_dead", f"v({pad})", td, "V", "tran")
-        find(meas, f"i{pad}_dead", f"i(v{pad})", td, "A", "tran")
-        window(meas, f"i{pad}_mx", f"i(v{pad})", t0 + M.T_SETTLE, td, "A")
+        mean(meas, f"i{pad}_pulse", f"i(v{pad})", td - M.WINDOW, td)
+        dump(meas, f"i{pad}_dump", f"i(v{pad})", td, td + M.DUMP)
+        mean(meas, f"i{pad}_rel", f"i(v{pad})", t_end - M.DUMP, t_end)
     if held:
         for tag, _inst, _pulse, gate, _other in M.SWITCHES:
             find(meas, f"{tag.lower()}_gate_dead", f"v(xtp.{gate.lower()})", td, "V", "tran")
             window(meas, f"{tag.lower()}_gate_mx", f"v(xtp.{gate.lower()})", t0 + M.T_SETTLE, td)
             release(meas, f"{tag.lower()}_gate", f"v(xtp.{gate.lower()})", td, t_end)
-        for pad in ("btf", "btp", "bts"):
-            release(meas, f"i{pad}", f"i(v{pad})", td, t_end, "A")
-            release(meas, f"v{pad}", f"v({pad})", td, t_end)
     for tag, _inst, _pulse, _gate, _other in (*M.SWITCHES, *M.LINE_SWITCHES):
         pair_find(meas, tag, td, t0, t_end)
     return "\n".join(L) + "\n", meas, grid((("vdd",), list(M.VDD_V)), (("vpp",), list(M.VPP_V)))
