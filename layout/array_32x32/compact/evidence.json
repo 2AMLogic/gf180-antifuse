@@ -261,7 +261,7 @@
         "sha256": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
         "line": 240,
         "text": "mdn_10d_field   = ncomp.and(poly2_drawn).sized(1.um, 0).and(poly2_drawn)",
-        "note": "The poly-on-field region is grown along x only, so the check depends on device orientation."
+        "note": "The poly-over-ncomp region is grown along x only and the result is clipped to poly, so the check depends on device orientation."
       }
     },
     "ubuntu_x86_64": {
@@ -311,6 +311,35 @@
       },
       "database": null,
       "note": "Same binary, deck and GDS as macos_arm64. Only MDP.4b differs (90 recorded, 43 here). Counts only; the marker database of this run is not committed."
+    },
+    "ubuntu_x86_64_rerun": {
+      "date": "2026-12-05",
+      "host": "Ubuntu 24.04.4 LTS, x86_64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "declared_categories": 770,
+      "marker_count": 259,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "markers_identical_to_first_run": true,
+      "database": "repeats/linux-x86_64/native.lyrdb.gz",
+      "log": "repeats/linux-x86_64/native.log.gz",
+      "record": "repeats/linux-x86_64/evidence.json",
+      "note": "Same executable digest, deck and GDS as ubuntu_x86_64. Every marker matches in rule, cell and shape; the two databases differ only in the deck path their generators record."
     }
   },
   "curated_drc": {

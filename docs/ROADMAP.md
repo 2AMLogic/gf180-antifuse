@@ -2,19 +2,41 @@
 
 An antifuse characterization vehicle on gf180mcu: three cell candidates whose
 breakdown, programmed resistance and read margin are to be measured per split,
-first as direct-pad bitcells on a shuttle test chip, later as the 32x32 array.
+on the 32x32 array and on a shuttle placement. The placement now targets the
+nine-bit (3 x 3) SPI-addressed demo; the earlier 36-cell direct-pad chip stays
+on tree as its historical comparison.
 
-Status as of 2026-11-15, `main` @ `0bb4ccfb`; issue and PR states as read that
+Status as of 2026-12-05, `main` @ `d6a5fa7a`; issue and PR states as read that
 day. `signoff/report.json` stays the T1 verdict of record.
 
 ## Where it stands
 
-Two tracks: the Run 3 test chip (epic #203; quarter-slot target, space not
-yet secured, GDS 2026-12-16 only if obtained) sets the order of work; the T1
+Two tracks: the Run 3 attempt (epic #203, the operator's checklist; no space
+secured, GDS 2026-12-16 only if obtained) sets the order of work; the T1
 ladder (tracker #10) is graded for the whole mixed-signal block and moves
 when array-level evidence exists.
 
-**Run 3 test chip (#203), by sub-issue**
+**Run 3 attempt (#203).** No Run 3 space is secured (operator, 2026-11-29).
+The operator selected the small-area SPI demo as the placement target (#595)
+and ruled on PR #599 for a 3 x 3 array, nine bits; the starting figure for its
+area is about 0.25 mm². `spec/run3-demo-variant.md` is Proposed for operator
+ratification.
+
+| Piece | State | Evidence |
+|---|---|---|
+| Demo variant and sizing (#595) | closed; PR #599 merged 2026-12-03 | `spec/run3-demo-variant.md`, `spec/run3-demo-sizing.json` |
+| 3 x 3 array with its selectors (#633) | closed | `layout/array_3x3/` |
+| Program and read legs (#634) | closed | `layout/demo_legs/`, `sim/demo-legs-post-layout/` |
+| Demo top checks (#636), routing (#722), intended-top LVS (#723) | closed; standalone LVS matches all 5,132 devices, 2,364 nets and 16 pins | `layout/demo_top/README.md`, PRs #703, #734 and #736 |
+| Host pad and supply wiring (#724) | open, `loom:blocked` | waits on the host handoff under #203 |
+| Fill and final die checks (#725) | open, `loom:blocked` | waits on #724 and #448 |
+
+With four dedicated pads the demo measures 0.365983 mm² at full ring pitch or
+0.325383 mm² by LEF footprint, both over the 0.25 mm² figure. Host pad and
+supply wiring, fill and the final die checks are pending before pre-GDS
+disclosure review.
+
+**Earlier direct-pad chip (historical comparison)**
 
 | Piece | State | Evidence |
 |---|---|---|
@@ -22,93 +44,93 @@ when array-level evidence exists.
 | HV pad and protection (#210) | merged, status PROPOSED | `spec/hv-pad-protection-decision.md`, `sim/hv-pad-protection/`, `design/hv-pad/` |
 | Bench plan (#212), fixture needs (#260) | merged, status Proposed | `spec/run3-bench-plan.md`, `spec/run3-bench-fixture-requirements.md` |
 | Breakdown models (#204, #205, #208, #209) | merged; 12 of 15 parameters `assumed`, the three oxide thicknesses `literature` (PDK `toxe`) | `docs/breakdown-*.md`, `design/breakdown/breakdown_params.spice` |
-| Candidate 1 bitcell | DRC: curated clean, native 5 findings; LVS match | `layout/cell_candidate1/` (Minimum x Minimum point only) |
-| Candidate 3 bitcell | DRC: curated clean, native 6 findings (`DBU` x1 + die-level density; no cell-level finding since #297); LVS match | `layout/cell_candidate3/` (Minimum x Minimum point only) |
-| Candidate 2 bitcell (#207) | drawn; DRC: curated 17 findings, native 25; LVS match | `layout/cell_candidate2/`, PRs #258 and #288 |
-| Full-chip assembly (#211) | not started | reference netlist and pad table generated (`layout/run3_top/`, #275); no chip-level GDS or pad ring |
+| Candidate 1 bitcell | four points drawn: curated deck clean, native runset 5 findings each (`DBU` and die-level density); LVS match | `layout/cell_candidate1/` and its three split points |
+| Candidate 3 bitcell | four points drawn: curated deck clean; native runset 6 findings on the Minimum point and 5 on `Amin_G2x` (`DBU` and die-level density), none committed for the two `A2x` points; LVS match | `layout/cell_candidate3/`, `layout/array_region_iii/` |
+| Candidate 2 bitcell (#207) | closed 2026-11-17; four points drawn, LVS match on all; curated deck 17 findings on the two `Amin` points and 35 on the two `A2x` points, every one inside the unmodified `nfet_10v0_asym` PCell; native runset 26 to 47 | `layout/cell_candidate2/` and its three split points |
+| Candidate 2 fallback (#372) | drawn as bare capacitors: curated deck clean, native runset 5 die-level findings; LVS match | `layout/cell_candidate2_fallback/` |
+| Full-chip assembly (#211) | closed 2026-11-18; 31 of 36 instances placed, LVS `match`; not DRC clean: 85 curated findings, all inside the unmodified PCell, 106 native-stage findings and 29 antenna findings, with a clean density stage | `layout/run3_top/`, PR #402 |
 
-The floorplan needs eight measurement cells (C1 x {Gmin, G2x} x {Amin, A2x},
-C2 x {Gmin, G2x}, C3 x {Gmin, G2x}). Seven are drawn: all four C1 points, the
-C2 minimum point and both C3 points; C2's `G2x` is the one missing. On the
-curated deck the C1 and C3 cells grade clean and C2 does not; on the native
-runset every drawn cell carries violations (5 per C1 cell; 6 on C3 `Gmin`
-and 5 on C3 `Amin_G2x` since #382 cleared its #297-family generator
-findings; 25 on C2), so no drawn cell is native-clean. Cell-level fixes
-are #287's. The floorplan's area table still carries estimates for
-Candidates 2 and 3.
+The floorplan's eight measurement cells are all drawn. Its area table still
+carries estimates: 360 µm² per Candidate 2 instance, marked "not drawn", and
+72 µm² for the twelve Candidate 1 `G2x`/`A2x` instances. The two Candidate 3
+rows are measured.
 
-**T1 ladder (#10).** `signoff/report.json` (klt 0.8.0): `tier: null`, 8 of 22
-rows met: `1.analog`, `1.digital`, `2.digital`, `3.digital`, `4.analog`,
-`9.analog`, `9.digital`, `11.analog`. `3.analog` grades `unmet` /
-`check_failed`: its DRC evidence is
-now graded on the native runset, which reports violations on the Candidate 1
-bitcell, superseding the curated-deck `clean` the row once rested on. The
-layout-backed analog met rows (`4.analog`, `11.analog`) still rest on the
-Candidate 1 bitcell only; `2.analog` stays uncited until array layout exists.
+**T1 ladder (#10).** `signoff/report.json` (klt 0.8.0): `tier: null`, 14 of 22
+rows met: analog `1`, `2`, `4`, `9`, `10`, `11`; digital `1`, `2`, `3`, `4`,
+`7`, `8`, `9`, `10`. `3.analog` grades `unmet` / `check_failed`: its DRC
+evidence is graded on the native runset, which reports 5 findings on the
+Candidate 1 bitcell, superseding the curated-deck `clean` the row once rested
+on. `2.analog` has been `met` since 2026-11-26 on the addressed array's
+layout attestation. The other layout-backed analog met rows (`4.analog`,
+`11.analog`) still rest on the Candidate 1 bitcell only. The remaining analog
+rows (`5`, `6`, `7`, `8`) and digital rows (`5`, `6`, `11`) are `unmet` with
+`no_evidence`.
 
-**Digital block.** `antifuse_digital_top` is routed (`rtl/pnr/`) and `klt drc`
-clean; the 15-corner SPEF-annotated STA (PR #251) fails setup at two slow
-corners, so `5.digital` is uncited. It is not on the Run 3 chip (no on-die mux).
+**Digital block.** `antifuse_digital_top` is routed (`rtl/pnr/`), `klt drc`
+clean, and its post-route SPEF-annotated STA meets setup and hold at all 15
+corners (issue #446). `4.digital`, `7.digital` and `8.digital` are `met`.
+`5.digital` is uncited: the 50 ns clock target is a P&R input, not a ratified
+spec value. The same macro is built at N = 3 for the nine-bit demo.
 
-**Repo checks.** No CI (#14): no `.github/workflows` exists in the tree.
-`npm run check:ci` passes on `main` end to end (measured 2026-11-24 at
-`13357228`: 341 unittest cases OK, and all five `check_*` scripts rc=0 —
-`check_artifact_manifests.py` reports "checked 42 manifest(s): ok"). The two
-former failures are gone from the run: #333 (the `RequestBatchOpts` shape
-assertions) is closed, and #225's "committed AND stored" condition no longer
-fires because `3ae1a8e8` grandfathered the 34 ruling-era manifests into
-`manifests/artifacts/grandfathered.txt` — exempted, not fixed, so #225 stays
-open while the committed bytes remain. The HV-pad suite itself runs
-stdlib-clean since PR #291 ported it off pytest.
+**Repo checks.** CI has run on pull requests and pushes to `main` since PR
+#15 merged on 2026-11-26 (#14 closed): `npm run check:ci`,
+`./signoff/verify.sh`, the layout regenerations and
+`./design/check-netlists.sh`. It is green on `main` at `d6a5fa7a` (run
+47452267743, 2026-12-05): 944 unittest cases, all passing or skipped (22
+skipped); the six `check_*` scripts exit 0
+(`check_artifact_manifests.py` reports "checked 46 manifest(s): ok"); the
+committed signoff verdict matches a fresh grade and all seven design checks
+pass. #225 remains open (`loom:blocked`): its "committed AND stored"
+condition no longer fires because `3ae1a8e8` grandfathered the 34 ruling-era
+manifests into `manifests/artifacts/grandfathered.txt`. They are exempted, not
+fixed, so it stays open while the committed bytes remain.
 
 ## Now
 
-Startable today, one PR each. The list has drained to one item: the Candidate 1
-split variants, the Candidate 3 `G2x` cell, the chip-level reference netlist
-and pad table (PR #329), and the HV-pad suite's unittest port (PR #291) have
-all landed — see the floorplan table and Repo checks above. What remains is
-parked on the runner question, not on a decision.
-
-1. **CI bootstrap (#14, `loom:issue`).** No PR-blocking workflow exists:
-   `.github/workflows` is not in the tree and #14 is open. `npm run
-   check:ci` is green on `main` (see Repo checks) and is Python only, so
-   what remains is the runner target and the workflow itself. PR #15 wires
-   the older `design/check-netlists.sh` (xschem and PDK), is conflicting,
-   and was held on 2026-10-15 for a supported runner.
+The list is empty. Its one entry, the CI bootstrap (#14), landed on
+2026-11-26 with PR #15. Of the open issues this page names, three were in
+progress as read that day: #177 (`11.digital`), #638 (the demo's loaded `VPP`
+envelope and fallback) and #762 (the KLT LVS mismatch). The rest are parked
+below or with the operator.
 
 ## Next
 
-- **Candidate 2 clean-out (#207).** The 0.9.1 tool gap is closed: klayout-tools
-  0.9.2 is released and in use (PR #288 bumped the pin, reached `klt lvs`
-  match, and committed the PDK-runset cross-check). Done: `klt drc` clean on
-  the curated deck (still 17 findings; 25 on the native runset); then its
-  `G2x`.
-- **Group macros.** One generated cell per group (shared BL/WL, private PL).
-  Done: DRC clean, LVS match against the `layout/run3_top/` netlist.
-- **Full-chip assembly (#211).** After #207, the group macros and the pad-ring
-  answer below. Done: top-level generator with `--check`, full-chip `klt drc`
-  clean and `klt lvs` match, reports committed.
+- **Demo integration.** #724 connects the routed demo to the Run 3 host pads
+  and supplies; #725 then fills the wired die and records native DRC, curated
+  DRC and the wafer.space precheck. #724 is parked on the host handoff under
+  #203 (the agreed frame revision, allocated pad sites and supply bindings);
+  #725 is parked on #724 and on #448.
+- **Bench record tooling.** PR #256 merged 2026-12-03 without it.
+  `spec/tddb-weibull-plan-proposed.md` (Proposed) records the gap as OPEN-T5:
+  a `tddb` quantity in `measurements/TEMPLATE.md` and
+  `scripts/check_measurements.py`. Neither file carries it and no issue is
+  open.
 - **Floorplan area table from drawn footprints.** An edit to a Proposed
-  record, so it rides the floorplan ratification.
-- **Bench record tooling.** After PR #256 merges: `scripts/check_measurements.py`
-  and `measurements/TEMPLATE-run3.md` take the time-to-breakdown fields.
-- **`9.analog` attestation (half of #117).** `design/run_analog_cold_start.sh`
-  (PR #236) is the single-corner cold start the Builder lacked on 2026-10-17.
-  Done: `signoff/attestations/item-9-analog.json` cited, row `met`. Needs #117
-  re-curated; item 1 still lacks an xschem-free freshness check.
+  record that is now the historical comparison; it rides that record's
+  ratification.
 
 ## Later
 
-- **Array layout and analog T1 rows 2, 3, 4, 7, 11.** First: which candidate
-  leads, and is N = 32 kept? Both wait on measured V_bd.
+- **Array layout and analog T1 rows 2, 3, 4, 7, 11.** The N = 32 array is
+  drawn: `layout/array_32x32/` holds the compact 0.172185 mm² floorplan,
+  native GF180D LVS matches all 2,944 devices, 1,611 nets and 75 pins, and
+  `2.analog` is `met` on its layout attestation. N = 32 stays a working
+  target (`spec/split-axis-plan.md`). Open on the array: MDN.10d on all 352
+  rotated Region II access transistors (#754) and the released KLT 0.9.2 LVS
+  mismatch (#762); native DRC reports 259 markers on Ubuntu. No array-level
+  DRC-clean, LVS or post-layout report is cited, so `3.analog` and `7.analog`
+  stay `unmet` and `4.analog` and `11.analog` rest on the Candidate 1
+  bitcell. Which candidate leads waits on measured V_bd.
 - **Analog items 5, 6, 8.** First: which read-margin, `I_ref` and yield rows
   get ratified limits? Item 6 needs measured breakdown data.
-- **Digital timing (`5.digital`, `7.digital`).** First: is the 50 ns target a
-  requirement (`rtl/README.md` calls it a P&R input)? Setup at the two `ss`
-  corners is closed (issue #446: all 15 corners meet setup and hold on the
-  re-routed geometry), and the routed zero-delay `klt functional-verification`
-  run is done (issue #445). Remaining: the target question for `5.digital`,
-  and klayout-tools#6991 for `7.digital`'s SDF-annotated leg.
+- **Digital timing (`5.digital`).** `7.digital` is `met`: the routed suite
+  passes 21/21 with partial SDF annotation at the 50 ns clock, and setup and
+  hold close at all 15 corners (issue #446). `5.digital` stays uncited while
+  the 50 ns target is a P&R input (`rtl/README.md`). First: is it a
+  requirement?
+- **On-die program voltage for the demo (#637).** Operator direction of
+  2026-11-30 reopens `spec/program-voltage-decision.md` for the nine-bit
+  demo, to save the dedicated pad. Parked on #638.
 - **Silicon measurements** in `measurements/run3/records/` (none today),
   replacing `assumed` breakdown parameters. First: is a slot secured?
 
@@ -116,29 +138,38 @@ parked on the runner question, not on a decision.
 
 Operator decisions:
 
-- **Slot and offering (#203).** Slot purchase (deadline 2026-12-09, which
-  applies only if space is obtained) and the `nfet_10v0_asym` offering are
-  unconfirmed in the tracker.
-- **Bare PL bond pad on the slot template** (`hv-pad-protection-decision.md`
-  "Principal dependency", fixture note R1). If every pad must go through a
-  ring pad cell, no program voltage above about 6.5 V reaches a cell.
-- **Ratifications.** The floorplan, HV pad, bench plan, fixture note and
-  `program-bias-scheme-proposed-decision.md` (PL-driven or BL-driven
-  programming) are merged as Proposed. PR #256 is Judge-approved and held.
-- **#99**: scope of the last item (characterization bundle); its body says
-  `CommittedBundleTests` fails on `main`. **#97** is parked on #99.
-- **#267** (remove or complete `sim/run_corners.py`), **#211**'s chip-level
-  checklist, and the pre-submission firewall check named in #203.
+- **Slot and offering (#203).** No Run 3 space is secured; the operator will
+  attempt a small placement. Slot purchase (deadline 2026-12-09) and GDS
+  (2026-12-16) apply only if space is obtained. The demo's host frame, pad
+  sites and supply bindings ride on the same handoff.
+- **MDN.10d at 90° (#754).** Whether the process permits the Region II access
+  transistor at 90° is undecided. Until it is, the finding stays an open
+  violation on all 352 rotated copies in the compact array.
+- **Bare PL bond pad on the slot template**
+  (`hv-pad-protection-decision.md` "Principal dependency", fixture note R1).
+  The direct-pad chip's dependency: if every pad must go through a ring pad
+  cell, no program voltage above about 6.5 V reaches a cell. The nine-bit
+  demo replaces the 36 private plates with one dedicated `VPP` terminal.
+- **Ratifications.** The direct-pad floorplan, HV pad, bench plan, fixture
+  note, `program-bias-scheme-proposed-decision.md` (PL-driven or BL-driven
+  programming), the nine-bit `spec/run3-demo-variant.md` and
+  `spec/tddb-weibull-plan-proposed.md` (PR #256, merged 2026-12-03) are all
+  merged as Proposed. Layout proceeds against the proposed nine-bit target.
+- **Pre-GDS invention-firewall check**, named in #203; it has no issue of its
+  own until a slot exists.
 
-Upstream or infrastructure: **#176, #177** (`4.digital`, `11.digital`) wait on
-klayout-tools#4410 and a release carrying #4363; **#225** on a
-`klt artifact verify` that finishes on the affected manifests; **#118** on
-#14; **#12** is parked.
+Upstream or infrastructure: **#341** is parked on klayout-tools#5863 (closed
+upstream 2026-11-17); **#448** on the v0.10.0 PyPI release that carries the
+DBU fix (klayout-tools#6897, open); **#225** on a `klt artifact verify` that
+finishes on the affected manifests; **#338**, the foundry conversation on the
+unmodified `nfet_10v0_asym` PCell, until after Run 3 (operator, 2026-11-29);
+**#12** is parked. #118 closed 2026-11-30 with both `10.*` rows `met`, and
+#267 closed 2026-11-23 with `sim/run_corners.py` gone from the tree.
 
 ## Not planned
 
-- A 32x32 array, on-die mux, SPI or sense path on the Run 3 chip (#203), or
-  on-die program-voltage generation (`spec/program-voltage-decision.md`).
+- A 32x32 array on the Run 3 attempt (#203); it targets the nine-bit (3 x 3)
+  SPI-addressed demo instead. The nine-bit request changes the attempt only.
 - Waivers, hand-edited PCell geometry or device swaps for Candidate 2 (#207).
 - Application or use-case content (`CLAUDE.md`). The repo is public under
   Apache-2.0 (PR #518); any further visibility change is the operator's.

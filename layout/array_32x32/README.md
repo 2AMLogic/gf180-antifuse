@@ -22,9 +22,11 @@ Native GF180D DRC on the same stream reported **259 unwaived markers on Ubuntu x
 
 **MDN.10d is an open violation on every Region II access device.** The native report counts markers per cell master: two on each of the four Region II access-cell masters. Each master is placed 88 times at 90°, so all 352 Region II 10 V access transistors carry the finding. The archived floorplan places the same transistor at 0° and does not report it. The rotation is this floorplan's own placement, so the [PDK PCell exception](../../spec/pdk-pcell-drc-exception-decision.md) does not cover it and it remains a violation to fix or to put to the operator. An isolated control places the unmodified transistor at 0° and at 90°: native DRC reports two MDN.10d markers on the rotated copy and none on the other. [Control script](compact/orientation_control.py) · [Control DRC markers](compact/orientation-control.lyrdb.gz)
 
-The pinned deck's MDN.10d check is direction-specific. It grows the poly-on-field region along x only (`sized(1.um, 0)`, `rule_decks/ldnmos.rb` line 240), so the same unmodified geometry passes at 0° and fails at 90°. This explains the finding and does not dispose of it: whether the process permits this transistor at 90° is undecided (issue #754).
+The pinned deck's MDN.10d check is direction-specific. It takes the poly over the transistor's N-type COMP (`ncomp.and(poly2_drawn)`), grows that region along x only (`sized(1.um, 0)`) and clips the result to poly (`rule_decks/ldnmos.rb` line 240), so the same unmodified geometry passes at 0° and fails at 90°. This explains the finding and does not dispose of it: whether the process permits this transistor at 90° is undecided (issue #754).
 
-The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the Ubuntu run does not report. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json) These macOS-only counts are not stable: a re-run on 2026-12-04 with the same binary, deck and GDS reported 353 markers, with MDP.4b at 43 instead of 90. Every rule the Ubuntu run reports had the same count in all three runs, so the Ubuntu run is the stable reference. The PDK decks call `pmap`, which macOS lacks; macOS runs need a stand-in on `PATH`.
+The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the Ubuntu run does not report. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json) These macOS-only counts are not stable: they vary from run to run. Three macOS runs of the same binary, deck and GDS reported 400, 353 and 323 markers, with MDP.4b at 90, 43 and 13; the last two ran on 2026-12-04, the third in the review of PR #755. Every rule the Ubuntu run reports had the same count in all three runs.
+
+**Ubuntu x86-64 is the reference platform for the native DRC counts of this stream.** A second Ubuntu run on 2026-12-05, with the same executable (SHA-256 `1e67b171…`), the same deck and the same GDS, returned the same 259 markers. The two databases agree marker by marker on rule, cell and shape and differ only in the deck path each generator records. [Second Ubuntu run](compact/repeats/linux-x86_64/evidence.json) · [Its raw database](compact/repeats/linux-x86_64/native.lyrdb.gz) · [Its run log](compact/repeats/linux-x86_64/native.log.gz) That evidence covers this one executable: no other Ubuntu build has run the stream, and the cause of the macOS variation is still unknown. MDN.10c, MDN.5c and MDP.4b therefore stay open for signoff, as they do for the archived floorplan below. The PDK decks call `pmap`, which macOS lacks; macOS runs need a stand-in on `PATH`.
 
 **The released KLT 0.9.2 LVS comparison is a mismatch for two reasons, and neither is a defect in the compact floorplan.** The recorded run kept parallel fingers separate (`combine_devices: false`). The compact selectors draw each of the 85 6 V pass gates as two parallel 10 µm fingers, where the reference lists one 20 µm device, so the deck extracts 3,596 devices against 3,511. That run matches 1,910 reference devices and 677 reference nets and reports 3,287 unmatched-device, 762 merged-net and 848 split-net findings. Its merged nets are the 89 nets on the 85 folded gates' own terminals (21 bit lines, 64 program lines, two bit-line groups and two program-line groups), 672 memory-cell nodes and `VDDH_II`. Further runs of the same stream separate the two causes:
 
@@ -48,6 +50,7 @@ uv run --script layout/array_32x32/compact/area.py
 uv run --script layout/array_32x32/generate.py --check
 uv run --script layout/array_32x32/check.py
 uv run --script layout/array_32x32/native_lvs.py --output /tmp/compact-lvs
+uv run --script layout/array_32x32/compact/repeat.py --output "$(mktemp -d)/linux"
 uv run --script layout/array_32x32/compact/klt_lvs.py --case combined --case two_finger_control --case fix_commit
 ```
 
@@ -91,7 +94,7 @@ recognizes only the 320 PMOS capacitors.
 | 10 V shifter body | In native LVS both LDPMOS bodies and sources reach VDDH. Removing the 52 CONTACTs from one inner N+ ring leaves just its body anonymous. The outer guard and original labels remain. Native LVS rejects it. |
 | 10 V shifter size | The official LDPMOS PCell draws two 4 µm fingers at minimum. Native LVS matches 8 µm total and rejects the original 5 µm source width. |
 | KLT 0.9.2 LVS | The released deck finds 3,511 devices on each side with fingers separate. It leaves 86 additional body nets on the 43 asymmetric shifters. Its LVS remains mismatched. [Report](lvs_report.json). The body nets are the deep N-well deck gap described under Verification. |
-| Curated DRC | 16,849 markers. The report assigns every marker to an asymmetric device or cell master. |
+| Curated DRC | 16,849 markers ([report](drc_report.json.gz)). The report assigns every marker to an asymmetric device or cell master. |
 | Native GF180D DRC | All 771 expected categories were checked. The parent reports 948 antenna markers. The regenerated macro reports zero in two runs. There are 263–266 other markers on both layouts; three MDP.4b markers in the imported ls_hv10 master vary between repeats. The archived report contains 266. A Linux replay of the same stream returns 252: none of the 14 archived MDN.10c, MDN.5c and MDP.4b markers reproduces. No waiver is applied. |
 
 The native comparison uses the twelve as-drawn bitcell geometries. Twenty-four
@@ -148,8 +151,12 @@ uvx --from klayout-tools==0.9.2 klt drc array_32x32.gds --engine klayout --pdk g
 
 `native_results.json` records strict pin matching and the native verdict
 separately for each control. The native inventory contains the 763 base categories and eight data-dependent
-density categories observed on both versions of this macro. Both DRC reports retain their complete marker
-coordinates in gzip-compressed JSON. A new native report names the executable that ran the deck beside it;
+density categories observed on both versions of this macro. Both DRC reports on the original floorplan
+(GDS SHA-256 `7aca0710…`, now `baseline/array_32x32.gds`) retain their complete marker
+coordinates in gzip-compressed JSON: [`drc_report.json.gz`](drc_report.json.gz) is the curated
+deck's (`klt drc --deck gf180mcu`, KLT 0.9.2, the `--deck gf180mcu` command above) and
+`drc_native_report.json.gz` the native deck's. Neither covers the compact floorplan, whose
+curated-deck counts are in `compact/evidence.json`. A new native report names the executable that ran the deck beside it;
 `replay.py` below does this for all three streams and keeps the raw database and log.
 
 ### Native MDN and MDP replay
