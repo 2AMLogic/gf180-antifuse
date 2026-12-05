@@ -9,8 +9,15 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #758**: docs: index unlisted spec records, experiments and directories
+
 ### 2026-12-04
 
+- **PR #756**: docs: record that the repo is public by operator decision
+- **PR #755**: docs(array_32x32): back the MDN.10d orientation control and record why it fires
+- **PR #752**: feat(array_32x32): compact floorplan with 9.39% open area in the device rectangle
 - **PR #751**: chore(repo-skills): install Repo Skills v0.27.8
 - **PR #747**: fix: verify digital well ties on the routed GDS
 - **Issue #631** (closed): Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
