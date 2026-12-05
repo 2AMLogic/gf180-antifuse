@@ -45,8 +45,8 @@ def table(header: list[str], rows: list[list[str]]) -> str:
 
 
 def num(x: float) -> str:
-    """A resistance in ohm without an exponent where plain digits are shorter to read."""
-    return f"{x:.4g}" if abs(x) < 1000 else f"{x:g}"
+    """A resistance in ohm to four significant digits, never in exponent notation."""
+    return f"{x:.4g}" if abs(x) < 1000 else f"{x:.0f}"
 
 
 def ua(amps: float | None) -> str:
@@ -85,6 +85,11 @@ def _pick(rows, name: str, key) -> tuple[float | None, str]:
     return (hit, hit_row.corner) if hit_row is not None else (None, "")
 
 
+def label(row: M.Row, vdd: bool = False) -> str:
+    """A row's corner, with the VDD point on the pad-path decks."""
+    return f"{row.corner}, VDD {row.supply['vdd']:g} V" if vdd and row.supply.get("vdd") is not None else row.corner
+
+
 def worst(rows, name: str) -> tuple[float | None, str]:
     """Largest |value| of one measurement over ``rows`` and its corner label."""
     return _pick(rows, name, abs)
@@ -119,11 +124,16 @@ def latch_of(row: M.Row, early: bool = False) -> float | None:
 
 
 def latch_stats(rows: list[M.Row], early: bool = False) -> tuple[int, int, int, str]:
-    """(latched, intact, inconclusive) at the deadline, and the completion time of the latched."""
+    """(latched, intact, inconclusive) at the deadline, and the completion time of the latched
+    as min / median / max; a figure at the first sample is censored there (``<=``)."""
     states = [M.classify(r.get("st_p50")) for r in rows]
     times = [t for t in (latch_of(r, early) for r in rows) if t is not None]
-    text = (f"{min(times) * 1e9:.2f} / {median(times) * 1e9:.2f} / {max(times) * 1e9:.2f}" if times else "none")
-    return states.count("ok"), states.count("fail"), states.count("inconclusive"), text
+    if not times:
+        return states.count("ok"), states.count("fail"), states.count("inconclusive"), "none"
+    first = (M.ST_EARLY_NS[0] if early else M.ST_SAMPLES_NS[0]) * 1e-9
+    show = lambda t: f"<= {t * 1e9:.2f}" if t <= first + 1e-15 else f"{t * 1e9:.2f}"  # noqa: E731
+    return states.count("ok"), states.count("fail"), states.count("inconclusive"), \
+        f"{show(min(times))} / {show(median(times))} / {show(max(times))}"
 
 
 def latched_by(rows: list[M.Row], late_ns: float, early: bool = False) -> int:
@@ -203,7 +213,8 @@ def filament_block(res, orient: str, params: dict, pin: float, vwl: float | None
 
 
 def current_block(res, orient: str, params: dict) -> str:
-    """Hold current per pin voltage and gate bias (1 ohm and median filament), with the budget counts."""
+    """Hold current per pin voltage and gate bias (1 ohm and median filament), both leaves pooled:
+    the leaf does not change the hold, so the maximum is over the 15 PVT x 2 leaf points."""
     if res is None or not res.rows:
         return "(no data)"
     out = []
@@ -213,17 +224,15 @@ def current_block(res, orient: str, params: dict) -> str:
             if not rows:
                 continue
             for access in M.ACCESS_SETS:
-                for z, label in ((M.filament_z(1.0, params), "1 ohm"), (0.0, "10 kohm")):
-                    for geom in M.GEOMS:
-                        tag = f"{access}_{geom}_{M.ztag(z)}"
-                        cur, corner = maxof(rows, f"{tag}_i")
-                        vals = [r.get(f"{tag}_i") for r in rows if r.get(f"{tag}_i") is not None]
-                        out.append([f"{pin:g}", "n/a" if vwl is None else f"{vwl:g}", f"`{access}`", geom, label,
-                                    ua(cur), corner,
-                                    f"{sum(1 for x in vals if x > M.HOLD_BUDGET_A)}/{len(vals)}",
-                                    f"{sum(1 for x in vals if x > M.I_TARGET_MAX_A)}/{len(vals)}"])
-    return table(["pin [V]", "WL [V]", "access", "leaf", "filament", "pin current [uA], max over PVT",
-                  "corner", "PVT points over 270 uA", "over 1 mA"], out)
+                for z, kind in ((M.filament_z(1.0, params), "1 ohm"), (0.0, "10 kohm")):
+                    tags = [f"{access}_{geom}_{M.ztag(z)}" for geom in M.GEOMS]
+                    vals = [(r.get(f"{tag}_i"), r.corner) for tag in tags for r in rows if r.get(f"{tag}_i") is not None]
+                    top, corner = max(vals, key=lambda x: x[0])
+                    out.append([f"{pin:g}", "n/a" if vwl is None else f"{vwl:g}", f"`{access}`", kind, ua(top), corner,
+                                f"{sum(1 for x, _c in vals if x > M.HOLD_BUDGET_A)}/{len(vals)}",
+                                f"{sum(1 for x, _c in vals if x > M.I_TARGET_MAX_A)}/{len(vals)}"])
+    return table(["pin [V]", "WL [V]", "access", "filament", "pin current [uA], max over PVT x leaves", "corner",
+                  "points over 270 uA", "over 1 mA"], out)
 
 
 def pin_ladder_block(hold_pl, hold_bl, params: dict) -> str:
@@ -259,20 +268,31 @@ def endpoint_fixed(results, orient: str, access: str, pin: float) -> str:
         ok, fail, inc, text = latch_stats(rows)
         out.append([f"{trp:g}", f"{ok}/{len(rows)}", str(fail), str(inc), text,
                     *(f"{latched_by(rows, t)}/{len(rows)}" for t in LATER)])
-    return table(["rise [ps]", "latched at the deadline (st >= 0.99)", "intact", "inconclusive",
+    text = table(["rise [ps]", "latched at the deadline (st >= 0.99)", "intact", "inconclusive",
                   "completion after onset, min / median / max [ns]", *(f"latched {t:g} ns later" for t in LATER)],
                  out)
+    if any(r.startswith("<=") for x in out for r in x[4:5]):
+        text += ("\n\nA completion marked ``<=`` happened before the first state sample "
+                 f"({M.ST_SAMPLES_NS[0]:g} ns after onset).")
+    return text
+
+
+def step_of(row: M.Row) -> float | None:
+    """The swept step of a Monte Carlo row: the pin rise (cell decks) or the pad voltage (pad decks)."""
+    return row.supply.get("vtrps", row.supply.get("vpp"))
 
 
 def mc_block(res, label: str, early: bool = False) -> str:
     """Success fraction per step: per corner and pooled, with Wilson intervals."""
     if res is None or not res.rows:
         return "(no data)"
-    step_of = lambda r: r.supply.get("vtrps", r.supply.get("vpp"))  # noqa: E731  (cell decks rise, pad decks pin)
     out = []
-    for step in sorted({step_of(r) for r in res.rows}):
+    for step in sorted({step_of(r) for r in res.rows if step_of(r) is not None}):
         rows = [r for r in res.rows if step_of(r) == step]
-        for corner in [*sorted({r.corner for r in rows}), "pooled"]:
+        corners = sorted({r.corner for r in rows})
+        if all(all(M.classify(r.get("st_p50")) == "ok" for r in rows if r.corner == c) for c in corners):
+            corners = []                      # every corner 100 %: the pooled row says it
+        for corner in [*corners, "pooled"]:
             sub = rows if corner == "pooled" else [r for r in rows if r.corner == corner]
             states = [M.classify(r.get("st_p50")) for r in sub]
             k, err = states.count("ok"), states.count("inconclusive")
@@ -295,9 +315,13 @@ def pad_fixed_block(res) -> str:
         pre = [r.get("blg_pre") for r in rows if r.get("blg_pre") is not None]
         out.append([f"{vpp:g}", f"{vdd:g}", f"{ok}/{len(rows)}", str(fail), str(inc), text,
                     f"{span(b2, 2)} / {span(b5, 2)}", span(pre, 2)])
-    return table(["pad [V]", "VDD [V]", "latched at the deadline", "intact", "inconclusive",
+    text = table(["pad [V]", "VDD [V]", "latched at the deadline", "intact", "inconclusive",
                   "completion after PROG_EN, min / median / max [ns]",
                   "switched line after 2 ns / 5 ns [V], over PVT", "switched line before the pulse [V]"], out)
+    if any(r.startswith("<=") for x in out for r in x[5:6]):
+        text += ("\n\nA completion marked ``<=`` happened before the first state sample "
+                 f"({M.ST_EARLY_NS[0]:g} ns after PROG_EN).")
+    return text
 
 
 def pad_hold_block(res) -> str:
@@ -306,17 +330,18 @@ def pad_hold_block(res) -> str:
     out = []
     for vpp in sorted({r.supply.get("vpp") for r in res.rows}):
         rows = [r for r in res.rows if r.supply.get("vpp") == vpp]
-        cur, corner = maxof(rows, "ipin_dead")
-        inrush, _ = maxof(rows, "ipin_mx")
-        cells = [f"{vpp:g}", str(len(rows)), ma(cur), corner, ma(inrush)]
+        cur = max((r.get("ipin_dead"), label(r, True)) for r in rows if r.get("ipin_dead") is not None)
+        inrush = max(r.get("ipin_mx") for r in rows if r.get("ipin_mx") is not None)
+        cells = [f"{vpp:g}", str(len(rows)), ma(cur[0]), cur[1], ma(inrush)]
         for k in M.ACCESS_PAIRS:
             val, _c = worst(rows, f"sel_{k}")
             cells.append("n/a" if val is None else f"{val:.3f}")
         pair, top, pcorner = "", 0.0, ""
         for k in M.ACCESS_PAIRS:
-            val, c = worst(rows, f"sel_{k}")
-            if val is not None and val > top:
-                pair, top, pcorner = k, val, c
+            val = max(((abs(r.get(f"sel_{k}")), label(r, True)) for r in rows if r.get(f"sel_{k}") is not None),
+                      default=(0.0, ""))
+            if val[0] > top:
+                pair, top, pcorner = k, val[0], val[1]
         bl = [r.get("vbl_dead") for r in rows if r.get("vbl_dead") is not None]
         over_budget = sum(1 for r in rows if (r.get("ipin_dead") or 0.0) > M.HOLD_BUDGET_A)
         over_target = sum(1 for r in rows if (r.get("ipin_dead") or 0.0) > M.I_TARGET_MAX_A)
@@ -368,20 +393,68 @@ def endpoint_counts(results, orient: str, access: str, pin: float, trp: float) -
 
 
 def mc_yield(res, step: float) -> tuple[int, int]:
+    """(latched, n) of a Monte Carlo deck at one swept step, pooled over PVT."""
     if res is None:
         return 0, 0
-    rows = [r for r in res.rows if res.rows and r.supply.get("vtrps", r.supply.get("vpp")) == step]
+    rows = [r for r in res.rows if step_of(r) == step]
     return sum(1 for r in rows if M.classify(r.get("st_p50")) == "ok"), len(rows)
+
+
+def mc_text(res, step: float) -> str:
+    k, n = mc_yield(res, step)
+    if n == 0:
+        return "(no data)"
+    lo, hi = M.wilson(k, n)
+    return f"{k}/{n}, yield {k / n:.3f} [{pct(lo)}, {pct(hi)}]"
+
+
+def ballast_note(hold_pl, results, params: dict) -> str:
+    """Derived, not simulated: the ballast that would hold the access device at its rating."""
+    rows = hold_rows(hold_pl, "pl", M.PIN_HOLD_REF, M.WL_V[0])
+    tag = f"drawn_gmin_{M.ztag(M.filament_z(1.0, params))}"
+    if not rows:
+        return "(no data)"
+    low, corner = min(((r.get(f"{tag}_i"), r.corner) for r in rows if r.get(f"{tag}_i") is not None),
+                      default=(None, ""))
+    if low is None:
+        return "(no data)"
+    need = (M.PIN_HOLD_REF - M.ACCESS_LIMIT_V) / low
+    tau = [need * cp * 1e9 for cp in (M.CP_ENDPOINT, M.CP_QUAL)]
+    lost = [trp for trp in M.TRP_PS_FIXED
+            if endpoint_counts(results, "pl", "drawn", M.PIN_END_REF, float(trp)) == (0, 30)]
+    edge = (f"as long as the {min(lost) / 1000:g} .. {max(lost) / 1000:g} ns rungs of Finding 3, none of whose "
+            "30 cases latched by the deadline" if lost else "an edge Finding 3 grades")
+    return (f"**Derived, not simulated.** Every rung of the PL-driven ladder draws nearly the same current: the "
+            "hold is set by the access device, not by the filament. A ballast that holds the access device at or "
+            f"below {M.ACCESS_LIMIT_V:g} V at a {M.PIN_HOLD_REF:g} V pin therefore needs "
+            f"R >= ({M.PIN_HOLD_REF:g} - {M.ACCESS_LIMIT_V:g}) V / I_min = {M.PIN_HOLD_REF - M.ACCESS_LIMIT_V:.2f} V / "
+            f"{ua(low)} uA = **{need / 1e3:.1f} kohm**, with I_min the smallest access-limited current over PVT "
+            f"({corner}). The committed ballast is {M.RB_MIN:g} .. {M.RB_MAX:g} ohm. With the "
+            f"{M.CP_ENDPOINT * 1e15:g} .. {M.CP_QUAL * 1e15:g} fF shunt that ballast is an RC rise of "
+            f"{tau[0]:.1f} .. {tau[1]:.1f} ns (90 % after {2.303 * tau[0]:.1f} .. {2.303 * tau[1]:.1f} ns), "
+            f"{edge}.")
+
+
+def turnon_text(res) -> str:
+    """How far the committed path's switched line has risen 2 ns and 5 ns after PROG_EN."""
+    if res is None or not res.rows:
+        return "(no data)"
+    out = []
+    for name in ("blg_p2", "blg_p5"):
+        frac = [100 * r.get(name) / r.supply["vpp"] for r in res.rows
+                if r.get(name) is not None and r.supply.get("vpp")]
+        out.append(f"{min(frac):.0f} .. {max(frac):.0f} % of the pad" if frac else "n/a")
+    return f"{out[0]} 2 ns after PROG_EN and {out[1]} after 5 ns, over PVT and VDD"
 
 
 def findings(results, params: dict) -> str:
     """The verdict table: each finding as filed, its control, and the drawn cell.
 
-    A verdict is typed only from saved measurements; a finding whose decks
+    Every figure is read from a saved measurement; a finding whose decks
     saved nothing reads "(no data)".
     """
     z1 = M.filament_z(1.0, params)
-    t1, t_med = f"drawn_gmin_{M.ztag(z1)}", f"drawn_gmin_{M.ztag(0.0)}"
+    b1, t1, t_med = (f"bench030_gmin_{M.ztag(z1)}", f"drawn_gmin_{M.ztag(z1)}", f"drawn_gmin_{M.ztag(0.0)}")
     hold_pl, hold_bl = results.get("hold_pl"), results.get("hold_bl")
     rows_pl = hold_rows(hold_pl, "pl", M.PIN_HOLD_REF, M.WL_V[0])
     rows_bl = hold_rows(hold_bl, "bl", M.PIN_HOLD_REF)
@@ -389,31 +462,38 @@ def findings(results, params: dict) -> str:
     nodata = "(no data)"
 
     # --- 1. access-device terminal stress
-    control = worst_pair(rows_pl, f"bench030_gmin_{M.ztag(z1)}")
+    ctl_cur, ctl_corner = maxof(rows_pl, f"{b1}_i")
+    ctl_cn = next((r.get(f"{b1}_vcn") for r in rows_pl if r.corner == ctl_corner), None)
     pair_pl, top_pl, corner_pl = worst_pair(rows_pl, t1)
-    top_med = worst_pair(rows_pl, t_med)[1]
+    low_pl = min((abs(r.get(f"{t1}_{pair_pl}")) for r in rows_pl if r.get(f"{t1}_{pair_pl}") is not None),
+                 default=0.0)
+    med_pair, top_med, _c = worst_pair(rows_pl, t_med)
     pair_bl, top_bl, corner_bl = worst_pair(rows_bl, t1)
+    ds_bl = worst(rows_bl, f"{t1}_bc")[0]
     stressed = [M.filament_ohms(z, params) for z in M.z_grid(params)
                 if worst_pair(rows_pl, f"drawn_gmin_{M.ztag(z)}")[1] > M.ACCESS_LIMIT_V]
     if not rows_pl or not rows_bl:
         verdict = nodata
     elif top_pl > M.ACCESS_LIMIT_V and top_bl > M.ACCESS_LIMIT_V:
-        verdict = ("**REPRODUCED** in both orientations, and not only for the forced short: at this pin the "
-                   f"drawn cell overstresses the access device up to a {num(max(stressed))} ohm filament "
-                   "(PL-driven ladder)" if stressed else "**REPRODUCED** in both orientations")
+        verdict = ("**REPRODUCED** in both orientations, at every filament on the ladder: the drawn cell holds "
+                   "more than 6.0 V on its access device even at the 10 kohm median filament"
+                   if len(stressed) == len(M.z_grid(params)) else
+                   f"**REPRODUCED** in both orientations; overstressed up to a {num(max(stressed))} ohm filament"
+                   if stressed else "**REPRODUCED** in both orientations")
     else:
         verdict = "**REFUTED**: no access terminal pair exceeds 6.0 V in the hold"
     rows.append([
         "1. Access-device terminal stress",
         "about 8.40 V on the 6 V access MOS at 9.85 V",
-        f"PL-driven, `bench030`: {control[0]} {control[1]:.3f} V ({control[2]})" if rows_pl else nodata,
-        f"PL-driven, 1 ohm: {pair_pl} {top_pl:.3f} V ({corner_pl}); 10 kohm filament: {top_med:.3f} V. "
-        f"BL-driven (`ride`), 1 ohm: {pair_bl} {top_bl:.3f} V ({corner_bl})" if rows_pl and rows_bl else nodata,
+        f"PL-driven, `bench030`, 1 ohm: CN {v(ctl_cn)} V at {ctl_corner} (PR #640: {M.PR640['hold_cn_v']:.5f} V); "
+        f"worst pair over PVT {worst_pair(rows_pl, b1)[0]} {worst_pair(rows_pl, b1)[1]:.3f} V" if rows_pl else nodata,
+        f"PL-driven, 1 ohm: {pair_pl} {top_pl:.3f} V worst over PVT ({corner_pl}), {low_pl:.3f} V at the "
+        f"fastest corner; 10 kohm filament: {med_pair} {top_med:.3f} V. BL-driven (`ride`), 1 ohm: {pair_bl} "
+        f"{top_bl:.3f} V ({corner_bl}); drain-source {ds_bl:.3f} V" if rows_pl and rows_bl else nodata,
         verdict,
     ])
 
     # --- 2. hold current
-    control_i = maxof(rows_pl, f"bench030_gmin_{M.ztag(z1)}_i")[0]
     drawn_i, drawn_c = maxof(rows_pl, f"{t1}_i")
     drawn_bl, drawn_bl_c = maxof(rows_bl, f"{t1}_i")
     vals = [r.get(f"{t1}_i") for r in rows_pl if r.get(f"{t1}_i") is not None]
@@ -433,7 +513,8 @@ def findings(results, params: dict) -> str:
     rows.append([
         "2. Hold current",
         "307.6 uA against the 270 uA hold budget",
-        f"PL-driven, `bench030`: {ua(control_i)} uA" if vals else nodata,
+        f"PL-driven, `bench030`: {ua(ctl_cur)} uA at {ctl_corner} (PR #640: {M.PR640['hold_supply_a'] * 1e6:.3f} uA)"
+        if vals else nodata,
         f"PL-driven: {ua(drawn_i)} uA ({drawn_c}); {over[0]}/{len(vals)} PVT points over 270 uA, "
         f"{over[1]}/{len(vals)} over 1 mA. BL-driven (`ride`): {ua(drawn_bl)} uA ({drawn_bl_c}); "
         f"{over[2]}/{len(vals_bl)} over 270 uA, {over[3]}/{len(vals_bl)} over 1 mA" if vals and vals_bl else nodata,
@@ -441,41 +522,56 @@ def findings(results, params: dict) -> str:
     ])
 
     # --- 3. the 50 ns endpoint against the pin rise time
-    counts = {}
-    for label, orient, access in (("bench030", "pl", "bench030"), ("drawn", "pl", "drawn"), ("bl", "bl", "drawn")):
-        counts[label] = [(t, *endpoint_counts(results, orient, access, M.PIN_END_REF, float(t)))
-                         for t in (M.TRP_PS_MC if label == "bl" else M.TRP_PS_FIXED)]
-    mc = [(t, *mc_yield(results.get("end_mc_pl_drawn_gmin_v9p65"), float(t))) for t in M.TRP_PS_MC]
-    pad = [(pin, *mc_yield(results.get("pad_end"), pin)) for pin in M.PIN_PAD_END]
-    pad_mc = [(pin, *mc_yield(results.get("pad_mc_end"), pin)) for pin in M.PIN_PAD_END]
-    ctl = next(((t, k, n) for t, k, n in counts["drawn"] if t == M.TRP_PS_FIXED[0]), (0, 0, 0))
-    intact_ctl = sum(1 for g in M.GEOMS for r in (results.get(f"end_pl_drawn_{g}_v9p5").rows
-                                                 if results.get(f"end_pl_drawn_{g}_v9p5") else [])
-                     if M.classify(r.get("st_p50")) == "fail")
-    needed = [n for _t, _k, n in counts["bench030"] + counts["drawn"] + counts["bl"]]   # the verdict's own decks
+    counts = {label: [(t, *endpoint_counts(results, orient, access, M.PIN_END_REF, float(t))) for t in M.TRP_PS_FIXED]
+              for label, orient, access in (("bench030", "pl", "bench030"), ("drawn", "pl", "drawn"), ("bl", "bl", "drawn"))}
+
+    def at(label: str, trp: float) -> tuple[int, int]:
+        return next(((k, n) for t, k, n in counts[label] if t == trp), (0, 0))
+
     def show(seq, unit):
         return ", ".join(f"{k}/{n} at {t:g} {unit}" for t, k, n in seq) if seq and min(n for _t, _k, n in seq) \
             else nodata
 
-    if not needed or min(needed) == 0:
+    cell_mc = [mc_yield(results.get("end_mc_pl_drawn_gmin_v9p65"), float(t)) for t in M.TRP_PS_MC]
+    pad_mc = [mc_yield(results.get("pad_mc_end"), pin) for pin in M.PIN_PAD_END]
+    intact_ctl = sum(1 for g in M.GEOMS for r in (results.get(f"end_pl_drawn_{g}_v9p5").rows
+                                                 if results.get(f"end_pl_drawn_{g}_v9p5") else [])
+                     if M.classify(r.get("st_p50")) == "fail")
+    if min(n for _t, _k, n in counts["bench030"] + counts["drawn"] + counts["bl"]) == 0 or \
+            min(n for _k, n in cell_mc + pad_mc) == 0:
         verdict = nodata
     else:
-        first, last = counts["bench030"][0], next(c for c in counts["bench030"] if c[0] == 3000)
-        a, b, n = first[1], last[1], first[2]
+        a, n = at("bench030", float(M.TRP_PS_FIXED[0]))
+        b, _ = at("bench030", 3000.0)
+        d1, _ = at("drawn", 1000.0)
+        d2, _ = at("drawn", 2000.0)
+        mc3 = mc_text(results.get("end_mc_pl_drawn_gmin_v9p65"), 3000.0)
+        pad = results.get("pad_end")
+        late = [t for t in (latch_of(r, True) for r in pad.rows) if t is not None] if pad and pad.rows else []
         head = ("The control reproduces PR #640 (30/30 to 0/30). " if (a, b, n) == (n, 0, 30)
                 else f"The control reads {a}/{n} at 10 ps and {b}/{n} at 3 ns (PR #640: 30/30 and 0/30). ")
-        verdict = (head + "**REPRODUCED** in PR #640's bench at the drawn width. It is a property of the edge "
-                   "that reaches the ballast, not of the bench alone: with the pad held at DC the committed "
-                   "leg shapes that edge, and the endpoint then follows the pad voltage (committed-path "
-                   "rows)")
+        late3 = sum(1 for g in M.GEOMS for r in (results.get(f"end_pl_drawn_{g}_v9p65").rows
+                                                if results.get(f"end_pl_drawn_{g}_v9p65") else [])
+                    if r.supply.get("vtrps") == 3000.0 and (t := latch_of(r)) is not None
+                    and t <= M.T_DEADLINE + LATER[1] * 1e-9)
+        verdict = (head + f"**REPRODUCED** in PR #640's bench at the drawn width: {d1}/{n} at 1 ns, {d2}/{n} at "
+                   f"2 ns, 0/{n} at 3 ns ({late3} of {n} latch within 2 ns after the deadline); Monte Carlo at "
+                   f"3 ns: {mc3}. With the pad held at DC the committed leg "
+                   "shapes the edge (" + turnon_text(pad) + ") and the endpoint follows the pad voltage: "
+                   + ", ".join(f"{mc_text(results.get('pad_mc_end'), pin)} at {pin:g} V" for pin in M.PIN_PAD_END)
+                   + ". " + (f"Through the committed path the fixed-quantile cells that latch complete "
+                             f"{min(late) * 1e9:.1f} .. {max(late) * 1e9:.1f} ns after PROG_EN, inside the "
+                             f"{M.T_DEADLINE * 1e9:g} ns deadline" if late else ""))
     rows.append([
         "3. 50 ns endpoint against the pin rise time",
         "30/30 at 10 ps, 0/30 at 3 ns (9.65 V, quantile 0.999)",
-        show(counts["bench030"], "ps") if min(n for _t, _k, n in counts["bench030"]) else nodata,
-        f"PL-driven drawn: {show(counts['drawn'], 'ps')}; BL-driven drawn: {show(counts['bl'], 'ps')}. "
-        f"Monte Carlo, PL-driven drawn: {show(mc, 'ps')}. Negative control at 9.50 V: {intact_ctl} intact. "
-        f"Committed path (pad DC, PROG_EN step), fixed quantile: {show(pad, 'V')}; Monte Carlo: "
-        f"{show(pad_mc, 'V')}",
+        show(counts["bench030"], "ps"),
+        f"PL-driven drawn: {show(counts['drawn'], 'ps')}; BL-driven drawn: "
+        + ", ".join(f"{k}/{n} at {t:g} ps" for t, k, n in counts["bl"] if t in M.TRP_PS_MC)
+        + f". Monte Carlo, PL-driven drawn: " + ", ".join(f"{k}/{n} at {t:g} ps" for (k, n), t in zip(cell_mc, M.TRP_PS_MC))
+        + f". Negative control at 9.50 V: {intact_ctl} intact. Committed path (pad DC, PROG_EN step), fixed "
+        "quantile: " + show([(pin, *mc_yield(results.get("pad_end"), pin)) for pin in M.PIN_PAD_END], "V")
+        + "; Monte Carlo: " + ", ".join(f"{k}/{n} at {pin:g} V" for (k, n), pin in zip(pad_mc, M.PIN_PAD_END)),
         verdict,
     ])
     return table(["finding", "as filed (PR #640 review)", "control, PR #640's own bench width",
@@ -603,7 +699,11 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     add("")
     add("Every request names `\"backend\": \"batch\"`; no local grid was run. `units` counts PVT points, or "
         "Monte Carlo samples, with a saved measurement. Every unit's measurements are in the stored reports; "
-        "the hold and pad-path decks also store each unit's deck and ngspice log.")
+        "the deterministic hold and pad-path decks also store each unit's deck and ngspice log. The submitting "
+        f"client was klt `{str(prov.get('klt_version', 'n/a')).removeprefix('klt ')}`, the runner klt "
+        f"{', '.join(sorted({v for res in results.values() for v in M.runner_versions(res)})) or 'n/a'} "
+        "(`runner_version_check: warn`, as every committed experiment): the requests use only `.meas` cards, "
+        "DC-source supply sweeps, process bundles and the `monte_carlo` block.")
     add("")
     add("## Result")
     add("")
@@ -641,15 +741,18 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     add("")
     add(filament_block(hold_pl, "pl", params, M.PIN_HOLD_REF, M.WL_V[0]))
     add("")
+    add(ballast_note(hold_pl, results, params))
+    add("")
     add(f"Filament ladder of the drawn `Gmin` leaf at pin {M.PIN_HOLD_REF:g} V, BL-driven (`ride`):")
     add("")
     add(filament_block(hold_bl, "bl", params, M.PIN_HOLD_REF, None))
     add("")
     add("### Finding 2 -- hold current")
     add("")
-    add("Current the pin supplies in the hold (1 ohm forced filament and the 10 kohm median), maximum over "
-        "the 15 PVT points; the last two columns count the PVT points above PR #640's proposed "
-        f"{M.HOLD_BUDGET_A * 1e6:g} uA and above the {M.I_TARGET_MAX_A * 1e3:g} mA ballast-sizing target.")
+    add("Current the pin supplies in the hold (1 ohm forced filament and the 10 kohm median), maximum over the "
+        "15 PVT points of both leaves: the leaf does not change the hold. The last two columns count those 30 "
+        f"points above PR #640's proposed {M.HOLD_BUDGET_A * 1e6:g} uA and above the "
+        f"{M.I_TARGET_MAX_A * 1e3:g} mA ballast-sizing target.")
     add("")
     add("**PL-driven**:")
     add("")
@@ -668,16 +771,27 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
         "cases of PR #640.")
     add("")
     for orient, access in (("pl", "bench030"), ("pl", "drawn"), ("bl", "drawn")):
-        for pin in (M.PIN_END_REF, M.PIN_END_CONTROL):
-            add(f"**{orient}-driven, `{access}`**, pin {pin:g} V"
-                + (" (PR #640's negative control)" if pin == M.PIN_END_CONTROL else "") + ":")
-            add("")
-            add(endpoint_fixed(results, orient, access, pin))
-            add("")
+        add(f"**{orient}-driven, `{access}`**, pin {M.PIN_END_REF:g} V:")
+        add("")
+        add(endpoint_fixed(results, orient, access, M.PIN_END_REF))
+        add("")
+    parts = []
+    for orient, access in (("pl", "bench030"), ("pl", "drawn"), ("bl", "drawn")):
+        rows = [r for g in M.GEOMS for r in (results.get(f"end_{orient}_{access}_{g}_v9p5").rows
+                                             if results.get(f"end_{orient}_{access}_{g}_v9p5") else [])]
+        states = [M.classify(r.get("st_p50")) for r in rows]
+        parts.append(f"{orient}-driven `{access}`: {states.count('ok')} latched, {states.count('fail')} intact, "
+                     f"{states.count('inconclusive')} inconclusive of {len(rows)}")
+    add("PR #640's negative control at 9.50 V, quantile 0.999, every rise time of the ladder, by the deadline: "
+        + "; ".join(parts) + ".")
+    add("")
     add(f"**Monte Carlo**, PL-driven, drawn `Gmin`, pin {M.PIN_END_REF:g} V -- success fraction against the "
         "pin rise time:")
     add("")
     add(mc_block(results.get("end_mc_pl_drawn_gmin_v9p65"), "rise [ps]"))
+    add("")
+    add(f"{M.MC_N} samples per PVT point, {M.MC_N * len(M.PROCESS) * len(M.TEMPS)} per rise time. A step where "
+        "every corner is 100 % shows its pooled row only.")
     add("")
     add("### The committed path: pad, program leg, selectors, drawn cell")
     add("")
@@ -685,9 +799,13 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
         "`VDDH_I` rides on the pad (`ride`). Schematic level: no extracted wiring; a "
         f"{M.CP_PAD * 1e15:g} fF shunt stands on the switched line.")
     add("")
-    add(f"**Endpoint**, quantile {M.Q_HI:g}, site (1,1) `Gmin`:")
+    add(f"**Endpoint**, quantile {M.Q_HI:g}, site (1,1) `Gmin`. The committed path carries no intact-cell load "
+        "placeholder, so its oxide sees the pad voltage itself; in the cell decks PR #640's 10 uA placeholder "
+        "drops up to 0.11 V across the endpoint ballast.")
     add("")
     add(pad_fixed_block(results.get("pad_end")))
+    add("")
+    add("Turn-on of the committed leg: the switched line reaches " + turnon_text(results.get("pad_end")) + ".")
     add("")
     add("**Endpoint, Monte Carlo** (step = pad voltage in V):")
     add("")
@@ -697,6 +815,8 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     add("")
     add(pad_hold_block(results.get("pad_hold")))
     add("")
+    add("Gate to bulk is VDD + pad, the `ride` drive itself: the same at every corner of a VDD point.")
+    add("")
     add("## Limits of these decks")
     add("")
     add("- The breakdown element, its kinetics and the filament distribution are simulation assumptions. "
@@ -705,8 +825,8 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     add("- The pad-path decks are schematic level: the selectors and the leg are the committed subcircuits, "
         "but there is no extracted wiring resistance or capacitance, and the sequencer's PROG_EN is an ideal "
         "10 ps step one clock wide. The switched line's shunt is a place-holder, not an extraction. Under "
-        "`uic` the switched line settles where the start-up transient leaves it; that value is stored per "
-        "corner.")
+        "`uic` the switched line settles a few volts high before the pulse (the last column of the endpoint "
+        "table), far below any breakdown field; the real floating line settles where leakage leaves it.")
     add("- The unselected cells carry no breakdown element: same-row neighbour disturb (PR #640 review item "
         "F4) is not measured here; `sim/demo-legs-post-layout/` covers it at the demo bias.")
     add("- The leg's and the selectors' own terminal stresses at these pin voltages are in "

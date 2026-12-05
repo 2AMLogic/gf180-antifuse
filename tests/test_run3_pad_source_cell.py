@@ -475,7 +475,9 @@ class Record(unittest.TestCase):
         self.assertEqual(RENDER.pad_hold_block(None), "(no data)")
         self.assertEqual(RENDER.mc_block(None, "x"), "(no data)")
         cur = RENDER.current_block(res, "pl", M.breakdown_params())
-        self.assertIn(f"| {M.PIN_HOLD_REF:g} | {M.WL_V[0]:g} | `drawn` | gmin | 1 ohm | 300.000 | typical/-40C | 15/15 | 0/15 |", cur)
+        # both leaves are pooled: the maximum is over the 15 PVT x 2 leaf points
+        self.assertIn(f"| {M.PIN_HOLD_REF:g} | {M.WL_V[0]:g} | `drawn` | 1 ohm | 300.000 | typical/-40C | 30/30 | 0/30 |", cur)
+        self.assertEqual(cur.count("| `drawn` |"), 2 * len({r.supply["vset"] for r in res.rows}) * len(M.WL_V))
 
     def test_latch_tables_pool_both_leaves(self):
         results = self.results()
