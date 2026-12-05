@@ -74,7 +74,13 @@ def two_finger_reference(source):
 
 
 def run_lvs(request, output, klt=KLT):
-    """Run ``klt lvs`` on one request and return the report it wrote."""
+    """Run ``klt lvs`` on one request and return the report it wrote.
+
+    ``klt`` runs in ``HERE``, so both paths are made absolute against the
+    caller's working directory first.
+    """
+    request = Path(request).resolve()
+    output = Path(output).resolve()
     completed = subprocess.run(
         [
             *klt,
@@ -127,6 +133,7 @@ def main():
     )
     parser.add_argument("--output", type=Path, default=HERE)
     args = parser.parse_args()
+    args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         for case in args.case:

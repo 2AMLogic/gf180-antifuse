@@ -56,6 +56,39 @@ class CuratedLvsTest(unittest.TestCase):
     def digest(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
+    def test_run_lvs_resolves_relative_paths_against_the_caller(self):
+        import os
+        import subprocess
+        import sys
+        import tempfile
+        from unittest import mock
+
+        report = {"category_counts": {}}
+        seen = {}
+
+        def fake_run(command, cwd, **kwargs):
+            out = Path(command[command.index("-o") + 1])
+            seen["out"], seen["request"], seen["cwd"] = out, Path(command[2]), cwd
+            with gzip.open(out, "wt") as stream:
+                json.dump(report, stream)
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as work:
+            old = os.getcwd()
+            os.chdir(work)
+            try:
+                with mock.patch.object(self.runner.subprocess, "run", fake_run):
+                    result = self.runner.run_lvs(
+                        Path("req.json"), Path("out.json.gz"), [sys.executable]
+                    )
+                expected = Path(work).resolve()
+            finally:
+                os.chdir(old)
+            self.assertEqual(result, report)
+            self.assertEqual(seen["out"], expected / "out.json.gz")
+            self.assertEqual(seen["request"], expected / "req.json")
+            self.assertNotEqual(seen["cwd"], expected)
+
     def test_combined_report_is_bound_to_the_committed_stream(self):
         for key in ("counts", "category_counts"):
             self.assertEqual(self.combined[key], self.separate["combined"][key])
