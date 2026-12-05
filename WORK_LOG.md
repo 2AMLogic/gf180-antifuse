@@ -11,6 +11,12 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-05
 
+- **PR #769**: docs: restate README and ROADMAP status from a 2026-12-05 re-check
+- **PR #768**: chore: remove six unreferenced by-products, name three kept reports
+- **PR #767**: fix: run KLayout-dependent layout tests in CI, failing on skips
+- **Issue #764** (closed): Root README and roadmap: stale tool-version, count and status statements
+- **Issue #763** (closed): Decide on nine tracked files that nothing references
+- **Issue #761** (closed): KLayout-dependent layout tests are skipped in CI
 - **PR #758**: docs: index unlisted spec records, experiments and directories
 
 ### 2026-12-04
