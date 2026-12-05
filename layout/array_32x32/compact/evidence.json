@@ -261,7 +261,7 @@
         "sha256": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
         "line": 240,
         "text": "mdn_10d_field   = ncomp.and(poly2_drawn).sized(1.um, 0).and(poly2_drawn)",
-        "note": "The poly-on-field region is grown along x only, so the check depends on device orientation."
+        "note": "The poly-over-ncomp region is grown along x only and the result is clipped to poly, so the check depends on device orientation."
       }
     },
     "ubuntu_x86_64": {
@@ -311,6 +311,35 @@
       },
       "database": null,
       "note": "Same binary, deck and GDS as macos_arm64. Only MDP.4b differs (90 recorded, 43 here). Counts only; the marker database of this run is not committed."
+    },
+    "ubuntu_x86_64_rerun": {
+      "date": "2026-12-05",
+      "host": "Ubuntu 24.04.4 LTS, x86_64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "declared_categories": 770,
+      "marker_count": 259,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "markers_identical_to_first_run": true,
+      "database": "repeats/linux-x86_64/native.lyrdb.gz",
+      "log": "repeats/linux-x86_64/native.log.gz",
+      "record": "repeats/linux-x86_64/evidence.json",
+      "note": "Same executable digest, deck and GDS as ubuntu_x86_64. Every marker matches in rule, cell and shape; the two databases differ only in the deck path their generators record."
     }
   },
   "curated_drc": {
@@ -382,6 +411,229 @@
       "layout_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
       "reference_sha256": "4462a6d8da9e1852bfcfabef5ac1d5e92f6d7dda4335a1260c7751b0a091a002",
       "extracted_netlist": null
+    },
+    "request": "../lvs_request.json",
+    "runner": "klt_lvs.py",
+    "combined": {
+      "report": "curated-lvs.json.gz",
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 1697,
+          "reference": 1611,
+          "matched": 1524
+        },
+        "devices": {
+          "layout": 2944,
+          "reference": 2944,
+          "matched": 2858
+        },
+        "pins": {
+          "layout": 75,
+          "reference": 75,
+          "matched": 76
+        }
+      },
+      "category_counts": {
+        "device.body_unverified": 1,
+        "device.geometry_not_compared": 3,
+        "device.placeholder_value": 3,
+        "device.unmatched": 86,
+        "net.merged": 1,
+        "net.split": 87,
+        "topology": 1,
+        "topology.flattened": 1
+      },
+      "unmatched_devices": {
+        "pfet": 86
+      },
+      "merged_nets": [
+        "VDDH_II"
+      ],
+      "split_nets": {
+        "named": [
+          "VDDH_II"
+        ],
+        "anonymous": 86
+      }
+    },
+    "two_finger_control": {
+      "report": "curated-lvs-two-finger-control.json.gz",
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 1697,
+          "reference": 1611,
+          "matched": 1524
+        },
+        "devices": {
+          "layout": 3596,
+          "reference": 3596,
+          "matched": 3424
+        },
+        "pins": {
+          "layout": 75,
+          "reference": 75,
+          "matched": 76
+        }
+      },
+      "category_counts": {
+        "device.body_unverified": 1,
+        "device.geometry_not_compared": 3,
+        "device.placeholder_value": 3,
+        "device.unmatched": 172,
+        "net.merged": 1,
+        "net.split": 87,
+        "topology": 1,
+        "topology.flattened": 1
+      },
+      "unmatched_devices": {
+        "pfet": 172
+      },
+      "merged_nets": [
+        "VDDH_II"
+      ],
+      "split_nets": {
+        "named": [
+          "VDDH_II"
+        ],
+        "anonymous": 86
+      },
+      "reference_sha256": "7625170972110aadc5a2d0cab9a9acdf62f9de1188ec3d541e751297ec8705f7"
+    },
+    "fix_commit": {
+      "report": "curated-lvs-fix-08a0865f.json.gz",
+      "klt_git_commit": "08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71",
+      "fix": "klayout-tools#8896",
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 1611,
+          "reference": 1611,
+          "matched": 1611
+        },
+        "devices": {
+          "layout": 2944,
+          "reference": 2944,
+          "matched": 2944
+        },
+        "pins": {
+          "layout": 75,
+          "reference": 75,
+          "matched": 75
+        }
+      },
+      "category_counts": {
+        "device.geometry_not_compared": 3,
+        "device.placeholder_value": 3,
+        "topology": 1,
+        "topology.flattened": 1
+      },
+      "category_error_counts": {},
+      "body_verification": "verified",
+      "inspected_bodies": 1920
+    },
+    "release_0_10_0": {
+      "combined": {
+        "report": "curated-lvs-0.10.0.json.gz",
+        "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1697,
+            "reference": 1611,
+            "matched": 1524
+          },
+          "devices": {
+            "layout": 2944,
+            "reference": 2944,
+            "matched": 2858
+          },
+          "pins": {
+            "layout": 75,
+            "reference": 75,
+            "matched": 76
+          }
+        },
+        "category_counts": {
+          "device.body_unverified": 1,
+          "device.geometry_not_compared": 3,
+          "device.placeholder_value": 3,
+          "device.unmatched": 86,
+          "net.merged": 1,
+          "net.split": 87,
+          "topology": 1,
+          "topology.flattened": 1
+        },
+        "unmatched_devices": {
+          "pfet": 86
+        },
+        "merged_nets": [
+          "VDDH_II"
+        ],
+        "split_nets": {
+          "named": [
+            "VDDH_II"
+          ],
+          "anonymous": 86
+        },
+        "body_verification": "unverified"
+      },
+      "combine_incomplete": {
+        "report": "curated-lvs-0.10.0-combine-incomplete.json.gz",
+        "command": "the combined request with --format json and a .json output path",
+        "runs": {
+          "combine_incomplete": 6,
+          "combined": 3
+        },
+        "status": "inconclusive",
+        "counts": {
+          "nets": {
+            "layout": 1697,
+            "reference": 1611,
+            "matched": 677
+          },
+          "devices": {
+            "layout": 3596,
+            "reference": 3511,
+            "matched": 1910
+          },
+          "pins": {
+            "layout": 75,
+            "reference": 75,
+            "matched": 80
+          }
+        },
+        "category_counts": {
+          "device.body_unverified": 1,
+          "device.combine_incomplete": 1,
+          "device.geometry_not_compared": 3,
+          "device.placeholder_value": 3,
+          "device.unmatched": 3287,
+          "net.merged": 762,
+          "net.split": 848,
+          "topology": 1,
+          "topology.flattened": 1
+        },
+        "unmatched_devices": {
+          "CAP_NMOS_03V3": 352,
+          "CAP_PMOS_03V3": 320,
+          "NFET": 437,
+          "PFET": 492
+        },
+        "body_verification": "unverified",
+        "merged_nets": 762,
+        "split_nets": {
+          "named": 5,
+          "anonymous": 843
+        }
+      },
+      "retry": {
+        "combine_devices_max_attempts": 25,
+        "runs": 6,
+        "combined": 6
+      },
+      "runs_writing_json_gz": 25
     }
   },
   "linux_regeneration_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"
