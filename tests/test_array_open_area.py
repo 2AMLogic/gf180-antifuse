@@ -1,9 +1,11 @@
 """Regression checks for projected empty area of the unfilled addressed array."""
 
+import gzip
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import unittest
 
 try:
@@ -25,6 +27,154 @@ class EvidenceTest(unittest.TestCase):
         result = record["native_lvs"]["cases"]["array"]
         self.assertEqual(result["tested_gds_sha256"], fingerprint)
         self.assertTrue(result["strict_match"])
+
+
+class CuratedLvsTest(unittest.TestCase):
+    """The released-deck LVS record is bound to the committed stream and its reports."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.record = json.loads((ARRAY / "compact/evidence.json").read_text())
+        cls.separate = cls.record["curated_lvs"]
+        cls.combined = cls.report(cls.separate["combined"])
+        cls.control = cls.report(cls.separate["two_finger_control"])
+        cls.fix = cls.report(cls.separate["fix_commit"])
+        spec = importlib.util.spec_from_file_location(
+            "klt_lvs", ARRAY / "compact/klt_lvs.py"
+        )
+        cls.runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.runner)
+
+    @staticmethod
+    def report(case):
+        with gzip.open(ARRAY / "compact" / case["report"], "rt") as stream:
+            return json.load(stream)
+
+    @staticmethod
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def test_combined_report_is_bound_to_the_committed_stream(self):
+        for key in ("counts", "category_counts"):
+            self.assertEqual(self.combined[key], self.separate["combined"][key])
+        self.assertEqual(self.combined["status"], "mismatch")
+        self.assertEqual(self.combined["options"]["combine_devices"], True)
+        request = json.loads((ARRAY / "compact/lvs_request.json").read_text())
+        self.assertEqual(request["options"]["combine_devices"], True)
+        self.assertEqual(
+            self.combined["environment"]["layout_sha256"],
+            self.digest(ARRAY / "array_32x32.gds"),
+        )
+        self.assertEqual(
+            self.combined["environment"]["reference_sha256"],
+            self.digest(ARRAY / "reference.spice"),
+        )
+        self.assertEqual(self.combined["provenance"]["klt_version"], "0.9.2")
+
+    def test_combined_run_extracts_the_native_device_count(self):
+        native = self.record["native_lvs"]["cases"]["array"]
+        self.assertTrue(native["strict_match"])
+        devices = sum(native["layout_devices"].values())
+        self.assertEqual(
+            self.combined["counts"]["devices"],
+            {"layout": devices, "reference": devices, "matched": devices - 86},
+        )
+
+    def test_separate_run_differs_by_one_finger_per_folded_gate(self):
+        recorded = self.separate["counts"]["devices"]
+        self.assertEqual(self.separate["options"]["combine_devices"], False)
+        self.assertEqual(recorded, {"layout": 3596, "reference": 3511, "matched": 1910})
+        lines = (ARRAY / "reference.spice").read_text().splitlines()
+        folded = sum(line.endswith(" pg_n06") for line in lines)
+        self.assertEqual(recorded["layout"] - recorded["reference"], folded)
+        self.assertEqual(
+            self.control["counts"]["devices"]["reference"], recorded["layout"]
+        )
+
+    def test_two_finger_control_changes_only_the_pass_gate_subcircuit(self):
+        self.assertEqual(self.control["options"]["combine_devices"], False)
+        self.assertEqual(
+            self.control["environment"]["layout_sha256"],
+            self.combined["environment"]["layout_sha256"],
+        )
+        source = (ARRAY / "reference.spice").read_text()
+        drawn = self.runner.two_finger_reference(source)
+        self.assertEqual(
+            drawn.replace(self.runner.TWO_FINGER, self.runner.ONE_FINGER), source
+        )
+        self.assertEqual(
+            self.control["environment"]["reference_sha256"],
+            hashlib.sha256(drawn.encode()).hexdigest(),
+        )
+        for key in ("counts", "category_counts"):
+            self.assertEqual(
+                self.control[key], self.separate["two_finger_control"][key]
+            )
+        with self.assertRaises(ValueError):
+            self.runner.two_finger_reference("")
+
+    def test_build_with_the_body_fix_matches_with_fingers_combined(self):
+        recorded = self.separate["fix_commit"]
+        self.assertEqual(recorded["report"], self.runner.REPORTS["fix_commit"])
+        self.assertEqual(recorded["klt_git_commit"], self.runner.FIX_COMMIT)
+        self.assertEqual(
+            self.fix["provenance"]["klt_git_commit"], self.runner.FIX_COMMIT
+        )
+        self.assertEqual(self.fix["options"]["combine_devices"], True)
+        self.assertEqual(self.fix["status"], "match")
+        self.assertEqual(self.fix["body_verification"]["status"], "verified")
+        for key in ("counts", "category_counts", "category_error_counts"):
+            self.assertEqual(self.fix[key], recorded[key])
+        for key in ("layout_sha256", "reference_sha256"):
+            self.assertEqual(
+                self.fix["environment"][key], self.combined["environment"][key]
+            )
+        native = self.record["native_lvs"]["cases"]["array"]
+        self.assertEqual(
+            self.fix["counts"]["devices"]["matched"],
+            sum(native["layout_devices"].values()),
+        )
+        self.assertEqual(
+            self.fix["counts"]["nets"]["matched"], native["pairs"]["net"]["Match"]
+        )
+        self.assertEqual(
+            self.fix["counts"]["pins"]["matched"], native["pairs"]["pin"]["Match"]
+        )
+
+    def test_residual_is_the_archived_floorplan_residual(self):
+        archived = json.loads((ARRAY / "lvs_report.json").read_text())
+        for report, fingers in ((self.combined, 1), (self.control, 2), (archived, 2)):
+            unmatched = {
+                m["device"]["reference"]
+                for m in report["mismatches"]
+                if m["category"] == "device.unmatched"
+            }
+            self.assertEqual(len(unmatched), 86 * fingers)
+            self.assertEqual(
+                len({re.sub(r"_F\d+$", "", name) for name in unmatched}), 86
+            )
+            self.assertEqual(
+                report["category_counts"]["device.unmatched"], 86 * fingers
+            )
+            nets = report["counts"]["nets"]
+            self.assertEqual(
+                (nets["layout"], nets["reference"], nets["matched"]), (1697, 1611, 1524)
+            )
+            merged = [
+                m["net"]["reference"]
+                for m in report["mismatches"]
+                if m["category"] == "net.merged"
+            ]
+            self.assertEqual(merged, ["VDDH_II"])
+            split = [
+                m["net"]["layout"]
+                for m in report["mismatches"]
+                if m["category"] == "net.split"
+            ]
+            self.assertEqual(
+                [name for name in split if not name.startswith("\\$")], ["VDDH_II"]
+            )
+            self.assertEqual(len(split), 87)
 
 
 @unittest.skipIf(db is None, "requires Python KLayout")
