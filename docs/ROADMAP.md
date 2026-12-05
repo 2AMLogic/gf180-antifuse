@@ -130,8 +130,7 @@ Operator decisions:
 - **#267** (remove or complete `sim/run_corners.py`), **#211**'s chip-level
   checklist, and the pre-submission firewall check named in #203.
 
-Upstream or infrastructure: **#176, #177** (`4.digital`, `11.digital`) wait on
-klayout-tools#4410 and a release carrying #4363; **#225** on a
+Upstream or infrastructure: **#225** on a
 `klt artifact verify` that finishes on the affected manifests; **#118** on
 #14; **#12** is parked.
 
