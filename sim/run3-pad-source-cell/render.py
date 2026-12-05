@@ -568,10 +568,12 @@ def findings(results, params: dict) -> str:
         show(counts["bench030"], "ps"),
         f"PL-driven drawn: {show(counts['drawn'], 'ps')}; BL-driven drawn: "
         + ", ".join(f"{k}/{n} at {t:g} ps" for t, k, n in counts["bl"] if t in M.TRP_PS_MC)
-        + f". Monte Carlo, PL-driven drawn: " + ", ".join(f"{k}/{n} at {t:g} ps" for (k, n), t in zip(cell_mc, M.TRP_PS_MC))
+        + ". Monte Carlo, PL-driven drawn: "
+        + ", ".join(f"{k}/{n} at {t:g} ps" for (k, n), t in zip(cell_mc, M.TRP_PS_MC, strict=True))
         + f". Negative control at 9.50 V: {intact_ctl} intact. Committed path (pad DC, PROG_EN step), fixed "
         "quantile: " + show([(pin, *mc_yield(results.get("pad_end"), pin)) for pin in M.PIN_PAD_END], "V")
-        + "; Monte Carlo: " + ", ".join(f"{k}/{n} at {pin:g} V" for (k, n), pin in zip(pad_mc, M.PIN_PAD_END)),
+        + "; Monte Carlo: "
+        + ", ".join(f"{k}/{n} at {pin:g} V" for (k, n), pin in zip(pad_mc, M.PIN_PAD_END, strict=True)),
         verdict,
     ])
     return table(["finding", "as filed (PR #640 review)", "control, PR #640's own bench width",
@@ -631,7 +633,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
         [f"`{leaf}`", sites[g], f"{drawn[g]['access_model']} {drawn[g]['wacc'] * 1e6:g} x {drawn[g]['lacc'] * 1e6:g} um",
          f"{drawn[g]['cap_model']} {drawn[g]['wcap'] * 1e6:g} x {drawn[g]['lcap'] * 1e6:g} um",
          f"same cell, `wacc` {widths['bench030'] * 1e6:g} um"]
-        for g, leaf in zip(M.GEOMS, ("Gmin", "G2x"))]))
+        for g, leaf in zip(M.GEOMS, ("Gmin", "G2x"), strict=True)]))
     add("")
     add(f"`drawn` is the committed 3 x 3 array (5 `Gmin`, 4 `G2x`). `bench030` is the cell line of PR #640's "
         f"endpoint bench, whose `wacc = {widths['bench030'] * 1e6:g} um` is the schematic netlist's own "

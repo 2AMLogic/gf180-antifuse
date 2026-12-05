@@ -67,7 +67,6 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import evidence_store as ES  # noqa: E402
 from harness import klt as K  # noqa: E402
-from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
 from harness.modload import facade_hooks, load_module  # noqa: E402
 

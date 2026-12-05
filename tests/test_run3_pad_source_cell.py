@@ -23,8 +23,6 @@ without it; everything else runs anywhere.
 
 from __future__ import annotations
 
-import json
-import re
 import sys
 import tempfile
 import unittest
@@ -316,10 +314,10 @@ class Decks(unittest.TestCase):
             # klt zips supply arrays by index: every array repeats to the full cross product
             self.assertEqual(len(supply["vdd"]), len(supply["vpp"]))
             pairs = sorted({(v, p) for v in M.VDD_V for p in pins})
-            self.assertEqual(sorted(set(zip(supply["vdd"], supply["vpp"]))), pairs)      # the full cross product
+            self.assertEqual(sorted(set(zip(supply["vdd"], supply["vpp"], strict=True))), pairs)   # the cross product
             self.assertEqual(len(supply["vdd"]), len(pairs))
             mc_body, _mc_meas, mc_supply = self.built["pad_mc_end"]
-            self.assertEqual(sorted(set(zip(mc_supply["vdd"], mc_supply["vpp"]))),
+            self.assertEqual(sorted(set(zip(mc_supply["vdd"], mc_supply["vpp"], strict=True))),
                              sorted((M.VDD_NOM, p) for p in M.PIN_PAD_END))
             self.assertEqual(supply["vpp"], list(pins) * len(M.VDD_V))
 
@@ -380,7 +378,7 @@ class Record(unittest.TestCase):
         pvt = [(p, t) for p in ("typical", "ff", "ss", "fs", "sf") for t in M.TEMPS]
         mc = []
         for trp in M.TRP_PS_MC:
-            for i, (proc, temp) in enumerate(pvt):
+            for proc, temp in pvt:
                 for k in range(10):
                     ok = k < (10 if trp < 3000 else 4)
                     values = {**self._states(48.5 if ok else None), "ubd": 0.1 * k, "zrf": 0.0}
@@ -441,7 +439,7 @@ class Record(unittest.TestCase):
 
     def test_record_tables_are_well_formed_and_carry_the_record_fields(self):
         results = self.results()
-        for name, res in results.items():
+        for res in results.values():
             res.jobs = [{"status": "pass", "remote": {"job_id": "klt-sim-x", "runner_klt_version": "0.9.0"},
                          "error": None, "engine": "47"}]
         record = RENDER.render("20261205-000000-abcdef0", results, self.PROV, "a note", complete=False)
