@@ -27,4 +27,5 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`program-bias-scheme-proposed-decision.md`](program-bias-scheme-proposed-decision.md) — program bias scheme against access-device ratings (proposed)
 - [`tddb-weibull-plan-proposed.md`](tddb-weibull-plan-proposed.md) — constant-voltage time-to-breakdown and sub-programming soak plan (proposed)
 - [`vbd-sensitivity-comparison-proposed.md`](vbd-sensitivity-comparison-proposed.md) — program and read evidence at sourced V_bd sensitivity points (proposed)
+- [`path-exception-decision.md`](path-exception-decision.md) — one-time rewrite of machine-path prefixes in 28 committed reports: the bounded exception to append-only evidence, how it was checked, and what it does not cover (#759)
 - [`run3-demo-sizing.json`](run3-demo-sizing.json) — area and pad budget data for the Run 3 demo
