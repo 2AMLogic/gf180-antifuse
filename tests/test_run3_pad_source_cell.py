@@ -91,6 +91,32 @@ class Geometry(unittest.TestCase):
         self.assertEqual(params["bd_rf_med"]["provenance"], "assumed")
 
 
+class Staging(unittest.TestCase):
+    """The driver stages a deck write-once under a saved report (needs the pinned PDK)."""
+
+    def test_stage_is_write_once_under_a_saved_report(self):
+        pdk = try_pdk()
+        if pdk is None:
+            self.skipTest("pinned gf180mcuD install not found (sim/harness/pdk.py)")
+        params = M.breakdown_params()
+        with tempfile.TemporaryDirectory(prefix="rps-stage-") as tmp:
+            rep = lambda d, sfx, mc: d / f"report{sfx}.json{'.gz' if mc else ''}"  # noqa: E731
+            for deck in M.plan():
+                bdir = Path(tmp) / deck.name
+                reqs = RE.stage(deck, pdk, params, bdir)
+                self.assertEqual(sorted(reqs), sorted(p.name[len("request"):-len(".json")] for p in bdir.glob("request*.json")))
+                self.assertEqual(RE.stage(deck, pdk, params, bdir), reqs)            # no report: staged afresh
+                sfxs = sorted(reqs)
+                rep(bdir, sfxs[0], deck.mc).write_text("{}")
+                (bdir / f"request{sfxs[-1]}.json").unlink()
+                self.assertEqual(RE.stage(deck, pdk, params, bdir), reqs)            # only the missing request returns
+                self.assertTrue((bdir / f"request{sfxs[-1]}.json").is_file() and rep(bdir, sfxs[0], deck.mc).is_file())
+                (bdir / "body.spice").write_text("changed\n")
+                self.assertIsNone(RE.stage(deck, pdk, params, bdir))                # never under a saved report
+            self.assertFalse(RE.has_report(Path(tmp) / "hold_pl", "", True))
+            self.assertTrue(RE.has_report(Path(tmp) / "hold_pl", "", False))
+
+
 class Analysis(unittest.TestCase):
     def test_classify(self):
         self.assertEqual(M.classify(1.0), "ok")

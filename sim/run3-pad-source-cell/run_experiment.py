@@ -152,7 +152,7 @@ def stage(deck, pdk, params: dict, bdir: Path) -> dict[str, dict] | None:
     added. A deck directory without any report is an interrupted attempt and
     is staged afresh.
     """
-    body, meas, supply = DECKS.build(deck, pdk, params, bdir)
+    body, meas, supply = DECKS.build(deck, pdk, bdir, params)
     reqs = DECKS.requests(deck, pdk, meas, supply, deck.t0)
     files = {"body.spice": body,
              **{f"request{sfx}.json": json.dumps(req, indent=2) + "\n" for sfx, req in reqs.items()}}
