@@ -1,0 +1,395 @@
+{
+  "array_escapes": {
+    "BLG_I": {
+      "die_um": [
+        565.84,
+        1862.72
+      ],
+      "side": "N"
+    },
+    "CSEL_0": {
+      "die_um": [
+        570.04,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_1": {
+      "die_um": [
+        582.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_10": {
+      "die_um": [
+        583.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_2": {
+      "die_um": [
+        560.54,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_3": {
+      "die_um": [
+        572.44,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_4": {
+      "die_um": [
+        584.54,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_5": {
+      "die_um": [
+        585.34,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_6": {
+      "die_um": [
+        571.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_7": {
+      "die_um": [
+        570.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_8": {
+      "die_um": [
+        568.44,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "CSEL_9": {
+      "die_um": [
+        567.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "PLG_I": {
+      "die_um": [
+        582.54,
+        1862.72
+      ],
+      "side": "N"
+    },
+    "RSEL_0": {
+      "die_um": [
+        587.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_1": {
+      "die_um": [
+        588.54,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_10": {
+      "die_um": [
+        609.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_11": {
+      "die_um": [
+        611.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_12": {
+      "die_um": [
+        614.14,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_13": {
+      "die_um": [
+        598.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_14": {
+      "die_um": [
+        598.04,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_15": {
+      "die_um": [
+        634.54,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_16": {
+      "die_um": [
+        636.04,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_17": {
+      "die_um": [
+        625.34,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_18": {
+      "die_um": [
+        638.94,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_19": {
+      "die_um": [
+        640.74,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_2": {
+      "die_um": [
+        608.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_20": {
+      "die_um": [
+        624.54,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_21": {
+      "die_um": [
+        641.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_22": {
+      "die_um": [
+        623.74,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_23": {
+      "die_um": [
+        622.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_24": {
+      "die_um": [
+        621.24,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_25": {
+      "die_um": [
+        620.44,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_26": {
+      "die_um": [
+        619.54,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_27": {
+      "die_um": [
+        618.64,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_28": {
+      "die_um": [
+        749.57,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_29": {
+      "die_um": [
+        750.47,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_3": {
+      "die_um": [
+        602.44,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_30": {
+      "die_um": [
+        738.67,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_31": {
+      "die_um": [
+        753.37,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_4": {
+      "die_um": [
+        597.24,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_5": {
+      "die_um": [
+        596.44,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_6": {
+      "die_um": [
+        615.04,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_7": {
+      "die_um": [
+        594.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_8": {
+      "die_um": [
+        615.84,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "RSEL_9": {
+      "die_um": [
+        593.94,
+        1657.0
+      ],
+      "side": "S"
+    },
+    "VDDH_I": {
+      "die_um": [
+        561.84,
+        1862.72
+      ],
+      "side": "N"
+    },
+    "VDDL": {
+      "die_um": [
+        559.14,
+        1862.72
+      ],
+      "side": "N"
+    },
+    "VSS": {
+      "die_um": [
+        592.24,
+        1862.72
+      ],
+      "side": "N"
+    }
+  },
+  "array_macro": "array_region_i_addressed",
+  "blocks_bbox_um": {
+    "array": [
+      560.0,
+      1660.0,
+      753.06,
+      1859.72
+    ],
+    "current_adc_site": [
+      1040.0,
+      520.0,
+      1440.0,
+      820.0
+    ],
+    "digital": [
+      540.0,
+      620.0,
+      773.095,
+      853.095
+    ],
+    "legs": [
+      760.0,
+      960.0,
+      903.92,
+      1028.8
+    ]
+  },
+  "core_area_um": [
+    442.0,
+    442.0,
+    1494.0,
+    2089.0
+  ],
+  "dbu_um": 0.001,
+  "die_area_um": [
+    0.0,
+    0.0,
+    1936.0,
+    2531.0
+  ],
+  "digital_macro": "rtl/pnr/antifuse_digital_top.gds",
+  "output_oas": "run3_standalone_region_i.oas",
+  "output_oas_sha256": "293690cda912528e3a7993cd7757cd2711e97d0b69e736f166d03f65f7ef6ba7",
+  "pad_openings_count": 56,
+  "padring_oas_sha256": "1dbfc2f2fab0fe05eab8b6bf5e126625eac1f4557ba9235c7489f92ef196f69f",
+  "reference_cdl_sha256": "998818532346713b1d6c6bf007446915ccd455b6285a8eccdbb8cbb57708469f",
+  "routed_select_lines": {
+    "cols": 11,
+    "rows": 32,
+    "total": 43
+  },
+  "schema": "run3-standalone-floorplan/1",
+  "slot": "0p5x0p5",
+  "top_cell": "run3_standalone_region_i",
+  "variant": "region_i"
+}

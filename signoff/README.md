@@ -218,6 +218,8 @@ The current manifest pins the signed nonlinear PEX reports for the three minimum
 
 The corrected extraction gives C3 R_on of 101.86 Ω against 2.9035 kΩ from the schematic at 10 MHz. Its cause remains open. C2's PEX report records a device-count difference from resolving the two LDMOS fingers separately. The signed bitcell results are supporting evidence. Item 7.analog still requires post-layout verification of the array.
 
+**Pin move, 2026-12-05 (#759).** The twelve paired `report.json` under `sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/` were rewritten in place for one path-only reason: `environment.ngspice_binary` carried a machine-specific prefix and now carries a placeholder. No measurement, corner status, diagnostic or closure entry changed. These reports are cited under `supporting_evidence` only, `klt signoff` does not read them, and the committed `signoff/report.json` is unchanged; their twelve `content_hash` pins moved to the rewritten bytes. The exception to the append-only rule is [the decision record](../spec/path-exception-decision.md).
+
 ## Historical post-layout probe (issue #447)
 
 The following describes the first, linear-capacitor extraction. Its append-only run is `sim/cell-device-characterization/klt/post-layout/runs/20261121-073730-17c2f21/`. The cell PEX paths and manifest now refer to #539.

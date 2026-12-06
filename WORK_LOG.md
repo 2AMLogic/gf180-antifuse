@@ -9,8 +9,31 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #782**: feat(erc): supply and well-tie check on the routed demo_top with negative controls
+- **Issue #778** (closed): Run klt erc supply and well-tie checks on the routed nine-bit demo_top and commit the report
+- **PR #776**: feat(sim): reproduce the PR #640 cell findings on the drawn Run 3 demo cell, VPP pad as source
+- **Issue #770** (closed): Run 3 demo cell: check access-device stress, hold current and VPP rise-time sensitivity with the pad as source
+- **PR #774**: docs(array_32x32): record the cause of the KLT 0.9.2 LVS mismatch
+- **Issue #762** (closed): Find the cause of the KLT 0.9.2 LVS mismatch on the compact array_32x32
+- **PR #773**: chore: replace machine-path prefixes in 28 committed reports
+- **Issue #759** (closed): Machine paths in tracked reports and in closed issue #37
+- **PR #771**: docs(array_32x32): name Ubuntu x86-64 the native DRC reference on a second matching run
+- **Issue #760** (closed): Native DRC marker counts vary between macOS runs (MDP.4b); Ubuntu reference rests on one run
+- **PR #769**: docs: restate README and ROADMAP status from a 2026-12-05 re-check
+- **PR #768**: chore: remove six unreferenced by-products, name three kept reports
+- **PR #767**: fix: run KLayout-dependent layout tests in CI, failing on skips
+- **Issue #764** (closed): Root README and roadmap: stale tool-version, count and status statements
+- **Issue #763** (closed): Decide on nine tracked files that nothing references
+- **Issue #761** (closed): KLayout-dependent layout tests are skipped in CI
+- **PR #758**: docs: index unlisted spec records, experiments and directories
+
 ### 2026-12-04
 
+- **PR #756**: docs: record that the repo is public by operator decision
+- **PR #755**: docs(array_32x32): back the MDN.10d orientation control and record why it fires
+- **PR #752**: feat(array_32x32): compact floorplan with 9.39% open area in the device rectangle
 - **PR #751**: chore(repo-skills): install Repo Skills v0.27.8
 - **PR #747**: fix: verify digital well ties on the routed GDS
 - **Issue #631** (closed): Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells

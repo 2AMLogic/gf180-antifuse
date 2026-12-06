@@ -1,6 +1,6 @@
 2026-11-25 23:31:46 -0800: Memory Usage (105792K) : Starting running GF180MCU Klayout DRC runset on run3_top.gds
 2026-11-25 23:31:46 -0800: Memory Usage (105792K) : Ruby Version for klayout: 3.4.12
-2026-11-25 23:31:46 -0800: Memory Usage (107040K) : Input file: /Users/rwalters/GitHub/gf180-antifuse/.loom/worktrees/issue-539/layout/run3_top/run3_top.gds
+2026-11-25 23:31:46 -0800: Memory Usage (107040K) : Input file: <home>/GitHub/gf180-antifuse/.loom/worktrees/issue-539/layout/run3_top/run3_top.gds
 2026-11-25 23:31:46 -0800: Memory Usage (107040K) : DRC Run Report: /tmp/af-bronze-177-e764/539-production-density.lyrdb
 2026-11-25 23:31:46 -0800: Memory Usage (107040K) : MIM Option selected: B
 2026-11-25 23:31:46 -0800: Memory Usage (107040K) : Verbose enabled: false
@@ -114,7 +114,7 @@
 2026-11-25 23:31:47 -0800: Memory Usage (117328K) : # Setup took 0.227455 seconds
 2026-11-25 23:31:47 -0800: Memory Usage (117328K) : Starting GF180MCU DRC rules.
 2026-11-25 23:31:47 -0800: Memory Usage (117376K) : Starting DRC: executing 1 deck(s).
-2026-11-25 23:31:47 -0800: Memory Usage (117376K) : Executing deck density from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/density.rb
+2026-11-25 23:31:47 -0800: Memory Usage (117376K) : Executing deck density from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/density.rb
 2026-11-25 23:31:47 -0800: Memory Usage (117472K) : Executing rule DCF.1b
 2026-11-25 23:31:47 -0800: Memory Usage (118976K) : COMP ratio: 51.255834046256176 %
 2026-11-25 23:31:47 -0800: Memory Usage (118976K) : Executing rule DCF.1d

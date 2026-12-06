@@ -22,11 +22,27 @@ Native GF180D DRC on the same stream reported **259 unwaived markers on Ubuntu x
 
 **MDN.10d is reported on every Region II access device and is excepted as a deck artefact.** The native report counts markers per cell master: two on each of the four Region II access-cell masters. Each master is placed 88 times at 90°, so all 352 Region II 10 V access transistors carry the finding. The archived floorplan places the same transistor at 0° and does not report it. The rotation is this floorplan's own placement, so the [PDK PCell exception](../../spec/pdk-pcell-drc-exception-decision.md) does not cover it. The operator ruled on 2026-12-04 to except these markers under a [separate record](../../spec/mdn-10d-orientation-exception-decision.md); they stay in every report and count. An isolated control places the unmodified transistor at 0° and at 90°: native DRC reports two MDN.10d markers on the rotated copy and none on the other. [Control script](compact/orientation_control.py) · [Control DRC markers](compact/orientation-control.lyrdb.gz)
 
-The pinned deck's MDN.10d check is direction-specific. It grows the poly-on-field region along x only (`sized(1.um, 0)`, `rule_decks/ldnmos.rb` line 240), so the same unmodified geometry passes at 0° and fails at 90°. The design rule manual states the rule relative to the device and has no orientation restriction. Turning the whole array by 90° moves the markers off the Region II masters and onto `ldn20` and `ldn25`, which pass as committed. [Array as committed](compact/rotation-control-r0.lyrdb.gz) · [Array rotated 90°](compact/rotation-control-r90.lyrdb.gz) This does not show that the foundry characterised the transistor at 90°, or that a shuttle precheck will accept the markers.
+The pinned deck's MDN.10d check is direction-specific. It takes the poly over the transistor's N-type COMP (`ncomp.and(poly2_drawn)`), grows that region along x only (`sized(1.um, 0)`) and clips the result to poly (`rule_decks/ldnmos.rb` line 240), so the same unmodified geometry passes at 0° and fails at 90°. The design rule manual states the rule relative to the device and has no orientation restriction. Turning the whole array by 90° moves the markers off the Region II masters and onto `ldn20` and `ldn25`, which pass as committed. [Array as committed](compact/rotation-control-r0.lyrdb.gz) · [Array rotated 90°](compact/rotation-control-r90.lyrdb.gz) This does not show that the foundry characterised the transistor at 90°, or that a shuttle precheck will accept the markers.
 
-The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the Ubuntu run does not report. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json) These macOS-only counts are not stable: a re-run on 2026-12-04 with the same binary, deck and GDS reported 353 markers, with MDP.4b at 43 instead of 90. Every rule the Ubuntu run reports had the same count in all three runs, so the Ubuntu run is the stable reference. The PDK decks call `pmap`, which macOS lacks; macOS runs need a stand-in on `PATH`.
+The macOS run adds MDN.10c (6 markers), MDN.5c (45) and MDP.4b (90), which the Ubuntu run does not report. [Ubuntu DRC markers](compact/native-linux.lyrdb.gz) · [macOS DRC markers](compact/native.lyrdb.gz) · [Rule counts](compact/evidence.json) These macOS-only counts are not stable: they vary from run to run. Three macOS runs of the same binary, deck and GDS reported 400, 353 and 323 markers, with MDP.4b at 90, 43 and 13; the last two ran on 2026-12-04, the third in the review of PR #755. Every rule the Ubuntu run reports had the same count in all three runs.
 
-**The separate released KLT 0.9.2 LVS comparison is a mismatch.** It matches 1,910 of 3,511 reference devices and 677 of 1,611 reference nets, with 3,287 unmatched-device, 762 merged-net and 848 split-net findings. It extracts 3,596 drawn devices, 85 more than the reference. The run kept parallel fingers separate (`combine_devices: false`); the folded 6 V switches add 85 physical fingers, but no run with combining enabled is recorded, so the cause of the mismatch is unverified. The KLT curated DRC reports 16,849 markers. [Comparison counts](compact/evidence.json)
+**Ubuntu x86-64 is the reference platform for the native DRC counts of this stream.** A second Ubuntu run on 2026-12-05, with the same executable (SHA-256 `1e67b171…`), the same deck and the same GDS, returned the same 259 markers. The two databases agree marker by marker on rule, cell and shape and differ only in the deck path each generator records. [Second Ubuntu run](compact/repeats/linux-x86_64/evidence.json) · [Its raw database](compact/repeats/linux-x86_64/native.lyrdb.gz) · [Its run log](compact/repeats/linux-x86_64/native.log.gz) That evidence covers this one executable: no other Ubuntu build has run the stream, and the cause of the macOS variation is still unknown. MDN.10c, MDN.5c and MDP.4b therefore stay open for signoff, as they do for the archived floorplan below. The PDK decks call `pmap`, which macOS lacks; macOS runs need a stand-in on `PATH`.
+
+**The released KLT 0.9.2 LVS comparison is a mismatch for two reasons, and neither is a defect in the compact floorplan.** The recorded run kept parallel fingers separate (`combine_devices: false`). The compact selectors draw each of the 85 6 V pass gates as two parallel 10 µm fingers, where the reference lists one 20 µm device, so the deck extracts 3,596 devices against 3,511. That run matches 1,910 reference devices and 677 reference nets and reports 3,287 unmatched-device, 762 merged-net and 848 split-net findings. Its merged nets are the 89 nets on the 85 folded gates' own terminals (21 bit lines, 64 program lines, two bit-line groups and two program-line groups), 672 memory-cell nodes and `VDDH_II`. Further runs of the same stream separate the two causes:
+
+| Run | Devices: layout, reference, matched | Nets matched | Unmatched devices | Merged nets | Split nets |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0.9.2, fingers separate (recorded) | 3,596, 3,511, 1,910 | 677 | 3,287 | 762 | 848 |
+| 0.9.2, fingers separate, reference pass gate drawn as two fingers | 3,596, 3,596, 3,424 | 1,524 | 172 | 1 | 87 |
+| 0.9.2, fingers combined | 2,944, 2,944, 2,858 | 1,524 | 86 | 1 | 87 |
+| Commit `08a0865f`, fingers combined | 2,944, 2,944, 2,944 | 1,611 | 0 | 0 | 0 |
+| 0.10.0, fingers combined | 2,944, 2,944, 2,858 | 1,524 | 86 | 1 | 87 |
+
+**The finger count sets the size of the recorded mismatch.** With the reference's pass gate drawn as two fingers, the same fingers-separate request leaves 172 unmatched devices, 1 merged net and 87 split nets. Combining fingers against the committed reference leaves 86, 1 and 87. Both leave the same 86 devices that the archived floorplan recorded as 172 finger-level devices, with the same merged and split nets ([report](lvs_report.json)). The 0.9.2 report never names the folded fingers, so nothing in it points at the request option ([klayout-tools#8970](https://github.com/2AMLogic/klayout-tools/issues/8970)).
+
+**The remaining findings come from the 43 asymmetric 10 V level shifters and are a deck gap.** The 86 unmatched devices are the two 10 V PMOS pull-ups of each `ls_hv10`. Each sits in a deep N-well with a contacted N+ ring and no N-well shape, and 0.9.2 leaves each of their bodies on an anonymous net. That gives 86 layout nets more than the reference has and reports `VDDH_II` as both split and merged. The native GF180D deck resolves those bodies, which is why it matches. A build of klayout-tools at commit `08a0865f`, which connects such a body through its native tap ([klayout-tools#8896](https://github.com/2AMLogic/klayout-tools/issues/8896)), matches all 2,944 devices, 1,611 nets and 75 pins with fingers combined and verifies all 1,920 bodies. Neither the 0.9.2 nor the 0.10.0 release contains that fix as of 2026-12-05, and 0.10.0 leaves the same 86 devices, so the released verdict stays `mismatch` until a release carries it. 0.10.0 also combines fingers unreliably on this stream. Six of nine runs whose report path ended in `.json` stopped with `device.combine_incomplete` (status `inconclusive`) and the fingers-separate counts. None of the 25 runs that wrote `.json.gz` did, and none of six runs did with `combine_devices_max_attempts: 25`. That is KLayout's order-dependent device combination, which klt reports as [klayout-tools#1185](https://github.com/2AMLogic/klayout-tools/issues/1185).
+
+The KLT curated DRC reports 16,849 markers. [Counts](compact/evidence.json) · [Combined report](compact/curated-lvs.json.gz) · [Two-finger control report](compact/curated-lvs-two-finger-control.json.gz) · [Fix-commit report](compact/curated-lvs-fix-08a0865f.json.gz) · [0.10.0 combined report](compact/curated-lvs-0.10.0.json.gz) · [0.10.0 incomplete report](compact/curated-lvs-0.10.0-combine-incomplete.json.gz)
 
 Run from the repository root with the pinned GF180D PDK installed, `PDK_ROOT` set and its native KLayout executable on PATH.
 
@@ -35,11 +51,15 @@ uv run --script layout/array_32x32/compact/area.py
 uv run --script layout/array_32x32/generate.py --check
 uv run --script layout/array_32x32/check.py
 uv run --script layout/array_32x32/native_lvs.py --output /tmp/compact-lvs
+uv run --script layout/array_32x32/compact/repeat.py --output "$(mktemp -d)/linux"
+uv run --script layout/array_32x32/compact/klt_lvs.py --case combined --case two_finger_control --case release_0_10_0 --case fix_commit
 ```
+
+`klt_lvs.py` needs no PDK. The `combined` and `two_finger_control` cases use the released 0.9.2 deck, `release_0_10_0` the 0.10.0 release, and `fix_commit` builds klayout-tools at that commit. `--case separate --output DIR` repeats the recorded fingers-separate run. Each 0.9.2 case takes about five minutes.
 
 ## Archived floorplan
 
-The following records describe the original floorplan, including the historical reports in this directory, its density-filled variant and its guard-spacing sweep. [Original unfilled GDS](baseline/array_32x32.gds)
+The following records describe the original floorplan, including the historical reports in this directory, its density-filled variant and its guard-spacing sweep. [Original unfilled GDS](baseline/array_32x32.gds) `lvs_report.json` is that floorplan's KLT LVS report and is bound to the baseline GDS hash, so `klt lvs --check` reports it as drifted against the compact stream. `lvs_request.json` keeps fingers separate and reproduces the recorded 3,287-finding mismatch when run in place. [compact/lvs_request.json](compact/lvs_request.json) is the same request with fingers combined.
 
 The 2,769.16 × 1,852.99 µm macro implements the 75-pin analog array in
 `design/netlists/array_32x32.spice`. Its three routed regions contain 352
@@ -74,8 +94,8 @@ recognizes only the 320 PMOS capacitors.
 | One missing NMOS capacitor well | Removing one LVPWELL shape loses one native capacitor. The deck rejects the comparison after matching the other 2,943 devices. |
 | 10 V shifter body | In native LVS both LDPMOS bodies and sources reach VDDH. Removing the 52 CONTACTs from one inner N+ ring leaves just its body anonymous. The outer guard and original labels remain. Native LVS rejects it. |
 | 10 V shifter size | The official LDPMOS PCell draws two 4 µm fingers at minimum. Native LVS matches 8 µm total and rejects the original 5 µm source width. |
-| KLT 0.9.2 LVS | The released deck finds 3,511 devices on each side with fingers separate. It leaves 86 additional body nets on the 43 asymmetric shifters. Its LVS remains mismatched. |
-| Curated DRC | 16,849 markers. The report assigns every marker to an asymmetric device or cell master. |
+| KLT 0.9.2 LVS | The released deck finds 3,511 devices on each side with fingers separate. It leaves 86 additional body nets on the 43 asymmetric shifters. Its LVS remains mismatched. [Report](lvs_report.json). The body nets are the deep N-well deck gap described under Verification. |
+| Curated DRC | 16,849 markers ([report](drc_report.json.gz)). The report assigns every marker to an asymmetric device or cell master. |
 | Native GF180D DRC | All 771 expected categories were checked. The parent reports 948 antenna markers. The regenerated macro reports zero in two runs. There are 263–266 other markers on both layouts; three MDP.4b markers in the imported ls_hv10 master vary between repeats. The archived report contains 266. A Linux replay of the same stream returns 252: none of the 14 archived MDN.10c, MDN.5c and MDP.4b markers reproduces. No waiver is applied. |
 
 The native comparison uses the twelve as-drawn bitcell geometries. Twenty-four
@@ -132,8 +152,12 @@ uvx --from klayout-tools==0.9.2 klt drc array_32x32.gds --engine klayout --pdk g
 
 `native_results.json` records strict pin matching and the native verdict
 separately for each control. The native inventory contains the 763 base categories and eight data-dependent
-density categories observed on both versions of this macro. Both DRC reports retain their complete marker
-coordinates in gzip-compressed JSON. A new native report names the executable that ran the deck beside it;
+density categories observed on both versions of this macro. Both DRC reports on the original floorplan
+(GDS SHA-256 `7aca0710…`, now `baseline/array_32x32.gds`) retain their complete marker
+coordinates in gzip-compressed JSON: [`drc_report.json.gz`](drc_report.json.gz) is the curated
+deck's (`klt drc --deck gf180mcu`, KLT 0.9.2, the `--deck gf180mcu` command above) and
+`drc_native_report.json.gz` the native deck's. Neither covers the compact floorplan, whose
+curated-deck counts are in `compact/evidence.json`. A new native report names the executable that ran the deck beside it;
 `replay.py` below does this for all three streams and keeps the raw database and log.
 
 ### Native MDN and MDP replay
@@ -142,7 +166,7 @@ The archived full-array reports and the new Linux and macOS runs use the same in
 
 | Archive | Commit | Host and executable | Raw RDB, run log | Package fingerprint | `ldnmos.rb` / `ldpmos.rb` hashes |
 | --- | --- | --- | --- | --- | --- |
-| Unfilled, `drc_native_report.json.gz` | `cd3d66dd`, after `9589b35e` and `9668cf58` | macOS with CLI 0.30.14, per the reproduction note above, which entered in the same commit; the report embeds a `/Users/rwalters` deck path | Not kept | None | Unknown |
+| Unfilled, `drc_native_report.json.gz` | `cd3d66dd`, after `9589b35e` and `9668cf58` | macOS with CLI 0.30.14, per the reproduction note above, which entered in the same commit; the report embeds a `<home>` deck path | Not kept | None | Unknown |
 | Density-filled, `density/native-drc.json.gz` | `96e7fd2d`, after `f3c71c25` | Unknown; deck path already scrubbed | Not kept | None | Unknown |
 | Guard-spaced, `guard-spacing/native-drc.json.gz` | `0af17736` | Unknown; deck path already scrubbed | Not kept | None | Unknown |
 
