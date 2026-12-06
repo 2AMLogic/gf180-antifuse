@@ -31,11 +31,11 @@ PAD_NAME = {"T": "MTSW (force)", "N": "MNSW (sense)", "P": "MPSW (protected pad)
 
 
 def amps(x: float | None) -> str:
+    """A current or charge magnitude; below the solver's floor it reads `< 1e-15`."""
     if x is None:
         return "n/a"
-    if x < M.RESOLUTION_A:
-        return "< 1e-15"
-    return f"{x:.2e}"
+    x = abs(x)
+    return "< 1e-15" if x < M.RESOLUTION_A else f"{x:.2e}"
 
 
 def ohms(x: float | None) -> str:
@@ -91,8 +91,12 @@ def deck_status(name: str, results: dict) -> str:
         return f"**{name}**: not run in this record."
     jobs = ", ".join(str(j) for j in M.job_ids(res)) or "no job record"
     versions = ", ".join(M.runner_versions(res)) or "not reported"
-    return (f"**{name}**: {res.status}, {len(res.rows)} simulated units, fleet job `{jobs}`, "
+    text = (f"**{name}**: {res.status}, {len(res.rows)} simulated units, fleet job `{jobs}`, "
             f"runner klt `{versions}`.")
+    if res.unconverged:
+        text += f" **{len(res.unconverged)} corner(s) did not converge and are not evidence**: " \
+                f"{', '.join(res.unconverged[:6])}{' ...' if len(res.unconverged) > 6 else ''}."
+    return text
 
 
 def pad_section(results: dict) -> list[str]:
@@ -110,8 +114,9 @@ def pad_section(results: dict) -> list[str]:
             _v, _c = peak(at(res.rows, process, temp), "i_pad")
             cells.append(amps(_v))
         out.append(f"| {process} | " + " | ".join(cells) + " |")
-    out += ["", "The two clamps apart at the 1.0 V pad bias and 3.30 V DVDD (largest over the pad biases "
-            "would be the same reading to three digits; the reverse current is saturated):", "",
+    out += ["", "The two clamps apart at the 1.0 V pad bias and 3.30 V DVDD, largest over the three diode "
+            "process sections. The net pad current above is their difference (D2 draws from the pad, D3 "
+            "feeds it), so it depends on the pad bias and on DVDD.", "",
             "| Clamp | -40 C | 27 C | 125 C |", "|---|---:|---:|---:|"]
     for key, label in (("i_d2", "D2, pad to DVSS (`diode_nd2ps_06v0`, m=4, area 150 um^2)"),
                        ("i_d3", "D3, DVDD to pad (`diode_pd2nw_06v0`, m=4, area 150 um^2)")):
@@ -209,7 +214,8 @@ def sw_held_section(results: dict) -> list[str]:
     for vpp in M.VPP_V:
         rows = select(res.rows, vpp=vpp)
         gates = {t: peak(rows, f"{t}_gate_mx") for t in "tnpsabc"}
-        gmax = max(gates.items(), key=lambda kv: kv[1][0] or 0.0)
+        absent = [t for t, (v, _c) in gates.items() if v is None]
+        gmax = max(gates.items(), key=lambda kv: kv[1][0] or 0.0) if not absent else (absent[0], (None, "-"))
         imax = {node: peak(rows, f"i{node}_pulse")[0] for node in ("btf", "btp", "bts")}
         ok = (gmax[1][0] is not None and all(v is not None for v in imax.values())
               and gmax[1][0] <= M.GATE_LOW_V and all(v <= M.HELD_CURRENT_A for v in imax.values()))
@@ -240,9 +246,11 @@ def release_table(res) -> list[str]:
     for vpp in M.VPP_V:
         rows = select(res.rows, vpp=vpp)
         blg = peak(rows, "blg_dead")[0]
-        gate = max(peak(rows, f"{t}_gate_rel")[0] or 0.0 for t in "tnpsabc")
+        gates = [peak(rows, f"{t}_gate_rel")[0] for t in "tnpsabc"]
+        gate = max(gates) if None not in gates else None
         charge = {node: peak(rows, f"i{node}_dump")[0] for node in ("btf", "btp", "bts")}
-        cur = max(peak(rows, f"i{node}_rel")[0] or 0.0 for node in ("btf", "btp", "bts"))
+        curs = [peak(rows, f"i{node}_rel")[0] for node in ("btf", "btp", "bts")]
+        cur = max(curs) if None not in curs else None
         out.append(f"| {vpp:g} | {volts(blg)} | {volts(gate)} | {amps(charge['btf'])} | {amps(charge['bts'])} | "
                    f"{amps(charge['btp'])} | {amps(cur)} |")
     out += ["", "The charges are in coulombs. A pad the bench holds sees its charge as a current spike a "
@@ -259,23 +267,27 @@ def path_tables(results: dict, name: str) -> list[str]:
     out = ["", f"| Reading at VDD = {vdd_nom:g} V | " + " | ".join(f"{v:g} V" for v in M.VREAD_V) + " |",
            "|---|" + "---:|" * len(M.VREAD_V)]
     for tag, _on, _read, text in M.PATH_COPIES:
-        if tag in ("fl", "fg"):
+        if tag == "fl":
             continue
         cells = [rspan(select(res.rows, vdd=vdd_nom, **{f"v{tag}_f": v}), tag) for v in M.VREAD_V]
         out.append(f"| {text} | " + " | ".join(cells) + " |")
-    out += ["", "| Floor at VDD = 3.30 V: current at the force node, all other switches off | "
-            + " | ".join(f"{v:g} V" for v in M.VREAD_V) + " |", "|---|" + "---:|" * len(M.VREAD_V)]
-    for tag, label in (("fl", "sense and protected pads open"), ("fg", "sense and protected pads held at 0 V")):
-        cells = [span(select(res.rows, vdd=vdd_nom, **{f"v{tag}_f": v}), f"{tag}_i") for v in M.VREAD_V]
-        out.append(f"| {label} | " + " | ".join(cells) + " |")
-    out += ["", "| Floor by temperature: current at the force node at 1.0 V, sense and protected pads open, "
+    out += ["", "| Floor at VDD = 3.30 V: current at the force node, all other switches off, "
+            "sense and protected pads held at 0 V | " + " | ".join(f"{v:g} V" for v in M.VREAD_V) + " |",
+            "|---|" + "---:|" * len(M.VREAD_V)]
+    cells = [span(select(res.rows, vdd=vdd_nom, vfl_f=v), "fl_i") for v in M.VREAD_V]
+    out.append("| at the force node (A) | " + " | ".join(cells) + " |")
+    cells = [span(select(res.rows, vdd=vdd_nom, vfl_f=v), "fl_ip") for v in M.VREAD_V]
+    out.append("| through the protected pad (A) | " + " | ".join(cells) + " |")
+    cells = [span(select(res.rows, vdd=vdd_nom, vfl_f=v), "fl_is") for v in M.VREAD_V]
+    out.append("| through the sense pad (A) | " + " | ".join(cells) + " |")
+    out += ["", "| Floor by temperature: current at the force node at 1.0 V, sense and protected pads held at 0 V, "
             "range over the five process sections and three VDD values | -40 C | 27 C | 125 C |",
             "|---|---:|---:|---:|"]
     cells = [span([r for r in select(res.rows, vfl_f=M.VREAD_REF) if r.temp_c == temp], "fl_i") for temp in M.TEMPS]
     out.append("| range over process and VDD | " + " | ".join(cells) + " |")
     out += ["", "| Reading at 1.0 V, over VDD | 2.97 V | 3.30 V | 3.63 V |", "|---|---:|---:|---:|"]
     for tag, _on, _read, text in M.PATH_COPIES:
-        if tag in ("fl", "fg"):
+        if tag == "fl":
             continue
         cells = [rspan(select(res.rows, vdd=vdd, **{f"v{tag}_f": M.VREAD_REF}), tag) for vdd in M.VDD_V]
         out.append(f"| {text} | " + " | ".join(cells) + " |")
@@ -290,7 +302,8 @@ def path_section(results: dict) -> list[str]:
            "the 15 PVT points; the calibration rungs' nominal body values are 4000, 10000 and 100000 ohm "
            "(2000 ohm/sq, the drawn 2 x 4 / 2 x 10 / 2 x 100 um) and every rung adds its own switch and "
            "the force switch in series. The floor is the current at the force node with only the force "
-           "switch on: the off-state leakage of everything the node reaches."]
+           "switch on: the off-state leakage of everything the node reaches, with the sense and protected "
+           "pads held at 0 V."]
     for name in ("path_sch", "path_pex"):
         if name in results:
             out += ["", f"### {name}", ""] + path_tables(results, name)
@@ -300,13 +313,14 @@ def path_section(results: dict) -> list[str]:
                 "metal adds to each reading.", "",
                 "| Reading | schematic (ohm) | extracted (ohm) | added by the route (ohm) |", "|---|---:|---:|---:|"]
         for tag, _on, _read, text in M.PATH_COPIES:
-            if tag in ("fl", "fg"):
+            if tag == "fl":
                 continue
             pick = lambda res: resistance(at(res.rows, "typical", 27.0, vdd=3.30, **{f"v{tag}_f": 1.0})[0], tag)
             a, b = pick(sch), pick(pex)
             out.append(f"| {text} | {ohms(a)} | {ohms(b)} | {ohms(b - a if a is not None and b is not None else None)} |")
         floor = lambda res: at(res.rows, "typical", 27.0, vdd=3.30, vfl_f=1.0)[0].get("fl_i")
-        out += ["", f"Floor at the same corner: {amps(floor(sch))} (schematic), {amps(floor(pex))} (extracted)."]
+        out += ["", f"Floor at the same corner: {amps(abs(floor(sch)))} (schematic), "
+                f"{amps(abs(floor(pex)))} (extracted)."]
     return out
 
 
@@ -327,7 +341,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
            "test_path}.spice` around `layout/array_3x3/reference.spice` (the array and its selectors at the "
            "drawn geometry). `path_sch` wraps `design/netlists/test_path.spice`; `path_pex` wraps the deck "
            f"copy of `layout/test_path/pex/extracted.spice` (anonymous nets renamed, resistors bound to "
-           "`ppolyf_u_2k_6p0`). Working tree {dirty} at run time.",
+           f"`ppolyf_u_2k_6p0`). Working tree {dirty} at run time.",
            "- **Corner matrix run**: " + corner_matrix(prov),
            "- **Result**: sections 1 to 4; every number is a reading of a saved report.",
            "- **Links**: decks `sim/run3-test-path/benches.py` through `run_experiment.py`; frozen DUT sources "
@@ -364,8 +378,9 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
             "timestep (alternating sign, decaying over tens of ns, hundreds of uA at its start), which an "
             "average or an integral over a whole number of steps cancels.",
             "- `path_*` decks: the ratio V/I at the stated bias, not a small-signal resistance; the sense and "
-            "protected pads are ideal 0 V sources or open, never pad cells (the pad cell's own leakage is "
-            "section 1). Process corners only, no Monte Carlo.",
+            "protected pads are ideal 0 V sources, never pad cells (the pad cell's own leakage is section 1) "
+            "and never open (an open pad is a node the extracted deck's operating point does not converge "
+            "on). Process corners only, no Monte Carlo.",
             "", "## Verdicts", ""]
     out += verdicts(results)
     out += pad_section(results) + sw_off_section(results) + sw_held_section(results) + path_section(results)
@@ -428,6 +443,6 @@ def verdicts(results: dict) -> list[str]:
         if res:
             ts = rspan(select(res.rows, vdd=3.30, vts_f=M.VREAD_REF), "ts")
             fl = M.rng(values(select(res.rows, vdd=3.30, vfl_f=M.VREAD_REF), "fl_i"))
-            out.append(f"4. `{name}`: force switch {ts} ohm at 1.0 V and VDD 3.30 V over PVT; floor with the "
-                       f"other pads open at most {amps(fl[1])} A at 1.0 V.")
+            out.append(f"4. `{name}`: force switch {ts} ohm at 1.0 V and VDD 3.30 V over PVT; floor, sense and "
+                       f"protected pads held at 0 V: at most {amps(fl[1])} A at 1.0 V.")
     return out

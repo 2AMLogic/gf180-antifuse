@@ -47,7 +47,6 @@ M = sys.modules.get("sim_rtp_model") or load_module(THIS_DIR / "model.py", "sim_
 fmt = M.fmt
 DC_ARGS, DC_AT = M.BM.M.DC_ARGS, M.BM.M.DC_AT
 CP_QUAL = 100e-15        # F, the qualification shunt on the switched line (sim/run3-pad-source-cell)
-OPEN_OHM = 1e12          # an open pad input: the bench's open circuit, not a node on junction gmin alone
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +255,7 @@ def extraction_copy(text: str) -> str:
 #: Which node each path copy's force source drives (model.PATH_COPIES): the
 #: protected-pad switch is reached from BTP, every other reading from BTF.
 COPY_SOURCE = {"ts": "btf", "sh": "btf", "c1": "btf", "c2": "btf", "c3": "btf", "sn": "btf",
-               "pt": "btp", "fl": "btf", "fg": "btf"}
+               "pt": "btp", "fl": "btf"}
 
 
 def ports(text: str) -> list[str]:
@@ -270,9 +269,12 @@ def path_body(pdk, body_dir: Path, extracted: bool) -> tuple[str, list[dict], di
     """Nine copies of the test path, each wired for one reading (model.PATH_COPIES).
 
     Every copy has PROG_EN low, VDD on the enabled switches' enables and its
-    force node at the swept read voltage. The operating point is read on each
-    copy's ammeter; the resistances are ratios of two readings, taken in the
-    renderer so a ratio is never a simulated quantity.
+    force node at the swept read voltage; the sense and protected pads a copy
+    does not read are held at 0 V, as the bench holds an input it is not
+    driving (an open pad leaves a node the operating point does not converge
+    on in the extracted deck). The operating point is read on each copy's
+    ammeter; the resistances are ratios of two readings, taken in the renderer
+    so a ratio is never a simulated quantity.
     """
     title = ("path_pex: the routed test path (layout/test_path/pex), series resistance and floor"
              if extracted else "path_sch: the test path at schematic level, series resistance and floor")
@@ -292,7 +294,6 @@ def path_body(pdk, body_dir: Path, extracted: bool) -> tuple[str, list[dict], di
         sources += (source,)
         L.append(f"X{name} " + " ".join(nodes[p] for p in order) + " test_path")
         L.append(f"V{name}_F {tag}_{COPY_SOURCE[tag]} 0 DC {M.VREAD_REF:g}")
-        voltage = f"v({tag}_{COPY_SOURCE[tag]})"   # the forced node: the reading is its voltage over the current
         if read_at == "blg":                       # the bit line returned through an ammeter
             L.append(f"V{name}_R {tag}_blg 0 DC 0")
             current = f"i(v{tag}_r)"
@@ -301,16 +302,14 @@ def path_body(pdk, body_dir: Path, extracted: bool) -> tuple[str, list[dict], di
             current = f"i(v{tag}_s)"
         else:                                      # the current is the force source's own
             current = f"i({source})"
-        if tag != "fg":
-            # an open pad: no pad cell in these decks, so the sense and protected
-            # pads see the bench's open input (1e12 ohm to ground), never a
-            # node floating on junction gmin alone
-            L += [f"R{name}_P {tag}_btp 0 {fmt(OPEN_OHM)}", f"R{name}_S {tag}_bts 0 {fmt(OPEN_OHM)}"]
-        else:                                      # the held pads' share of the floor
-            L += ["VFG_P fg_btp 0 DC 0", "VFG_S fg_bts 0 DC 0"]
-            find(meas, "fg_ip", "i(vfg_p)", DC_AT, "A")
-            find(meas, "fg_is", "i(vfg_s)", DC_AT, "A")
-        find(meas, f"{tag}_i", current, DC_AT, "A")
+        if COPY_SOURCE[tag] != "btp":              # a pad this copy does not drive is held at 0 V
+            L.append(f"V{name}_P {tag}_btp 0 DC 0")
+        if read_at != "bts":
+            L.append(f"V{name}_S {tag}_bts 0 DC 0")
+        if tag == "fl":                            # the held pads' share of the floor
+            find(meas, "fl_ip", f"i(v{name.lower()}_p)", DC_AT, "A")
+            find(meas, "fl_is", f"i(v{name.lower()}_s)", DC_AT, "A")
+        find(meas, f"{tag}_i", current, DC_AT, "A")   # the forced voltage is the swept supply value itself
     if not extracted:
         # the extraction carries no name for an internal net: the gates are read at schematic level only
         find(meas, "ts_gt", "v(xts.g_t)")

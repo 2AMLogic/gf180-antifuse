@@ -221,8 +221,7 @@ PATH_COPIES = (
     ("c3", "TC", "btf", "rung 3: 2 x 100 um, nominal 100 kohm"),
     ("sn", "TN", "bts", "sense switch behind the force switch (sense node returned through an ammeter)"),
     ("pt", "TP", "blg", "protected-pad switch behind the force switch (force node driven at BTP)"),
-    ("fl", "T", "btf", "floor: force switch on, sense and protected pads open"),
-    ("fg", "T", "btf", "floor: force switch on, sense and protected pads held at 0 V"),
+    ("fl", "T", "btf", "floor: force switch on, sense and protected pads held at 0 V"),
 )
 #: Nominal resistance of a rung's body at the typical sheet resistance
 #: (2000 ohm/sq, rsh_ppolyf_u_2k_6p0), the schematic's drawn size.
@@ -260,11 +259,14 @@ def rng(values: list[float | None]) -> tuple[float | None, float | None]:
 
 
 def argmax(rows, key):
-    """The row whose key reading is largest (None when no row has one)."""
+    """The row whose key reading has the largest magnitude (None when no row has one).
+
+    Ties keep the first row, so a synthetic set reads its peak at a known corner.
+    """
     best = None
     for row in rows:
         v = row.get(key)
-        if v is not None and (best is None or v > best.get(key)):
+        if v is not None and (best is None or abs(v) > abs(best.get(key))):
             best = row
     return best
 
@@ -288,6 +290,7 @@ class Row:
     supply: dict[str, float]
     status: str
     values: dict[str, float | None]
+    flags: tuple[str, ...] = ()      # klt diagnostics of the unit, as `<severity>:<code>`
 
     @property
     def corner(self) -> str:
@@ -307,8 +310,18 @@ class DeckResult:
     rows: list[Row] = field(default_factory=list)
 
     @property
+    def unconverged(self) -> list[str]:
+        """Corner ids whose operating point ngspice did not converge.
+
+        klt passes such a unit with a `nonconvergence` diagnostic and the
+        engine's transient-assisted operating point in place of the DC
+        solution: its readings are not evidence.
+        """
+        return sorted({row.corner_id for row in self.rows if any(code.endswith(":nonconvergence") for code in row.flags)})
+
+    @property
     def ok(self) -> bool:
-        return bool(self.rows) and self.status in ("pass", "pass_partial")
+        return bool(self.rows) and self.status in ("pass", "pass_partial") and not self.unconverged
 
 
 def read_report(path: Path) -> dict:
@@ -332,9 +345,10 @@ def rows_of(deck: str, report: dict) -> list[Row]:
         for m in c.get("measurements") or []:
             v = m.get("value")
             vals[m["name"].lower()] = None if v is None else float(v)
+        flags = tuple(sorted(f"{d.get('severity')}:{d.get('code')}" for d in c.get("diagnostics") or [] if d.get("code")))
         out.append(Row(deck, c.get("corner_id", ""), c.get("process", ""), float(c.get("temperature_c", 0.0)),
                        {k.lower(): float(v) for k, v in (c.get("supply_v") or {}).items()},
-                       c.get("status", ""), vals))
+                       c.get("status", ""), vals, flags))
     return out
 
 

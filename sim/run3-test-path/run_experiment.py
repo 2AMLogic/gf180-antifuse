@@ -287,13 +287,33 @@ def publish(rid: str) -> int:
     return ES.publish_for_runner(M.EXPERIMENT, rid, THIS_DIR / "corners" / rid, REPO_ROOT)
 
 
+def run_dir_for_rendering(rid: str) -> Path:
+    """Where a re-render reads: the run directory while it still holds named files, else the store.
+
+    A published run is fetched back selectively -- its provenance and each
+    deck's report, the files a render reads -- because the whole run is
+    thousands of objects, one `klt artifact get` each.
+    """
+    root = THIS_DIR / "corners" / rid
+    if not ES.manifest_path(REPO_ROOT, M.EXPERIMENT, rid).is_file():
+        return root
+    if root.exists() and any(p.is_file() and ES.WORK_DIR_NAME not in p.relative_to(root).parts
+                             for p in root.rglob("*")):
+        return root
+    dest = ES.scratch_dir(REPO_ROOT, M.EXPERIMENT, rid) / "fetched"
+    ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={"run-provenance.json"})
+    decks = json.loads((dest / "run-provenance.json").read_text())["decks"]
+    ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={f"{name}/report.json" for name in decks})
+    return dest
+
+
 def render_only(rid: str, note: str | None, complete: bool = True) -> int:
     """Write `records/<rid>.md` from the saved reports; submits nothing."""
     record = THIS_DIR / "records" / f"{rid}.md"
     if record.exists():
         print(f"ERROR: record {rid} already exists", file=sys.stderr)
         return 2
-    root = ES.run_dir_for_reading(M.EXPERIMENT, rid, REPO_ROOT, THIS_DIR / "corners" / rid)
+    root = run_dir_for_rendering(rid)
     prov_path = root / "run-provenance.json"
     if not prov_path.is_file():
         print(f"ERROR: no run-provenance.json for {rid}", file=sys.stderr)
