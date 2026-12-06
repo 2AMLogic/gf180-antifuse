@@ -139,7 +139,7 @@ module antifuse_spi_regs #(
     reg          ttb_en, ttb_end_det;             // TTB_CTRL: capture enable, end the pulse on detect
     reg          ttb_det, ttb_cens, ttb_first;     // TTB_STATUS
     reg [15:0]   ttb_time;                        // TTB_TIME: latched cycle count
-    reg [15:0]   ttb_cnt;                         // clk cycles completed since prog_en rose
+    reg [16:0]   ttb_cnt;                         // clk cycles completed since prog_en rose
     reg          ttb_run;                         // capture in flight
     reg          ttb_lat;                         // result latched
     reg          ttb_drain;                       // prog_en fell; the synchronizer gets one more cycle
@@ -246,7 +246,8 @@ module antifuse_spi_regs #(
     wire pump_to_err  = arm && !strobe && arm_last_cyc && !pump_ok && (fire_wait || do_fire);
     wire pulse_start  = (fire_wait && pump_ok) || (do_fire && pump_ok);
     wire ttb_hit      = ttb_run && !ttb_lat && bd_2;   // breakdown detect seen by the sequencer on this edge
-    wire [15:0] ttb_stamp = (ttb_cnt < 16'd2) ? 16'd0 : ttb_cnt - 16'd2;   // cycles before the capture edge
+    wire [15:0] ttb_cnt_m2 = ttb_cnt[15:0] - 16'd2;   // low 16 bits of ttb_cnt - 2 (ttb_cnt is 17 bits: it reaches pulse length + 1)
+    wire [15:0] ttb_stamp  = (ttb_cnt < 17'd2) ? 16'd0 : ttb_cnt_m2;   // cycles before the capture edge
 
     always @(posedge clk or negedge rst_s) begin
         if (!rst_s) begin
@@ -260,7 +261,7 @@ module antifuse_spi_regs #(
             prog_done <= 1'b0; read_valid <= 1'b0; perr <= 1'b0; rdata <= 1'b0;
             ttb_en <= 1'b0; ttb_end_det <= 1'b0;
             ttb_det <= 1'b0; ttb_cens <= 1'b0; ttb_first <= 1'b0;
-            ttb_time <= 16'h0000; ttb_cnt <= 16'h0000;
+            ttb_time <= 16'h0000; ttb_cnt <= 17'h00000;
             ttb_run <= 1'b0; ttb_lat <= 1'b0; ttb_drain <= 1'b0;
             bitcnt <= 5'd0; cmd <= 8'h00; dat <= 8'h00; rd_byte <= 8'h00; miso_r <= 1'b0;
         end else begin
@@ -326,7 +327,7 @@ module antifuse_spi_regs #(
                 ttb_run   <= ttb_en;
                 ttb_lat   <= 1'b0;
                 ttb_drain <= 1'b0;
-                ttb_cnt   <= 16'd0;
+                ttb_cnt   <= 17'd0;
                 ttb_det   <= 1'b0;
                 ttb_cens  <= 1'b0;
                 ttb_first <= 1'b0;
@@ -340,7 +341,7 @@ module antifuse_spi_regs #(
             end else if (ttb_run && !strobe) begin
                 // prog_en fell: one more cycle lets a detect from the last pulse cycle through the synchronizer
                 if (ttb_drain) begin
-                    ttb_time <= ttb_cnt - 16'd1;               // the pulse length in clk cycles
+                    ttb_time <= ttb_cnt[15:0] - 16'd1;              // the pulse length in clk cycles
                     ttb_cens <= 1'b1;
                     ttb_lat  <= 1'b1;
                     ttb_run  <= 1'b0;
@@ -348,7 +349,7 @@ module antifuse_spi_regs #(
                     ttb_drain <= 1'b1;
                 end
             end
-            if (ttb_run && !ttb_lat) ttb_cnt <= ttb_cnt + 16'd1;
+            if (ttb_run && !ttb_lat) ttb_cnt <= ttb_cnt + 17'd1;
 
             // ---- read settle ----
             if (rd_busy) begin

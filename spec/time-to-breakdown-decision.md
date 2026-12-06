@@ -277,9 +277,11 @@ Not in these figures: the analog delay from the breakdown event to the
 breakdown time is `TTB_TIME x T_clk + q + t_analog`, with `q` in `[0, T_clk)`
 and `t_analog` unknown until #783 reports it across PVT.
 
-**Range, and why a wider counter rather than a prescaler.** The count and
-the pulse are both 16-bit, so the count cannot overflow: it reaches at most
-the pulse length. The range is 1 to 65535 cycles, 50 ns to 3.28 ms at
+**Range, and why a wider counter rather than a prescaler.** The pulse is
+16-bit and the internal count runs two drain cycles past the pulse, so it
+reaches the pulse length plus one; the counter is 17 bits wide so that
+65535 does not wrap, and the 16-bit `TTB_TIME` never exceeds the pulse
+length. The range is 1 to 65535 cycles, 50 ns to 3.28 ms at
 20 MHz, about 4.8 decades; `spec/tddb-weibull-plan-proposed.md` section 2
 plans an observation window of about 4 decades. A prescaler was rejected
 because it coarsens the resolution: the one-cycle endpoint completes within

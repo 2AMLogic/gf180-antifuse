@@ -1327,6 +1327,33 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
+    // Top of the 16-bit range: the capture counter runs past the pulse length (drain cycles),
+    // so a detect in the last cycle of a 65535-cycle pulse must not wrap to a first-cycle stamp.
+    task t_ttb_max_width;
+        begin
+            begin_test("ttb_max_pulse_width_no_wrap");
+            for (n = 0; n < 3; n = n + 1) begin
+                bd_detect = 1'b0; hard_reset; sh = 4; c0 = pulse_cnt; eod = (n == 1);
+                ttb_setup(8'd1, 8'd2, 8'hFF, 8'hFF, 8'h01 | (eod << 1));
+                fire;
+                if (n < 2) begin bd_in_running_cycle(65535); wait_idle; end   // detect in the final pulse cycle
+                else wait_pulse;
+                tick(4);
+                check(pulse_cnt == c0 + 1, "one pulse");
+                if (n < 2) begin
+                    check(last_len == 65535, "pulse ran its full 65535 cycles");
+                    xr(A_TTB_ST); check(rd == TS_DET, "last-cycle detect: detected, not first-cycle");
+                    ttb_time_rd;  check({th, tl} == 16'd65534, "last-cycle detect: TTB_TIME = 65534");
+                end else begin
+                    xr(A_TTB_ST); check(rd == TS_CENS, "no detect at 0xFFFF: right-censored only");
+                    ttb_time_rd;  check({th, tl} == 16'd65535, "no detect at 0xFFFF: TTB_TIME = 65535");
+                end
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
     // A detect in the first prog_en cycle, and one already high at the pulse start.
     task t_ttb_first_cycle;
         begin
@@ -1561,6 +1588,7 @@ module tb_antifuse_spi_regs;
         t_a2_distance;
         t_ttb_default_unchanged;
         t_ttb_pulse_width_16;
+        t_ttb_max_width;
         t_ttb_detect_hold;
         t_ttb_no_detect;
         t_ttb_first_cycle;
