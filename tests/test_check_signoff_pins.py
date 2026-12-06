@@ -166,6 +166,74 @@ class GoodTreeTests(unittest.TestCase):
             self.assertEqual(csp.check_pins(root), [])
 
 
+class PlaceAndRouteInputTests(unittest.TestCase):
+    NETLIST = "rtl/synth/top_synth.v"
+    PNR_REPORT = "rtl/pnr/top.pnr.report.json"
+    GDS_HASH = sha(b"gds-bytes")
+
+    def tree(self, td, netlist_bytes=b"module top; endmodule") -> Path:
+        root = build_tree(td)
+        path = root / self.NETLIST
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(netlist_bytes)
+        write(root / self.PNR_REPORT, {
+            "schema_version": 1, "status": "ok",
+            "netlist": {"path": self.NETLIST, "scope": "repo"},
+            "power": {"pdn": True, "tapcell_master": "filltie"},
+            "provenance": {"input": {"content_hash": sha(netlist_bytes),
+                                     "role": "netlist"}},
+        })
+        m = json.loads((root / "signoff/manifest.json").read_text())
+        m["evidence"]["11.digital"] = [
+            {"file": "layout/cell_candidate1/erc_report.json",
+             "content_hash": self.GDS_HASH},
+            {"file": self.PNR_REPORT, "content_hash": sha(netlist_bytes)},
+            {"file": "layout/cell_candidate1/lvs_report.json",
+             "content_hash": self.GDS_HASH},
+        ]
+        write(root / "signoff/manifest.json", m)
+        return root
+
+    def test_pnr_part_resolves_the_netlist_it_placed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(td)
+            self.assertEqual(csp.check_pins(root), [])
+            report = json.loads((root / self.PNR_REPORT).read_text())
+            self.assertEqual(csp._input_ref(report), self.NETLIST)
+
+    def test_moved_netlist_fails_with_part_index(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(td)
+            (root / self.NETLIST).write_bytes(b"module top; wire moved; endmodule")
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn("11.digital", errs[0])
+            self.assertIn("[1]", errs[0])
+            self.assertIn(self.NETLIST, errs[0])
+
+    def test_pnr_part_stale_pin_is_reported(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(td)
+            m = json.loads((root / "signoff/manifest.json").read_text())
+            m["evidence"]["11.digital"][1]["content_hash"] = self.GDS_HASH
+            write(root / "signoff/manifest.json", m)
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn("11.digital", errs[0])
+            self.assertIn("re-pin or regenerate", errs[0])
+
+    def test_pnr_part_without_netlist_path_reported(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(td)
+            p = root / self.PNR_REPORT
+            doc = json.loads(p.read_text())
+            doc.pop("netlist")
+            p.write_text(json.dumps(doc, indent=2) + "\n")
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn("no input path", errs[0])
+
+
 class StalePinTests(unittest.TestCase):
     def test_historical_pin_is_checked_after_credit_is_withdrawn(self):
         with tempfile.TemporaryDirectory() as td:

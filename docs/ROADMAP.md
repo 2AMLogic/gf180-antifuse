@@ -69,7 +69,7 @@ each unmet row grades `no_evidence`.
 **Digital block.** The pre-#639, pre-A2 `antifuse_digital_top` is routed (`rtl/pnr/`), `klt drc`
 clean, and its post-route SPEF-annotated STA meets setup and hold at all 15
 corners (issue #446). The signoff manifest retains the historical synthesis, layout,
-DRC, LVS, SDF and characterization evidence. Digital items 1–4, 7 and 8
+DRC, LVS, SDF, power-delivery and characterization evidence. Digital items 1–4, 7, 8 and 11
 await evidence for the pump interface and A2 capture logic.
 `5.digital` is uncited: the 50 ns clock target is a P&R input, not a ratified
 spec value. The same macro is built at N = 3 for the nine-bit demo.

@@ -71,10 +71,11 @@ doc) or on any drift from the committed report.
 
 **Evidence for A2 (#780).** The synthesized and routed N=32 macro predates
 both the pump interface (#639) and breakdown capture. The manifest preserves
-the input pins for digital items 1–4 and 7 under `historical_evidence`.
-The pin checker still verifies those inputs, including the LVS GDS and
-normalized SDF. The pre-A2 characterization (item 8) remains under
-`supporting_evidence`. Only `evidence` contributes to the current grade.
+the input pins for digital items 1–4, 7 and 11 under `historical_evidence`.
+The pin checker still verifies those inputs, including the LVS GDS, P&R
+synthesized netlist and normalized SDF. The pre-A2 characterization (item 8)
+remains under `supporting_evidence`. Only `evidence` contributes to the
+current grade.
 
 ## Current verdict
 
@@ -104,6 +105,7 @@ changes either, this paragraph moves with it.
 | 10.analog Repo hygiene | unmet, `no_evidence` | The shared hygiene attestation pins earlier versions of the README, CI workflow and architecture. Re-attestation is tracked in #807. |
 | 10.digital Repo hygiene | unmet, `no_evidence` | The same repository-wide hygiene attestation as `10.analog` awaits refresh (#807). |
 | 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.8.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
+| 11.digital Power delivery (structural) | unmet, `no_evidence` | The compound ERC, P&R and LVS check (#177) covers the pre-A2 routed GDS and synthesized netlist (retained under `historical_evidence`). A2 awaits its own place-and-route, ERC and LVS. See "Item 11" below. |
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
 The layout citation for `2.analog` covers the addressed 32 × 32 array.
@@ -577,6 +579,47 @@ the recorded paths resolve against the report's directory; re-check with
   supply/tie check, not an antenna, IR-drop or electromigration claim.
 - `signoff/verify.sh` accepts a list-valued evidence entry for this compound
   citation and checks each part.
+
+**Historical `11.digital` (issue #177; pre-A2 routed macro, retained under
+`historical_evidence`)** used the compound citation
+`[layout/erc/digital_erc_report.json, rtl/pnr/antifuse_digital_top.pnr.report.json, rtl/pnr/antifuse_digital_top.lvs.report.json]`
+-- the digital partition's well-tie ERC run, the `klt place-and-route`
+response that built the grid, and item 4's own LVS report, in that order.
+Because that routed macro predates #639 and A2, `11.digital` currently grades
+`unmet` (`no_evidence`) pending A2 place-and-route, ERC and LVS. What the
+historical evidence does and does not say:
+
+- ERC (`klayout-tools==0.8.0`, spec `layout/erc/supplies_digital.json`, on the
+  routed GDS; `layout/erc/README.md`, "Digital partition"):
+  `erc_status: clean`, `erc_finding_count: 0`; `VDD` and `VSS` each resolve to
+  one island and no finding names either. Both ties were checked with zero
+  missing-tie findings: `nwell_vdd` against drawn Nwell (21/0), and `psub_vss`,
+  which rests on an **asserted** substrate region
+  (`ties_checked_by_well_assertion`), as the analog row's tie does.
+- Place-and-route: `status: ok`, `stage_reached: route`, `power.pdn: true`,
+  tapcell master `gf180mcu_fd_sc_mcu7t5v0__filltie` (220 tapcells placed),
+  straps on Metal1, Metal4 and Metal5 -- each inside the ERC spec's stackup.
+- LVS: item 4's report, `power_connectivity.status: match` (2313 instances,
+  `VDD`/`VSS`, zero findings). This row needs `match`; `unchecked` does not
+  satisfy it, unlike item 4 itself.
+- **Each part is pinned to its own provenance input**: the ERC part to the
+  routed GDS sha256, the P&R part to the synthesized netlist it placed
+  (`rtl/synth/antifuse_digital_top_synth.v`), the LVS part to the routed GDS
+  sha256, the same pin `4.digital` carries. The three artifacts describe one
+  layout through the other citations of the same files: `4.digital` binds that LVS report to the
+  routed GDS through `rtl/pnr/antifuse_digital_top.gds.lvs.sha256`, and the
+  `2.digital` attestation pins the committed GDS and names this P&R response
+  as its `source`.
+- The pinned `0.8.0` grader re-hashes no input for a `place-and-route`
+  response (the citation renders `input_verified: null` for that part), so
+  `scripts/check_signoff_pins.py` does it offline: it re-hashes the netlist
+  the response names against the pin, as it does for every other cited part.
+- Neither supply declares `nets[].roles` (both share the strap layers), so the
+  citation renders `supply_unlabelled_islands: {}`: the severed-rail half of
+  "one island" (an unlabelled orphan conductor) is **not measured** here.
+- The ERC run is `--findings-only` with the antenna tables omitted, so its
+  antenna half is `not_checked`. As for the analog row, none of this is an
+  IR-drop, electromigration or current-capacity claim.
 
 ## Disclosures the grader reports but does not enforce
 

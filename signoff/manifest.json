@@ -65,7 +65,21 @@
         2
       ],
       "sdf_sha256": "9c28984e9baa42bb08bd5f65cc146de01a2f9f6e9c3aef066ceeac033ec46e04"
-    }
+    },
+    "11.digital": [
+      {
+        "file": "layout/erc/digital_erc_report.json",
+        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
+      },
+      {
+        "file": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+        "content_hash": "sha256:fbfd2c8044ecdee829d2f3f5b23904763bab8c38ef377848d0b9bf430ff8df4b"
+      },
+      {
+        "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
+        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
+      }
+    ]
   },
   "supporting_evidence": [
     {

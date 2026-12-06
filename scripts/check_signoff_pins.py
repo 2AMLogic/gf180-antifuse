@@ -22,8 +22,9 @@ graded row silently.
 
 The input each envelope names is found the way the klt envelope families
 record it: generic attestations put a repo-scoped path object in
-`provenance.input.path`, DRC and ERC envelopes use the top-level `file`, and
-LVS envelopes use the top-level `layout`. The first present wins; the path
+`provenance.input.path`, DRC and ERC envelopes use the top-level `file`,
+LVS envelopes use the top-level `layout`, and place-and-route envelopes use
+the top-level `netlist`. The first present wins; the path
 is resolved from the repository root. Functional reports combine Verilog source
 digests in path order. Their manifest source_hash_order indexes the recorded
 source list because KLT redacts the two external PDK paths. The repo netlist
@@ -55,6 +56,7 @@ def _input_ref(envelope: dict) -> str | None:
         (envelope.get("provenance") or {}).get("input", {}).get("path"),
         envelope.get("file"),
         envelope.get("layout"),
+        envelope.get("netlist"),
     ):
         if isinstance(probe, str):
             return probe
@@ -207,7 +209,7 @@ def _check_evidence(root: Path, manifest: dict,
         ref = _input_ref(envelope)
         if ref is None:
             errs.append(f"{where}: {part['file']} names no input path "
-                        "(provenance.input.path / file / layout)")
+                        "(provenance.input.path / file / layout / netlist)")
             continue
         input_path = root / ref
         try:
