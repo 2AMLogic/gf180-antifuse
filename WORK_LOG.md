@@ -11,6 +11,13 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-06
 
+- **PR #793**: docs(roadmap): record the sim-bytes drop as closed, not blocked
+- **PR #757**: spec: except MDN.10d on the rotated Region II access transistors as a deck artefact
+- **PR #794**: docs: record the access-device overstress selection and VPP bound
+- **PR #791**: refactor(layout): share cdl_line through native_deck
+- **Issue #790** (closed): docs/ROADMAP.md: drop the stale #225 lines (closed as superseded by the #346 grandfather ruling)
+- **Issue #789** (closed): Record the Run 3 access-device overstress condition and bench source requirements V1–V4 in spec/run3-bench-plan.md
+- **Issue #788** (closed): Share cdl_line between demo_legs and test_path native_lvs runners
 - **PR #784**: docs: record the breakdown-detect finding for the time-to-breakdown capture
 - **PR #787**: feat: bit-line test path for direct cell resistance measurement
 - **PR #785**: feat(layout): add standalone quarter-slot top with swappable array variants
