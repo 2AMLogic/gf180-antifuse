@@ -183,9 +183,8 @@ def submit(deck, bdir: Path, suffix: str) -> tuple[str, str | None]:
         if status not in ("pass", "pass_partial") and report.get("error"):
             err = err or json.dumps(report["error"])[:2000]
         persist(bdir, suffix, report, gz=deck.mc)
-    remote = ((report or {}).get("environment") or {}).get("remote") or {}
-    job = remote.get("job_id") or remote.get("batch_job_id") or ", ".join(
-        str(s.get("job_id")) for s in (remote.get("fleet") or []) if isinstance(s, dict))
+    remote = ((report or {}).get("environment") or {}).get("remote")
+    job = ", ".join(K.remote_job_ids([remote]))
     print(f"   {deck.name}{suffix}: {status} ({time.time() - t0:.0f}s, job {job})"
           + (f" ERROR {str(err)[:300]}" if err and status not in ("pass", "pass_partial") else ""),
           flush=True)
