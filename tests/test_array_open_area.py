@@ -290,6 +290,7 @@ class OrientationControlTest(unittest.TestCase):
         spec.loader.exec_module(cls.control)
         evidence = json.loads((ARRAY / "compact/evidence.json").read_text())
         cls.record = evidence["native_drc"]["orientation_control"]
+        cls.rotation = evidence["native_drc"]["array_rotation_control"]
 
     def test_control_layout_rebuilds_to_the_recorded_hash(self):
         import tempfile
@@ -309,6 +310,26 @@ class OrientationControlTest(unittest.TestCase):
             self.record["MDN.10d_markers"],
             {"rotated_original": 2, "unrotated_original": 0},
         )
+
+    def test_rotated_array_rebuilds_to_the_recorded_hash(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            gds = Path(temp) / "rotated.gds"
+            self.control.build_rotated_array(gds)
+            fingerprint = hashlib.sha256(gds.read_bytes()).hexdigest()
+        self.assertEqual(fingerprint, self.rotation["rotated_gds_sha256"])
+
+    def test_rotating_the_array_moves_the_markers_to_other_transistors(self):
+        compact = ARRAY / "compact"
+        for key in ("as_committed", "rotated_90"):
+            run = self.rotation[key]
+            self.assertEqual(self.control.markers(compact / run["database"]), run["MDN.10d_marker_cells"])
+        before = set(self.rotation["as_committed"]["MDN.10d_marker_cells"])
+        after = set(self.rotation["rotated_90"]["MDN.10d_marker_cells"])
+        self.assertEqual(len(before), 4)
+        self.assertTrue(all(cell.startswith("cell_candidate2") for cell in before))
+        self.assertFalse(before & after)
 
 
 class UbuntuRepeatTest(unittest.TestCase):
