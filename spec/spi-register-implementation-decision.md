@@ -5,8 +5,12 @@ review path (the 2026-10-17 ruling authorizes amendment and PR preparation,
 not merge or signoff). Design-stage choices within the interface ratified in
 `spec/architecture.md` §5, plus **Amendment A1** (2026-10-17, below), the one
 place this record edits §5, under the operator ruling of 2026-10-17 (attended
-fleet-decide discussion 17, Q3 option 1).
-**Date**: 2026-10-08 (A1: 2026-10-17)
+fleet-decide discussion 17, Q3 option 1). **Amendment A2** (time-to-breakdown
+capture, 2026-12-06) adds registers instead, and is recorded in
+[`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7; it
+leaves everything below unchanged except choice 2's zero rule, which it
+extends to two bytes.
+**Date**: 2026-10-08 (A1: 2026-10-17; A2 elsewhere: 2026-12-06)
 **Scope**: The behaviour `spec/architecture.md` §5 explicitly leaves to the
 design stage — out-of-range `ADDR_ROW`/`ADDR_COL` writes, the meaning and
 reset value of the `PULSE_WIDTH` code, and the arm-timeout constant — plus the
@@ -38,8 +42,8 @@ named, and (c) program-pulse width remains a host-settable split axis?
    a power of two (e.g. 20) values from N up to `2^ceil(log2 N) - 1` are also
    rejected, even though they fit in the address width.
 2. **`PULSE_WIDTH` code is a direct count of sequencer-clock cycles.**
-   `prog_en` is high for exactly `code` cycles of `clk`; the physical width
-   is `code x T_clk`. Range 1..255. **Code `0x00` is illegal**: a write of
+   Before A2, `prog_en` stays high for `code` clocks, a duration of
+   `code x T_clk`. Range 1..255. **Code `0x00` is illegal**: a write of
    `0x00` is rejected (register unchanged, `PROTOCOL_ERROR` set), because a
    zero-length "pulse" would raise `BUSY`/`PROG_DONE` without stressing the
    cell and would corrupt a yield-vs-pulse-width record. **Reset value
@@ -47,7 +51,10 @@ named, and (c) program-pulse width remains a host-settable split axis?
    without a deliberate `PULSE_WIDTH` write applies the least stress rather
    than the most. A direct count rather than a table index keeps the register
    a free split-axis knob; the width grid is then set by the `clk` period,
-   which is a bench decision.
+   which is a bench decision. Under A2, `W = {PULSE_WIDTH_H, PULSE_WIDTH}`
+   is 1..65535 clocks. Hold and no detect deliver `W` clocks. With capture
+   and end-on-detect enabled, a hit in bin `C` delivers `min(W, C + 3)`
+   clocks. See [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7.4–7.5.
 3. **Arm timeout: `ARM_TIMEOUT = 4096` `clk` cycles** (module parameter).
    `PROG_ARM` is high for exactly that many cycles from the arm commit and
    then auto-clears *without* setting `PROTOCOL_ERROR` (expiry is the

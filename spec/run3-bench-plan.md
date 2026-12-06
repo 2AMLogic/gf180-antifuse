@@ -33,6 +33,13 @@ accepted as a recorded condition, with 9.85 V the upper bound at the `VPP`
 pin. No limit moves: the §10 physical-programming limits are unchanged and
 the set point inside the bound stays OPEN-B9.
 
+**Revision 2026-12-06 (#780).** Adds §14: the time-to-breakdown record of
+one program pulse, from the on-die capture of register-map amendment A2
+([`spec/time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7):
+what is recorded per instance and how censored samples are kept. Nothing
+above it changes; OPEN-B1 to OPEN-B9 and OPEN-T4 to OPEN-T5 stay open. No
+sample can be taken until the detect front end (#783) drives `bd_detect`.
+
 ## Context
 
 The chip has no SPI path, no on-die sense amplifier and no on-die `I_ref`
@@ -343,17 +350,30 @@ overstress is **accepted as a recorded condition** at the roughly 9.6 to
 9.85 V `VPP` envelope: option (a) of #775. Per the selection's own record it
 was "auto-selected under `--yolo` (confidence 70%), not an operator ruling"
 (attended `/fleet:decide` round `20261206-r27`). The options not taken:
-(b) protect the access path, which loses the one-cycle endpoint (0 of 30
-cases latched at 3 to 5 ns, the record's Finding 3) and needs a leg and
-selector redesign with re-layout; (c) cap `VPP` at 6 V, which per #775
-cannot program within the 255 cycles `PULSE_WIDTH` allows
-(`spec/run3-demo-variant.md`). To reverse: reopen #775, re-add
+(b) protect the access path. Finding 3 imposed a 3 ns or 5 ns source
+rise on the existing circuit at 9.65 V. At each of those rise times, 0 of
+30 drawn PL-driven cases latched by 50 ns. The endpoint of a redesigned
+protected path remains open and requires evaluating that circuit. Option (c), a 6 V cap, was evaluated at
+the historical limit of 255 cycles (12.75 µs at 20 MHz). A2 extends the
+digital limit to 65,535 cycles (3.277 ms at 20 MHz). Even this is shorter
+than the fastest 3.96 ms draw under the constant-field 6 V oxide model in
+`spec/run3-demo-variant.md`. This is a model comparison only. Neither a
+slower clock nor extended post-breakdown exposure was assessed in #775.
+A2 establishes a digital duration limit. Before extending physical stress,
+present the voltage, proposed hold duration, and evidence on programmed-bit
+survival to the operator. [Issue #806](https://github.com/2AMLogic/gf180-antifuse/issues/806)
+tracks whether to qualify longer holds. Each physical run requires the §10
+go-ahead. To change the voltage selection, reopen #775, re-add
 `loom:operator` and restore the decision block from its edit history.
 
-**Accepted risk.** The model has no junction avalanche and no gate-oxide
-wear, so access-device damage is unquantified, and some dies may lose
-programmed bits. The record shows the terminal voltages; what they do to the
-device is outside it.
+**Scope of A2 ratification.** The #775 selection is historical. A2 covers
+digital capture and excludes physical exposure of the 6 V access NFET to
+the proposed pad bias, including a one-cycle pulse. The committed BL-driven
+model reaches 13.230 V gate-to-bulk at a 9.60 V pad and 3.63 V VDD. It
+omits oxide wear and junction avalanche. Qualifying an exposure requires
+access-device survival evidence for the specified terminal voltages and
+hold duration, including time after breakdown. Ballast limits current.
+The §10 go-ahead remains a separate requirement for each physical run.
 
 **What the selection does not change.** The 6 V rating of the access
 `nfet_06v0` stays: what is accepted is that the selected cell's access
@@ -465,6 +485,133 @@ protected pad can be used. The test switch carries the bit-line path's 6 V
 tier and nothing wider (finding 2 of the test-path record): the bench holds
 the §10 limits.
 
+## 14. Time-to-breakdown record of one pulse (revision 2026-12-06, #780)
+
+**Scope of this section.** The nine-bit demo's sequencer can timestamp a
+detector assertion inside one program pulse. Register-map amendment A2
+([`spec/architecture.md`](architecture.md) §5;
+[`spec/time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7)
+latches, when the capture is on, the number of `clk` cycles from the
+`PROG_EN` rise to the cycle in which the abstract `bd_detect` input was
+captured, and holds it to be read over SPI. This section says what a record
+of that measurement contains and how censored samples are kept. It sets no
+voltage, no threshold and no expectation of breakdown time; none exists from
+measurement. `bd_detect` has no source on the die until the detect front end
+(#783) lands. Drive it low for the digital no-detect test. A floating input
+has no defined value. Physical data are unavailable until there is a
+qualified detector.
+
+**Rules that stay.** One record covers one measurement cell (`Gmin` or `G2x`
+of the demo's checkerboard) at one stress voltage; raw per-instance values
+are listed and exclusions never dropped; records are append-only
+(`spec/measurement-matrix.md` §1, §5, §6). It is a time-to-breakdown record
+in the sense of `spec/tddb-weibull-plan-proposed.md` §2: a retry campaign on
+the same instances, never a programming-yield record, and the ratified
+one-pulse yield records are unaffected.
+
+**What is recorded per record.**
+
+| Field | Content | Status |
+|---|---|---|
+| `VPP` | pad set point as measured at the pad, with the `VPP` source settings of §12 (V1 to V4) | bench reading |
+| `temp` | measured temperature, one per record | OPEN-M2 |
+| `f_clk` | the sequencer clock, measured or taken from its source; one detector bin spans `1 / f_clk` | bench reading |
+| `ttb_end_on_detect` | 0 (hold: the pulse runs its full width) or 1 (end on detect), fixed for the whole record | bench setting |
+| `width_code` | `{PULSE_WIDTH_H, PULSE_WIDTH}` of every pulse. Set the bytes before ARM, writing the nonzero byte first when the other byte will be zero, so neither intermediate nor final width is zero | bench setting |
+| `detect_source` | detector, threshold and #783 qualification record for this corner and clock, including intact turn-on and access-path controls, detectable filament range, blind interval, missed-event limit, rupture-to-rise bounds `[d_min, d_max]`, persistence and sampling uncertainty | pending #783 |
+| `stress_onset` | cell-stress reference and measured or bounded offset from the `PROG_EN` rise | required for physical timing from stress onset |
+
+**What is recorded per instance.** One row per pulse on one instance, keyed
+by site (row, column) and pulse number. Assign `read_every_k` independently
+of pulse width as in Weibull plan §2. Read after every *k*th pulse. For
+*k* = 2, pulse 1 has no post-read and pulse 2 gets the first one.
+
+| Field | Read from | Meaning |
+|---|---|---|
+| `ttb_status` | `TTB_STATUS` (`0x07`), after the pulse | `TTB_DET`, `TTB_CENS` and `TTB_FIRST` exactly as read |
+| `ttb_time` | `TTB_TIME_L`, `TTB_TIME_H` (`0x09`, `0x0A`) | complete `clk` cycles from the `PROG_EN` rise to the capture cycle; for a right-censored row, the pulse length in cycles |
+| `pre_pulse_valid` | independent bench observation | record the cell baseline and the source of a time-aligned detector observation from before FIRE through pump wait to launch. Record a settled low, high or unknown. SPI alone gives unknown |
+| `censor` | status and pre-pulse observation | detector class from the table below |
+| `detector_bin` | raw count `C = ttb_time` and period `T = 1/f_clk` | sampled bin or last eligible sampling edge, relative to the `PROG_EN` rise |
+| `t_bd` | calibrated interval or lower bound | report the origin and delay bounds used. Leave unavailable when the detector or sampling assumptions are unqualified |
+| `delivered_cycles` | observed `PROG_EN` width, or derived as below | identify the source. Mark indeterminate if timing cannot be recovered |
+| `read_every_k` | assigned retry schedule for the instance | number of pulses between scheduled post-reads |
+| `rdata_bit` | fresh `RDATA[0]` after the assigned read strobe and `READ_VALID` | `0` or `1` on a read pulse. Enter `unsampled` on intervening pulses. Compare with detector history across the sampled interval |
+| `r_post` | independent resistance measurement if available | use `n/a_onebit` for the array's one-bit readback (Weibull plan §2) |
+| `reads_n` | actual cumulative reads per instance | increment only for a read performed. An unsampled pulse adds zero reads |
+
+**Detector outcomes.** Retain every attempted pulse and the raw SPI bytes.
+Classify a completed, capture-enabled pulse after the two drain clocks.
+Record resets, incomplete captures and detector faults separately.
+SPI exposes only the in-pulse result. A FIRST observed solely over SPI
+always takes the `ambiguous_first` row. A `first_cycle` classification
+requires a qualified observation of the settled low through launch, for
+example a trace of the #783 detector output aligned to `PROG_EN`.
+
+| `censor` | Raw observation | Handling |
+|---|---|---|
+| `exact` | DET, FIRST clear | The raw detector bin spans `C·T` to `(C+1)·T` under ideal sampling. The historical class name denotes a detected pulse. Fit a qualified physical interval |
+| `first_cycle` | DET and FIRST, valid pre-pulse baseline | First eligible sample high. An in-pulse detector rise lies in the first period under ideal sampling. Keep the bin including its upper limit `T` |
+| `ambiguous_first` | DET and FIRST, high or unverified pre-pulse baseline | An existing high can persist to the first sample. Retain the row and any observed settling event. FIRST alone supplies no physical event interval |
+| `right` | CENS | No high was sampled through the last eligible edge at `W·T` (`W = width_code`). A rupture near pulse end can produce a detector rise after that edge |
+
+**Qualifying an oxide event (OPEN-T10 of the Weibull plan).** By default
+DET and CENS describe the whole program path. An intact cell can cross the
+threshold as the line charges at turn-on. A damaged access device can
+produce a crossing or mask one, and a weak filament can remain below
+threshold. A settled pre-pulse level and a later comparator bit alone
+cannot distinguish these cases. To assign an oxide time, cite #783 controls
+at the recorded conditions that separate intact-cell turn-on and access-path
+responses from the intended oxide event. To infer survival, those controls
+must also establish which events the detector would reliably observe.
+Record the qualified event range, observation window after any turn-on
+blanking, and the detection or missed-event limit. If event identity or
+coverage is unresolved, retain the raw whole-path observation, record the
+reason, leave oxide `t_bd` unavailable and exclude it from oxide fits.
+
+**Physical inference.** Within that qualified event range and observation
+window, for an initially low detector whose response persists across an
+eligible edge, ideal sampling places the rise at `C·T + q`, where
+`0 ≤ q ≤ T`. The positive delay `d` is from rupture to detector rise.
+Thus rupture relative to `PROG_EN` lies in
+`[C·T − d_max, (C+1)·T − d_min]`. For CENS under the same assumptions,
+a rupture before `W·T − d_max` would have asserted the detector by the
+last eligible edge. Later ruptures can escape detection. Apply the censor
+limit only over the qualified window and at the stated detection limit.
+A blind interval cannot support a survival claim from stress onset. If the
+cutoff precedes the start of observation, no physical bound is available.
+When the silicon sampling path can add delay, include a characterized
+sampling uncertainty in these limits or leave physical timing unavailable.
+The two synchronizer flops alone supply no deterministic metastability bound.
+For time under cell stress, also subtract the offset from `PROG_EN` to the
+defined stress onset, propagating its uncertainty. The leg turn-on in
+`sim/run3-pad-source-cell` is model evidence only. Keep unqualified rows in
+the record with the reason for exclusion from physical fits.
+
+**Width and stress.** Hold and end-on-detect are separate records at a
+fixed width and clock. Hold and CENS deliver `W` cycles. With end-on-detect
+a qualified in-pulse hit delivers `min(W, C + 3)` cycles. At width 40,
+a last-cycle hit reads 39 and delivers 40. For ambiguous FIRST, record the
+observed width or mark it indeterminate. For post-breakdown exposure use
+the actual stress end relative to the bounded rupture time, including the
+leg waveform where available.
+
+**Limits.**
+
+- The raw resolution and FIRST bin are one period (50 ns at 20 MHz).
+  Resolving the modeled fast endpoints in decision §4 requires a finer
+  bin or an independent bench measurement with qualified timing. At the
+  20 MHz example clock a soak ends by 3.277 ms. A full-width soak intended
+  to cover the fastest modeled 6 V draw (3.96 ms) needs a measured clock
+  of at most 65,535 / 3.96 ms (about 16.55 MHz), giving bins of at least
+  60.4 ns. Record the actual clock, width and exposure assessment (§12).
+- In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
+  bound only when justified for that pulse. OPEN-T1 of the Weibull plan
+  governs the analysis window.
+- No template and no format check exists for this record yet (OPEN-D5 of the
+  decision record). Until they do, a record is written from the two tables
+  above and is not read by `scripts/check_measurements.py`.
+
 ## Open items (explicit; no numbers invented)
 
 - **OPEN-B1**: maximum ramp voltage and rated compliance current; set by the
@@ -490,6 +637,9 @@ the §10 limits.
   direct measurement (§13); follows OPEN-M2.
 - **OPEN-T5**: the correction interval for the column pass gate and the
   access device in a direct reading (§13), from `sim/` records.
+- **OPEN-B10**: the source of `bd_detect` for a time-to-breakdown record
+  (§14): the detect front end of #783, its threshold and its delay across
+  PVT. Until it drives the input, no record of §14 is taken.
 - Inherited from the matrix record: OPEN-M2 (read bias and temperature
   matrix); retention (OPEN-R1 to R5) is not part of this chip's questions.
 
@@ -513,6 +663,9 @@ the §10 limits.
   measurement of §13; model-derived).
 - #775 (the Run 3 selection on the access-device overstress that §12
   records, 2026-12-06; automated, not an operator ruling).
+- `spec/time-to-breakdown-decision.md` §7 and `spec/tddb-weibull-plan-proposed.md`
+  §2 (the capture and the censoring vocabulary of §14; the Weibull plan is
+  PROPOSED).
 
 ## Decision
 
@@ -523,10 +676,12 @@ the exact-rank-test detection criterion of §8 as the stated minimum
 detectable effect, per comparison and unpooled; the safety statement of
 §10; the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
 demo, with its recorded Run 3 condition on the access device and 9.85 V as
-the upper bound at the `VPP` pin; and the direct-measurement procedure of
-§13. Numeric limits stay OPEN (B1-B9, T4-T5) until the HV pad record, the
-first unprogrammed characterization and the operator's go-ahead provide
-them. The `VPP` set point (OPEN-B9) is the bench's to choose inside the pin
-bound of §12; the disposition of the access-device overstress is the
-selection recorded there (#775), and §10's go-ahead before each physical
-programming run is unchanged.
+the upper bound at the `VPP` pin; the direct-measurement procedure of §13;
+and the time-to-breakdown record of §14. Numeric limits stay OPEN
+(B1-B10, T4-T5) until the HV pad record, the first unprogrammed
+characterization and the operator's go-ahead provide them. The `VPP` set
+point (OPEN-B9) is the bench's to choose inside the pin bound of §12; the
+disposition of the access-device overstress is the selection recorded there
+(#775). A2 ratifies no physical access-device exposure. Qualification of a
+voltage and hold duration (§12) and the §10 go-ahead are required for
+physical use.

@@ -1,8 +1,8 @@
 """Port-only cocotb suite for rtl/antifuse_spi_regs.v.
 
 Drives and observes only the top-level ports (clk, rst_n, sclk, mosi, cs_n,
-miso, miso_oe, row_sel, col_sel, prog_en, read_en, sense_in, busy), so the same
-module can later be pointed at a netlist view of the design. Run through
+miso, miso_oe, row_sel, col_sel, prog_en, read_en, sense_in, bd_detect, busy),
+so the same module can later be pointed at a netlist view of the design. Run through
 `klt functional-verification` (see verification/README.md).
 
 Elaboration constants below must match request_spi_regs.json "parameters".
@@ -37,6 +37,7 @@ class Bench:
         d.mosi.value = 0
         d.cs_n.value = 1
         d.sense_in.value = 0
+        d.bd_detect.value = 0
         cocotb.start_soon(Clock(d.clk, 10, unit="ns").start())
         await ClockCycles(d.clk, 4)
         d.rst_n.value = 1
@@ -200,11 +201,11 @@ async def ctrl_arm_disarm_and_reserved(dut):
 @cocotb.test()
 async def read_only_and_unknown_addresses(dut):
     b = await setup(dut)
-    for a in (A_ST, A_RD, 0x06, 0x7F):
+    for a in (A_ST, A_RD, 0x08, 0x7F):  # 0x08 is no register (amendment A2)
         await b.wr(a, 0xFF)
         assert await b.status() & ST_PERR, a
     assert await b.status() == 0
-    for a in (0x06, 0x40, A_FIRE):  # unknown-address read, FIRE is not readable
+    for a in (0x08, 0x40, A_FIRE):  # unknown-address read, FIRE is not readable
         assert await b.rd(a) == 0
         assert await b.status() & ST_PERR, a
     assert b.prog_cycles == 0

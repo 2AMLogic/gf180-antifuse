@@ -1,18 +1,23 @@
 # Decision Record: Time-to-Breakdown Capture
 
-**Status**: Proposed. This revision carries the **finding** that issue #780
-asks for first and nothing else. It amends no register (section 5 of
-`spec/architecture.md` is untouched) and builds nothing: the finding is that
-the die has no breakdown-detect signal to time, so the capture waits on a new
-analog detect front end (#783). Nothing here relaxes a ratified line.
-**Date**: 2026-12-05
-**Scope**: Issue #780, item "Needs a finding first": whether the program leg
-already produces a signal that can serve as breakdown detect, what the
-"one-cycle endpoint" of `sim/run3-pad-source-cell` is, and whether the sibling
-`2AMLogic/gf180-comparator` supplies one. Circuit and measurement content
-only. Statements about files were read against this tree at `fc1931eb` and
-the sibling repositories at the commits named in section 5.3, on 2026-12-05;
-re-verify before relying on one.
+**Status**: Proposed. **Revision 2 (2026-12-06) records the digital capture**
+built against an abstract `bd_detect` input: amendment A2 of
+`spec/architecture.md` section 5 (section 7 below), built by the operator
+ruling on #780 (option b). Revision 1 (2026-12-05) is the **finding** that
+issue #780 asked for first: the die has no breakdown-detect signal to time,
+so the analog front end is a separate block (#783) and is not designed here.
+Nothing here relaxes a ratified line.
+**Date**: 2026-12-05 (revision 2: 2026-12-06)
+**Scope**: Issue #780. Revision 1: whether the program leg already produces
+a signal that can serve as breakdown detect, what the "one-cycle endpoint" of
+`sim/run3-pad-source-cell` is, and whether the sibling
+`2AMLogic/gf180-comparator` supplies one (sections 3 to 6). Revision 2: the
+registers, RTL behaviour, time base and figures of the capture (section 7)
+and the time-to-breakdown record it feeds
+(`spec/run3-bench-plan.md` section 14). Circuit and measurement content
+only. Revision 1 examined this tree at `fc1931eb`. Revision 2's digital
+timing evidence comes from the RTL and five bench configurations reviewed
+at `080527c7`. Section 5.3 identifies the sibling revisions.
 
 ## 1. Question
 
@@ -26,15 +31,17 @@ as the candidate.
 
 **No signal on the die marks a breakdown.** The "one-cycle endpoint" is the
 state node of a simulation-only breakdown model, not a circuit node. The
-program leg has no sense element and no detect output; the read leg's
+program leg has no current-sense circuit or detect output; the read leg's
 comparator is disconnected from the bit line for the whole armed state; and
 neither sibling block can observe the program leg without a new
 high-voltage front end. **A new analog detect front end is required
 (#783).** It is not designed here: the curation of #780 puts any analog
 change out of scope, and its Champion review asks the Builder to stop and
-report when a new comparator is required. The RTL, the register-map
-amendment and the bench-plan addition of #780 are therefore not built in
-this pass (section 7).
+report when a new comparator is required. Revision 1 therefore built nothing
+else. The operator ruling on #780 (2026-12-06, option b) then chose to build
+the digital capture ahead of its signal: revision 2 (section 7) is that
+capture, against an abstract `bd_detect` input that nothing on the die
+drives until #783 lands.
 
 ## 3. The "one-cycle endpoint"
 
@@ -64,10 +71,9 @@ detect node (no occurrence of "endpoint", "detect" or "comparator" at
 - **It is not on the die.** `st` is a voltage a simulator computes from the
   model's damage integral. No cell, leg or pad produces it, so no counter on
   the die can be latched by it.
-- **Even in simulation it is a pass/fail at fixed instants, not a time.** The
-  decks read `st` at fixed instants with `.meas` cards only, no `WHEN`
-  targets (the README keeps to measurements the fleet runner grades). That is
-  the pass/fail-at-many-pulse-widths method #780 was filed to replace.
+- **The decks sample model state at fixed instants.** Their `.meas` cards
+  read `st` at scheduled times. The endpoint table estimates a crossing
+  from those samples.
 - **Its timing is the assumed physics, not a path delay.** `st` rises when
   the damage `D` reaches 1 under the E-model rate `t50(E) = tref * exp(-gam *
   (E - E_bd))` with a per-instance Weibull quantile, then completes over
@@ -76,7 +82,7 @@ detect node (no occurrence of "endpoint", "detect" or "comparator" at
   decks"), so there is no detect-path delay to state across PVT: no detect
   path exists.
 
-What the record does give across PVT, all conditional on the assumed model
+The record reports the following values across PVT under the assumed model
 (`sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`):
 
 | Quantity | Range over PVT and VDD | Where in the record |
@@ -86,8 +92,12 @@ What the record does give across PVT, all conditional on the assumed model
 | Same, 9.65 V pad | 24.95 / 29.94 to 29.95 / 29.95 ns, 15 of 15 at each VDD | endpoint table |
 | Same, 9.50 V pad | none by the deadline; Monte Carlo 1452 of 1500 | endpoint table, Monte Carlo table |
 
-These are not a breakdown-time expectation. They are what one assumed model
-does on PR #640's proposed pad ladder; none is measured.
+The completion times are interpolated model estimates. In
+`sim/run3-pad-source-cell/model.py`, `latch_time()` linearly interpolates the
+`st = 0.99` crossing. At 9.60 V the earliest estimate is bracketed by the
+30 and 35 ns samples, and the latest by 35 and 40 ns. At 9.65 V the
+corresponding brackets are 20–25 and 25–30 ns. The hundredths of a
+nanosecond in the table are interpolation output from this 5 ns grid.
 
 ## 5. What exists today
 
@@ -101,13 +111,13 @@ does on PR #640's proposed pad ladder; none is measured.
 |---|---|---|
 | `PON`, `PONB` | Interlock output `PROG_EN & ~READ_EN` and its inverse | No: set by the enables |
 | `PG`, `PGB` | Cross-coupled level shifter output that drives the gate of `MSW` | No: set by `PON` |
-| `RB_TOP` | Drain of `MSW`, top of the ballast | No: it follows the pad while `MSW` is on; the ballast takes the drop |
-| `BL` | Leg output, the switched line | **Yes**: it sags as the filament loads the ballast |
-| Leg current | Not a node: no sense resistor, mirror or other element develops it | **Yes** |
+| `RB_TOP` | Drain of the conducting `MSW`, top of the ballast | Can sag below `VPP` as filament current increases the switch drop (approximately `I × R_on`) |
+| `BL` | Leg output, bottom of the ballast | Can sag further. The ballast drop `V(RB_TOP) − V(BL)` increases with leg current |
+| Leg current | Current through the switch and series ballast | Can rise when the filament forms |
 
-So the two quantities that move at breakdown are the leg current and the
-switched-line voltage. Both live in the pad-voltage domain, and neither is
-developed anywhere that 3.3 V logic could compare it.
+These voltages and the current through the ballast are analog observables
+in the pad-voltage domain. The leg has no circuit that compares them and
+exports a logic-level detect.
 
 Recorded size of the step, conditional on the assumed model (same record;
 the intact and the formed figures come from different decks):
@@ -115,7 +125,7 @@ the intact and the formed figures come from different decks):
 | Quantity | Intact cell | Forced-formed filament |
 |---|---|---|
 | Switched line at a 9.5 V pad | 8.82 to 9.42 V, 5 ns after `PROG_EN` | 3.57 to 6.12 V at the deadline (1 ohm) |
-| Current through the path | The devices' own leakage; the record summary gives no figure | 0.16 to 0.89 mA over the record's decks, orientation- and filament-dependent |
+| Current through the path | Leakage after settling. At turn-on the switched line also draws charging current. The record summary gives no intact-current bound | 0.16 to 0.89 mA over the record's decks, orientation- and filament-dependent |
 
 The forced 1 ohm filament is a limit case far outside the assumed filament
 distribution. The threshold of a real front end has to be set over that
@@ -147,7 +157,7 @@ a few `clk` cycles, because its latency adds to every timestamp.
 
 | Block | Read at | What it is | Against the need |
 |---|---|---|---|
-| `2AMLogic/gf180-comparator` | `cc289f9b`, 2026-12-05 | Dynamic latched comparator: a static differential preamplifier into a StrongARM latch; 3.3 V +-10 % on `nfet_03v3`/`pfet_03v3`; ports `vinp vinn clk ibias dout doutb`; input common mode 1.65 V; ratified decision time 1.5 ns at 50 mV overdrive (post-layout misses at 7 of 45 corners, worst 2.034 ns); 20,596 µm² placed; below T1 (9 of 11 T1 items met) | Right speed, wrong domain. Its inputs are 3.3 V devices specified around mid-rail; the leg offers no low-voltage node and no sense element. Behind a new high-voltage front end it could be the decision element; it cannot connect to the leg as it stands |
+| `2AMLogic/gf180-comparator` | `cc289f9b`, 2026-12-05 | Dynamic latched comparator: a static differential preamplifier into a StrongARM latch; 3.3 V +-10 % on `nfet_03v3`/`pfet_03v3`; ports `vinp vinn clk ibias dout doutb`; input common mode 1.65 V; ratified decision time 1.5 ns at 50 mV overdrive (post-layout misses at 7 of 45 corners, worst 2.034 ns); 20,596 µm² placed; below T1 (9 of 11 T1 items met) | Its 3.3 V inputs operate around mid-rail. Using it to compare a ballast voltage or leg current requires a front end that brings the pad-domain signal into this input range |
 | `2AMLogic/gf180-current-adc` | `fc936c75`, 2026-12-05 | Current-input integrating ADC at specification phase: "There is no schematic, no testbench, no RTL and no layout." Draft: 100 pA to 100 µA, conversion time 20 ms at the lowest in-range current, 3.3 V +-10 %, 20 MHz clock; "None is derived from a measurement." | Right quantity, wrong time scale. An integrating conversion cannot timestamp an event at cycle resolution, and nothing of it is designed |
 
 Sources: `gf180-comparator`, its `README.md`, `manifests/integrator.json`
@@ -170,38 +180,266 @@ are theirs to change; re-read them before designing against either.
    yield-at-one-pulse-width measurement under its stated assumptions. It is
    not a time measurement.
 
-## 7. What this pass does not build
+## 7. The digital capture (revision 2026-12-06, #780 option b)
 
-The remainder of #780, each item waiting on #783 or on a ruling:
+**Operator ruling (2026-12-06, attended round `20261206-attended`, question
+`af780-ttb`).** Asked whether to build the high-voltage detect front end for
+Run 3 or defer time-to-breakdown, the operator answered: "let's push to get
+as much in on antifuse as possible; we will have several days next week to
+downsize if needed." Applied on #780 as option b: build the digital capture
+now against an abstract `bd_detect` input, in parallel with the detect front
+end (#783). The operator accepts possible rework if the front end is a slow
+converter rather than a fast comparator, and scope may be cut if the die does
+not close. The resolution is recorded on #780; a change of option or scope
+needs a new one.
 
-- [ ] Register-map amendment in `spec/architecture.md` section 5.
-- [ ] RTL and tests: detect mid-pulse, no detect, detect in the first cycle,
-  reset during a pulse, both end-of-pulse options.
-- [ ] Time resolution and detect latency, from simulation.
-- [ ] Bench-plan addition for a time-to-breakdown record, including censored
-  samples.
+### 7.1 What is built
 
-The digital capture could be written ahead of its signal against an
-abstract input, as `rtl/antifuse_spi_regs.v` already takes `sense_in` and
-`pump_ready` (`rtl/README.md`, "Analog-side handshake"), with the default
-pulse unchanged. It is not, for two reasons: the Champion review of #780
-asks the Builder to stop and report when a new comparator is required, and
-the time base of the capture is better chosen after the detect latency of
-#783 is known rather than before.
+`rtl/antifuse_spi_regs.v` gains one input, `bd_detect`, passed through
+`rtl/antifuse_digital_top.v`: the breakdown-detect decision of the program
+leg's front end (1 = detected), asynchronous and double-flop synchronized
+like `sense_in` and `pump_ready`. Nothing on the die drives it until #783
+lands. Drive the input low for a digital no-detect test. Physical breakdown
+observations are unavailable until the front end is qualified.
+
+Amendment A2 of `spec/architecture.md` section 5 defines the following
+device-specific SPI registers, detector flags and pulse cutoff behavior.
+
+| Addr | Name | R/W | Reset | Content |
+|---|---|---|---|---|
+| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN` (capture each pulse). `bit1` = `TTB_END_ON_DETECT` (end early on a captured detect). ARM and FIRE retain both bits until an accepted `TTB_CTRL` write or reset. `bits[7:2]` reserved: a write with any of them set is rejected whole |
+| `0x07` | `TTB_STATUS` | RO | `0x00` | `bit0` = `TTB_DET` (a detect was captured), `bit1` = `TTB_CENS` (the pulse ended with no detect: right-censored), `bit2` = `TTB_FIRST` (captured in the first cycle). `bits[7:3]` read 0 |
+| `0x09` | `TTB_TIME_L` | RO | `0x00` | `TTB_TIME[7:0]`, the latched count |
+| `0x0A` | `TTB_TIME_H` | RO | `0x00` | `TTB_TIME[15:8]` |
+| `0x0B` | `PULSE_WIDTH_H` | R/W | `0x00` | High byte of the pulse width |
+
+`TTB_DET` and `TTB_CENS` are never both set. Both clear means there is no
+captured result. Reset and each accepted ARM clear the flags and both time bytes. They stay
+zero while a result is pending or for a pulse launched with capture disabled.
+
+### 7.2 The default is unchanged
+
+With `TTB_CTRL = 0x00` and `PULSE_WIDTH_H = 0x00`, both reset values, the
+pulse is the fixed-width pulse of section 5 and `bd_detect` has no effect:
+`prog_en` is high for exactly `PULSE_WIDTH` cycles. Writing zero to
+`TTB_CTRL` after a completed capture disables capture for subsequent pulses
+and preserves the previous `TTB_STATUS` and both `TTB_TIME` bytes until an
+accepted ARM or reset. A `PULSE_WIDTH` write of `0x00` is rejected while
+the high byte is zero.
+The bench checks the disabled pulse in `ttb_default_pulse_unchanged_when_disabled`
+and the retained cycle-5 hit in `ttb_result_cleared_by_next_arm`.
+
+### 7.3 What the count means
+
+When `TTB_EN` is 1 at pulse launch, a 17-bit counter starts at the
+`prog_en` rise, including after a pump wait. The first flop samples
+`bd_detect` on each rising clock edge. Only edges that close a `prog_en`
+cycle are eligible, including the final edge. The first eligible high
+sample identifies capture cycle `n`. Two clocks later the sequencer
+latches the result.
+
+- `TTB_TIME` = `n - 1`: the complete `clk` cycles from the `prog_en` rise to
+  the start of the capture cycle. The detector sampled high at the end of cycle
+  `TTB_TIME + 1`.
+- `TTB_FIRST` = 1 exactly when `TTB_TIME = 0`: the detect was captured in
+  the first `prog_en` cycle, including a level already high at launch that
+  persists through the first sample.
+- `TTB_DET` = 1.
+
+The two synchronizer cycles are removed inside the RTL, so the count names
+the capture cycle and not the latch cycle. If the pulse ends with no detect,
+the detector observation is right-censored: `TTB_CENS` = 1 and `TTB_TIME` = the pulse
+length in cycles. The censoring becomes final two `clk` cycles after
+`prog_en` falls, so a detect captured in the last pulse cycle still counts
+as a detection and a `bd_detect` that rises after `prog_en` fell does not.
+
+`TTB_STATUS` and `TTB_TIME` clear when the next arm is accepted, or on
+reset, as `PROG_DONE` does. A read strobe between two pulses leaves them
+alone.
+
+### 7.4 Resolution, latency and range (from simulation)
+
+Every figure below is a cycle count measured by the bench
+(`verification/tb_antifuse_spi_regs.v`: `ttb_latency_sweep_every_cycle`,
+`ttb_end_on_detect_truncates_pulse`, `ttb_detect_in_first_cycle`,
+`ttb_no_detect_is_right_censored`). A `bd_detect` rise was driven in every
+cycle `n` = 1..24 of a 24-cycle pulse, and the bench checked its own
+stimulus: that the DUT's first synchronizer flop captured the rise in cycle
+`n`. The ns values come from the same bench at the 20 MHz bench clock
+(`clk` period 50 ns: `verification/run_spi_regs.sh`, fifth configuration);
+the other configurations run a 10 ns bench clock and report the same cycle
+counts.
+
+| Quantity | Cycles | ns at 20 MHz | Where it comes from |
+|---|---|---|---|
+| Resolution | 1 `clk` | 50 | the counter increments once per `clk`; adjacent capture cycles read back as adjacent counts |
+| `TTB_TIME` | `n - 1` | (`n - 1`) x 50 | hold option, every `n` = 1..24 |
+| Residual synchronizer offset in the encoded bin | 0 | 0 | `TTB_TIME = n − 1` identifies the cycle closed by the first high sample |
+| First flop samples high to result valid | 2 | 100 | `TTB_DET` asserts and `TTB_TIME` latches two rising edges after that sample, including a sample on the last pulse edge |
+| Quantization of an in-pulse rise, ideal sampling | 0 to 1 `clk` | 0 to 50 | the capture cycle starts up to one `clk` before the `bd_detect` rise, so `TTB_TIME x T_clk` is up to one period below the rise instant and never above it |
+| First eligible high sample to `prog_en` falling with `TTB_END_ON_DETECT` | 0 to 2 | 0 to 100 | the programmed end still applies, including on the sampling edge (section 7.5) |
+| Censoring final after `prog_en` falls | 2 | 100 | a detect in the last pulse cycle is still detected; a rise in the first cycle after the fall is not |
+| Metastability | uncharacterized | uncharacterized | two flops reduce the probability of late resolution. The ideal RTL sweep supplies no upper bound on silicon sampling delay |
+
+For an initially low, qualified detector and an ideal in-pulse transition,
+let `C = TTB_TIME` and `T = 1/f_clk`. Relative to the `prog_en` rise,
+`t_detect = C·T + q`, where the sampling residual spans up to one period.
+A positive front-end delay `d` runs from rupture to detector rise, so
+`t_breakdown = t_detect − d`. With calibrated delay bounds
+`[d_min, d_max]`, a conservative rupture interval is
+`[C·T − d_max, (C+1)·T − d_min]`. A delayed or missed sample can invalidate
+that interval. Section 14 of the bench plan records the assumptions, stress
+onset and censor limits. Physical delay and silicon sampling behavior await
+characterization.
+
+**Range and clock choice.** A 17-bit internal counter spans the two drain
+cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
+The 16-bit readback holds either the zero-based detector bin or the full
+pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
+decades). At the 20 MHz simulation clock the longest single pulse is
+3.277 ms, below the fastest modeled 6 V draw (3.96 ms, bench plan §12).
+For even the 3.96 ms model draw, a single pulse would require
+`W / f_clk ≥ 3.96 ms` (at full width, `f_clk ≤ 65,535 / 3.96 ms`,
+about 16.55 MHz, giving a bin of at least 60.4 ns). A physical soak requires the measured clock and wider
+bin in its §14 record, a voltage–duration assessment and the §10 operator
+go-ahead for that exposure. The Weibull plan §2 specifies a
+separate window in cumulative pulse count, `N_max / N_min`.
+
+A prescaler would lose resolution at the fast end. For quantile-0.999
+cells that latch, the assumed model puts the 0.99 crossing in the
+20–25 or 25–30 ns sample intervals at 9.65 V, and the 30–35 or 35–40 ns
+intervals at 9.60 V (§4). The deadline is 50 ns. With negligible
+detector delay these endpoints share the first bin at 20 MHz. Resolving
+those times individually at that clock requires a separately qualified
+bench measurement (OPEN-D4). The counter can resolve slower, multi-bin
+events during a microsecond-to-millisecond soak. Bin width and the FIRST observation limit are one
+period at the record's clock.
+For context the pre-A2 N=32 route has STA Fmax of 20.26 MHz at
+`ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
+15.2 ns). The achievable A2 bin at a given corner is pending routed clock
+qualification and detector characterization at that corner. A 50 ns bin
+requires a routed A2 clock of 20 MHz at the operating corner.
+
+The programmed width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
+the reset state keeps the pre-A2 rule; under a nonzero `PULSE_WIDTH_H` the
+low byte may be 0, and `PULSE_WIDTH_H = 0x00` is rejected while the low byte
+is 0. A host that wants a width whose low byte is 0 writes `PULSE_WIDTH_H`
+first.
+
+### 7.5 The two end-of-pulse options
+
+- **Hold (`TTB_END_ON_DETECT = 0`).** The pulse runs for the programmed
+  width `W`, including any time remaining after rupture.
+- **End on detect (`TTB_END_ON_DETECT = 1`).** A hit in bin `C` delivers
+  `min(W, C + 3)` cycles of `prog_en`. For example a last-cycle hit at
+  `W = 40` gives `C = 39` and 40 delivered cycles. A level already high at
+  launch can qualify only at the first in-pulse sample and gives FIRST if
+  it persists. A level that ended in pump wait cannot shorten the pulse.
+  CENS delivers `W` cycles. In each case the pulse end sets `PROG_DONE`
+  and clears `PROG_ARM`, `BUSY` and `pump_en`.
+
+The two give different post-breakdown stress and are different conditions: a
+record taken with one is never pooled with one taken with the other
+(`spec/run3-bench-plan.md` section 14).
+
+### 7.6 Register rules under A2
+
+- **Writes before FIRE.** A valid write to `TTB_CTRL` or `PULSE_WIDTH_H`
+  while armed and idle takes effect, clears the arm and sets
+  `PROTOCOL_ERROR` (architecture §5, program sequence item 6). Writes to
+  the read-only `TTB_STATUS`, `TTB_TIME_L` or `TTB_TIME_H` preserve the
+  result and set `PROTOCOL_ERROR`. This error also clears an idle arm, so
+  a subsequent `FIRE` is rejected until the host arms again.
+- **Writes while busy.** Every write is rejected and sets `PROTOCOL_ERROR`.
+  Once FIRE commits, pump wait is an exception to the idle-arm disarm
+  rule even though the strobe has yet to rise. Rejected target and width
+  writes preserve the armed cell and programmed width. Waiting consumes
+  the remainder of the original ARM deadline. Synchronized readiness in time launches the pulse. Timeout
+  clears the wait and arm with zero `prog_en` cycles and `PROG_DONE = 0`.
+  During an active pulse the programmed end and detect rules still apply.
+  Reads are allowed throughout.
+- **Address `0x08` is left unused.** A1 requires every defined-register
+  command byte to be at Hamming distance >= 4 from `FIRE` (`0xF8`). The
+  write frame of address `0x08` is `0x88`, distance 3, so a writable register
+  there would break A1's claim C1. The eleven defined registers give 22
+  command bytes at minimum distance 4 (`0x80`, and the new `0x89` and
+  `0x8A`); the bench computes it
+  (`a2_defined_frames_keep_distance_from_fire`) and the single-bit-fault
+  sweep runs over all 22.
+- **Reset** truncates a captured pulse like any pulse, clears the capture
+  and restores every A2 register. A `bd_detect` that arrives after the reset
+  records nothing.
+
+### 7.7 What the digital side needs from `bd_detect` (#783)
+
+- It is sampled once per `clk` cycle. A high level must span at least one
+  sampling edge: hold it for 2 `clk` cycles (100 ns at 20 MHz) or until
+  `prog_en` falls, or the capture can miss it.
+- The first eligible high sample wins. For physical timing, verify a settled
+  low detector before FIRE and through pump wait until launch. #783 must
+  expose a bench-observable detector level or equivalent qualified baseline
+  indication for that interval. SPI alone leaves the baseline unknown, so
+  every SPI-only FIRST is `ambiguous_first` (§14 of the bench plan).
+- Before inferring oxide timing, #783 must characterize intact-cell turn-on
+  (including line charging), distinguish access-path faults from oxide
+  events, and establish detection efficiency across the intended filament
+  range. Record any blind interval and missed-event limits. Bench plan §14
+  gives the rule for retaining whole-path observations under OPEN-T10.
+- At the record's clock and corner, #783 must supply rupture-to-rise delay
+  bounds and a sampling-uncertainty budget, including edge uncertainty and
+  late sampling. Section 7.4 uses these and the measured stress-onset offset.
+  Until qualified, the register supplies a sampled detector bin.
+
+### 7.8 Evidence
+
+`verification/run_spi_regs.sh` runs the capture tests in every configuration
+(50 named tests, skipped only where a configuration does not apply), and
+`verification/run_spi_mutations.sh` kills eight single-line mutants of the
+capture. The five cases the issue names:
+
+| Case | Named tests |
+|---|---|
+| Detect mid-pulse | `ttb_detect_mid_pulse_holds_full_pulse` (hold: cycles 2, 20, 39 and 40 of a 40-cycle pulse); `ttb_end_on_detect_truncates_pulse` (one control write, then six ARM/FIRE pairs with hits in cycles 1, 2, 10, 20, 39 and 40) |
+| No detect | `ttb_no_detect_is_right_censored` (both options, 1- and 40-cycle pulses, and a rise after `prog_en` fell) |
+| Detect in cycle 1 | `ttb_detect_in_first_cycle` (a rise in the first cycle, and a level already high at the pulse start; both options) |
+| Reset during a pulse | `ttb_reset_during_captured_pulse` (reset with the detect inside the synchronizer, after the latch, and a clean capture afterwards) |
+| Both end-of-pulse options | `ttb_latency_sweep_every_cycle` (hold and end on detect, a rise in every cycle of a 24-cycle pulse) |
+
+Around them: `ttb_registers_reset_and_decode`,
+`ttb_default_pulse_unchanged_when_disabled`, `pulse_width_16bit_range`,
+`ttb_result_cleared_by_next_arm`, `ttb_max_pulse_width_no_wrap`,
+`ttb_capture_after_pump_ready_wait` and
+`ttb_ignores_detect_that_ended_in_pump_wait` (a high sample from the wait
+cannot terminate the delayed pulse). Named tests and mutants are listed
+in `verification/README.md`.
+
+### 7.9 Not refreshed by this change
+
+The synthesized netlists, the placed-and-routed macro, the STA reports and
+the gate-level reports under `rtl/synth/`, `rtl/pnr/`, `rtl/sta/` and
+`verification/cocotb/report_digital_top*` were produced before #639 and
+before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`. Layout
+is out of scope for #780, so they are left as they are, as #639 left them.
 
 ## Open items
 
 - **OPEN-D1: the detect front end (#783).** Sensed quantity, threshold,
-  minimum assertion time, latency across PVT, area and pads on each die.
-- **OPEN-D2: sequence.** Whether the digital capture is built before a
-  detect source exists, or after #783 lands. Held for the operator on #780.
-- **OPEN-D3: time base of the capture.** Resolution, range and prescaler
-  follow from the latency under OPEN-D1.
+  minimum assertion time, delay bounds, sampling uncertainty and event
+  discrimination across PVT, area and pads on each die (section 7.7).
+- **OPEN-D2: sequence.** Closed 2026-12-06 by the operator ruling on #780:
+  option b, the digital capture built before its signal (section 7).
+- **OPEN-D3: time base of the capture.** Decided in revision 2 for the
+  digital side: 1-cycle resolution, 16-bit range (section 7.4). It stands, or
+  is revisited, with the latency under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current
   is observable at the `VPP` pad, so a bench current monitor and a scope
   could time the breakdown step without an on-die front end. That would need
   a bench-plan revision, and a monitor that keeps the `VPP` source
   requirements V1 to V4 of `spec/run3-bench-plan.md` section 12.
+- **OPEN-D5: a record template and format check.** Section 14 of
+  `spec/run3-bench-plan.md` defines the fields of a time-to-breakdown record.
+  No `measurements/` template and no `scripts/check_measurements.py` rule
+  exists for it yet, as for the `tddb` quantity (OPEN-T5 of the Weibull plan).
 
 ## References
 
@@ -211,6 +449,10 @@ the time base of the capture is better chosen after the detect latency of
   `design/breakdown/cell_candidates_bd.spice`.
 - `sim/run3-pad-source-cell/README.md` and
   `sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`.
-- `rtl/README.md`, "Analog-side handshake".
+- `rtl/README.md`, "Analog-side handshake" and "Time-to-breakdown capture".
+- `verification/README.md`, the capture's named tests and mutants.
+- `spec/tddb-weibull-plan-proposed.md` section 2 (the observation window the
+  range of section 7.4 is sized against; PROPOSED).
+- `spec/run3-bench-plan.md` section 14 (the time-to-breakdown record).
 - `2AMLogic/gf180-comparator`, `2AMLogic/gf180-current-adc` (public gf180
   canaries; circuit facts only).

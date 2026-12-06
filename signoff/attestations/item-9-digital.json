@@ -24,28 +24,28 @@
         "role": "testbench",
         "path": "verification/cocotb/test_spi_regs.py",
         "passed": true,
-        "content_hash": "sha256:a8601cda3e866447eee5245ce0476c3d6b9237d1f97f18d4749e309ccb8cbf53"
+        "content_hash": "sha256:fe1c59f3c8aa06a259465b489cb7b386d568abf121d98f81f33557beaaf2d332"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/run_decode.sh",
         "passed": true,
-        "content_hash": "sha256:609a70c00e77230b5a38983ae70ca9edbfaf1255d581ac965682a4d94283f7ed"
+        "content_hash": "sha256:d6a261cab70f27f4b54753cd6c05b2182a23b7237e70c0378cedc7384a5bd1db"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/run_spi_mutations.sh",
         "passed": true,
-        "content_hash": "sha256:a21bb903c5e918a96090c0c1951d335714690470ec655b237d29d43d01b56652"
+        "content_hash": "sha256:1ab8554038bb30b57fc35876f8c5f97c7b256dfcc7b62b45cea15d3db3658a88"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/run_spi_regs.sh",
         "passed": true,
-        "content_hash": "sha256:7e9b776c8e422765f6d0cdf976222c4c93b78798cc3c4a952fa9b56b8350e788"
+        "content_hash": "sha256:727989d8fa9dc36c67d5cc0aabfd14ccdc827fda43e587037e26435f7109a900"
       },
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "testbench",
         "path": "verification/tb_antifuse_spi_regs.v",
         "passed": true,
-        "content_hash": "sha256:0cc8b7aadf26ea31739faa8b09aae5b668be264400e2f715a13bb6c2ee89468d"
+        "content_hash": "sha256:9885696ebcc907a73b21e9669ce30b319021d4b335d518b6803235db7d5069df"
       },
       {
         "check": "command",
