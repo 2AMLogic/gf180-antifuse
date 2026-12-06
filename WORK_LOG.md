@@ -11,6 +11,13 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-06
 
+- **PR #804**: refactor(run3_standalone): replace the private worker CLI with a one-worker spawn pool
+- **PR #802**: refactor(layout): reuse cdl_line in the Run 3 standalone CDL
+- **PR #801**: docs(array_32x32): repeat the MDN.10d orientation controls on Ubuntu
+- **PR #798**: fix(layout): write the test_path fault copy through the timestamp-free writer
+- **Issue #803** (closed): Remove the private worker CLI from the Run 3 standalone generator
+- **Issue #800** (closed): Reuse the block-level resistor and MOS conversion in Run 3 standalone CDL
+- **Issue #795** (closed): Make the test_path lane-cut GDS digest reproducible
 - **PR #793**: docs(roadmap): record the sim-bytes drop as closed, not blocked
 - **PR #757**: spec: except MDN.10d on the rotated Region II access transistors as a deck artefact
 - **PR #794**: docs: record the access-device overstress selection and VPP bound
