@@ -14,6 +14,9 @@ Schematics (xschem) and the SPICE netlists derived from them.
    generated from the region map in
    [`spec/split-axis-plan.md`](../spec/split-axis-plan.md) (see "The array and
    addressing stage" below).
+4. The bit-line test path of
+   [`spec/run3-test-path-decision.md`](../spec/run3-test-path-decision.md)
+   (see "Bit-line test path" below).
 
 Nothing else.
 
@@ -135,7 +138,29 @@ connect by label), so the canvas is a connectivity diagram, not a laid-out
 drawing.
 
 `cells/leg_library.sch` is the netlist driver for these three blocks (same
-purpose as `cell_library.sch`).
+purpose as `cell_library.sch`), and for the bit-line test path below.
+
+## Bit-line test path
+
+Added for the direct resistance measurement of the Run 3 demo (issue #781).
+[`cells/test_path.sch`](cells/test_path.sch) is `test_path`, with ports
+`PROG_EN TS_EN SN_EN PT_EN CS_EN C1_EN C2_EN C3_EN VDD VSS BLG_I BTF BTP BTS`:
+seven `nfet_06v0` switches (10 x 0.7 um, five fingers; the sense switch
+2 x 0.7 um) from the Region I bus `BLG_I` to the force node `BTF` and the
+sense node `BTS`, from `BTF` to the protected pad `BTP`, and from `BLG_I` to
+the calibration short and three `ppolyf_u_2k_6p0` rungs (2 x 4, 2 x 10 and
+2 x 100 um). Every switch gate is `EN & ~PROG_EN`: an inverter and a NOR in
+the 3.3 V thin-oxide family, so a program pulse turns the test path off
+whatever the bench holds on the enables. `READ_EN` is not in the gate: a
+comparator read and a direct measurement are never taken together (a bench
+rule). The switch carries the bit-line path's 6 V tier and nothing wider;
+the findings, the rating assumption and the pad table are in the decision
+record.
+
+**This schematic is generated** by
+[`tools/gen_test_path_schematic.py`](tools/gen_test_path_schematic.py), on
+the shared emitter: edit in xschem and stop using the script, or edit the
+script and re-run it -- not both.
 
 ## The array and addressing stage
 
@@ -322,16 +347,19 @@ evidence — see below. The cornered per-region bench for the array slices is
 | `check-geometry-basis.py` | Drawn-vs-simulated geometry-basis check (check 7 below; issue #292). stdlib only; validates `geometry-basis.json`. |
 | `geometry-basis.json` | The acknowledged drawn-vs-simulated divergence record that `check-geometry-basis.py` validates (issue #292). |
 | `cells/{leg_interlock,program_leg,read_leg}.sch` / `.sym` | Program-leg / read-leg blocks (generated, see above). |
-| `cells/leg_library.sch` | Netlist driver for the leg blocks. |
+| `cells/leg_library.sch` | Netlist driver for the leg blocks and the test path. |
 | `tools/gen_leg_schematics.py` | Generator for the leg schematics and symbols. `--check` diffs instead of writing. |
+| `cells/test_path.sch` / `.sym` | The bit-line test path (generated, see above). |
+| `tools/gen_test_path_schematic.py` | Generator for the test-path schematic and symbol. `--check` diffs instead of writing. |
 | `tools/xschem_emit.py` | Shared xschem emission helpers (`Sch`, MOS attribute templates, PDK pin offsets, symbol drawing) used by both generators. |
 | `tb/tb_legs.spice` | Leg elaboration + interlock truth-table deck for `check-netlists.sh`. |
+| `tb/tb_test_path.spice` | Test-path elaboration, control-gate truth-table and calibration-rung deck for `check-netlists.sh`. |
 | `netlists/*.spice` | **Derived.** xschem's netlist export (cells, level shifters, pass-gates, array, slices). Do not edit; regenerate. |
 | `tb/tb_cell_candidateN.spice` | Elaboration / parameter-propagation decks for `check-netlists.sh`. Not evidence, not cornered. |
 | `breakdown/` | Behavioral breakdown-augmented wrappers `cell_candidateN_bd` around the unmodified netlists, plus the labelled-parameter file. Hand-written, not derived; see [`breakdown/README.md`](breakdown/README.md). |
 | `hv-pad/hv_pad_path.spice` | Hand-written program-voltage pad path netlist for the Run 3 direct-pad chip, read at run time by `sim/hv-pad-protection/run_experiment.py`. |
 | `xschemrc` | Project xschem config: PDK library path, this repo's cells, `split_files`. |
-| `regen-netlists.sh` | Runs `gen_array.py` and `tools/gen_leg_schematics.py`, then regenerates `netlists/` from `cells/` and `array/`. `--check` diffs instead of writing. |
+| `regen-netlists.sh` | Runs `gen_array.py`, `tools/gen_leg_schematics.py` and `tools/gen_test_path_schematic.py`, then regenerates `netlists/` from `cells/` and `array/`. `--check` diffs instead of writing. |
 | `check-netlists.sh` | Runs all seven checks below. |
 
 ## Working with these sources

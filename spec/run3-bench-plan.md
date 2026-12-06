@@ -20,6 +20,12 @@ dedicated `VPP` pad places on the bench source, taken from the simulation
 record cited there. Nothing above it changes; the pad set point (OPEN-B9)
 and the disposition of the access-device overstress (#775) stay open.
 
+**Revision 2026-12-05 (#781).** Adds §13: the direct resistance measurement
+through the bit-line test path
+([`spec/run3-test-path-decision.md`](run3-test-path-decision.md)): what is
+forced, what is read, the floor measurement and how the calibration rungs are
+used. Nothing above it changes; OPEN-B1 to OPEN-B9 stay open.
+
 ## Context
 
 The chip has no SPI path, no on-die sense amplifier and no on-die `I_ref`
@@ -333,6 +339,90 @@ at 9.60 V and 9.65 V every one of the 45 fixed-quantile cases (site (1,1),
 the Monte Carlo population 96.8 % [95.8, 97.6] latched at 9.50 V and 100 %
 [99.7, 100.0] at 9.60 V and 9.65 V. The set point is **OPEN-B9**.
 
+## 13. Direct measurement through the bit-line test path (revision 2026-12-05, #781)
+
+**Scope of this section.** The nine-bit demo with the bit-line test path of
+[`spec/run3-test-path-decision.md`](run3-test-path-decision.md): a switch from
+the Region I bus `BLG_I` to a low-leakage force pad, a sense-pad switch on the
+same line, a selectable normally-protected force pad, and four calibration
+rungs switched onto the line like a cell. The bench reaches the bit line
+around the read leg's clamp and mirror and reads a cell's resistance
+directly. The comparator read of §12 and `spec/run3-demo-variant.md` stays
+the cross-check and the fast read; nothing here changes it. Every number
+quoted is a reading of
+[`sim/run3-test-path/records/20261206-001519-d7fa70c.md`](../sim/run3-test-path/records/20261206-001519-d7fa70c.md)
+and is conditional on its models.
+
+**Rules that stay.** One record covers one measurement cell (`Gmin` or
+`G2x` of the demo's checkerboard); programmed and unprogrammed distributions
+are never merged; raw per-instance values are listed and exclusions never
+dropped; records are append-only (`measurements/TEMPLATE-run3-demo-direct.md`,
+`spec/measurement-matrix.md` §1, §5, §6). The calibration rungs are shared
+by both cells: their readings are taken in the same session and written into
+each cell's record.
+
+**What is forced.**
+
+| Forced | Where | Value | Status |
+|---|---|---|---|
+| Read or calibration voltage `V_f` | `BLT` (bare force pad) or `BLP` (protected pad, `PT_EN` selected) by the source-meter, with current compliance set | one bias and temperature per record (OPEN-M2); `BLT` stays below `DVDD` on `BLP`, whose clamp to `DVDD` conducts above it | OPEN-T4 |
+| Guard potential | `BGRD`, the neighbour of `BLT` | the force potential `V_f`, so surface leakage is collected before it reaches `BLT`; `BLP` is held at `V_f` too while `BLT` is in use | derived |
+| Enables | `TS_EN`, `SN_EN`, `PT_EN`, `CS_EN`, `C1_EN` .. `C3_EN` | static; all low through any program pulse (`FIRE`). The on-die gate holds every switch off during a pulse whatever the bench holds (finding 2 of the test-path record) | bench rule |
+| Cell selection | `ADDR_ROW`, `ADDR_COL` over SPI | the column pass gate and the row's word line and plate return, as for a comparator read | unchanged |
+
+**What is read.**
+
+| Read | Where | Used for |
+|---|---|---|
+| Current `I_f` | the source-meter at the force pad | every reading; positive into the die |
+| Node voltage `V_node` | `BLS` through the sense switch (`SN_EN`), by a high-impedance voltmeter | programmed-cell readings: `R_total = V_node / I_f` is taken from the bit line, without the force switch's drop. The sense pad carries the pad cell's leakage (127 to 172 pA at 125 C, at most 3.6 fA at 27 C in the model) and the meter's own current, so it is left off an intact-cell reading |
+| Comparator trip | `I_ref` swept, `RDATA[0]` read | the cross-check: the trip current next to the direct current of the same instance |
+
+**Floor measurement.** The floor is measured, never assumed, at the
+temperature, bias and sneak stage of every reading:
+
+1. `F0`: `TS_EN` alone, no column and no row selected, no rung: the pad, the
+   test path's own off-state leakage and the three column pass gates.
+2. `F1(column)`: the column selected, no row: adds the off-state leakage of
+   the column's three cells and their access devices. Taken before any cell
+   on that column is programmed and again after each programming on it
+   (the sneak stage, recorded as the fraction programmed).
+
+The test path's own floor is set by temperature: at 1.0 V it is at most
+0.054 pA at -40 C, 11 pA at 27 C and 3.1 nA at 125 C over process and `VDD`
+(extracted deck, sense and protected pads held at 0 V). An intact cell reads
+at most 0.87 pA, so at 125 C its reading is floor-limited by the path itself
+and the record says so rather than resolving it.
+
+**How the calibration rungs are used.**
+
+| Rung | Switches on | Reading | Gives |
+|---|---|---|---|
+| Short | `TS_EN`, `CS_EN` | `R_short = V_f / I_f` | the pad-to-bit-line term: the force switch and the route to `BLG_I` |
+| k = 1, 2, 3 | `TS_EN`, `Ck_EN` | `R_k = V_f / I_f` | an on-die reference: `R_k - R_short` is the rung's body plus its own switch. At the typical corner (27 C, `VDD` 3.30 V, 1.0 V) the three read 4.43, 10.57 and 102.4 kohm above the short, for bodies drawn 2 x 4, 2 x 10 and 2 x 100 um (L/W over 2000 ohm/sq: 4, 10 and 100 kohm nominal; the model's sheet resistance runs 1600 to 2400 ohm/sq over the corners) |
+
+A cell's reading is `R_total` from the bit line, minus `R_short` for the
+pad-to-bit-line term, minus the floor current's share: what remains is the
+column pass gate, the access device, the filament and the row return. Of
+those, the pass gates and the access device are a **model-derived correction
+interval** with its source stated (OPEN-T5), as §5 has it for the direct-pad
+chip; the rungs cannot remove them, because the access device is a different
+size from the rung switches. If `R_total` is large against the correction the
+record says so; if not, the resistance is reported as an interval, never a
+point.
+
+**Procedure per instance** (within a cell: randomized order, interleaved
+geometries as §3 has it): pre-read intact (`V_f`, `I_f`, `F0`, `F1`, the
+comparator trip), program per the SPI recipe of `spec/run3-demo-variant.md`,
+post-read at the same bias, then a second post-read after a stated settle
+interval. Every read adds to a cumulative exposure that is recorded.
+
+**Limits.** No enable is high through a `FIRE`. `BLT` is a bare pad: it is
+kept shorted to `BGRD` when not bonded, and `BLP` is the route when a
+protected pad can be used. The test switch carries the bit-line path's 6 V
+tier and nothing wider (finding 2 of the test-path record): the bench holds
+the §10 limits.
+
 ## Open items (explicit; no numbers invented)
 
 - **OPEN-B1**: maximum ramp voltage and rated compliance current; set by the
@@ -353,6 +443,10 @@ the Monte Carlo population 96.8 % [95.8, 97.6] latched at 9.50 V and 100 %
   9.50 to 9.85 V envelope is proposed and parked), and the disposition of
   the access-device overstress every point of that envelope produces: the
   operator's ruling on #775 (§12).
+- **OPEN-T4**: the forced voltage, compliance and settle interval of the
+  direct measurement (§13); follows OPEN-M2.
+- **OPEN-T5**: the correction interval for the column pass gate and the
+  access device in a direct reading (§13), from `sim/` records.
 - Inherited from the matrix record: OPEN-M2 (read bias and temperature
   matrix); retention (OPEN-R1 to R5) is not part of this chip's questions.
 
@@ -371,6 +465,9 @@ the Monte Carlo population 96.8 % [95.8, 97.6] latched at 9.50 V and 100 %
   `sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md` (the demo's
   `VPP` source requirements of §12; model-derived, conditional on assumed
   breakdown statistics).
+- `spec/run3-test-path-decision.md` and
+  `sim/run3-test-path/records/20261206-001519-d7fa70c.md` (the direct
+  measurement of §13; model-derived).
 
 ## Decision
 
@@ -379,7 +476,8 @@ the procedure of §3; the V_bd, resistance and margin extraction of §4-§7 with
 the outcome classes of §6 (partial conduction is a separate outcome);
 the exact-rank-test detection criterion of §8 as the stated minimum
 detectable effect, per comparison and unpooled; the safety statement of
-§10; and the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
-demo. Numeric limits stay OPEN (B1-B9) until the HV pad record, the first
-unprogrammed characterization, the operator's go-ahead and the ruling on
-#775 provide them.
+§10; the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
+demo; and the direct-measurement procedure of §13. Numeric limits stay
+OPEN (B1-B9, T4-T5) until the HV pad record, the first unprogrammed
+characterization, the operator's go-ahead and the ruling on #775 provide
+them.
