@@ -11,6 +11,7 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-06
 
+- **PR #805**: feat(sim): pair the shared-die VPP program path with and without a dw2ps pad diode
 - **PR #804**: refactor(run3_standalone): replace the private worker CLI with a one-worker spawn pool
 - **PR #802**: refactor(layout): reuse cdl_line in the Run 3 standalone CDL
 - **PR #801**: docs(array_32x32): repeat the MDN.10d orientation controls on Ubuntu
