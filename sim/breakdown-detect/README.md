@@ -1,0 +1,177 @@
+# sim/breakdown-detect/
+
+The program leg's electrical signature at breakdown (issue #813, part 1 of 7
+of the breakdown-detect front end, #783): what a detector on the program leg
+would see at breakdown, on the committed path, over the assumed filament
+distribution and PVT. Each deck is a `klt sim` request on the batch fleet.
+This part records and chooses nothing: the sensed quantity and the circuit
+are parts 2 and 3 (#814, #815).
+
+> **Every number is conditional on the ASSUMED breakdown statistics** of
+> `design/breakdown/breakdown_params.spice`: the filament median and spread
+> and every kinetics number are `assumed`, only the oxide thicknesses are
+> `literature`, nothing is `measured`. These results are **not a prediction
+> of gf180 silicon**. They show what the committed leg, selectors and cell do
+> under that stated model.
+
+## Results so far
+
+The corrected record covers both decks and all 450 simulated units. Each unit has
+all 1,040 requested readings and none carries an engine diagnostic. The record
+reuses the original fleet reports and netlist snapshot.
+[Corrected record](records/20261206-200123-88ec26f.md)
+
+| question, as filed in the issue | reading, as wired (`sig_bl`) | PL-driven (`sig_pl`) |
+|---|---|---|
+| which observables separate an intact cell from a broken-down one at every corner and quantile | all six: `V(RB_TOP)`, `V(BL)`, the switch drop, the ballast drop and the leg current in both branches, 225 of 225 units each, over 9.50 .. 9.85 V and z = -3 .. +3 | all six |
+| which admit one common threshold over the whole pad ladder | five: `V(BL)` by 0.231 V at the worst case (intact at or above 9.500 V, formed at or below 9.269 V), the switch drop by 0.0222 V, the ballast drop by 0.5232 V, and the leg current by 87 uA against an intact 3.9 nA at most on the VPP feed (2.2e4x) and 0.49 nA in the BL branch (1.8e5x) | the same five |
+| which do not | `V(RB_TOP)`: it follows the pad, 9.500 V intact at a 9.50 V pad against 9.827 V formed at 9.85 V and z = +3. Each pad voltage separates on its own, by 0.022 V | the same |
+| first sample after `PROG_EN` from which each fixed settled midpoint classifies every corner, draw and pad voltage through 50 ns | both leg currents and both voltage drops from 8 ns, `V(BL)` from 10 ns. `V(RB_TOP)` has no common threshold | both leg currents from 6 ns, both voltage drops from 8 ns, `V(BL)` from 10 ns. `V(RB_TOP)` has no common threshold |
+| the intact cell through the `PROG_EN` edge | `RB_TOP` settles 2 .. 4 ns after `PROG_EN` and the switched line 6 .. 10 ns after it; the line's charging transient reaches 7.17 V across the switch, 5.97 V across the ballast, 1.7 mA in the VPP feed and 0.9 mA in the BL branch, on the formed side of every threshold until it decays | the same |
+
+What the numbers say:
+
+- **Every worst case is the +3-sigma draw** (81.7 kohm, the highest filament
+  resistance of the assumed distribution), at the lowest pad voltage or the
+  slowest corner: the binding formed readings are 87 uA (ss/125C) and a
+  0.52 V ballast drop (fs/125C), both at the 9.50 V pad. The -3-sigma draw,
+  1.22 kohm, draws up to 0.73 mA and sags the line to 4.02 V.
+- **The ballast is the largest voltage signal and the current the largest
+  ratio.** The formed ballast drop is 0.52 V at the worst case against an
+  intact 0 V; the formed `V(BL)` is 0.23 V below the lowest intact line at the
+  worst case, because the intact line follows the pad and the comparison spans
+  the ladder. The formed current is 2.2e4x the intact VPP feed and 1.8e5x the
+  intact BL branch.
+- **Line charging delays fixed-threshold detection.** Across the pad ladder,
+  the as-wired BL-branch midpoint of 43.26405 µA classifies every sampled
+  state from 8 ns through 50 ns. The 9.384615 V `V(BL)` midpoint does so
+  from 10 ns. Section 2 of the record gives each pad's midpoint and onset.
+- **`V(RB_TOP)` needs a pad-referenced threshold.** It moves only by the
+  switch's own drop, 0.022 V at the worst case, on top of the pad voltage; it
+  separates within a pad voltage but not across the 9.50 .. 9.85 V ladder.
+- **The VPP feed carries a larger edge transient than the BL branch** (1.7 mA
+  against 0.9 mA at the peak; the level shifter's pull-up current is in the
+  feed), and its intact floor at hot corners is the higher as wired (3.9 nA
+  against 0.49 nA at 125 C): the BL branch is the cleaner of the two current
+  readings.
+
+**Reading.** Six of the six observables separate an intact cell from a broken-down one at every corner and quantile by the deadline; five of them admit one common threshold over the whole 9.50 .. 9.85 V pad ladder; `V(RB_TOP)` does not, because it follows the pad.
+
+The PL-driven deck is a comparison, labeled apart in every table: the bench
+puts the leg's output on `PLG_I` and holds `BLG_I` at 0 V. The settled separation verdicts agree for the two orientations. Its intact floor of the two currents is the higher at hot corners (43 nA at most on the VPP feed against 3.9 nA as wired), so its formed-to-intact ratios are the lower (2.3e3x and 2.5e3x). That floor is the stock cell's own leakage under the reversed cell voltage, read through the leg, not a property of the leg.
+
+## Device under test
+
+- `design/netlists/{leg_interlock,program_leg,ls_hv06,pg_n06}.spice` around
+  the nine cells of `layout/array_3x3/reference.spice` (the array and its
+  selectors at the drawn geometry): the committed path, at schematic level.
+  Site (1,1), a `Gmin` leaf, is selected and wrapped by
+  `design/breakdown/cell_candidates_bd.spice`; the other eight cells are the
+  stock model.
+- `design/breakdown/{af_breakdown,breakdown_params}.spice`: the element and
+  its parameter file, read, not edited.
+
+A redrawn leaf or a changed leg changes every deck;
+`tests/test_breakdown_detect.py` pins what each deck wraps.
+
+## Benches
+
+Every deck is a circuit body submitted as a `klt sim` request (`backend:
+batch`, the standing capacity wait); klt emits the corner's `.lib` cards, the
+analysis and the measurements. The decks use `.meas` cards, DC-source supply
+sweeps and process bundles only: no `.param` axis, no Monte Carlo.
+
+| Deck | Stimulus | Measures |
+|---|---|---|
+| `sig_bl` | the committed path as wired: the pad a DC source at `VPP` 9.50 .. 9.85 V, `PROG_EN` an ideal 10 ps step, `VDD` 2.97 .. 3.63 V, `VDDH_I = VDD + VPP` (the `ride` drive), `READ_EN` low, the leg's output on `BLG_I`; eight copies of the whole path to a unit: the intact copy (`bden=1 prog=0 dyn=0`) and one formed copy per filament draw `z` = -3 .. +3 (`bden=1 prog=1 dyn=0`) | per copy: `V(RB_TOP)`, `V(BL)`, the switch drop, the ballast drop, the leg current in its VPP feed (`i(vamm)`) and in its BL branch (`i(vleg)`), before the pulse, at 16 instants through the 50 ns after `PROG_EN`, and over the edge window (0 .. 10 ns) and the settled window (40 .. 50 ns); the selected cell's `CN` and driven-side terminal at the deadline |
+| `sig_pl` | the same with the leg's output on `PLG_I` and `BLG_I` at 0 V: the PL-driven comparison | the same |
+
+The pad is a DC level and `PROG_EN` an ideal step, as in the reference `pad`
+decks (`sim/run3-pad-source-cell/`); the step is 100 ns into every deck, so
+the supplies settle under `uic`. The observation window is one 20 MHz clock,
+the shortest SPI pulse.
+
+A current is never a point reading: ngspice's trapezoidal rule rings a source
+current at the timestep (alternating sign; up to about 9 uA on the VPP feed
+in the settled state here), so every current reading at an instant is the
+mean over the 0.5 ns ending there and the settled current the mean over the
+settled window. A voltage is read at the instant. The currents' minimum and
+maximum over the settled window are kept too: they show the ring.
+
+## Assumptions (repeated in every record)
+
+- The filament is a fixed draw of the assumed log-normal, `rf = bd_rf_med *
+  exp(bd_rf_sig * z)`: 1.22, 2.47, 4.97, 10, 20.1, 40.6 and 81.7 kohm at
+  `z` = -3 .. +3, the two 3-sigma draws and the median among them. No copy
+  integrates damage (`dyn=0`): the intact copy's element is inert and each
+  formed copy is forced formed from t = 0. This is the signature of the two
+  states, not of the breakdown event or its timing.
+- `VDDH_I` rides on the pad (`VDD + VPP`), the drive that reaches the cell
+  (`sim/demo-legs-post-layout/`'s `ride`). The PL-driven deck is a bench
+  swap of the leg's output under that drive; it is not the reference record's
+  static-WL PL cell bench: the committed PL pass gate takes its gate from
+  the same WL as the access device, so a static 3.3 V WL cannot pass the
+  leg's voltage through it.
+- A 100 fF qualification shunt stands on each copy's switched line, a
+  place-holder and not an extraction. gmin is 1e-13 S, the reference `pad`
+  decks' value.
+- Process corners only, the five MOS/moscap/resistor bundles of the
+  reference `pad` decks, at -40 / 27 / 125 C on every deck.
+- The pad ladder is a stimulus range inside the 9.85 V pin bound
+  (`spec/run3-bench-plan.md` section 12), not an operating point.
+
+## Limits of these decks
+
+- Schematic level: the legs' extracted wiring and the sequencer's real
+  timing are not in them.
+- The unselected cells carry no breakdown element: same-row neighbour
+  disturb is not measured here.
+- The model has no temperature or process dependence of the breakdown
+  statistics, and the filament draw does not depend on the programming
+  current.
+- The sample grid (0.5 ns at the edge, 1 ns to 6 ns, then coarser to the
+  deadline), not the simulator's step, bounds every time the record quotes.
+
+## Running
+
+```
+python3 sim/breakdown-detect/run_experiment.py --check-env
+python3 sim/breakdown-detect/run_experiment.py --probe DECK [--corner PROCESS:TEMP] [--point N]   # ONE unit locally, records nothing
+python3 sim/breakdown-detect/run_experiment.py [--only DECK,...] [--note TEXT]        # batch fleet, both decks
+python3 sim/breakdown-detect/run_experiment.py --resume RECORD_ID
+python3 sim/breakdown-detect/run_experiment.py --render RECORD_ID   # then --publish RECORD_ID
+python3 sim/breakdown-detect/run_experiment.py --correct PUBLISHED_RECORD_ID
+```
+
+Default mode submits every deck to the Spot fleet and never falls back to a
+local grid. The record is written once the reports are on disk and the run is
+then stored in the evidence store: `manifests/artifacts/breakdown-detect-<id>.manifest.json`
+is the committed index and the store holds the only copy. A deck with a unit
+that did not converge is refused: the record is not written. `--defer`
+returns once the reports are on disk, for a run whose record is to be
+checked first (`--render` writes the record, `--publish` stores the run).
+For a published run, `--correct` fetches the provenance and the saved deck
+reports named in the manifest, checks the run's DUT hashes against the
+checkout and frozen snapshot, and writes a new record that cites the source.
+Resume also verifies the input hashes before staging a deck. Rendering
+requires one passing unit at each expected coordinate and a finite value for
+each requested measurement.
+
+## Layout
+
+```
+sim/breakdown-detect/
+  model.py              library: bench constants, the observables, the settling and separation rules, saved-report loaders
+  benches.py            library: deck and `klt sim` request builders, the netlist snapshot
+  render.py             library: the record renderer
+  run_experiment.py     CLI driver; re-exports the library modules (stdlib only)
+  netlist-snapshots/    frozen DUT sources per record
+  records/              append-only summaries
+```
+
+`model.py`, `benches.py` and `render.py` import one-way (model first) and are
+loaded by `run_experiment.py` through `harness.modload.facade_hooks` under
+fixed `sys.modules` names. `model.py` imports `sim/run3-pad-source-cell` as a
+library (the drawn geometry, the `pad` decks' PVT matrix and timing, the
+filament quantiles), so those are identical by construction. Offline tests:
+`tests/test_breakdown_detect.py`.
