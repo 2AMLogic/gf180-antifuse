@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tomllib
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
@@ -452,7 +453,8 @@ class EndpointConnectivityTests(unittest.TestCase):
 
     def test_refreshed_reports_bind_to_committed_gds_hash(self):
         expected = f"sha256:{self.gds_sha256}"
-        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json", "lvs_digital_report.json", "lvs_analog_report.json"):
+        for name in ("drc_report.json", "drc_native_report.json", "lvs_report.json", "lvs_digital_report.json", "lvs_analog_report.json",
+                     "erc_report.json"):
             report = json.loads((ROOT / "layout/demo_top" / name).read_text())
             actual = report.get("provenance", {}).get("input", {}).get("content_hash")
             self.assertEqual(actual, expected, f"{name} is not bound to current demo_top.gds")
@@ -471,6 +473,29 @@ def subckt(text, name):
     """The pin list of ``.subckt <name> ...`` in a SPICE reference."""
     line = next(l for l in text.splitlines() if l.split()[:2] == [".subckt", name])
     return line.split()[2:]
+
+
+def subckt_body(text, name):
+    """The lines between a subcircuit's header and its ``.ends``."""
+    lines = text.splitlines()
+    start = lines.index(next(l for l in lines if l.split()[:2] == [".subckt", name]))
+    return "\n".join(lines[start + 1:lines.index(".ends", start)])
+
+
+def instance(text, name):
+    """The nodes and callee of one ``X`` instance line, without the instance name."""
+    return next(l for l in text.splitlines() if l.split()[0] == name).split()[1:]
+
+
+def pfet_bodies(text):
+    """``{pfet model: {body nets}}`` of the pfets a subcircuit instantiates (D G S B order)."""
+    bodies = {}
+    for line in text.splitlines():
+        tokens = line.split()
+        model = next((i for i, token in enumerate(tokens) if token.startswith("pfet_")), None)
+        if model:
+            bodies.setdefault(tokens[model], set()).add(tokens[4])
+    return bodies
 
 
 class IntendedTopLvsTests(unittest.TestCase):
@@ -725,6 +750,274 @@ class IntendedTopLvsTests(unittest.TestCase):
                     run.assert_not_called()
                     self.assertEqual(lvs_controls.main(["--check", "--only", name]), 0)
                     self.assertEqual(output.read_bytes(), committed)
+
+
+ERC_REPORT, ERC_CONTROLS = "erc_report.json", "erc_controls.json"
+SUPPLIES = ("VDD", "VSS", "VPP", "VDDH_I", "LEG_VDD", "VDDL", "VSS_ANALOG")
+NON_SUPPLY_PINS = {"SCLK", "CS_N", "MOSI", "MISO", "MISO_OE", "CLK", "RST_N", "VCLAMP", "IREF"}
+DISCLOSED_CLASS = "capacitor_lvpwell_marker"
+GRADED_BODIES = {
+    ("well", ("digital_nwell_vdd",)): 24,
+    ("well", ("digital_lvpwell_vss",)): 25,
+    ("well", ("legs_nwell_leg_vdd",)): 17,
+    ("well", ("legs_nwell_vpp",)): 3,
+    ("well", ("array_nwell_vddl",)): 6,
+    ("well", ("array_nwell_vddh_i",)): 12,
+    ("substrate", ("psub_analog_blocks_vss_analog", "psub_guard_ring_vss_analog")): 1,
+}
+ERC_REPLAY_COMMANDS = (
+    '"${klt[@]}" erc layout/demo_top/demo_top.gds layout/demo_top/supplies.json --top demo_top ',
+    '"${klt[@]}" erc --check layout/demo_top/erc_report.json --rerun',
+    "uv run --no-project --script layout/demo_top/erc_controls.py --check",
+)
+FINDING_KEYS = ("rule", "net", "layer", "bbox")
+
+
+def finding_key(finding: dict) -> str:
+    return json.dumps({key: finding[key] for key in FINDING_KEYS}, sort_keys=True)
+
+
+class SupplyWellTieErcTests(unittest.TestCase):
+    """Supply and well-tie ERC on the routed stream (issue #778): the committed spec, report and
+    controls belong to this stream and agree with one another and with the README. The run
+    itself needs klt 0.9.2 (``layout/demo_top/README.md``, "Replay the standalone checks")."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spec = json.loads((DEMO / "supplies.json").read_text())
+        cls.report = request(ERC_REPORT)
+        cls.controls = json.loads((DEMO / ERC_CONTROLS).read_text())
+        cls.gds_sha256 = hashlib.sha256((DEMO / "demo_top.gds").read_bytes()).hexdigest()
+        cls.spec_sha256 = hashlib.sha256((DEMO / "supplies.json").read_bytes()).hexdigest()
+        cls.dbu = request("endpoints.json")["dbu_um"]
+
+    def tie(self, name: str) -> dict:
+        return next(tie for tie in self.spec["ties"] if tie["name"] == name)
+
+    def footprints(self) -> dict[str, list[float]]:
+        lx0, ly0, lx1, ly1 = TABLE["legs"]["rect_um"]
+        ax, ay = TABLE["placement"]["array_macro_bbox_target_um"]
+        aw, ah = MASTERS["array_3x3"]
+        return {"legs": [lx0, ly0, lx1, ly1], "array_3x3": [ax, ay, round(ax + aw, 2), round(ay + ah, 2)]}
+
+    def test_report_is_bound_to_the_stream_and_the_spec_by_the_pinned_release(self):
+        report, provenance = self.report, self.report["provenance"]
+        self.assertEqual(provenance["input"]["content_hash"], f"sha256:{self.gds_sha256}")
+        self.assertEqual(provenance["spec"]["content_hash"], f"sha256:{self.spec_sha256}")
+        self.assertEqual((report["file"]["path"], report["spec"]), ("layout/demo_top/demo_top.gds", "layout/demo_top/supplies.json"))
+        self.assertEqual(provenance["klt_version"], demo.KLT_RELEASE)
+        self.assertEqual(provenance["klt_reinstall_spec"], f"klayout-tools=={demo.KLT_RELEASE}")
+        self.assertEqual((report["pdk"], provenance["deck"]["name"], report["findings_only"]), ("gf180mcu", "gf180mcu", False))
+
+    def test_every_supply_pin_is_declared_and_resolves_to_one_island(self):
+        declared = [net["name"] for net in self.spec["nets"]]
+        self.assertEqual(declared, list(SUPPLIES))
+        self.assertEqual({pin for pin in BOUNDARY_PINS if pin not in declared}, NON_SUPPLY_PINS)
+        for net in self.spec["nets"]:
+            self.assertEqual((net["kind"], net["islands"]), ("supply", 1), net["name"])
+        self.assertEqual([(net["name"], net["matched_islands"], net["expected_islands"]) for net in self.report["nets"]],
+                         [(name, 1, 1) for name in SUPPLIES])
+
+    def test_net_names_come_only_from_the_boundary_drawing_purpose_texts(self):
+        """The rule the complete LVS request applies: a child's local pin text never meets a
+        boundary name, so the legs' ``VDD`` and ``VSS`` are not second islands of ``VDD`` and ``VSS``."""
+        self.assertEqual([(entry["name"], entry.get("label_layer")) for entry in self.spec["stackup"] if entry.get("label_layer")],
+                         [("metal2", "36/0"), ("metal3", "42/0"), ("metal5", "81/0")])
+        self.assertTrue(all(entry.get("label_layer") is None or entry["label_layer"] == entry["layer"] for entry in self.spec["stackup"]))
+        counted = self.report["provenance"]["label_layers"]
+        pins = request("endpoints.json")["pins"]
+        drawn = Counter(pins[f"boundary.{pin}"]["layer"] for pin in BOUNDARY_PINS)
+        self.assertEqual({entry["label_layer"]: entry["label_text_count"] for entry in counted}, dict(drawn))
+        self.assertEqual(sum(entry["label_text_count"] for entry in counted), len(BOUNDARY_PINS))
+        for net in self.spec["nets"]:
+            self.assertIn(pins[f"boundary.{net['name']}"]["layer"], {entry["label_layer"] for entry in counted}, net["name"])
+
+    def test_every_well_class_is_a_checked_tie_or_a_disclosed_class(self):
+        coverage = self.report["erc_coverage"]
+        names = [tie["name"] for tie in self.spec["ties"]]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(len(names), 8)
+        for name in names:
+            self.assertIn(f'erc.missing_tie:["{name}"]', coverage["checked"])
+        self.assertEqual(coverage["skipped"], [])
+        self.assertEqual(coverage["inapplicable"],
+                         [{"id": f'erc.missing_tie:["{DISCLOSED_CLASS}"]', "reason": "ties_disclosed_unexpressible"}])
+        disclosure = self.spec["ties_disclosure"]
+        self.assertEqual((disclosure["kind"], disclosure["undeclared_classes"]), ("unexpressible", [DISCLOSED_CLASS]))
+        self.assertEqual(self.report["ties_disclosure"], disclosure)
+        self.assertEqual(Counter((body["kind"], tuple(body["ties"])) for body in self.report["provenance"]["substrate_bodies"]),
+                         Counter(GRADED_BODIES))
+        self.assertEqual(sum(count for (kind, _), count in GRADED_BODIES.items() if kind == "well"), 87)
+
+    def test_taps_are_n_plus_in_n_wells_and_p_plus_in_p_bodies(self):
+        """A substrate tap is P+ outside the n-wells: without the exclusion the PMOS source and
+        drain contacts under the block footprints read as substrate taps."""
+        for tie in self.spec["ties"]:
+            with self.subTest(tie=tie["name"]):
+                n_type = tie["well_layer"] == "21/0"
+                self.assertEqual((tie["tap_layer"], tie["connect_to"]), ("22/0", "metal1"))
+                self.assertEqual(tie["tap_requires"], ["32/0", "33/0"] if n_type else ["31/0", "33/0"])
+        for name in ("psub_guard_ring_vss_analog", "psub_analog_blocks_vss_analog"):
+            self.assertEqual(self.tie(name)["tap_excludes"], ["21/0", "12/0"], name)
+
+    def test_classes_partition_by_marker_layer_then_by_block_footprint(self):
+        legs, array = self.footprints()["legs"], self.footprints()["array_3x3"]
+        self.assertEqual((legs, array), ([39, 5, 182.92, 73.8], [232, 5, 422.63, 515.36]))
+        for name, layer, net in (("digital_nwell_vdd", "21/0", "VDD"), ("digital_lvpwell_vss", "204/0", "VSS")):
+            tie = self.tie(name)
+            self.assertEqual((tie["well_layer"], tie["well_requires"], tie["net"]), (layer, ["12/0"], net))
+            self.assertNotIn("well_excludes", tie)
+        for name, net, box in (("legs_nwell_leg_vdd", "LEG_VDD", legs), ("array_nwell_vddl", "VDDL", array)):
+            tie = self.tie(name)
+            self.assertEqual((tie["well_layer"], tie["well_excludes"], tie["well_requires_boxes"], tie["net"]),
+                             ("21/0", ["12/0", "55/0"], [box], net))
+            self.assertNotIn("well_requires", tie)
+        for name, net, box in (("legs_nwell_vpp", "VPP", legs), ("array_nwell_vddh_i", "VDDH_I", array)):
+            tie = self.tie(name)
+            self.assertEqual((tie["well_layer"], tie["well_excludes"], tie["well_requires"], tie["well_requires_boxes"], tie["net"]),
+                             ("21/0", ["12/0"], ["55/0"], [box], net))
+        self.assertEqual(self.tie("psub_analog_blocks_vss_analog")["well_boxes"], [legs, array])
+
+    def test_tie_nets_follow_the_generated_reference(self):
+        reference = (DEMO / "reference.spice").read_text()
+        top = subckt_body(reference, "demo_top")
+        legs = dict(zip(subckt(reference, "demo_legs"), instance(top, "XLEGS")[:-1]))
+        array = dict(zip(subckt(reference, "array_3x3"), instance(top, "XARRAY")[:-1]))
+        digital = dict(zip(subckt(reference, "antifuse_digital_top"), instance(top, "XDIGITAL")[:-1]))
+        self.assertEqual((digital["VDD"], digital["VSS"]), ("VDD", "VSS"))
+        self.assertEqual((legs["VDD"], legs["VSS"], array["VSS"]), ("LEG_VDD", "VSS_ANALOG", "VSS_ANALOG"))
+        self.assertEqual((legs["VPP"], array["VDDL"], array["VDDH_I"]), ("VPP", "VDDL", "VDDH_I"))
+        self.assertEqual(pfet_bodies(subckt_body(reference, "program_leg")), {"pfet_03v3": {"VDD"}, "pfet_06v0": {"VPP"}})
+        self.assertEqual(pfet_bodies(subckt_body(reference, "read_leg")), {"pfet_03v3": {"VDD"}})
+        self.assertEqual(pfet_bodies(subckt_body(reference, "ls_hv06")), {"pfet_03v3": {"VDDL"}, "pfet_06v0": {"VDDH"}})
+        for name, block, pin in (("legs_nwell_leg_vdd", legs, "VDD"), ("legs_nwell_vpp", legs, "VPP"),
+                                 ("array_nwell_vddl", array, "VDDL"), ("array_nwell_vddh_i", array, "VDDH_I")):
+            self.assertEqual(self.tie(name)["net"], block[pin], name)
+        self.assertEqual((self.tie("digital_nwell_vdd")["net"], self.tie("digital_lvpwell_vss")["net"]), ("VDD", "VSS"))
+        for name in ("psub_guard_ring_vss_analog", "psub_analog_blocks_vss_analog"):
+            self.assertEqual(self.tie(name)["net"], legs["VSS"])
+
+    def test_guard_ring_is_asserted_as_four_disjoint_stripes_on_its_centerlines(self):
+        """The ring ``isolate_digital.py`` draws at left 8, bottom 88.5, right 213, upper 291 um,
+        COMP 0.6 wide: one disjoint stripe per edge, so each must carry its own tap."""
+        tie = self.tie("psub_guard_ring_vss_analog")
+        self.assertIsNone(tie["well_layer"])
+        boxes = tie["well_boxes"]
+        self.assertEqual({(round((x0 + x1) / 2, 3), round((y0 + y1) / 2, 3)) for x0, y0, x1, y1 in boxes},
+                         {(8.0, 189.5), (213.0, 189.5), (110.5, 88.5), (110.5, 291.0)})
+        for x0, y0, x1, y1 in boxes:
+            self.assertAlmostEqual(min(x1 - x0, y1 - y0), 0.6)
+        for a, b in ((boxes[0], boxes[2]), (boxes[0], boxes[3]), (boxes[1], boxes[2]), (boxes[1], boxes[3])):
+            self.assertTrue(a[3] < b[1] or b[3] < a[1] or a[2] < b[0] or b[2] < a[0], (a, b))
+
+    def test_report_is_clean_and_leaves_the_antenna_half_unchecked(self):
+        report, coverage = self.report, self.report["erc_coverage"]
+        self.assertEqual((report["erc_status"], report["erc_finding_count"], report["erc_findings"]), ("clean", 0, []))
+        self.assertEqual((report["status"], report["gate_count"]), ("not_checked", 1133))
+        self.assertEqual(sum(item.startswith('erc.floating_gate:["') for item in coverage["checked"]), report["gate_count"])
+        self.assertIn("erc.supply_short.substrate", coverage["checked"])
+        self.assertEqual({gate["antenna_verdict"] for gate in report["gates"]}, {"unchecked"})
+        self.assertEqual(report["coverage"]["nothing_checked_reasons"], ["gate_reference_level", "missing_antenna_limit"])
+        self.assertEqual({skip["reason"] for skip in report["coverage"]["skipped"]}, {"missing_antenna_limit"})
+        asserted = {f'erc.missing_tie:["{tie["name"]}"]' for tie in self.spec["ties"] if "well_boxes" in tie or "well_requires_boxes" in tie}
+        self.assertEqual(set(coverage["checked_by_well_assertion"]), asserted)
+        self.assertEqual(coverage["checked_by_assertion"], [])
+        self.assertEqual(coverage["layers_in_stream_without_declaration"],
+                         ["21/10", "34/10", "36/10", "42/10", "63/63", "81/10", "204/10"])
+
+    def test_controls_gain_exactly_the_expected_missing_tie_findings(self):
+        controls = self.controls
+        self.assertEqual((controls["source_gds_sha256"], controls["spec_sha256"]), (self.gds_sha256, self.spec_sha256))
+        self.assertEqual(controls["command"],
+                         ["erc", "demo_top.gds", "supplies.json", "--top", "demo_top", "--pdk", "gf180mcu", "--deck", "gf180mcu", "--format", "json"])
+        expected = {"cut_guard_strap": ("psub_guard_ring_vss_analog", "VSS_ANALOG", 4, "not connected to declared net 'VSS_ANALOG'"),
+                    "open_vpp_taps": ("legs_nwell_vpp", "VPP", 3, "has no 'legs_nwell_vpp' tap contact drawn inside it"),
+                    "open_vdd_row_taps": ("digital_nwell_vdd", "VDD", 1, "has no 'digital_nwell_vdd' tap contact drawn inside it")}
+        self.assertEqual(set(controls["controls"]), set(expected))
+        for name, (tie, net, count, message) in expected.items():
+            control = controls["controls"][name]
+            with self.subTest(control=name):
+                self.assertNotEqual(control["scratch_gds_sha256"], self.gds_sha256)
+                self.assertEqual((control["exit_code"], control["erc_status"]), (3, "violations"))
+                self.assertEqual(control["nets"], dict.fromkeys(SUPPLIES, 1))
+                self.assertEqual(control["skipped"], [])
+                self.assertEqual(sorted(map(finding_key, control["findings"])), sorted(map(finding_key, control["expected"])))
+                self.assertEqual(len({finding_key(finding) for finding in control["findings"]}), count)
+                for finding in control["findings"]:
+                    self.assertEqual((finding["rule"], finding["net"], finding["layer"]), ("erc.missing_tie", net, tie))
+                    self.assertIn(message, finding["description"])
+        ring = [json.dumps({key: round(value / self.dbu) for key, value in zip(("left", "bottom", "right", "top"), box)}, sort_keys=True)
+                for box in self.tie("psub_guard_ring_vss_analog")["well_boxes"]]
+        self.assertEqual(sorted(json.dumps(f["bbox"], sort_keys=True) for f in controls["controls"]["cut_guard_strap"]["findings"]), sorted(ring))
+
+    def test_erc_controls_check_compares_committed_verdicts_and_detects_drift(self):
+        import copy
+
+        import erc_controls
+
+        committed = json.loads((DEMO / ERC_CONTROLS).read_text())
+        self.assertEqual(sorted(erc_controls.CONTROLS), sorted(committed["controls"]))
+        with mock.patch.object(erc_controls, "run", return_value=copy.deepcopy(committed)) as run:
+            self.assertEqual(erc_controls.main(["--check"]), 0)
+            for name in erc_controls.CONTROLS:
+                self.assertEqual(erc_controls.main(["--check", "--only", name]), 0)
+            self.assertEqual(run.call_count, 1 + len(erc_controls.CONTROLS))
+        for drift in (
+            lambda s: s["controls"]["open_vpp_taps"].update(erc_status="clean"),
+            lambda s: s["controls"]["cut_guard_strap"]["findings"].pop(),
+            lambda s: s["controls"]["open_vdd_row_taps"].update(scratch_gds_sha256="0" * 64),
+            lambda s: s["controls"]["cut_guard_strap"].update(fault="nothing removed"),
+            lambda s: s.update(spec_sha256="0" * 64),
+        ):
+            drifted = copy.deepcopy(committed)
+            drift(drifted)
+            with mock.patch.object(erc_controls, "run", return_value=drifted):
+                self.assertEqual(erc_controls.main(["--check"]), 1)
+
+    def test_erc_controls_reject_an_undetected_fault_even_when_the_summary_agrees(self):
+        import tempfile
+
+        import erc_controls
+
+        committed = (DEMO / ERC_CONTROLS).read_bytes()
+        for corrupt in (
+            lambda c: c.update(exit_code=4, erc_status="clean", findings=[]),
+            lambda c: c["findings"].append({**c["findings"][0], "bbox": {"left": 0, "bottom": 0, "right": 1, "top": 1}}),
+            lambda c: c.update(skipped=[{"id": 'erc.missing_tie:["digital_nwell_vdd"]', "reason": "degenerate_well_selection"}]),
+            lambda c: c["nets"].update(VPP=2),
+        ):
+            silent = json.loads(committed)
+            corrupt(silent["controls"]["open_vpp_taps"])
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(erc_controls, "OUTPUT", Path(tmp) / "erc_controls.json"):
+                with mock.patch.object(erc_controls, "run", return_value=silent):
+                    self.assertEqual(erc_controls.main([]), 1)
+                    self.assertEqual(erc_controls.main(["--check", "--only", "open_vpp_taps"]), 1)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+        with mock.patch.object(erc_controls, "run", return_value=json.loads(committed)) as run:
+            with self.assertRaises(SystemExit) as error:
+                erc_controls.main(["--only", "cut_guard_strap"])
+            self.assertEqual(error.exception.code, 2)
+            run.assert_not_called()
+
+    def test_control_script_pins_the_release_of_the_stream(self):
+        deps = pep723_metadata(DEMO / "erc_controls.py")["dependencies"]
+        self.assertIn(f"klayout-tools=={demo.KLT_RELEASE}", deps)
+        self.assertIn("klayout==0.30.13", deps)
+
+    def test_readme_carries_the_erc_verdict_the_controls_and_the_replay_commands(self):
+        readme = (DEMO / "README.md").read_text()
+        row = next(line for line in readme.splitlines() if line.startswith("| [Supply and well-tie ERC](erc_report.json)"))
+        wells = sum(count for (kind, _), count in GRADED_BODIES.items() if kind == "well")
+        self.assertIn("`erc_status: clean`, 0 findings", row)
+        self.assertIn(f"eight ties checked over {wells} wells", row)
+        self.assertIn("### Supply and well-tie ERC", readme)
+        for command in ERC_REPLAY_COMMANDS:
+            self.assertIn(command, readme)
+        for name, control in self.controls["controls"].items():
+            tie = control["findings"][0]["layer"]
+            self.assertIn(f"{len(control['findings'])} × `erc.missing_tie` on `{tie}`", readme, name)
+            removed = "9 shapes" if name == "cut_guard_strap" else f"{control['fault'].split()[0]} contacts"
+            self.assertIn(f"| {removed} |", readme, name)
 
 
 if __name__ == "__main__":
