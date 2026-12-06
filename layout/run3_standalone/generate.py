@@ -35,9 +35,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
+import multiprocessing
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import klayout.db as db
@@ -219,25 +220,6 @@ def generate_variant(variant: str, out_dir: Path, pad_meta: dict) -> tuple[str, 
     return array_ref_text, bboxes, report
 
 
-def _generate_variant_isolated(variant: str, out_dir: Path) -> tuple[str, dict, dict]:
-    """Build one variant in a fresh interpreter.
-
-    KLayout's property-string table is process-global, so building several variants in one
-    process shifts the ``prop_id`` numbering (and thus instance iteration order / OASIS bytes)
-    of later variants. A fresh process per variant makes ``--variant <v>`` and
-    ``--variant all`` byte-identical.
-    """
-    with tempfile.TemporaryDirectory() as tmp:
-        result = Path(tmp) / "result.json"
-        subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), "--_worker", variant,
-             "--_worker-out", str(out_dir), "--_worker-result", str(result)],
-            check=True,
-        )
-        ref_text, bboxes, rep = json.loads(result.read_text())
-    return ref_text, bboxes, rep
-
-
 def build_all(dest_root: Path, selected: list[str]) -> None:
     """Build selected variants (and shared pad_table.json / sizing_record.json when all are selected)."""
     pad_meta = json.loads(PADRING_META.read_text())
@@ -249,7 +231,12 @@ def build_all(dest_root: Path, selected: list[str]) -> None:
     variant_bboxes: dict[str, dict] = {}
     for variant in selected:
         vdir = dest_root / "variants" / variant
-        ref_text, bboxes, rep = _generate_variant_isolated(variant, vdir)
+        # KLayout's property-string table is process-global, so building several variants in one
+        # process shifts the ``prop_id`` numbering (and thus instance iteration order / OASIS bytes)
+        # of later variants. A fresh interpreter per variant makes ``--variant <v>`` and
+        # ``--variant all`` byte-identical.
+        with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+            ref_text, bboxes, rep = pool.submit(generate_variant, variant, vdir, pad_meta).result()
         variant_refs[variant] = ref_text
         variant_bboxes[variant] = bboxes
         print(
@@ -272,18 +259,8 @@ def main() -> None:
         help="Which array variant to generate inside the 0p5x0p5 frame (default: all).",
     )
     parser.add_argument("--output", type=Path, help="Output directory (default: layout/run3_standalone).")
-    parser.add_argument("--_worker", choices=cfg.VARIANTS, help=argparse.SUPPRESS)
-    parser.add_argument("--_worker-out", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--_worker-result", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--check", action="store_true", help="Regenerate into a temp dir and byte-compare.")
     args = parser.parse_args()
-
-    if args._worker:
-        pad_meta = json.loads(PADRING_META.read_text())
-        args._worker_out.mkdir(parents=True, exist_ok=True)
-        res = generate_variant(args._worker, args._worker_out, pad_meta)
-        args._worker_result.write_text(json.dumps(res))
-        return
 
     selected = list(cfg.VARIANTS) if args.variant == "all" else [args.variant]
 
