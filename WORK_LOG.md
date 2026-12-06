@@ -9,6 +9,16 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #784**: docs: record the breakdown-detect finding for the time-to-breakdown capture
+- **PR #787**: feat: bit-line test path for direct cell resistance measurement
+- **PR #785**: feat(layout): add standalone quarter-slot top with swappable array variants
+- **Issue #225** (closed): Drop committed sim bytes already stored via klt artifact (cell-breakdown-model, program-bias-scheme)
+- **Issue #775** (closed): Run 3 demo cell at the proposed VPP envelope: access-device overstress needs a ruling
+- **Issue #781** (closed): Direct resistance measurement: bit-line test path, low-leakage guarded pad and calibration resistors
+- **Issue #779** (closed): Run 3 shared full-slot die: antifuse macro with swappable array (32 × 32, Region I, nine-bit fallback)
+
 ### 2026-12-05
 
 - **PR #782**: feat(erc): supply and well-tie check on the routed demo_top with negative controls

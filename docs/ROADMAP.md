@@ -80,10 +80,11 @@ spec value. The same macro is built at N = 3 for the nine-bit demo.
 skipped); the six `check_*` scripts exit 0
 (`check_artifact_manifests.py` reports "checked 46 manifest(s): ok"); the
 committed signoff verdict matches a fresh grade and all seven design checks
-pass. #225 remains open (`loom:blocked`): its "committed AND stored"
-condition no longer fires because `3ae1a8e8` grandfathered the 34 ruling-era
-manifests into `manifests/artifacts/grandfathered.txt`. They are exempted, not
-fixed, so it stays open while the committed bytes remain.
+pass. #225 is closed as not planned (2026-12-06), superseded by the
+[#346 ruling](https://github.com/2AMLogic/gf180-antifuse/issues/346#issuecomment-6922748832):
+`3ae1a8e8` grandfathered the 34 ruling-era manifests into
+`manifests/artifacts/grandfathered.txt`, and the committed `sim/` bytes, the
+stored objects and the manifests stay as they are.
 
 ## Now
 
@@ -160,8 +161,7 @@ Operator decisions:
 
 Upstream or infrastructure: **#341** is parked on klayout-tools#5863 (closed
 upstream 2026-11-17); **#448** on the v0.10.0 PyPI release that carries the
-DBU fix (klayout-tools#6897, open); **#225** on a `klt artifact verify` that
-finishes on the affected manifests; **#338**, the foundry conversation on the
+DBU fix (klayout-tools#6897, open); **#338**, the foundry conversation on the
 unmodified `nfet_10v0_asym` PCell, until after Run 3 (operator, 2026-11-29);
 **#12** is parked. #118 closed 2026-11-30 with both `10.*` rows `met`, and
 #267 closed 2026-11-23 with `sim/run_corners.py` gone from the tree.

@@ -312,6 +312,50 @@
       "database": null,
       "note": "Same binary, deck and GDS as macos_arm64. Only MDP.4b differs (90 recorded, 43 here). Counts only; the marker database of this run is not committed."
     },
+    "array_rotation_control": {
+      "date": "2026-12-04",
+      "script": "orientation_control.py --rotated-array",
+      "source": "layout/array_32x32/array_32x32.gds",
+      "source_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+      "rotated_gds_sha256": "4ba07a3a24d7eacadfa15737f4c1aa051b3004a7cb784f3054fc282ff3ed0699",
+      "rotated_top": "array_32x32_r90",
+      "platform": "macos_arm64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "decks": "ldnmos",
+      "threads": 1,
+      "as_committed": {
+        "database": "rotation-control-r0.lyrdb.gz",
+        "rule_counts": {
+          "MDN.10c": 6,
+          "MDN.10d": 8,
+          "MDN.17": 3,
+          "MDN.5c": 45
+        },
+        "MDN.10d_marker_cells": {
+          "cell_candidate2_A2x_G2x_acc": 2,
+          "cell_candidate2_A2x_Gmin_acc": 2,
+          "cell_candidate2_Amin_G2x_acc": 2,
+          "cell_candidate2_acc": 2
+        }
+      },
+      "rotated_90": {
+        "database": "rotation-control-r90.lyrdb.gz",
+        "rule_counts": {
+          "MDN.10c": 6,
+          "MDN.10d": 4,
+          "MDN.17": 3,
+          "MDN.5c": 45
+        },
+        "MDN.10d_marker_cells": {
+          "ldn20": 2,
+          "ldn25": 2
+        }
+      },
+      "note": "Only the LDNMOS deck was run. Turning the layout moves MDN.10d off the Region II access-cell masters and onto two transistors that pass as committed.",
+      "disposition": "spec/mdn-10d-orientation-exception-decision.md"
+    },
     "ubuntu_x86_64_rerun": {
       "date": "2026-12-05",
       "host": "Ubuntu 24.04.4 LTS, x86_64",
