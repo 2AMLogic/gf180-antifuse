@@ -143,7 +143,11 @@ Using `asig_5p0` keeps the `librelane-padring` continuous supply ring and CoB
 bondpad mask intact; no `VPP` voltage set point is baked in. The `VPP` set point
 (`OPEN-B9` in [`spec/run3-bench-plan.md`](../../spec/run3-bench-plan.md)), the
 access-device overstress ruling (#775), and whether a bare-pad / clamp-bypass
-override is permitted on the shuttle (#210) remain open.
+override is permitted on the shuttle (#210) remain open. A deep n-well diode
+on a bare `VPP` pad leaves programming unchanged in the shared-die program-path
+check (verdict and limits in
+[`spec/hv-pad-protection-decision.md`](../../spec/hv-pad-protection-decision.md),
+revision of 2026-12-06).
 
 ## Reserved `gf180-current-adc` site
 
