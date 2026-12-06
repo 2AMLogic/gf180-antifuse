@@ -1,7 +1,13 @@
-"""Bench definitions, SPICE decks, klt requests and saved corner results for HV pad protection."""
+"""Bench definitions, SPICE decks, klt requests and saved corner results for HV pad protection.
+
+The per-plate benches of #210 (``bench_defs``, ``body``) and the shared-die program
+path of #797 (``sd_bench_defs``, ``sd_body``, ``sd_dc_body``): one VPP pad feeding the
+committed program leg, with and without one diode_dw2ps on the pad.
+"""
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -15,7 +21,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness.modload import load_module  # noqa: E402
-from harness.numfmt import fmt as fnum  # noqa: E402
+from harness.numfmt import fmt as fnum, spice_num as snum  # noqa: E402
 
 V = sys.modules.get("sim_hv_verdicts") or load_module(THIS_DIR / "verdicts.py", "sim_hv_verdicts")
 CB = load_module(CB_DIR / "run_experiment.py", "sim_cb_lib")
@@ -165,9 +171,9 @@ def make_request(bd: dict, pdk, meas: list[dict], lvls: list[float]) -> dict:
 
 # --- results -------------------------------------------------------------------
 
-def corner_id(c: dict) -> str:
+def corner_id(c: dict, node: str = "pl") -> str:
     return C.corner_id(c["process"], int(round(c["temperature_c"])),
-                       C.fmt_node_supply("pl", c["supply_v"]["vamp"]))
+                       C.fmt_node_supply(node, c["supply_v"]["vamp"]))
 
 
 def collect(report: dict, bd: dict, cand, vbd: float) -> list[dict]:
@@ -188,3 +194,365 @@ def setup(cand_n: int, pdk=None):
     defaults = CHAR.parse_defaults(REPO_ROOT / "design" / "netlists" / cand.netlist)
     vbd = vbd_of(cand_n, read_params())
     return cand, pdk, defaults, vbd
+
+
+# --- shared-die program path (#797) ----------------------------------------------
+# One VPP pad feeds the committed program leg and, through it, the Region I bit
+# lines: the connection the per-plate benches above do not cover.  The decks
+# below differ only in the pad diode.
+
+SD_CAND = 1                          # the candidate the VPP program leg reaches (connection_map)
+SD_BENCHES = ("sd_base", "sd_dw2ps_a1", "sd_dw2ps_a1k")
+SD_DC_BENCH = "sd_dw2ps_dc"           # the two pad diodes alone, reverse-biased, swept to past `bv`
+SD_DC_SWEEP = (0.0, 32.0, 0.4)        # V: .dc of the bias source, on-grid for the five levels, 30.4 V and 31.6 V
+SD_DC_EXTRA_V = (30.4, 31.6)          # V: just under `bv` (30.48 V) and just over it
+PRIMARY_CDL = REPO_ROOT / "layout" / "run3_standalone" / "variants" / "array_32x32" / "reference.cdl"
+VARIANT_DIR = PRIMARY_CDL.parent.parent
+SD_VARIANTS = (("array_32x32", "primary"), ("region_i", "first fallback"), ("demo_top", "second fallback"))
+SD_NETLISTS = ("leg_interlock", "program_leg", "ls_hv06", "pg_n06", "cell_candidate1")
+SD_SITE = (1, 1)                     # selected site of the 2 x 2 around it (rows 0-1 x columns 0-1)
+VDD_LOGIC = 3.3                      # LEG_VDD / VDDL, the host logic rail at its nominal point
+DW2PS_MODEL = "diode_dw2ps"
+DW2PS_AREA_X = 1024                  # a1k deck: this times the a1 area (a 32 um square when a1 is 1 um^2)
+STD_PAD_ESD_AREA = 600e-12           # m^2, asig_5p0 D2/D3: 150e-12 x m=4 (design/hv-pad/hv_pad_path.spice)
+
+#: Devices rated in the shared-die deck: tag -> (model, terminal nodes d g s b; a
+#: 2-terminal device carries None for g).  Leg nodes are program_leg's internal
+#: nets, the shifters' `inb` is ls_hv06's, every other node is a top-level net.
+SD_DEVICES = {
+    "sw": ("pfet_06v0", ("xlegs.rb_top", "xlegs.pg", "pad", "pad")),
+    "lsp1": ("pfet_06v0", ("xlegs.pg", "xlegs.pgb", "pad", "pad")),
+    "lsp2": ("pfet_06v0", ("xlegs.pgb", "xlegs.pg", "pad", "pad")),
+    "lsn1": ("nfet_06v0", ("xlegs.pg", "xlegs.pon", "0", "0")),
+    "lsn2": ("nfet_06v0", ("xlegs.pgb", "xlegs.ponb", "0", "0")),
+    "rb": ("ppolyf_u_2k_6p0", ("blg", None, "xlegs.rb_top", "0")),
+    "lcs_n1": ("nfet_06v0", ("cgb_1", "csel1", "0", "0")),
+    "lcs_n2": ("nfet_06v0", ("cg_1", "xlc_1.inb", "0", "0")),
+    "lcs_p1": ("pfet_06v0", ("cg_1", "cgb_1", "vddh", "vddh")),
+    "lcs_p2": ("pfet_06v0", ("cgb_1", "cg_1", "vddh", "vddh")),
+    "lcu_n1": ("nfet_06v0", ("cgb_0", "csel0", "0", "0")),
+    "lcu_n2": ("nfet_06v0", ("cg_0", "xlc_0.inb", "0", "0")),
+    "lcu_p1": ("pfet_06v0", ("cg_0", "cgb_0", "vddh", "vddh")),
+    "lcu_p2": ("pfet_06v0", ("cgb_0", "cg_0", "vddh", "vddh")),
+    "pcs": ("nfet_06v0", ("blg", "cg_1", "bl_1", "0")),
+    "pcu": ("nfet_06v0", ("blg", "cg_0", "bl_0", "0")),
+    "prs": ("nfet_06v0", ("pl_1", "wl_1", "plg", "0")),
+    "pru": ("nfet_06v0", ("pl_0", "wl_0", "plg", "0")),
+    "acc": ("nfet_06v0", ("bl_1", "wl_1", "xsel.cn", "0")),
+    "accn": ("nfet_06v0", ("bl_0", "wl_1", "xnr.cn", "0")),
+}
+SD_SITES = {(0, 0): "X00", (0, 1): "XNC", (1, 0): "XNR", (1, 1): "XSEL"}   # XNR: same row as the selected site
+# Probe nodes load nothing.  None may share a name with the node it reads: ngspice
+# folds case, so a probe of `blg` named BLG would be its own input.
+SD_MAXES = (("vpad_max", "APAD"), ("vox_max", "DOX"), ("ifil_max", "IFIL"), ("ipad_max", "IPD"),
+            ("vplg_max", "PLGN"), ("voxn_max", "DOXN"), ("voxc_max", "DOXC"))
+SD_HOLDS = (("vpad_hold", "APAD"), ("vblg_hold", "BLGN"), ("vbl_hold", "BL"), ("vcn_hold", "CN"),
+            ("vwl_hold", "WL"), ("vddh_hold", "VDDHN"), ("ifil_hold", "IFIL"))
+
+
+SD_ALL = SD_BENCHES + (SD_DC_BENCH,)
+
+
+def sd_bench_defs() -> dict[str, dict]:
+    return {"sd_base": dict(kind="sd", diode=None),
+            "sd_dw2ps_a1": dict(kind="sd", diode="a1"),
+            "sd_dw2ps_a1k": dict(kind="sd", diode="a1k"),
+            SD_DC_BENCH: dict(kind="sd_dc", diode="a1+a1k")}
+
+
+def pad_diode(defaults: dict, size: str) -> tuple[float, float, str]:
+    """(area [m^2], perimeter [m], provenance) of the one pad diode at a size."""
+    a1, p1 = defaults["wcap"] * defaults["lcap"], 2 * (defaults["wcap"] + defaults["lcap"])
+    if size == "a1":       # the archived jn_dw2ps_f deck's own size: the cell capacitor's
+        return a1, p1, "the archived jn_dw2ps_f size (the cell capacitor's wcap x lcap)"
+    if size == "a1k":
+        return (DW2PS_AREA_X * a1, DW2PS_AREA_X ** 0.5 * p1,
+                f"{DW2PS_AREA_X:g}x that area (a 32 um square, above the {STD_PAD_ESD_AREA * 1e12:g} um^2 of ESD "
+                "diode area a stock asig_5p0 pad cell carries)")
+    raise ValueError(size)
+
+
+def _inline(name: str) -> list[str]:
+    path = REPO_ROOT / "design" / "netlists" / f"{name}.spice"
+    return [f"* --- inlined from design/netlists/{name}.spice (sha256 {CB.sha256(path)}) ---",
+            path.read_text().rstrip(), "* --- end inline ---"]
+
+
+def _kv(tokens: list[str]) -> dict[str, str]:
+    return {k.lower(): v for k, v in (t.split("=", 1) for t in tokens if "=" in t)}
+
+
+def drawn_leaves(cdl: Path) -> dict[str, tuple[float, float, float, float]]:
+    """{leaf subckt: (wacc, lacc, wcap, lcap)} [m] as drawn, read from a variant's LVS reference CDL."""
+    leaves, name = {}, None
+    for t in (ln.split() for ln in cdl.read_text().splitlines()):
+        if not t:
+            continue
+        if t[0].lower() == ".subckt":
+            name = t[1] if t[1].startswith("cell_candidate") else None
+            if name:
+                leaves[name] = [0.0] * 4
+        elif t[0].lower() == ".ends":
+            name = None
+        elif name and t[0] == "MM1":
+            p = _kv(t)
+            leaves[name][:2] = (round(snum(p["w"]), 15), round(snum(p["l"]), 15))
+        elif name and t[0] == "CC1":
+            p = _kv(t)
+            leaves[name][2:] = (round(snum(p["w"]), 15), round(snum(p["l"]), 15))
+    return {k: tuple(v) for k, v in leaves.items()}
+
+
+def site_leaves(cdl: Path, defaults: dict) -> dict[tuple[int, int], tuple[str, tuple[float, float, float, float]]]:
+    """{(row, col): (drawn leaf, its dimensions)} of the 2 x 2 around SD_SITE, each site's
+    committed variant of array_32x32 (design/netlists/array_32x32.spice) at its drawn leaf."""
+    leaves = drawn_leaves(cdl)
+    base = leaves["cell_candidate1"]
+    by_dims = {dims: leaf for leaf, dims in leaves.items()}
+    out = {}
+    for t in (ln.split() for ln in (REPO_ROOT / "design" / "netlists" / "array_32x32.spice").read_text().splitlines()):
+        if t and t[0] in {f"Xc_{r}_{c}" for r in (0, 1) for c in (0, 1)}:
+            r, c = (int(x) for x in t[0].split("_")[1:3])
+            p = _kv(t)
+            dims = (round(base[0] * snum(p["wacc"]) / defaults["wacc"], 15), base[1],
+                    round(base[2] * snum(p["wcap"]) / defaults["wcap"], 15), base[3])
+            out[(r, c)] = (by_dims[dims], dims)
+    return out
+
+
+def sd_pairs(tag: str) -> list[str]:
+    """The rated terminal pairs of one device of the shared-die deck (verdicts.sd_pairs)."""
+    return V.sd_pairs(SD_DEVICES[tag][1])
+
+
+def sd_body(bench: str, bd: dict, cand, pdk, defaults: dict, vbd: float) -> tuple[str, list[dict]]:
+    """The shared-die program path: the cited study's bench front end and pulse on the
+    bare VPP pad, the pad diode (if any), the committed program leg armed before the
+    level arrives, and a 2 x 2 of array_32x32 with its selectors under the `ride` drive."""
+    rp = RAMPS["f"]
+    sites = site_leaves(PRIMARY_CDL, defaults)
+    o = [f"* gf180-antifuse sim/hv-pad-protection -- shared-die program path, Candidate {cand.n}, bench {bench} (tran, #797)",
+         "* Generated by run_experiment.py; frozen here as evidence. See README.",
+         CB.design_param_block(pdk).rstrip(),
+         ".options gmin=1.000000e-13",
+         f".param t1={fnum(T1)} tr={fnum(rp['tr'])} tw={fnum(rp['tw'])}",
+         ".func af_fe(u) {exp(-1/max(u,1e-6))}",
+         ".func af_edge(x) {af_fe(min(max(x,0),1))/(af_fe(min(max(x,0),1))+af_fe(1-min(max(x,0),1)))}",
+         "BSH SH 0 V = 'af_edge((time-t1)/tr) - af_edge((time-t1-tr-tw)/tr)'",
+         f".model SBD SW(vt={fnum(0.55 * vbd)} vh={fnum(0.45 * vbd)} ron=1.0e-3 roff=1.0e9)",
+         "VAMP AMP 0 DC 0", "BVPP VPP 0 V = 'v(amp)*v(sh)'", f"CPD PAD 0 {fnum(C_PAD)}",
+         f"RSRC VPP VCAB {fnum(R_SRC)}", f"CCAB VCAB 0 {fnum(C_CABLE)}", f"REXT VCAB PAD {fnum(R_EXT)}",
+         f"BIP IPD 0 V = '(v(vpp)-v(vcab))/{fnum(R_SRC)}'",
+         f"VDD vdd 0 DC {VDD_LOGIC}", "EVDDL vddl 0 vdd 0 1",
+         f"VPEN prog_en 0 DC {VDD_LOGIC}", "VREN read_en 0 DC 0",
+         "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1",
+         "BVDDH vddh 0 V = 'v(vdd) + v(pad)'", "VPLG plg 0 DC 0"]
+    if bd["diode"]:
+        area, pj, _ = pad_diode(defaults, bd["diode"])
+        o += ["* one pad diode: deep n-well (cathode) on the bare pad, substrate (anode) at 0, ahead of the leg",
+              "VJNS VSSJ 0 DC 0", f"DJN VSSJ PAD {DW2PS_MODEL} area={fnum(area)} pj={fnum(pj)}"]
+    o.append("XLEGS prog_en read_en vdd 0 blg pad program_leg")
+    for name in SD_NETLISTS:
+        o += _inline(name)
+    for i in (0, 1):
+        o += [f"XLC_{i} csel{i} vddl 0 cg_{i} cgb_{i} vddh ls_hv06",
+              f"XPC_{i} blg cg_{i} bl_{i} 0 pg_n06",
+              f"XLR_{i} rsel{i} vddl 0 wl_{i} rgb_{i} vddh ls_hv06",
+              f"XPR_{i} pl_{i} wl_{i} plg 0 pg_n06"]
+    for (r, c), tag in SD_SITES.items():
+        leaf, (wacc, lacc, wcap, lcap) = sites[(r, c)]
+        o.append(f"* site ({r},{c}): array_32x32 Xc_{r}_{c}, drawn leaf {leaf}"
+                 + (" -- selected, the filament sits across its capacitor" if (r, c) == SD_SITE else ""))
+        o.append(f"{tag} bl_{c} wl_{r} pl_{r} 0 cell_candidate1 wcap={fnum(wcap)} lcap={fnum(lcap)} "
+                 f"wacc={fnum(wacc)} lacc={fnum(lacc)} m=1")
+    o += ["* the cited study's threshold filament across the selected capacitor (BL-driven control)",
+          "SSEL pl_1 NFSEL xsel.cn pl_1 SBD", f"RFSEL NFSEL xsel.cn {fnum(R_FIL)}",
+          f"BISEL IFIL 0 V = 'abs(v(nfsel) - v(xsel.cn))/{fnum(R_FIL)}'",
+          "BDOX DOX 0 V = 'abs(v(pl_1) - v(xsel.cn))'",
+          "BDOXN DOXN 0 V = 'abs(v(pl_0) - v(xnr.cn))'",
+          "BDOXC DOXC 0 V = 'abs(v(pl_0) - v(xnc.cn))'",
+          "BAPAD APAD 0 V = 'abs(v(pad))'", "BPLGN PLGN 0 V = 'abs(v(plg))'", "BBLGN BLGN 0 V = 'v(blg)'",
+          "BBL BL 0 V = 'v(bl_1)'", "BCN CN 0 V = 'v(xsel.cn)'", "BWL WL 0 V = 'v(wl_1)'", "BVDDHN VDDHN 0 V = 'v(vddh)'"]
+    if bd["diode"]:
+        o += ["BIJ IJN 0 V = 'abs(i(vjns))'", "BDIO DDIO 0 V = 'abs(v(pad))'"]
+    for tag, (_model, nodes) in SD_DEVICES.items():
+        for pname in sd_pairs(tag):
+            i, j = next((i, j) for p, i, j in V.SD_PAIRS if p == pname)
+            diff = f"abs(v({nodes[i]}) - v({nodes[j]}))" if "0" not in (nodes[i], nodes[j]) else (
+                f"abs(v({nodes[i]}))" if nodes[j] == "0" else f"abs(v({nodes[j]}))")
+            o.append(f"BD{tag}_{pname} D{tag}_{pname} 0 V = '{diff}'")
+    t_hold = T1 + rp["tr"] + 0.9 * rp["tw"]
+    maxes = SD_MAXES + ((("ijn_max", "IJN"), ("ddio_max", "DDIO")) if bd["diode"] else ()) + tuple(
+        (f"{tag}_{p}", f"D{tag}_{p}") for tag in SD_DEVICES for p in sd_pairs(tag))
+    meas = [{"name": n, "spice": f".meas tran {n} FIND v({node.lower()}) AT={fnum(t_hold)}",
+             "unit": "A" if n.startswith("i") else "V"} for n, node in SD_HOLDS]
+    meas += [{"name": n, "spice": f".meas tran {n} MAX v({node.lower()})",
+              "unit": "A" if n.startswith("i") else "V"} for n, node in maxes]
+    if bd["diode"]:
+        meas.append({"name": "ijn_hold", "spice": f".meas tran ijn_hold FIND v(ijn) AT={fnum(t_hold)}", "unit": "A"})
+    return "\n".join(o) + "\n", meas
+
+
+def sd_request(pdk, meas: list[dict], lvls: list[float]) -> dict:
+    rp = RAMPS["f"]
+    tstop = T1 + 2 * rp["tr"] + rp["tw"] + rp["tail"]
+    return {"netlist": "body.spice", "engine": "ngspice", "backend": CB.KLT_BACKEND, "batch": dict(CB.BATCH_OPTS),
+            "models": {"pdk": pdk.variant, "lib": "libs.tech/ngspice/sm141064.ngspice"},
+            "corners": {"process": [{"name": p, "sections": [p, f"moscap_{p}", f"res_{p}", f"diode_{p}"]} for p in PROCS],
+                        "supply_v": {"vamp": lvls}, "temperature_c": [float(t) for t in TEMPS]},
+            "analysis": {"kind": "tran", "args": f"{fnum(rp['tstep'])} {fnum(tstop)} uic"},
+            "measurements": meas, "options": {"timeout_s": 300, "keep_artifacts": True}}
+
+
+def sd_collect(report: dict, bd: dict, cand, vbd: float) -> list[dict]:
+    rows = []
+    for c in report["corners"]:
+        vals = {m["name"].lower(): m["value"] for m in c["measurements"]}
+        lv = c["supply_v"]["vamp"]
+        codes = (V.check_sd_corner(bd, lv, vbd, cand.n, vals, SD_DEVICES) if c["status"] == "pass"
+                 else [f"error:{c['status']}"])
+        rows.append({"cid": corner_id(c, "vpp"), "level": lv, "status": c["status"], "vals": vals, "codes": codes})
+    return rows
+
+
+def sd_dc_body(pdk, defaults: dict, lvls: list[float]) -> tuple[str, list[dict]]:
+    """The two pad diodes alone, reverse-biased by one swept source: the model's DC
+    reverse current at each size, to read the transient ``ijn_hold`` against."""
+    a1, p1, _ = pad_diode(defaults, "a1")
+    a1k, p1k, _ = pad_diode(defaults, "a1k")
+    o = ["* gf180-antifuse sim/hv-pad-protection -- diode_dw2ps DC reverse characteristic, pad sizes a1 and a1k (dc, #797)",
+         "* Generated by run_experiment.py; frozen here as evidence. See README.",
+         CB.design_param_block(pdk).rstrip(),
+         ".options gmin=1.000000e-13",
+         "VDIOS dpos 0 DC 0",
+         "VJA ja 0 DC 0", f"DJA ja dpos {DW2PS_MODEL} area={fnum(a1)} pj={fnum(p1)}",
+         "E1K dk 0 dpos 0 1", "VJB jb 0 DC 0", f"DJB jb dk {DW2PS_MODEL} area={fnum(a1k)} pj={fnum(p1k)}",
+         "BIA IA 0 V = 'abs(i(vja))'", "BIB IB 0 V = 'abs(i(vjb))'"]
+    meas = [{"name": f"i_{size}_{V.vtag(v)}", "spice": f".meas dc i_{size}_{V.vtag(v)} FIND v({node}) AT={fnum(v)}", "unit": "A"}
+            for size, node in (("a1", "ia"), ("a1k", "ib")) for v in sd_dc_points(lvls)]
+    return "\n".join(o) + "\n", meas
+
+
+def sd_dc_points(lvls: list[float]) -> tuple[float, ...]:
+    """Where the DC sweep is read: the five pad levels, then just under and just over `bv`."""
+    return tuple(lvls) + SD_DC_EXTRA_V
+
+
+def sd_dc_request(pdk, meas: list[dict]) -> dict:
+    lo, hi, step = SD_DC_SWEEP
+    return {"netlist": "body.spice", "engine": "ngspice", "backend": CB.KLT_BACKEND, "batch": dict(CB.BATCH_OPTS),
+            "models": {"pdk": pdk.variant, "lib": "libs.tech/ngspice/sm141064.ngspice"},
+            "corners": {"process": [{"name": p, "sections": [p, f"moscap_{p}", f"res_{p}", f"diode_{p}"]} for p in PROCS],
+                        "temperature_c": [float(t) for t in TEMPS]},
+            "analysis": {"kind": "dc", "args": f"VDIOS {fnum(lo)} {fnum(hi)} {fnum(step)}"},
+            "measurements": meas, "options": {"timeout_s": 300, "keep_artifacts": True}}
+
+
+def sd_dc_collect(report: dict, lvls: list[float]) -> list[dict]:
+    """One row per PVT corner of the DC deck: ``{cid, status, vals, codes}``."""
+    rows = []
+    for c in report["corners"]:
+        vals = {m["name"].lower(): m["value"] for m in c["measurements"]}
+        codes = V.check_sd_dc(vals, tuple(lvls)) if c["status"] == "pass" else [f"error:{c['status']}"]
+        rows.append({"cid": C.corner_id(c["process"], int(round(c["temperature_c"])), "nosupply"),
+                     "status": c["status"], "vals": vals, "codes": codes})
+    return rows
+
+
+def sd_dc_conducting(dc_rows: list[dict], lvls: list[float]) -> dict[str, set[float]]:
+    """``{size: levels}`` at which the DC sweep reads the pad diode conducting (over ``JUNCTION_I``)
+    in any corner; a size with no such level is absent."""
+    out: dict[str, set[float]] = {}
+    for r in dc_rows:
+        for size in ("a1", "a1k"):
+            for v in lvls:
+                x = r["vals"].get(f"i_{size}_{V.vtag(v)}")
+                if x is not None and x > V.JUNCTION_I:
+                    out.setdefault(size, set()).add(v)
+    return out
+
+
+# --- connection map of a populated variant (#779) --------------------------------
+LEAF = re.compile(r"cell_candidate([123])(_|$)")     # a drawn cell leaf: cell_candidateN or cell_candidateN_<sizing>_<geometry>
+
+
+
+def _cdl_subckts(text: str) -> dict[str, tuple[list[str], list[list[str]]]]:
+    """{subckt: (pins, X-instance tokens)} of an LVS reference CDL; the die's own
+    ``run3_standalone_*`` subckt is ``TOP``."""
+    subs, name = {"TOP": ([], [])}, None
+    for t in (ln.split() for ln in text.splitlines()):
+        if not t:
+            continue
+        if t[0].lower() == ".subckt":
+            name = "TOP" if t[1].startswith("run3_standalone_") else t[1]
+            subs[name] = (t[2:], [])
+        elif t[0].lower() == ".ends":
+            name = None
+        elif t[0].upper().startswith("X") and name:
+            subs[name][1].append(t)
+    return subs
+
+
+def connection_map(variant: str, cdl: Path | None = None) -> dict:
+    """Who drives each candidate of one populated variant, read from its LVS reference CDL."""
+    cdl = cdl or VARIANT_DIR / variant / "reference.cdl"
+    subs = _cdl_subckts(cdl.read_text())
+    top = subs["TOP"][1]
+    users: dict[str, set[str]] = {}          # top-level net -> the top-level terminals on it
+    for t in top:
+        for pin, net in zip(subs[t[-1]][0], t[1:-1]):
+            users.setdefault(net, set()).add(f"{t[0]}.{pin}")
+    pads = {t[1]: (t[0].split("_")[2], t[-1].split("__")[-1]) for t in top if t[0].startswith("X_pad_")}
+    pad_of = {net: slot for net, (slot, _cell) in pads.items()}
+    parents: dict[str, tuple[str, list[str]]] = {}   # subckt -> (parent, its instance nodes): each is placed once
+    for parent, (_, insts) in subs.items():
+        for t in insts:
+            parents[t[-1]] = (parent, t[1:-1])
+
+    def top_net(sub: str, net: str) -> str:
+        """A net of ``sub`` resolved to the top level (a net internal to a subckt keeps its scope)."""
+        while sub != "TOP" and net in subs[sub][0]:
+            parent, nodes = parents[sub]
+            net, sub = nodes[subs[sub][0].index(net)], parent
+        return net if sub == "TOP" else f"{sub}/{net}"
+
+    leg = dict(zip(subs["demo_legs"][0], next(t for t in top if t[-1] == "demo_legs")[1:-1]))
+    cells, gates, shifters = [], [], []
+    for sub, (_, insts) in subs.items():
+        for t in insts:
+            nodes = [top_net(sub, n) for n in t[1:-1]]
+            if LEAF.match(t[-1]):
+                cells.append((t[-1], nodes))
+            elif t[-1].startswith("pg_"):
+                gates.append((t[-1], nodes, t[1:-1]))     # (model, nets resolved to the top, nets in scope)
+            elif t[-1].startswith("ls_hv"):
+                shifters.append((t[-1], nodes))
+    regions = []
+    for n in (1, 2, 3):
+        mine = [nodes for leaf, nodes in cells if LEAF.match(leaf)[1] == str(n)]
+        if not mine:
+            continue
+        bls, wls, pls = ({nodes[k] for nodes in mine} for k in range(3))    # cell nodes: BL WL PL VB
+        col = [g for g in gates if g[1][2] in bls]      # column pass gates: bus, gate, bit line
+        row = [g for g in gates if g[1][0] in pls]      # plate pass gates: plate, gate, bus
+        # row shifters: (.., OUT, OUTB, VDDH); a p-channel access cell takes its word line
+        # from OUTB (active low, Candidate 3), an n-channel one from OUT
+        sh = [s for s in shifters if s[1][3] in wls or s[1][4] in wls]
+        buses = sorted({g[1][0] for g in col})
+        regions.append({
+            "candidate": n, "cells": len(mine), "leaves": sorted({leaf for leaf, _ in cells if LEAF.match(leaf)[1] == str(n)}),
+            "blg": sorted({g[2][0] for g in col}), "blg_top": buses, "blg_pad": [pad_of.get(b) for b in buses],
+            "ties": {b: sorted(users.get(b, ())) for b in buses},
+            "plg": sorted({g[1][2] for g in row}), "plg_pad": sorted({pad_of.get(g[1][2]) for g in row}),
+            "vddh": sorted({s[1][5] for s in sh}), "vddh_pad": sorted({pad_of.get(s[1][5]) for s in sh}),
+            "col_gate": sorted({g[0] for g in col}), "row_gate": sorted({g[0] for g in row}),
+            "shifter": sorted({s[0] for s in sh}), "wl_pin": sorted({"OUT" if s[1][3] in wls else "OUTB" for s in sh}),
+            "from_vpp": leg["BLG_I"] in buses})
+    vpp = leg["VPP"]
+    return {"variant": variant, "cdl": cdl, "sha256": CB.sha256(cdl),
+            "vpp": {"pad": pad_of.get(vpp), "pad_cell": pads[vpp][1] if vpp in pads else None,
+                    "ties": sorted(users.get(vpp, ()))},
+            "leg": {"bl": leg["BLG_I"], "bl_pad": pad_of.get(leg["BLG_I"]),
+                    "ties": sorted(users.get(leg["BLG_I"], ()))},
+            "regions": regions}
