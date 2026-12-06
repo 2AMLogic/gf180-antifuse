@@ -157,23 +157,26 @@ with a wider pulse to give it range. Register map and decision:
   be 0, so the 16-bit width is never 0.
 - **What is counted.** With `TTB_EN = 1` at the `FIRE`, `TTB_TIME` counts
   complete `clk` cycles from the `prog_en` rise to the start of the cycle in
-  which the first synchronizer flop sampled `bd_detect` high; the two
-  synchronizer cycles are removed inside the RTL. `TTB_FIRST` is 1 exactly
-  when `TTB_TIME = 0`. No detect by the end of the pulse gives `TTB_CENS = 1`
+  which the first synchronizer flop sampled `bd_detect` high during the pulse. The
+  RTL removes the two synchronizer cycles. On a detected pulse, `TTB_FIRST`
+  is 1 exactly when `TTB_TIME = 0`. No detect by the end of the pulse gives `TTB_CENS = 1`
   and `TTB_TIME` = the pulse length; a detect in the last pulse cycle still
   counts, a rise after `prog_en` fell does not. `TTB_STATUS` and `TTB_TIME`
   clear at the next accepted arm, like `PROG_DONE`.
-- **`TTB_END_ON_DETECT = 1`** ends the pulse 2 `clk` cycles after the capture
-  cycle: the pulse is `TTB_TIME + 3` cycles, then `PROG_DONE`, `PROG_ARM`,
-  `BUSY` and `pump_en` behave as at the end of a full pulse.
+- **Pulse width.** For programmed width `W` and an in-pulse detection with
+  count `C`, end-on-detect delivers `min(W, C + 3)` cycles. Hold and CENS
+  deliver `W` cycles. Samples from before launch cannot truncate the pulse.
 - **Writes.** `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape: written while
   `PROG_ARM = 1` they take effect, drop the arm and set `PROTOCOL_ERROR`, as
   `PULSE_WIDTH` does; every write is rejected while `BUSY`. `0x08` is no
   register (its write frame `0x88` is 3 bits from `FIRE`).
-- **What `bd_detect` must do.** Be high across at least one `clk` edge (hold
-  2 cycles, 100 ns at 20 MHz, or until `prog_en` falls); be low again before
-  the next `FIRE`, or the next pulse reads `TTB_FIRST`. Its analog delay is
-  not in `TTB_TIME` and is pending #783.
+- **Detector timing.** Establish a settled low before FIRE and through pump
+  wait for a valid baseline. The high level must span an eligible sampling
+  edge (hold for two clocks or through pulse end). A level already high
+  at launch can give FIRST. Drive the input low for a no-detect logic test.
+  The timestamp includes the positive rupture-to-detector delay. Converting
+  the ideal detector bin to a physical rupture interval requires subtracting
+  the delay bounds from #783. See bench plan §14 for sampling and stress onset.
 
 Figures, measured by the bench (`ttb_latency_sweep_every_cycle`: a
 `bd_detect` rise in every cycle of a 24-cycle pulse, run once at the 20 MHz
@@ -184,9 +187,9 @@ bench clock, the fifth configuration of `verification/run_spi_regs.sh`):
 | Resolution | 1 `clk` | 50 |
 | `TTB_TIME` | capture cycle `n - 1` | (`n - 1`) x 50 |
 | Timestamp latency after the capture cycle | 0 | 0 |
-| Quantization | 0 to 1 `clk` | 0 to 50 |
-| `TTB_END_ON_DETECT`: `prog_en` fall after the capture cycle | 2 | 100 |
-| Range (`{PULSE_WIDTH_H, PULSE_WIDTH}` and `TTB_TIME`) | 1..65535 | 50 ns to 3.28 ms |
+| Ideal detector quantization | 0 to 1 `clk` | 0 to 50 |
+| End-on-detect response, capped by the programmed end | up to 2 | up to 100 |
+| Programmed pulse width | 1..65535 | 50 ns to 3.28 ms |
 
 ```sh
 verification/run_spi_regs.sh          # the capture's named tests in every configuration

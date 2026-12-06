@@ -68,7 +68,9 @@ rows (`5`, `6`, `7`, `8`) and digital rows (`5`, `6`, `11`) are `unmet` with
 
 **Digital block.** `antifuse_digital_top` is routed (`rtl/pnr/`), `klt drc`
 clean, and its post-route SPEF-annotated STA meets setup and hold at all 15
-corners (issue #446). `4.digital`, `7.digital` and `8.digital` are `met`.
+corners (issue #446). `4.digital`, `7.digital` and `8.digital` are `met` for
+the routed macro that predates the pump interface (#639) and A2 breakdown
+capture (#780). Routed characterization of those additions is pending.
 `5.digital` is uncited: the 50 ns clock target is a P&R input, not a ratified
 spec value. The same macro is built at N = 3 for the nine-bit demo.
 

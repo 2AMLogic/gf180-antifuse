@@ -245,9 +245,10 @@ module antifuse_spi_regs #(
     wire arm_last_cyc = (arm_cnt == {{(CW-1){1'b0}}, 1'b1});
     wire pump_to_err  = arm && !strobe && arm_last_cyc && !pump_ok && (fire_wait || do_fire);
     wire pulse_start  = (fire_wait && pump_ok) || (do_fire && pump_ok);
-    wire ttb_hit      = ttb_run && !ttb_lat && bd_2;   // breakdown detect seen by the sequencer on this edge
-    wire [15:0] ttb_cnt_m2 = ttb_cnt[15:0] - 16'd2;   // low 16 bits of ttb_cnt - 2 (ttb_cnt is 17 bits: it reaches pulse length + 1)
-    wire [15:0] ttb_stamp  = (ttb_cnt < 17'd2) ? 16'd0 : ttb_cnt_m2;   // cycles before the capture edge
+    // At count 2, bd_2 first holds a sample taken while prog_en was high.
+    // Earlier samples belong to idle or pump wait, even if they arrive after launch.
+    wire ttb_hit = ttb_run && !ttb_lat && (ttb_cnt >= 17'd2) && bd_2;
+    wire [15:0] ttb_stamp = ttb_cnt[15:0] - 16'd2;   // capture-cycle index, including the final drain edge
 
     always @(posedge clk or negedge rst_s) begin
         if (!rst_s) begin

@@ -352,9 +352,14 @@ was "auto-selected under `--yolo` (confidence 70%), not an operator ruling"
 (attended `/fleet:decide` round `20261206-r27`). The options not taken:
 (b) protect the access path, which loses the one-cycle endpoint (0 of 30
 cases latched at 3 to 5 ns, the record's Finding 3) and needs a leg and
-selector redesign with re-layout; (c) cap `VPP` at 6 V, which per #775
-cannot program within the 255 cycles `PULSE_WIDTH` allows
-(`spec/run3-demo-variant.md`). To reverse: reopen #775, re-add
+selector redesign with re-layout. Option (c), a 6 V cap, was evaluated at
+the historical limit of 255 cycles (12.75 µs at 20 MHz). A2 extends the
+digital limit to 65,535 cycles (3.277 ms at 20 MHz). Even this is shorter
+than the fastest 3.96 ms draw under the constant-field 6 V oxide model in
+`spec/run3-demo-variant.md`. This is a model comparison only. Neither a
+slower clock nor extended post-breakdown exposure was assessed in #775.
+Extending bench stress requires its own exposure assessment and §10
+go-ahead. To change the voltage selection, reopen #775, re-add
 `loom:operator` and restore the decision block from its edit history.
 
 **Accepted risk.** The model has no junction avalanche and no gate-oxide
@@ -475,7 +480,7 @@ the §10 limits.
 ## 14. Time-to-breakdown record of one pulse (revision 2026-12-06, #780)
 
 **Scope of this section.** The nine-bit demo's sequencer can timestamp a
-breakdown inside one program pulse. Register-map amendment A2
+detector assertion inside one program pulse. Register-map amendment A2
 ([`spec/architecture.md`](architecture.md) §5;
 [`spec/time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7)
 latches, when the capture is on, the number of `clk` cycles from the
@@ -484,8 +489,9 @@ captured, and holds it to be read over SPI. This section says what a record
 of that measurement contains and how censored samples are kept. It sets no
 voltage, no threshold and no expectation of breakdown time; none exists from
 measurement. `bd_detect` has no source on the die until the detect front end
-(#783) lands, so until then this record cannot be taken: every pulse would
-read right-censored.
+(#783) lands. Drive it low for the digital no-detect test. A floating input
+has no defined value. Physical data are unavailable until there is a
+qualified detector.
 
 **Rules that stay.** One record covers one measurement cell (`Gmin` or `G2x`
 of the demo's checkerboard) at one stress voltage; raw per-instance values
@@ -501,11 +507,11 @@ one-pulse yield records are unaffected.
 |---|---|---|
 | `VPP` | pad set point as measured at the pad, with the `VPP` source settings of §12 (V1 to V4) | bench reading |
 | `temp` | measured temperature, one per record | OPEN-M2 |
-| `f_clk` | the sequencer clock, measured or taken from its source; every time in the record is `cycles / f_clk` | bench reading |
+| `f_clk` | the sequencer clock, measured or taken from its source; one detector bin spans `1 / f_clk` | bench reading |
 | `ttb_end_on_detect` | 0 (hold: the pulse runs its full width) or 1 (end on detect), fixed for the whole record | bench setting |
 | `width_code` | `{PULSE_WIDTH_H, PULSE_WIDTH}` of every pulse in the record | bench setting |
-| `detect_source` | the block that drives `bd_detect`, its threshold, and its delay `t_analog` with the corner it was taken at | pending #783 |
-| `censor` | per instance: `exact`, `right` or `first_cycle` (below) | from `TTB_STATUS` |
+| `detect_source` | the block that drives `bd_detect`, its threshold, and its rupture-to-rise delay bounds `[d_min, d_max]`, pulse persistence and sampling qualification at the recorded corner | pending #783 |
+| `stress_onset` | cell-stress reference and measured or bounded offset from the `PROG_EN` rise | required for physical timing from stress onset |
 
 **What is recorded per instance.** One row per pulse on one instance, keyed
 by site (row, column) and pulse number:
@@ -514,43 +520,58 @@ by site (row, column) and pulse number:
 |---|---|---|
 | `ttb_status` | `TTB_STATUS` (`0x07`), after the pulse | `TTB_DET`, `TTB_CENS` and `TTB_FIRST` exactly as read |
 | `ttb_time` | `TTB_TIME_L`, `TTB_TIME_H` (`0x09`, `0x0A`) | complete `clk` cycles from the `PROG_EN` rise to the capture cycle; for a right-censored row, the pulse length in cycles |
-| `t_bd` | derived: `ttb_time / f_clk` | the time to breakdown as the die reports it, before `t_analog` |
-| `r_post` | comparator read (`RDATA[0]`) after the pulse | the cross-check: a detected cell should read 1; where it does not, the row says so |
+| `pre_pulse_valid` | bench observation | verify the cell baseline and a settled low detector before FIRE and through any pump wait until pulse launch. Record high or unknown explicitly |
+| `censor` | status and pre-pulse observation | detector class from the table below |
+| `detector_bin` | raw count `C = ttb_time` and period `T = 1/f_clk` | sampled bin or last eligible sampling edge, relative to the `PROG_EN` rise |
+| `t_bd` | calibrated interval or lower bound | report the origin and delay bounds used. Leave unavailable when the detector or sampling assumptions are unqualified |
+| `delivered_cycles` | observed `PROG_EN` width, or derived as below | identify the source. Mark indeterminate if timing cannot be recovered |
+| `rdata_bit` | `RDATA[0]` after the read strobe and `READ_VALID` | comparator decision. Record disagreement with the capture |
+| `r_post` | independent resistance measurement if available | use `n/a_onebit` for the array's one-bit readback (Weibull plan §2) |
 | `reads_n` | count | reads and exposure per instance, as everywhere in this plan |
 
-**Censored samples.** Every instance appears in exactly one of three classes,
-and no class is dropped:
+**Detector outcomes.** Retain every attempted pulse and the raw SPI bytes.
+Classify a completed, capture-enabled pulse after the two drain clocks.
+Record resets, incomplete captures and detector faults separately.
 
-| `censor` | `TTB_STATUS` | Handling |
+| `censor` | Raw observation | Handling |
 |---|---|---|
-| `exact` | `TTB_DET = 1`, `TTB_FIRST = 0` | a breakdown timed at the clock's resolution: `t_bd` is the complete cycles before the capture cycle, and the event is inside the next cycle |
-| `right` | `TTB_CENS = 1` | the pulse ended with no detect, so the breakdown time is greater than the pulse length. Right-censored at `ttb_time / f_clk`; kept in the table and in any fit as censored, never counted as a breakdown and never dropped |
-| `first_cycle` | `TTB_DET = 1`, `TTB_FIRST = 1` | the detect was captured in the first `clk` cycle, or was already high at the pulse start. Left-censored at one cycle (`t_bd < 1 / f_clk`): kept, never reported as an exact time. A detect high before `FIRE` is a fault of the front end or an already-broken cell, and the row says which when the bench can tell |
+| `exact` | DET, FIRST clear | The raw detector bin spans `C·T` to `(C+1)·T` under ideal sampling. The historical class name denotes a detected pulse. Fit a qualified physical interval |
+| `first_cycle` | DET and FIRST, valid pre-pulse baseline | First eligible sample high. An in-pulse detector rise lies in the first period under ideal sampling. Keep the bin including its upper limit `T` |
+| `ambiguous_first` | DET and FIRST, high or unverified pre-pulse baseline | An existing high can persist to the first sample. Retain the row and any observed settling event. FIRST alone supplies no physical event interval |
+| `right` | CENS | No high was sampled through the last eligible edge at `W·T` (`W = width_code`). A rupture near pulse end can produce a detector rise after that edge |
 
-These are the `censor` values of `spec/tddb-weibull-plan-proposed.md` §2
-applied to one pulse: `exact` and `right` as there, and its
-`left_at_first_pulse` and `settling` as `first_cycle`.
+**Physical inference.** Report the raw detector result in all cases. For a
+qualified, initially low detector which reliably asserts and persists across
+an eligible edge, ideal sampling places the rise at `C·T + q`, where
+`0 ≤ q ≤ T`. The positive delay `d` is from rupture to detector rise.
+Thus rupture relative to `PROG_EN` lies in
+`[C·T − d_max, (C+1)·T − d_min]`. For CENS under the same assumptions,
+only ruptures earlier than `W·T − d_max` can be ruled out. If that bound
+precedes stress onset it gives no useful physical observation window.
+When the silicon sampling path can add delay, include a characterized
+sampling uncertainty in these limits or leave physical timing unavailable.
+The two synchronizer flops alone supply no deterministic metastability bound.
+For time under cell stress, also subtract the offset from `PROG_EN` to the
+defined stress onset, propagating its uncertainty. The leg turn-on in
+`sim/run3-pad-source-cell` is model evidence only. Keep unqualified rows in
+the record with the reason for exclusion from physical fits.
 
-**Two conditions, two records.** `ttb_end_on_detect = 0` and `= 1` apply
-different stress after the breakdown: the full programmed width against 2
-`clk` cycles more after the capture cycle. They are separate records and are
-never pooled, like two pulse conditions of the matrix record. The width code
-is fixed inside a record; a sweep of widths is a series of records.
+**Width and stress.** Hold and end-on-detect are separate records at a
+fixed width and clock. Hold and CENS deliver `W` cycles. With end-on-detect
+a qualified in-pulse hit delivers `min(W, C + 3)` cycles. At width 40,
+a last-cycle hit reads 39 and delivers 40. For ambiguous FIRST, record the
+observed width or mark it indeterminate. For post-breakdown exposure use
+the actual stress end relative to the bounded rupture time, including the
+leg waveform where available.
 
-**Limits, stated.**
+**Limits.**
 
-- The time runs from `PROG_EN` to the capture of `bd_detect`, in sequencer
-  cycles. It excludes the front end's own delay and the leg's turn-on (68 to
-  86 % of the pad 2 ns after `PROG_EN`, 93 to 99 % after 5 ns, conditional on
-  the assumed model: `sim/run3-pad-source-cell`). Both travel in
-  `detect_source` when #783 provides them; neither is folded into `t_bd`.
-- The resolution is one `clk` cycle (50 ns at 20 MHz). A breakdown inside the
-  first cycle is classed, not timed.
-- With `ttb_end_on_detect = 1` the pulse itself is `ttb_time + 3` cycles; the
-  record carries the count, not a measured pulse width.
-- In a repeat-pulse campaign a cell that never breaks down is right-censored
-  in every pulse. The record keeps every row; the analysis chooses its
-  window, as OPEN-T1 of the Weibull plan has it.
+- The raw resolution and FIRST bin are one period (50 ns at 20 MHz).
+  Resolving the modeled fast endpoints in decision §4 requires a finer
+  bin in a separate record at a qualified clock and detector corner.
+- In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
+  bound only when justified for that pulse. OPEN-T1 of the Weibull plan
+  governs the analysis window.
 - No template and no format check exists for this record yet (OPEN-D5 of the
   decision record). Until they do, a record is written from the two tables
   above and is not read by `scripts/check_measurements.py`.

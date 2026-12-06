@@ -32,7 +32,7 @@ mutants=(
 # amendment A2: the time-to-breakdown capture (#780)
 "ttb_capture_never_starts|s|ttb_run   <= ttb_en;|ttb_run   <= 1'b0;|"
 "ttb_end_on_detect_ignored|s|if (strobe && ttb_hit && ttb_end_det) begin|if (1'b0) begin|"
-"ttb_synchronizer_latency_not_removed|s|wire \[15:0\] ttb_stamp = (ttb_cnt < 16'd2) ? 16'd0 : ttb_cnt - 16'd2;|wire [15:0] ttb_stamp = ttb_cnt;|"
+"ttb_synchronizer_latency_not_removed|/wire .* ttb_stamp =/s/ - 16'd2;/;/"
 "ttb_never_censored|s|end else if (ttb_run && !strobe) begin|end else if (1'b0) begin|"
 "ttb_first_cycle_flag_never_set|s|ttb_first <= (ttb_stamp == 16'd0);|ttb_first <= 1'b0;|"
 "ttb_ctrl_reserved_bits_accepted|s|if (dat\[7:2\] != 6'b0) err = 1'b1; else wr_ttb = 1'b1;|wr_ttb = 1'b1;|"
@@ -46,6 +46,11 @@ for m in "${mutants[@]}"; do
     if cmp -s "$rtl" "$work/$name.v"; then echo "[ERROR] $name: mutation did not apply"; status=1; continue; fi
     if run "$work/$name.v" "$work/$name.txt"; then
         echo "[SURVIVED] $name"; status=1
+    elif ! grep -q '^\[FAIL\]' "$work/$name.txt"; then
+        echo "[ERROR] $name: no failing named test"; tail -5 "$work/$name.txt"; status=1
+    elif [[ $name == ttb_synchronizer_latency_not_removed ]] &&
+         ! grep -q '^\[FAIL\] ttb_latency_sweep_every_cycle ' "$work/$name.txt"; then
+        echo "[ERROR] $name: latency sweep did not fail"; status=1
     else
         echo "[killed]   $name ($(grep -c '^\[FAIL\]' "$work/$name.txt") failing tests)"
     fi

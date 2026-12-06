@@ -124,7 +124,10 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   `ttb_latency_sweep_every_cycle` (a rise in every cycle of a 24-cycle pulse,
   hold and end on detect; prints the `[MEAS]` lines),
   `ttb_reset_during_captured_pulse`, `ttb_result_cleared_by_next_arm`,
-  `ttb_capture_after_pump_ready_wait` (skipped unless `PUMP_WAIT_EN = 1`).
+  `ttb_capture_after_pump_ready_wait` and
+  `ttb_ignores_detect_that_ended_in_pump_wait` (both require `PUMP_WAIT_EN = 1`).
+  `ttb_max_pulse_width_no_wrap` checks final-cycle detect and censor readback
+  at width 65,535.
   The single-bit-fault sweep `single_bit_flip_of_any_register_frame_never_fires`
   runs over all 22 defined command bytes (2 x 22 x 6 x 16 faulted frames).
 

@@ -1,6 +1,6 @@
 # Routed antifuse digital characterization
 
-The N=32 SPI register and row/column decoder macro passed all 21 port-level cases at each of 15 PVT corners at the 50 ns implementation clock. Area, Fmax and power are reported measurements or estimates with no ratified product limits. Power uses engine-default switching activity with routed SPEF parasitics.
+The routed N=32 macro predates the pump interface (#639) and A2 breakdown capture (#780). Routed timing and functional characterization of those additions is pending. The SPI register and row/column decoder macro passed all 21 port-level cases at each of 15 PVT corners at the 50 ns implementation clock. Area, Fmax and power are reported measurements or estimates with no ratified product limits. Power uses engine-default switching activity with routed SPEF parasitics.
 
 The core occupies 44,211.3 µm² inside a 54,333.3 µm² die. SPEF annotation covered 550/550 design nets. Seven floating clock loads have no sinks. Four first-stage asynchronous endpoints are unconstrained: u_regs/_730_/D, u_regs/_733_/D, u_regs/_736_/D, u_regs/_738_/D. Setup and hold each had zero violations on constrained paths. The committed STA uses the ideal clock model.
 

@@ -196,7 +196,8 @@ needs a new one.
 `rtl/antifuse_digital_top.v`: the breakdown-detect decision of the program
 leg's front end (1 = detected), asynchronous and double-flop synchronized
 like `sense_in` and `pump_ready`. Nothing on the die drives it until #783
-lands; until then every captured pulse reads right-censored.
+lands. Drive the input low for a digital no-detect test. Physical breakdown
+observations are unavailable until the front end is qualified.
 
 Amendment A2 of `spec/architecture.md` section 5 adds five registers:
 
@@ -225,22 +226,24 @@ as an unknown address.
 
 ### 7.3 What the count means
 
-When `TTB_EN` is 1 at the `FIRE` that starts a pulse, a 16-bit counter starts
-at the `prog_en` rise and counts `clk` cycles. `bd_detect` passes through a
-two-flop synchronizer; the first cycle `n` in which the first flop samples
-it high is the capture cycle. The sequencer sees it two cycles later and
-latches:
+When `TTB_EN` is 1 at pulse launch, a 17-bit counter starts at the
+`prog_en` rise, including after a pump wait. The first flop samples
+`bd_detect` on each rising clock edge. Only edges that close a `prog_en`
+cycle are eligible, including the final edge. The first eligible high
+sample identifies capture cycle `n`. Two clocks later the sequencer
+latches the result.
 
 - `TTB_TIME` = `n - 1`: the complete `clk` cycles from the `prog_en` rise to
-  the start of the capture cycle. The breakdown was observed inside cycle
+  the start of the capture cycle. The detector sampled high at the end of cycle
   `TTB_TIME + 1`.
 - `TTB_FIRST` = 1 exactly when `TTB_TIME = 0`: the detect was captured in
-  the first `prog_en` cycle, or was already high when the pulse started.
+  the first `prog_en` cycle, including a level already high at launch that
+  persists through the first sample.
 - `TTB_DET` = 1.
 
 The two synchronizer cycles are removed inside the RTL, so the count names
 the capture cycle and not the latch cycle. If the pulse ends with no detect,
-the sample is right-censored: `TTB_CENS` = 1 and `TTB_TIME` = the pulse
+the detector observation is right-censored: `TTB_CENS` = 1 and `TTB_TIME` = the pulse
 length in cycles. The censoring becomes final two `clk` cycles after
 `prog_en` falls, so a detect captured in the last pulse cycle still counts
 as a detection and a `bd_detect` that rises after `prog_en` fell does not.
@@ -267,27 +270,40 @@ counts.
 | Resolution | 1 `clk` | 50 | the counter increments once per `clk`; adjacent capture cycles read back as adjacent counts |
 | `TTB_TIME` | `n - 1` | (`n - 1`) x 50 | hold option, every `n` = 1..24 |
 | Timestamp latency after the capture cycle | 0 | 0 | `TTB_TIME` names the capture cycle: the synchronizer's 2 cycles are removed |
-| Quantization | 0 to 1 `clk` | 0 to 50 | the capture cycle starts up to one `clk` before the `bd_detect` rise, so `TTB_TIME x T_clk` is up to one period below the rise instant and never above it |
-| `TTB_END_ON_DETECT`: `prog_en` fall after the capture cycle | 2 | 100 | the pulse is `TTB_TIME + 3` cycles, for every `n` = 1..22 of the sweep |
+| Quantization of an in-pulse rise, ideal sampling | 0 to 1 `clk` | 0 to 50 | the capture cycle starts up to one `clk` before the `bd_detect` rise, so `TTB_TIME x T_clk` is up to one period below the rise instant and never above it |
+| `TTB_END_ON_DETECT` response after capture | up to 2 | up to 100 | the programmed end still applies (section 7.5) |
 | Censoring final after `prog_en` falls | 2 | 100 | a detect in the last pulse cycle is still detected; a rise in the first cycle after the fall is not |
-| Metastability | 0 or 1 | 0 or 50 | a rise that violates setup or hold at the first flop is captured one cycle later. Stated as a bound: RTL simulation does not produce it |
+| Metastability | uncharacterized | uncharacterized | two flops reduce the probability of late resolution. The ideal RTL sweep supplies no upper bound on silicon sampling delay |
 
-Not in these figures: the analog delay from the breakdown event to the
-`bd_detect` rise, which is the front end's and is **pending #783**. The
-breakdown time is `TTB_TIME x T_clk + q + t_analog`, with `q` in `[0, T_clk)`
-and `t_analog` unknown until #783 reports it across PVT.
+For an initially low, qualified detector and an ideal in-pulse transition,
+let `C = TTB_TIME` and `T = 1/f_clk`. Relative to the `prog_en` rise,
+`t_detect = C·T + q`, where the sampling residual spans up to one period.
+A positive front-end delay `d` runs from rupture to detector rise, so
+`t_breakdown = t_detect − d`. With calibrated delay bounds
+`[d_min, d_max]`, a conservative rupture interval is
+`[C·T − d_max, (C+1)·T − d_min]`. A delayed or missed sample can invalidate
+that interval. Section 14 of the bench plan records the assumptions, stress
+onset and censor limits. Physical delay and silicon sampling behavior await
+characterization.
 
-**Range, and why a wider counter rather than a prescaler.** The pulse is
-16-bit and the internal count runs two drain cycles past the pulse, so it
-reaches the pulse length plus one; the counter is 17 bits wide so that
-65535 does not wrap, and the 16-bit `TTB_TIME` never exceeds the pulse
-length. The range is 1 to 65535 cycles, 50 ns to 3.28 ms at
-20 MHz, about 4.8 decades; `spec/tddb-weibull-plan-proposed.md` section 2
-plans an observation window of about 4 decades. A prescaler was rejected
-because it coarsens the resolution: the one-cycle endpoint completes within
-35 to 50 ns at the top of the pad ladder (section 4), so the low end of the
-range needs one-cycle resolution and cannot trade it for range. The 8-bit
-`PULSE_WIDTH` alone stops at 255 cycles (12.75 µs at 20 MHz).
+**Range and clock choice.** A 17-bit internal counter spans the two drain
+cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
+The 16-bit readback holds either the zero-based detector bin or the full
+pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
+decades), or 50 ns to 3.28 ms at 20 MHz. This covers the proposed four-decade
+window in the Weibull plan §2. A future requirement for more than 4.8 decades
+at one clock rate would require revisiting that choice. A slower clock can
+extend the duration in a separate record at the cost of a wider bin.
+
+A prescaler would lose resolution at the fast end. For quantile-0.999
+cells that latch in the assumed model, section 4 gives 24.95–29.95 ns at 9.65 V
+and 34.95–39.95 ns at 9.60 V. The deadline is 50 ns. With negligible
+detector delay these endpoints share the first bin at 20 MHz. Its width
+and the FIRST observation limit are one period at the record's clock.
+For context the pre-A2 N=32 route has STA Fmax of 20.26 MHz at
+`ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
+15.2 ns). A finer-bin record requires a qualified clock on the implemented
+A2 route and detector timing at that corner.
 
 The pulse width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles, and is
 never 0. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
@@ -298,15 +314,15 @@ first.
 
 ### 7.5 The two end-of-pulse options
 
-- **`TTB_END_ON_DETECT = 0` (reset): hold.** The count is latched and the
-  pulse runs all `{PULSE_WIDTH_H, PULSE_WIDTH}` cycles. The cell sees the
-  pad for the programmed time after the breakdown.
-- **`TTB_END_ON_DETECT = 1`: end on detect.** `prog_en` falls 2 `clk` cycles
-  after the capture cycle, so the pulse is `TTB_TIME + 3` cycles; `PROG_DONE`
-  sets and `PROG_ARM`, `BUSY` and `pump_en` clear, exactly as at the end of a
-  full pulse. A detect captured in the last two cycles finds the pulse over
-  and changes nothing. A detect already high at the pulse start cuts the
-  pulse to 1 cycle.
+- **Hold (`TTB_END_ON_DETECT = 0`).** The pulse runs for the programmed
+  width `W`, including any time remaining after rupture.
+- **End on detect (`TTB_END_ON_DETECT = 1`).** A hit in bin `C` delivers
+  `min(W, C + 3)` cycles of `prog_en`. For example a last-cycle hit at
+  `W = 40` gives `C = 39` and 40 delivered cycles. A level already high at
+  launch can qualify only at the first in-pulse sample and gives FIRST if
+  it persists. A level that ended in pump wait cannot shorten the pulse.
+  CENS delivers `W` cycles. In each case the pulse end sets `PROG_DONE`
+  and clears `PROG_ARM`, `BUSY` and `pump_en`.
 
 The two give different post-breakdown stress and are different conditions: a
 record taken with one is never pooled with one taken with the other
@@ -337,18 +353,18 @@ record taken with one is never pooled with one taken with the other
 - It is sampled once per `clk` cycle. A high level must span at least one
   sampling edge: hold it for 2 `clk` cycles (100 ns at 20 MHz) or until
   `prog_en` falls, or the capture can miss it.
-- It is level-sensitive and one-shot: the first sampled high wins and the
-  result is latched. It must be low again before the next `FIRE`; a level
-  still high at the next pulse start reads as detected in the first cycle.
-- Its delay from the breakdown event adds to every timestamp and is not in
-  `TTB_TIME`. If the front end is a slow converter rather than a fast
-  comparator, the one-cycle time base and the capture's plumbing ahead of it
-  are the rework the ruling accepts.
+- The first eligible high sample wins. For physical timing, verify a settled
+  low detector before FIRE and through pump wait until launch. A level
+  already high at launch can give FIRST without an in-pulse transition.
+- The timestamp includes the delay between rupture and the detector rise.
+  Subtract its characterized range and account separately for leg turn-on
+  to report time from cell-stress onset (section 7.4). Until #783 supplies those
+  bounds the register reports only the sampled detector bin.
 
 ### 7.8 Evidence
 
 `verification/run_spi_regs.sh` runs the capture tests in every configuration
-(48 named tests, skipped only where a configuration does not apply), and
+(50 named tests, skipped only where a configuration does not apply), and
 `verification/run_spi_mutations.sh` kills eight single-line mutants of the
 capture. The five cases the issue names:
 
@@ -362,8 +378,10 @@ capture. The five cases the issue names:
 
 Around them: `ttb_registers_reset_and_decode`,
 `ttb_default_pulse_unchanged_when_disabled`, `pulse_width_16bit_range`,
-`ttb_result_cleared_by_next_arm` and `ttb_capture_after_pump_ready_wait`
-(the pulse that starts from `fire_wait`). Named tests and mutants are listed
+`ttb_result_cleared_by_next_arm`, `ttb_max_pulse_width_no_wrap`,
+`ttb_capture_after_pump_ready_wait` and
+`ttb_ignores_detect_that_ended_in_pump_wait` (a high sample from the wait
+cannot terminate the delayed pulse). Named tests and mutants are listed
 in `verification/README.md`.
 
 ### 7.9 Not refreshed by this change

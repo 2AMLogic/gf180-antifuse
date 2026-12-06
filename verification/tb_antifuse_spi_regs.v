@@ -1374,7 +1374,7 @@ module tb_antifuse_spi_regs;
                 fire; wait_pulse; tick(4);
                 xr(A_TTB_ST); check(rd == TS_DET_FIRST, "bd_detect high before the pulse reads as first cycle");
                 ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME = 0");
-                if (eod) check(pulse_cnt == c0 + 1 && last_len == 1, "end on detect: pulse is cut to 1 cycle");
+                if (eod) check(pulse_cnt == c0 + 1 && last_len == 3, "end on detect: first in-pulse sample ends at cycle 3");
                 else      check(pulse_cnt == c0 + 1 && last_len == 40, "hold: pulse runs 40 cycles");
             end
             sh = 8;
@@ -1544,6 +1544,36 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
+    // A stale synchronized high from fire_wait must not shorten the program pulse.
+    task t_ttb_ignore_pump_wait_detect;
+        begin
+            begin_test("ttb_ignores_detect_that_ended_in_pump_wait");
+            if (TB_PUMP_WAIT == 0) begin
+                skipped = 1'b1;
+            end else for (n = 0; n < 2; n = n + 1) begin
+                hard_reset; sh = 4; pump_ready = 1'b0; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h03);
+                fire; tick(4);
+                check(busy && !prog_en, "FIRE accepted with pump not ready");
+                bd_detect = 1'b1; tick(3);
+                pump_ready = 1'b1; tick(2);
+                check(!prog_en && dut.bd_2, "detector high before delayed pulse");
+                // Drop before launch, or just after launch but before the first
+                // eligible sample. Neither synchronizer stage may create a hit.
+                if (n == 0) bd_detect = 1'b0;
+                tick(1);
+                check(prog_en && dut.bd_2, "stale high in synchronizer at pulse start");
+                bd_detect = 1'b0;
+                wait_idle;
+                check(pulse_cnt == c0 + 1 && last_len == 40, "pump-wait detect leaves full pulse");
+                xr(A_TTB_ST); check(rd == TS_CENS, "no detect sampled during the pulse");
+                ttb_time_rd;  check({th, tl} == 16'd40, "censored count is the programmed width");
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
     initial begin : main
         #1;
         $display("antifuse_spi_regs bench: N=%0d AW=%0d READ_SETTLE=%0d ARM_TIMEOUT=%0d PUMP_WAIT_EN=%0d clk_period_ns=%0d",
@@ -1597,6 +1627,7 @@ module tb_antifuse_spi_regs;
         t_ttb_reset_during_pulse;
         t_ttb_result_lifetime;
         t_ttb_after_pump_wait;
+        t_ttb_ignore_pump_wait_detect;
         begin_test("global_monitors");
         check(excl_viol == 0, "prog_en/read_en/arm/pump_en exclusion held for the whole run");
         check(stab_viol == 0, "row/col stable during every pulse");
