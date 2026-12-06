@@ -291,7 +291,7 @@ class Rules(unittest.TestCase):
         self.assertIsNone(M.earliest_sustained([hole], "ibl")[0])
         self.assertEqual(M.gap([hole], "ibl", "p50", "p50", True).intact.at, "-")
         self.assertTrue(M.corner_separates(hole, "ibl"))           # the settled reading is still there
-        hole.values[f"zp3_ibl_sav"] = None
+        hole.values["zp3_ibl_sav"] = None
         self.assertIsNone(M.corner_separates(hole, "ibl"))
         self.assertIsNone(M.settled_gap([hole], "ibl", True).value)
 

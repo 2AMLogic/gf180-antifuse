@@ -456,7 +456,7 @@ def observable_section(results: dict, orient: str) -> list[str]:
         return text + ["Not run in this record.", ""]
     text += ["Each cell is the minimum .. maximum over the three VDD values (2.97 / 3.30 / 3.63 V) of the "
              "fifteen units of a PVT point at one pad voltage, in the observable's unit. A voltage is the "
-             f"range over its window; a current is its settled-window mean (section 1). The intact columns "
+             "range over its window; a current is its settled-window mean (section 1). The intact columns "
              "hold the element inert; the formed columns are the two 3-sigma draws and the median of the "
              "assumed filament distribution. Every draw of the ladder follows the last table of the section.",
              ""]
