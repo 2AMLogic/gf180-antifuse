@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T21:46:31Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T23:50:39Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -17,8 +17,8 @@ _None._
 
 - **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse
 - **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown
-- **#813**: Breakdown detect 1/7: record the program leg's electrical signature at breakdown over the filament distribution and PVT
-- **#814**: Breakdown detect 2/7: decision record for the sensed quantity, the circuit and its targets *(held)*
+- **#813**: Breakdown detect 1/7: record the program leg's electrical signature at breakdown over the filament distribution and PVT *(held)*
+- **#814**: Breakdown detect 2/7: decision record for the sensed quantity, the circuit and its targets
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT *(held)*
 - **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level *(held)*
 - **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS *(held)*
@@ -53,19 +53,21 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse
-- **#813**: Breakdown detect 1/7: record the program leg's electrical signature at breakdown over the filament distribution and PVT
+- **#806**: Decide the physical exposure limit for longer Run 3 A2 programming holds
+- **#824**: Remove the private klt job-record readers in three sim benches: read through harness.klt.remote_jobs
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#796**: feat(spi): add time-to-breakdown capture (register-map amendment A2)
+- **#825**: refactor(sim): read job records via harness.klt in three sim benches
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#821**: feat(sim): evidence record for the program leg's signature at breakdown over the filament distribution and PVT — closes #813
+_None._
 
 ## Proposed
 
@@ -88,9 +90,10 @@ Issues carrying `loom:curated`.
 - **#754**: MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question *(curated)* *(held)*
 - **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse *(curated)*
 - **#797**: Check a dw2ps diode on the shared-die VPP pad does not disturb programming (before 12-16) *(curated)* *(held)*
+- **#806**: Decide the physical exposure limit for longer Run 3 A2 programming holds *(curated)*
 - **#807**: signoff item-10 attestation asserts pass over stale content hashes, and nothing re-checks them *(curated)* *(held)*
-- **#813**: Breakdown detect 1/7: record the program leg's electrical signature at breakdown over the filament distribution and PVT *(curated)*
-- **#814**: Breakdown detect 2/7: decision record for the sensed quantity, the circuit and its targets *(curated)* *(held)*
+- **#813**: Breakdown detect 1/7: record the program leg's electrical signature at breakdown over the filament distribution and PVT *(curated)* *(held)*
+- **#814**: Breakdown detect 2/7: decision record for the sensed quantity, the circuit and its targets *(curated)*
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT *(curated)* *(held)*
 - **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level *(curated)* *(held)*
 - **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS *(curated)* *(held)*
@@ -118,11 +121,11 @@ Issues carrying `loom:curated`.
 | Very important | 10 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 8 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 25 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 26 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 3 |
 <!-- guide:plan-body:end -->
