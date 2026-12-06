@@ -11,6 +11,8 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-05
 
+- **PR #782**: feat(erc): supply and well-tie check on the routed demo_top with negative controls
+- **Issue #778** (closed): Run klt erc supply and well-tie checks on the routed nine-bit demo_top and commit the report
 - **PR #776**: feat(sim): reproduce the PR #640 cell findings on the drawn Run 3 demo cell, VPP pad as source
 - **Issue #770** (closed): Run 3 demo cell: check access-device stress, hold current and VPP rise-time sensitivity with the pad as source
 - **PR #774**: docs(array_32x32): record the cause of the KLT 0.9.2 LVS mismatch
