@@ -26,8 +26,10 @@ LAYOUT = ROOT / "layout"
 ARRAY = LAYOUT / "array_32x32"
 LEGS = LAYOUT / "demo_legs"
 TEST_PATH = LAYOUT / "test_path"
+sys.path.insert(0, str(ROOT / "sim"))
 sys.path.insert(0, str(LAYOUT))
 import native_deck  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 try:
     import klayout.db as db
@@ -233,6 +235,23 @@ class ReadXref(unittest.TestCase):
                 self.assertEqual(result["circuit"], circuit)
                 self.assertEqual(result["strict_match"], strict)
                 self.assertEqual(result, {key: cases[case][key] for key in VERDICT})
+
+
+@unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
+class FaultStream(unittest.TestCase):
+    def test_test_path_lane_cut_reproduces_its_recorded_digest(self):
+        """check.py's fault copy is written by the shared timestamp-free writer, so the stream a
+        reviewer regenerates hashes to the tested_gds_sha256 native_lvs.py records (issue #795)."""
+        check = load_module(TEST_PATH / "check.py", "test_path_check")
+        with tempfile.TemporaryDirectory() as temp:
+            digests = set()
+            for i in range(2):
+                path = Path(temp) / f"lane_cut_{i}.gds"
+                check.fault_copy("lane_cut", path)
+                digests.add(native_deck.digest(path))
+        cut = json.loads((TEST_PATH / "native_results.json").read_text())["cases"]["lane_cut"]
+        self.assertEqual(digests, {cut["tested_gds_sha256"]})
+        self.assertNotEqual(cut["tested_gds_sha256"], cut["source_gds_sha256"])
 
 
 if __name__ == "__main__":
