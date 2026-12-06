@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T00:45:33Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T04:38:41Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -16,6 +16,8 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
 - **#721**: Route and integrate demo_top for Run 3: the 16 inter-block joins, pad ring and host frame, and fill; then die-level DRC, LVS and the precheck *(held)*
+- **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse
+- **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown
 
 ## Important
 
@@ -31,7 +33,8 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown
+- **#790**: docs/ROADMAP.md: drop the stale #225 lines (closed as superseded by the #346 grandfather ruling)
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,16 +47,16 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#177**: T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match
-- **#779**: Run 3 standalone quarter-slot top: swappable array (32 × 32, Region I, nine-bit fallback)
-- **#781**: Direct resistance measurement: bit-line test path, low-leakage guarded pad and calibration resistors
-- **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown
+- **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse
+- **#788**: Share cdl_line between demo_legs and test_path native_lvs runners
+- **#789**: Record the Run 3 access-device overstress condition and bench source requirements V1–V4 in spec/run3-bench-plan.md
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#744**: feat(signoff): cite digital ERC, P&R and LVS as 11.digital *(held)*
-- **#784**: docs: record the breakdown-detect finding for the time-to-breakdown capture
+- **#791**: refactor(layout): share cdl_line through native_deck
 
 ## Approved (Awaiting Merge)
 
@@ -69,10 +72,10 @@ Issues carrying `loom:curated`.
 - **#177**: T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match *(curated)*
 - **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)* *(held)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)* *(held)*
-- **#779**: Run 3 standalone quarter-slot top: swappable array (32 × 32, Region I, nine-bit fallback) *(curated)*
-- **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse *(curated)* *(held)*
-- **#781**: Direct resistance measurement: bit-line test path, low-leakage guarded pad and calibration resistors *(curated)*
+- **#780**: Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse *(curated)*
 - **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown *(curated)*
+- **#789**: Record the Run 3 access-device overstress condition and bench source requirements V1–V4 in spec/run3-bench-plan.md *(curated)*
+- **#790**: docs/ROADMAP.md: drop the stale #225 lines (closed as superseded by the #346 grandfather ruling) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -88,11 +91,11 @@ Issues carrying `loom:curated`.
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 1 |
-| Very important | 1 |
+| Very important | 3 |
 | Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
 | In Progress (`loom:building`) | 4 |
-| Held, no other bucket | 6 |
+| Held, no other bucket | 4 |
 | PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 8 |
