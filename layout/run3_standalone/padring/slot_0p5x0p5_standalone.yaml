@@ -1,0 +1,74 @@
+# Generated from layout/run3_standalone/pad_config.py — do not edit by hand.
+# wafer.space 0p5x0p5 quarter-slot frame with retyped signal pads (issue #779).
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 1936, 2531]
+CORE_AREA: [442, 442, 1494, 2089]
+VERILOG_DEFINES: ["SLOT_0P5X0P5"]
+
+PAD_SOUTH: [
+    pad_S0_clk,  # S0: CLK (in_s)
+    pad_S1_rst_n,  # S1: RST_N (in_c)
+    pad_S2_dvss_0,  # S2: DVSS_0 (dvss)
+    pad_S3_dvdd_0,  # S3: DVDD_0 (dvdd)
+    pad_S4_miso,  # S4: MISO (bi_24t)
+    pad_S5_busy,  # S5: BUSY (bi_24t)
+    pad_S6_cadc_valid,  # S6: CADC_VALID (bi_24t)
+    pad_S7_cadc_dout,  # S7: CADC_DOUT (bi_24t)
+    pad_S8_cadc_cs_n,  # S8: CADC_CS_N (bi_24t)
+    pad_S9_cadc_sclk,  # S9: CADC_SCLK (bi_24t)
+    pad_S10_cadc_clk  # S10: CADC_CLK (bi_24t)
+]
+
+PAD_EAST: [
+    pad_E0_cadc_en,  # E0: CADC_EN (bi_24t)
+    pad_E1_cadc_avss,  # E1: CADC_AVSS (asig_5p0, retyped from bi_24t)
+    pad_E2_cadc_avdd,  # E2: CADC_AVDD (asig_5p0, retyped from bi_24t)
+    pad_E3_cadc_ibias,  # E3: CADC_IBIAS (asig_5p0, retyped from bi_24t)
+    pad_E4_cadc_vref,  # E4: CADC_VREF (asig_5p0, retyped from bi_24t)
+    pad_E5_cadc_iin,  # E5: CADC_IIN (asig_5p0, retyped from bi_24t)
+    pad_E6_pump_clk_rsvd,  # E6: PUMP_CLK_RSVD (bi_24t)
+    pad_E7_pump_en_rsvd,  # E7: PUMP_EN_RSVD (bi_24t)
+    pad_E8_dvss_1,  # E8: DVSS_1 (dvss)
+    pad_E9_dvdd_1,  # E9: DVDD_1 (dvdd)
+    pad_E10_pump_out_rsvd,  # E10: PUMP_OUT_RSVD (asig_5p0, retyped from bi_24t)
+    pad_E11_plg_i,  # E11: PLG_I (asig_5p0, retyped from bi_24t)
+    pad_E12_plg_iii,  # E12: PLG_III (asig_5p0, retyped from bi_24t)
+    pad_E13_blg_iii,  # E13: BLG_III (asig_5p0, retyped from bi_24t)
+    pad_E14_plg_ii,  # E14: PLG_II (asig_5p0, retyped from bi_24t)
+    pad_E15_blg_ii,  # E15: BLG_II (asig_5p0, retyped from bi_24t)
+    pad_E16_blg_i_mon  # E16: BLG_I_MON (asig_5p0, retyped from bi_24t)
+]
+
+PAD_NORTH: [
+    pad_N0_vpp,  # N0: VPP (asig_5p0)
+    pad_N1_vclamp,  # N1: VCLAMP (asig_5p0)
+    pad_N2_dvss_2,  # N2: DVSS_2 (dvss)
+    pad_N3_dvdd_2,  # N3: DVDD_2 (dvdd)
+    pad_N4_iref,  # N4: IREF (asig_5p0)
+    pad_N5_vss_analog,  # N5: VSS_ANALOG (asig_5p0)
+    pad_N6_vddl,  # N6: VDDL (asig_5p0, retyped from bi_24t)
+    pad_N7_leg_vdd,  # N7: LEG_VDD (asig_5p0, retyped from bi_24t)
+    pad_N8_vddh_i,  # N8: VDDH_I (asig_5p0, retyped from bi_24t)
+    pad_N9_vddh_ii,  # N9: VDDH_II (asig_5p0, retyped from bi_24t)
+    pad_N10_vddh_iii  # N10: VDDH_III (asig_5p0, retyped from bi_24t)
+]
+
+PAD_WEST: [
+    pad_W0_spare_w0,  # W0: SPARE_W0 (bi_24t)
+    pad_W1_spare_w1,  # W1: SPARE_W1 (bi_24t)
+    pad_W2_spare_w2,  # W2: SPARE_W2 (bi_24t)
+    pad_W3_spare_w3,  # W3: SPARE_W3 (bi_24t)
+    pad_W4_spare_w4,  # W4: SPARE_W4 (bi_24t)
+    pad_W5_spare_w5,  # W5: SPARE_W5 (bi_24t)
+    pad_W6_spare_w6,  # W6: SPARE_W6 (bi_24t)
+    pad_W7_spare_w7,  # W7: SPARE_W7 (bi_24t)
+    pad_W8_spare_w8,  # W8: SPARE_W8 (bi_24t)
+    pad_W9_spare_w9,  # W9: SPARE_W9 (bi_24t)
+    pad_W10_spare_w10,  # W10: SPARE_W10 (bi_24t)
+    pad_W11_pump_ready_rsvd,  # W11: PUMP_READY_RSVD (in_c)
+    pad_W12_mosi,  # W12: MOSI (in_c)
+    pad_W13_vss_0,  # W13: VSS_0 (dvss)
+    pad_W14_vdd_0,  # W14: VDD_0 (dvdd)
+    pad_W15_cs_n,  # W15: CS_N (in_c)
+    pad_W16_sclk  # W16: SCLK (in_c)
+]
