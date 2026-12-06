@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T11:53:43Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T15:45:52Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -33,6 +33,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
 - **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown
+- **#809**: Reuse the selected row and column counts when emitting XARRAY in the Run 3 CDL
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -91,7 +92,7 @@ Issues carrying `loom:curated`.
 | Operator merge-risk holds | 1 |
 | Very important | 2 |
 | Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 1 |
