@@ -262,6 +262,45 @@
         "line": 240,
         "text": "mdn_10d_field   = ncomp.and(poly2_drawn).sized(1.um, 0).and(poly2_drawn)",
         "note": "The poly-over-ncomp region is grown along x only and the result is clipped to poly, so the check depends on device orientation."
+      },
+      "ubuntu_x86_64": {
+        "date": "2026-12-06",
+        "host": "Ubuntu 24.04.4 LTS, x86_64",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "gds_sha256": "987a981c0763b5ba4a090fac696d84deca05d28f8aa3bd0eb82ed800bc5476b2",
+        "decks": "all",
+        "threads": 1,
+        "declared_categories": 772,
+        "marker_count": 51,
+        "rule_counts": {
+          "CO.4": 32,
+          "DBU": 1,
+          "DCF.1b": 1,
+          "DF.6_MV": 4,
+          "M1.4": 1,
+          "M2.4": 1,
+          "M3.4": 1,
+          "M4.4": 1,
+          "M5.4": 1,
+          "MDN.10d": 2,
+          "MT.3": 1,
+          "PL.4_MV": 4,
+          "PL.8": 1
+        },
+        "MDN.10d_markers": {
+          "rotated_original": 2,
+          "unrotated_original": 0
+        },
+        "MDN.10d_marker_cells": {
+          "nfet_10v0_asym:r90": 2
+        },
+        "MDN.10d_markers_identical_to_macos": true,
+        "database": "orientation-repeats/linux-x86_64/orientation-control.lyrdb.gz",
+        "log": "orientation-repeats/linux-x86_64/orientation-control.log.gz",
+        "record": "orientation-repeats/linux-x86_64/evidence.json",
+        "note": "Same stream, deck and switches as the macOS control, run with the reference Ubuntu executable. Every MDN.10d marker matches in cell and shape. The two macOS-only MDN.10c markers are absent, as they are from the production stream."
       }
     },
     "ubuntu_x86_64": {
@@ -354,7 +393,45 @@
         }
       },
       "note": "Only the LDNMOS deck was run. Turning the layout moves MDN.10d off the Region II access-cell masters and onto two transistors that pass as committed.",
-      "disposition": "spec/mdn-10d-orientation-exception-decision.md"
+      "disposition": "spec/mdn-10d-orientation-exception-decision.md",
+      "ubuntu_x86_64": {
+        "date": "2026-12-06",
+        "host": "Ubuntu 24.04.4 LTS, x86_64",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "decks": "ldnmos",
+        "threads": 1,
+        "as_committed": {
+          "database": "orientation-repeats/linux-x86_64/rotation-control-r0.lyrdb.gz",
+          "log": "orientation-repeats/linux-x86_64/rotation-control-r0.log.gz",
+          "rule_counts": {
+            "MDN.10d": 8,
+            "MDN.17": 3
+          },
+          "MDN.10d_marker_cells": {
+            "cell_candidate2_A2x_G2x_acc": 2,
+            "cell_candidate2_A2x_Gmin_acc": 2,
+            "cell_candidate2_Amin_G2x_acc": 2,
+            "cell_candidate2_acc": 2
+          }
+        },
+        "rotated_90": {
+          "database": "orientation-repeats/linux-x86_64/rotation-control-r90.lyrdb.gz",
+          "log": "orientation-repeats/linux-x86_64/rotation-control-r90.log.gz",
+          "rule_counts": {
+            "MDN.10d": 4,
+            "MDN.17": 3
+          },
+          "MDN.10d_marker_cells": {
+            "ldn20": 2,
+            "ldn25": 2
+          }
+        },
+        "MDN.10d_markers_identical_to_macos": true,
+        "record": "orientation-repeats/linux-x86_64/evidence.json",
+        "note": "Same streams, deck and switches as the macOS control, run with the reference Ubuntu executable. Every MDN.10d marker matches in cell and shape. The macOS-only MDN.10c (6) and MDN.5c (45) markers are absent in both orientations, as they are from the production stream."
+      }
     },
     "ubuntu_x86_64_rerun": {
       "date": "2026-12-05",
