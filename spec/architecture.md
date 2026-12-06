@@ -334,7 +334,11 @@ guidance calls out explicitly:
    spoke of a stuck-high `PROG_STROBE` line). The timeout value is a
    `design/`-stage constant, not fixed by this record.
 4. On `FIRE` committed while `PROG_ARM` is set (`PROG_STROBE` then reads 1): `BUSY` asserts,
-   `READ_EN` is held disabled for the armed+pulse duration (§1.2), the
+   and, if the pump is not yet ready, the sequencer waits between FIRE
+   acceptance and the strobe (`PROG_EN` still low). That wait belongs to the
+   committed pulse: a register write during it is rejected with
+   `PROTOCOL_ERROR`, leaves `PROG_ARM` and the register value unchanged, and
+   does not cancel the pulse (step 6). `READ_EN` is held disabled for the armed+pulse duration (§1.2), the
    pulse runs at the `VPP` rail's voltage through the selected row/column
    pass-gates (§1) and the current-limiting path (§2). From the `PROG_EN`
    rise it lasts `W` clocks. If both `TTB_CTRL` bits are set and the detector
@@ -343,10 +347,12 @@ guidance calls out explicitly:
    (single-use arm — a second pulse requires repeating steps 2–3),
    `PROG_DONE` sets, `BUSY` clears.
 6. Any register write to `ADDR_ROW`/`ADDR_COL`/`PULSE_WIDTH` (A2: and
-   `PULSE_WIDTH_H`/`TTB_CTRL`) while `PROG_ARM=1` and before `PROG_STROBE`
-   is observed clears `PROG_ARM`
+   `PULSE_WIDTH_H`/`TTB_CTRL`) while `PROG_ARM=1` and `BUSY=0` (an idle arm,
+   before `FIRE` commits) clears `PROG_ARM`
    (changing the target or pulse shape mid-arm must not silently retarget
-   an already-armed pulse) and sets `PROTOCOL_ERROR`.
+   an already-armed pulse) and sets `PROTOCOL_ERROR`. Once `FIRE` has
+   committed (`BUSY=1`, including the pump wait before the strobe) no write
+   disarms the pulse: it is rejected and the pulse completes as committed.
 
 **Read sequence.**
 

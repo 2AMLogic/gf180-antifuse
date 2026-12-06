@@ -81,7 +81,7 @@ module tb_antifuse_spi_regs;
         input c;
         input [8*56-1:0] msg;
         begin
-            if (!c) begin
+            if (c !== 1'b1) begin
                 errs = errs + 1; test_errs = test_errs + 1;
                 $display("    FAIL: %0s (t=%0t)", msg, $time);
             end

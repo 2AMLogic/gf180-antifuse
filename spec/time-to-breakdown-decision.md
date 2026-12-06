@@ -334,9 +334,11 @@ record taken with one is never pooled with one taken with the other
 ### 7.6 Register rules under A2
 
 - **Writes.** `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape, like
-  `PULSE_WIDTH`: a write to either while `PROG_ARM = 1` takes effect, clears
-  the arm and sets `PROTOCOL_ERROR` (section 5, program sequence item 6), and
-  every write is rejected while `BUSY`. `TTB_STATUS`, `TTB_TIME_L` and
+  `PULSE_WIDTH`: a write to either while `PROG_ARM = 1` and idle (before `FIRE`
+  commits) takes effect, clears the arm and sets `PROTOCOL_ERROR` (section 5,
+  program sequence item 6). Every write is rejected while `BUSY`, including the
+  pump wait after an accepted `FIRE`: it sets `PROTOCOL_ERROR`, leaves the arm
+  and the register value unchanged, and the pulse still fires. `TTB_STATUS`, `TTB_TIME_L` and
   `TTB_TIME_H` are read-only: a write sets `PROTOCOL_ERROR` and changes
   nothing. Reads are always allowed.
 - **Address `0x08` is left unused.** A1 requires every defined-register
