@@ -52,6 +52,16 @@ placement.
 5. **PDK test coverage.** The deck's own `testing/unit/ldnmos.gds` contains
    no rotated device: a geometric classification put 259 of 263 gates with
    the drain along x, none along y, and left four unclassified.
+6. **Ubuntu repeat.** Both controls re-ran on Ubuntu x86-64 on 2026-12-06
+   with the reference executable (SHA-256 `1e67b171…`), the same deck and
+   byte-identical streams. MDN.10d counts by cell and orientation match
+   macOS in all three controls, and every marker matches in cell and shape.
+   The isolated transistor has 0 markers at 0° and 2 at 90°. The array as
+   committed has 2 on each of the four masters and none on any other cell.
+   Turned by 90°, it has none on those masters and 2 each on `ldn20` and
+   `ldn25`. MDN.17 is 3 on both platforms in both orientations; Ubuntu
+   reports none of the macOS-only MDN.10c and MDN.5c markers. Record:
+   `layout/array_32x32/compact/orientation-repeats/linux-x86_64/evidence.json`.
 
 ## Decision
 
@@ -93,7 +103,6 @@ excepted under this record, not as cleared.
   orientation. If it is merged and the pinned PDK moves to include it, this
   exception is no longer needed.
 - Confirm how the shuttle precheck treats these markers.
-- Re-run both controls on Ubuntu. The recorded runs are macOS arm64.
 
 ## Provenance
 
@@ -102,4 +111,7 @@ PDK `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, variant D, KLayout
 `9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236`. Control
 script: `layout/array_32x32/compact/orientation_control.py`. Marker databases:
 `orientation-control.lyrdb.gz`, `rotation-control-r0.lyrdb.gz` and
-`rotation-control-r90.lyrdb.gz` in `layout/array_32x32/compact/`.
+`rotation-control-r90.lyrdb.gz` in `layout/array_32x32/compact/`. The Ubuntu
+repeat, run by `orientation_repeat.py` beside that script, keeps the same
+three database names under
+`layout/array_32x32/compact/orientation-repeats/linux-x86_64/`.

@@ -34,6 +34,7 @@ SCRIPTS = (
                                                "sort_instances_yx", "via", "wire", "write_gds")),
     (LAYOUT / "demo_analog/generate.py", None, ("check_stream", "wire", "write_gds")),
     (LAYOUT / "demo_analog/check.py", None, ("metal_stack_graph",)),
+    (LAYOUT / "test_path/check.py", None, ("metal_stack_graph", "write_gds")),
     (LAYOUT / "demo_legs/native_lvs.py", None, ("write_gds",)),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),

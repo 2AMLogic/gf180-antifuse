@@ -28,7 +28,7 @@
    "source_reference_sha256": "235523233952c351c1ddff1d5ea9e70ed45c7c6cb2d40fbda76be6efb15ad607",
    "strict_match": false,
    "tested_cdl_sha256": "46b1d53f05bfc5ac567fa42b9d6f11ffd351cf3dff56104e4db160864420e285",
-   "tested_gds_sha256": "b47ce6ea9124df0ac6cd9d1cbad8e8214dd5df78b5f495559c0e34a5508ac091"
+   "tested_gds_sha256": "f5194b447e7b30fc01e04b03ed7fbaa8a9e7f4001208de8e9aea8913417f8662"
   },
   "pin_swap": {
    "circuit": "Match",
