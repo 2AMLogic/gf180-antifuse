@@ -33,7 +33,7 @@ M4, TEXT = 46, 10
 # gates' internal nodes, and the forty-five cards (seventy-six fingers).
 NETS, DEVICES, PINS = 38, 76, 14
 sys.path.insert(0, str(LAYOUT))
-from gds_helpers import metal_stack_graph  # noqa: E402
+from gds_helpers import metal_stack_graph, write_gds  # noqa: E402
 from native_deck import run_klt_lvs  # noqa: E402
 
 
@@ -111,7 +111,7 @@ def fault_copy(kind, out):
                                         round(max(x0, x1) / layout.dbu), round((y0 + 0.2) / layout.dbu)))
     else:
         raise ValueError(kind)
-    layout.write(str(out))
+    write_gds(layout, out)
 
 
 def expect_lvs(report, fault):
