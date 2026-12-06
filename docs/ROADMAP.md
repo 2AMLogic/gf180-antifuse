@@ -80,8 +80,9 @@ spec value. The same macro is built at N = 3 for the nine-bit demo.
 skipped); the six `check_*` scripts exit 0
 (`check_artifact_manifests.py` reports "checked 46 manifest(s): ok"); the
 committed signoff verdict matches a fresh grade and all seven design checks
-pass. #225 is closed as not planned (2026-12-06), superseded by the #346
-ruling: `3ae1a8e8` grandfathered the 34 ruling-era manifests into
+pass. #225 is closed as not planned (2026-12-06), superseded by the
+[#346 ruling](https://github.com/2AMLogic/gf180-antifuse/issues/346#issuecomment-6922748832):
+`3ae1a8e8` grandfathered the 34 ruling-era manifests into
 `manifests/artifacts/grandfathered.txt`, and the committed `sim/` bytes, the
 stored objects and the manifests stay as they are.
 
