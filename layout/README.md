@@ -5,6 +5,12 @@ The [Region I array core](array_region_i/README.md) routes all 352 Candidate 1 b
 The [3 × 3 demo array](array_3x3/README.md) draws rows 0–2 and columns 0–2 of the same array with their three row and three column selection pairs, from the same generators (#633).
 
 The Run 3 demo's [program and read legs](demo_legs/README.md) are drawn from the committed leg schematics as one routed block with a single `VPP` pin, verified on both LVS decks, measured against the PR #599 allowance and extracted for the [post-layout record](../sim/demo-legs-post-layout/README.md). The [routed analog assembly](demo_analog/README.md) places that block beside the 3 × 3 array and connects the legs' `BLG_I` to the array's `BLG_I`, the legs' `VSS` to the array's `VSS`, and the array's `PLG_I` plate return to `VSS` on Metal5: probed physically, LVS-matched pin for pin, DRC on both decks, and extracted for the post-layout record.
+The demo's [bit-line test path](test_path/README.md) is drawn from its committed schematic as one
+routed block (issue #781): seven `nfet_06v0` switches between the Region I bit-line bus and
+the force, sense and protected pads, four calibration rungs, and a gate in front of every
+switch that a program pulse turns off. It passes the curated, KLT and native decks on its own
+stream and its extraction feeds the post-layout record in `sim/run3-test-path/`; it is not
+yet placed in the demo top. Its pad table holds the eleven frame positions the path needs.
 
 Layout and DRC/LVS signoff via klayout-tools.
 

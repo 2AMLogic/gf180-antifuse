@@ -129,3 +129,11 @@ jobs:
         run: |
           uv run --no-project --script layout/demo_analog/generate.py --check
           uv run --no-project --script layout/demo_analog/check.py
+
+      - name: Check the Run 3 bit-line test path and its pad table
+        run: |
+          source design/lib-pdk-root.sh
+          export PDK_ROOT="$(resolve_pdk_root gf180mcuD)"
+          uv run --no-project --script layout/test_path/generate.py --check
+          uv run --no-project --script layout/test_path/check.py
+          python3 -I layout/test_path/pad_table.py --check
