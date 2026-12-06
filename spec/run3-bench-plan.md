@@ -358,8 +358,11 @@ digital limit to 65,535 cycles (3.277 ms at 20 MHz). Even this is shorter
 than the fastest 3.96 ms draw under the constant-field 6 V oxide model in
 `spec/run3-demo-variant.md`. This is a model comparison only. Neither a
 slower clock nor extended post-breakdown exposure was assessed in #775.
-A2 establishes a digital duration limit. Extending physical stress requires
-its own voltage–duration exposure assessment and §10 go-ahead. To change the voltage selection, reopen #775, re-add
+A2 establishes a digital duration limit. Before extending physical stress,
+present the voltage, proposed hold duration, and evidence on programmed-bit
+survival to the operator. [Issue #806](https://github.com/2AMLogic/gf180-antifuse/issues/806)
+tracks whether to qualify longer holds. Each physical run requires the §10
+go-ahead. To change the voltage selection, reopen #775, re-add
 `loom:operator` and restore the decision block from its edit history.
 
 **Accepted risk.** The model has no junction avalanche and no gate-oxide

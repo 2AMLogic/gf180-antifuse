@@ -333,12 +333,15 @@ guidance calls out explicitly:
    unknown-address write), cannot fire a pulse (A1 wording; the pre-A1 text
    spoke of a stuck-high `PROG_STROBE` line). The timeout value is a
    `design/`-stage constant, not fixed by this record.
-4. On `FIRE` committed while `PROG_ARM` is set (`PROG_STROBE` then reads 1): `BUSY` asserts,
-   and, if the pump is not yet ready, the sequencer waits between FIRE
-   acceptance and the strobe (`PROG_EN` still low). That wait belongs to the
-   committed pulse: a register write during it is rejected with
-   `PROTOCOL_ERROR`, leaves `PROG_ARM` and the register value unchanged, and
-   does not cancel the pulse (step 6). `READ_EN` is held disabled for the armed+pulse duration (§1.2), the
+4. When an armed `FIRE` commits, `BUSY` asserts. With pump qualification
+   enabled, the sequencer waits for synchronized `pump_ready` within the
+   remaining arm-timeout window. During the wait, `PROG_STROBE` and
+   `PROG_EN` are low. A write sets `PROTOCOL_ERROR` and leaves the wait
+   and its deadline in effect. If readiness misses the deadline, the arm,
+   pump enable and `BUSY` clear with `PROTOCOL_ERROR` set, `PROG_DONE`
+   clear and zero pulse cycles. With qualification bypassed or readiness
+   established in time, `PROG_STROBE` and `PROG_EN` assert.
+   `READ_EN` is held disabled for the armed+pulse duration (§1.2). The
    pulse runs at the `VPP` rail's voltage through the selected row/column
    pass-gates (§1) and the current-limiting path (§2). From the `PROG_EN`
    rise it lasts `W` clocks. If both `TTB_CTRL` bits are set and the detector
@@ -350,9 +353,10 @@ guidance calls out explicitly:
    `PULSE_WIDTH_H`/`TTB_CTRL`) while `PROG_ARM=1` and `BUSY=0` (an idle arm,
    before `FIRE` commits) clears `PROG_ARM`
    (changing the target or pulse shape mid-arm must not silently retarget
-   an already-armed pulse) and sets `PROTOCOL_ERROR`. Once `FIRE` has
-   committed (`BUSY=1`, including the pump wait before the strobe) no write
-   disarms the pulse: it is rejected and the pulse completes as committed.
+   an already-armed pulse) and sets `PROTOCOL_ERROR`. A write to a read-only
+   register also sets this error and clears an idle arm. A subsequent `FIRE`
+   requires a fresh arm. While `BUSY=1`, writes are rejected and the
+   sequencer continues the pump wait or active pulse described in step 4.
 
 **Read sequence.**
 

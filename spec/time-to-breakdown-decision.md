@@ -15,9 +15,9 @@ a signal that can serve as breakdown detect, what the "one-cycle endpoint" of
 registers, RTL behaviour, time base and figures of the capture (section 7)
 and the time-to-breakdown record it feeds
 (`spec/run3-bench-plan.md` section 14). Circuit and measurement content
-only. Statements about files were read against this tree at `fc1931eb`
-(revision 1) and at `b20b6e71` (revision 2), and the sibling repositories at
-the commits named in section 5.3; re-verify before relying on one.
+only. Revision 1 examined this tree at `fc1931eb`. Revision 2's digital
+timing evidence comes from the RTL and five bench configurations reviewed
+at `080527c7`. Section 5.3 identifies the sibling revisions.
 
 ## 1. Question
 
@@ -31,7 +31,7 @@ as the candidate.
 
 **No signal on the die marks a breakdown.** The "one-cycle endpoint" is the
 state node of a simulation-only breakdown model, not a circuit node. The
-program leg has no sense element and no detect output; the read leg's
+program leg has no current-sense circuit or detect output; the read leg's
 comparator is disconnected from the bit line for the whole armed state; and
 neither sibling block can observe the program leg without a new
 high-voltage front end. **A new analog detect front end is required
@@ -108,13 +108,13 @@ does on PR #640's proposed pad ladder; none is measured.
 |---|---|---|
 | `PON`, `PONB` | Interlock output `PROG_EN & ~READ_EN` and its inverse | No: set by the enables |
 | `PG`, `PGB` | Cross-coupled level shifter output that drives the gate of `MSW` | No: set by `PON` |
-| `RB_TOP` | Drain of `MSW`, top of the ballast | No: it follows the pad while `MSW` is on; the ballast takes the drop |
-| `BL` | Leg output, the switched line | **Yes**: it sags as the filament loads the ballast |
-| Leg current | Not a node: no sense resistor, mirror or other element develops it | **Yes** |
+| `RB_TOP` | Drain of the conducting `MSW`, top of the ballast | Can sag below `VPP` as filament current increases the switch drop (approximately `I × R_on`) |
+| `BL` | Leg output, bottom of the ballast | Can sag further. The ballast drop `V(RB_TOP) − V(BL)` increases with leg current |
+| Leg current | Current through the switch and series ballast | Can rise when the filament forms |
 
-So the two quantities that move at breakdown are the leg current and the
-switched-line voltage. Both live in the pad-voltage domain, and neither is
-developed anywhere that 3.3 V logic could compare it.
+These voltages and the current through the ballast are analog observables
+in the pad-voltage domain. The leg has no circuit that compares them and
+exports a logic-level detect.
 
 Recorded size of the step, conditional on the assumed model (same record;
 the intact and the formed figures come from different decks):
@@ -154,7 +154,7 @@ a few `clk` cycles, because its latency adds to every timestamp.
 
 | Block | Read at | What it is | Against the need |
 |---|---|---|---|
-| `2AMLogic/gf180-comparator` | `cc289f9b`, 2026-12-05 | Dynamic latched comparator: a static differential preamplifier into a StrongARM latch; 3.3 V +-10 % on `nfet_03v3`/`pfet_03v3`; ports `vinp vinn clk ibias dout doutb`; input common mode 1.65 V; ratified decision time 1.5 ns at 50 mV overdrive (post-layout misses at 7 of 45 corners, worst 2.034 ns); 20,596 µm² placed; below T1 (9 of 11 T1 items met) | Right speed, wrong domain. Its inputs are 3.3 V devices specified around mid-rail; the leg offers no low-voltage node and no sense element. Behind a new high-voltage front end it could be the decision element; it cannot connect to the leg as it stands |
+| `2AMLogic/gf180-comparator` | `cc289f9b`, 2026-12-05 | Dynamic latched comparator: a static differential preamplifier into a StrongARM latch; 3.3 V +-10 % on `nfet_03v3`/`pfet_03v3`; ports `vinp vinn clk ibias dout doutb`; input common mode 1.65 V; ratified decision time 1.5 ns at 50 mV overdrive (post-layout misses at 7 of 45 corners, worst 2.034 ns); 20,596 µm² placed; below T1 (9 of 11 T1 items met) | Its 3.3 V inputs operate around mid-rail. Using it to compare a ballast voltage or leg current requires a front end that brings the pad-domain signal into this input range |
 | `2AMLogic/gf180-current-adc` | `fc936c75`, 2026-12-05 | Current-input integrating ADC at specification phase: "There is no schematic, no testbench, no RTL and no layout." Draft: 100 pA to 100 µA, conversion time 20 ms at the lowest in-range current, 3.3 V +-10 %, 20 MHz clock; "None is derived from a measurement." | Right quantity, wrong time scale. An integrating conversion cannot timestamp an event at cycle resolution, and nothing of it is designed |
 
 Sources: `gf180-comparator`, its `README.md`, `manifests/integrator.json`
@@ -199,7 +199,8 @@ like `sense_in` and `pump_ready`. Nothing on the die drives it until #783
 lands. Drive the input low for a digital no-detect test. Physical breakdown
 observations are unavailable until the front end is qualified.
 
-Amendment A2 of `spec/architecture.md` section 5 adds five registers:
+Amendment A2 of `spec/architecture.md` section 5 defines the following
+device-specific SPI registers, detector flags and pulse cutoff behavior.
 
 | Addr | Name | R/W | Reset | Content |
 |---|---|---|---|---|
@@ -272,7 +273,7 @@ counts.
 | Residual synchronizer offset in the encoded bin | 0 | 0 | `TTB_TIME = n − 1` identifies the cycle closed by the first high sample |
 | First flop samples high to result valid | 2 | 100 | `TTB_DET` asserts and `TTB_TIME` latches two rising edges after that sample, including a sample on the last pulse edge |
 | Quantization of an in-pulse rise, ideal sampling | 0 to 1 `clk` | 0 to 50 | the capture cycle starts up to one `clk` before the `bd_detect` rise, so `TTB_TIME x T_clk` is up to one period below the rise instant and never above it |
-| `TTB_END_ON_DETECT` response after capture | up to 2 | up to 100 | the programmed end still applies (section 7.5) |
+| First eligible high sample to `prog_en` falling with `TTB_END_ON_DETECT` | 0 to 2 | 0 to 100 | the programmed end still applies, including on the sampling edge (section 7.5) |
 | Censoring final after `prog_en` falls | 2 | 100 | a detect in the last pulse cycle is still detected; a rise in the first cycle after the fall is not |
 | Metastability | uncharacterized | uncharacterized | two flops reduce the probability of late resolution. The ideal RTL sweep supplies no upper bound on silicon sampling delay |
 
@@ -293,8 +294,11 @@ The 16-bit readback holds either the zero-based detector bin or the full
 pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
 decades). At the 20 MHz simulation clock the longest single pulse is
 3.277 ms, below the fastest modeled 6 V draw (3.96 ms, bench plan §12).
-A slower-clock soak would need a separate §14 record with its measured
-clock, wider bin and assessed exposure. The Weibull plan §2 specifies a
+For even the 3.96 ms model draw, a single pulse would require
+`W / f_clk ≥ 3.96 ms` (at full width, `f_clk ≤ 65,535 / 3.96 ms`,
+about 16.55 MHz). A physical soak requires the measured clock and wider
+bin in its §14 record, a voltage–duration assessment and the §10 operator
+go-ahead for that exposure. The Weibull plan §2 specifies a
 separate window in cumulative pulse count, `N_max / N_min`.
 
 A prescaler would lose resolution at the fast end. For quantile-0.999
@@ -333,14 +337,18 @@ record taken with one is never pooled with one taken with the other
 
 ### 7.6 Register rules under A2
 
-- **Writes.** `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape, like
-  `PULSE_WIDTH`: a write to either while `PROG_ARM = 1` and idle (before `FIRE`
-  commits) takes effect, clears the arm and sets `PROTOCOL_ERROR` (section 5,
-  program sequence item 6). Every write is rejected while `BUSY`, including the
-  pump wait after an accepted `FIRE`: it sets `PROTOCOL_ERROR`, leaves the arm
-  and the register value unchanged, and the pulse still fires. `TTB_STATUS`, `TTB_TIME_L` and
-  `TTB_TIME_H` are read-only: a write sets `PROTOCOL_ERROR` and changes
-  nothing. Reads are always allowed.
+- **Writes before FIRE.** A valid write to `TTB_CTRL` or `PULSE_WIDTH_H`
+  while armed and idle takes effect, clears the arm and sets
+  `PROTOCOL_ERROR` (architecture §5, program sequence item 6). Writes to
+  the read-only `TTB_STATUS`, `TTB_TIME_L` or `TTB_TIME_H` preserve the
+  result and set `PROTOCOL_ERROR`. This error also clears an idle arm, so
+  a subsequent `FIRE` is rejected until the host arms again.
+- **Writes while busy.** Every write is rejected and sets `PROTOCOL_ERROR`.
+  During pump wait the sequencer continues waiting against the original arm
+  deadline. Synchronized readiness in time launches the pulse. Timeout
+  clears the wait and arm with zero `prog_en` cycles and `PROG_DONE = 0`.
+  During an active pulse the programmed end and detect rules still apply.
+  Reads are allowed throughout.
 - **Address `0x08` is left unused.** A1 requires every defined-register
   command byte to be at Hamming distance >= 4 from `FIRE` (`0xF8`). The
   write frame of address `0x08` is `0x88`, distance 3, so a writable register

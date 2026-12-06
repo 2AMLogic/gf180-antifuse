@@ -168,12 +168,13 @@ with a wider pulse to give it range. Register map and decision:
 - **Pulse width.** For programmed width `W` and an in-pulse detection with
   count `C`, end-on-detect delivers `min(W, C + 3)` cycles. Hold and CENS
   deliver `W` cycles. Samples from before launch cannot truncate the pulse.
-- **Writes.** `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape: written while
-  `PROG_ARM = 1` and idle (before `FIRE` commits) they take effect, drop the
-  arm and set `PROTOCOL_ERROR`, as `PULSE_WIDTH` does; every write is rejected
-  while `BUSY`, including the pump wait after an accepted `FIRE`, and then
-  neither the arm nor the register changes and the pulse still fires. `0x08` is no
-  register (its write frame `0x88` is 3 bits from `FIRE`).
+- **Writes.** A valid write to `TTB_CTRL`, `PULSE_WIDTH_H` or `PULSE_WIDTH`
+  while armed and idle takes effect, drops the arm and sets `PROTOCOL_ERROR`. Writes
+  to the read-only capture results preserve the result, set the error and
+  drop an idle arm. While `BUSY`, writes are rejected. During pump wait the
+  original deadline still applies. Timely synchronized readiness launches
+  the pulse, and timeout delivers zero cycles. Address `0x08` is unused
+  (its write frame `0x88` is 3 bits from `FIRE`).
 - **Detector timing.** Establish a settled low before FIRE and through pump
   wait for a valid baseline. The high level must span an eligible sampling
   edge (hold for two clocks or through pulse end). A level already high

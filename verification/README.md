@@ -111,7 +111,8 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   `prog_en` rise and the edge at which the DUT's first synchronizer flop
   captured `bd_detect`:
   `ttb_registers_reset_and_decode` (reset values, readback, reserved bits
-  rejected whole, read-only result registers, address `0x08` undefined),
+  rejected whole, writes to each read-only result byte drop an idle arm and
+  make the following FIRE fail, address `0x08` undefined),
   `a2_defined_frames_keep_distance_from_fire` (all 22 defined-register
   command bytes are at least 4 bits from `0xF8`),
   `ttb_default_pulse_unchanged_when_disabled` (with `TTB_CTRL` at its reset

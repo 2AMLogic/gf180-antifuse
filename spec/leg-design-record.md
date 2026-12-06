@@ -129,16 +129,18 @@ document or measurement closes this.
 
 The leg has none. `program_leg` exposes `PROG_EN`, `READ_EN`, `VDD`, `VSS`,
 `BL` and `VPP`; its internal nodes are the interlock output (`PON`), the
-switch gate drive (`PG`) and the ballast top (`RB_TOP`). No sense element
-develops the leg current and no node is brought out as a detect, so the
+switch gate drive (`PG`) and the ballast top (`RB_TOP`). The ballast
+develops a voltage across `RB_TOP` and `BL` proportional to leg current.
+No circuit converts that voltage to a logic-level detect, so the
 time-to-breakdown capture of #780 has no signal to latch on this die. The
 read leg's comparator cannot stand in: `RON` cuts its path from the bit line
 for the whole armed state (section 1), as `spec/architecture.md` 1.2
 requires.
 
-At breakdown two quantities move, both in the pad-voltage domain: the leg
-current and the voltage on the switched line (`BL`). A detect therefore needs
-a sense element and a threshold element ahead of the digital capture: a new
+As the filament draws current, the conducting switch drops voltage from
+`VPP` to `RB_TOP` and the ballast drops voltage from there to `BL`.
+Sensing that current or voltage in the pad domain and producing a logic
+threshold decision for the digital capture requires a new
 analog block, filed as #783 and not designed here. Finding, recorded figures
 and the requirement on that block:
 [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md).

@@ -1139,6 +1139,7 @@ module tb_antifuse_spi_regs;
     // bd_detect. TTB_TIME counts complete clk cycles from the prog_en rise to
     // the start of that cycle, so a capture in cycle n reads back as n - 1.
     task t_ttb_registers;
+        reg [6:0] result_addr;
         begin
             begin_test("ttb_registers_reset_and_decode");
             hard_reset;
@@ -1166,11 +1167,24 @@ module tb_antifuse_spi_regs;
                 check(rd == 8'h01, "TTB_CTRL reserved-bit write left the register");
                 st; check(rd[S_PERR], "TTB_CTRL reserved-bit write -> PROTOCOL_ERROR");
             end
-            // the capture result is read-only
-            xw(A_TTB, 8'h00); xw(A_TTB_ST, 8'hFF); xw(A_TTL, 8'hFF); xw(A_TTH, 8'hFF);
-            xr(A_TTB_ST); check(rd == 8'h00, "TTB_STATUS is read-only");
-            ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME is read-only");
-            st; check(rd[S_PERR], "TTB_STATUS / TTB_TIME write -> PROTOCOL_ERROR");
+            // A write to each result byte rejects the write and drops an idle arm.
+            for (n = 0; n < 3; n = n + 1) begin
+                case (n)
+                    0: result_addr = A_TTB_ST;
+                    1: result_addr = A_TTL;
+                    2: result_addr = A_TTH;
+                endcase
+                c0 = pulse_cnt;
+                xw(A_CTRL, 8'h01);
+                check(pump_en && !busy, "idle arm established before read-only write");
+                xw(result_addr, 8'hFF);
+                check(!pump_en, "read-only write dropped the idle arm");
+                xr(result_addr); check(rd == 8'h00, "read-only result byte preserved");
+                st; check(rd[S_PERR], "read-only write set PROTOCOL_ERROR");
+                xw(A_FIRE, 8'h00);
+                st; check(rd[S_PERR], "FIRE after read-only write was rejected");
+                check(pulse_cnt == c0, "FIRE after read-only write emitted no pulse");
+            end
             // 0x08 is no register: its write frame is 3 bits from FIRE (A1 rule)
             xr(A_NONE); check(rd == 8'h00, "address 0x08 reads 0");
             st; check(rd[S_PERR], "address 0x08 read -> PROTOCOL_ERROR");
