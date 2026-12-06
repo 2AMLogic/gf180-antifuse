@@ -543,10 +543,12 @@ class SharedDieRuleTests(unittest.TestCase):
 
 
 class SharedDieRenderTests(unittest.TestCase):
-    def _record(self):
+    def _record(self, mutate=None):
         defs = RUN.sd_bench_defs()
         results = {b: sd_rows(defs[b]) for b in RUN.SD_BENCHES}
         results[RUN.SD_DC_BENCH] = sd_dc_rows()
+        if mutate:
+            mutate(results)
         cand, _pdk, defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())
         return cand, vbd, RUN.render_sd("20261206-000000-abcdef0", cand, vbd, RUN.levels(cand, vbd), results,
                                         [RUN.connection_map(v) for v, _ in RUN.SD_VARIANTS], False, git_sha="abcdef0",
@@ -573,7 +575,11 @@ class SharedDieRenderTests(unittest.TestCase):
         self.assertIn("| typical 27 C | `sd_dw2ps_a1k` | u | u | P | P | P |", text)
         self.assertIn("| +17.60 | 9/9 | 9/9 | 8.02 | 8 | 0.00048 |", text)
         self.assertIn("| `typical_27c_nosupply` | 4e-12 | 7.6e-12 | 8.4e-12 | 8.8e-12 | 1.76e-11 | 3.04e-11 | 3.16e-11 | none |", text)
-        self.assertEqual(text.count("| +8.40 | 9 | 0 | none | none | 2e-08 | 3.3e-05 |"), 2)
+        self.assertEqual(text.count("| +8.40 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |"), 2)
+        self.assertIn("The bare circuit's own rating codes are the baseline: none at any level. Every rating and "
+                      "function code of a diode deck is in the bare deck's same corner, so none of them is the "
+                      "diode's doing. The stress table reads each device's worst reading, level and corner in all "
+                      "three decks.", text)
         self.assertIn("## Worst terminal-pair stress of every rated device", text)
         self.assertIn("| program leg switch `MMSW` | `pfet_06v0` | `ds` | n/a | n/a | n/a | 6 V | no reading |", text)
         self.assertIn("|---|---|---|---|" + "---|" * 4 + "\n| program leg switch", text)   # 8 columns, as the header
@@ -586,6 +592,24 @@ class SharedDieRenderTests(unittest.TestCase):
         self.assertIn("| +17.60 | `vox_max` (Selected cell capacitor (the intended breakdown)) | 8 | typical_27c_vpp17p60v | none stated | not rated |", text)
         self.assertTrue(text.endswith("- `sd_dw2ps_a1k` against `sd_base`: **compatible** (every paired corner keeps its "
                                       "programmed state and adds no rating or function code)\n\n**compatible**\n\n"))
+
+    def test_a_move_is_reported_with_its_size_and_the_hold_agreement(self):
+        def mutate(results):
+            for bench in RUN.SD_BENCHES:
+                for r in results[bench]:
+                    r["vals"]["lsp1_gs"] = 0.4735 if bench == "sd_dw2ps_a1k" else 0.45
+                    if r["level"] == 8.4:
+                        r["codes"].append("rating:lsp2_gs-over-6V")
+            moved = next(r for r in results["sd_dw2ps_a1k"] if r["level"] == 8.4)
+            moved["vals"]["vpad_hold"] *= 1 + 5e-6
+
+        _cand, _vbd, text = self._record(mutate)
+        self.assertIn("| +8.40 | 9 | 0 | none | 5e-06 | `lsp1_gs` | `lsp1_gs` 0.45 -> 0.473 | 2e-08 | 3.3e-05 |", text)
+        self.assertIn("| +4.00 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |", text)   # the a1 deck did not move
+        self.assertIn("1 of 5 levels carry them (+8.4 V). Every rating and function code of a diode deck is in the "
+                      "bare deck's same corner, so none of them is the diode's doing. The stress table reads each "
+                      "device's worst reading, level and corner in all three decks.", text)
+        self.assertTrue(text.endswith("**compatible**\n\n"))
 
     def test_a_failed_deck_and_an_empty_pairing_are_rendered_as_them(self):
         cand, _pdk, _defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())

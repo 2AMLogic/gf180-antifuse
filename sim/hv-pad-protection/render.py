@@ -196,18 +196,28 @@ def render_sd_pair(a, base: str, diode: str, results: dict, dc_conducting=None) 
     verdict, reasons, notes = M.V.sd_verdict(paired, dc_conducting)
     a(f"#### `{diode}` against `{base}`")
     a("")
-    a("| Level [V] | paired corners | state changed | codes added | measurements shifted > 1 % | ijn_hold [A] | ijn_max [A] |")
-    a("|---|---|---|---|---|---|---|")
+    holds = {n for n, _node in M.SD_HOLDS}
+    a("| Level [V] | paired corners | state changed | codes added | late-hold readings: largest relative move |"
+      " readings moved > 1 % | largest of them: bare -> with diode | ijn_hold [A] | ijn_max [A] |")
+    a("|---|---|---|---|---|---|---|---|---|")
     for lv in sorted({b["level"] for b, _d, _c in paired}, key=abs):
         rs = [x for x in paired if x[0]["level"] == lv]
+        moves = [m for _b, d, _c in rs for m in M.V.sd_moves(_b, d)]
         new = sorted({c[len("delta:new:"):] for _b, _d, cs in rs for c in cs if c.startswith("delta:new:")})
-        shifts = sorted({c[len("delta:shift:"):] for _b, _d, cs in rs for c in cs if c.startswith("delta:shift:")})
-        hold = max((d["vals"].get("ijn_hold") or 0.0 for _b, d, _c in rs), default=None)
-        peak = max((d["vals"].get("ijn_max") or 0.0 for _b, d, _c in rs), default=None)
+        shifts = sorted({name for rel, name, _x, _y in moves if rel > M.V.SD_SHIFT})
+        hold_move = max((rel for rel, name, _x, _y in moves if name in holds), default=0.0)
+        largest = next(((name, x, y) for rel, name, x, y in moves if rel > M.V.SD_SHIFT), None)
+        ijn_hold = max((d["vals"].get("ijn_hold") or 0.0 for _b, d, _c in rs), default=None)
+        ijn_max = max((d["vals"].get("ijn_max") or 0.0 for _b, d, _c in rs), default=None)
         a(f"| {lv:+.2f} | {len(rs)} | {sum('delta:program-state' in c for _b, _d, c in rs)} | "
-          + ("; ".join(f"`{c}`" for c in new) or "none") + " | "
-          + ((", ".join(shifts[:8]) + (" ..." if len(shifts) > 8 else "")) if shifts else "none")
-          + f" | {sci(hold)} | {sci(peak)} |")
+          + ("; ".join(f"`{c}`" for c in new) or "none") + f" | {sci(hold_move)} | "
+          + ((", ".join(f"`{s}`" for s in shifts[:6]) + (" ..." if len(shifts) > 6 else "")) if shifts else "none")
+          + " | " + (f"`{largest[0]}` {sci(largest[1])} -> {sci(largest[2])}" if largest else "none")
+          + f" | {sci(ijn_hold)} | {sci(ijn_max)} |")
+    a("")
+    a("The late-hold readings are the pad, the switched line, the bit line, the cell node, the word line, "
+      "the selector rail and the filament current at `t1 + tr + 0.9 tw`. A reading moved over 1 % is a "
+      "maximum over the whole transient, taken on the edge, not the hold.")
     a("")
     for note in notes:
         a(f"- {note}")
@@ -368,6 +378,19 @@ def render_sd(rid: str, cand, vbd: float, lvls: list[float], results: dict, maps
         render_sd_stress(a, tran, cand, base, diodes)
     a("## Verdict")
     a("")
+    if not isinstance(tran.get(base), str):
+        bare = {r["cid"]: r for r in tran[base]}
+        levels = sorted({r["level"] for r in tran[base] for r in [r] if any(c.startswith("rating") for c in r["codes"])})
+        added = any(c not in bare[r["cid"]]["codes"] and c not in M.V.SD_DIODE_CODES
+                    for d in diodes if isinstance(tran.get(d), list) for r in tran[d]
+                    if r["cid"] in bare and r["status"] == bare[r["cid"]]["status"] == "pass" for c in r["codes"])
+        a("The bare circuit's own rating codes are the baseline: "
+          + (f"{len(levels)} of {len(lvls)} levels carry them ({', '.join(f'{lv:+g} V' for lv in levels)}). "
+             if levels else "none at any level. ")
+          + ("Every rating and function code of a diode deck is in the bare deck's same corner, so none of them is "
+             "the diode's doing. " if not added else "The codes the diode decks add are listed above. ")
+          + "The stress table reads each device's worst reading, level and corner in all three decks.")
+        a("")
     overall = "compatible" if verdicts and all(v == "compatible" for _d, v, _r, _n in verdicts) else "incompatible"
     for d, v, reasons, notes in verdicts:
         a(f"- `{d}` against `{base}`: **{v}**"

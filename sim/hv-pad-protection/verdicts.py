@@ -156,6 +156,23 @@ def check_sd_corner(bd: dict, level: float, vbd: float, cand: int, vals: dict, d
     return out
 
 
+def sd_moves(base: dict, diode: dict) -> list[tuple[float, str, float, float]]:
+    """``(relative move, name, bare reading, diode reading)`` of every measurement both paired
+    decks take that moved at all, largest first.  The peaks of ``SD_NO_SHIFT`` and readings
+    under ``SD_SHIFT_FLOOR`` are left out.  A corner that did not converge in either deck has none."""
+    if base["status"] != "pass" or diode["status"] != "pass":
+        return []
+    out = []
+    for k, x in base["vals"].items():
+        y = diode["vals"].get(k)
+        if x is None or y is None or x == y or k in SD_NO_SHIFT:
+            continue
+        scale = max(abs(x), abs(y))
+        if scale > SD_SHIFT_FLOOR:
+            out.append((abs(y - x) / scale, k, x, y))
+    return sorted(out, reverse=True)
+
+
 def sd_delta(base: dict, diode: dict) -> list[str]:
     """What the pad diode changed in one paired corner (the same corner with and
     without it).
@@ -164,21 +181,13 @@ def sd_delta(base: dict, diode: dict) -> list[str]:
     a rating or function code the diode circuit has and the bare one lacks (the
     diode's own two codes excepted).  ``delta:shift:<name>``: a measurement both
     decks take that moved by more than ``SD_SHIFT`` -- reported, not by itself a
-    failure.  A corner that did not converge in either deck is not paired.
+    failure.
     """
-    if base["status"] != "pass" or diode["status"] != "pass":
-        return []
     out = []
     if _tripped(base["vals"]) != _tripped(diode["vals"]):
         out.append("delta:program-state")
     out += [f"delta:new:{c}" for c in diode["codes"] if c not in base["codes"] and c not in SD_DIODE_CODES]
-    for k, x in base["vals"].items():
-        y = diode["vals"].get(k)
-        if x is None or y is None or k in SD_NO_SHIFT:
-            continue
-        scale = max(abs(x), abs(y))
-        if scale > SD_SHIFT_FLOOR and abs(y - x) / scale > SD_SHIFT:
-            out.append(f"delta:shift:{k}")
+    out += [f"delta:shift:{name}" for rel, name, _x, _y in sd_moves(base, diode) if rel > SD_SHIFT]
     return out
 
 
