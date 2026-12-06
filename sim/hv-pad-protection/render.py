@@ -206,13 +206,13 @@ def render_sd_pair(a, base: str, diode: str, results: dict, dc_conducting=None) 
         new = sorted({c[len("delta:new:"):] for _b, _d, cs in rs for c in cs if c.startswith("delta:new:")})
         shifts = sorted({name for rel, name, _x, _y in moves if rel > M.V.SD_SHIFT})
         hold_move = max((rel for rel, name, _x, _y in moves if name in holds), default=0.0)
-        largest = next(((name, x, y) for rel, name, x, y in moves if rel > M.V.SD_SHIFT), None)
-        ijn_hold = max((d["vals"].get("ijn_hold") or 0.0 for _b, d, _c in rs), default=None)
-        ijn_max = max((d["vals"].get("ijn_max") or 0.0 for _b, d, _c in rs), default=None)
+        largest = max((m for m in moves if m[0] > M.V.SD_SHIFT), default=None)
+        ijn_hold = max((abs(d["vals"].get("ijn_hold") or 0.0) for _b, d, _c in rs), default=0.0)
+        ijn_max = max((abs(d["vals"].get("ijn_max") or 0.0) for _b, d, _c in rs), default=0.0)
         a(f"| {lv:+.2f} | {len(rs)} | {sum('delta:program-state' in c for _b, _d, c in rs)} | "
           + ("; ".join(f"`{c}`" for c in new) or "none") + f" | {sci(hold_move)} | "
           + ((", ".join(f"`{s}`" for s in shifts[:6]) + (" ..." if len(shifts) > 6 else "")) if shifts else "none")
-          + " | " + (f"`{largest[0]}` {sci(largest[1])} -> {sci(largest[2])}" if largest else "none")
+          + " | " + (f"`{largest[1]}` {sci(largest[2])} -> {sci(largest[3])}" if largest else "none")
           + f" | {sci(ijn_hold)} | {sci(ijn_max)} |")
     a("")
     a("The late-hold readings are the pad, the switched line, the bit line, the cell node, the word line, "

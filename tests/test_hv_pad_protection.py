@@ -576,6 +576,7 @@ class SharedDieRenderTests(unittest.TestCase):
         self.assertIn("| +17.60 | 9/9 | 9/9 | 8.02 | 8 | 0.00048 |", text)
         self.assertIn("| `typical_27c_nosupply` | 4e-12 | 7.6e-12 | 8.4e-12 | 8.8e-12 | 1.76e-11 | 3.04e-11 | 3.16e-11 | none |", text)
         self.assertEqual(text.count("| +8.40 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |"), 2)
+        self.assertEqual(text.count("| +4.00 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |"), 2)
         self.assertIn("The bare circuit's own rating codes are the baseline: none at any level. Every rating and "
                       "function code of a diode deck is in the bare deck's same corner, so none of them is the "
                       "diode's doing. The stress table reads each device's worst reading, level and corner in all "
@@ -595,16 +596,23 @@ class SharedDieRenderTests(unittest.TestCase):
 
     def test_a_move_is_reported_with_its_size_and_the_hold_agreement(self):
         def mutate(results):
+            big = results["sd_dw2ps_a1k"]
             for bench in RUN.SD_BENCHES:
                 for r in results[bench]:
-                    r["vals"]["lsp1_gs"] = 0.4735 if bench == "sd_dw2ps_a1k" else 0.45
+                    r["vals"]["lsp1_gs"] = 0.45
+                    r["vals"]["acc_ds"] = 1.5
                     if r["level"] == 8.4:
                         r["codes"].append("rating:lsp2_gs-over-6V")
-            moved = next(r for r in results["sd_dw2ps_a1k"] if r["level"] == 8.4)
-            moved["vals"]["vpad_hold"] *= 1 + 5e-6
+            for r in big:
+                r["vals"]["lsp1_gs"] = 0.4735                      # every corner of the level moves alike
+            by = {(r["level"], r["cid"]): r for r in big}
+            by[(8.4, "typical_27c_vpp8p40v")]["vals"]["vpad_hold"] *= 1 + 5e-6   # a late-hold reading moves
+            by[(8.8, "ss_125c_vpp8p80v")]["vals"]["acc_ds"] = 3.0                # the largest move of its level,
+            by[(8.8, "typical_27c_vpp8p80v")]["vals"]["lsp1_gs"] = 0.4           # in a later corner than another
 
         _cand, _vbd, text = self._record(mutate)
         self.assertIn("| +8.40 | 9 | 0 | none | 5e-06 | `lsp1_gs` | `lsp1_gs` 0.45 -> 0.473 | 2e-08 | 3.3e-05 |", text)
+        self.assertIn("| +8.80 | 9 | 0 | none | 0 | `acc_ds`, `lsp1_gs` | `acc_ds` 1.5 -> 3 | 2e-08 | 3.3e-05 |", text)
         self.assertIn("| +4.00 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |", text)   # the a1 deck did not move
         self.assertIn("1 of 5 levels carry them (+8.4 V). Every rating and function code of a diode deck is in the "
                       "bare deck's same corner, so none of them is the diode's doing. The stress table reads each "
