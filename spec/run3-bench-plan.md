@@ -26,6 +26,13 @@ through the bit-line test path
 forced, what is read, the floor measurement and how the calibration rungs are
 used. Nothing above it changes; OPEN-B1 to OPEN-B9 stay open.
 
+**Revision 2026-12-06 (#789).** Brings §12, OPEN-B9 and the Decision
+paragraph into agreement with the selection recorded on #775: for Run 3 the
+selected cell's 6 V access-device overstress in the post-breakdown hold is
+accepted as a recorded condition, with 9.85 V the upper bound at the `VPP`
+pin. No limit moves: the §10 physical-programming limits are unchanged and
+the set point inside the bound stays OPEN-B9.
+
 **Revision 2026-12-06 (#780).** Adds §14: the time-to-breakdown record of
 one program pulse, from the on-die capture of register-map amendment A2
 ([`spec/time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7):
@@ -316,9 +323,10 @@ append-only (matrix record §6); a re-measurement is a new record whose
 **Scope of this section.** The nine-bit SPI demo programs through its on-die
 program leg (`spec/run3-demo-variant.md`, `spec/leg-design-record.md`):
 `FIRE` raises `PROG_EN`, and the bench holds `VPP` as a level on the
-dedicated pad. This section states what that places on the bench source. It
-relaxes nothing above and sets no pad voltage. Every number comes from one
-simulation record of the committed cell and leg,
+dedicated pad. This section states what that places on the bench source and
+records the Run 3 selection on the selected cell's access-device overstress.
+It relaxes nothing above and sets no set point. Every voltage and current
+comes from one simulation record of the committed cell and leg,
 [`sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md),
 and is conditional on that record's **assumed** breakdown model: none is a
 measurement.
@@ -335,9 +343,38 @@ proposed 9.50 to 9.85 V envelope the selected cell's 6 V access device is
 overstressed in the post-breakdown hold: 8.69 to 8.95 V drain-to-source over
 PVT when the pad drives the plate (9.06 V at the 10.0 V clamp; 8.09 V even
 at the 10 kohm median filament), or `VDD` + pad on its gate under the
-committed BL-driven `ride` drive. The record relaxes no limit. Whether that
-overstress is accepted for this vehicle, or the access path is changed
-before the GDS, is the operator's ruling (#775).
+committed BL-driven `ride` drive. The record relaxes no limit.
+
+**Run 3 selection (recorded on #775, 2026-12-06).** For Run 3 this
+overstress is **accepted as a recorded condition** at the roughly 9.6 to
+9.85 V `VPP` envelope: option (a) of #775. Per the selection's own record it
+was "auto-selected under `--yolo` (confidence 70%), not an operator ruling"
+(attended `/fleet:decide` round `20261206-r27`). The options not taken:
+(b) protect the access path, which loses the one-cycle endpoint (0 of 30
+cases latched at 3 to 5 ns, the record's Finding 3) and needs a leg and
+selector redesign with re-layout; (c) cap `VPP` at 6 V, which per #775
+cannot program within the 255 cycles `PULSE_WIDTH` allows
+(`spec/run3-demo-variant.md`). To reverse: reopen #775, re-add
+`loom:operator` and restore the decision block from its edit history.
+
+**Accepted risk.** The model has no junction avalanche and no gate-oxide
+wear, so access-device damage is unquantified, and some dies may lose
+programmed bits. The record shows the terminal voltages; what they do to the
+device is outside it.
+
+**What the selection does not change.** The 6 V rating of the access
+`nfet_06v0` stays: what is accepted is that the selected cell's access
+device exceeds it after breakdown. Every physical programming run still
+requires its own operator go-ahead (§10); the selection is not that
+go-ahead.
+
+**Bound at the `VPP` pin.** 9.85 V is the upper bound, at the `VPP` pin;
+the roughly 9.6 V lower end is where the one-cycle endpoint holds (below).
+`VPP` comes from the bench on a dedicated pad (`spec/run3-demo-variant.md`),
+its own pad in every variant (#775), so the bench can choose a lower set
+point (OPEN-B9). #783 (breakdown detect), #781 (bit-line test path) and
+PR #640 (program supply) take this section and the 9.85 V pin bound as
+their reference.
 
 **Endpoint against the pad voltage (record evidence, not a set point).**
 Through the committed path the one-cycle endpoint follows the pad voltage:
@@ -534,10 +571,11 @@ is fixed inside a record; a sweep of widths is a series of records.
 - **OPEN-B7**: `I_prog_thr`, `I_unprog_hi` and the drift criterion.
 - **OPEN-B8**: the single ramp rate and settle intervals. The dependence of
   V_bd on ramp rate is unmeasured here.
-- **OPEN-B9**: the `VPP` set point at the nine-bit demo's pad (PR #640's
-  9.50 to 9.85 V envelope is proposed and parked), and the disposition of
-  the access-device overstress every point of that envelope produces: the
-  operator's ruling on #775 (§12).
+- **OPEN-B9**: the `VPP` set point at the nine-bit demo's pad, inside the
+  9.85 V upper bound at the pin (§12; PR #640's envelope itself stays
+  proposed and parked). The disposition of the access-device overstress every
+  point of that envelope produces is no longer part of this item: §12 records
+  the selection of #775, which accepts it as a recorded condition for Run 3.
 - **OPEN-T4**: the forced voltage, compliance and settle interval of the
   direct measurement (§13); follows OPEN-M2.
 - **OPEN-T5**: the correction interval for the column pass gate and the
@@ -566,6 +604,8 @@ is fixed inside a record; a sweep of widths is a series of records.
 - `spec/run3-test-path-decision.md` and
   `sim/run3-test-path/records/20261206-001519-d7fa70c.md` (the direct
   measurement of §13; model-derived).
+- #775 (the Run 3 selection on the access-device overstress that §12
+  records, 2026-12-06; automated, not an operator ruling).
 - `spec/time-to-breakdown-decision.md` §7 and `spec/tddb-weibull-plan-proposed.md`
   §2 (the capture and the censoring vocabulary of §14; the Weibull plan is
   PROPOSED).
@@ -578,8 +618,11 @@ the outcome classes of §6 (partial conduction is a separate outcome);
 the exact-rank-test detection criterion of §8 as the stated minimum
 detectable effect, per comparison and unpooled; the safety statement of
 §10; the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
-demo; the direct-measurement procedure of §13; and the time-to-breakdown
-record of §14. Numeric limits stay
-OPEN (B1-B10, T4-T5) until the HV pad record, the first unprogrammed
-characterization, the operator's go-ahead and the ruling on #775 provide
-them.
+demo, with its recorded Run 3 condition on the access device and 9.85 V as
+the upper bound at the `VPP` pin; the direct-measurement procedure of §13;
+and the time-to-breakdown record of §14. Numeric limits stay OPEN
+(B1-B10, T4-T5) until the HV pad record, the first unprogrammed
+characterization and the operator's go-ahead provide them. The `VPP` set
+point (OPEN-B9) is the bench's to choose inside the pin bound of §12; the
+disposition of the access-device overstress is the selection recorded there
+(#775), and §10's go-ahead before each physical programming run is unchanged.
