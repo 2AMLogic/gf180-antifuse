@@ -69,6 +69,18 @@ not a tool failure — it is the current, correct exit status for this block.
 `verify.sh` accepts 0 and 3 and fails on 1/2 (unreadable manifest or tiers
 doc) or on any drift from the committed report.
 
+**`8.digital` re-pinned 2026-12-06 (#780).** `rtl/characterization/REPORT.md`
+hashes `spec/architecture.md` and
+`spec/spi-register-implementation-decision.md` as evidence inputs, and
+amendment A2 of `spec/architecture.md` §5 moved both hashes. So
+`python3 rtl/characterization/report.py --write` regenerated the report and
+its envelope, the manifest's `8.digital` pin moved with it, and
+`signoff/report.json` was re-rendered with the `0.8.0` pin above: the diff is
+the `8.digital` citation hash, one line. No row's status or reason moved.
+The routed macro that report characterizes predates #639 and A2 and carries
+neither `pump_en`/`pump_ready` nor `bd_detect`; the re-pin binds the record
+to the amended spec text, not to a re-run.
+
 ## Current verdict
 
 `tier: null` — **14 of 22 T1 items met** (six analog and eight digital),
