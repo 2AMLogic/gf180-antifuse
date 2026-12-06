@@ -77,11 +77,12 @@ with open(report_path) as fh:
 # Item 11's compound citation is a list of {file, content_hash} parts (klt erc
 # plus item 4's LVS report); check each part exactly as a single citation.
 checks = []
-for item, cited in (manifest.get("evidence") or {}).items():
-    if isinstance(cited, list):
-        checks.extend((item, f"evidence[{item!r}][{n}]", part) for n, part in enumerate(cited))
-    else:
-        checks.append((item, f"evidence[{item!r}]", cited))
+for section in ("evidence", "historical_evidence"):
+    for item, cited in (manifest.get(section) or {}).items():
+        if isinstance(cited, list):
+            checks.extend((item, f"{section}[{item!r}][{n}]", part) for n, part in enumerate(cited))
+        else:
+            checks.append((item, f"{section}[{item!r}]", cited))
 
 for item, where, entry in checks:
     match = re.fullmatch(r"(\d+)(?:\.(analog|digital))?", str(item))

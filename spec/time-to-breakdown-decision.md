@@ -71,10 +71,9 @@ detect node (no occurrence of "endpoint", "detect" or "comparator" at
 - **It is not on the die.** `st` is a voltage a simulator computes from the
   model's damage integral. No cell, leg or pad produces it, so no counter on
   the die can be latched by it.
-- **Even in simulation it is a pass/fail at fixed instants, not a time.** The
-  decks read `st` at fixed instants with `.meas` cards only, no `WHEN`
-  targets (the README keeps to measurements the fleet runner grades). That is
-  the pass/fail-at-many-pulse-widths method #780 was filed to replace.
+- **The decks sample model state at fixed instants.** Their `.meas` cards
+  read `st` at scheduled times. The endpoint table estimates a crossing
+  from those samples.
 - **Its timing is the assumed physics, not a path delay.** `st` rises when
   the damage `D` reaches 1 under the E-model rate `t50(E) = tref * exp(-gam *
   (E - E_bd))` with a per-instance Weibull quantile, then completes over
@@ -83,7 +82,7 @@ detect node (no occurrence of "endpoint", "detect" or "comparator" at
   decks"), so there is no detect-path delay to state across PVT: no detect
   path exists.
 
-What the record does give across PVT, all conditional on the assumed model
+The record reports the following values across PVT under the assumed model
 (`sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`):
 
 | Quantity | Range over PVT and VDD | Where in the record |
@@ -93,8 +92,12 @@ What the record does give across PVT, all conditional on the assumed model
 | Same, 9.65 V pad | 24.95 / 29.94 to 29.95 / 29.95 ns, 15 of 15 at each VDD | endpoint table |
 | Same, 9.50 V pad | none by the deadline; Monte Carlo 1452 of 1500 | endpoint table, Monte Carlo table |
 
-These are not a breakdown-time expectation. They are what one assumed model
-does on PR #640's proposed pad ladder; none is measured.
+The completion times are interpolated model estimates. In
+`sim/run3-pad-source-cell/model.py`, `latch_time()` linearly interpolates the
+`st = 0.99` crossing. At 9.60 V the earliest estimate is bracketed by the
+30 and 35 ns samples, and the latest by 35 and 40 ns. At 9.65 V the
+corresponding brackets are 20–25 and 25–30 ns. The hundredths of a
+nanosecond in the table are interpolation output from this 5 ns grid.
 
 ## 5. What exists today
 
@@ -211,19 +214,20 @@ device-specific SPI registers, detector flags and pulse cutoff behavior.
 | `0x0B` | `PULSE_WIDTH_H` | R/W | `0x00` | High byte of the pulse width |
 
 `TTB_DET` and `TTB_CENS` are never both set. Both clear means there is no
-captured result. This covers disabled capture, a pending detection or
-censor decision, and the cleared state after an accepted arm or reset.
+captured result. Reset and each accepted ARM clear the flags and both time bytes. They stay
+zero while a result is pending or for a pulse launched with capture disabled.
 
 ### 7.2 The default is unchanged
 
 With `TTB_CTRL = 0x00` and `PULSE_WIDTH_H = 0x00`, both reset values, the
 pulse is the fixed-width pulse of section 5 and `bd_detect` has no effect:
-`prog_en` is high for exactly `PULSE_WIDTH` cycles, `TTB_STATUS` and
-`TTB_TIME` read 0, a `PULSE_WIDTH` write of `0x00` is rejected as before, and
-no `bd_detect` level, before or during the pulse, changes the pulse length.
-The bench shows it directly (`ttb_default_pulse_unchanged_when_disabled`)
-and the pre-A2 named tests pass unchanged, except the one that used `0x06`
-as an unknown address.
+`prog_en` is high for exactly `PULSE_WIDTH` cycles. Writing zero to
+`TTB_CTRL` after a completed capture disables capture for subsequent pulses
+and preserves the previous `TTB_STATUS` and both `TTB_TIME` bytes until an
+accepted ARM or reset. A `PULSE_WIDTH` write of `0x00` is rejected while
+the high byte is zero.
+The bench checks the disabled pulse in `ttb_default_pulse_unchanged_when_disabled`
+and the retained cycle-5 hit in `ttb_result_cleared_by_next_arm`.
 
 ### 7.3 What the count means
 
@@ -296,22 +300,25 @@ decades). At the 20 MHz simulation clock the longest single pulse is
 3.277 ms, below the fastest modeled 6 V draw (3.96 ms, bench plan §12).
 For even the 3.96 ms model draw, a single pulse would require
 `W / f_clk ≥ 3.96 ms` (at full width, `f_clk ≤ 65,535 / 3.96 ms`,
-about 16.55 MHz). A physical soak requires the measured clock and wider
+about 16.55 MHz, giving a bin of at least 60.4 ns). A physical soak requires the measured clock and wider
 bin in its §14 record, a voltage–duration assessment and the §10 operator
 go-ahead for that exposure. The Weibull plan §2 specifies a
 separate window in cumulative pulse count, `N_max / N_min`.
 
 A prescaler would lose resolution at the fast end. For quantile-0.999
-cells that latch in the assumed model, section 4 gives 24.95–29.95 ns at 9.65 V
-and 34.95–39.95 ns at 9.60 V. The deadline is 50 ns. With negligible
+cells that latch, the assumed model puts the 0.99 crossing in the
+20–25 or 25–30 ns sample intervals at 9.65 V, and the 30–35 or 35–40 ns
+intervals at 9.60 V (§4). The deadline is 50 ns. With negligible
 detector delay these endpoints share the first bin at 20 MHz. Resolving
 those times individually at that clock requires a separately qualified
-bench measurement. Bin width and the FIRST observation limit are one
+bench measurement (OPEN-D4). The counter can resolve slower, multi-bin
+events during a microsecond-to-millisecond soak. Bin width and the FIRST observation limit are one
 period at the record's clock.
 For context the pre-A2 N=32 route has STA Fmax of 20.26 MHz at
 `ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
 15.2 ns). The achievable A2 bin at a given corner is pending routed clock
-qualification and detector characterization at that corner.
+qualification and detector characterization at that corner. A 50 ns bin
+requires a routed A2 clock of 20 MHz at the operating corner.
 
 The programmed width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
 the reset state keeps the pre-A2 rule; under a nonzero `PULSE_WIDTH_H` the
@@ -344,8 +351,10 @@ record taken with one is never pooled with one taken with the other
   result and set `PROTOCOL_ERROR`. This error also clears an idle arm, so
   a subsequent `FIRE` is rejected until the host arms again.
 - **Writes while busy.** Every write is rejected and sets `PROTOCOL_ERROR`.
-  During pump wait the sequencer continues waiting against the original arm
-  deadline. Synchronized readiness in time launches the pulse. Timeout
+  Once FIRE commits, pump wait is an exception to the idle-arm disarm
+  rule even though the strobe has yet to rise. Rejected target and width
+  writes preserve the armed cell and programmed width. Waiting consumes
+  the remainder of the original ARM deadline. Synchronized readiness in time launches the pulse. Timeout
   clears the wait and arm with zero `prog_en` cycles and `PROG_DONE = 0`.
   During an active pulse the programmed end and detect rules still apply.
   Reads are allowed throughout.
@@ -367,8 +376,10 @@ record taken with one is never pooled with one taken with the other
   sampling edge: hold it for 2 `clk` cycles (100 ns at 20 MHz) or until
   `prog_en` falls, or the capture can miss it.
 - The first eligible high sample wins. For physical timing, verify a settled
-  low detector before FIRE and through pump wait until launch. A level
-  already high at launch can give FIRST without an in-pulse transition.
+  low detector before FIRE and through pump wait until launch. #783 must
+  expose a bench-observable detector level or equivalent qualified baseline
+  indication for that interval. SPI alone leaves the baseline unknown, so
+  every SPI-only FIRST is `ambiguous_first` (§14 of the bench plan).
 - Before inferring oxide timing, #783 must characterize intact-cell turn-on
   (including line charging), distinguish access-path faults from oxide
   events, and establish detection efficiency across the intended filament

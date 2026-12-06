@@ -350,9 +350,10 @@ overstress is **accepted as a recorded condition** at the roughly 9.6 to
 9.85 V `VPP` envelope: option (a) of #775. Per the selection's own record it
 was "auto-selected under `--yolo` (confidence 70%), not an operator ruling"
 (attended `/fleet:decide` round `20261206-r27`). The options not taken:
-(b) protect the access path, which loses the one-cycle endpoint (0 of 30
-cases latched at 3 to 5 ns, the record's Finding 3) and needs a leg and
-selector redesign with re-layout. Option (c), a 6 V cap, was evaluated at
+(b) protect the access path. Finding 3 imposed a 3 ns or 5 ns source
+rise on the existing circuit at 9.65 V. At each of those rise times, 0 of
+30 drawn PL-driven cases latched by 50 ns. The endpoint of a redesigned
+protected path remains open and requires evaluating that circuit. Option (c), a 6 V cap, was evaluated at
 the historical limit of 255 cycles (12.75 µs at 20 MHz). A2 extends the
 digital limit to 65,535 cycles (3.277 ms at 20 MHz). Even this is shorter
 than the fastest 3.96 ms draw under the constant-field 6 V oxide model in
@@ -365,10 +366,14 @@ tracks whether to qualify longer holds. Each physical run requires the §10
 go-ahead. To change the voltage selection, reopen #775, re-add
 `loom:operator` and restore the decision block from its edit history.
 
-**Accepted risk.** The model has no junction avalanche and no gate-oxide
-wear, so access-device damage is unquantified, and some dies may lose
-programmed bits. The record shows the terminal voltages; what they do to the
-device is outside it.
+**Scope of A2 ratification.** The #775 selection is historical. A2 covers
+digital capture and excludes physical exposure of the 6 V access NFET to
+the proposed pad bias, including a one-cycle pulse. The committed BL-driven
+model reaches 13.230 V gate-to-bulk at a 9.60 V pad and 3.63 V VDD. It
+omits oxide wear and junction avalanche. Qualifying an exposure requires
+access-device survival evidence for the specified terminal voltages and
+hold duration, including time after breakdown. Ballast limits current.
+The §10 go-ahead remains a separate requirement for each physical run.
 
 **What the selection does not change.** The 6 V rating of the access
 `nfet_06v0` stays: what is accepted is that the selected cell's access
@@ -525,7 +530,7 @@ of pulse width as in Weibull plan §2. Read after every *k*th pulse. For
 |---|---|---|
 | `ttb_status` | `TTB_STATUS` (`0x07`), after the pulse | `TTB_DET`, `TTB_CENS` and `TTB_FIRST` exactly as read |
 | `ttb_time` | `TTB_TIME_L`, `TTB_TIME_H` (`0x09`, `0x0A`) | complete `clk` cycles from the `PROG_EN` rise to the capture cycle; for a right-censored row, the pulse length in cycles |
-| `pre_pulse_valid` | bench observation | verify the cell baseline and a settled low detector before FIRE and through any pump wait until pulse launch. Record high or unknown explicitly |
+| `pre_pulse_valid` | independent bench observation | record the cell baseline and the source of a time-aligned detector observation from before FIRE through pump wait to launch. Record a settled low, high or unknown. SPI alone gives unknown |
 | `censor` | status and pre-pulse observation | detector class from the table below |
 | `detector_bin` | raw count `C = ttb_time` and period `T = 1/f_clk` | sampled bin or last eligible sampling edge, relative to the `PROG_EN` rise |
 | `t_bd` | calibrated interval or lower bound | report the origin and delay bounds used. Leave unavailable when the detector or sampling assumptions are unqualified |
@@ -538,6 +543,10 @@ of pulse width as in Weibull plan §2. Read after every *k*th pulse. For
 **Detector outcomes.** Retain every attempted pulse and the raw SPI bytes.
 Classify a completed, capture-enabled pulse after the two drain clocks.
 Record resets, incomplete captures and detector faults separately.
+SPI exposes only the in-pulse result. A FIRST observed solely over SPI
+always takes the `ambiguous_first` row. A `first_cycle` classification
+requires a qualified observation of the settled low through launch, for
+example a trace of the #783 detector output aligned to `PROG_EN`.
 
 | `censor` | Raw observation | Handling |
 |---|---|---|
@@ -592,8 +601,10 @@ leg waveform where available.
 - The raw resolution and FIRST bin are one period (50 ns at 20 MHz).
   Resolving the modeled fast endpoints in decision §4 requires a finer
   bin or an independent bench measurement with qualified timing. At the
-  20 MHz example clock a soak ends by 3.277 ms. Any slower-clock soak
-  records its own `f_clk`, `width_code` and exposure assessment (§12).
+  20 MHz example clock a soak ends by 3.277 ms. A full-width soak intended
+  to cover the fastest modeled 6 V draw (3.96 ms) needs a measured clock
+  of at most 65,535 / 3.96 ms (about 16.55 MHz), giving bins of at least
+  60.4 ns. Record the actual clock, width and exposure assessment (§12).
 - In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
   bound only when justified for that pulse. OPEN-T1 of the Weibull plan
   governs the analysis window.
@@ -671,4 +682,6 @@ and the time-to-breakdown record of §14. Numeric limits stay OPEN
 characterization and the operator's go-ahead provide them. The `VPP` set
 point (OPEN-B9) is the bench's to choose inside the pin bound of §12; the
 disposition of the access-device overstress is the selection recorded there
-(#775), and §10's go-ahead before each physical programming run is unchanged.
+(#775). A2 ratifies no physical access-device exposure. Qualification of a
+voltage and hold duration (§12) and the §10 go-ahead are required for
+physical use.

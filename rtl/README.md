@@ -164,7 +164,7 @@ with a wider pulse to give it range. Register map and decision:
   is 1 exactly when `TTB_TIME = 0`. No detect by the end of the pulse gives `TTB_CENS = 1`
   and `TTB_TIME` = the pulse length; a detect in the last pulse cycle still
   counts, a rise after `prog_en` fell does not. `TTB_STATUS` and `TTB_TIME`
-  clear at the next accepted arm, like `PROG_DONE`.
+  survive disabling capture. The next accepted arm or reset clears both.
 - **Pulse width.** For programmed width `W` and an in-pulse detection with
   count `C`, end-on-detect delivers `min(W, C + 3)` cycles. Hold and CENS
   deliver `W` cycles. Samples from before launch cannot truncate the pulse.
@@ -176,7 +176,8 @@ with a wider pulse to give it range. Register map and decision:
   the pulse, and timeout delivers zero cycles. Address `0x08` is unused
   (its write frame `0x88` is 3 bits from `FIRE`).
 - **Detector timing.** Establish a settled low before FIRE and through pump
-  wait for a valid baseline. The high level must span an eligible sampling
+  wait with an independent detector observation for a valid baseline. SPI
+  alone leaves every FIRST ambiguous. The high level must span an eligible sampling
   edge (hold for two clocks or through pulse end). A level already high
   at launch can give FIRST. Drive the input low for a no-detect logic test.
   The timestamp includes the positive rupture-to-detector delay. Converting
@@ -281,7 +282,7 @@ The one Yosys warning is the `translate_off` elaboration guard in the RTL.
 Decoder function is checked at RTL by `verification/run_decode.sh`; the
 routed netlist has the gate-level run below, but these pre-route synthesized
 netlists do not. Both `--check --rerun` commands are the freshness checks in
-`signoff/inventories/item-1-digital.json`, which backs `1.digital`.
+`signoff/inventories/item-1-digital.json`, which records the pre-A2 synthesis provenance.
 
 Not done (for either netlist):
 
@@ -323,7 +324,7 @@ rtl/pnr/run_pnr.sh --rerun    # full re-run diffed against the committed report
 | [`pnr/antifuse_digital_top.pnr.json`](pnr/antifuse_digital_top.pnr.json) | The request: 35 % utilization, 10 um core margin, `power.preset: gf180mcu_7t_6M` (PDN on Metal1/4/5 plus tapcells, endcaps, fill), seed 1, optimization corner `ss_125C_1v62` and `constraints.output_delay_ns: 0` (issue #446; both P&R inputs chosen here, like the clock target — not spec values). |
 | `pnr/antifuse_digital_top.pnr.report.json` | The `klt place-and-route` response, with host paths rewritten repo-relative by `scrub_report_paths.py` (shared with `rtl/sta`, issue #285). |
 | `pnr/antifuse_digital_top.{gds,def}`, `pnr/antifuse_digital_top_routed.v` | Routed GDS, DEF and the as-built netlist (CTS buffers and fill included): the reference a later LVS run should use. |
-| `pnr/antifuse_digital_top.attest.json` | The T1 item 2 attestation, written by `pnr/attest.py` and cited as `2.digital` in `signoff/manifest.json`. |
+| `pnr/antifuse_digital_top.attest.json` | The T1 item 2 attestation, written by `pnr/attest.py` for the pre-A2 macro, retained under `historical_evidence` in `signoff/manifest.json`. |
 
 Result: status `ok`, stage `route`, `power.pdn: true`, tapcell master
 `gf180mcu_fd_sc_mcu7t5v0__filltie` (220 tapcells, 106 endcaps, per
@@ -535,7 +536,7 @@ documented in the [upstream timing diagnosis](https://github.com/2AMLogic/klayou
 
 The committed result is `verification/cocotb/report_digital_top_sdf.json`.
 The runner removes OpenSTA's optional wall-clock DATE header before the run so
-the report's SDF SHA-256 can be reproduced. The item 7.digital citation in
+the report's SDF SHA-256 can be reproduced. The historical `7.digital` citation in
 `signoff/manifest.json` pins this normalized digest independently. Offline checks
 compare it with the simulator's reported digest. A live replay also compares
 the generated SDF bytes with the pin. In a checkout with two PDK

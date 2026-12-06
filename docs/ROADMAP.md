@@ -55,23 +55,22 @@ carries estimates: 360 µm² per Candidate 2 instance, marked "not drawn", and
 72 µm² for the twelve Candidate 1 `G2x`/`A2x` instances. The two Candidate 3
 rows are measured.
 
-**T1 ladder (#10).** `signoff/report.json` (klt 0.8.0): `tier: null`, 13 of 22
-rows met: analog `1`, `2`, `4`, `9`, `10`, `11`; digital `1`, `2`, `3`, `4`,
-`7`, `9`, `10`. `3.analog` grades `unmet` / `check_failed`: its DRC
+**T1 ladder (#10).** `signoff/report.json` (klt 0.8.0): `tier: null`, 6 of 22
+rows met. Analog meets items 1, 2, 4, 9 and 11. Digital meets item 9.
+`3.analog` grades `unmet` / `check_failed`: its DRC
 evidence is graded on the native runset, which reports 5 findings on the
 Candidate 1 bitcell, superseding the curated-deck `clean` the row once rested
 on. `2.analog` has been `met` since 2026-11-26 on the addressed array's
 layout attestation. The other layout-backed analog met rows (`4.analog`,
-`11.analog`) still rest on the Candidate 1 bitcell only. The remaining analog
-rows (`5`, `6`, `7`, `8`) and digital rows (`5`, `6`, `8`, `11`) are `unmet` with
-`no_evidence`.
+`11.analog`) still rest on the Candidate 1 bitcell only. Both hygiene rows
+await a fresh attestation (#807). Apart from analog DRC,
+each unmet row grades `no_evidence`.
 
-**Digital block.** `antifuse_digital_top` is routed (`rtl/pnr/`), `klt drc`
+**Digital block.** The pre-#639, pre-A2 `antifuse_digital_top` is routed (`rtl/pnr/`), `klt drc`
 clean, and its post-route SPEF-annotated STA meets setup and hold at all 15
-corners (issue #446). `4.digital` and `7.digital` are `met` for
-the routed macro that predates the pump interface (#639) and A2 breakdown
-capture (#780). Its historical characterization is supporting evidence.
-`8.digital` awaits a routed report for the current implementation.
+corners (issue #446). The signoff manifest retains the historical synthesis, layout,
+DRC, LVS, SDF and characterization evidence. Digital items 1–4, 7 and 8
+await evidence for the pump interface and A2 capture logic.
 `5.digital` is uncited: the 50 ns clock target is a P&R input, not a ratified
 spec value. The same macro is built at N = 3 for the nine-bit demo.
 
@@ -127,7 +126,7 @@ below or with the operator.
   bitcell. Which candidate leads waits on measured V_bd.
 - **Analog items 5, 6, 8.** First: which read-margin, `I_ref` and yield rows
   get ratified limits? Item 6 needs measured breakdown data.
-- **Digital timing (`5.digital`).** `7.digital` is `met`: the routed suite
+- **Digital timing (`5.digital`).** On the pre-A2 route the suite
   passes 21/21 with partial SDF annotation at the 50 ns clock, and setup and
   hold close at all 15 corners (issue #446). `5.digital` stays uncited while
   the 50 ns target is a P&R input (`rtl/README.md`). First: is it a

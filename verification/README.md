@@ -97,10 +97,11 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   `spi_minimum_sclk_period_8_clk`
 - HV pump control (#639): `pump_enable_and_ready_qualified_pulses` (ARM starts
   `pump_en`; 1- and 255-cycle pulses both settled inside 6.4 µs and delayed
-  into `fire_wait`; unarmed `FIRE` rejected; first subsequent read),
+  into `fire_wait`, including the original target and width after a rejected
+  write during that wait; unarmed `FIRE` rejected; first subsequent read),
   `pump_undervoltage_timeout_and_subsequent_read` (`pump_ready = 0` bounded by
-  `ARM_TIMEOUT`, zero `prog_en` cycles, `PROG_DONE = 0`, `PROTOCOL_ERROR = 1`,
-  first subsequent read clean), `pump_reset_during_startup` (reset while armed
+  the original `ARM_TIMEOUT` even after a width write, zero `prog_en` cycles,
+  `PROG_DONE = 0`, `PROTOCOL_ERROR = 1`, first subsequent read clean), `pump_reset_during_startup` (reset while armed
   and while waiting in `fire_wait`), `pump_timeout_boundary_wait`
 - `global_monitors`: always-on checks that `prog_en`, `read_en`, `PROG_ARM`,
   and `pump_en` are mutually exclusive as specified, `row_sel`/`col_sel` are
@@ -127,7 +128,8 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   `ttb_latency_sweep_every_cycle` (a rise in every cycle of a 24-cycle pulse,
   both pulse modes, checking the sampled bin and the two clocks until the
   result becomes valid, including final-cycle samples),
-  `ttb_reset_during_captured_pulse`, `ttb_result_cleared_by_next_arm`,
+  `ttb_reset_during_captured_pulse`, `ttb_result_cleared_by_next_arm` (a cycle-5
+  hit still reads DET and time 4 after disabling capture, then clears on ARM),
   `ttb_capture_after_pump_ready_wait` and
   `ttb_ignores_detect_that_ended_in_pump_wait` (both require `PUMP_WAIT_EN = 1`).
   `ttb_max_pulse_width_no_wrap` checks final-cycle detect and censor readback

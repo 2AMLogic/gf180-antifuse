@@ -1010,7 +1010,12 @@ module tb_antifuse_spi_regs;
                     check(pump_en && busy && !prog_en && !read_en, "FIRE held off while pump_ready low");
                     check(pulse_cnt == c0, "no prog_en pulse before pump_ready");
                     st; check(rd[S_BUSY] && !rd[S_DONE] && !rd[S_PERR], "STATUS shows BUSY during startup wait");
-                    // Pump now settles inside ARM_TIMEOUT
+                    // An accepted FIRE freezes the target and width during pump wait.
+                    if (wi == 0)
+                        xw(A_ROW, 8'd0);
+                    else
+                        xw(A_PW, 8'd7);
+                    st; check(rd[S_BUSY] && rd[S_PERR], "pump wait rejects the write and remains busy");
                     pump_ready = 1'b1;
                     wait_idle;
                     check(pulse_cnt == c0 + 1 && last_len == pw_val, "delayed pump_ready delivers exact 1 or 255 cycles");
@@ -1049,7 +1054,8 @@ module tb_antifuse_spi_regs;
                     // Rejected write during startup wait must not drop wait or launch pulse
                     xw(A_CTRL, 8'h04);
                     check(pump_en && busy && !prog_en && !read_en, "read rejected during pump startup wait");
-                    // Wait through the entire 4096-cycle ARM_TIMEOUT window with pump_ready=0
+                    xw(A_PW, 8'd7);
+                    // A width write cannot restart the original ARM deadline.
                     tick(TB_TIMEOUT + 40);
                     check(arm_last_len == TB_TIMEOUT, "wait strictly bounded by ARM_TIMEOUT cycles");
                     check(pulse_cnt == c0 && prog_cycles == p0, "undervoltage pump produces zero prog_en cycles");
@@ -1521,6 +1527,10 @@ module tb_antifuse_spi_regs;
             xw(A_CTRL, 8'h04); wait_idle;                   // a read strobe between the pulses
             xr(A_TTB_ST); check(rd == TS_DET, "a read strobe leaves the result");
             ttb_time_rd;  check({th, tl} == 16'd4, "TTB_TIME readback");
+            xw(A_TTB, 8'h00);
+            xr(A_TTB); check(rd == 8'h00, "capture disabled");
+            xr(A_TTB_ST); check(rd == TS_DET, "disabling capture preserves the hit");
+            ttb_time_rd;  check({th, tl} == 16'd4, "disabling capture preserves both time bytes");
             xw(A_CTRL, 8'h01);
             xr(A_TTB_ST); check(rd == 8'h00, "the next accepted arm clears TTB_STATUS");
             ttb_time_rd;  check({th, tl} == 16'h0000, "the next accepted arm clears TTB_TIME");
@@ -1528,7 +1538,7 @@ module tb_antifuse_spi_regs;
             tick(TB_TIMEOUT + 20);
             xr(A_TTB_ST); check(rd == 8'h00, "an arm that times out leaves no result");
             // the next pulse, capture switched off, leaves zeros as well
-            xw(A_TTB, 8'h00); xw(A_PW, 8'd40); xw(A_CTRL, 8'h01); c0 = pulse_cnt;
+            xw(A_PW, 8'd40); xw(A_CTRL, 8'h01); c0 = pulse_cnt;
             fire; bd_in_cycle(6); wait_idle; tick(4);
             check(pulse_cnt == c0 + 1 && last_len == 40, "pulse with capture off");
             xr(A_TTB_ST); check(rd == 8'h00, "no result with capture off");

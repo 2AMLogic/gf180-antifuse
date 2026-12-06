@@ -282,11 +282,13 @@ values this architecture record invents.
 > = 1..65535 `clk` cycles. `PULSE_WIDTH` alone keeps its meaning and its
 > reset value; with `TTB_CTRL` and `PULSE_WIDTH_H` at their reset values the
 > pulse is the fixed-width pulse of this section and `bd_detect` has no
-> effect. `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape and follow item 6 of
-> the program sequence below. Address `0x08` stays unused (its write frame is
-> 3 bits from `FIRE`). Addresses `0x00`–`0x05` and `0x78`, A1 and everything
-> else in §5 are unchanged. Registers, behaviour, time base and figures:
-> [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) § 7.
+> effect. Disabling capture preserves the last status and timestamp until an
+> accepted ARM or reset. Step 4 below specifies the pulse duration. Step 6
+> applies the idle-arm disarm rule to pulse-shape writes. Once FIRE commits,
+> a target or width write during pump wait is rejected. The original target,
+> width and ARM deadline still govern that FIRE. Address `0x08` stays unused
+> (its write frame is 3 bits from `FIRE`). Section 7 of the [capture decision](time-to-breakdown-decision.md)
+> gives the register behavior and measured timing.
 
 **Physical/protocol layer.** SPI slave, mode 0 (CPOL=0, CPHA=0), MSB-first,
 4-wire (`SCLK`, `MOSI`, `MISO`, `CS_N`, active-low chip select). I/O pads
