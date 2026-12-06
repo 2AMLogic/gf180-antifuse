@@ -16,16 +16,17 @@ are parts 2 and 3 (#814, #815).
 
 ## Results so far
 
-The latest record is [`20261206-173901-cb7ff8c`](records/20261206-173901-cb7ff8c.md): 2 decks, 450
-simulated units, every one with a saved reading and none carrying an engine
-diagnostic.
+The corrected record covers both decks and all 450 simulated units. Each unit has
+all 1,040 requested readings and none carries an engine diagnostic. The record
+reuses the original fleet reports and netlist snapshot.
+[Corrected record](records/20261206-200123-88ec26f.md)
 
 | question, as filed in the issue | reading, as wired (`sig_bl`) | PL-driven (`sig_pl`) |
 |---|---|---|
 | which observables separate an intact cell from a broken-down one at every corner and quantile | all six: `V(RB_TOP)`, `V(BL)`, the switch drop, the ballast drop and the leg current in both branches, 225 of 225 units each, over 9.50 .. 9.85 V and z = -3 .. +3 | all six |
 | which admit one common threshold over the whole pad ladder | five: `V(BL)` by 0.231 V at the worst case (intact at or above 9.500 V, formed at or below 9.269 V), the switch drop by 0.0222 V, the ballast drop by 0.5232 V, and the leg current by 87 uA against an intact 3.9 nA at most on the VPP feed (2.2e4x) and 0.49 nA in the BL branch (1.8e5x) | the same five |
 | which do not | `V(RB_TOP)`: it follows the pad, 9.500 V intact at a 9.50 V pad against 9.827 V formed at 9.85 V and z = +3. Each pad voltage separates on its own, by 0.022 V | the same |
-| the earliest time after `PROG_EN` from which the separation holds, over every corner, draw and pad voltage | the BL-branch current from 2 ns, the VPP-feed current from 3 ns, the switch drop from 5 ns, the ballast drop from 6 ns, `V(BL)` from 8 ns (6 ns within one pad voltage); `V(RB_TOP)` never over the whole ladder, 5 ns within one pad voltage | the same |
+| first sample after `PROG_EN` from which each fixed settled midpoint classifies every corner, draw and pad voltage through 50 ns | both leg currents and both voltage drops from 8 ns, `V(BL)` from 10 ns. `V(RB_TOP)` has no common threshold | both leg currents from 6 ns, both voltage drops from 8 ns, `V(BL)` from 10 ns. `V(RB_TOP)` has no common threshold |
 | the intact cell through the `PROG_EN` edge | `RB_TOP` settles 2 .. 4 ns after `PROG_EN` and the switched line 6 .. 10 ns after it; the line's charging transient reaches 7.17 V across the switch, 5.97 V across the ballast, 1.7 mA in the VPP feed and 0.9 mA in the BL branch, on the formed side of every threshold until it decays | the same |
 
 What the numbers say:
@@ -41,10 +42,10 @@ What the numbers say:
   worst case, because the intact line follows the pad and the comparison spans
   the ladder. The formed current is 2.2e4x the intact VPP feed and 1.8e5x the
   intact BL branch.
-- **The intact edge transient is on the formed side of every threshold.**
-  A detector cannot decide during the line's charging: the earliest sustained
-  separation is 2 ns for the BL-branch current and 8 ns for `V(BL)`, at the
-  sample grid of the decks.
+- **Line charging delays fixed-threshold detection.** Across the pad ladder,
+  the as-wired BL-branch midpoint of 43.26405 µA classifies every sampled
+  state from 8 ns through 50 ns. The 9.384615 V `V(BL)` midpoint does so
+  from 10 ns. Section 2 of the record gives each pad's midpoint and onset.
 - **`V(RB_TOP)` needs a pad-referenced threshold.** It moves only by the
   switch's own drop, 0.022 V at the worst case, on top of the pad voltage; it
   separates within a pad voltage but not across the 9.50 .. 9.85 V ladder.
@@ -57,7 +58,7 @@ What the numbers say:
 **Reading.** Six of the six observables separate an intact cell from a broken-down one at every corner and quantile by the deadline; five of them admit one common threshold over the whole 9.50 .. 9.85 V pad ladder; `V(RB_TOP)` does not, because it follows the pad.
 
 The PL-driven deck is a comparison, labeled apart in every table: the bench
-puts the leg's output on `PLG_I` and holds `BLG_I` at 0 V. The drive orientation changes no verdict. Its intact floor of the two currents is the higher at hot corners (43 nA at most on the VPP feed against 3.9 nA as wired), so its formed-to-intact ratios are the lower (2.3e3x and 2.5e3x). That floor is the stock cell's own leakage under the reversed cell voltage, read through the leg, not a property of the leg.
+puts the leg's output on `PLG_I` and holds `BLG_I` at 0 V. The settled separation verdicts agree for the two orientations. Its intact floor of the two currents is the higher at hot corners (43 nA at most on the VPP feed against 3.9 nA as wired), so its formed-to-intact ratios are the lower (2.3e3x and 2.5e3x). That floor is the stock cell's own leakage under the reversed cell voltage, read through the leg, not a property of the leg.
 
 ## Device under test
 
@@ -139,6 +140,7 @@ python3 sim/breakdown-detect/run_experiment.py --probe DECK [--corner PROCESS:TE
 python3 sim/breakdown-detect/run_experiment.py [--only DECK,...] [--note TEXT]        # batch fleet, both decks
 python3 sim/breakdown-detect/run_experiment.py --resume RECORD_ID
 python3 sim/breakdown-detect/run_experiment.py --render RECORD_ID   # then --publish RECORD_ID
+python3 sim/breakdown-detect/run_experiment.py --correct PUBLISHED_RECORD_ID
 ```
 
 Default mode submits every deck to the Spot fleet and never falls back to a
@@ -148,7 +150,12 @@ is the committed index and the store holds the only copy. A deck with a unit
 that did not converge is refused: the record is not written. `--defer`
 returns once the reports are on disk, for a run whose record is to be
 checked first (`--render` writes the record, `--publish` stores the run).
-`--render` of a published run fetches only its provenance and its reports.
+For a published run, `--correct` fetches the provenance and the saved deck
+reports named in the manifest, checks the run's DUT hashes against the
+checkout and frozen snapshot, and writes a new record that cites the source.
+Resume also verifies the input hashes before staging a deck. Rendering
+requires one passing unit at each expected coordinate and a finite value for
+each requested measurement.
 
 ## Layout
 
