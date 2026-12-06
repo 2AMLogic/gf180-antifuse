@@ -98,7 +98,11 @@ longer matters; the control reproduces PR #640 either way.
   (`sim/demo-legs-post-layout/`'s `ride`).
 - Breakdown parameters from `design/breakdown/breakdown_params.spice` with
   PR #640's 9.0 V at 1 us sensitivity point; success is a latched state
-  (`st >= 0.99`) at the deadline, one 20 MHz clock after the onset.
+  (`st >= 0.99`) at the deadline, one 20 MHz clock after the onset. `st` is
+  the breakdown model's own state node, read at fixed instants: it exists
+  only in simulation, and the endpoint is a pass/fail at one pulse width, not
+  a time measurement
+  ([`spec/time-to-breakdown-decision.md`](../../spec/time-to-breakdown-decision.md)).
 - Monte Carlo: `klt sim` `monte_carlo`, 100 samples per PVT point, a seed per
   process corner, 95 % Wilson intervals; half-formed filaments are
   inconclusive and never counted as a pass. The stock devices' mismatch is
