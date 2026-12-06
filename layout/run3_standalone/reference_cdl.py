@@ -263,24 +263,15 @@ def build_variant_cdl(variant: str, array_ref_text: str, pad_meta: dict) -> str:
 
     # Array macro call
     if variant == "array_32x32":
-        arr_nets = (
-            [f"RSEL_{i}" for i in range(32)]
-            + [f"CSEL_{i}" for i in range(32)]
-            + ["BLG_I_MON", "PLG_I", "BLG_II", "PLG_II", "BLG_III", "PLG_III",
-               "VDDH_I", "VDDH_II", "VDDH_III", "VDDL", "VSS"]
-        )
-    elif variant == "region_i":
-        arr_nets = (
-            [f"RSEL_{i}" for i in range(32)]
-            + [f"CSEL_{i}" for i in range(11)]
-            + ["BLG_I_MON", "PLG_I", "VDDH_I", "VDDL", "VSS"]
-        )
+        arr_bus_pins = ["BLG_I_MON", "PLG_I", "BLG_II", "PLG_II", "BLG_III", "PLG_III",
+                        "VDDH_I", "VDDH_II", "VDDH_III", "VDDL", "VSS"]
     else:
-        arr_nets = (
-            [f"RSEL_{i}" for i in range(3)]
-            + [f"CSEL_{i}" for i in range(3)]
-            + ["BLG_I_MON", "PLG_I", "VDDH_I", "VDDL", "VSS"]
-        )
+        arr_bus_pins = ["BLG_I_MON", "PLG_I", "VDDH_I", "VDDL", "VSS"]
+    arr_nets = (
+        [f"RSEL_{i}" for i in range(n_rows)]
+        + [f"CSEL_{i}" for i in range(n_cols)]
+        + arr_bus_pins
+    )
     lines.append(" ".join(["XARRAY", *arr_nets, array_subckt]))
     lines.append(f".ENDS {top_name}")
     return "\n".join(lines) + "\n"
