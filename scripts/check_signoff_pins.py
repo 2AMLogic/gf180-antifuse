@@ -82,10 +82,8 @@ def verify_routed_sdf(citation: dict, report: dict, sdf: Path | None = None) -> 
 def verify_lvs_gds_pin(root: Path, citation: dict) -> None:
     """Bind the 4.digital LVS citation to the routed GDS it was extracted from.
 
-    The LVS report pins the extracted SPICE, not the GDS. rtl/pnr/run_lvs.sh
-    records the GDS digest it extracted from beside the GDS; the citation names
-    both files and this check requires the recorded digest to equal the GDS's
-    current bytes, so a re-routed GDS cannot inherit a stale LVS verdict.
+    rtl/pnr/run_lvs.sh records the routed GDS digest in a sidecar as well
+    as in the LVS report. Check the sidecar against the current GDS bytes.
     """
     gds_ref, pin_ref = citation.get("gds"), citation.get("gds_pin")
     if not isinstance(gds_ref, str) or not isinstance(pin_ref, str):

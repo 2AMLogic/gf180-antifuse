@@ -25,8 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = ROOT / "layout"
 ARRAY = LAYOUT / "array_32x32"
 LEGS = LAYOUT / "demo_legs"
+TEST_PATH = LAYOUT / "test_path"
+sys.path.insert(0, str(ROOT / "sim"))
 sys.path.insert(0, str(LAYOUT))
 import native_deck  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 try:
     import klayout.db as db
@@ -179,6 +182,40 @@ class Records(unittest.TestCase):
         self.assertEqual(tail, "e" * 3996 + "boom")
 
 
+class CdlLine(unittest.TestCase):
+    def test_states_the_sheet_resistance_law_on_the_poly_resistor_card(self):
+        for length, law in (("4u", "R=4000 A=8 P=12"), ("7.5u", "R=7500 A=15 P=19"),
+                            ("10u", "R=10000 A=20 P=24"), ("100u", "R=100000 A=200 P=204")):
+            with self.subTest(length=length):
+                self.assertEqual(native_deck.cdl_line(f"XRB A VSS VSS ppolyf_u_2k_6p0 r_width=2u r_length={length} m=1"),
+                                 f"RRB A VSS VSS ppolyf_u_2k_6p0 W=2u L={length} {law}")
+
+    def test_merges_the_drawn_fingers_of_a_transistor_card(self):
+        for fingers in ("1", "5"):
+            with self.subTest(fingers=fingers):
+                self.assertEqual(native_deck.cdl_line(f"XMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u nf={fingers} m=1"),
+                                 "MMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u")
+
+    def test_passes_deck_lines_that_are_not_instance_cards_through(self):
+        for line in (".subckt read_leg PROG_EN READ_EN VCLAMP IREF VDD VSS BL SENSE RDATA", ".ends", ""):
+            with self.subTest(line=line):
+                self.assertEqual(native_deck.cdl_line(line), line)
+
+    def test_rejects_a_transistor_card_without_the_finger_multiplicity_it_merges(self):
+        for tail in ("nf=1 m=2", "m=1", "nf=1"):
+            with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, "Unrecognized transistor multiplicity"):
+                native_deck.cdl_line(f"XM1 d g s b nfet_03v3 L=0.28u W=1u {tail}")
+
+    def test_translates_the_committed_references_into_their_committed_cdl(self):
+        """The test_path block and each leg compare against this translation line by line (issue #788)."""
+        for spice, cdl in ((TEST_PATH / "reference.spice", TEST_PATH / "native/test_path/reference.cdl"),
+                           (LEGS / "program_leg/reference.spice", LEGS / "native/program_leg/reference.cdl"),
+                           (LEGS / "read_leg/reference.spice", LEGS / "native/read_leg/reference.cdl")):
+            with self.subTest(spice=spice.relative_to(ROOT).as_posix()):
+                self.assertEqual("\n".join(native_deck.cdl_line(line) for line in spice.read_text().splitlines()) + "\n",
+                                 cdl.read_text())
+
+
 @unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
 class ReadXref(unittest.TestCase):
     def test_addressed_array_archive_strictly_matches_its_committed_verdict(self):
@@ -198,6 +235,23 @@ class ReadXref(unittest.TestCase):
                 self.assertEqual(result["circuit"], circuit)
                 self.assertEqual(result["strict_match"], strict)
                 self.assertEqual(result, {key: cases[case][key] for key in VERDICT})
+
+
+@unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
+class FaultStream(unittest.TestCase):
+    def test_test_path_lane_cut_reproduces_its_recorded_digest(self):
+        """check.py's fault copy is written by the shared timestamp-free writer, so the stream a
+        reviewer regenerates hashes to the tested_gds_sha256 native_lvs.py records (issue #795)."""
+        check = load_module(TEST_PATH / "check.py", "test_path_check")
+        with tempfile.TemporaryDirectory() as temp:
+            digests = set()
+            for i in range(2):
+                path = Path(temp) / f"lane_cut_{i}.gds"
+                check.fault_copy("lane_cut", path)
+                digests.add(native_deck.digest(path))
+        cut = json.loads((TEST_PATH / "native_results.json").read_text())["cases"]["lane_cut"]
+        self.assertEqual(digests, {cut["tested_gds_sha256"]})
+        self.assertNotEqual(cut["tested_gds_sha256"], cut["source_gds_sha256"])
 
 
 if __name__ == "__main__":

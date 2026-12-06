@@ -1,6 +1,6 @@
 2026-11-25 23:31:46 -0800: Memory Usage (105248K) : Starting running GF180MCU Klayout DRC runset on run3_top.gds
 2026-11-25 23:31:46 -0800: Memory Usage (105248K) : Ruby Version for klayout: 3.4.12
-2026-11-25 23:31:46 -0800: Memory Usage (106512K) : Input file: /Users/rwalters/GitHub/gf180-antifuse/.loom/worktrees/issue-539/layout/run3_top/run3_top.gds
+2026-11-25 23:31:46 -0800: Memory Usage (106512K) : Input file: <home>/GitHub/gf180-antifuse/.loom/worktrees/issue-539/layout/run3_top/run3_top.gds
 2026-11-25 23:31:46 -0800: Memory Usage (106512K) : DRC Run Report: drc_antenna_stage.lyrdb
 2026-11-25 23:31:46 -0800: Memory Usage (106512K) : MIM Option selected: B
 2026-11-25 23:31:46 -0800: Memory Usage (106512K) : Verbose enabled: false
@@ -114,43 +114,43 @@
 2026-11-25 23:31:46 -0800: Memory Usage (116496K) : # Setup took 0.228151 seconds
 2026-11-25 23:31:46 -0800: Memory Usage (116496K) : Starting GF180MCU DRC rules.
 2026-11-25 23:31:46 -0800: Memory Usage (116544K) : Starting DRC: executing 13 deck(s).
-2026-11-25 23:31:46 -0800: Memory Usage (116544K) : Executing deck antenna_contact from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (116544K) : Executing deck antenna_contact from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (116608K) : Executing rule ANT.8
-2026-11-25 23:31:46 -0800: Memory Usage (126752K) : Executing deck antenna_metal1 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (126752K) : Executing deck antenna_metal1 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (126752K) : Executing rule ANT.16_i_ANT.2
 2026-11-25 23:31:46 -0800: Memory Usage (127472K) : Executing rule ANT.16_ii_ANT.2
-2026-11-25 23:31:46 -0800: Memory Usage (127488K) : Executing deck antenna_metal2 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (127488K) : Executing deck antenna_metal2 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (127488K) : Executing rule ANT.16_i_ANT.3
 2026-11-25 23:31:46 -0800: Memory Usage (128192K) : Executing rule ANT.16_ii_ANT.3
-2026-11-25 23:31:46 -0800: Memory Usage (128272K) : Executing deck antenna_metal3 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (128272K) : Executing deck antenna_metal3 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (128272K) : Executing rule ANT.16_i_ANT.4
 2026-11-25 23:31:46 -0800: Memory Usage (132208K) : Executing rule ANT.16_ii_ANT.4
-2026-11-25 23:31:46 -0800: Memory Usage (132256K) : Executing deck antenna_metal4 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (132256K) : Executing deck antenna_metal4 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (132256K) : Executing rule ANT.16_i_ANT.5
 2026-11-25 23:31:46 -0800: Memory Usage (132368K) : Executing rule ANT.16_ii_ANT.5
 2026-11-25 23:31:46 -0800: Memory Usage (132448K) : Executing rule ANT.16_iii_ANT.15_M4_MIMB
-2026-11-25 23:31:46 -0800: Memory Usage (132464K) : Executing deck antenna_metal5 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (132464K) : Executing deck antenna_metal5 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (132464K) : Executing rule ANT.16_i_ANT.6
 2026-11-25 23:31:46 -0800: Memory Usage (136320K) : Executing rule ANT.16_ii_ANT.6
 2026-11-25 23:31:46 -0800: Memory Usage (136416K) : Executing rule ANT.16_iii_ANT.15_M5_MIMB
-2026-11-25 23:31:46 -0800: Memory Usage (136432K) : Executing deck antenna_metaltop from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
-2026-11-25 23:31:46 -0800: Memory Usage (136432K) : Executing deck antenna_poly2 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (136432K) : Executing deck antenna_metaltop from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (136432K) : Executing deck antenna_poly2 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (136432K) : Executing rule ANT.1
-2026-11-25 23:31:46 -0800: Memory Usage (138128K) : Executing deck antenna_via1 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (138128K) : Executing deck antenna_via1 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (138128K) : Executing rule ANT.16_i_ANT.9
 2026-11-25 23:31:46 -0800: Memory Usage (138176K) : Executing rule ANT.16_ii_ANT.9
-2026-11-25 23:31:46 -0800: Memory Usage (138192K) : Executing deck antenna_via2 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (138192K) : Executing deck antenna_via2 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (138192K) : Executing rule ANT.16_i_ANT.10
 2026-11-25 23:31:46 -0800: Memory Usage (138208K) : Executing rule ANT.16_ii_ANT.10
-2026-11-25 23:31:46 -0800: Memory Usage (138224K) : Executing deck antenna_via3 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (138224K) : Executing deck antenna_via3 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (138224K) : Executing rule ANT.16_i_ANT.11
 2026-11-25 23:31:46 -0800: Memory Usage (138240K) : Executing rule ANT.16_ii_ANT.11
 2026-11-25 23:31:46 -0800: Memory Usage (138272K) : Executing rule ANT.16_iii_ANT.15_V3_MIMB
-2026-11-25 23:31:46 -0800: Memory Usage (138288K) : Executing deck antenna_via4 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (138288K) : Executing deck antenna_via4 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (138288K) : Executing rule ANT.16_i_ANT.12
 2026-11-25 23:31:46 -0800: Memory Usage (138304K) : Executing rule ANT.16_ii_ANT.12
 2026-11-25 23:31:46 -0800: Memory Usage (138320K) : Executing rule ANT.16_iii_ANT.15_V4_MIMB
-2026-11-25 23:31:46 -0800: Memory Usage (138336K) : Executing deck antenna_via5 from /Users/rwalters/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
+2026-11-25 23:31:46 -0800: Memory Usage (138336K) : Executing deck antenna_via5 from <home>/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb
 2026-11-25 23:31:46 -0800: Memory Usage (138608K) : 
 2026-11-25 23:31:46 -0800: Memory Usage (138608K) : DRC RESULT: FAILURE (29 violation(s))
 2026-11-25 23:31:46 -0800: Memory Usage (138608K) : Violated Rules:

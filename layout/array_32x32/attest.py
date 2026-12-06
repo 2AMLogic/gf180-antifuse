@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["klayout==0.30.13"]
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
 # ///
 """Bind T1 analog item 2 to a fresh rebuild of the full addressed array."""
 import argparse

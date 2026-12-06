@@ -1,0 +1,436 @@
+{
+  "native_drc": {
+    "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+    "klayout_version": "KLayout 0.30.12",
+    "platform": "linux-x86_64",
+    "run_mode": "deep",
+    "suites": {
+      "antenna": {
+        "by_cell": {},
+        "by_rule": {},
+        "by_rule_cell": {},
+        "categories_total": 24,
+        "decks": "antenna",
+        "total_markers": 0,
+        "verdict": "clean"
+      },
+      "density": {
+        "by_cell": {
+          "run3_standalone_demo_top": 2
+        },
+        "by_rule": {
+          "M1.4": 1,
+          "PL.8": 1
+        },
+        "by_rule_cell": {
+          "M1.4::run3_standalone_demo_top": 1,
+          "PL.8::run3_standalone_demo_top": 1
+        },
+        "categories_total": 2,
+        "decks": "density",
+        "total_markers": 2,
+        "verdict": "violations"
+      },
+      "geometry": {
+        "by_cell": {},
+        "by_rule": {},
+        "by_rule_cell": {},
+        "categories_total": 737,
+        "decks": "all,-antenna,-density,-cup",
+        "total_markers": 0,
+        "verdict": "clean"
+      }
+    },
+    "variant": "D"
+  },
+  "native_lvs": {
+    "blackboxed_cells": [],
+    "circuits": {
+      "antifuse_digital_top": {
+        "layout_devices": {
+          "nfet_05v0": 2306,
+          "pfet_05v0": 2373
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 4679
+          },
+          "net": {
+            "Match": 2243,
+            "MatchWithWarning": 60
+          },
+          "pin": {
+            "Match": 23
+          }
+        },
+        "status": "Match"
+      },
+      "array_3x3": {
+        "layout_devices": {
+          "cap_nmos_03v3": 9,
+          "nfet_06v0": 9
+        },
+        "pairs": {
+          "circuit": {
+            "Match": 12
+          },
+          "device": {
+            "Match": 18
+          },
+          "net": {
+            "Match": 38
+          },
+          "pin": {
+            "Match": 11
+          }
+        },
+        "status": "Match"
+      },
+      "demo_legs": {
+        "pairs": {
+          "circuit": {
+            "Match": 2
+          },
+          "device": {},
+          "net": {
+            "Match": 9
+          },
+          "pin": {
+            "Match": 9
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__asig_5p0": {
+        "layout_devices": {
+          "cap_nmos_06v0": 1,
+          "diode_pd2nw_06v0": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 2
+          },
+          "net": {
+            "Match": 3
+          },
+          "pin": {
+            "Match": 3
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__bi_24t": {
+        "layout_devices": {
+          "cap_nmos_06v0": 1,
+          "diode_pd2nw_06v0": 11,
+          "nfet_06v0": 83,
+          "nfet_06v0_dss": 8,
+          "pfet_06v0": 83,
+          "pfet_06v0_dss": 8,
+          "ppolyf_u": 4
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 198
+          },
+          "net": {
+            "Match": 86,
+            "MatchWithWarning": 2
+          },
+          "pin": {
+            "Match": 13
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__cor": {
+        "layout_devices": {
+          "cap_nmos_06v0": 3,
+          "nfet_06v0": 8,
+          "pfet_06v0": 6,
+          "ppolyf_u": 2
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 19
+          },
+          "net": {
+            "Match": 12
+          },
+          "pin": {
+            "Match": 4
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__dvdd": {
+        "layout_devices": {
+          "cap_nmos_06v0": 2,
+          "nfet_06v0": 4,
+          "pfet_06v0": 3,
+          "ppolyf_u": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 10
+          },
+          "net": {
+            "Match": 6
+          },
+          "pin": {
+            "Match": 2
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__dvss": {
+        "layout_devices": {
+          "cap_nmos_06v0": 2,
+          "nfet_06v0": 4,
+          "pfet_06v0": 3,
+          "ppolyf_u": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 10
+          },
+          "net": {
+            "Match": 6
+          },
+          "pin": {
+            "Match": 2
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__fill10": {
+        "layout_devices": {
+          "cap_nmos_06v0": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 1
+          },
+          "net": {
+            "Match": 2
+          },
+          "pin": {
+            "Match": 2
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__fill5": {
+        "layout_devices": {
+          "cap_nmos_06v0": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 1
+          },
+          "net": {
+            "Match": 2
+          },
+          "pin": {
+            "Match": 2
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__in_c": {
+        "layout_devices": {
+          "cap_nmos_06v0": 1,
+          "diode_pd2nw_06v0": 7,
+          "nfet_06v0": 83,
+          "nfet_06v0_dss": 8,
+          "pfet_06v0": 80,
+          "pfet_06v0_dss": 8,
+          "ppolyf_u": 4
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 191
+          },
+          "net": {
+            "Match": 81,
+            "MatchWithWarning": 2
+          },
+          "pin": {
+            "Match": 8
+          }
+        },
+        "status": "Match"
+      },
+      "gf180mcu_fd_io__in_s": {
+        "layout_devices": {
+          "cap_nmos_06v0": 1,
+          "diode_pd2nw_06v0": 7,
+          "nfet_06v0": 83,
+          "nfet_06v0_dss": 8,
+          "pfet_06v0": 80,
+          "pfet_06v0_dss": 8,
+          "ppolyf_u": 4
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 191
+          },
+          "net": {
+            "Match": 81,
+            "MatchWithWarning": 2
+          },
+          "pin": {
+            "Match": 8
+          }
+        },
+        "status": "Match"
+      },
+      "ls_hv06": {
+        "layout_devices": {
+          "nfet_03v3": 1,
+          "nfet_06v0": 2,
+          "pfet_03v3": 1,
+          "pfet_06v0": 2
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 6
+          },
+          "net": {
+            "Match": 7
+          },
+          "pin": {
+            "Match": 6
+          }
+        },
+        "status": "Match"
+      },
+      "pg_n06": {
+        "layout_devices": {
+          "nfet_06v0": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 1
+          },
+          "net": {
+            "Match": 2,
+            "MatchWithWarning": 2
+          },
+          "pin": {
+            "Match": 4
+          }
+        },
+        "status": "Match"
+      },
+      "program_leg": {
+        "layout_devices": {
+          "nfet_03v3": 7,
+          "nfet_06v0": 2,
+          "pfet_03v3": 7,
+          "pfet_06v0": 3,
+          "ppolyf_u_2k_6p0": 1
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 20
+          },
+          "net": {
+            "Match": 16
+          },
+          "pin": {
+            "Match": 6
+          }
+        },
+        "status": "Match"
+      },
+      "read_leg": {
+        "layout_devices": {
+          "nfet_03v3": 11,
+          "nfet_06v0": 1,
+          "pfet_03v3": 10
+        },
+        "pairs": {
+          "circuit": {},
+          "device": {
+            "Match": 22
+          },
+          "net": {
+            "Match": 18
+          },
+          "pin": {
+            "Match": 9
+          }
+        },
+        "status": "Match"
+      },
+      "run3_standalone_demo_top": {
+        "pairs": {
+          "circuit": {
+            "Match": 243
+          },
+          "device": {},
+          "net": {
+            "Match": 88
+          },
+          "pin": {
+            "Match": 49
+          }
+        },
+        "status": "Match"
+      }
+    },
+    "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+    "io_cdl_note": "Zero blackboxing: 100% of padring, digital, legs, and array transistors, capacitors, resistors, and diodes are extracted by pinned gf180mcu.lvs (standard cells and bitcells flattened into their parent macros before align). Seven diode_nd2ps_06v0 lines in padring/io_subset.cdl are omitted because stock gf180mcu.lvs (diode_extraction.lvs:40) requires lvpwell_con, absent outside DNWELL in foundry gf180mcu_fd_io GDS.",
+    "poly_res": "2k",
+    "run_mode": "deep",
+    "strict_pin_match": false,
+    "top_cell": "run3_standalone_demo_top",
+    "top_pairs": {
+      "circuit": {
+        "Match": 243
+      },
+      "device": {},
+      "net": {
+        "Match": 88
+      },
+      "pin": {
+        "Match": 49
+      }
+    },
+    "top_pin_name_differences": [
+      [
+        "VSS,VSS_ANALOG",
+        "VSS"
+      ]
+    ],
+    "top_status": "Match",
+    "verdict": "match"
+  },
+  "oas_sha256": "2a376ccc759a3522369778a27af6d53e351ac9ab7b5f119aa3c8596e51e9c856",
+  "physical_probe": {
+    "checked_nets": 39,
+    "cob_pad_openings_matched": 56,
+    "opens": [],
+    "pass": true,
+    "shorts": []
+  },
+  "platform": "linux-x86_64",
+  "reference_cdl_sha256": "61ee09f7d4a6e3c419cbfea131da4ad64410d4e41f78eb0c383c267b1e1da05b",
+  "schema": "run3-standalone-verification/1",
+  "top_cell": "run3_standalone_demo_top",
+  "variant": "demo_top"
+}

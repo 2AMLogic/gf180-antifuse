@@ -1,0 +1,139 @@
+{
+  "schema": "run3-test-path-pad-table/1",
+  "source_record": "spec/run3-test-path-decision.md",
+  "frame": {
+    "reference": "spec/run3-test-chip-floorplan.md, the standard quarter slot",
+    "positions": 56,
+    "signal_sites": 48,
+    "power_sites": 8,
+    "site_types": {
+      "bidirectional": 38,
+      "input-only": 6,
+      "analog": 4
+    }
+  },
+  "baseline": {
+    "source": "layout/demo_top/pad_table.json, the nine-bit demo's four-pad baseline",
+    "dedicated": 4,
+    "host_shared": 14
+  },
+  "pads": [
+    {
+      "pad": "TP01",
+      "signal": "BLT",
+      "direction": "analog (bench sources and senses)",
+      "slot_type": "bare site",
+      "protection": "none: bond metal and passivation opening only",
+      "block_pin": "BTF",
+      "note": "Low-leakage force pad. The bench source-meter forces the read or calibration voltage here and reads the current through the force switch MTSW. Fragile in handling: keep shorted to BGRD when not bonded."
+    },
+    {
+      "pad": "TP02",
+      "signal": "BGRD",
+      "direction": "analog (bench drives)",
+      "slot_type": "bare site",
+      "protection": "none: bond metal and passivation opening only",
+      "block_pin": null,
+      "note": "Guard pad, the neighbour of BLT. The bench drives it to the force potential so surface leakage is collected before it reaches BLT; it has no on-die connection. BLT's other neighbour is BLP, which the bench holds at the same potential while BLT is in use."
+    },
+    {
+      "pad": "TP03",
+      "signal": "BLS",
+      "direction": "analog (bench senses)",
+      "slot_type": "analog site",
+      "protection": "standard: the pad library's analog cell, with its clamps",
+      "block_pin": "BTS",
+      "note": "Sense pad. A high-impedance voltmeter reads the bit-line node voltage here through the sense switch MNSW; the pad cell's own leakage is in the path, so it is used for programmed-cell readings only."
+    },
+    {
+      "pad": "TP04",
+      "signal": "BLP",
+      "direction": "analog (bench sources and senses)",
+      "slot_type": "analog site",
+      "protection": "standard: the pad library's analog cell, with its clamps",
+      "block_pin": "BTP",
+      "note": "The normally-protected alternative to BLT on the same force node, behind the protected-pad switch MPSW: the robust route when a protected pad can be used."
+    },
+    {
+      "pad": "TP05",
+      "signal": "TS_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "input-only site",
+      "protection": "standard input pad cell",
+      "block_pin": "TS_EN",
+      "note": "Force-switch enable, static. On-die it is ANDed with NOT PROG_EN, so a program pulse turns the switch off whatever the bench holds here."
+    },
+    {
+      "pad": "TP06",
+      "signal": "SN_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "input-only site",
+      "protection": "standard input pad cell",
+      "block_pin": "SN_EN",
+      "note": "Sense-switch enable, static; separately controlled so the sense pad's leakage can be left off an intact-cell reading."
+    },
+    {
+      "pad": "TP07",
+      "signal": "PT_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "input-only site",
+      "protection": "standard input pad cell",
+      "block_pin": "PT_EN",
+      "note": "Protected-pad switch enable, static: selects BLP instead of the bare force pad."
+    },
+    {
+      "pad": "TP08",
+      "signal": "CS_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "input-only site",
+      "protection": "standard input pad cell",
+      "block_pin": "CS_EN",
+      "note": "Calibration short: the force switch and a second switch in series to VSS, the rung that gives the switch-and-route term."
+    },
+    {
+      "pad": "TP09",
+      "signal": "C1_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "bidirectional site",
+      "protection": "standard pad cell, driver disabled",
+      "block_pin": "C1_EN",
+      "note": "Calibration rung 1 enable: a 2 x 4 um ppolyf_u_2k_6p0 body, nominal 4 kohm. The frame has six input-only sites and this is the seventh enable."
+    },
+    {
+      "pad": "TP10",
+      "signal": "C2_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "input-only site",
+      "protection": "standard input pad cell",
+      "block_pin": "C2_EN",
+      "note": "Calibration rung 2 enable: 2 x 10 um, nominal 10 kohm."
+    },
+    {
+      "pad": "TP11",
+      "signal": "C3_EN",
+      "direction": "input (bench drives)",
+      "slot_type": "input-only site",
+      "protection": "standard input pad cell",
+      "block_pin": "C3_EN",
+      "note": "Calibration rung 3 enable: 2 x 100 um, nominal 100 kohm."
+    }
+  ],
+  "totals": {
+    "pads": 11,
+    "by_slot_type": {
+      "bare site": 2,
+      "analog site": 2,
+      "input-only site": 6,
+      "bidirectional site": 1
+    },
+    "baseline_positions": 18,
+    "positions_used": 29,
+    "positions_free": 27,
+    "unprotected_sites": 2
+  },
+  "reserved_core_site": {
+    "for": "the sibling canary gf180-current-adc, if that block is ready",
+    "node": "BTS, the sense node, through a second sense switch or the same one",
+    "status": "reserved core site; the die is complete without it"
+  }
+}

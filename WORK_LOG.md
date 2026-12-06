@@ -9,6 +9,61 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #804**: refactor(run3_standalone): replace the private worker CLI with a one-worker spawn pool
+- **PR #802**: refactor(layout): reuse cdl_line in the Run 3 standalone CDL
+- **PR #801**: docs(array_32x32): repeat the MDN.10d orientation controls on Ubuntu
+- **PR #798**: fix(layout): write the test_path fault copy through the timestamp-free writer
+- **Issue #803** (closed): Remove the private worker CLI from the Run 3 standalone generator
+- **Issue #800** (closed): Reuse the block-level resistor and MOS conversion in Run 3 standalone CDL
+- **Issue #795** (closed): Make the test_path lane-cut GDS digest reproducible
+- **PR #793**: docs(roadmap): record the sim-bytes drop as closed, not blocked
+- **PR #757**: spec: except MDN.10d on the rotated Region II access transistors as a deck artefact
+- **PR #794**: docs: record the access-device overstress selection and VPP bound
+- **PR #791**: refactor(layout): share cdl_line through native_deck
+- **Issue #790** (closed): docs/ROADMAP.md: drop the stale #225 lines (closed as superseded by the #346 grandfather ruling)
+- **Issue #789** (closed): Record the Run 3 access-device overstress condition and bench source requirements V1–V4 in spec/run3-bench-plan.md
+- **Issue #788** (closed): Share cdl_line between demo_legs and test_path native_lvs runners
+- **PR #784**: docs: record the breakdown-detect finding for the time-to-breakdown capture
+- **PR #787**: feat: bit-line test path for direct cell resistance measurement
+- **PR #785**: feat(layout): add standalone quarter-slot top with swappable array variants
+- **Issue #225** (closed): Drop committed sim bytes already stored via klt artifact (cell-breakdown-model, program-bias-scheme)
+- **Issue #775** (closed): Run 3 demo cell at the proposed VPP envelope: access-device overstress needs a ruling
+- **Issue #781** (closed): Direct resistance measurement: bit-line test path, low-leakage guarded pad and calibration resistors
+- **Issue #779** (closed): Run 3 shared full-slot die: antifuse macro with swappable array (32 × 32, Region I, nine-bit fallback)
+
+### 2026-12-05
+
+- **PR #782**: feat(erc): supply and well-tie check on the routed demo_top with negative controls
+- **Issue #778** (closed): Run klt erc supply and well-tie checks on the routed nine-bit demo_top and commit the report
+- **PR #776**: feat(sim): reproduce the PR #640 cell findings on the drawn Run 3 demo cell, VPP pad as source
+- **Issue #770** (closed): Run 3 demo cell: check access-device stress, hold current and VPP rise-time sensitivity with the pad as source
+- **PR #774**: docs(array_32x32): record the cause of the KLT 0.9.2 LVS mismatch
+- **Issue #762** (closed): Find the cause of the KLT 0.9.2 LVS mismatch on the compact array_32x32
+- **PR #773**: chore: replace machine-path prefixes in 28 committed reports
+- **Issue #759** (closed): Machine paths in tracked reports and in closed issue #37
+- **PR #771**: docs(array_32x32): name Ubuntu x86-64 the native DRC reference on a second matching run
+- **Issue #760** (closed): Native DRC marker counts vary between macOS runs (MDP.4b); Ubuntu reference rests on one run
+- **PR #769**: docs: restate README and ROADMAP status from a 2026-12-05 re-check
+- **PR #768**: chore: remove six unreferenced by-products, name three kept reports
+- **PR #767**: fix: run KLayout-dependent layout tests in CI, failing on skips
+- **Issue #764** (closed): Root README and roadmap: stale tool-version, count and status statements
+- **Issue #763** (closed): Decide on nine tracked files that nothing references
+- **Issue #761** (closed): KLayout-dependent layout tests are skipped in CI
+- **PR #758**: docs: index unlisted spec records, experiments and directories
+
+### 2026-12-04
+
+- **PR #756**: docs: record that the repo is public by operator decision
+- **PR #755**: docs(array_32x32): back the MDN.10d orientation control and record why it fires
+- **PR #752**: feat(array_32x32): compact floorplan with 9.39% open area in the device rectangle
+- **PR #751**: chore(repo-skills): install Repo Skills v0.27.8
+- **PR #747**: fix: verify digital well ties on the routed GDS
+- **Issue #631** (closed): Restore VNW and VPW in the digital LVS declaration once klt can check well pins on abstracted cells
+- **PR #484**: feat(signoff): cite digital gate-level LVS (match/match) as 4.digital
+- **Issue #176** (closed): T1 item 4 (LVS clean, digital partition): klt lvs against the gate-level netlist with power_connectivity
+
 ### 2026-12-03
 
 - **Issue #255** (closed): Measurement plan: constant-voltage time-to-breakdown statistics (Weibull slope, voltage acceleration) and a sub-programming soak

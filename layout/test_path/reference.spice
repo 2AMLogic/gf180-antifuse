@@ -1,0 +1,54 @@
+.subckt test_path PROG_EN TS_EN SN_EN PT_EN CS_EN C1_EN C2_EN C3_EN VDD VSS BLG_I BTF BTP BTS
+XMNTI ETB TS_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPTI ETB TS_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPT1 G_T PROG_EN PT_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPT2 PT_MID ETB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNT1 G_T PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNT2 G_T ETB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNNI ENB SN_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPNI ENB SN_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPN1 G_N PROG_EN PN_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPN2 PN_MID ENB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNN1 G_N PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNN2 G_N ENB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNPI EPB PT_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPPI EPB PT_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPP1 G_P PROG_EN PP_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPP2 PP_MID EPB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNP1 G_P PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNP2 G_P EPB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNSI ESB CS_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPSI ESB CS_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPS1 G_S PROG_EN PS_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPS2 PS_MID ESB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNS1 G_S PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNS2 G_S ESB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNAI EAB C1_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPAI EAB C1_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPA1 G_A PROG_EN PA_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPA2 PA_MID EAB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNA1 G_A PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNA2 G_A EAB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNBI EBB C2_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPBI EBB C2_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPB1 G_B PROG_EN PB_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPB2 PB_MID EBB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNB1 G_B PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNB2 G_B EBB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNCI ECB C3_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPCI ECB C3_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPC1 G_C PROG_EN PC_MID VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPC2 PC_MID ECB VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNC1 G_C PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMNC2 G_C ECB VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMTSW BLG_I G_T BTF VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XMNSW BLG_I G_N BTS VSS nfet_06v0 L=0.7u W=2u nf=1 m=1
+XMPSW BTF G_P BTP VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XMSSW BLG_I G_S VSS VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XMASW BLG_I G_A CAL1 VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XMBSW BLG_I G_B CAL2 VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XMCSW BLG_I G_C CAL3 VSS nfet_06v0 L=0.7u W=10u nf=5 m=1
+XRA CAL1 VSS VSS ppolyf_u_2k_6p0 r_width=2u r_length=4u m=1
+XRB CAL2 VSS VSS ppolyf_u_2k_6p0 r_width=2u r_length=10u m=1
+XRC CAL3 VSS VSS ppolyf_u_2k_6p0 r_width=2u r_length=100u m=1
+.ends

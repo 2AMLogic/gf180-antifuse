@@ -1,10 +1,10 @@
 # /// script
-# dependencies = ["klayout==0.30.13"]
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
 # ///
 """Probe the addressed array using only physical metal, vias and original pin sites."""
 import argparse
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 import sys
 import tempfile
@@ -41,6 +41,7 @@ class Target:
 
 
 TARGET = Target()
+COMPACT_SHORT = ("RSEL_1", "RSEL_2")
 
 
 def source_wiring(target):
@@ -84,10 +85,17 @@ def original_pins(layout, cell, master, pins):
     return sites
 
 
-def probe(path, fault=None, hv10_directory=None, target=TARGET):
+def probe(path, fault=None, hv10_directory=None, target=TARGET, masters_directory=None):
     layout = db.Layout()
     layout.read(str(path))
     top = layout.top_cell()
+    if layout.cell("pg60_folded") is not None:
+        if masters_directory is None:
+            from compact.build import generate_masters
+            with tempfile.TemporaryDirectory() as temp:
+                generate_masters(Path(temp))
+                return probe(path, fault, hv10_directory, target, Path(temp))
+        target = replace(target, short_nets=COMPACT_SHORT)
     for inst in top.each_inst():
         # Preserve the mask dimensions and the GF180 Manhattan manufacturing grid.
         # Orthogonal rotations and reflections preserve both. Scaled geometry does not.
@@ -122,7 +130,7 @@ def probe(path, fault=None, hv10_directory=None, target=TARGET):
         if ident.startswith("Xregion_"):
             band = ident.removeprefix("Xregion_")
             kind = target.region_cells[band]
-            master = target.region_directory(band)
+            master = masters_directory / kind if masters_directory else target.region_directory(band)
             leaf_calls = [line.split() for line in target.source.read_text().splitlines()
                           if line.startswith("Xc_") and line.split()[2].endswith("_" + band)]
             if len(leaf_calls) != target.cells_per_band[band]:
@@ -133,6 +141,8 @@ def probe(path, fault=None, hv10_directory=None, target=TARGET):
             kind, nets = selectors[ident]
             master = (hv10_directory if kind == "ls_hv10" and hv10_directory
                       else LAYOUT / "array_addressing" / kind)
+            if masters_directory is not None:
+                master = masters_directory / kind
             lines = (SOURCE.parent / (kind + ".spice")).read_text().splitlines()
             words = next(line for line in lines if line.startswith(".subckt ")).split()
             formal = [word for word in words[2:] if "=" not in word]
@@ -158,11 +168,41 @@ def probe(path, fault=None, hv10_directory=None, target=TARGET):
     return public_sites, len(connections)
 
 
+def compact_fault(layout, top, kind, sites, target):
+    if kind == "open":
+        # Cut the one via between the named M5 port and its M4 trunk.
+        at = sites[target.open_net]
+        shapes = top.shapes(layout.layer(41, 0))
+        cut, = (s for s in shapes.each() if s.bbox().contains(at))
+        cut.delete()
+        return
+    graph, conductors, _ = metal_stack_graph(layout, top)
+    def conductor(net, layer):
+        island = graph.probe_net(conductors[81], sites[net])
+        return graph.shapes_of_net(island, conductors[layer], True)
+    if kind == "bridge-open":
+        # Disconnect the shifter input at the other end of the CSEL trunk.
+        stem = conductor(target.open_net, 46)
+        shapes = top.shapes(layout.layer(40, 0))
+        cut, = (s for s in shapes.each() if not (db.Region(s.bbox()) & stem).is_empty())
+        cut.delete()
+        return
+    # A via at a real M4/M5 crossover shorts exactly these adjacent row selects.
+    a, b = COMPACT_SHORT
+    crossings = ((conductor(a, 46) & conductor(b, 81)) +
+                 (conductor(b, 46) & conductor(a, 81)))
+    at = min((p.bbox().center() for p in crossings.each()), key=lambda p: (p.x, p.y))
+    half = round(0.13 / layout.dbu)
+    top.shapes(layout.layer(41, 0)).insert(db.Box(at.x-half, at.y-half, at.x+half, at.y+half))
+
+
 def fault_copy(source, kind, sites, dest, target=TARGET):
     layout = db.Layout()
     layout.read(str(source))
     top = layout.top_cell()
-    if kind == "open":
+    if layout.cell("pg60_folded") is not None and kind in ("open", "bridge-open", "short"):
+        compact_fault(layout, top, kind, sites, target)
+    elif kind == "open":
         port = sites[target.open_net]
         x, y = port.x, port.y - round(2 / layout.dbu)
         shapes = top.shapes(layout.layer(46, 0))
@@ -213,13 +253,22 @@ def main():
     parser.add_argument("--hv10-directory", type=Path, help="Compare ls_hv10 masks and pins to this master")
     args = parser.parse_args()
     source = args.array_layout.resolve()
-    sites, count = probe(source, hv10_directory=args.hv10_directory)
-    print(f"75 pins, 256 selector macros, three complete memory regions, {count} distinct interface nets")
     with tempfile.TemporaryDirectory() as tmp:
+        layout = db.Layout()
+        layout.read(str(source))
+        masters = None
+        if layout.cell("pg60_folded") is not None:
+            from compact.build import generate_masters
+            from compact.area import require_compact
+            require_compact(layout)
+            masters = Path(tmp)
+            generate_masters(masters)
+        sites, count = probe(source, hv10_directory=args.hv10_directory, masters_directory=masters)
+        print(f"75 pins, 256 selector macros, three complete memory regions, {count} distinct interface nets")
         for kind in ("open", "bridge-open", "short"):
             fault = Path(tmp) / (kind + ".gds")
             fault_copy(source, kind, sites, fault)
-            probe(fault, kind, args.hv10_directory)
+            probe(fault, kind, args.hv10_directory, masters_directory=masters)
             print(f"Physical {kind} control detected")
         rejected = {
             "XPC_11": "Expected one physical placement for XPC_11, found 2",
@@ -231,7 +280,7 @@ def main():
             duplicate = Path(tmp) / (ident + ".gds")
             fault_copy(source, ident, sites, duplicate)
             try:
-                probe(duplicate, hv10_directory=args.hv10_directory)
+                probe(duplicate, hv10_directory=args.hv10_directory, masters_directory=masters)
             except ValueError as exc:
                 if str(exc) != reason:
                     raise

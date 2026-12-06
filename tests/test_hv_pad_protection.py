@@ -7,6 +7,7 @@ import inspect
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from unittest import mock
 SIM = Path(__file__).resolve().parent.parent / "sim"
 sys.path.insert(0, str(SIM))
 
+from harness import corners as C  # noqa: E402
 from harness import numfmt  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
@@ -349,6 +351,393 @@ class RecordTests(unittest.TestCase):
                             {"cx_f": "submit failed: offline"}, True, git_sha="abc1234")
         self.assertIn("- **Git**: `abc1234` (working tree dirty at run time)\n", record)
         self.assertTrue(record.endswith("#### `cx_f`\n\nNO RESULT: submit failed: offline\n\n"))
+
+
+# --- shared-die program path (#797) -----------------------------------------------
+
+
+def sd_rows(bd: dict, tripped_at=8.0):
+    """Synthetic passing rows of one shared-die deck on the Candidate 1 grid: the cell programs from
+    ``tripped_at`` and every rated pair reads under its limit."""
+    cand, _pdk, _defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())
+    rows = []
+    for proc in RUN.PROCS:
+        for temp in RUN.TEMPS:
+            for lv in RUN.levels(cand, vbd):
+                vals = {"vox_max": min(lv, vbd), "ifil_max": 4.8e-4 if lv >= tripped_at else 1e-9, "vpad_hold": 6.35,
+                        "vpad_max": 8.02, "ifil_hold": 2.4e-4, "ipad_max": 0.017}
+                if bd["diode"]:
+                    vals.update(ijn_max=3.3e-5, ijn_hold=2e-8, ddio_max=8.02)
+                c = {"process": proc, "temperature_c": float(temp), "supply_v": {"vamp": lv}}
+                rows.append({"cid": RUN.corner_id(c, "vpp"), "level": lv, "status": "pass", "vals": vals,
+                             "codes": V.check_sd_corner(bd, lv, vbd, 1, vals, RUN.SD_DEVICES)})
+    return rows
+
+
+def sd_dc_rows():
+    return [{"cid": C.corner_id(p, int(t), "nosupply"), "level": None, "status": "pass",
+             "vals": {f"i_{size}_{V.vtag(v)}": 1e-12 * v for size in ("a1", "a1k") for v in RUN.sd_dc_points((4.0, 7.6, 8.4, 8.8, 17.6))},
+             "codes": []}
+            for p in RUN.PROCS for t in RUN.TEMPS]
+
+
+class SharedDieConnectionTests(unittest.TestCase):
+    """Who the VPP program leg reaches in each populated variant of #779, read from its LVS reference."""
+
+    def test_region_i_is_the_legs_load_and_regions_ii_iii_are_not(self):
+        for variant, _role in RUN.SD_VARIANTS:
+            with self.subTest(variant=variant):
+                cm = RUN.connection_map(variant)
+                self.assertEqual(cm["vpp"], {"pad": "N0", "pad_cell": "asig_5p0",
+                                             "ties": ["XLEGS.VPP", "X_pad_N0_vpp.ASIG5V"]})
+                self.assertEqual(cm["leg"], {"bl": "BLG_I_MON", "bl_pad": "E16",
+                                             "ties": ["XARRAY.BLG_I", "XLEGS.BLG_I", "X_pad_E16_blg_i_mon.ASIG5V"]})
+                c1 = cm["regions"][0]
+                self.assertEqual((c1["candidate"], c1["blg"], c1["blg_top"], c1["from_vpp"]), (1, ["BLG_I"], ["BLG_I_MON"], True))
+                self.assertEqual((c1["plg"], c1["plg_pad"], c1["vddh"], c1["vddh_pad"]), (["PLG_I"], ["E11"], ["VDDH_I"], ["N8"]))
+                self.assertEqual((c1["col_gate"], c1["row_gate"], c1["shifter"], c1["wl_pin"]),
+                                 (["pg_n06"], ["pg_n06"], ["ls_hv06"], ["OUT"]))
+                self.assertEqual(cm["sha256"], RUN.CB.sha256(RUN.VARIANT_DIR / variant / "reference.cdl"))
+        primary = RUN.connection_map("array_32x32")
+        self.assertEqual([r["candidate"] for r in primary["regions"]], [1, 2, 3])
+        self.assertEqual([r["cells"] for r in primary["regions"]], [352, 352, 320])
+        c2, c3 = primary["regions"][1:]
+        self.assertEqual((c2["blg"], c2["blg_top"], c2["blg_pad"], c2["from_vpp"]), (["BLG_II"], ["BLG_II"], ["E15"], False))
+        self.assertEqual(c2["ties"], {"BLG_II": ["XARRAY.BLG_II", "X_pad_E15_blg_ii.ASIG5V"]})
+        self.assertEqual((c2["col_gate"], c2["row_gate"], c2["shifter"], c2["plg_pad"], c2["vddh_pad"]),
+                         (["pg_n10"], ["pg_n10"], ["ls_hv10"], ["E14"], ["N9"]))
+        self.assertEqual((c3["blg_top"], c3["blg_pad"], c3["from_vpp"], c3["wl_pin"]), (["BLG_III"], ["E13"], False, ["OUTB"]))
+        self.assertEqual((c3["plg_pad"], c3["vddh_pad"]), (["E12"], ["N10"]))
+        for variant in ("region_i", "demo_top"):
+            self.assertEqual([r["candidate"] for r in RUN.connection_map(variant)["regions"]], [1])
+
+    def test_sites_carry_their_committed_variant_at_the_drawn_dimensions(self):
+        cand, _pdk, defaults, _vbd = RUN.setup(1, RUN.P.resolve_pdk())
+        sites = RUN.site_leaves(RUN.PRIMARY_CDL, defaults)
+        self.assertEqual([sites[(r, c)][0] for r in (0, 1) for c in (0, 1)],
+                         ["cell_candidate1", "cell_candidate1_Amin_G2x", "cell_candidate1_Amin_G2x", "cell_candidate1"])
+        self.assertEqual(sites[(1, 1)][1], (4.2e-07, 7e-07, 1e-06, 2.8e-07))
+        self.assertEqual(sites[(1, 0)][1], (4.2e-07, 7e-07, 2e-06, 2.8e-07))
+
+    def test_pad_diode_sizes(self):
+        defaults = {"wcap": 1e-6, "lcap": 1e-6}
+        self.assertEqual(RUN.pad_diode(defaults, "a1")[:2], (1e-12, 4e-6))
+        self.assertEqual(RUN.pad_diode(defaults, "a1k")[:2], (1.024e-9, 1.28e-4))
+        with self.assertRaises(ValueError):
+            RUN.pad_diode(defaults, "a2")
+
+
+class SharedDieDeckTests(unittest.TestCase):
+    def test_every_transient_deck_builds_and_names_each_measured_node(self):
+        cand, pdk, defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())
+        defs = RUN.sd_bench_defs()
+        for bench in RUN.SD_BENCHES:
+            text, meas = RUN.sd_body(bench, defs[bench], cand, pdk, defaults, vbd)
+            with self.subTest(bench=bench):
+                self.assertIn(f"bench {bench} (tran, #797)", text)
+                for m in meas:
+                    node = m["spice"].split("v(")[1].split(")")[0]
+                    cards = [ln.strip() for ln in text.upper().splitlines()
+                             if ln.strip().startswith("B") and f" {node.upper()} 0 V" in ln]
+                    self.assertEqual(len(cards), 1, (bench, node))
+                self.assertEqual([ln for ln in text.splitlines() if ln.startswith("DJN ")], [] if bench == "sd_base" else ["DJN VSSJ PAD diode_dw2ps area=1.000000e-12 pj=4.000000e-06"] * (bench == "sd_dw2ps_a1") + ["DJN VSSJ PAD diode_dw2ps area=1.024000e-09 pj=1.280000e-04"] * (bench == "sd_dw2ps_a1k"))
+                for name in RUN.SD_NETLISTS:
+                    self.assertIn(f"* --- inlined from design/netlists/{name}.spice (sha256 ", text)
+                self.assertIn("XLEGS prog_en read_en vdd 0 blg pad program_leg", text)
+                self.assertIn("SSEL pl_1 NFSEL xsel.cn pl_1 SBD", text)
+        self.assertEqual([m["name"] for m in RUN.sd_body("sd_base", defs["sd_base"], cand, pdk, defaults, vbd)[1]][:7],
+                         ["vpad_hold", "vblg_hold", "vbl_hold", "vcn_hold", "vwl_hold", "vddh_hold", "ifil_hold"])
+        self.assertEqual([m["name"] for m in RUN.sd_body("sd_dw2ps_a1", defs["sd_dw2ps_a1"], cand, pdk, defaults, vbd)[1]][-1], "ijn_hold")
+        self.assertEqual((RUN.sd_pairs("sw"), RUN.sd_pairs("rb"), len(RUN.sd_pairs("pcs"))), (["ds", "gs", "gd"], ["ds"], 6))
+
+    def test_dc_deck_sweeps_both_pad_diodes_alone(self):
+        cand, pdk, defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())
+        lv = RUN.levels(cand, vbd)
+        text, meas = RUN.sd_dc_body(pdk, defaults, lv)
+        self.assertEqual([ln.split()[0] for ln in text.splitlines() if ln.startswith("D")], ["DJA", "DJB"])
+        self.assertIn("DJA ja dpos diode_dw2ps area=1.000000e-12 pj=4.000000e-06", text)
+        self.assertIn("DJB jb dk diode_dw2ps area=1.024000e-09 pj=1.280000e-04", text)
+        self.assertEqual(RUN.sd_dc_points(lv), (4.0, 7.6, 8.4, 8.8, 17.6, 30.4, 31.6))
+        self.assertEqual(len(meas), 14)
+        self.assertTrue(all(m["spice"].startswith(".meas dc i_") for m in meas))
+        req = RUN.sd_dc_request(pdk, meas)
+        self.assertEqual(req["analysis"], {"kind": "dc", "args": f"VDIOS {numfmt.fmt(0.0)} {numfmt.fmt(32.0)} {numfmt.fmt(0.4)}"})
+        self.assertNotIn("supply_v", req["corners"])
+        corner = {"process": "ss", "temperature_c": 125.0, "status": "pass",
+                  "measurements": [{"name": m["name"].upper(), "value": 1e-12} for m in meas]}
+        rows = RUN.sd_dc_collect({"corners": [corner]}, lv)
+        self.assertEqual(rows, [{"cid": "ss_125c_nosupply", "status": "pass",
+                                 "vals": {m["name"]: 1e-12 for m in meas}, "codes": []}])
+        self.assertEqual(RUN.sd_dc_conducting(rows, lv), {})
+        rows[0]["vals"]["i_a1k_8p4"] = 2e-6
+        self.assertEqual(RUN.sd_dc_conducting(rows, lv), {"a1k": {8.4}})
+
+
+class SharedDieRuleTests(unittest.TestCase):
+    GOOD = {"vox_max": 8.0, "ifil_max": 4.8e-4, "ifil_hold": 2.4e-4}
+    BASE, A1 = RUN.sd_bench_defs()["sd_base"], RUN.sd_bench_defs()["sd_dw2ps_a1"]
+
+    def test_programs_iff_the_level_reaches_vbd_through_the_leg(self):
+        for bd in (self.BASE, self.A1):
+            self.assertEqual(V.check_sd_corner(bd, 8.4, 8.0, 1, self.GOOD, RUN.SD_DEVICES), [])
+            self.assertEqual(V.check_sd_corner(bd, 7.6, 8.0, 1, self.GOOD, RUN.SD_DEVICES), ["function:program-state"])
+            self.assertEqual(V.check_sd_corner(bd, 8.4, 8.0, 1, {**self.GOOD, "vox_max": 7.0}, RUN.SD_DEVICES),
+                             ["function:cell-voltage-short"])
+
+    def test_every_rated_pair_is_flagged_past_its_cited_limit(self):
+        over = {**self.GOOD, "lsp2_gs": 8.02, "acc_gb": 11.3, "lcs_p1_gs": 11.3, "rb_ds": 2.3}
+        self.assertEqual(V.check_sd_corner(self.BASE, 8.8, 8.0, 1, over, RUN.SD_DEVICES),
+                         ["rating:lsp2_gs-over-6V", "rating:lcs_p1_gs-over-6V", "rating:acc_gb-over-6V"])
+        self.assertEqual(V.check_sd_corner(self.BASE, 8.8, 8.0, 1, {**self.GOOD, "rb_ds": 6.5}, RUN.SD_DEVICES),
+                         ["rating:ballast-over-6V-area(open)"])
+        self.assertEqual(V.check_sd_corner(self.BASE, 8.8, 8.0, 1, {**self.GOOD, "voxn_max": 3.5}, RUN.SD_DEVICES),
+                         ["rating:voxn-over-cap-rating"])
+        self.assertEqual(V.check_sd_corner(self.BASE, 7.6, 8.0, 1, {"vox_max": None, "ifil_max": 1e-9}, RUN.SD_DEVICES),
+                         ["no-measurement"])
+
+    def test_the_diode_is_judged_on_its_late_hold_current_and_reverse_voltage(self):
+        self.assertEqual(V.check_sd_corner(self.A1, 8.8, 8.0, 1, {**self.GOOD, "ijn_hold": 2e-6}, RUN.SD_DEVICES),
+                         ["rating:junction-conducts"])
+        self.assertEqual(V.check_sd_corner(self.A1, 8.8, 8.0, 1, {**self.GOOD, "ijn_hold": 2e-8, "ijn_max": 3.3e-5},
+                                           RUN.SD_DEVICES), [])
+        self.assertEqual(V.check_sd_corner(self.BASE, 8.8, 8.0, 1, {**self.GOOD, "ijn_hold": 2e-6}, RUN.SD_DEVICES), [])
+        self.assertEqual(V.check_sd_corner(self.A1, 17.6, 8.0, 1, {**self.GOOD, "ddio_max": 31.0}, RUN.SD_DEVICES),
+                         ["rating:pad-diode-over-bv"])
+
+    def test_dc_codes_grade_the_pad_levels_only(self):
+        lv = (4.0, 7.6, 8.4, 8.8, 17.6)
+        pa = {f"i_{size}_{V.vtag(v)}": 1e-12 * v for size in ("a1", "a1k") for v in lv}
+        self.assertEqual(V.check_sd_dc({**pa, "i_a1k_31p6": 1.29, "i_a1_31p6": 1.3e-3}, lv), [])
+        self.assertEqual(V.check_sd_dc({**pa, "i_a1_8p4": 2e-6}, lv), ["rating:pad-diode-conducts-dc"])
+
+    @staticmethod
+    def row(cid="typical_27c_vpp8p80v", level=8.8, **vals):
+        return {"cid": cid, "level": level, "status": "pass", "vals": {"ifil_max": 4.8e-4, "vpad_hold": 6.35, **vals}, "codes": []}
+
+    def test_delta_names_what_the_diode_changed_in_a_corner(self):
+        b = self.row()
+        self.assertEqual(V.sd_delta(b, self.row()), [])
+        self.assertEqual(V.sd_delta(b, self.row(ifil_max=1e-9)), ["delta:program-state"])
+        d = self.row(ijn_hold=2e-6, vpad_hold=6.5)                  # a 2 % move of a shared reading
+        self.assertEqual(V.sd_delta(b, {**d, "codes": ["rating:junction-conducts", "rating:lsp2_gs-over-6V"]}),
+                         ["delta:new:rating:lsp2_gs-over-6V", "delta:shift:vpad_hold"])
+        self.assertEqual(V.sd_delta(b, self.row(ifil_max=5e-3, ipad_max=9e-3)), [])
+        tiny = self.row(voxc_max=1e-13)                      # below the absolute floor: solver noise, not a shift
+        self.assertEqual(V.sd_delta(tiny, self.row(voxc_max=9e-13)), [])
+        self.assertEqual(V.sd_delta(b, {**d, "status": "timeout"}), [])
+
+    def test_verdict_follows_the_paired_corners(self):
+        ok = [(self.row("c"), self.row("c"), [])]
+        self.assertEqual(V.sd_verdict(ok), ("compatible", [], []))
+        lost = [(self.row("c", 8.4), self.row("c", 8.4, ifil_max=1e-9), ["delta:program-state"])]
+        verdict, reasons, notes = V.sd_verdict(lost)
+        self.assertEqual((verdict, notes), ("incompatible", []))
+        self.assertIn("programmed state differs from the bare circuit in 1 corner(s): c", reasons)
+        holds = [(self.row("c", 8.8), {**self.row("c", 8.8), "codes": ["rating:junction-conducts"]}, [])]
+        self.assertEqual(V.sd_verdict(holds)[0], "incompatible")
+        verdict, reasons, notes = V.sd_verdict(holds, {"a1k": set()})
+        self.assertEqual((verdict, reasons), ("compatible", []))
+        self.assertTrue(notes[0].startswith("1 corner(s) read a late-hold diode current"))
+        self.assertEqual(V.sd_verdict(holds, {"a1k": {8.8}})[0], "incompatible")
+        self.assertEqual(V.sd_verdict([]), ("incompatible", ["no converged corner pairs the two circuits"], []))
+
+
+class SharedDieRenderTests(unittest.TestCase):
+    def _record(self, mutate=None):
+        defs = RUN.sd_bench_defs()
+        results = {b: sd_rows(defs[b]) for b in RUN.SD_BENCHES}
+        results[RUN.SD_DC_BENCH] = sd_dc_rows()
+        if mutate:
+            mutate(results)
+        cand, _pdk, defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())
+        return cand, vbd, RUN.render_sd("20261206-000000-abcdef0", cand, vbd, RUN.levels(cand, vbd), results,
+                                        [RUN.connection_map(v) for v, _ in RUN.SD_VARIANTS], False, git_sha="abcdef0",
+                                        sizes={s: RUN.pad_diode(defaults, s) for s in ("a1", "a1k")})
+
+    def test_record_carries_the_map_the_states_the_pairs_and_the_verdict(self):
+        cand, vbd, text = self._record()
+        self.assertTrue(text.startswith("# sim/hv-pad-protection record 20261206-000000-abcdef0 -- shared-die program path, "
+                                        "Candidate 1 (Region I)\n"))
+        self.assertIn("- **Git**: `abcdef0`\n", text)
+        self.assertIn("- **Pad diode `a1`**: area 1 um^2, perimeter 4 um", text)
+        self.assertIn("- **Pad diode `a1k`**: area 1024 um^2, perimeter 128 um", text)
+        rows = [ln for ln in text.splitlines() if ln.startswith("| `array_32x32`")]
+        self.assertEqual(len(rows), 3)
+        self.assertIn("**yes**: it is the leg's `BL` output |", rows[0])
+        self.assertIn("`BLG_II` -> `BLG_II` -> pad E15 | `BLG_II`: `XARRAY.BLG_II`, `X_pad_E15_blg_ii.ASIG5V` |", rows[1])
+        self.assertIn("**no**: a bench-driven pad net |", rows[1])
+        self.assertIn("`ls_hv06`, `OUTB` |", rows[2])
+        self.assertEqual(sum("a bench-driven pad net" in ln for ln in text.splitlines()), 2)
+        self.assertIn("| +8.40 | 9/9 | 9/9 | 8.02 | 8 | 0.00048 | 0.017 | n/a | n/a | none | 0 (0) |", text)
+        self.assertIn("| +8.40 | 9/9 | 9/9 | 8.02 | 8 | 0.00048 | 0.017 | 3.3e-05 | 2e-08 | none | 0 (0) |", text)
+        self.assertEqual(text.count("| typical 27 C | `sd_"), 3)
+        self.assertIn("| typical 27 C | `sd_base` | u | u | P | P | P |", text)
+        self.assertIn("| typical 27 C | `sd_dw2ps_a1k` | u | u | P | P | P |", text)
+        self.assertIn("| +17.60 | 9/9 | 9/9 | 8.02 | 8 | 0.00048 |", text)
+        self.assertIn("| `typical_27c_nosupply` | 4e-12 | 7.6e-12 | 8.4e-12 | 8.8e-12 | 1.76e-11 | 3.04e-11 | 3.16e-11 | none |", text)
+        self.assertEqual(text.count("| +8.40 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |"), 2)
+        self.assertEqual(text.count("| +4.00 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |"), 2)
+        self.assertIn("The bare circuit's own rating codes are the baseline: none at any level. Every rating and "
+                      "function code of a diode deck is in the bare deck's same corner, so none of them is the "
+                      "diode's doing. The stress table reads each device's worst reading, level and corner in all "
+                      "three decks.", text)
+        self.assertIn("## Worst terminal-pair stress of every rated device", text)
+        self.assertIn("| program leg switch `MMSW` | `pfet_06v0` | `ds` | n/a | n/a | n/a | 6 V | no reading |", text)
+        self.assertIn("|---|---|---|---|" + "---|" * 4 + "\n| program leg switch", text)   # 8 columns, as the header
+        self.assertIn("| leg ballast `XRB` | `ppolyf_u_2k_6p0` | `ds` | n/a | n/a | n/a | 6 V area designation, "
+                      "rating OPEN | no reading |", text)
+        self.assertIn("| Selected cell capacitor (the intended breakdown) | `cap_nmos_03v3` | `oxide` | 8 (+17.60 V, "
+                      "typical_27c_vpp17p60v) | 8 (+17.60 V, typical_27c_vpp17p60v) | 8 (+17.60 V, typical_27c_vpp17p60v) "
+                      "| none stated | not rated |", text)
+        self.assertIn("| column shifter, selected: pull-down `XM4` | `nfet_06v0` | `ds` | n/a |", text)
+        self.assertIn("| +17.60 | `vox_max` (Selected cell capacitor (the intended breakdown)) | 8 | typical_27c_vpp17p60v | none stated | not rated |", text)
+        self.assertTrue(text.endswith("- `sd_dw2ps_a1k` against `sd_base`: **compatible** (every paired corner keeps its "
+                                      "programmed state and adds no rating or function code)\n\n**compatible**\n\n"))
+
+    def test_a_move_is_reported_with_its_size_and_the_hold_agreement(self):
+        def mutate(results):
+            big = results["sd_dw2ps_a1k"]
+            for bench in RUN.SD_BENCHES:
+                for r in results[bench]:
+                    r["vals"]["lsp1_gs"] = 0.45
+                    r["vals"]["acc_ds"] = 1.5
+                    if r["level"] == 8.4:
+                        r["codes"].append("rating:lsp2_gs-over-6V")
+            for r in big:
+                r["vals"]["lsp1_gs"] = 0.4735                      # every corner of the level moves alike
+            by = {(r["level"], r["cid"]): r for r in big}
+            by[(8.4, "typical_27c_vpp8p40v")]["vals"]["vpad_hold"] *= 1 + 5e-6   # a late-hold reading moves
+            by[(8.8, "ss_125c_vpp8p80v")]["vals"]["acc_ds"] = 3.0                # the largest move of its level,
+            by[(8.8, "typical_27c_vpp8p80v")]["vals"]["lsp1_gs"] = 0.4           # in a later corner than another
+
+        _cand, _vbd, text = self._record(mutate)
+        self.assertIn("| +8.40 | 9 | 0 | none | 5e-06 | `lsp1_gs` | `lsp1_gs` 0.45 -> 0.473 | 2e-08 | 3.3e-05 |", text)
+        self.assertIn("| +8.80 | 9 | 0 | none | 0 | `acc_ds`, `lsp1_gs` | `acc_ds` 1.5 -> 3 | 2e-08 | 3.3e-05 |", text)
+        self.assertIn("| +4.00 | 9 | 0 | none | 0 | none | none | 2e-08 | 3.3e-05 |", text)   # the a1 deck did not move
+        self.assertIn("1 of 5 levels carry them (+8.4 V). Every rating and function code of a diode deck is in the "
+                      "bare deck's same corner, so none of them is the diode's doing. The stress table reads each "
+                      "device's worst reading, level and corner in all three decks.", text)
+        self.assertTrue(text.endswith("**compatible**\n\n"))
+
+    def test_a_failed_deck_and_an_empty_pairing_are_rendered_as_them(self):
+        cand, _pdk, _defaults, vbd = RUN.setup(1, RUN.P.resolve_pdk())
+        lv = RUN.levels(cand, vbd)
+        results = {"sd_base": "submit failed: fleet", "sd_dw2ps_a1": sd_rows(RUN.sd_bench_defs()["sd_dw2ps_a1"])}
+        text = RUN.render_sd("20261206-000000-abcdef0", cand, vbd, lv, results, [], True)
+        self.assertIn("#### `sd_base`\n\nNO RESULT: submit failed: fleet\n", text)
+        self.assertIn("#### `sd_dw2ps_a1` against `sd_base`\n\nNO RESULT for `sd_base`.\n", text)
+        self.assertIn("NO RESULT for `sd_dw2ps_dc`.", text)
+        self.assertIn("#### `sd_dw2ps_a1k` against `sd_base`\n\nNO RESULT for `sd_dw2ps_a1k`.\n", text)
+        self.assertIn("- **Git**: `abcdef0` (working tree dirty at run time)", text)
+        self.assertTrue(text.endswith("**incompatible** -- see the reasons above\n\n"))
+
+
+class SharedDieRunnerTests(unittest.TestCase):
+    """The #797 fleet loop: every shared-die deck staged, submitted once and persisted; one record."""
+
+    def _with_dir(self, argvs):
+        """Run each argv of ``argvs`` (a list, or a callable ``printed so far -> argv | None``) in one
+        temporary experiment dir with klt mocked -> (rcs, stdout, {relative path: text}, K.run_klt calls)."""
+        with tempfile.TemporaryDirectory() as td:
+            old, RUN.THIS_DIR = RUN.THIS_DIR, Path(td)
+            out, rcs = io.StringIO(), []
+            try:
+                with mock.patch.object(RUN.CB.K, "run_klt", side_effect=self._report) as klt, \
+                     mock.patch.object(RUN.ES, "publish_for_runner", return_value=0), \
+                     mock.patch.object(RUN.R, "git_is_dirty", return_value=False), contextlib.redirect_stdout(out):
+                    queue = list(argvs) if isinstance(argvs, list) else None
+                    while True:
+                        if queue is not None:
+                            if not queue:
+                                break
+                            argv = queue.pop(0)
+                        else:
+                            argv = argvs(out.getvalue())
+                            if argv is None:
+                                break
+                        rcs.append(RUN.main(argv))
+            finally:
+                RUN.THIS_DIR = old
+            files = {p.relative_to(Path(td)).as_posix(): p.read_text() for p in Path(td).rglob("*") if p.is_file()}
+            return rcs, out.getvalue(), files, klt.call_args_list
+
+    @staticmethod
+    def _report(req_path, outdir, backend, **_kw):
+        """A passing report for a staged request: every corner, every measurement at a nominal reading."""
+        req = json.loads(Path(req_path).read_text())
+        corners = []
+        for proc in req["corners"]["process"]:
+            for temp in req["corners"]["temperature_c"]:
+                for lv in req["corners"].get("supply_v", {"vamp": [None]})["vamp"]:
+                    def value(m):
+                        name = m["name"]
+                        if name == "ifil_max":
+                            return 4.8e-4 if (lv or 0) >= 8.0 else 1e-9
+                        if name == "vox_max":
+                            return min(lv, 8.0)
+                        if name.startswith("i"):
+                            return 1e-8
+                        return 0.5 if name.startswith(("voxn", "voxc")) else 1.0
+                    corners.append({"process": proc["name"], "temperature_c": temp, "status": "pass",
+                                    "measurements": [{"name": m["name"], "value": value(m)} for m in req["measurements"]],
+                                    "diagnostics": [], "artifacts": {}, **({"supply_v": {"vamp": lv}} if lv is not None else {})})
+        return {"status": "pass", "environment": {"remote": {"job_id": "j1"}}, "corners": corners}, ""
+
+    def test_shared_die_submits_each_deck_once_and_writes_one_record(self):
+        (rc,), printed, files, calls = self._with_dir([["--shared-die"]])
+        self.assertEqual(rc, 0)
+        self.assertEqual([c.args[0].parent.name for c in calls], list(RUN.SD_ALL))
+        record, = [f for f in files if f.startswith("records/")]
+        rid = Path(record).stem
+        text = files[record]
+        self.assertIn("## Connection map (populated variants of #779)", text)
+        self.assertEqual(text.count(": **compatible** (every paired corner"), 2)
+        self.assertIn("| typical 27 C | `sd_dw2ps_a1` | u | u | P | P | P |", text)
+        for bench in RUN.SD_ALL:
+            staged = {Path(f).name: t for f, t in files.items() if f"/c1/{bench}/" in f}
+            self.assertEqual(sorted(staged), ["body.spice", "report.json", "report.json.sha256", "request.json"], bench)
+            req = json.loads(staged["request.json"])
+            self.assertEqual((req["netlist"], "backend" in req and req["backend"]), ("body.spice", "batch"))
+            self.assertIn("batch", req)
+        self.assertIn("   sd_base: pass (45 corners, 0s, job j1)\n", printed)
+        self.assertIn("   sd_dw2ps_dc: pass (9 corners, 0s, job j1)\n", printed)
+        self.assertEqual(sorted(f for f in files if not f.startswith("records/"))[:1],
+                         [f"corners/{rid}/c1/sd_base/body.spice"])
+
+    def test_check_re_applies_the_rules_and_re_renders_the_record(self):
+        def argvs(printed):
+            if "record " not in printed:
+                return ["--shared-die"]
+            if "# sim/hv-pad-protection record" in printed:      # the check has printed its re-render
+                return None
+            return ["--check", re.search(r"record (\S+)", printed).group(1)]
+        (rc, rc_check), printed, files, calls = self._with_dir(argvs)
+        self.assertEqual((rc, rc_check), (0, 0))
+        self.assertEqual(len(calls), len(RUN.SD_ALL))          # the check re-grades saved reports: nothing is re-run
+        record, = [f for f in files if f.startswith("records/")]
+        self.assertEqual(printed[printed.index("# sim/hv-pad-protection record"):], files[record])
+
+    def test_an_unknown_deck_is_refused_before_anything_is_written(self):
+        (rc,), printed, files, calls = self._with_dir([["--shared-die", "--benches", "sd_nope"]])
+        self.assertEqual((rc, files, calls), (2, {}, []))
+        self.assertIn("unknown shared-die deck(s): sd_nope", printed)
+
+    def test_smoke_runs_one_local_corner_of_a_shared_die_deck(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = io.StringIO()
+            with mock.patch.object(RUN, "REPO_ROOT", Path(td)), \
+                 mock.patch.object(RUN.CB.K, "run_klt", return_value=({"corners": []}, "")) as klt, \
+                 contextlib.redirect_stdout(out):
+                self.assertEqual(RUN.main(["--smoke", "1:sd_dw2ps_a1"]), 1)
+                self.assertEqual(RUN.main(["--smoke", "1:sd_dw2ps_dc"]), 1)
+            work = Path(td) / "sim" / ".artifact-scratch" / "hv-pad-smoke"
+            self.assertEqual(klt.call_count, 2)
+            self.assertIs(klt.call_args.kwargs["retry"], RUN.CB.K.NO_RETRY)
+            req = json.loads((work / "request.json").read_text())
+            self.assertEqual((req["netlist"], req["backend"]), ("body.spice", "local"))
+            self.assertNotIn("batch", req)
+            self.assertNotIn("supply_v", req["corners"])
+            self.assertIn("DC reverse characteristic, pad sizes a1 and a1k (dc, #797)", (work / "body.spice").read_text())
 
 
 if __name__ == "__main__":

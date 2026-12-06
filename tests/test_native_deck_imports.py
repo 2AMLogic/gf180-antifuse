@@ -30,7 +30,9 @@ SCRIPTS = (
     (ARRAY / "guard-spacing/sweep/check.py", None, ("digest", "load_gzip_json")),
     (ARRAY / "guard-spacing/sweep/mechanism.py", None, ("run", "scrub", "write_gzip_json")),
     (ARRAY / "native_lvs.py", ARRAY, ("digest", "read_xref")),
-    (LAYOUT / "demo_legs/native_lvs.py", None, ("digest", "read_xref")),
+    (LAYOUT / "demo_legs/native_lvs.py", None, ("RES_SHEET_OHM_PER_SQUARE", "cdl_line", "digest", "read_xref")),
+    (LAYOUT / "test_path/native_lvs.py", None, ("RES_SHEET_OHM_PER_SQUARE", "cdl_line", "digest", "read_xref")),
+    (LAYOUT / "run3_standalone/reference_cdl.py", LAYOUT / "run3_standalone", ("cdl_line",)),
 )
 
 PROBE = """\

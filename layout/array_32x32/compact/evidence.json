@@ -1,0 +1,761 @@
+{
+  "method": "Clip the union of the original functional GDS mask layers to the recursive COMP (22/0) bounding rectangle. Exclude dummy fill. Measure areas in integer database units before scaling.",
+  "original": {
+    "gds_sha256": "7aca07104fcc644950bdacc48dff0416ec7b671bfb38616a17452571c885a0c5",
+    "device_box_um": [
+      78.93,
+      14.14,
+      2576.68,
+      1282.72
+    ],
+    "device_box_area_um2": 3168595.695,
+    "empty_area_um2": 2517631.9297,
+    "empty_percent": 79.45576438,
+    "full_macro_area_um2": 5131225.7884,
+    "full_macro_width_um": 2769.16,
+    "full_macro_height_um": 1852.99,
+    "dummy_fill_polygons": 0
+  },
+  "compact": {
+    "gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+    "device_box_um": [
+      0.61,
+      0.72,
+      760.1,
+      202.88
+    ],
+    "device_box_area_um2": 153538.4984,
+    "empty_area_um2": 14413.49095,
+    "empty_percent": 9.38754195,
+    "full_macro_area_um2": 172185.3,
+    "full_macro_width_um": 760.2,
+    "full_macro_height_um": 226.5,
+    "dummy_fill_polygons": 0
+  },
+  "toolchain": {
+    "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "variant": "D",
+    "generator_klayout": "0.30.13",
+    "generator_klayout_tools": "0.9.2"
+  },
+  "connectivity": {
+    "interface_nets": 459,
+    "public_pins": 75,
+    "region_instances": 3,
+    "selector_instances": 256,
+    "controls_detected": [
+      "CSEL_7 port via open",
+      "CSEL_7 shifter via open",
+      "RSEL_1/RSEL_2 short",
+      "duplicate XPC_11",
+      "duplicate Xregion_III",
+      "scaled shifter",
+      "nonorthogonal region"
+    ]
+  },
+  "native_lvs": {
+    "klayout_cli": "0.30.12",
+    "mode": "flat, combined devices, top-level pin names checked",
+    "cross_reference": "native.lvsdb.gz",
+    "cases": {
+      "array": {
+        "circuit": "Match",
+        "pin_name_differences": [],
+        "strict_match": true,
+        "pairs": {
+          "device": {
+            "Match": 2944
+          },
+          "net": {
+            "Match": 1611
+          },
+          "pin": {
+            "Match": 75
+          }
+        },
+        "layout_devices": {
+          "cap_nmos_03v3": 352,
+          "cap_nmos_06v0": 352,
+          "cap_pmos_03v3": 320,
+          "nfet_03v3": 128,
+          "nfet_06v0": 607,
+          "nfet_10v0_asym": 481,
+          "pfet_03v3": 128,
+          "pfet_06v0": 490,
+          "pfet_10v0_asym": 86
+        },
+        "source_gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "tested_gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "source_reference_sha256": "4462a6d8da9e1852bfcfabef5ac1d5e92f6d7dda4335a1260c7751b0a091a002",
+        "tested_cdl_sha256": "250e920ed9aa8e37f0d5e58cb8191f0b63a4ce9e2aac75acafe641a1e74aa593",
+        "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9"
+      },
+      "select_open": {
+        "circuit": "Match",
+        "pin_name_differences": [
+          [
+            null,
+            "CSEL_7"
+          ]
+        ],
+        "strict_match": false,
+        "pairs": {
+          "device": {
+            "Match": 2944
+          },
+          "net": {
+            "Match": 1611
+          },
+          "pin": {
+            "Match": 75
+          }
+        },
+        "layout_devices": {
+          "cap_nmos_03v3": 352,
+          "cap_nmos_06v0": 352,
+          "cap_pmos_03v3": 320,
+          "nfet_03v3": 128,
+          "nfet_06v0": 607,
+          "nfet_10v0_asym": 481,
+          "pfet_03v3": 128,
+          "pfet_06v0": 490,
+          "pfet_10v0_asym": 86
+        },
+        "source_gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "tested_gds_sha256": "d6a51afee54c5a91c0c648672cf3111117654411def517c6a73d2fc5e5a3aeaf",
+        "source_reference_sha256": "4462a6d8da9e1852bfcfabef5ac1d5e92f6d7dda4335a1260c7751b0a091a002",
+        "tested_cdl_sha256": "250e920ed9aa8e37f0d5e58cb8191f0b63a4ce9e2aac75acafe641a1e74aa593",
+        "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9"
+      },
+      "row_short": {
+        "circuit": "NoMatch",
+        "pin_name_differences": [
+          [
+            null,
+            "RSEL_2"
+          ],
+          [
+            "RSEL_1,RSEL_2",
+            "RSEL_1"
+          ]
+        ],
+        "strict_match": false,
+        "pairs": {
+          "device": {
+            "Match": 2935,
+            "Mismatch": 9
+          },
+          "net": {
+            "Match": 1607,
+            "Mismatch": 4
+          },
+          "pin": {
+            "Match": 75
+          }
+        },
+        "layout_devices": {
+          "cap_nmos_03v3": 352,
+          "cap_nmos_06v0": 352,
+          "cap_pmos_03v3": 320,
+          "nfet_03v3": 128,
+          "nfet_06v0": 607,
+          "nfet_10v0_asym": 481,
+          "pfet_03v3": 128,
+          "pfet_06v0": 490,
+          "pfet_10v0_asym": 86
+        },
+        "source_gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "tested_gds_sha256": "1df53c9dd3c81e3375cc964c7c5b051f7ea360df86222ba0b8b2e59af8aa8b20",
+        "source_reference_sha256": "4462a6d8da9e1852bfcfabef5ac1d5e92f6d7dda4335a1260c7751b0a091a002",
+        "tested_cdl_sha256": "250e920ed9aa8e37f0d5e58cb8191f0b63a4ce9e2aac75acafe641a1e74aa593",
+        "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9"
+      },
+      "missing_pwell": {
+        "circuit": "NoMatch",
+        "pin_name_differences": [],
+        "strict_match": false,
+        "pairs": {
+          "device": {
+            "Match": 2943,
+            "Mismatch": 1
+          },
+          "net": {
+            "Match": 1609,
+            "Mismatch": 2
+          },
+          "pin": {
+            "Match": 75
+          }
+        },
+        "layout_devices": {
+          "cap_nmos_03v3": 351,
+          "cap_nmos_06v0": 352,
+          "cap_pmos_03v3": 320,
+          "nfet_03v3": 128,
+          "nfet_06v0": 607,
+          "nfet_10v0_asym": 481,
+          "pfet_03v3": 128,
+          "pfet_06v0": 490,
+          "pfet_10v0_asym": 86
+        },
+        "source_gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "tested_gds_sha256": "f1d0af4068596b24771935e88076b398dc74f86e1c88968f6e8f57e818c3a946",
+        "source_reference_sha256": "4462a6d8da9e1852bfcfabef5ac1d5e92f6d7dda4335a1260c7751b0a091a002",
+        "tested_cdl_sha256": "250e920ed9aa8e37f0d5e58cb8191f0b63a4ce9e2aac75acafe641a1e74aa593",
+        "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9"
+      }
+    }
+  },
+  "native_drc": {
+    "gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+    "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+    "decks": "all",
+    "threads": 1,
+    "macos_arm64": {
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "declared_categories": 770,
+      "marker_count": 400,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10c": 6,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MDN.5c": 45,
+        "MDP.4b": 90,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "database": "native.lyrdb.gz"
+    },
+    "orientation_control": {
+      "source": "layout/cell_candidate2/cell_candidate2.gds",
+      "device": "acc__acc",
+      "placements": "Isolated original transistor at (0, 0), R0; identical original transistor at (30, 0) \u00b5m, R90.",
+      "script": "orientation_control.py",
+      "gds_sha256": "987a981c0763b5ba4a090fac696d84deca05d28f8aa3bd0eb82ed800bc5476b2",
+      "platform": "macos_arm64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "decks": "all",
+      "threads": 1,
+      "MDN.10d_markers": {
+        "rotated_original": 2,
+        "unrotated_original": 0
+      },
+      "MDN.10d_marker_cells": {
+        "nfet_10v0_asym:r90": 2
+      },
+      "database": "orientation-control.lyrdb.gz",
+      "deck_rule": {
+        "file": "gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/ldnmos.rb",
+        "sha256": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+        "line": 240,
+        "text": "mdn_10d_field   = ncomp.and(poly2_drawn).sized(1.um, 0).and(poly2_drawn)",
+        "note": "The poly-over-ncomp region is grown along x only and the result is clipped to poly, so the check depends on device orientation."
+      },
+      "ubuntu_x86_64": {
+        "date": "2026-12-06",
+        "host": "Ubuntu 24.04.4 LTS, x86_64",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "gds_sha256": "987a981c0763b5ba4a090fac696d84deca05d28f8aa3bd0eb82ed800bc5476b2",
+        "decks": "all",
+        "threads": 1,
+        "declared_categories": 772,
+        "marker_count": 51,
+        "rule_counts": {
+          "CO.4": 32,
+          "DBU": 1,
+          "DCF.1b": 1,
+          "DF.6_MV": 4,
+          "M1.4": 1,
+          "M2.4": 1,
+          "M3.4": 1,
+          "M4.4": 1,
+          "M5.4": 1,
+          "MDN.10d": 2,
+          "MT.3": 1,
+          "PL.4_MV": 4,
+          "PL.8": 1
+        },
+        "MDN.10d_markers": {
+          "rotated_original": 2,
+          "unrotated_original": 0
+        },
+        "MDN.10d_marker_cells": {
+          "nfet_10v0_asym:r90": 2
+        },
+        "MDN.10d_markers_identical_to_macos": true,
+        "database": "orientation-repeats/linux-x86_64/orientation-control.lyrdb.gz",
+        "log": "orientation-repeats/linux-x86_64/orientation-control.log.gz",
+        "record": "orientation-repeats/linux-x86_64/evidence.json",
+        "note": "Same stream, deck and switches as the macOS control, run with the reference Ubuntu executable. Every MDN.10d marker matches in cell and shape. The two macOS-only MDN.10c markers are absent, as they are from the production stream."
+      }
+    },
+    "ubuntu_x86_64": {
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+      "declared_categories": 770,
+      "marker_count": 259,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "database": "native-linux.lyrdb.gz"
+    },
+    "macos_arm64_rerun": {
+      "date": "2026-12-04",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "marker_count": 353,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10c": 6,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MDN.5c": 45,
+        "MDP.4b": 43,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "database": null,
+      "note": "Same binary, deck and GDS as macos_arm64. Only MDP.4b differs (90 recorded, 43 here). Counts only; the marker database of this run is not committed."
+    },
+    "array_rotation_control": {
+      "date": "2026-12-04",
+      "script": "orientation_control.py --rotated-array",
+      "source": "layout/array_32x32/array_32x32.gds",
+      "source_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+      "rotated_gds_sha256": "4ba07a3a24d7eacadfa15737f4c1aa051b3004a7cb784f3054fc282ff3ed0699",
+      "rotated_top": "array_32x32_r90",
+      "platform": "macos_arm64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "decks": "ldnmos",
+      "threads": 1,
+      "as_committed": {
+        "database": "rotation-control-r0.lyrdb.gz",
+        "rule_counts": {
+          "MDN.10c": 6,
+          "MDN.10d": 8,
+          "MDN.17": 3,
+          "MDN.5c": 45
+        },
+        "MDN.10d_marker_cells": {
+          "cell_candidate2_A2x_G2x_acc": 2,
+          "cell_candidate2_A2x_Gmin_acc": 2,
+          "cell_candidate2_Amin_G2x_acc": 2,
+          "cell_candidate2_acc": 2
+        }
+      },
+      "rotated_90": {
+        "database": "rotation-control-r90.lyrdb.gz",
+        "rule_counts": {
+          "MDN.10c": 6,
+          "MDN.10d": 4,
+          "MDN.17": 3,
+          "MDN.5c": 45
+        },
+        "MDN.10d_marker_cells": {
+          "ldn20": 2,
+          "ldn25": 2
+        }
+      },
+      "note": "Only the LDNMOS deck was run. Turning the layout moves MDN.10d off the Region II access-cell masters and onto two transistors that pass as committed.",
+      "disposition": "spec/mdn-10d-orientation-exception-decision.md",
+      "ubuntu_x86_64": {
+        "date": "2026-12-06",
+        "host": "Ubuntu 24.04.4 LTS, x86_64",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "decks": "ldnmos",
+        "threads": 1,
+        "as_committed": {
+          "database": "orientation-repeats/linux-x86_64/rotation-control-r0.lyrdb.gz",
+          "log": "orientation-repeats/linux-x86_64/rotation-control-r0.log.gz",
+          "rule_counts": {
+            "MDN.10d": 8,
+            "MDN.17": 3
+          },
+          "MDN.10d_marker_cells": {
+            "cell_candidate2_A2x_G2x_acc": 2,
+            "cell_candidate2_A2x_Gmin_acc": 2,
+            "cell_candidate2_Amin_G2x_acc": 2,
+            "cell_candidate2_acc": 2
+          }
+        },
+        "rotated_90": {
+          "database": "orientation-repeats/linux-x86_64/rotation-control-r90.lyrdb.gz",
+          "log": "orientation-repeats/linux-x86_64/rotation-control-r90.log.gz",
+          "rule_counts": {
+            "MDN.10d": 4,
+            "MDN.17": 3
+          },
+          "MDN.10d_marker_cells": {
+            "ldn20": 2,
+            "ldn25": 2
+          }
+        },
+        "MDN.10d_markers_identical_to_macos": true,
+        "record": "orientation-repeats/linux-x86_64/evidence.json",
+        "note": "Same streams, deck and switches as the macOS control, run with the reference Ubuntu executable. Every MDN.10d marker matches in cell and shape. The macOS-only MDN.10c (6) and MDN.5c (45) markers are absent in both orientations, as they are from the production stream."
+      }
+    },
+    "ubuntu_x86_64_rerun": {
+      "date": "2026-12-05",
+      "host": "Ubuntu 24.04.4 LTS, x86_64",
+      "klayout_cli": "0.30.12",
+      "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+      "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+      "declared_categories": 770,
+      "marker_count": 259,
+      "rule_counts": {
+        "CO.4": 210,
+        "DF.13_MV": 3,
+        "DF.6_MV": 14,
+        "M1.4": 1,
+        "M2.4": 1,
+        "M3.4": 1,
+        "M4.4": 1,
+        "M5.4": 1,
+        "MDN.10d": 8,
+        "MDN.17": 3,
+        "MT.3": 1,
+        "PL.4_MV": 14,
+        "PL.8": 1
+      },
+      "markers_identical_to_first_run": true,
+      "database": "repeats/linux-x86_64/native.lyrdb.gz",
+      "log": "repeats/linux-x86_64/native.log.gz",
+      "record": "repeats/linux-x86_64/evidence.json",
+      "note": "Same executable digest, deck and GDS as ubuntu_x86_64. Every marker matches in rule, cell and shape; the two databases differ only in the deck path their generators record."
+    }
+  },
+  "curated_drc": {
+    "status": "violations",
+    "violation_count": 16849,
+    "rule_counts": {
+      "comp.enclosing.contact.1": 16024,
+      "comp.tap_distance.nwell.mv.1": 258,
+      "comp.width.mv.1": 567
+    }
+  },
+  "curated_lvs": {
+    "options": {
+      "combine_devices": false,
+      "combine_devices_per_circuit": null,
+      "combine_devices_max_attempts": 5,
+      "flatten_layout": true,
+      "flatten_reference": true,
+      "netgen_setup": null,
+      "parameter_tolerance": null,
+      "compare_parameters": null,
+      "power_connectivity": null,
+      "anchor_top_level_pins": null,
+      "strict_top_level_pin_count": false,
+      "compare_mos_flavour": false,
+      "ignore_mos_bulk": false,
+      "supply_nets": [
+        "GND",
+        "VCC",
+        "VDD",
+        "VGND",
+        "VPWR",
+        "VSS"
+      ],
+      "finfet_bulk": null
+    },
+    "status": "mismatch",
+    "counts": {
+      "nets": {
+        "layout": 1697,
+        "reference": 1611,
+        "matched": 677
+      },
+      "devices": {
+        "layout": 3596,
+        "reference": 3511,
+        "matched": 1910
+      },
+      "pins": {
+        "layout": 75,
+        "reference": 75,
+        "matched": 80
+      }
+    },
+    "category_counts": {
+      "device.body_unverified": 1,
+      "device.geometry_not_compared": 3,
+      "device.placeholder_value": 3,
+      "device.unmatched": 3287,
+      "net.merged": 762,
+      "net.split": 848,
+      "topology": 1,
+      "topology.flattened": 1
+    },
+    "environment": {
+      "engine": "klayout",
+      "engine_version": "0.30.14",
+      "netgen_binary": null,
+      "layout_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+      "reference_sha256": "4462a6d8da9e1852bfcfabef5ac1d5e92f6d7dda4335a1260c7751b0a091a002",
+      "extracted_netlist": null
+    },
+    "request": "../lvs_request.json",
+    "runner": "klt_lvs.py",
+    "combined": {
+      "report": "curated-lvs.json.gz",
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 1697,
+          "reference": 1611,
+          "matched": 1524
+        },
+        "devices": {
+          "layout": 2944,
+          "reference": 2944,
+          "matched": 2858
+        },
+        "pins": {
+          "layout": 75,
+          "reference": 75,
+          "matched": 76
+        }
+      },
+      "category_counts": {
+        "device.body_unverified": 1,
+        "device.geometry_not_compared": 3,
+        "device.placeholder_value": 3,
+        "device.unmatched": 86,
+        "net.merged": 1,
+        "net.split": 87,
+        "topology": 1,
+        "topology.flattened": 1
+      },
+      "unmatched_devices": {
+        "pfet": 86
+      },
+      "merged_nets": [
+        "VDDH_II"
+      ],
+      "split_nets": {
+        "named": [
+          "VDDH_II"
+        ],
+        "anonymous": 86
+      }
+    },
+    "two_finger_control": {
+      "report": "curated-lvs-two-finger-control.json.gz",
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 1697,
+          "reference": 1611,
+          "matched": 1524
+        },
+        "devices": {
+          "layout": 3596,
+          "reference": 3596,
+          "matched": 3424
+        },
+        "pins": {
+          "layout": 75,
+          "reference": 75,
+          "matched": 76
+        }
+      },
+      "category_counts": {
+        "device.body_unverified": 1,
+        "device.geometry_not_compared": 3,
+        "device.placeholder_value": 3,
+        "device.unmatched": 172,
+        "net.merged": 1,
+        "net.split": 87,
+        "topology": 1,
+        "topology.flattened": 1
+      },
+      "unmatched_devices": {
+        "pfet": 172
+      },
+      "merged_nets": [
+        "VDDH_II"
+      ],
+      "split_nets": {
+        "named": [
+          "VDDH_II"
+        ],
+        "anonymous": 86
+      },
+      "reference_sha256": "7625170972110aadc5a2d0cab9a9acdf62f9de1188ec3d541e751297ec8705f7"
+    },
+    "fix_commit": {
+      "report": "curated-lvs-fix-08a0865f.json.gz",
+      "klt_git_commit": "08a0865f98bee61a4f7b6f7d022f07c8ddbc8e71",
+      "fix": "klayout-tools#8896",
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 1611,
+          "reference": 1611,
+          "matched": 1611
+        },
+        "devices": {
+          "layout": 2944,
+          "reference": 2944,
+          "matched": 2944
+        },
+        "pins": {
+          "layout": 75,
+          "reference": 75,
+          "matched": 75
+        }
+      },
+      "category_counts": {
+        "device.geometry_not_compared": 3,
+        "device.placeholder_value": 3,
+        "topology": 1,
+        "topology.flattened": 1
+      },
+      "category_error_counts": {},
+      "body_verification": "verified",
+      "inspected_bodies": 1920
+    },
+    "release_0_10_0": {
+      "combined": {
+        "report": "curated-lvs-0.10.0.json.gz",
+        "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1697,
+            "reference": 1611,
+            "matched": 1524
+          },
+          "devices": {
+            "layout": 2944,
+            "reference": 2944,
+            "matched": 2858
+          },
+          "pins": {
+            "layout": 75,
+            "reference": 75,
+            "matched": 76
+          }
+        },
+        "category_counts": {
+          "device.body_unverified": 1,
+          "device.geometry_not_compared": 3,
+          "device.placeholder_value": 3,
+          "device.unmatched": 86,
+          "net.merged": 1,
+          "net.split": 87,
+          "topology": 1,
+          "topology.flattened": 1
+        },
+        "unmatched_devices": {
+          "pfet": 86
+        },
+        "merged_nets": [
+          "VDDH_II"
+        ],
+        "split_nets": {
+          "named": [
+            "VDDH_II"
+          ],
+          "anonymous": 86
+        },
+        "body_verification": "unverified"
+      },
+      "combine_incomplete": {
+        "report": "curated-lvs-0.10.0-combine-incomplete.json.gz",
+        "command": "the combined request with --format json and a .json output path",
+        "runs": {
+          "combine_incomplete": 6,
+          "combined": 3
+        },
+        "status": "inconclusive",
+        "counts": {
+          "nets": {
+            "layout": 1697,
+            "reference": 1611,
+            "matched": 677
+          },
+          "devices": {
+            "layout": 3596,
+            "reference": 3511,
+            "matched": 1910
+          },
+          "pins": {
+            "layout": 75,
+            "reference": 75,
+            "matched": 80
+          }
+        },
+        "category_counts": {
+          "device.body_unverified": 1,
+          "device.combine_incomplete": 1,
+          "device.geometry_not_compared": 3,
+          "device.placeholder_value": 3,
+          "device.unmatched": 3287,
+          "net.merged": 762,
+          "net.split": 848,
+          "topology": 1,
+          "topology.flattened": 1
+        },
+        "unmatched_devices": {
+          "CAP_NMOS_03V3": 352,
+          "CAP_PMOS_03V3": 320,
+          "NFET": 437,
+          "PFET": 492
+        },
+        "body_verification": "unverified",
+        "merged_nets": 762,
+        "split_nets": {
+          "named": 5,
+          "anonymous": 843
+        }
+      },
+      "retry": {
+        "combine_devices_max_attempts": 25,
+        "runs": 6,
+        "combined": 6
+      },
+      "runs_writing_json_gz": 25
+    }
+  },
+  "linux_regeneration_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"
+}

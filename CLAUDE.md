@@ -1,6 +1,6 @@
 # gf180-antifuse — agent instructions
 
-Private canary block: an N×N antifuse array on GlobalFoundries gf180mcu with
+Public canary block: an N×N antifuse array on GlobalFoundries gf180mcu with
 MUX'd row/column addressing and an SPI slave for program and read — a
 write-once (one-time-programmable) memory test vehicle. The array is a
 **device-physics characterization grid first and a memory second**: cell
@@ -13,11 +13,10 @@ single point.
   oxide (3.3 V and 5/6 V devices) is load-bearing here: thin-oxide MOS
   capacitors are the antifuse candidates, thick-oxide devices build the
   program path that must survive the programming voltage.
-- **PRIVATE, and that is a standing operator decision.** Do not propose,
-  prepare, or perform a visibility flip; do not mirror content anywhere
-  public (issues and PRs in this repo are private surfaces; anything outside
-  this repo is not). Visibility changes are operator-only, as everywhere in
-  the fleet — treat that rule as load-bearing here, not boilerplate.
+- **PUBLIC under Apache-2.0, by operator decision (2026-11-24, PR #518).**
+  Everything committed here, and every issue, PR and comment, is a public
+  surface: write it as such. Visibility changes are operator-only, as
+  everywhere in the fleet — do not propose, prepare, or perform one.
 - **Scope firewall (hard rule).** This repo discusses antifuse device
   physics, array/addressing design, programming and sensing circuits, and
   measured yield/margin/retention — nothing else. Do not write about
@@ -27,7 +26,7 @@ single point.
   `2AMLogic/klayout-tools` (for tool issues). If a task appears to need
   application context to proceed, stop and leave it for the operator — that
   need is itself the signal the task doesn't belong here.
-  Fleet-ops plumbing is exempt (operator ruling 2026-10-02): fleet tooling such as the burndown badge may reference the fleet's own infrastructure, while design content remains subject to this firewall and the private-visibility rule is unchanged.
+  Fleet-ops plumbing is exempt (operator ruling 2026-10-02): fleet tooling such as the burndown badge may reference the fleet's own infrastructure, while design content remains subject to this firewall.
 - **The grid is the experiment.** Every cell-level design choice (capacitor
   W/L, oxide flavor, series-device sizing, program pulse voltage/width) is a
   split axis candidate. The spec must say which axes vary across which grid
@@ -51,3 +50,12 @@ single point.
 <!-- BEGIN LOOM ORCHESTRATION -->
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 <!-- END LOOM ORCHESTRATION -->
+
+<!-- BEGIN REPO-SKILLS -->
+This repository has [Repo Skills](https://github.com/2AMLogic/repo) v0.27.8 installed —
+general repository hygiene and environment commands invoked as `/repo:<command>`. Run
+`/repo:help` for the command list, or see `.claude/skills/repo/SKILL.md` for the full
+guide. Hygiene commands apply safe, reversible fixes by default and report each
+change; run with `--ask` to review first, and `--prune` to allow irreversible
+removals. Managed by `install.sh` — edit outside the markers only.
+<!-- END REPO-SKILLS -->

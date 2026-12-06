@@ -1,0 +1,136 @@
+{
+  "array_escapes": {
+    "BLG_I": {
+      "die_um": [
+        687.58,
+        1913.36
+      ],
+      "side": "N"
+    },
+    "CSEL_0": {
+      "die_um": [
+        690.58,
+        1397.0
+      ],
+      "side": "S"
+    },
+    "CSEL_1": {
+      "die_um": [
+        689.78,
+        1397.0
+      ],
+      "side": "S"
+    },
+    "CSEL_2": {
+      "die_um": [
+        688.98,
+        1397.0
+      ],
+      "side": "S"
+    },
+    "PLG_I": {
+      "die_um": [
+        718.98,
+        1913.36
+      ],
+      "side": "N"
+    },
+    "RSEL_0": {
+      "die_um": [
+        751.18,
+        1397.0
+      ],
+      "side": "S"
+    },
+    "RSEL_1": {
+      "die_um": [
+        751.98,
+        1397.0
+      ],
+      "side": "S"
+    },
+    "RSEL_2": {
+      "die_um": [
+        752.78,
+        1397.0
+      ],
+      "side": "S"
+    },
+    "VDDH_I": {
+      "die_um": [
+        694.98,
+        1913.36
+      ],
+      "side": "N"
+    },
+    "VDDL": {
+      "die_um": [
+        690.98,
+        1913.36
+      ],
+      "side": "N"
+    },
+    "VSS": {
+      "die_um": [
+        568.85,
+        1913.36
+      ],
+      "side": "N"
+    }
+  },
+  "array_macro": "array_3x3",
+  "blocks_bbox_um": {
+    "array": [
+      560.0,
+      1400.0,
+      750.63,
+      1910.36
+    ],
+    "current_adc_site": [
+      1040.0,
+      520.0,
+      1440.0,
+      820.0
+    ],
+    "digital": [
+      540.0,
+      620.0,
+      751.19,
+      831.19
+    ],
+    "legs": [
+      760.0,
+      960.0,
+      903.92,
+      1028.8
+    ]
+  },
+  "core_area_um": [
+    442.0,
+    442.0,
+    1494.0,
+    2089.0
+  ],
+  "dbu_um": 0.001,
+  "die_area_um": [
+    0.0,
+    0.0,
+    1936.0,
+    2531.0
+  ],
+  "digital_macro": "rtl/pnr/n3/antifuse_digital_top.gds",
+  "output_oas": "run3_standalone_demo_top.oas",
+  "output_oas_sha256": "2a376ccc759a3522369778a27af6d53e351ac9ab7b5f119aa3c8596e51e9c856",
+  "pad_openings_count": 56,
+  "padring_oas_sha256": "1dbfc2f2fab0fe05eab8b6bf5e126625eac1f4557ba9235c7489f92ef196f69f",
+  "reference_cdl_sha256": "61ee09f7d4a6e3c419cbfea131da4ad64410d4e41f78eb0c383c267b1e1da05b",
+  "routed_select_lines": {
+    "cols": 3,
+    "rows": 3,
+    "total": 6
+  },
+  "schema": "run3-standalone-floorplan/1",
+  "slot": "0p5x0p5",
+  "top_cell": "run3_standalone_demo_top",
+  "variant": "demo_top"
+}

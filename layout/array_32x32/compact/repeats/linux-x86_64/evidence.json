@@ -1,0 +1,83 @@
+{
+  "target": "compact",
+  "first_run": {
+    "database": "../../native-linux.lyrdb.gz",
+    "database_sha256": "19b041b4b19b8758ada0bcf4f7eebbf9af5e97b5d40f2642e178b2d6a5fc628e",
+    "klayout_cli": "0.30.12",
+    "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+    "generator": "drc: script='/pdk/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "total": 259,
+    "rule_counts": {
+      "CO.4": 210,
+      "DF.13_MV": 3,
+      "DF.6_MV": 14,
+      "M1.4": 1,
+      "M2.4": 1,
+      "M3.4": 1,
+      "M4.4": 1,
+      "M5.4": 1,
+      "MDN.10d": 8,
+      "MDN.17": 3,
+      "MT.3": 1,
+      "PL.4_MV": 14,
+      "PL.8": 1
+    },
+    "category_count": 770
+  },
+  "rerun": {
+    "date": "2026-12-05",
+    "raw_report": "native.lyrdb.gz",
+    "log": "native.log.gz",
+    "raw_report_sha256": "c4a9aaca46fb6c0756bddd3a331d984b4c3a7910566ad6563ffa973c68f39b55",
+    "log_sha256": "b5d71e71241b89fe78e33671f9d6f3d2affb97ac84c464664328b2a979daa5b2",
+    "deck_exit_status": 0,
+    "elapsed_deck_s": 50.9,
+    "ruby_version": "3.2.3",
+    "generator": "drc: script='/home/ubuntu/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "input_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+    "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+    "deck": {
+      "variant": "D",
+      "decks": "all",
+      "threads": "1"
+    },
+    "total": 259,
+    "rule_counts": {
+      "CO.4": 210,
+      "DF.13_MV": 3,
+      "DF.6_MV": 14,
+      "M1.4": 1,
+      "M2.4": 1,
+      "M3.4": 1,
+      "M4.4": 1,
+      "M5.4": 1,
+      "MDN.10d": 8,
+      "MDN.17": 3,
+      "MT.3": 1,
+      "PL.4_MV": 14,
+      "PL.8": 1
+    },
+    "category_count": 770
+  },
+  "comparison": {
+    "markers_identical": true,
+    "only_in_first": 0,
+    "only_in_rerun": 0,
+    "rule_delta_rerun_minus_first": {},
+    "declared_categories_identical": true,
+    "database_identical_except_generator": true
+  },
+  "klayout_binary": {
+    "path": "/usr/bin/klayout",
+    "version": "KLayout 0.30.12",
+    "sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+    "same_as_first_run": true
+  },
+  "host": {
+    "system": "Linux",
+    "release": "7.0.0-1018-aws",
+    "machine": "x86_64",
+    "os": "Ubuntu 24.04.4 LTS",
+    "package": "klayout 0.30.12-1 amd64"
+  }
+}

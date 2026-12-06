@@ -1,0 +1,61 @@
+v {xschem version=3.4.7 file_version=1.2
+
+* gf180-antifuse: symbol for the bit-line test path (direct resistance measurement).
+}
+G {}
+K {type=subcircuit
+format="@name @pinlist @symname wts=@wts wsn=@wsn wcal=@wcal lsw=@lsw wn=@wn wp=@wp lg=@lg rc1_w=@rc1_w rc1_l=@rc1_l rc2_w=@rc2_w rc2_l=@rc2_l rc3_w=@rc3_w rc3_l=@rc3_l m=@m"
+template="name=x1 wts=10u wsn=2u wcal=10u lsw=0.7u wn=1u wp=2u lg=0.28u rc1_w=2u rc1_l=4u rc2_w=2u rc2_l=10u rc3_w=2u rc3_l=100u m=1"
+}
+V {}
+S {}
+E {}
+L 4 -60 -170 60 -170 {}
+L 4 -60 170 60 170 {}
+L 4 -60 -170 -60 170 {}
+L 4 60 -170 60 170 {}
+L 4 -80 -135 -60 -135 {}
+B 5 -82.5 -137.5 -77.5 -132.5 {name=PROG_EN dir=in}
+T {PROG_EN} -76 -141 0 0 0.2 0.2 {}
+L 4 -80 -105 -60 -105 {}
+B 5 -82.5 -107.5 -77.5 -102.5 {name=TS_EN dir=in}
+T {TS_EN} -76 -111 0 0 0.2 0.2 {}
+L 4 -80 -75 -60 -75 {}
+B 5 -82.5 -77.5 -77.5 -72.5 {name=SN_EN dir=in}
+T {SN_EN} -76 -81 0 0 0.2 0.2 {}
+L 4 -80 -45 -60 -45 {}
+B 5 -82.5 -47.5 -77.5 -42.5 {name=PT_EN dir=in}
+T {PT_EN} -76 -51 0 0 0.2 0.2 {}
+L 4 -80 -15 -60 -15 {}
+B 5 -82.5 -17.5 -77.5 -12.5 {name=CS_EN dir=in}
+T {CS_EN} -76 -21 0 0 0.2 0.2 {}
+L 4 -80 15 -60 15 {}
+B 5 -82.5 12.5 -77.5 17.5 {name=C1_EN dir=in}
+T {C1_EN} -76 9 0 0 0.2 0.2 {}
+L 4 -80 45 -60 45 {}
+B 5 -82.5 42.5 -77.5 47.5 {name=C2_EN dir=in}
+T {C2_EN} -76 39 0 0 0.2 0.2 {}
+L 4 -80 75 -60 75 {}
+B 5 -82.5 72.5 -77.5 77.5 {name=C3_EN dir=in}
+T {C3_EN} -76 69 0 0 0.2 0.2 {}
+L 4 -80 105 -60 105 {}
+B 5 -82.5 102.5 -77.5 107.5 {name=VDD dir=inout}
+T {VDD} -76 99 0 0 0.2 0.2 {}
+L 4 -80 135 -60 135 {}
+B 5 -82.5 132.5 -77.5 137.5 {name=VSS dir=inout}
+T {VSS} -76 129 0 0 0.2 0.2 {}
+L 4 80 -45 60 -45 {}
+B 5 77.5 -47.5 82.5 -42.5 {name=BLG_I dir=inout}
+T {BLG_I} 41 -51 0 0 0.2 0.2 {}
+L 4 80 -15 60 -15 {}
+B 5 77.5 -17.5 82.5 -12.5 {name=BTF dir=inout}
+T {BTF} 55 -21 0 0 0.2 0.2 {}
+L 4 80 15 60 15 {}
+B 5 77.5 12.5 82.5 17.5 {name=BTP dir=inout}
+T {BTP} 55 9 0 0 0.2 0.2 {}
+L 4 80 45 60 45 {}
+B 5 77.5 42.5 82.5 47.5 {name=BTS dir=inout}
+T {BTS} 55 39 0 0 0.2 0.2 {}
+T {@symname} -52 -166 0 0 0.3 0.3 {}
+T {@name} -60 -184 0 0 0.25 0.25 {}
+T {BLG_I test / sense / calibration switches} -52 156 0 0 0.2 0.2 {}

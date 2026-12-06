@@ -18,5 +18,17 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`run3-c2-fallback-proposed.md`](run3-c2-fallback-proposed.md) — Run 3 fallback variant: bare-capacitor Candidate 2 (`2F`), native-runset census and cost comparison (proposed)
 - [`capacitor-geometry-decision.md`](capacitor-geometry-decision.md) — capacitor-geometry split levels: Minimum and 2x-area W/L per moscap device (implements the ratified "process-minimum legal W/L")
 - [`pdk-pcell-drc-exception-decision.md`](pdk-pcell-drc-exception-decision.md) — scoped DRC exception for findings inside unmodified PDK PCell geometry only (operator ruling 2026-11-15, #299)
-- [`digital-lvs-well-pins-decision.md`](digital-lvs-well-pins-decision.md) — digital LVS declares VDD/VSS only; well pins return under #631 (operator ruling 2026-11-30, #484)
+- [`mdn-10d-orientation-exception-decision.md`](mdn-10d-orientation-exception-decision.md) — MDN.10d exception for the rotated Region II access transistors: the deck check is x-only (operator ruling 2026-12-04, #754)
+- [`digital-lvs-well-pins-decision.md`](digital-lvs-well-pins-decision.md) — digital LVS checks the supply pins and their well ties on the routed GDS (#484, #631)
 - [`work-plan-gate-decision.md`](work-plan-gate-decision.md) — WORK_PLAN plan-body gate: hold suffixes the installed Guide generator emits, by section; hand-added ones stay banned (operator ruling 2026-12-01, #677; supersedes #420/#430)
+- [`measurement-matrix.md`](measurement-matrix.md) — measurement matrix and extraction protocol for programming yield, read margin and retention (ratified, with open retention stress points)
+- [`leg-design-record.md`](leg-design-record.md) — program-leg and read-leg design choices at transistor level (design-stage record)
+- [`spi-register-implementation-decision.md`](spi-register-implementation-decision.md) — SPI register file and sequencer implementation choices, with Amendment A1
+- [`hv-pad-protection-decision.md`](hv-pad-protection-decision.md) — program-voltage pad and protection approach for the Run 3 test chip (proposed)
+- [`program-bias-scheme-proposed-decision.md`](program-bias-scheme-proposed-decision.md) — program bias scheme against access-device ratings (proposed)
+- [`tddb-weibull-plan-proposed.md`](tddb-weibull-plan-proposed.md) — constant-voltage time-to-breakdown and sub-programming soak plan (proposed)
+- [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) — time-to-breakdown capture: the breakdown-detect finding, no on-die signal to time (proposed; nothing built)
+- [`vbd-sensitivity-comparison-proposed.md`](vbd-sensitivity-comparison-proposed.md) — program and read evidence at sourced V_bd sensitivity points (proposed)
+- [`path-exception-decision.md`](path-exception-decision.md) — one-time rewrite of machine-path prefixes in 28 committed reports: the bounded exception to append-only evidence, how it was checked, and what it does not cover (#759)
+- [`run3-test-path-decision.md`](run3-test-path-decision.md) — bit-line test path for direct resistance measurement on the Run 3 demo: the analog pad cell's leakage, the test switch's stress and rating assumption, the precheck reading, the standalone-frame pad table (proposed)
+- [`run3-demo-sizing.json`](run3-demo-sizing.json) — area and pad budget data for the Run 3 demo

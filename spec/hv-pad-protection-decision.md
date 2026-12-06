@@ -7,6 +7,10 @@ any other ratified record. It fills the gap `spec/program-voltage-decision.md`
 left: what pad and protection makes the `VPP` pad survive, and keeps an
 unprogrammed neighbour intact.
 **Date**: 2026-10-29
+
+**Revision 2026-12-06 (#797).** Adds the section "A `dw2ps` diode on the
+shared-die `VPP` pad": the same check re-run where one `VPP` pad feeds the
+committed program leg. Nothing above it changes.
 **Scope**: Issue #210, part of #203. The pad / protection path of the 36 private
 plate (`PL`) pads reserved as "HV" in `spec/run3-test-chip-floorplan.md`. Not in
 scope: cell layouts (#207), floorplan (#206), on-die `VPP` generation (ratified
@@ -170,6 +174,156 @@ Pad leakage with nothing powered (the bare pad has no rail): the late-hold
 junction leakage in the table (picoamps to nanoamps in the unprogrammed and
 programmed states for the qualifying junctions), at the 0.5 and 0.95 x V_bd levels about 1 to 3 pA.
 
+## A `dw2ps` diode on the shared-die `VPP` pad (revision 2026-12-06, #797)
+
+**Question.** The shared host die's pad decision
+([2AMLogic/gf180-ws-run3#14](https://github.com/2AMLogic/gf180-ws-run3/issues/14))
+proposes a deep n-well / p-substrate diode (`diode_dw2ps`, modelled `bv`
+30.48 V) on the bare `VPP` pad, n side on the pad and p side on the substrate,
+to take a negative strike. Is it harmless to programming? **No ESD claim is
+made or implied here.** Every number below is CONDITIONAL ON THE ASSUMED
+breakdown parameters and the threshold-switch filament, as above.
+
+**Verdict: compatible.** With one `diode_dw2ps` on the bare `VPP` pad, at
+either of two sizes, the cell the `VPP` program leg reaches programs exactly as
+it does without it in every one of the 45 corners, no device moves past a
+limit it was not already past without the diode, and the diode conducts
+nothing late in the hold. This check does not drop the diode from `VPP`.
+
+### What was run
+
+Record
+[`20261206-080413-7963c3c`](../sim/hv-pad-protection/records/20261206-080413-7963c3c.md)
+(`sim/hv-pad-protection/`, run `--shared-die`), from a clean tree on the
+batch fleet. Three transient decks differ only in the pad diode, 45 corners
+each (3 process x 3 temperatures x the five levels of this record), all
+converged; a fourth sweeps the two diodes alone in DC at the nine process and
+temperature points. That runner's `--check` re-applies the rules to the
+stored reports and renders the record byte for byte.
+
+| Deck | On the bare `VPP` pad |
+|---|---|
+| `sd_base` | nothing: the paired baseline |
+| `sd_dw2ps_a1` | one `diode_dw2ps`, area 1 um^2, perimeter 4 um: the archived `jn_dw2ps_f` size, taken from a cell capacitor |
+| `sd_dw2ps_a1k` | one `diode_dw2ps`, area 1024 um^2, perimeter 128 um (a 32 um square; above the 600 um^2 of ESD diode area a stock `asig_5p0` pad cell carries) |
+| `sd_dw2ps_dc` | the two diodes alone, reverse-biased, `.dc` 0 to 32 V |
+
+The diode's cathode (deep n-well) is on the pad and its anode on the
+substrate, ahead of the leg. The bench front end and its placeholders, the
+pulse (1 us start, 100 ns edge, 2 us hold) and the late-hold reading
+(`ijn_hold` at t1 + tr + 0.9 tw) are this record's per-plate ones. The leg is
+the committed `program_leg`, armed before the level arrives; the array is a
+2 x 2 of `array_32x32` around the selected site, each cell its committed
+variant at the drawn dimensions, the selected capacitor carrying this record's
+threshold filament; the selectors sit under the `ride` drive (`VDDH_I` =
+`VDD` + pad, `VDD` 3.3 V).
+
+### The path as placed (populated variants of #779)
+
+Read from each variant's LVS reference under `layout/run3_standalone/variants/`.
+
+| Variant | Candidate | Bit-line bus -> pad | Plate bus -> pad | Word-line rail -> pad | Reached by the `VPP` program leg |
+|---|---|---|---|---|---|
+| `array_32x32` (primary) | 1 | `BLG_I` -> `BLG_I_MON` -> E16 | `PLG_I` -> E11 | `VDDH_I` -> N8 | **yes**: `BLG_I_MON` is the leg's `BL` |
+| `array_32x32` (primary) | 2 | `BLG_II` -> E15 | `PLG_II` -> E14 | `VDDH_II` -> N9 | **no** |
+| `array_32x32` (primary) | 3 | `BLG_III` -> E13 | `PLG_III` -> E12 | `VDDH_III` -> N10 | **no** |
+| `region_i` (first fallback) | 1 | `BLG_I` -> `BLG_I_MON` -> E16 | `PLG_I` -> E11 | `VDDH_I` -> N8 | **yes** |
+| `demo_top` (second fallback) | 1 | `BLG_I` -> `BLG_I_MON` -> E16 | `PLG_I` -> E11 | `VDDH_I` -> N8 | **yes** |
+
+`VPP` is pad N0, and only the pad and `XLEGS.VPP` are on it, in every variant.
+Candidates 2 and 3 ride their own bit-line buses, each of which carries only
+the array pin and its pad: a diode on `VPP` has no galvanic path to them, so
+their programming is unaffected by construction and only Candidate 1 is
+simulated. Candidate 1 is bit-line driven, positive, with its plate return at
+0 V; Candidate 3's word line is the shifter's inverted output (its access
+device is a p-channel one), and the per-plate drive of Candidate 3 above is
+not a `VPP` level on this die.
+
+### Paired results
+
+Candidate 1, V_bd 8.0 V. Programmed counts and the cell's readings are the
+same in all three decks; the diode columns are the largest magnitude over the
+nine corners of the level.
+
+| Level | Programmed: bare, 1 um^2, 1024 um^2 | Cell oxide (max) | Filament current (max) | `ijn_hold`: 1 um^2, 1024 um^2 | `ijn_max`: 1 um^2, 1024 um^2 | State changed / codes added |
+|---|---|---|---|---|---|---|
+| +4.00 V | 0/9, 0/9, 0/9 | 4.0 V | 4 nA | 0.15 nA, 24 nA | 0.27 uA, 21 uA | none |
+| +7.60 V | 0/9, 0/9, 0/9 | 7.6 V | 7.6 nA | 0.11 nA, 24 nA | 0.29 uA, 33 uA | none |
+| +8.40 V | 9/9, 9/9, 9/9 | 8.0 V | 0.48 mA | 0.18 nA, 34 nA | 0.40 uA, 40 uA | none |
+| +8.80 V | 9/9, 9/9, 9/9 | 8.0 V | 0.48 mA | 0.21 nA, 20 nA | 0.36 uA, 37 uA | none |
+| +17.60 V | 9/9, 9/9, 9/9 | 8.0 V | 0.54 mA | 0.32 nA, 77 nA | 0.58 uA, 67 uA | none |
+
+- **Programming**: the cell is unprogrammed at 0.5 and 0.95 x V_bd and
+  programmed at 1.05, 1.10 x V_bd and 17.6 V in every corner, with the diode
+  as without it, and sees the intended voltage (no `function:` code at any
+  level). The committed leg therefore delivers the program voltage under the
+  `ride` drive.
+- **What the diode moves**: with the 1 um^2 diode no shared reading moves by
+  1 % (the largest move is 0.9 %). With the 1024 um^2 diode four do, from
+  +7.6 V up, each a maximum over the edge: the leg switch's gate node against
+  `VPP` by up to 4.9 % (23 mV on 0.45 V, and 34 mV at most), the selected
+  access device's drain-to-source by up to 1.6 % (58 mV on 3.52 V), the
+  ballast drop by up to 1.0 % (28 mV at most). The late-hold readings (pad,
+  switched line, bit line, cell node, word line, selector rail, filament
+  current) agree within 5.1e-6 relative in every corner: the operating point
+  does not move.
+- **The diode's own current**: the late-hold current is at most 0.32 nA at
+  1 um^2 and 77 nA at 1024 um^2, against the 1 uA rule (`junction-conducts`
+  in no corner). `ijn_max` is the junction capacitance charging on the edge
+  (about 0.24 pF at 1024 um^2), about 0.2 % of the bench current at the edge.
+  In DC the model passes `gmin` x V at every pad level: 0.4 to 1.8 pA at
+  -40 and 27 C, and at 125 C 1.6 to 3.3 pA at 1 um^2 and 0.44 to 0.60 nA at
+  1024 um^2. Its breakdown branch conducts at 31.6 V: 1.1 to 3.5 mA at
+  1 um^2, 1.2 to 3.7 A at 1024 um^2. So the transient `ijn_hold` of the large
+  diode is its charging tail, not leakage, and the model's DC leakage does not
+  grow with area below `bv`.
+- **The diode's voltage**: at most 13.7 V of reverse bias (at the 17.6 V
+  level, where the program current through the 10 kOhm off-die resistor pulls
+  the pad down), against the modelled `bv` of 30.48 V, a figure with no area
+  scaling and no ESD data behind it.
+
+### Worst device terminal-pair stress (bare circuit; identical with the diode)
+
+The same worst reading, level and corner in all three decks. Limits as in the
+table above: `nfet_06v0` / `pfet_06v0` 6 V.
+
+| Level | Worst pair | Device | Corner | Limit | Status |
+|---|---|---|---|---|---|
+| +4.00 V | 7.3 V drain-source | selected column shifter's pull-down `XM4` (`VDD` + pad) | typical, 27 C | 6 V | **over** |
+| +7.60 V | 10.9 V drain-source | the same | typical, 27 C | 6 V | **over** |
+| +8.40 V | 11.3 V drain-source | unselected column shifter's pull-up `XM5` (`VDDH_I`) | ss, 125 C | 6 V | **over** |
+| +8.80 V | 11.3 V drain-source | the same | ss, 125 C | 6 V | **over** |
+| +17.60 V | 17 V drain-source | selected column shifter's pull-down `XM4` | ss, 125 C | 6 V | **over** |
+
+**These are the bare circuit's own findings, not the diode's**: every rating
+code of a diode deck is in the bare deck's same corner. At the programming
+levels the `ride` drive puts `VDD` + pad, 11.3 V, on the selected cell's access
+gate and on every pass-gate gate, 8.0 V on the access device's drain and
+source junctions, and 8.02 V gate-source on the leg switch: the leg is a 6 V
+tier and is overstressed at any `VPP` above 6 V, which
+`spec/leg-design-record.md` §1 constraint 3 already states and
+`sim/demo-legs-post-layout/` already records. The ballast carries at most
+2.79 V there (4.66 V at 17.6 V), inside the 6.0 V area designation, whose
+rating is OPEN. The unprogrammed neighbours' capacitors see at most 0.70 V
+(same row) and 0.13 V (same column) against 3.3 V. The 17.6 V level is this
+record's bench overshoot and lies beyond the 9.85 V bound at the `VPP` pin
+(`spec/run3-bench-plan.md` §12).
+
+### Limits of this check
+
+- The `VPP` pad is bare, as the question poses it. The placed variants put an
+  `asig_5p0` cell on it; what that cell does to a program level is the
+  `astd_f` result above, not this check's.
+- The leg is armed before the level arrives and the bench pulses the source.
+  With `VPP` held as a level and `PROG_EN` shaping the pulse
+  (`spec/run3-bench-plan.md` V1) the pad would see no edge at all, so the
+  diode would see less, not more; that sequence is not simulated here.
+- The array is a 2 x 2 of 1,024 cells; the other bit-line and plate pass
+  gates' off-state loading is not in the decks.
+- Only positive `VPP` levels are checked. A negative level on the pad would
+  forward-bias the diode, which is its purpose and is not simulated.
+- No ESD event is simulated and no ESD claim is made.
+
 ## What is not demonstrated
 
 - **ESD.** No ESD event is simulated and the PDK carries no characterised
@@ -197,6 +351,9 @@ programmed states for the qualifying junctions), at the 0.5 and 0.95 x V_bd leve
 ## Reconsideration triggers
 
 - The slot template is found to fix the pad cell on every signal pad.
+- A `VPP` pad diode other than the two sizes of the #797 section, a `VPP`
+  level outside +4.0 to +17.6 V, or a changed program leg: re-run
+  `run_experiment.py --shared-die`; do not rescale.
 - A measured V_bd differs from the assumed values (re-run, do not rescale).
 - #207's layouts fix the plate-node junction.
 - A characterised high-voltage ESD structure becomes available in the PDK.

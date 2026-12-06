@@ -9,6 +9,9 @@ ratified line; where a number below is an assumption it says so.
 (`design/cells/leg_interlock.sch`). Nothing about the cell candidates, N, the
 region map, `VPP` generation or the SPI register map is decided here.
 
+**Revision 2026-12-05 (#780).** Adds section 5: the leg has no
+breakdown-detect output. Nothing above it changes.
+
 ## 1. What the legs are
 
 - **Program leg**: `VPP` -> high-side `pfet_06v0` switch -> `ppolyf_u_2k_6p0`
@@ -118,3 +121,21 @@ document or measurement closes this.
   no Monte Carlo).
 - Level shifter, decoder and WL-bias design (1.1) and the settling times of
   1.x/5 remain open design-stage items.
+
+## 5. Breakdown-detect output (revision 2026-12-05, #780)
+
+The leg has none. `program_leg` exposes `PROG_EN`, `READ_EN`, `VDD`, `VSS`,
+`BL` and `VPP`; its internal nodes are the interlock output (`PON`), the
+switch gate drive (`PG`) and the ballast top (`RB_TOP`). No sense element
+develops the leg current and no node is brought out as a detect, so the
+time-to-breakdown capture of #780 has no signal to latch on this die. The
+read leg's comparator cannot stand in: `RON` cuts its path from the bit line
+for the whole armed state (section 1), as `spec/architecture.md` 1.2
+requires.
+
+At breakdown two quantities move, both in the pad-voltage domain: the leg
+current and the voltage on the switched line (`BL`). A detect therefore needs
+a sense element and a threshold element ahead of the digital capture: a new
+analog block, filed as #783 and not designed here. Finding, recorded figures
+and the requirement on that block:
+[`time-to-breakdown-decision.md`](time-to-breakdown-decision.md).

@@ -16,7 +16,7 @@ from generate import INTERFACE  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from native_deck import digest, read_xref  # noqa: E402
+from native_deck import RES_SHEET_OHM_PER_SQUARE, cdl_line, digest, read_xref  # noqa: E402
 from gds_helpers import write_gds  # noqa: E402
 
 TOP = "demo_legs"
@@ -37,32 +37,6 @@ def source(base, name):
 
 def reference(base, name):
     return base / name / "reference.spice" if name in LEGS else base / "reference.spice"
-
-
-RES_SHEET_OHM_PER_SQUARE = 2000.0   # ppolyf_u_2k body in the 6.0 V area
-
-
-def cdl_line(line):
-    """Translate one repository GF180 subcircuit primitive to native CDL."""
-    fields = line.split()
-    if not fields or not fields[0].startswith("X"):
-        return line
-    name, body = fields[0][1:], " ".join(fields[1:])
-    if " ppolyf_u" in line:
-        size = {key: float(value.rstrip("u")) for key, value in
-                (field.split("=") for field in fields if field.startswith(("r_width=", "r_length=")))}
-        # The deck computes the layout resistance from its sheet rho; the
-        # schematic card carries no value, so state the same law explicitly.
-        ohms = RES_SHEET_OHM_PER_SQUARE * size["r_length"] / size["r_width"]
-        area = size["r_length"] * size["r_width"]
-        edge = 2 * (size["r_length"] + size["r_width"])
-        body = (body.replace("r_width=", "W=").replace("r_length=", "L=")
-                .replace(" m=1", f" R={ohms:g} A={area:g} P={edge:g}"))
-        return "R" + name + " " + body
-    # The native deck combines physical fingers; W is the total drawn width.
-    if fields[-1] != "m=1" or not fields[-2].startswith("nf="):
-        raise ValueError(f"Unrecognized transistor multiplicity: {line}")
-    return "M" + name + " " + " ".join(fields[1:-2])
 
 
 def native_reference(base, top):
