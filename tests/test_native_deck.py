@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = ROOT / "layout"
 ARRAY = LAYOUT / "array_32x32"
 LEGS = LAYOUT / "demo_legs"
+TEST_PATH = LAYOUT / "test_path"
 sys.path.insert(0, str(LAYOUT))
 import native_deck  # noqa: E402
 
@@ -177,6 +178,40 @@ class Records(unittest.TestCase):
         head, tail = str(caught.exception).split("\n", 1)
         self.assertEqual(head, f"{sys.executable} failed (3):")
         self.assertEqual(tail, "e" * 3996 + "boom")
+
+
+class CdlLine(unittest.TestCase):
+    def test_states_the_sheet_resistance_law_on_the_poly_resistor_card(self):
+        for length, law in (("4u", "R=4000 A=8 P=12"), ("7.5u", "R=7500 A=15 P=19"),
+                            ("10u", "R=10000 A=20 P=24"), ("100u", "R=100000 A=200 P=204")):
+            with self.subTest(length=length):
+                self.assertEqual(native_deck.cdl_line(f"XRB A VSS VSS ppolyf_u_2k_6p0 r_width=2u r_length={length} m=1"),
+                                 f"RRB A VSS VSS ppolyf_u_2k_6p0 W=2u L={length} {law}")
+
+    def test_merges_the_drawn_fingers_of_a_transistor_card(self):
+        for fingers in ("1", "5"):
+            with self.subTest(fingers=fingers):
+                self.assertEqual(native_deck.cdl_line(f"XMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u nf={fingers} m=1"),
+                                 "MMSW RB_TOP PG VPP VPP pfet_06v0 L=0.7u W=20u")
+
+    def test_passes_deck_lines_that_are_not_instance_cards_through(self):
+        for line in (".subckt read_leg PROG_EN READ_EN VCLAMP IREF VDD VSS BL SENSE RDATA", ".ends", ""):
+            with self.subTest(line=line):
+                self.assertEqual(native_deck.cdl_line(line), line)
+
+    def test_rejects_a_transistor_card_without_the_finger_multiplicity_it_merges(self):
+        for tail in ("nf=1 m=2", "m=1", "nf=1"):
+            with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, "Unrecognized transistor multiplicity"):
+                native_deck.cdl_line(f"XM1 d g s b nfet_03v3 L=0.28u W=1u {tail}")
+
+    def test_translates_the_committed_references_into_their_committed_cdl(self):
+        """The test_path block and each leg compare against this translation line by line (issue #788)."""
+        for spice, cdl in ((TEST_PATH / "reference.spice", TEST_PATH / "native/test_path/reference.cdl"),
+                           (LEGS / "program_leg/reference.spice", LEGS / "native/program_leg/reference.cdl"),
+                           (LEGS / "read_leg/reference.spice", LEGS / "native/read_leg/reference.cdl")):
+            with self.subTest(spice=spice.relative_to(ROOT).as_posix()):
+                self.assertEqual("\n".join(native_deck.cdl_line(line) for line in spice.read_text().splitlines()) + "\n",
+                                 cdl.read_text())
 
 
 @unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
