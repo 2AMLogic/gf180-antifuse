@@ -84,8 +84,9 @@ jq '(.ties[] | .net) |= (if . == "VDD" then "VSS" else "VDD" end)' \
   layout/erc/supplies_digital.json > /tmp/antifuse-swapped-ties.json
 ```
 
-Issue #177 also requires the accepted digital LVS evidence from #176 to grade
-the compound power-delivery row.
+The report is cited with the `klt place-and-route` response and item 4's LVS
+report (#176) as the compound `11.digital` row of `signoff/manifest.json`
+(issue #177); see `signoff/README.md`, "Item 11".
 
 ## Analog spec contents
 
