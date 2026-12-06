@@ -50,8 +50,9 @@ other release before composing. The script's PEP-723 header pins that release
 uv run --no-project --script layout/demo_top/generate_demo_top.py --check
 ```
 
-`tests/test_demo_top.py` checks the placement model and the table offline, and
-that the header's pin and the CI step name this release.
+`tests/test_demo_top.py` checks the placement model and the table offline,
+that the header's pin and the CI step name this release, and that the
+committed ERC report, its spec and its controls belong to this stream.
 
 `generate_demo_top.py` is the compose driver and CLI. The model it builds the
 pad table from lives in two sibling modules it imports and re-exports, so
@@ -207,6 +208,7 @@ The 423 × 881 µm envelope includes the pad strip.
 | [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 84 exercised rules | Unchanged from the placed baseline (0 new markers from top-level routing). The report lists the exercised rules, inapplicable layers and unmodeled rules. |
 | [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | Unchanged from the placed baseline (0 new spacing, width, via, enclosure or antenna markers from top-level routing; `VCLAMP` uses a Metal3 pad-channel bridge to stay within `ANT.16_i_ANT.6`). `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
 | [Full-block LVS](lvs_report.json) | `match`, 0 errors | All 5,132 devices, 2,364 nets and 16 anchored boundary pins match in a single fully flattened comparison. Both input hashes are recorded. |
+| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Seven supplies, one island each; eight ties checked over 87 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
 | [wafer.space precheck of the composed quarter slot](precheck/README.md) | Rejected (placed baseline `d0c26f82`) | Separate die, hash, deck pin, stage results and frame-only control from the earlier placed revision in the linked report; filled-die precheck is tracked in #725. |
 
 The hierarchy contains Candidate 1 and its G2x split. It contains no
@@ -334,21 +336,137 @@ the host and their wires are absent from the standalone GDS. Digital busy
 (1541), row_sel (1335, 1389) and col_sel (1203, 1455) have no assigned host
 pads. [Pad table](pad_table.json) · [Output-enable logic](../../rtl/antifuse_spi_regs.v)
 
+### Supply and well-tie ERC
+
+[supplies.json](supplies.json) is the `klt erc` spec and
+[erc_report.json](erc_report.json) its report on this stream (klt 0.9.2,
+KLayout 0.30.13; issue #778), on the `layout/erc/` convention: Poly as the
+gate role, Metal1 to Metal5 and their vias, and each supply declared with the
+island count it must form. The report's input hash is the standalone GDS
+SHA-256 above and its spec hash is `supplies.json`; `klt erc --check --rerun`
+replays both. Replay commands are in the next section.
+
+**Nets.** The seven supply pins of `BOUNDARY` are declared `kind: supply`
+with one island each: `VDD`, `VSS`, `LEG_VDD`, `VSS_ANALOG`, `VDDL`, `VPP`
+and `VDDH_I`. `VCLAMP` is a bias and `IREF` a reference current, so neither is
+declared. The spec reads net names from the boundary block's
+drawing-purpose texts (`label_layer` `36/0`, `42/0` and `81/0`), the same
+sixteen texts the complete LVS request reads. That is what keeps a child's
+local pin name from splitting a boundary name: the legs' own `VDD` and `VSS`
+pin texts sit on the `LEG_VDD` and `VSS_ANALOG` islands and the digital cells
+carry their own `VDD` and `VSS` pin texts on `34/10` (1,867 each), none of
+which the spec reads. Each name resolves to exactly one labelled island.
+
+**Ties.** A tap is a Contact 33/0 cut in Comp 22/0 and its implant, wired to
+Metal1. Each class below is one `ties[]` entry, and the report records every
+body it graded:
+
+| Tie | Region selected | Bodies | Net |
+|---|---|---:|---|
+| `digital_nwell_vdd` | Nwell 21/0 shapes touching DNWELL 12/0 | 24 rows | `VDD` |
+| `digital_lvpwell_vss` | LVPWELL 204/0 shapes touching DNWELL | 25 rows | `VSS` |
+| `legs_nwell_leg_vdd` | Nwell outside DNWELL, touching no Dualgate 55/0, inside the legs footprint | 17 wells | `LEG_VDD` |
+| `legs_nwell_vpp` | Nwell outside DNWELL, touching Dualgate, inside the legs footprint | 3 wells | `VPP` |
+| `array_nwell_vddl` | as `legs_nwell_leg_vdd`, inside the array footprint | 6 wells | `VDDL` |
+| `array_nwell_vddh_i` | as `legs_nwell_vpp`, inside the array footprint | 12 wells | `VDDH_I` |
+| `psub_guard_ring_vss_analog` | the guard ring's four COMP stripes, asserted as four disjoint `well_boxes` | 4 edges | `VSS_ANALOG` |
+| `psub_analog_blocks_vss_analog` | the legs and array footprints, asserted as two `well_boxes` | 2 regions | `VSS_ANALOG` |
+
+Marker layers separate the classes where the stream draws one. DNWELL
+splits the digital rows from the analog wells, and Dualgate, the 5 V/6 V
+thick-oxide marker, splits the 6 V PMOS bodies (`pfet_06v0`) from the 3.3 V
+ones (`pfet_03v3`). No layer separates the legs from the array, so the four
+analog classes also select by the block's measured footprint
+(`well_requires_boxes`: [39, 5, 182.92, 73.8] and [232, 5, 422.63, 515.36]
+µm). The selections are complementary: the five Nwell classes grade all 62
+merged Nwell shapes exactly once. The nets follow [the generated
+reference](reference.spice): `demo_legs` ties its 3.3 V PMOS bodies to the
+pin `demo_top` names `LEG_VDD`, the program leg ties its 6 V PMOS bodies to
+`VPP`, and each `ls_hv06` ties its 3.3 V bodies to `VDDL` and its 6 V bodies
+to `VDDH`.
+
+The p-substrate has no drawn layer, so the spec asserts the two regions
+`isolate_digital.py` designed as its tie. The outer P+ guard ring is asserted
+as its four stripes, so each edge must carry a tap that reaches
+`VSS_ANALOG` on its own. The legs and array footprints sit outside the ring
+and hold the NMOS body taps of `demo_legs` and `array_3x3`. A substrate tap
+is Comp ∩ Pplus ∩ Contact outside Nwell and DNWELL (`tap_excludes`); without
+that exclusion the PMOS source and drain contacts inside the footprints
+count as substrate taps, and the klt 0.9.2 substrate-continuity pass reports
+ten supply shorts between `VSS_ANALOG`, `LEG_VDD`, `VPP`, `VDDL` and
+`VDDH_I` that the layout does not have (`0.10.1.dev488` does not). The well
+side of these six verdicts rests on
+the caller's coordinates (`erc_coverage.checked_by_well_assertion`); the two
+DNWELL classes are derived from the stream. The reserved pad strip draws no
+tap and lies outside both asserted regions.
+
+**Disclosed, not checked.** The nine LVPWELL shapes in `array_3x3` are
+`cap_nmos` device-recognition markers drawn on the bitcell capacitor's active
+island (the [array generator's
+convention](../array_32x32/README.md)), not a biased tub: their N+ contacts
+are the capacitor's plate terminal. The spec names the class
+`capacitor_lvpwell_marker` in `ties_disclosure.undeclared_classes` and the
+report records it `inapplicable`. The other 25 of the 34 LVPWELL shapes are
+the digital rows above.
+
+**Result.** `erc_status: clean`, no finding and no skipped tie: 1,133 gate
+nets, none floating; seven supplies, one island each; 87 wells, four
+guard-ring edges and two block footprints, each with a tap on its declared
+net. The deck's DNWELL isolation is derived, and the substrate-continuity
+pass finds no supply short through the substrate: the digital `VSS` taps sit
+on their LVPWELL bodies inside the deep well, and only the analog return's
+taps reach the shared substrate.
+
+**Antenna half.** `status: not_checked`, exit 4. `klt erc`'s gf180mcu table
+grades cumulative metal area over gate area, an approximation of
+`ANT.16_i_ANT.*` and not the deck's own measure, so the spec's role names
+keep the lowercase spelling of `layout/run3_top/supplies.json` and no level
+is graded (`missing_antenna_limit`). With the table's `Metal1` spelling the
+same command grades all 1,133 gate nets under that approximation and flags
+six the native deck passes, `VCLAMP` and `IREF` among them. The native DRC
+row above is the antenna verdict of record.
+
+**Negative controls.** Each fault modifies only a scratch copy of the stream
+and replays the committed command. A control passes when the report gains
+exactly the expected findings and nothing else; in all three the seven
+supplies keep one island and no tie is skipped.
+[Control generator](erc_controls.py) · [Control results](erc_controls.json)
+
+| Scratch fault | Removed | Findings gained |
+|---|---|---|
+| Cut the guard ring's Metal1 to Metal5 strap at (105, 88.5) | 9 shapes | 4 × `erc.missing_tie` on `psub_guard_ring_vss_analog`, one per asserted ring edge: tap not connected to `VSS_ANALOG` |
+| Open the N+ body contacts of the three `legs_nwell_vpp` wells | 22 contacts | 3 × `erc.missing_tie` on `legs_nwell_vpp` (net `VPP`), one per well |
+| Open the N+ body contacts of the topmost digital N-well row | 45 contacts | 1 × `erc.missing_tie` on `digital_nwell_vdd` (net `VDD`) at that row |
+
+**Open items, not settled here.** The spec records what this routed stream
+draws. Its names and island counts do not settle OI-2 (whether the logic
+rail and ground are bench-supplied pads), OI-6 (whether `VSS` and
+`VSS_ANALOG` are one net, and which array rail `PL` ties to) or OI-8 (the
+value and source of the analog bias nets). The plate return
+`array_3x3.PLG_I` riding the analog return island is a property of this
+route (endpoint table above), not a decision on OI-6. A different host or
+supply decision changes the spec and needs a new run.
+[Supply-domain inventory](../../spec/supply-domains-decision.md)
+
 ### Replay the standalone checks
 
 Run from the repository root with `PDK_ROOT` pointing to open_pdks
 `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, including GF180D and
 `gf180mcu_fd_sc_mcu7t5v0`. The checked run used Yosys 0.67+post
 (`b8e7da6f40ae8f552c116bf6c359b07c6533e159`) and native KLayout 0.30.12.
-Composition and DRC use KLT 0.9.2 (`046ba74652fc096bd97071fc3237f7159dd40183`). LVS uses
+Composition, DRC and ERC use KLT 0.9.2
+(`046ba74652fc096bd97071fc3237f7159dd40183`), ERC with KLayout 0.30.13. LVS uses
 commit `52ae123a1674887e854358d8125cb000828705b4` with KLayout 0.30.13.
 
 ```bash
 uv run --no-project --script layout/demo_top/generate_demo_top.py --check
 python3 layout/demo_top/generate_reference.py --check
 uv run --no-project --script layout/demo_top/probe_endpoints.py | diff layout/demo_top/endpoints.json -
-cd layout/demo_top
 klt=(uvx --from klayout-tools==0.9.2 --with klayout==0.30.13 klt)
+"${klt[@]}" erc layout/demo_top/demo_top.gds layout/demo_top/supplies.json --top demo_top \
+  --pdk gf180mcu --deck gf180mcu --format json > /tmp/demo-erc.json
+"${klt[@]}" erc --check layout/demo_top/erc_report.json --rerun
+cd layout/demo_top
 "${klt[@]}" drc demo_top.gds --deck gf180mcu --top demo_top --format json > /tmp/demo-curated.json
 "${klt[@]}" drc demo_top.gds --engine klayout --pdk gf180mcuD --top demo_top \
   --klayout-binary "$(command -v klayout)" --deck-var variant=D --deck-var decks=all \
@@ -358,13 +476,19 @@ for mode in '' _digital _analog; do
   "${lvs[@]}" lvs "lvs${mode}_request.json" --format json > "/tmp/demo-lvs${mode}.json"
 done
 cd ../.. && uv run --no-project --script layout/demo_top/lvs_controls.py --check
+uv run --no-project --script layout/demo_top/erc_controls.py --check
 ```
 
 The expected return codes in order for DRC, native DRC, the three LVS requests
-and the controls are 0, 3, 0, 0, 0 and 0. Omit `--check` on the reference
-generator to regenerate its SPICE output, and on `lvs_controls.py` to
-rewrite `lvs_controls.json` (six LVS runs). Use `--check --only open_route` or
-`--check --only short_returns` to replay one control. To refresh
+and the LVS controls are 0, 3, 0, 0, 0 and 0. The ERC run returns 4, its
+`--check --rerun` replay and the ERC controls 0. The ERC report echoes its
+inputs relative to the repository root, so both of its commands run before
+the `cd`. Omit `--check` on the reference
+generator to regenerate its SPICE output, on `lvs_controls.py` to
+rewrite `lvs_controls.json` (six LVS runs), and on `erc_controls.py` to
+rewrite `erc_controls.json` (three ERC runs). Use `--check --only open_route` or
+`--check --only short_returns` to replay one LVS control, and
+`--check --only cut_guard_strap` to replay one ERC control. To refresh
 the committed reports, write them in place of the `/tmp` targets and scrub
 host paths from the repository root:
 `for f in lvs_report lvs_digital_report lvs_analog_report drc_report drc_native_report; do python3 -I rtl/scrub_report_paths.py layout/demo_top/$f.json; done`
