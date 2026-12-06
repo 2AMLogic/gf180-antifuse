@@ -284,11 +284,16 @@ values this architecture record invents.
 > pulse is the fixed-width pulse of this section and `bd_detect` has no
 > effect. Disabling capture preserves the last status and timestamp until an
 > accepted ARM or reset. Step 4 below specifies the pulse duration. Step 6
-> applies the idle-arm disarm rule to pulse-shape writes. Once FIRE commits,
-> a target or width write during pump wait is rejected. The original target,
-> width and ARM deadline still govern that FIRE. Address `0x08` stays unused
-> (its write frame is 3 bits from `FIRE`). Section 7 of the [capture decision](time-to-breakdown-decision.md)
-> gives the register behavior and measured timing.
+> applies the idle-arm (`BUSY=0`) disarm rule to pulse-shape writes, aligning
+> the pre-#639 "before `PROG_STROBE`" wording (when `FIRE` and `PROG_STROBE`
+> were simultaneous) with #639's post-`FIRE` pump wait. Once `FIRE` commits
+> (`BUSY=1`), a target, width, or control write during pump wait is rejected
+> with `PROTOCOL_ERROR` and cannot cancel the committed `FIRE` (only `rst_n`
+> or expiry of the remaining `ARM_TIMEOUT` before `pump_ready` stops it). The
+> original target, width and ARM deadline still govern that `FIRE`. Address
+> `0x08` stays unused (its write frame is 3 bits from `FIRE`). Section 7 of
+> the [capture decision](time-to-breakdown-decision.md) gives the register
+> behavior, pump-wait justification and measured timing.
 
 **Physical/protocol layer.** SPI slave, mode 0 (CPOL=0, CPHA=0), MSB-first,
 4-wire (`SCLK`, `MOSI`, `MISO`, `CS_N`, active-low chip select). I/O pads
@@ -336,10 +341,13 @@ guidance calls out explicitly:
    spoke of a stuck-high `PROG_STROBE` line). The timeout value is a
    `design/`-stage constant, not fixed by this record.
 4. When an armed `FIRE` commits, `BUSY` asserts. With pump qualification
-   enabled, the sequencer waits for synchronized `pump_ready` within the
+   enabled (#639), the sequencer waits for synchronized `pump_ready` within the
    remaining arm-timeout window. During the wait, `PROG_STROBE` and
-   `PROG_EN` are low. A write sets `PROTOCOL_ERROR` and leaves the wait
-   and its deadline in effect. If readiness misses the deadline, the arm,
+   `PROG_EN` are low. Every write (including target, width, `TTB_CTRL`, or
+   `CTRL = 0x00`) is rejected with `PROTOCOL_ERROR`, cannot cancel the
+   committed `FIRE`, and leaves the frozen target, width, wait and original
+   deadline in effect; only `rst_n` or deadline expiry before `pump_ready`
+   aborts the wait. If readiness misses the deadline, the arm,
    pump enable and `BUSY` clear with `PROTOCOL_ERROR` set, `PROG_DONE`
    clear and zero pulse cycles. With qualification bypassed or readiness
    established in time, `PROG_STROBE` and `PROG_EN` assert.
@@ -357,8 +365,12 @@ guidance calls out explicitly:
    (changing the target or pulse shape mid-arm must not silently retarget
    an already-armed pulse) and sets `PROTOCOL_ERROR`. A write to a read-only
    register also sets this error and clears an idle arm. A subsequent `FIRE`
-   requires a fresh arm. While `BUSY=1`, writes are rejected and the
-   sequencer continues the pump wait or active pulse described in step 4.
+   requires a fresh arm. Prior to #639, `FIRE` and `PROG_STROBE` asserted on
+   the same cycle so no post-`FIRE` SPI cancellation existed; with #639 pump
+   qualification, `BUSY=1` starts at `FIRE` commit, and any write during
+   `BUSY=1` (pump wait or active pulse) is rejected with `PROTOCOL_ERROR`,
+   leaves target and width frozen, and cannot cancel the committed `FIRE`
+   (see step 4 and `spec/spi-register-implementation-decision.md`).
 
 **Read sequence.**
 

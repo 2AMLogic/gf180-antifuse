@@ -5,11 +5,13 @@ review path (the 2026-10-17 ruling authorizes amendment and PR preparation,
 not merge or signoff). Design-stage choices within the interface ratified in
 `spec/architecture.md` §5, plus **Amendment A1** (2026-10-17, below), the one
 place this record edits §5, under the operator ruling of 2026-10-17 (attended
-fleet-decide discussion 17, Q3 option 1). **Amendment A2** (time-to-breakdown
-capture, 2026-12-06) adds registers instead, and is recorded in
-[`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7; it
-leaves everything below unchanged except choice 2's zero rule, which it
-extends to two bytes.
+fleet-decide discussion 17, Q3 option 1). **Amendment A2** (time-to-breakdown capture, 2026-12-06) adds registers and is
+recorded in [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7.
+It extends choice 2's zero rule to two bytes, includes `TTB_CTRL` and
+`PULSE_WIDTH_H` in the idle-arm (`BUSY = 0`) disarm rule, and aligns the
+protocol-error and write-while-`BUSY` rules below with #639's post-`FIRE` pump
+wait (narrowing pre-#639's "before `PROG_STROBE`" phrasing to before `FIRE`
+commits). Everything else below is unchanged.
 **Date**: 2026-10-08 (A1: 2026-10-17; A2 elsewhere: 2026-12-06)
 **Scope**: The behaviour `spec/architecture.md` §5 explicitly leaves to the
 design stage — out-of-range `ADDR_ROW`/`ADDR_COL` writes, the meaning and
@@ -37,7 +39,9 @@ named, and (c) program-pulse width remains a host-settable split axis?
    complete data byte is compared against N (`byte < N`) *before* any
    low-order bits are selected. An out-of-range write leaves the register
    unchanged (so `row_sel`/`col_sel` always hold a valid cell), sets
-   `PROTOCOL_ERROR`, and — like every protocol error — clears `PROG_ARM`.
+   `PROTOCOL_ERROR`, and — like every protocol error while idle (`BUSY = 0`) —
+   clears an idle `PROG_ARM` (once `FIRE` commits into `BUSY = 1`, including
+   pump wait, writes are rejected without cancelling the pulse).
    With N = 32, values 32 and 255 do not alias to 0 or 31. For N that is not
    a power of two (e.g. 20) values from N up to `2^ceil(log2 N) - 1` are also
    rejected, even though they fit in the address width.
@@ -107,16 +111,27 @@ named, and (c) program-pulse width remains a host-settable split axis?
   The data byte is ignored (hosts send `0x00`). A read of `0x78` is an
   unknown-address read. While `BUSY` a `FIRE` is rejected like every write.
 
-- **Protocol errors** (all set `PROTOCOL_ERROR` and drop an idle `PROG_ARM`):
-  malformed frame; out-of-range address; zero pulse code; reserved `CTRL`
-  bits or a rejected `CTRL` code; write to a read-only register (`STATUS`,
-  `RDATA`); read or write of an unknown address (reads return `0x00`); and
-  any `ADDR_ROW`/`ADDR_COL`/`PULSE_WIDTH` write while armed (§5 item 6 —
-  a *valid* such write takes effect, the arm is cleared).
-- **Writes while `BUSY`** (program pulse or read settle): every write is
-  rejected, sets `PROTOCOL_ERROR`, and does not disturb the operation in
-  flight. Target and pulse settings are therefore frozen for the whole
-  operation. Reads, including `STATUS`, are always allowed.
+- **Protocol errors** (all set `PROTOCOL_ERROR` and drop an **idle**
+  `PROG_ARM`, i.e., `PROG_ARM = 1` with `BUSY = 0`, before `FIRE` commits):
+  malformed frame; out-of-range address; zero pulse code (under A2, zero
+  `PULSE_WIDTH` while `PULSE_WIDTH_H = 0`, or zero `PULSE_WIDTH_H` while
+  `PULSE_WIDTH = 0`); reserved `CTRL` or `TTB_CTRL` bits or a rejected `CTRL`
+  code; write to a read-only register (`STATUS`, `RDATA`, and under A2
+  `TTB_STATUS`, `TTB_TIME_L`, `TTB_TIME_H`); read or write of an unknown
+  address (reads return `0x00`); and any `ADDR_ROW`/`ADDR_COL`/`PULSE_WIDTH`
+  (A2: and `PULSE_WIDTH_H`/`TTB_CTRL`) write while idle-armed (`PROG_ARM = 1`,
+  `BUSY = 0`, §5 item 6 — a *valid* such write takes effect and clears the
+  idle arm, so a subsequent `FIRE` is rejected until the host arms again).
+- **Writes while `BUSY`** (committed `FIRE` in #639 pump wait before
+  `PROG_STROBE` rises, active program pulse, or read settle): every write —
+  including target, width, `TTB_CTRL`, or `CTRL = 0x00` disarm — is rejected,
+  sets `PROTOCOL_ERROR`, leaves all registers unchanged, and **cannot cancel
+  or disarm a committed `FIRE`**. Target, pulse-shape settings and the
+  remaining `ARM_TIMEOUT` deadline stay frozen for the whole operation: during
+  pump wait, synchronized `pump_ready` before timeout still launches the
+  committed pulse, while timeout clears the wait and arm with zero `prog_en`
+  cycles and `PROG_DONE = 0`. Only `rst_n` aborts a committed wait or pulse.
+  Reads, including `STATUS`, are always allowed.
 - **Flag lifetime.** `PROG_DONE` sets at pulse completion and clears when the
   next arm is accepted (or reset). `READ_VALID` sets when the read completes
   and clears when the next read starts (or reset). `PROTOCOL_ERROR` is sticky
@@ -246,6 +261,15 @@ changes mid-arm — either does nothing or tears the arm down. Freezing the
 target and width during an operation means the pulse that is emitted is
 exactly the one that was armed, which matters because programming
 characterization attributes every outcome to a (row, column, width) tuple.
+Keeping `BUSY = 1` uniformly write-rejecting through #639's post-`FIRE` pump
+wait (so a target, width, or control write cannot cancel a committed `FIRE`)
+preserves that atomic commit boundary: before #639, `FIRE` and `PROG_STROBE`
+asserted on the same cycle so no post-`FIRE` SPI cancel path existed; the host
+has already issued the explicit two-frame `ARM` + `FIRE` commitment with target
+and width frozen; rejecting writes uniformly avoids a nondeterministic cancel
+race against asynchronous `pump_ready` in the synchronizer; the original
+`ARM_TIMEOUT` still bounds the wait; and `rst_n` remains the deterministic
+abort.
 Counting in a free-running clock keeps pulse length independent of how the
 host clocks SCLK, so width is a controlled split axis rather than a bus
 artifact.

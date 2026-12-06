@@ -368,12 +368,20 @@ go-ahead. To change the voltage selection, reopen #775, re-add
 
 **Scope of A2 ratification.** The #775 selection is historical. A2 covers
 digital capture and excludes physical exposure of the 6 V access NFET to
-the proposed pad bias, including a one-cycle pulse. The committed BL-driven
-model reaches 13.230 V gate-to-bulk at a 9.60 V pad and 3.63 V VDD. It
-omits oxide wear and junction avalanche. Qualifying an exposure requires
-access-device survival evidence for the specified terminal voltages and
-hold duration, including time after breakdown. Ballast limits current.
-The §10 go-ahead remains a separate requirement for each physical run.
+the proposed pad bias, including a one-cycle pulse. In the committed BL-driven
+`ride` path (`sim/run3-pad-source-cell/benches.py`), row selection (`ADDR_ROW`)
+and the `VPP` pad bias assert the word line (`VDDH = VPP + VDD`, bulk grounded)
+before `PROG_EN` rises and hold it until row/pad release after `PROG_EN` falls:
+the selected access NFET sees `V_GB ≈ 9.60 + 3.63 = 13.23 V` at a 9.60 V pad
+and 3.63 V `VDD` (and up to `13.48 V` at the 9.85 V pin bound) before the pulse
+even starts. The model omits oxide wear and junction avalanche. Qualifying an
+exposure therefore requires access-device survival evidence covering the **full
+word-line bias interval** — including pre-`FIRE` dwell (row selection, `ARM`,
+and any pump wait), the active pulse, post-breakdown hold, and release until
+word-line and pad biases return within rating. **Neither A2's programmed pulse
+width `W` nor `TTB_END_ON_DETECT` early cutoff bounds that word-line bias
+interval** (they bound `PROG_EN` only). Ballast limits current. The §10
+go-ahead remains a separate requirement for each physical run.
 
 **What the selection does not change.** The 6 V rating of the access
 `nfet_06v0` stays: what is accepted is that the selected cell's access
@@ -530,11 +538,11 @@ of pulse width as in Weibull plan §2. Read after every *k*th pulse. For
 |---|---|---|
 | `ttb_status` | `TTB_STATUS` (`0x07`), after the pulse | `TTB_DET`, `TTB_CENS` and `TTB_FIRST` exactly as read |
 | `ttb_time` | `TTB_TIME_L`, `TTB_TIME_H` (`0x09`, `0x0A`) | complete `clk` cycles from the `PROG_EN` rise to the capture cycle; for a right-censored row, the pulse length in cycles |
-| `pre_pulse_valid` | independent bench observation | record the cell baseline and the source of a time-aligned detector observation from before FIRE through pump wait to launch. Record a settled low, high or unknown. SPI alone gives unknown |
+| `pre_pulse_valid` | independent bench observation and prior read state | record (1) the source of a time-aligned detector observation confirming settled-low `bd_detect` from before FIRE through pump wait to launch (settled low, high, or unknown; SPI alone gives unknown), and (2) evidence that the cell was still intact at pulse launch (e.g., an immediately preceding intact post-read on pulse *m* − 1 under `read_every_k = 1`, or an independent intact check; enter `unverified_intact` after an unsampled `CENS` pulse under `read_every_k > 1`) |
 | `censor` | status and pre-pulse observation | detector class from the table below |
 | `detector_bin` | raw count `C = ttb_time` and period `T = 1/f_clk` | sampled bin or last eligible sampling edge, relative to the `PROG_EN` rise |
-| `t_bd` | calibrated interval or lower bound | report the origin and delay bounds used. Leave unavailable when the detector or sampling assumptions are unqualified |
-| `delivered_cycles` | observed `PROG_EN` width, or derived as below | identify the source. Mark indeterminate if timing cannot be recovered |
+| `t_bd` | calibrated interval or lower bound | report the origin, intact-at-launch basis and delay/sampling bounds used. Leave unavailable when the detector, sampling assumptions or intact-at-launch state are unqualified (or bound across pulses when prior unsampled `CENS` pulses cannot be excluded) |
+| `delivered_cycles` | derived from known `width_code` and `ttb_end_on_detect` for a completed pulse, or observed on `PROG_EN` | identify the source: hold and `CENS` deliver `W`; completed end-on-detect `DET` delivers `min(W, C + 3)` (including `ambiguous_first`, which encodes `C = 0` and delivers `min(W, 3)`). Mark indeterminate only if the pulse did not complete normally (reset/abort) or if width/mode is unknown with no direct trace |
 | `read_every_k` | assigned retry schedule for the instance | number of pulses between scheduled post-reads |
 | `rdata_bit` | fresh `RDATA[0]` after the assigned read strobe and `READ_VALID` | `0` or `1` on a read pulse. Enter `unsampled` on intervening pulses. Compare with detector history across the sampled interval |
 | `r_post` | independent resistance measurement if available | use `n/a_onebit` for the array's one-bit readback (Weibull plan §2) |
@@ -550,10 +558,10 @@ example a trace of the #783 detector output aligned to `PROG_EN`.
 
 | `censor` | Raw observation | Handling |
 |---|---|---|
-| `exact` | DET, FIRST clear | The raw detector bin spans `C·T` to `(C+1)·T` under ideal sampling. The historical class name denotes a detected pulse. Fit a qualified physical interval |
-| `first_cycle` | DET and FIRST, valid pre-pulse baseline | First eligible sample high. An in-pulse detector rise lies in the first period under ideal sampling. Keep the bin including its upper limit `T` |
-| `ambiguous_first` | DET and FIRST, high or unverified pre-pulse baseline | An existing high can persist to the first sample. Retain the row and any observed settling event. FIRST alone supplies no physical event interval |
-| `right` | CENS | No high was sampled through the last eligible edge at `W·T` (`W = width_code`). A rupture near pulse end can produce a detector rise after that edge |
+| `exact` | DET, FIRST clear | The raw detector bin spans `C·T` to `(C+1)·T` under ideal sampling. The historical class name denotes a detected pulse. Fit a qualified single-pulse physical interval only with intact-at-launch evidence; otherwise apply the multi-pulse carryover rule below |
+| `first_cycle` | DET and FIRST, valid pre-pulse baseline | First eligible sample high. An in-pulse detector rise lies in the first period under ideal sampling. Keep the bin including its upper limit `T`; single-pulse physical attribution still requires intact-at-launch evidence |
+| `ambiguous_first` | DET and FIRST, high or unverified pre-pulse baseline | An existing high can persist to the first sample. Retain the row and any observed settling event. FIRST alone supplies no physical event interval (digital `delivered_cycles` remains `min(W, 3)` for completed end-on-detect or `W` for hold when `W` and mode are known) |
+| `right` | CENS | No high was sampled through the last eligible edge at `W·T` (`W = width_code`). A rupture near pulse end (within `d_max` plus final-edge setup/sampling uncertainty) can miss capture and return CENS |
 
 **Qualifying an oxide event (OPEN-T10 of the Weibull plan).** By default
 DET and CENS describe the whole program path. An intact cell can cross the
@@ -570,13 +578,20 @@ coverage is unresolved, retain the raw whole-path observation, record the
 reason, leave oxide `t_bd` unavailable and exclude it from oxide fits.
 
 **Physical inference.** Within that qualified event range and observation
-window, for an initially low detector whose response persists across an
-eligible edge, ideal sampling places the rise at `C·T + q`, where
-`0 ≤ q ≤ T`. The positive delay `d` is from rupture to detector rise.
-Thus rupture relative to `PROG_EN` lies in
-`[C·T − d_max, (C+1)·T − d_min]`. For CENS under the same assumptions,
-a rupture before `W·T − d_max` would have asserted the detector by the
-last eligible edge. Later ruptures can escape detection. Apply the censor
+window, for an initially low detector whose response meets the first
+synchronizer flop's setup and hold times (`t_su`, `t_h`) on an eligible edge,
+ideal sampling places the rise at `C·T + q`, where `0 ≤ q ≤ T`. The positive
+delay `d` is from rupture to detector rise. Thus rupture relative to `PROG_EN`
+lies in `[C·T − d_max, (C+1)·T − d_min]` **only when the cell is also known to
+be intact at the launch of that pulse** (see multi-pulse retry rule below).
+For `CENS` under the same assumptions, the last eligible edge is the rising
+`clk` edge at `W·T` where `PROG_EN` falls; holding `bd_detect` high after
+`PROG_EN` falls creates no additional eligible edge, and a rise within `t_su`
+of `W·T` (or subject to silicon metastability / late-sampling uncertainty
+`u_samp`) can still miss capture and return `CENS`. A physical lower bound on
+rupture time from `CENS` therefore subtracts both `d_max` and the characterized
+final-edge setup/sampling-uncertainty margin (`W·T − d_max − u_samp`) rather
+than `W·T − d_max` alone; later ruptures can escape detection. Apply the censor
 limit only over the qualified window and at the stated detection limit.
 A blind interval cannot support a survival claim from stress onset. If the
 cutoff precedes the start of observation, no physical bound is available.
@@ -588,13 +603,38 @@ defined stress onset, propagating its uncertainty. The leg turn-on in
 `sim/run3-pad-source-cell` is model evidence only. Keep unqualified rows in
 the record with the reason for exclusion from physical fits.
 
+**Multi-pulse retry carryover (`read_every_k > 1`).** With reads scheduled
+every *k* > 1 pulses (e.g. *k* = 2: pulse 1 has `rdata_bit = unsampled` and
+pulse 2 gets the first post-read), a late rupture near the end of pulse *m* − 1
+can miss that pulse's last eligible edge and return `CENS`. Because `PROG_EN`
+is off before pulse *m*, `bd_detect` can settle low before `FIRE` even though
+the filament already formed during pulse *m* − 1, and that pre-existing
+filament can then trigger `DET` on pulse *m*. Assigning a physical rupture to
+pulse *m* therefore requires evidence that the cell was still intact at the
+launch of pulse *m* (an immediately preceding intact post-read, as under
+`read_every_k = 1`, or an independent pre-pulse intact verification). Without
+that intact-at-launch evidence, retain every raw per-pulse result (`ttb_status`,
+`ttb_time`, `rdata_bit = unsampled`) and do not attribute the rupture solely
+to pulse *m*: either bound the physical event across the multi-pulse span
+(from the last verified intact state / unexcluded censor tail of the prior
+unsampled pulse(s) through pulse *m*'s upper detection bound) or leave the
+physical rupture time unknown and exclude the row from single-pulse oxide fits.
+
 **Width and stress.** Hold and end-on-detect are separate records at a
-fixed width and clock. Hold and CENS deliver `W` cycles. With end-on-detect
-a qualified in-pulse hit delivers `min(W, C + 3)` cycles. At width 40,
-a last-cycle hit reads 39 and delivers 40. For ambiguous FIRST, record the
-observed width or mark it indeterminate. For post-breakdown exposure use
-the actual stress end relative to the bounded rupture time, including the
-leg waveform where available.
+fixed width and clock. For a completed pulse with known `W` and mode, hold and
+`CENS` deliver `W` cycles, and end-on-detect `DET` delivers `min(W, C + 3)`
+cycles. At width 40, a last-cycle hit reads 39 and delivers 40. Because the
+capture ignores pre-launch samples (`ttb_cnt >= 2`), a completed end-on-detect
+pulse with `ambiguous_first` still encodes `C = 0` and delivers `min(W, 3)`
+cycles (3 cycles at `W = 40`; hold delivers `W`). Record `min(W, 3)` (or `W`
+for hold) whenever width and mode are known and the pulse completed normally,
+while keeping the ambiguity on physical rupture time (`t_bd` unavailable); mark
+`delivered_cycles` indeterminate only if the pulse did not complete normally
+(reset/abort) or if width/mode is unknown with no direct `PROG_EN` trace. For
+post-breakdown exposure use the actual stress end relative to the bounded
+rupture time, including the leg waveform where available. In the committed
+BL-driven `ride` path, neither programmed width `W` nor early cutoff bounds
+the full word-line bias interval (pre-`FIRE` dwell through release; §12).
 
 **Limits.**
 

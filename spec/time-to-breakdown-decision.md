@@ -6,7 +6,12 @@ built against an abstract `bd_detect` input: amendment A2 of
 ruling on #780 (option b). Revision 1 (2026-12-05) is the **finding** that
 issue #780 asked for first: the die has no breakdown-detect signal to time,
 so the analog front end is a separate block (#783) and is not designed here.
-Nothing here relaxes a ratified line.
+A2 preserves all pre-A2 reset defaults and A1 command-distance guarantees while
+explicitly amending `spec/architecture.md` §5 step 6 and
+`spec/spi-register-implementation-decision.md` to align the disarm-on-write
+boundary with #639's post-`FIRE` pump wait (idle arm `BUSY = 0` rather than
+pre-strobe; section 7.6); it grants no physical stress or access-device
+exposure relaxation.
 **Date**: 2026-12-05 (revision 2: 2026-12-06)
 **Scope**: Issue #780. Revision 1: whether the program leg already produces
 a signal that can serve as breakdown detect, what the "one-cycle endpoint" of
@@ -350,14 +355,25 @@ record taken with one is never pooled with one taken with the other
   the read-only `TTB_STATUS`, `TTB_TIME_L` or `TTB_TIME_H` preserve the
   result and set `PROTOCOL_ERROR`. This error also clears an idle arm, so
   a subsequent `FIRE` is rejected until the host arms again.
-- **Writes while busy.** Every write is rejected and sets `PROTOCOL_ERROR`.
-  Once FIRE commits, pump wait is an exception to the idle-arm disarm
-  rule even though the strobe has yet to rise. Rejected target and width
-  writes preserve the armed cell and programmed width. Waiting consumes
-  the remainder of the original ARM deadline. Synchronized readiness in time launches the pulse. Timeout
-  clears the wait and arm with zero `prog_en` cycles and `PROG_DONE = 0`.
-  During an active pulse the programmed end and detect rules still apply.
-  Reads are allowed throughout.
+- **Writes while busy.** Every write — including target, width, `TTB_CTRL`, or
+  `CTRL = 0x00` disarm — is rejected and sets `PROTOCOL_ERROR`. Once `FIRE`
+  commits (`BUSY = 1`), #639's pump wait is an explicit exception to the
+  pre-#639 "before `PROG_STROBE`" disarm wording even though `PROG_STROBE` and
+  `PROG_EN` have yet to rise: **a target, width, or control write cannot cancel
+  a committed `FIRE`**. Rejected writes preserve the frozen target, width and
+  capture settings, and waiting consumes the remainder of the original
+  `ARM_TIMEOUT` deadline. Synchronized `pump_ready` in time launches the
+  committed pulse; timeout clears the wait and arm with zero `prog_en` cycles
+  and `PROG_DONE = 0`; only `rst_n` aborts a committed wait or pulse. Why
+  continuing the committed `FIRE` is acceptable: before #639, `FIRE` and
+  `PROG_STROBE` asserted on the same cycle so no post-`FIRE` SPI cancel path
+  existed; the host has already issued the explicit two-frame `ARM` + `FIRE`
+  commitment with target and width frozen (preventing silent retargeting);
+  keeping `BUSY = 1` uniformly write-rejecting avoids a nondeterministic cancel
+  race against asynchronous `pump_ready` in the synchronizer; the original
+  `ARM_TIMEOUT` bounds the wait; and `rst_n` remains the hard abort. During an
+  active pulse the programmed end and detect rules still apply. Reads are
+  allowed throughout.
 - **Address `0x08` is left unused.** A1 requires every defined-register
   command byte to be at Hamming distance >= 4 from `FIRE` (`0xF8`). The
   write frame of address `0x08` is `0x88`, distance 3, so a writable register
@@ -372,9 +388,18 @@ record taken with one is never pooled with one taken with the other
 
 ### 7.7 What the digital side needs from `bd_detect` (#783)
 
-- It is sampled once per `clk` cycle. A high level must span at least one
-  sampling edge: hold it for 2 `clk` cycles (100 ns at 20 MHz) or until
-  `prog_en` falls, or the capture can miss it.
+- It is sampled on each rising `clk` edge that closes a `prog_en` cycle (the
+  last eligible edge is the rising edge where `prog_en` falls at `W·T`; edges
+  after `prog_en` falls are not eligible). To be reliably captured on an
+  eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
+  hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
+  guarantee spanning an eligible edge with margin, hold it high for at least
+  2 `clk` cycles (100 ns at 20 MHz) while eligible edges remain. Holding
+  `bd_detect` only until `prog_en` falls provides no setup margin if it rises
+  just before the final eligible edge, and holding it high after `prog_en`
+  falls creates no additional eligible edge. Apply bench-plan §14's
+  sampling-uncertainty rule (including setup/hold aperture and metastability at
+  that final edge) before assigning a physical censor bound from `CENS`.
 - The first eligible high sample wins. For physical timing, verify a settled
   low detector before FIRE and through pump wait until launch. #783 must
   expose a bench-observable detector level or equivalent qualified baseline

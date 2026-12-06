@@ -165,24 +165,32 @@ with a wider pulse to give it range. Register map and decision:
   and `TTB_TIME` = the pulse length; a detect in the last pulse cycle still
   counts, a rise after `prog_en` fell does not. `TTB_STATUS` and `TTB_TIME`
   survive disabling capture. The next accepted arm or reset clears both.
-- **Pulse width.** For programmed width `W` and an in-pulse detection with
-  count `C`, end-on-detect delivers `min(W, C + 3)` cycles. Hold and CENS
+- **Pulse width.** For programmed width `W` and any completed end-on-detect
+  pulse with captured count `C` (including `FIRST`, where `C = 0` delivers
+  `min(W, 3)`), end-on-detect delivers `min(W, C + 3)` cycles. Hold and CENS
   deliver `W` cycles. Samples from before launch cannot truncate the pulse.
 - **Writes.** A valid write to `TTB_CTRL`, `PULSE_WIDTH_H` or `PULSE_WIDTH`
-  while armed and idle takes effect, drops the arm and sets `PROTOCOL_ERROR`. Writes
-  to the read-only capture results preserve the result, set the error and
-  drop an idle arm. While `BUSY`, writes are rejected. During pump wait the
-  original deadline still applies. Timely synchronized readiness launches
+  while armed and idle (`BUSY = 0`) takes effect, drops the arm and sets
+  `PROTOCOL_ERROR`. Writes to the read-only capture results preserve the result,
+  set the error and drop an idle arm. While `BUSY` (including the post-`FIRE`
+  pump wait before `PROG_STROBE` rises), every write is rejected with
+  `PROTOCOL_ERROR` and cannot cancel a committed `FIRE`: the frozen target,
+  width and original deadline still apply, and only `rst_n` or timeout before
+  `pump_ready` aborts the wait. Timely synchronized readiness launches
   the pulse, and timeout delivers zero cycles. Address `0x08` is unused
   (its write frame `0x88` is 3 bits from `FIRE`).
 - **Detector timing.** Establish a settled low before FIRE and through pump
   wait with an independent detector observation for a valid baseline. SPI
-  alone leaves every FIRST ambiguous. The high level must span an eligible sampling
-  edge (hold for two clocks or through pulse end). A level already high
-  at launch can give FIRST. Drive the input low for a no-detect logic test.
-  The timestamp includes the positive rupture-to-detector delay. Converting
-  the ideal detector bin to a physical rupture interval requires subtracting
-  the delay bounds from #783. See bench plan §14 for sampling and stress onset.
+  alone leaves every FIRST ambiguous. To be reliably captured, `bd_detect` must
+  meet the first synchronizer flop's setup and hold times on an eligible rising
+  `clk` edge (hold for at least 2 `clk` cycles while eligible edges remain;
+  holding only until `prog_en` falls gives no setup margin near the final edge,
+  and holding after `prog_en` falls creates no additional eligible edge). A
+  level already high at launch can give FIRST. Drive the input low for a
+  no-detect logic test. The timestamp includes the positive rupture-to-detector
+  delay. Converting the ideal detector bin to a physical rupture interval
+  requires subtracting the delay bounds from #783. See bench plan §14 for
+  sampling uncertainty (including the final eligible edge) and stress onset.
 
 Figures, measured by the bench (`ttb_latency_sweep_every_cycle`: a
 `bd_detect` rise in every cycle of a 24-cycle pulse, run once at the 20 MHz
