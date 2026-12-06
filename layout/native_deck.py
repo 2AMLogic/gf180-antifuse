@@ -8,7 +8,11 @@ and ``digest``, ``run`` and the gzip-JSON pair serve the records themselves.
 Issue #788: the demo_legs and test_path runners each carried a private copy of
 ``cdl_line``, which translates the repository's subcircuit primitives to the
 native CDL a layout is compared against; ``RES_SHEET_OHM_PER_SQUARE`` is the
-sheet rho its poly-resistor card states.
+sheet rho its poly-resistor card states. Issue #800: the Run 3 standalone
+generator (layout/run3_standalone/reference_cdl.py) repeated both for its
+full-die references; it now routes the resistor and transistor cards it
+recognizes through ``cdl_line`` and keeps its own capacitor and
+hierarchical-instance handling.
 One implementation means the next change - a KLayout bump that reshapes the
 cross-reference pairs, a deck path the scrub rule misses - lands once, the
 same ruling rtl/scrub_report_paths.py (#285) and layout/bitcell_gen.py (#280)
