@@ -23,8 +23,10 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -90,8 +92,6 @@ TEMPS = tuple(float(t) for t in RPSM.TEMPS)
 #: filament distribution: both 3-sigma quantiles, the median, and the rungs
 #: between. `rf = bd_rf_med * exp(bd_rf_sig * z)`, about 1.22 .. 81.7 kohm.
 Z_SIGMAS = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
-#: The draws the per-corner table shows: both 3-sigma quantiles and the median.
-Z_TABLE = (-3.0, 0.0, 3.0)
 
 #: Drive orientations. ``bl`` is the committed path as wired: the leg's output
 #: on `BLG_I`, `PLG_I` at 0 V. ``pl`` is the comparison: the bench puts the
@@ -166,7 +166,6 @@ def ztag(z: float) -> str:
 
 
 Z_TAGS = tuple(ztag(z) for z in Z_SIGMAS)
-TABLE_TAGS = tuple(ztag(z) for z in Z_TABLE)
 
 
 def formed_ohms(params: dict) -> dict[str, float]:
@@ -374,20 +373,58 @@ def sustained(gaps: list[float | None]) -> int | None:
     return next((k for k in range(len(gaps)) if all(g > 0 for g in gaps[k:])), None)
 
 
-def earliest_sustained(rows, o: str, tags: tuple[str, ...] = Z_TAGS) -> tuple[float | None, list[float | None]]:
-    """(the earliest sample from which the separation holds through the deadline, the gap at every sample).
+class Timing(NamedTuple):
+    settled: Sep
+    threshold: float | None
+    first: float | None
+    gaps: list[float | None]  # pointwise gaps, independent of the fixed threshold
 
-    "Holds" is a positive gap at every sampled instant from that one to the
-    deadline; None when it never does or a reading is missing.
-    """
-    gaps = [gap(rows, o, t, t, FORMED_ABOVE[o], tags).value for t in SAMPLE_TAGS]
-    k = sustained(gaps)
-    return (SAMPLES_NS[k] if k is not None else None), gaps
+
+def fixed_timing(rows, o: str, tags: tuple[str, ...] = Z_TAGS) -> Timing:
+    """Test the reported settled midpoint against both edges at every remaining sample."""
+    above = FORMED_ABOVE[o]
+    sep = settled_gap(rows, o, above, tags)
+    samples = [gap(rows, o, t, t, above, tags) for t in SAMPLE_TAGS]
+    gaps = [s.value for s in samples]
+    if sep.value is None or sep.value <= 0:
+        return Timing(sep, None, None, gaps)
+    lo, hi = sorted((sep.intact.value, sep.formed.value))
+    midpoint = (lo + hi) / 2
+    # Use the same numeric setting for the printed threshold and its timing test.
+    threshold = float(f"{midpoint:.7g}")
+    if not lo < threshold < hi:
+        threshold = midpoint
+    if not lo < threshold < hi:
+        return Timing(sep, None, None, gaps)
+    margins = []
+    for sample in samples:
+        if sample.value is None:
+            margins.append(None)
+            continue
+        lower, upper = (sample.intact, sample.formed) if above else (sample.formed, sample.intact)
+        margins.append(min(threshold - lower.value, upper.value - threshold))
+    k = sustained(margins)
+    return Timing(sep, threshold, SAMPLES_NS[k] if k is not None else None, gaps)
+
+
+def earliest_sustained(rows, o: str, tags: tuple[str, ...] = Z_TAGS) -> tuple[float | None, list[float | None]]:
+    """First sample of fixed-threshold validity and the separate pointwise gap series."""
+    timing = fixed_timing(rows, o, tags)
+    return timing.first, timing.gaps
 
 
 # ---------------------------------------------------------------------------
 # Saved reports
 # ---------------------------------------------------------------------------
+
+# One expected coordinate per unit. Corner IDs are display labels in some reports.
+UNIT_KEYS = frozenset((p[0], temp, vdd, vpp) for p in PROCESS for temp in TEMPS for vdd in VDD_V for vpp in PAD_V)
+MEASUREMENT_NAMES = frozenset(
+    f"{tag}_{o.key}_{suffix}"
+    for tag, _, _ in copies() for o in OBS
+    for suffix in ("pre", *SAMPLE_TAGS, "emn", "emx", "smn", "smx", *(("sav",) if o.unit == "A" else ()))
+) | {f"{tag}_{node}" for tag, _, _ in copies() for node in ("vcn", "vcell")}
+
 
 @dataclass
 class Row:
@@ -407,7 +444,16 @@ class Row:
         return corner_label(self.process, self.temp_c)
 
     def get(self, name: str) -> float | None:
-        return self.values.get(name)
+        value = self.values.get(name)
+        return value if value is not None and math.isfinite(value) else None
+
+    @property
+    def unit_key(self) -> tuple:
+        return self.process, self.temp_c, self.supply.get("vdd"), self.supply.get("vpp")
+
+    @property
+    def has_readings(self) -> bool:
+        return all(self.get(name) is not None for name in MEASUREMENT_NAMES)
 
 
 @dataclass
@@ -433,6 +479,19 @@ class DeckResult:
         its readings are not evidence.
         """
         return sorted({row.corner_id for row in self.rows if any(code.endswith(":nonconvergence") for code in row.flags)})
+
+    def matrix_problem(self) -> str | None:
+        """Identify a missing, repeated, unexpected or unsuccessful unit before pooling rows."""
+        counts = Counter(row.unit_key for row in self.rows)
+        missing = UNIT_KEYS.difference(counts)
+        unexpected = counts.keys() - UNIT_KEYS
+        repeated = sum(n - 1 for n in counts.values())
+        failed = sum(row.status != "pass" for row in self.rows)
+        if missing or unexpected or repeated or failed or not self.ok:
+            return (f"{self.name}: {len(self.rows)} reported units of {len(UNIT_KEYS)} expected, "
+                    f"{len(missing)} missing, {len(unexpected)} unexpected, {repeated} repeated, "
+                    f"{failed} non-passing (deck status {self.status})")
+        return None
 
     @property
     def ok(self) -> bool:

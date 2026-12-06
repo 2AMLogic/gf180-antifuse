@@ -101,6 +101,26 @@ def input_hashes() -> dict[str, str]:
     return {p.relative_to(REPO_ROOT).as_posix(): sha256(p) for p in M.INPUTS}
 
 
+def recorded_decks(prov: dict) -> list[str]:
+    names = prov.get("decks")
+    if not isinstance(names, list) or not names or any(n not in RENDER.DECKS for n in names) or len(names) != len(set(names)):
+        raise ValueError("expected a nonempty list of distinct experiment decks in run-provenance.json")
+    return names
+
+
+def checked_snapshot(prov: dict) -> str:
+    """Hash the very bytes used in the snapshot, including when finishing a deferred run."""
+    inputs = {p: p.read_bytes() for p in M.INPUTS}
+    current = {p.relative_to(REPO_ROOT).as_posix(): hashlib.sha256(data).hexdigest() for p, data in inputs.items()}
+    recorded = prov.get("inputs")
+    if not isinstance(recorded, dict):
+        raise ValueError("missing input hashes in run-provenance.json")
+    changed = sorted(k for k in current.keys() | recorded.keys() if k not in current or current[k] != recorded.get(k))
+    if changed:
+        raise ValueError(f"run-provenance.json input hashes differ for {', '.join(changed)}")
+    return DECKS.snapshot(inputs)
+
+
 def provenance(pdk, params: dict, decks) -> str:
     return json.dumps({
         "git_sha": R.git_short_sha(REPO_ROOT), "dirty": R.git_is_dirty(REPO_ROOT),
@@ -136,7 +156,7 @@ def stage(deck, pdk, bdir: Path) -> dict | None:
     """
     files, meas, supply = DECKS.build(deck, pdk, bdir)
     files["request.json"] = json.dumps(DECKS.request(pdk, deck, meas, supply), indent=2) + "\n"
-    if (bdir / "report.json").is_file():
+    if M.report_paths(bdir):
         for name, text in files.items():
             path = bdir / name
             if not path.is_file() or path.read_bytes() != text.encode():
@@ -235,8 +255,17 @@ def run(pdk, args) -> int:
     os.environ["PDK_ROOT"] = str(pdk.variant_dir.parent)   # stage the exact resolved model tree
     params = M.RPSM.breakdown_params()
     if args.resume:
-        if not (root / "run-provenance.json").is_file():
-            print(f"ERROR: no run-provenance.json under {rid}; refusing to resume", file=sys.stderr)
+        try:
+            prov = json.loads((root / "run-provenance.json").read_text())
+            checked_snapshot(prov)
+            if prov["pdk"] != {"variant": pdk.variant, "revision": pdk.revision}:
+                raise ValueError("PDK differs from the recorded PDK")
+            names = recorded_decks(prov)
+            if only - set(names):
+                raise ValueError("requested deck is outside the recorded plan")
+            decks = [d for d in decks if d.name in names]
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"ERROR: cannot resume {rid}: {exc}", file=sys.stderr)
             return 2
     else:
         root.mkdir(parents=True, exist_ok=False)
@@ -301,7 +330,7 @@ def publish(rid: str) -> int:
 
 
 def run_dir_for_rendering(rid: str) -> Path:
-    """Where a re-render reads: the run directory while it still holds named files, else the store.
+    """Read an unpublished run from its directory and a published run from its manifest.
 
     A published run is fetched back selectively -- its provenance and each
     deck's report, the files a render reads -- because the whole run is
@@ -310,44 +339,56 @@ def run_dir_for_rendering(rid: str) -> Path:
     root = THIS_DIR / "corners" / rid
     if not ES.manifest_path(REPO_ROOT, M.EXPERIMENT, rid).is_file():
         return root
-    if root.exists() and any(p.is_file() and ES.WORK_DIR_NAME not in p.relative_to(root).parts
-                             for p in root.rglob("*")):
-        return root
     dest = ES.scratch_dir(REPO_ROOT, M.EXPERIMENT, rid) / "fetched"
     ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={"run-provenance.json"})
-    decks = json.loads((dest / "run-provenance.json").read_text())["decks"]
-    ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={f"{name}/report.json" for name in decks})
+    for name in recorded_decks(json.loads((dest / "run-provenance.json").read_text())):
+        ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={f"{name}/report.json"})
     return dest
 
 
-def render_only(rid: str, note: str | None, complete: bool = True) -> int:
-    """Write `records/<rid>.md` from the saved reports; submits nothing."""
+def render_only(rid: str, note: str | None, complete: bool = True, *, correction: bool = False) -> int:
+    """Render the recorded inputs. A correction cites the original manifest and frozen snapshot."""
     record = THIS_DIR / "records" / f"{rid}.md"
-    if record.exists():
+    if correction:
+        if not record.is_file() or not ES.manifest_path(REPO_ROOT, M.EXPERIMENT, rid).is_file():
+            print(f"ERROR: correction requires a published record and manifest for {rid}", file=sys.stderr)
+            return 2
+    elif record.exists():
         print(f"ERROR: record {rid} already exists", file=sys.stderr)
         return 2
-    root = run_dir_for_rendering(rid)
-    prov_path = root / "run-provenance.json"
-    if not prov_path.is_file():
-        print(f"ERROR: no run-provenance.json for {rid}", file=sys.stderr)
-        return 2
-    prov = json.loads(prov_path.read_text())
-    results = {}
-    for name in prov["decks"]:
-        if (root / name).is_dir():
-            results[name] = M.load_deck(name, root / name)
-            if results[name].unconverged:
-                print(f"ERROR: {name} has {len(results[name].unconverged)} unit(s) that did not converge "
-                      f"({', '.join(results[name].unconverged[:3])}...); the record is NOT written", file=sys.stderr)
-                return 1
-    if not results:
-        print(f"ERROR: no deck report for {rid}; nothing written", file=sys.stderr)
-        return 2
-    snap = THIS_DIR / "netlist-snapshots" / f"{rid}.spice"
-    if not snap.exists():
-        R.write_once(snap, DECKS.snapshot())
-    R.write_once(record, RENDER.render(rid, results, prov, note, complete=complete and len(results) == len(prov["decks"])))
-    print(f"re-rendered {record.relative_to(REPO_ROOT)} from {len(results)} deck result(s)")
+    try:
+        root = run_dir_for_rendering(rid)
+        prov = json.loads((root / "run-provenance.json").read_text())
+        snapshot = checked_snapshot(prov)
+        results = {name: M.load_deck(name, root / name) for name in recorded_decks(prov)}
+        for res in results.values():
+            problem = res.matrix_problem()
+            if res.unconverged:
+                problem = f"{res.name}: unconverged units {', '.join(res.unconverged)}"
+            if problem:
+                raise ValueError(problem)
+            for row in res.rows:
+                if not row.has_readings:
+                    missing = sorted(n for n in M.MEASUREMENT_NAMES if row.get(n) is None)
+                    raise ValueError(f"{res.name} {M.setting(row)}: {len(missing)} missing measurement(s): "
+                                     + ", ".join(missing[:5]))
+        snap = THIS_DIR / "netlist-snapshots" / f"{rid}.spice"
+        if snap.exists() or correction:
+            if snap.read_bytes() != snapshot.encode():
+                raise ValueError(f"snapshot for {rid} differs from the verified run inputs")
+        output_id = R.allocate_record_id(THIS_DIR, REPO_ROOT) if correction else rid
+        content = RENDER.render(output_id, results, prov, note, complete=complete,
+                                supersedes=rid if correction else None)
+        if not snap.exists():
+            R.write_once(snap, snapshot)
+        record = THIS_DIR / "records" / f"{output_id}.md"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        with record.open("x") as output:
+            output.write(content)
+    except (OSError, ValueError, KeyError, ES.EvidenceStoreError) as exc:
+        print(f"ERROR: cannot render {rid}: {exc}", file=sys.stderr)
+        return 1
+    print(f"rendered {record} from {len(results)} saved deck reports")
     return 0
 
 
@@ -367,9 +408,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="submit and collect only; finish the record later with --render and --publish")
     ap.add_argument("--publish", default=None, metavar="RECORD_ID",
                     help="store a rendered, unpublished run in the evidence store")
-    ap.add_argument("--render", default=None, metavar="RECORD_ID",
+    render_modes = ap.add_mutually_exclusive_group()
+    render_modes.add_argument("--correct", metavar="RECORD_ID", help="append a corrected record using the published run")
+    render_modes.add_argument("--render", default=None, metavar="RECORD_ID",
                     help="(re)write records/RECORD_ID.md from the saved reports; runs no simulation")
     args = ap.parse_args(argv)
+    if args.render or args.correct:
+        return render_only(args.render or args.correct, args.note, correction=bool(args.correct))
     pdk, _base, rc = M.BM.check_environment(args.klt, args.pdk_root)
     if rc:
         return rc
@@ -380,8 +425,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.probe:
         return probe(pdk, args.probe, args.corner, args.point)
-    if args.render:
-        return render_only(args.render, args.note)
     if args.publish:
         return publish(args.publish)
     return run(pdk, args)

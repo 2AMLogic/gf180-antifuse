@@ -65,15 +65,15 @@ def span(o, lo: float | None, hi: float | None) -> str:
 
 
 def rng(vals) -> tuple[float | None, float | None]:
-    vals = [v for v in vals if v is not None]
-    return (min(vals), max(vals)) if vals else (None, None)
+    vals = list(vals)
+    return (min(vals), max(vals)) if vals and None not in vals else (None, None)
 
 
 def select(rows, **supply) -> list:
     return [r for r in rows if all(r.supply.get(k) == v for k, v in supply.items())]
 
 
-def ns(x: float | None) -> str:
+def supply_text(x: float | None) -> str:
     return "n/a" if x is None else f"{x:g}"
 
 
@@ -110,7 +110,7 @@ def deck_status(name: str, results: dict) -> str:
         return f"**{name}**: not run in this record."
     jobs = ", ".join(str(j) for j in M.job_ids(res)) or "no job record"
     versions = ", ".join(M.runner_versions(res)) or "not reported"
-    full = sum(1 for r in res.rows if r.values and all(v is not None for v in r.values.values()))
+    full = sum(r.has_readings for r in res.rows)
     text = f"**{name}**: {res.status}, {len(res.rows)} simulated units, {full} with every reading, "
     if not res.rows:
         text += "no unit saved;"
@@ -201,11 +201,12 @@ def measured(prov: dict, params: dict) -> list[str]:
         "formed minimum over the intact maximum for a formed-above observable, the intact minimum over the "
         "formed maximum for a formed-below one. A positive separation means a threshold exists between "
         "the two for every unit and every draw compared; the threshold quoted is the arithmetic midpoint "
-        "of the two readings that bind. \"Separates at every corner and quantile\" is that statement for "
+        "of the two settled readings that bind. \"Separates at every corner and quantile\" is that statement for "
         "each unit on its own; \"a common threshold\" is it over every unit and every draw at once, so "
-        "that one setting serves all of them. \"Earliest sustained separation\" is the first sample from "
-        "which the separation stays positive at every later sample through the deadline, over every unit "
-        "and draw compared; the settled window's extremes are checked the same way.",
+        "that one setting serves all of them. The reported onset is the first sampled instant from which "
+        "the fixed threshold lies strictly between the intact and formed edges, in the stated polarity, "
+        "at every sample through 50 ns. Each pad uses its own settled midpoint in the per-pad table. "
+        "Timing between samples is unresolved.",
         "",
     ]
 
@@ -218,26 +219,18 @@ def verdict(res, o) -> dict:
     """One observable's verdicts over a deck's rows; every value is None when a reading it needs is missing."""
     rows = res.rows if res is not None else []
 
-    def whole(vals):                     # the range of a side, (None, None) when one of its readings is missing
-        return (None, None) if not vals or None in vals else rng(vals)
-
     above = o.formed_above
-    sep = M.settled_gap(rows, o.key, above)
-    intact = whole([v for r in rows for v in M.settled(r, M.INTACT, o)])
-    formed = whole([v for r in rows for t in M.Z_TAGS for v in M.settled(r, t, o)])
+    timing = M.fixed_timing(rows, o.key)
+    sep = timing.settled
+    intact = rng(v for r in rows for v in M.settled(r, M.INTACT, o))
+    formed = rng(v for r in rows for t in M.Z_TAGS for v in M.settled(r, t, o))
     corners = [M.corner_separates(r, o.key) for r in rows]
-    first, gaps = M.earliest_sustained(rows, o.key)
-    per_pad, first_pad = {}, {}
-    for v in M.PAD_V:
-        units = select(rows, vpp=v)
-        per_pad[v] = M.settled_gap(units, o.key, above).value
-        first_pad[v] = M.earliest_sustained(units, o.key)[0]
-    threshold = None if sep.value is None else 0.5 * (sep.intact.value + sep.formed.value)
+    per_pad = {v: M.fixed_timing(select(rows, vpp=v), o.key) for v in M.PAD_V}
     ratio = None
     if o.unit == "A" and above and sep.value is not None and sep.intact.value and sep.intact.value > 0:
         ratio = sep.formed.value / sep.intact.value
-    return {"sep": sep, "intact": intact, "formed": formed, "corners": corners, "first": first,
-            "gaps": gaps, "per_pad": per_pad, "first_pad": first_pad, "threshold": threshold, "ratio": ratio,
+    return {"sep": sep, "intact": intact, "formed": formed, "corners": corners, "timing": timing,
+            "per_pad": per_pad, "ratio": ratio,
             "overlap": [r for r, c in zip(rows, corners) if c is False]}
 
 
@@ -248,40 +241,50 @@ def corners_text(corners: list[bool | None]) -> str:
     return f"yes, {ok} of {len(corners)}" if ok == len(corners) else f"no: {len(corners) - ok} of {len(corners)} overlap"
 
 
-def first_text(first: float | None, sep_value: float | None) -> str:
-    """The earliest sustained separation as text; `first` is None when a reading is missing or the ranges overlap at the deadline."""
-    if sep_value is None:
+def threshold_text(timing) -> str:
+    if timing.settled.value is None:
         return MISSING
-    if first is None:
-        return "none: overlap at the deadline"
-    return f"{first:g} ns"
+    return "unavailable" if timing.threshold is None else str(timing.threshold)
 
 
-def verdict_tables(res) -> list[str]:
+def first_text(timing) -> str:
+    if timing.settled.value is None:
+        return MISSING
+    if timing.settled.value <= 0:
+        return "none (settled ranges overlap)"
+    if None in timing.gaps:
+        return MISSING
+    if timing.first is None:
+        return "none (threshold does not classify the deadline sample)"
+    return f"{timing.first:g} ns"
+
+
+def verdict_tables(vs) -> list[str]:
     out, rows, binding, per_pad, first_pad = [], [], [], [], []
     for o in M.OBS:
-        v = verdict(res, o)
-        sep = v["sep"]
+        v = vs[o.key]
+        timing = v["timing"]
+        sep = timing.settled
         missing = sep.value is None
         rows.append([
             o.name, "above" if o.formed_above else "below",
             span(o, *v["intact"]) if v["intact"] != (None, None) else MISSING,
             span(o, *v["formed"]) if v["formed"] != (None, None) else MISSING,
             MISSING if missing else num(o, sep.value),
-            MISSING if missing or v["threshold"] is None else num(o, v["threshold"]),
+            threshold_text(timing),
             "-" if v["ratio"] is None else f"{v['ratio']:.3g}x",
             corners_text(v["corners"]),
-            first_text(v["first"], sep.value),
+            first_text(timing),
         ])
         binding.append([o.name,
                         "n/a" if sep.intact.value is None else num(o, sep.intact.value), sep.intact.at,
                         "n/a" if sep.formed.value is None else num(o, sep.formed.value), sep.formed.at])
-        per_pad.append([o.name] + [MISSING if v["per_pad"][p] is None else num(o, v["per_pad"][p]) for p in M.PAD_V]
-                       + [MISSING if missing else num(o, sep.value)])
-        first_pad.append([o.name] + [first_text(v["first_pad"][p], v["per_pad"][p]) for p in M.PAD_V]
-                         + [first_text(v["first"], sep.value)])
+        scopes = [*v["per_pad"].values(), timing]
+        per_pad.append([o.name, *(MISSING if t.settled.value is None else num(o, t.settled.value) for t in scopes)])
+        first_pad.append([o.name, *(f"{first_text(t)} at {threshold_text(t)}" if t.first is not None
+                                    else first_text(t) for t in scopes)])
     out += ["| Observable | Formed side | Intact, settled | Formed, settled, z = -3 .. +3 | Worst-case separation at the deadline "
-            "| Threshold between the two | Formed / intact | Separates at every corner and quantile | Earliest sustained separation |",
+            "| Fixed threshold (settled midpoint) | Formed / intact | Separates at every corner and quantile | Fixed threshold valid from |",
             "|---|---|---|---|---:|---:|---:|---|---|"]
     out += ["| " + " | ".join(r) + " |" for r in rows]
     out += ["", "The two readings that bind each worst-case separation, and where they were read:", ""]
@@ -289,7 +292,7 @@ def verdict_tables(res) -> list[str]:
     out += ["The separation at the deadline over the 15 PVT points, the three VDD values and the seven "
             "draws, per pad voltage and over the whole ladder (the ladder's column is the table above's):", ""]
     out += [table(["Observable", *(vtag(p) for p in M.PAD_V), "all pad voltages"], per_pad), ""]
-    out += ["The earliest sample from which that separation holds through the deadline, per pad voltage "
+    out += ["The earliest sample from which the listed fixed threshold classifies both states through the deadline, per pad voltage "
             "and over the whole ladder:", ""]
     out += [table(["Observable", *(vtag(p) for p in M.PAD_V), "all pad voltages"], first_pad)]
     return out
@@ -297,11 +300,14 @@ def verdict_tables(res) -> list[str]:
 
 def verdict_text(res, orient: str) -> list[str]:
     keys = [o.key for o in M.OBS]
-    vs = {k: verdict(res, OBS[k]) for k in keys}
     text = [f"### {M.ORIENT_TEXT[orient]} (`sig_{orient}`)", ""]
     if res is None:
         return text + ["Not run in this record.", ""]
-    text += verdict_tables(res)
+    problem = res.matrix_problem()
+    if problem:
+        return text + [f"Incomplete matrix. {problem}. Full-matrix verdicts are unavailable.", ""]
+    vs = {k: verdict(res, OBS[k]) for k in keys}
+    text += verdict_tables(vs)
     if any(v["sep"].value is None or any(c is None for c in v["corners"]) for v in vs.values()):
         return text + ["", "At least one reading a verdict needs is missing: no verdict is stated for "
                        "this orientation.", ""]
@@ -331,15 +337,17 @@ def verdict_text(res, orient: str) -> list[str]:
                     "resistance of the ladder, at the lowest pad voltage or the slowest corner named in the second table.")
     elif draws:
         reading += f" The formed readings that bind are the draws z = {', '.join(sorted(draws))}."
-    times = {k: vs[k]["first"] for k in keys if vs[k]["first"] is not None}
+    if any(None in v["timing"].gaps for v in vs.values()):
+        return text + ["", reading, "Timing evidence is incomplete. See the per-observable and per-pad entries.", ""]
+    times = {k: vs[k]["timing"].first for k in keys if vs[k]["timing"].first is not None}
     if times:
         latest = max(times.values())
-        reading += (f" The earliest sustained separation over every unit, draw and pad voltage is "
+        reading += (f" The reported fixed thresholds classify every unit, draw and pad voltage from "
                     f"{min(times.values()):g} ns after `PROG_EN` at the soonest ({names([k for k in times if times[k] == min(times.values())])})"
                     f" and {latest:g} ns at the latest ({names([k for k in times if times[k] == latest])}); "
                     "the resolution is the sample grid of section 1.")
     else:
-        reading += " No observable separates within the observation window over the whole ladder."
+        reading += " No fixed threshold is valid through the deadline over the whole ladder."
     return text + ["", reading, ""]
 
 
@@ -348,23 +356,24 @@ def compare(results: dict) -> list[str]:
     bl, pl = results.get("sig_bl"), results.get("sig_pl")
     if bl is None or pl is None:
         return []
+    if any(res.matrix_problem() for res in (bl, pl)):
+        return ["### PL-driven against BL-driven", "", "Incomplete matrix. The full-matrix comparison is unavailable.", ""]
     keys = [o.key for o in M.OBS]
+    by_deck = {res.name: {o.key: verdict(res, o) for o in M.OBS} for res in (bl, pl)}
     rows, floors, verdicts = [], {}, {}
     for o in M.OBS:
-        a, b = verdict(bl, o), verdict(pl, o)
-        if a["sep"].value is None or b["sep"].value is None or a["intact"][1] is None or b["intact"][1] is None:
-            continue
-        rows.append([o.name, num(o, a["sep"].value), num(o, b["sep"].value), first_text(a["first"], a["sep"].value),
-                     first_text(b["first"], b["sep"].value), span(o, *a["intact"]), span(o, *b["intact"])])
-        if o.unit == "A":
+        a, b = by_deck[bl.name][o.key], by_deck[pl.name][o.key]
+        rows.append([o.name, num(o, a["sep"].value), num(o, b["sep"].value), first_text(a["timing"]),
+                     first_text(b["timing"]), span(o, *a["intact"]), span(o, *b["intact"])])
+        if o.unit == "A" and a["intact"][1] is not None and b["intact"][1] is not None:
             floors[o.key] = (a["intact"][1], b["intact"][1])
     text = ["### PL-driven against BL-driven", "",
-            "The two orientations side by side: the worst-case separation at the deadline and the earliest sustained "
-            "separation over every unit, draw and pad voltage, and each orientation's intact settled range.", ""]
-    text += [table(["Observable", "Separation, BL-driven", "Separation, PL-driven", "Earliest sustained, BL-driven",
-                    "Earliest sustained, PL-driven", "Intact, settled, BL-driven", "Intact, settled, PL-driven"], rows), ""]
+            "The two orientations side by side: the worst-case settled separation and the fixed-threshold onset"
+            " over every unit, draw and pad voltage, and each orientation's intact settled range.", ""]
+    text += [table(["Observable", "Separation, BL-driven", "Separation, PL-driven", "Fixed threshold valid from, BL-driven",
+                    "Fixed threshold valid from, PL-driven", "Intact, settled, BL-driven", "Intact, settled, PL-driven"], rows), ""]
     for name, res in (("bl", bl), ("pl", pl)):
-        vs = {k: verdict(res, OBS[k]) for k in keys}
+        vs = by_deck[res.name]
         whole = not any(v["sep"].value is None or any(c is None for c in v["corners"]) for v in vs.values())
         verdicts[name] = ([k for k in keys if all(c for c in vs[k]["corners"])],
                           [k for k in keys if vs[k]["sep"].value > 0]) if whole else None
@@ -372,11 +381,11 @@ def compare(results: dict) -> list[str]:
     said = []
     if verdicts["bl"] and verdicts["pl"]:
         if verdicts["bl"] == verdicts["pl"]:
-            said.append("The drive orientation changes no verdict: in both, the observables that separate at every "
+            said.append("Both orientations give the same settled result. The observables that separate at every "
                         f"corner and quantile are {names(verdicts['bl'][0])} and those without one common threshold "
                         f"over the pad ladder are {names([k for k in keys if k not in verdicts['bl'][1]])}.")
         else:
-            said.append("The drive orientation changes the verdicts: BL-driven separates "
+            said.append("The settled results differ. BL-driven separates "
                         f"{names(verdicts['bl'][0])} and PL-driven {names(verdicts['pl'][0])}.")
     if floors:
         each = "; ".join(f"{SHORT[k]} at most {amps(floors[k][1])} against {amps(floors[k][0])} as wired" for k in floors)
@@ -396,6 +405,8 @@ def compare(results: dict) -> list[str]:
 def intact_table(res) -> list[str]:
     if res is None:
         return []
+    if res.matrix_problem():
+        return ["Incomplete matrix. See the measured units in the per-observable tables."]
     rows = []
     for o in M.OBS:
         pre = rng(M.reading(r, M.INTACT, o.key, "pre") for r in res.rows)
@@ -420,19 +431,16 @@ def intact_table(res) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def corner_table(res, o) -> list[str]:
+    headers = ["VPP (V)", "Process / temperature", "VDD (V)", "Intact, edge window", "Intact, settled",
+               *(f"Formed, z = {zs(z)}" for z in M.Z_SIGMAS)]
     rows = []
-    for vpp in M.PAD_V:
-        for proc in M.PROCESS:
-            for temp in M.TEMPS:
-                units = [r for r in select(res.rows, vpp=vpp) if r.process == proc[0] and r.temp_c == temp]
-                edge = (rng(M.reading(r, M.INTACT, o.key, "emn") for r in units)[0],
-                        rng(M.reading(r, M.INTACT, o.key, "emx") for r in units)[1])
-                cells = [span(o, *edge), span(o, *rng(v for r in units for v in M.settled(r, M.INTACT, o)))]
-                for tag in M.TABLE_TAGS:
-                    cells.append(span(o, *rng(v for r in units for v in M.settled(r, tag, o))))
-                rows.append([f"{vpp:g}", f"{proc[0]} / {temp:g} C", *cells])
-    return ["| VPP (V) | PVT point | Intact, edge window | Intact, settled | Formed, z = -3 | Formed, z = 0 | Formed, z = +3 |",
-            "|---|---|---|---|---|---|---|"] + ["| " + " | ".join(r) + " |" for r in rows]
+    for r in sorted(res.rows, key=lambda r: (r.supply.get("vpp", 0), r.process, r.temp_c, r.supply.get("vdd", 0))):
+        if r.status != "pass":
+            continue
+        edge = (M.reading(r, M.INTACT, o.key, "emn"), M.reading(r, M.INTACT, o.key, "emx"))
+        rows.append([supply_text(r.supply.get("vpp")), f"{r.process} / {r.temp_c:g} C", supply_text(r.supply.get("vdd")),
+                     span(o, *edge), *(span(o, *M.settled(r, tag, o)) for tag in (M.INTACT, *M.Z_TAGS))])
+    return [table(headers, rows)]
 
 
 def by_draw_table(res) -> list[str]:
@@ -454,15 +462,14 @@ def observable_section(results: dict, orient: str) -> list[str]:
     text = [f"## {n}. {M.ORIENT_TEXT[orient]} (`sig_{orient}`): one table per observable", ""]
     if res is None:
         return text + ["Not run in this record.", ""]
-    text += ["Each cell is the minimum .. maximum over the three VDD values (2.97 / 3.30 / 3.63 V) of the "
-             "fifteen units of a PVT point at one pad voltage, in the observable's unit. A voltage is the "
-             "range over its window; a current is its settled-window mean (section 1). The intact columns "
-             "hold the element inert; the formed columns are the two 3-sigma draws and the median of the "
-             "assumed filament distribution. Every draw of the ladder follows the last table of the section.",
-             ""]
+    text += ["Each row identifies one measured process, temperature, VDD and pad voltage. The intact "
+             "edge column gives the minimum and maximum over 0 to 10 ns. The settled columns give the voltage minimum "
+             "and maximum or the current window mean for the intact cell and all seven filament draws.", ""]
     for o in M.OBS:
         text += [f"### {M.ORIENT_TEXT[orient]}: {o.name}", "", "Read at " + o.where + ".", ""]
         text += corner_table(res, o) + [""]
+    if res.matrix_problem():
+        return text
     text += ["Every draw of the ladder, settled, as the range over the 15 PVT points and the three VDD "
              "values at each pad voltage:", ""]
     text += by_draw_table(res) + [""]
@@ -474,6 +481,8 @@ def observable_section(results: dict, orient: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def time_table(res) -> list[str]:
+    if res.matrix_problem():
+        return ["Incomplete matrix. The full-matrix pointwise gaps are unavailable."]
     rows = []
     for i, s in enumerate(M.SAMPLES_NS):
         cells = []
@@ -489,8 +498,8 @@ def time_section(results: dict) -> list[str]:
     text = ["## 6. The separation against time", "",
             "The signed separation over every unit, draw and pad voltage at each sample instant, from "
             "`PROG_EN` to the deadline. It is negative while the intact edge transient (the line charging) "
-            "is on the formed side of the intact settled value; the first instant from which it stays "
-            "positive is the earliest sustained separation of section 2. A current column is in amperes, "
+            "places the two ranges in overlapping or reversed order. This pointwise gap can be positive "
+            "while both ranges lie on the same side of the fixed threshold used in section 2. A current column is in amperes, "
             "its readings the means over the 0.5 ns ending at the instant.", ""]
     for orient in M.ORIENTS:
         res = results.get(f"sig_{orient}")
@@ -525,6 +534,9 @@ def cell_table(results: dict, ohms: dict) -> list[str]:
         if res is None:
             text += ["Not run in this record.", ""]
             continue
+        if res.matrix_problem():
+            text += ["Incomplete matrix. The full-matrix cell ranges are unavailable.", ""]
+            continue
         rows = []
         for vpp in M.PAD_V:
             units = select(res.rows, vpp=vpp)
@@ -542,11 +554,14 @@ def cell_table(results: dict, ohms: dict) -> list[str]:
 # The record
 # ---------------------------------------------------------------------------
 
-def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool = True) -> str:
+def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool = True,
+           supersedes: str | None = None) -> str:
     params = params_of(prov)
     ohms = M.formed_ohms(params)
     dirty = "dirty" if prov.get("dirty") else "clean"
     units, flagged = units_of(results)
+    matrix_label = "Corner matrix planned" if any(r.matrix_problem() for r in results.values()) else "Corner matrix run"
+    source_id = supersedes or rid
     out = [f"# sim/breakdown-detect record `{rid}`", "",
            "- **Record ID**: `" + rid + "`",
            "- **Claim**: issue #813, part 1 of 7 of the breakdown-detect front end (#783): what a detector "
@@ -564,15 +579,15 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
            "log-normal at z = " + ", ".join(zs(z) for z in M.Z_SIGMAS) + " (rf = bd_rf_med * exp(bd_rf_sig * z): "
            + ", ".join(f"{ohms[t] / 1e3:.4g} kohm" for t in M.Z_TAGS)
            + "). No copy integrates damage, so no count of programmed cells is made here.",
-           "- **Corner matrix run**: " + corner_matrix(prov),
+           f"- **{matrix_label}**: " + corner_matrix(prov),
            "- **Result**: section 1 states what is read and the rules; section 2 the verdicts; sections 3 "
            "to 7 the readings. Every number is a reading of a saved report.",
            "- **Links**: decks `sim/breakdown-detect/benches.py` through `run_experiment.py`; frozen DUT "
-           f"sources `sim/breakdown-detect/netlist-snapshots/{rid}.spice`; each unit's rendered deck and "
+           f"sources `sim/breakdown-detect/netlist-snapshots/{source_id}.spice`; each unit's rendered deck and "
            "ngspice log, the requests and the reports: "
-           f"`manifests/artifacts/breakdown-detect-{rid}.manifest.json` (evidence store).",
-           "- **Timestamp / author**: " + rid[:15] + " / Builder, issue #813.",
-           "- **Supersedes**: (none)"]
+           f"`manifests/artifacts/breakdown-detect-{source_id}.manifest.json` (evidence store).",
+           f"- **Timestamp / author**: {rid[:15]} / {'Doctor' if supersedes else 'Builder'}, issue #813.",
+           "- **Supersedes**: " + (f"`{supersedes}` (reanalysis of the original fleet reports)" if supersedes else "(none)")]
     if note:
         out += [f"- **Note**: {note}"]
     out += ["", "> **PROVENANCE BANNER -- READ FIRST.** Every voltage and current below is **conditional on "
@@ -587,7 +602,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     out += ["", f"**{len(results)} deck(s), {units} simulated units, "
              + ("none carrying an engine diagnostic.**" if not flagged else
                 f"{flagged} carrying an engine diagnostic, each listed above.**")]
-    if not complete:
+    if not complete or set(results) != set(DECKS) or any(r.matrix_problem() for r in results.values()):
         out += ["", "This record covers the decks named above only; it is not a complete run of `plan()`."]
     out += measured(prov, params)
     out += ["## 2. Verdicts", "", "Per drive orientation: the intact and the formed settled ranges over every "

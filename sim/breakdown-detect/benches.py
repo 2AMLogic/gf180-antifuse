@@ -213,6 +213,8 @@ def request(pdk, deck, meas: list[dict], supply: dict) -> dict:
 # Snapshot
 # ---------------------------------------------------------------------------
 
-def snapshot() -> str:
+def snapshot(inputs: dict[Path, bytes] | None = None) -> str:
     """The DUT sources this record's decks wrap, verbatim."""
-    return "\n".join(f"* ===== {p.relative_to(REPO_ROOT)} =====\n{p.read_text()}" for p in M.INPUTS)
+    if inputs is None:
+        inputs = {p: p.read_bytes() for p in M.INPUTS}
+    return "\n".join(f"* ===== {p.relative_to(REPO_ROOT)} =====\n{data.decode()}" for p, data in inputs.items())
