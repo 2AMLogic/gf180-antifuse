@@ -63,7 +63,7 @@ jobs:
           python -m pip install uv
           uv tool install 'git+https://github.com/2AMLogic/klayout-tools.git@83764a3c6b6f38478e59d36de9a2df60d5236122'
           source design/lib-pdk-root.sh
-          uvx --from ciel==2.6.1 ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr "$PINNED_OPEN_PDKS"
+          uvx --from ciel==2.6.1 ciel enable --pdk-family gf180mcu -l gf180mcu_fd_pr -l gf180mcu_fd_io "$PINNED_OPEN_PDKS"
           echo "$HOME/.local/antifuse-eda/bin" >> "$GITHUB_PATH"
           uv tool dir --bin >> "$GITHUB_PATH"
 
