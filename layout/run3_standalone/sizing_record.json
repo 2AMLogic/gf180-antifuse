@@ -1,0 +1,357 @@
+{
+  "core_area_um": [
+    442.0,
+    442.0,
+    1494.0,
+    2089.0
+  ],
+  "die_area_um": [
+    0.0,
+    0.0,
+    1936.0,
+    2531.0
+  ],
+  "geometry_basis": "Capacitor W/L from ratified spec/capacitor-geometry-decision.md; access L/W from drawn XM1 literals in layout/cell_*/lvs_reference.spice. Counts are parsed directly from each variant's array reference netlist; nothing is averaged across splits.",
+  "measurement_cells": [
+    {
+      "access_device": "nfet_06v0",
+      "access_l_um": 0.7,
+      "access_nf": 1,
+      "access_sizing": "Amin",
+      "access_w_um": 0.42,
+      "candidate": "C1",
+      "capacitor_device": "cap_nmos_03v3",
+      "capacitor_geometry": "Gmin",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 1.0,
+      "cell": "cell_candidate1",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 5,
+        "region_i": 88
+      },
+      "region": "I"
+    },
+    {
+      "access_device": "nfet_06v0",
+      "access_l_um": 0.7,
+      "access_nf": 1,
+      "access_sizing": "Amin",
+      "access_w_um": 0.42,
+      "candidate": "C1",
+      "capacitor_device": "cap_nmos_03v3",
+      "capacitor_geometry": "G2x",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 2.0,
+      "cell": "cell_candidate1_Amin_G2x",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 4,
+        "region_i": 88
+      },
+      "region": "I"
+    },
+    {
+      "access_device": "nfet_06v0",
+      "access_l_um": 0.7,
+      "access_nf": 1,
+      "access_sizing": "A2x",
+      "access_w_um": 0.84,
+      "candidate": "C1",
+      "capacitor_device": "cap_nmos_03v3",
+      "capacitor_geometry": "Gmin",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 1.0,
+      "cell": "cell_candidate1_A2x_Gmin",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 0,
+        "region_i": 88
+      },
+      "region": "I"
+    },
+    {
+      "access_device": "nfet_06v0",
+      "access_l_um": 0.7,
+      "access_nf": 1,
+      "access_sizing": "A2x",
+      "access_w_um": 0.84,
+      "candidate": "C1",
+      "capacitor_device": "cap_nmos_03v3",
+      "capacitor_geometry": "G2x",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 2.0,
+      "cell": "cell_candidate1_A2x_G2x",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 0,
+        "region_i": 88
+      },
+      "region": "I"
+    },
+    {
+      "access_device": "nfet_10v0_asym",
+      "access_l_um": 0.6,
+      "access_nf": 2,
+      "access_sizing": "Amin",
+      "access_w_um": 8.0,
+      "candidate": "C2",
+      "capacitor_device": "cap_nmos_06v0",
+      "capacitor_geometry": "Gmin",
+      "capacitor_l_um": 0.7,
+      "capacitor_w_um": 1.0,
+      "cell": "cell_candidate2",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "II"
+    },
+    {
+      "access_device": "nfet_10v0_asym",
+      "access_l_um": 0.6,
+      "access_nf": 2,
+      "access_sizing": "Amin",
+      "access_w_um": 8.0,
+      "candidate": "C2",
+      "capacitor_device": "cap_nmos_06v0",
+      "capacitor_geometry": "G2x",
+      "capacitor_l_um": 0.7,
+      "capacitor_w_um": 2.0,
+      "cell": "cell_candidate2_Amin_G2x",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "II"
+    },
+    {
+      "access_device": "nfet_10v0_asym",
+      "access_l_um": 0.6,
+      "access_nf": 2,
+      "access_sizing": "A2x",
+      "access_w_um": 16.0,
+      "candidate": "C2",
+      "capacitor_device": "cap_nmos_06v0",
+      "capacitor_geometry": "Gmin",
+      "capacitor_l_um": 0.7,
+      "capacitor_w_um": 1.0,
+      "cell": "cell_candidate2_A2x_Gmin",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "II"
+    },
+    {
+      "access_device": "nfet_10v0_asym",
+      "access_l_um": 0.6,
+      "access_nf": 2,
+      "access_sizing": "A2x",
+      "access_w_um": 16.0,
+      "candidate": "C2",
+      "capacitor_device": "cap_nmos_06v0",
+      "capacitor_geometry": "G2x",
+      "capacitor_l_um": 0.7,
+      "capacitor_w_um": 2.0,
+      "cell": "cell_candidate2_A2x_G2x",
+      "counts_by_variant": {
+        "array_32x32": 88,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "II"
+    },
+    {
+      "access_device": "pfet_06v0",
+      "access_l_um": 0.55,
+      "access_nf": 1,
+      "access_sizing": "Amin",
+      "access_w_um": 0.42,
+      "candidate": "C3",
+      "capacitor_device": "cap_pmos_03v3",
+      "capacitor_geometry": "Gmin",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 1.0,
+      "cell": "cell_candidate3",
+      "counts_by_variant": {
+        "array_32x32": 80,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "III"
+    },
+    {
+      "access_device": "pfet_06v0",
+      "access_l_um": 0.55,
+      "access_nf": 1,
+      "access_sizing": "Amin",
+      "access_w_um": 0.42,
+      "candidate": "C3",
+      "capacitor_device": "cap_pmos_03v3",
+      "capacitor_geometry": "G2x",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 2.0,
+      "cell": "cell_candidate3_Amin_G2x",
+      "counts_by_variant": {
+        "array_32x32": 80,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "III"
+    },
+    {
+      "access_device": "pfet_06v0",
+      "access_l_um": 0.55,
+      "access_nf": 1,
+      "access_sizing": "A2x",
+      "access_w_um": 0.84,
+      "candidate": "C3",
+      "capacitor_device": "cap_pmos_03v3",
+      "capacitor_geometry": "Gmin",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 1.0,
+      "cell": "cell_candidate3_A2x_Gmin",
+      "counts_by_variant": {
+        "array_32x32": 80,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "III"
+    },
+    {
+      "access_device": "pfet_06v0",
+      "access_l_um": 0.55,
+      "access_nf": 1,
+      "access_sizing": "A2x",
+      "access_w_um": 0.84,
+      "candidate": "C3",
+      "capacitor_device": "cap_pmos_03v3",
+      "capacitor_geometry": "G2x",
+      "capacitor_l_um": 0.28,
+      "capacitor_w_um": 2.0,
+      "cell": "cell_candidate3_A2x_G2x",
+      "counts_by_variant": {
+        "array_32x32": 80,
+        "demo_top": 0,
+        "region_i": 0
+      },
+      "region": "III"
+    }
+  ],
+  "schema": "run3-standalone-sizing-record/1",
+  "slot": "0p5x0p5",
+  "variants": {
+    "array_32x32": {
+      "blocks_bbox_um": {
+        "array": [
+          560.0,
+          1660.0,
+          1320.2,
+          1886.5
+        ],
+        "current_adc_site": [
+          1040.0,
+          520.0,
+          1440.0,
+          820.0
+        ],
+        "digital": [
+          540.0,
+          620.0,
+          773.095,
+          853.095
+        ],
+        "legs": [
+          760.0,
+          960.0,
+          903.92,
+          1028.8
+        ]
+      },
+      "cells_by_region": {
+        "I": 352,
+        "II": 352,
+        "III": 320
+      },
+      "digital_n": 32,
+      "distinct_measurement_cells_populated": 12,
+      "total_cells": 1024
+    },
+    "demo_top": {
+      "blocks_bbox_um": {
+        "array": [
+          560.0,
+          1400.0,
+          750.63,
+          1910.36
+        ],
+        "current_adc_site": [
+          1040.0,
+          520.0,
+          1440.0,
+          820.0
+        ],
+        "digital": [
+          540.0,
+          620.0,
+          751.19,
+          831.19
+        ],
+        "legs": [
+          760.0,
+          960.0,
+          903.92,
+          1028.8
+        ]
+      },
+      "cells_by_region": {
+        "I": 9,
+        "II": 0,
+        "III": 0
+      },
+      "digital_n": 3,
+      "distinct_measurement_cells_populated": 2,
+      "total_cells": 9
+    },
+    "region_i": {
+      "blocks_bbox_um": {
+        "array": [
+          560.0,
+          1660.0,
+          753.06,
+          1859.72
+        ],
+        "current_adc_site": [
+          1040.0,
+          520.0,
+          1440.0,
+          820.0
+        ],
+        "digital": [
+          540.0,
+          620.0,
+          773.095,
+          853.095
+        ],
+        "legs": [
+          760.0,
+          960.0,
+          903.92,
+          1028.8
+        ]
+      },
+      "cells_by_region": {
+        "I": 352,
+        "II": 0,
+        "III": 0
+      },
+      "digital_n": 32,
+      "distinct_measurement_cells_populated": 4,
+      "total_cells": 352
+    }
+  }
+}
