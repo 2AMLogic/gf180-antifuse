@@ -1,0 +1,14 @@
+* C1 PL-driven, single selected cell. Driver supplies models and case parameters.
+* The leakage offset leaves PL initially discharged; evaluate at the pulse end.
+Vpin pin 0 PWL(0 {ileak*rb} 1n {ileak*rb} 1.01n {vpin} 52n {vpin})
+RB pin pl {rb}
+CPL pl 0 {cp}
+Ileak pl 0 {ileak}
+VWL wl 0 {vwl}
+XCELL 0 wl pl 0 cell_candidate1_bd wcap={wc} lcap=0.28u wacc=0.30u lacc=0.70u
++ bden=1 dyn={1-formed} prog={formed} ubd={quant}
+.param bd_ebd=1.125e9
+.options gmin=1e-13
+.tran 20p 52n uic
+.meas tran state FIND v(xcell.xbd.st) AT=51n
+.meas tran supply_a FIND par('-i(vpin)') AT=51n

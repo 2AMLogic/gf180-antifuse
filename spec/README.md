@@ -7,7 +7,8 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`cell-candidates.md`](cell-candidates.md) — cell candidates
 - [`split-axis-plan.md`](split-axis-plan.md) — grid size N and split-axis plan
 - [`architecture.md`](architecture.md) — program/read architecture
-- [`program-voltage-decision.md`](program-voltage-decision.md) — on-die vs. off-die program voltage
+- [`program-voltage-decision.md`](program-voltage-decision.md) — on-die vs. off-die program voltage (ratified, provisional) plus a proposed demo-only amendment
+- [`run3-pump-requirement.md`](run3-pump-requirement.md) — Run 3 demo on-die program-supply requirement: loaded VPP envelope, load by phase, pump footprint budget, fallback and the exact supplier draft (proposed)
 - [`supply-domains-decision.md`](supply-domains-decision.md) — supply-domain inventory (supply and return nets, domain-crossing rule, open items)
 - [`pdk-pin-decision.md`](pdk-pin-decision.md) — open_pdks pin and fail-visible PDK revision check
 - [`candidate3-read-bias-decision.md`](candidate3-read-bias-decision.md) — Candidate 3 (Region III) read bias: n-well tied to the read rail
