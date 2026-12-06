@@ -154,7 +154,6 @@ OBS = (
     Obs("ivpp", "leg current, VPP feed", "A", "`i(vamm)`: the pad feed to the whole leg, positive into the leg", True),
     Obs("ibl", "leg current, BL branch", "A", "`i(vleg)`: the leg's BL branch, positive out of the leg into the line", True),
 )
-OBS_KEYS = tuple(o.key for o in OBS)
 OBS_UNITS = {o.key: o.unit for o in OBS}
 FORMED_ABOVE = {o.key: o.formed_above for o in OBS}
 
@@ -321,14 +320,19 @@ class Sep(NamedTuple):
 
 
 def _side(rows, tags, o: str, suffix: str, pick) -> Edge:
-    """The extreme reading of one side over ``rows`` x ``tags`` and where it was read."""
+    """The extreme reading of one side over ``rows`` x ``tags`` and where it was read.
+
+    A side with one missing reading has no edge: the extreme of the readings
+    that remain would be a verdict on evidence nobody measured.
+    """
     best: tuple[float, str] | None = None
     for row in rows:
         for tag in tags:
             v = reading(row, tag, o, suffix)
-            if v is None or (best is not None and not pick(v, best[0])):
-                continue
-            best = (v, where(row, tag))
+            if v is None:
+                return Edge(None, "-")
+            if best is None or pick(v, best[0]):
+                best = (v, where(row, tag))
     return Edge(*best) if best is not None else Edge(None, "-")
 
 

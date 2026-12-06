@@ -86,6 +86,11 @@ def zs(z: float) -> str:
     return "0" if z == 0 else f"{z:+g}"
 
 
+def amps(x: float | None) -> str:
+    """A current in amperes, or the missing marker."""
+    return "n/a" if x is None else f"{x:.1e}"
+
+
 def ohm(x: float) -> str:
     """A resistance in ohm, never in exponent notation."""
     return f"{x:.0f}" if abs(x) >= 1000 else f"{x:.4g}"
@@ -120,7 +125,11 @@ def deck_status(name: str, results: dict) -> str:
     if res.unconverged:
         text += (f" **{len(res.unconverged)} unit(s) did not converge and are not evidence**: "
                  f"{', '.join(res.unconverged[:6])}{' ...' if len(res.unconverged) > 6 else ''}.")
-    return text + f" fleet job `{jobs}`, runner klt `{versions}`."
+    shards = [s for j in res.jobs for s in (((j.get("remote") or {}).get("fleet") or [j.get("remote")]) if j.get("remote") else [])]
+    older = any(isinstance(s, dict) and s.get("runner_compatibility") == "mismatch" for s in shards)
+    return (text + f" fleet job `{jobs}`, runner klt `{versions}`"
+            + (" (`runner_version_check: warn`, as every committed experiment: the requests use only `.meas` cards, "
+               "DC-source supply sweeps and process bundles)." if older else "."))
 
 
 def units_of(results: dict) -> tuple[int, int]:
@@ -208,10 +217,14 @@ def measured(prov: dict, params: dict) -> list[str]:
 def verdict(res, o) -> dict:
     """One observable's verdicts over a deck's rows; every value is None when a reading it needs is missing."""
     rows = res.rows if res is not None else []
+
+    def whole(vals):                     # the range of a side, (None, None) when one of its readings is missing
+        return (None, None) if not vals or None in vals else rng(vals)
+
     above = o.formed_above
     sep = M.settled_gap(rows, o.key, above)
-    intact = [v for r in rows for v in M.settled(r, M.INTACT, o)]
-    formed = [v for r in rows for t in M.Z_TAGS for v in M.settled(r, t, o)]
+    intact = whole([v for r in rows for v in M.settled(r, M.INTACT, o)])
+    formed = whole([v for r in rows for t in M.Z_TAGS for v in M.settled(r, t, o)])
     corners = [M.corner_separates(r, o.key) for r in rows]
     first, gaps = M.earliest_sustained(rows, o.key)
     per_pad, first_pad = {}, {}
@@ -223,7 +236,7 @@ def verdict(res, o) -> dict:
     ratio = None
     if o.unit == "A" and above and sep.value is not None and sep.intact.value and sep.intact.value > 0:
         ratio = sep.formed.value / sep.intact.value
-    return {"sep": sep, "intact": rng(intact), "formed": rng(formed), "corners": corners, "first": first,
+    return {"sep": sep, "intact": intact, "formed": formed, "corners": corners, "first": first,
             "gaps": gaps, "per_pad": per_pad, "first_pad": first_pad, "threshold": threshold, "ratio": ratio,
             "overlap": [r for r, c in zip(rows, corners) if c is False]}
 
@@ -303,16 +316,22 @@ def verdict_text(res, orient: str) -> list[str]:
         overlap = vs[rest[0]]["overlap"]
         reading += (f" {names(rest)} do not: {len(overlap)} unit(s) overlap, the first "
                     f"{'; '.join(M.setting(r) for r in overlap[:3])}.")
-    if len(common) == len(keys) and len(every) == len(keys):
+    if not every:
+        reading += " \"None separates\" is this orientation's result."
+    elif len(common) == len(keys):
         reading += f" Each of them admits one common threshold over the whole {ladder} pad ladder."
     else:
         reading += (f" One common threshold over the whole {ladder} pad ladder holds for {len(common)} of "
                     f"them: {names(common)}; it fails for {names([k for k in keys if k not in common])}, whose "
                     "intact and formed ranges overlap across pad voltages or corners even where a single pad "
                     "voltage may separate on its own (the binding readings are in the second table).")
+    draws = {vs[k]["sep"].formed.at.rsplit("z = ", 1)[-1] for k in keys if "z = " in vs[k]["sep"].formed.at}
+    if draws == {"+3"}:
+        reading += (" The formed reading that binds every worst case is the +3-sigma draw, the highest filament "
+                    "resistance of the ladder, at the lowest pad voltage or the slowest corner named in the second table.")
+    elif draws:
+        reading += f" The formed readings that bind are the draws z = {', '.join(sorted(draws))}."
     times = {k: vs[k]["first"] for k in keys if vs[k]["first"] is not None}
-    if not every:
-        reading += " \"None separates\" is this orientation's result."
     if times:
         latest = max(times.values())
         reading += (f" The earliest sustained separation over every unit, draw and pad voltage is "
@@ -322,6 +341,52 @@ def verdict_text(res, orient: str) -> list[str]:
     else:
         reading += " No observable separates within the observation window over the whole ladder."
     return text + ["", reading, ""]
+
+
+def compare(results: dict) -> list[str]:
+    """The PL-driven deck against the as-wired one: the same statements side by side."""
+    bl, pl = results.get("sig_bl"), results.get("sig_pl")
+    if bl is None or pl is None:
+        return []
+    keys = [o.key for o in M.OBS]
+    rows, floors, verdicts = [], {}, {}
+    for o in M.OBS:
+        a, b = verdict(bl, o), verdict(pl, o)
+        if a["sep"].value is None or b["sep"].value is None or a["intact"][1] is None or b["intact"][1] is None:
+            continue
+        rows.append([o.name, num(o, a["sep"].value), num(o, b["sep"].value), first_text(a["first"], a["sep"].value),
+                     first_text(b["first"], b["sep"].value), span(o, *a["intact"]), span(o, *b["intact"])])
+        if o.unit == "A":
+            floors[o.key] = (a["intact"][1], b["intact"][1])
+    text = ["### PL-driven against BL-driven", "",
+            "The two orientations side by side: the worst-case separation at the deadline and the earliest sustained "
+            "separation over every unit, draw and pad voltage, and each orientation's intact settled range.", ""]
+    text += [table(["Observable", "Separation, BL-driven", "Separation, PL-driven", "Earliest sustained, BL-driven",
+                    "Earliest sustained, PL-driven", "Intact, settled, BL-driven", "Intact, settled, PL-driven"], rows), ""]
+    for name, res in (("bl", bl), ("pl", pl)):
+        vs = {k: verdict(res, OBS[k]) for k in keys}
+        whole = not any(v["sep"].value is None or any(c is None for c in v["corners"]) for v in vs.values())
+        verdicts[name] = ([k for k in keys if all(c for c in vs[k]["corners"])],
+                          [k for k in keys if vs[k]["sep"].value > 0]) if whole else None
+    names = lambda ks: ", ".join(SHORT[k] for k in ks) or "none"  # noqa: E731
+    said = []
+    if verdicts["bl"] and verdicts["pl"]:
+        if verdicts["bl"] == verdicts["pl"]:
+            said.append("The drive orientation changes no verdict: in both, the observables that separate at every "
+                        f"corner and quantile are {names(verdicts['bl'][0])} and those without one common threshold "
+                        f"over the pad ladder are {names([k for k in keys if k not in verdicts['bl'][1]])}.")
+        else:
+            said.append("The drive orientation changes the verdicts: BL-driven separates "
+                        f"{names(verdicts['bl'][0])} and PL-driven {names(verdicts['pl'][0])}.")
+    if floors:
+        each = "; ".join(f"{SHORT[k]} at most {amps(floors[k][1])} against {amps(floors[k][0])} as wired" for k in floors)
+        up = [SHORT[k] for k, (x, y) in floors.items() if y > x]
+        said.append((f" The intact floor of the {' and '.join(up)} is the higher when the leg drives PL: {each}. "
+                     "That floor is the stock cell's own leakage, process- and temperature-dependent (fast and hot "
+                     "the highest), under the reversed cell voltage and read through the leg (the intact copy's only "
+                     "path through its BL branch is its capacitor); it is not a property of the leg."
+                     if up else f" The intact floors of the currents are no higher when the leg drives PL: {each}."))
+    return text + ([" ".join(s.strip() for s in said), ""] if said else [])
 
 
 # ---------------------------------------------------------------------------
@@ -339,11 +404,10 @@ def intact_table(res) -> list[str]:
         settled = rng(v for r in res.rows for v in M.settled(r, M.INTACT, o))
         times = [(M.settle_ns(r, o.key), r) for r in res.rows]
         known = [(t, r) for t, r in times if t is not None]
-        latest = max(known, key=lambda tr: tr[0]) if known else (None, None)
+        latest = max(known, key=lambda tr: tr[0]) if known and len(known) == len(times) else (None, None)
         ring = rng(M.ring(r, M.INTACT, o) for r in res.rows)
         rows.append([o.name, span(o, *pre), span(o, *edge), span(o, *settled), span(o, *ring) if o.unit == "A" else "-",
-                     (f"{min(t for t, _ in known):g} .. {max(t for t, _ in known):g}" if len(known) == len(times) and known
-                      else MISSING),
+                     (f"{min(t for t, _ in known):g} .. {max(t for t, _ in known):g}" if latest[0] is not None else MISSING),
                      (f"{latest[0]:g} ns" if latest[0] is not None else "n/a"),
                      (M.setting(latest[1]) if latest[1] is not None else "-")])
     return ["| Observable | Before the pulse | Edge window, 0 .. 10 ns | Settled, 40 .. 50 ns | Ring in the settled window "
@@ -467,8 +531,8 @@ def cell_table(results: dict, ohms: dict) -> list[str]:
             for tag, formed, z in M.copies():
                 rows.append([f"{vpp:g}", "intact" if not formed else f"formed, z = {zs(z)}",
                              "-" if not formed else ohm(ohms[tag]),
-                             span(OBS["vrbt"], *rng(M.reading(r, tag, "vcn", M.DEADLINE_TAG) for r in units)),
-                             span(OBS["vrbt"], *rng(M.reading(r, tag, "vcell", M.DEADLINE_TAG) for r in units))])
+                             span(OBS["vrbt"], *rng(r.get(f"{tag}_vcn") for r in units)),
+                             span(OBS["vrbt"], *rng(r.get(f"{tag}_vcell") for r in units))])
         text += [table(["VPP (V)", "Copy", "Filament (ohm)", "V(CN) at the deadline [V]",
                         f"V({'BL_1' if orient == 'bl' else 'PL_1'}) at the deadline [V]"], rows), ""]
     return text
@@ -533,11 +597,13 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
             "readings of a current. Every figure is a reading of a saved report.", ""]
     for orient in M.ORIENTS:
         out += verdict_text(results.get(f"sig_{orient}"), orient)
+    out += compare(results)
     out += ["## 3. The intact cell through the edge (`in` copies)", "",
             "The intact copy of every unit: before the pulse, through the edge window, settled, and the "
             "settle time of section 1's rule (0.5 ns is the first sample). For a current the ring column is "
             "how far the settled window's extremes reach from its mean: the trapezoidal ring a point "
-            "reading would show.", ""]
+            "reading would show. A current's settled mean below about 10 pA is the solver's floor (gmin and "
+            "the devices' leakage alike) and its sign there is noise.", ""]
     for orient in M.ORIENTS:
         res = results.get(f"sig_{orient}")
         out += [f"### {M.ORIENT_TEXT[orient]} (`sig_{orient}`)", ""]

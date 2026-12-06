@@ -104,7 +104,7 @@ def input_hashes() -> dict[str, str]:
 def provenance(pdk, params: dict, decks) -> str:
     return json.dumps({
         "git_sha": R.git_short_sha(REPO_ROOT), "dirty": R.git_is_dirty(REPO_ROOT),
-        "issue": M.ISSUE, "klt_version": klt_version(),
+        "issue": M.ISSUE, "parent": M.PARENT, "klt_version": klt_version(),
         "pdk": {"variant": pdk.variant, "revision": pdk.revision},
         "inputs": input_hashes(),
         "geometry": {"drawn": M.RPSM.drawn_geometry(), "access_widths": M.RPSM.access_widths()},
