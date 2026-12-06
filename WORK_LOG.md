@@ -17,7 +17,7 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #225** (closed): Drop committed sim bytes already stored via klt artifact (cell-breakdown-model, program-bias-scheme)
 - **Issue #775** (closed): Run 3 demo cell at the proposed VPP envelope: access-device overstress needs a ruling
 - **Issue #781** (closed): Direct resistance measurement: bit-line test path, low-leakage guarded pad and calibration resistors
-- **Issue #779** (closed): Run 3 standalone quarter-slot top: swappable array (32 × 32, Region I, nine-bit fallback)
+- **Issue #779** (closed): Run 3 shared full-slot die: antifuse macro with swappable array (32 × 32, Region I, nine-bit fallback)
 
 ### 2026-12-05
 
