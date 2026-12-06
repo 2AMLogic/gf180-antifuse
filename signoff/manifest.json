@@ -71,13 +71,15 @@
         2
       ],
       "sdf_sha256": "9c28984e9baa42bb08bd5f65cc146de01a2f9f6e9c3aef066ceeac033ec46e04"
-    },
-    "8.digital": {
-      "file": "signoff/attestations/item-8-digital.json",
-      "content_hash": "sha256:87274e7f863dbad96ef36f6a767ca3b046c545c697755b11b4bc7eac6be24dbc"
     }
   },
   "supporting_evidence": [
+    {
+      "file": "signoff/attestations/item-8-digital.json",
+      "kind": "generic",
+      "content_hash": "sha256:790891becc44ffb61cc311779d7773c25339121b6a6ebf23ce73a021daf38d83",
+      "backs": "Routed N=32 digital characterization before the pump interface (#639) and A2 (#780)."
+    },
     {
       "file": "sim/cell-device-characterization/klt/runs/20261009-014137-8d6e70b/c1_access-2x_cap-2x/ioff/report.json",
       "kind": "sim",

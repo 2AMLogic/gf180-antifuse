@@ -120,9 +120,12 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   `pulse_width_16bit_range` (256, 511, 32768, 65280 and 65535 cycles; a byte
   may be 0 only while the other is nonzero),
   `ttb_detect_mid_pulse_holds_full_pulse`, `ttb_no_detect_is_right_censored`,
-  `ttb_detect_in_first_cycle`, `ttb_end_on_detect_truncates_pulse`,
+  `ttb_detect_in_first_cycle`, `ttb_end_on_detect_truncates_pulse` (one
+  `TTB_CTRL` write followed by six ARM/FIRE pairs, checking control readback,
+  result and delivered width after each),
   `ttb_latency_sweep_every_cycle` (a rise in every cycle of a 24-cycle pulse,
-  hold and end on detect; prints the `[MEAS]` lines),
+  both pulse modes, checking the sampled bin and the two clocks until the
+  result becomes valid, including final-cycle samples),
   `ttb_reset_during_captured_pulse`, `ttb_result_cleared_by_next_arm`,
   `ttb_capture_after_pump_ready_wait` and
   `ttb_ignores_detect_that_ended_in_pump_wait` (both require `PUMP_WAIT_EN = 1`).

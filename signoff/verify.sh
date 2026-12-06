@@ -150,8 +150,11 @@ if problems:
         print(f"signoff/verify.sh: {problem}", file=sys.stderr)
     sys.exit(1)
 
-# Recompute a cited digital characterization from its actual measurements.
-if "8.digital" in manifest.get("evidence", {}):
+# Replay the routed measurements even while their envelope is historical support.
+if "8.digital" in manifest.get("evidence", {}) or any(
+    entry["file"] == "signoff/attestations/item-8-digital.json"
+    for entry in (manifest.get("supporting_evidence") or [])
+):
     subprocess.run([sys.executable, os.path.join(repo_root, "rtl/characterization/report.py")], check=True)
 PY
 

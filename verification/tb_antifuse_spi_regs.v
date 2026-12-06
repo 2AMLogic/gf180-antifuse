@@ -1382,14 +1382,16 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
-    // TTB_END_ON_DETECT = 1: prog_en falls 2 clk cycles after the capture edge.
+    // One TTB_CTRL write applies to every subsequent ARM/FIRE pair.
     task t_ttb_end_on_detect;
         begin
             begin_test("ttb_end_on_detect_truncates_pulse");
+            hard_reset; sh = 4;
+            ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h03);
             for (n = 0; n < 6; n = n + 1) begin
-                hard_reset; sh = 4; c0 = pulse_cnt; p0 = prog_cycles;
+                if (n != 0) xw(A_CTRL, 8'h01);
+                c0 = pulse_cnt;
                 case (n) 0: k = 1; 1: k = 2; 2: k = 10; 3: k = 20; 4: k = 39; default: k = 40; endcase
-                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h03);
                 fire; bd_in_cycle(k); wait_idle; tick(4);
                 check(bd1_cyc - pe_c0 == k, "stimulus: bd_detect captured in cycle k");
                 if (k <= 38)
@@ -1400,6 +1402,8 @@ module tb_antifuse_spi_regs;
                 ttb_time_rd;  check({th, tl} == k - 1, "TTB_TIME = complete cycles before the capture cycle");
                 st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE set, BUSY clear, no error");
                 check(!pump_en && !prog_en, "pump_en and prog_en low after the truncated pulse");
+                bd_detect = 1'b0;
+                xr(A_TTB); check(rd == 8'h03, "TTB_CTRL retains both bits after FIRE");
                 xr(A_CTRL); check(rd == 8'h00, "PROG_ARM cleared by the truncation");
             end
             sh = 8;
@@ -1413,30 +1417,30 @@ module tb_antifuse_spi_regs;
     task t_ttb_latency_sweep;
         begin
             begin_test("ttb_latency_sweep_every_cycle");
-            sh = 4;
-            // hold: TTB_TIME is n - 1 for a capture in every cycle n = 1..24
-            for (n = 1; n <= 24; n = n + 1) begin
-                hard_reset; sh = 4; c0 = pulse_cnt;
-                ttb_setup(8'd1, 8'd2, 8'd24, 8'h00, 8'h01);
-                fire; bd_in_cycle(n); wait_idle; tick(4);
-                check(bd1_cyc - pe_c0 == n, "stimulus: bd_detect captured in cycle n");
-                check(pulse_cnt == c0 + 1 && last_len == 24, "hold: full pulse");
-                ttb_time_rd;  check({th, tl} == n - 1, "TTB_TIME = n - 1");
-                xr(A_TTB_ST); check(rd == ((n == 1) ? (TS_DET_FIRST) : (TS_DET)), "TTB_STATUS");
-            end
-            // end on detect: prog_en is n + 2 cycles
-            for (n = 1; n <= 22; n = n + 1) begin
-                hard_reset; sh = 4; c0 = pulse_cnt;
-                ttb_setup(8'd1, 8'd2, 8'd24, 8'h00, 8'h03);
-                fire; bd_in_cycle(n); wait_idle; tick(4);
-                check(bd1_cyc - pe_c0 == n, "stimulus: bd_detect captured in cycle n");
-                check(pulse_cnt == c0 + 1 && last_len == n + 2, "end on detect: pulse is n + 2 cycles");
-                ttb_time_rd;  check({th, tl} == n - 1, "TTB_TIME = n - 1");
+            for (eod = 0; eod <= 1; eod = eod + 1) begin
+                for (n = 1; n <= 24; n = n + 1) begin
+                    hard_reset; sh = 4; c0 = pulse_cnt;
+                    ttb_setup(8'd1, 8'd2, 8'd24, 8'h00, 8'h01 | (eod << 1));
+                    fire; bd_in_cycle(n);
+                    tick(1);
+                    check(dut.bd_1 && !dut.ttb_det, "first flop sampled high, result pending");
+                    tick(1);
+                    check(!dut.ttb_det, "result pending one clock after sample");
+                    tick(1);
+                    check(dut.ttb_det && dut.ttb_time == n - 1, "correct result valid two clocks after sample");
+                    wait_idle; tick(4);
+                    check(bd1_cyc - pe_c0 == n, "stimulus: bd_detect captured in cycle n");
+                    check(pulse_cnt == c0 + 1 && last_len == ((eod && n + 2 < 24) ? n + 2 : 24),
+                          "delivered width respects programmed end");
+                    ttb_time_rd; check({th, tl} == n - 1, "TTB_TIME = n - 1");
+                    xr(A_TTB_ST); check(rd == ((n == 1) ? TS_DET_FIRST : TS_DET), "TTB_STATUS");
+                end
             end
             $display("[MEAS] ttb: clk period %0d ns. TTB_TIME = n - 1 for a bd_detect rise in every cycle n = 1..24: resolution 1 clk = %0d ns",
                      2 * TB_HALF, 2 * TB_HALF);
-            $display("[MEAS] ttb: timestamp latency 0 clk after the capture edge; TTB_END_ON_DETECT ends prog_en 2 clk (%0d ns) after the capture edge",
+            $display("[MEAS] ttb: residual synchronizer offset in TTB_TIME = 0 clk. TTB_DET and TTB_TIME valid 2 clk (%0d ns) after first-flop sample",
                      4 * TB_HALF);
+            $display("[MEAS] ttb: end-on-detect delivers min(programmed width, n + 2) clk, ending 0..2 clk after the sample");
             sh = 8;
             end_test;
         end

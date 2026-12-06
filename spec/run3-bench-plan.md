@@ -358,8 +358,8 @@ digital limit to 65,535 cycles (3.277 ms at 20 MHz). Even this is shorter
 than the fastest 3.96 ms draw under the constant-field 6 V oxide model in
 `spec/run3-demo-variant.md`. This is a model comparison only. Neither a
 slower clock nor extended post-breakdown exposure was assessed in #775.
-Extending bench stress requires its own exposure assessment and §10
-go-ahead. To change the voltage selection, reopen #775, re-add
+A2 establishes a digital duration limit. Extending physical stress requires
+its own voltage–duration exposure assessment and §10 go-ahead. To change the voltage selection, reopen #775, re-add
 `loom:operator` and restore the decision block from its edit history.
 
 **Accepted risk.** The model has no junction avalanche and no gate-oxide
@@ -509,12 +509,14 @@ one-pulse yield records are unaffected.
 | `temp` | measured temperature, one per record | OPEN-M2 |
 | `f_clk` | the sequencer clock, measured or taken from its source; one detector bin spans `1 / f_clk` | bench reading |
 | `ttb_end_on_detect` | 0 (hold: the pulse runs its full width) or 1 (end on detect), fixed for the whole record | bench setting |
-| `width_code` | `{PULSE_WIDTH_H, PULSE_WIDTH}` of every pulse in the record | bench setting |
-| `detect_source` | the block that drives `bd_detect`, its threshold, and its rupture-to-rise delay bounds `[d_min, d_max]`, pulse persistence and sampling qualification at the recorded corner | pending #783 |
+| `width_code` | `{PULSE_WIDTH_H, PULSE_WIDTH}` of every pulse. Set the bytes before ARM, writing the nonzero byte first when the other byte will be zero, so neither intermediate nor final width is zero | bench setting |
+| `detect_source` | detector, threshold and #783 qualification record for this corner and clock, including intact turn-on and access-path controls, detectable filament range, blind interval, missed-event limit, rupture-to-rise bounds `[d_min, d_max]`, persistence and sampling uncertainty | pending #783 |
 | `stress_onset` | cell-stress reference and measured or bounded offset from the `PROG_EN` rise | required for physical timing from stress onset |
 
 **What is recorded per instance.** One row per pulse on one instance, keyed
-by site (row, column) and pulse number:
+by site (row, column) and pulse number. Assign `read_every_k` independently
+of pulse width as in Weibull plan §2. Read after every *k*th pulse. For
+*k* = 2, pulse 1 has no post-read and pulse 2 gets the first one.
 
 | Field | Read from | Meaning |
 |---|---|---|
@@ -525,9 +527,10 @@ by site (row, column) and pulse number:
 | `detector_bin` | raw count `C = ttb_time` and period `T = 1/f_clk` | sampled bin or last eligible sampling edge, relative to the `PROG_EN` rise |
 | `t_bd` | calibrated interval or lower bound | report the origin and delay bounds used. Leave unavailable when the detector or sampling assumptions are unqualified |
 | `delivered_cycles` | observed `PROG_EN` width, or derived as below | identify the source. Mark indeterminate if timing cannot be recovered |
-| `rdata_bit` | `RDATA[0]` after the read strobe and `READ_VALID` | comparator decision. Record disagreement with the capture |
+| `read_every_k` | assigned retry schedule for the instance | number of pulses between scheduled post-reads |
+| `rdata_bit` | fresh `RDATA[0]` after the assigned read strobe and `READ_VALID` | `0` or `1` on a read pulse. Enter `unsampled` on intervening pulses. Compare with detector history across the sampled interval |
 | `r_post` | independent resistance measurement if available | use `n/a_onebit` for the array's one-bit readback (Weibull plan §2) |
-| `reads_n` | count | reads and exposure per instance, as everywhere in this plan |
+| `reads_n` | actual cumulative reads per instance | increment only for a read performed. An unsampled pulse adds zero reads |
 
 **Detector outcomes.** Retain every attempted pulse and the raw SPI bytes.
 Classify a completed, capture-enabled pulse after the two drain clocks.
@@ -540,14 +543,31 @@ Record resets, incomplete captures and detector faults separately.
 | `ambiguous_first` | DET and FIRST, high or unverified pre-pulse baseline | An existing high can persist to the first sample. Retain the row and any observed settling event. FIRST alone supplies no physical event interval |
 | `right` | CENS | No high was sampled through the last eligible edge at `W·T` (`W = width_code`). A rupture near pulse end can produce a detector rise after that edge |
 
-**Physical inference.** Report the raw detector result in all cases. For a
-qualified, initially low detector which reliably asserts and persists across
-an eligible edge, ideal sampling places the rise at `C·T + q`, where
+**Qualifying an oxide event (OPEN-T10 of the Weibull plan).** By default
+DET and CENS describe the whole program path. An intact cell can cross the
+threshold as the line charges at turn-on. A damaged access device can
+produce a crossing or mask one, and a weak filament can remain below
+threshold. A settled pre-pulse level and a later comparator bit alone
+cannot distinguish these cases. To assign an oxide time, cite #783 controls
+at the recorded conditions that separate intact-cell turn-on and access-path
+responses from the intended oxide event. To infer survival, those controls
+must also establish which events the detector would reliably observe.
+Record the qualified event range, observation window after any turn-on
+blanking, and the detection or missed-event limit. If event identity or
+coverage is unresolved, retain the raw whole-path observation, record the
+reason, leave oxide `t_bd` unavailable and exclude it from oxide fits.
+
+**Physical inference.** Within that qualified event range and observation
+window, for an initially low detector whose response persists across an
+eligible edge, ideal sampling places the rise at `C·T + q`, where
 `0 ≤ q ≤ T`. The positive delay `d` is from rupture to detector rise.
 Thus rupture relative to `PROG_EN` lies in
 `[C·T − d_max, (C+1)·T − d_min]`. For CENS under the same assumptions,
-only ruptures earlier than `W·T − d_max` can be ruled out. If that bound
-precedes stress onset it gives no useful physical observation window.
+a rupture before `W·T − d_max` would have asserted the detector by the
+last eligible edge. Later ruptures can escape detection. Apply the censor
+limit only over the qualified window and at the stated detection limit.
+A blind interval cannot support a survival claim from stress onset. If the
+cutoff precedes the start of observation, no physical bound is available.
 When the silicon sampling path can add delay, include a characterized
 sampling uncertainty in these limits or leave physical timing unavailable.
 The two synchronizer flops alone supply no deterministic metastability bound.
@@ -568,7 +588,9 @@ leg waveform where available.
 
 - The raw resolution and FIRST bin are one period (50 ns at 20 MHz).
   Resolving the modeled fast endpoints in decision §4 requires a finer
-  bin in a separate record at a qualified clock and detector corner.
+  bin or an independent bench measurement with qualified timing. At the
+  20 MHz example clock a soak ends by 3.277 ms. Any slower-clock soak
+  records its own `f_clk`, `width_code` and exposure assessment (§12).
 - In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
   bound only when justified for that pulse. OPEN-T1 of the Weibull plan
   governs the analysis window.

@@ -42,8 +42,8 @@ named, and (c) program-pulse width remains a host-settable split axis?
    a power of two (e.g. 20) values from N up to `2^ceil(log2 N) - 1` are also
    rejected, even though they fit in the address width.
 2. **`PULSE_WIDTH` code is a direct count of sequencer-clock cycles.**
-   `prog_en` is high for exactly `code` cycles of `clk`; the physical width
-   is `code x T_clk`. Range 1..255. **Code `0x00` is illegal**: a write of
+   Before A2, `prog_en` stays high for `code` clocks, a duration of
+   `code x T_clk`. Range 1..255. **Code `0x00` is illegal**: a write of
    `0x00` is rejected (register unchanged, `PROTOCOL_ERROR` set), because a
    zero-length "pulse" would raise `BUSY`/`PROG_DONE` without stressing the
    cell and would corrupt a yield-vs-pulse-width record. **Reset value
@@ -51,9 +51,10 @@ named, and (c) program-pulse width remains a host-settable split axis?
    without a deliberate `PULSE_WIDTH` write applies the least stress rather
    than the most. A direct count rather than a table index keeps the register
    a free split-axis knob; the width grid is then set by the `clk` period,
-   which is a bench decision. (A2 adds `PULSE_WIDTH_H`: the width is a
-   16-bit count, and either byte may be 0 while the other is nonzero;
-   [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7.4.)
+   which is a bench decision. Under A2, `W = {PULSE_WIDTH_H, PULSE_WIDTH}`
+   is 1..65535 clocks. Hold and no detect deliver `W` clocks. With capture
+   and end-on-detect enabled, a hit in bin `C` delivers `min(W, C + 3)`
+   clocks. See [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7.4–7.5.
 3. **Arm timeout: `ARM_TIMEOUT = 4096` `clk` cycles** (module parameter).
    `PROG_ARM` is high for exactly that many cycles from the arm commit and
    then auto-clears *without* setting `PROTOCOL_ERROR` (expiry is the

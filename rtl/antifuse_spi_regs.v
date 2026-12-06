@@ -32,7 +32,7 @@ module antifuse_spi_regs #(
 
     output wire [clog2(N)-1:0]  row_sel,   // target row, always a valid row (< N)
     output wire [clog2(N)-1:0]  col_sel,   // target column, always a valid column (< N)
-    output wire                 prog_en,   // program pulse, high for exactly PULSE_WIDTH clk cycles ({PULSE_WIDTH_H, PULSE_WIDTH} after A2)
+    output wire                 prog_en,   // program pulse, up to {PULSE_WIDTH_H, PULSE_WIDTH} clocks with end-on-detect
     output wire                 read_en,   // read leg enable, high for READ_SETTLE clk cycles
     input  wire                 sense_in,  // sensed cell state, 1 = programmed (async, synchronized here)
     input  wire                 bd_detect, // breakdown detect, 1 = detected (async, synchronized here; A2, source pending #783)

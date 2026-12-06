@@ -122,7 +122,7 @@ the intact and the formed figures come from different decks):
 | Quantity | Intact cell | Forced-formed filament |
 |---|---|---|
 | Switched line at a 9.5 V pad | 8.82 to 9.42 V, 5 ns after `PROG_EN` | 3.57 to 6.12 V at the deadline (1 ohm) |
-| Current through the path | The devices' own leakage; the record summary gives no figure | 0.16 to 0.89 mA over the record's decks, orientation- and filament-dependent |
+| Current through the path | Leakage after settling. At turn-on the switched line also draws charging current. The record summary gives no intact-current bound | 0.16 to 0.89 mA over the record's decks, orientation- and filament-dependent |
 
 The forced 1 ohm filament is a limit case far outside the assumed filament
 distribution. The threshold of a real front end has to be set over that
@@ -203,15 +203,15 @@ Amendment A2 of `spec/architecture.md` section 5 adds five registers:
 
 | Addr | Name | R/W | Reset | Content |
 |---|---|---|---|---|
-| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN`: capture the next pulse. `bit1` = `TTB_END_ON_DETECT`: 1 = end the pulse when a detect is captured, 0 = hold it for the full width. `bits[7:2]` reserved: a write with any of them set is rejected whole |
+| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN` (capture each pulse). `bit1` = `TTB_END_ON_DETECT` (end early on a captured detect). ARM and FIRE retain both bits until an accepted `TTB_CTRL` write or reset. `bits[7:2]` reserved: a write with any of them set is rejected whole |
 | `0x07` | `TTB_STATUS` | RO | `0x00` | `bit0` = `TTB_DET` (a detect was captured), `bit1` = `TTB_CENS` (the pulse ended with no detect: right-censored), `bit2` = `TTB_FIRST` (captured in the first cycle). `bits[7:3]` read 0 |
 | `0x09` | `TTB_TIME_L` | RO | `0x00` | `TTB_TIME[7:0]`, the latched count |
 | `0x0A` | `TTB_TIME_H` | RO | `0x00` | `TTB_TIME[15:8]` |
 | `0x0B` | `PULSE_WIDTH_H` | R/W | `0x00` | High byte of the pulse width |
 
 `TTB_DET` and `TTB_CENS` are never both set. Both clear means there is no
-captured result: capture was off for the last pulse, the pulse has not
-completed, or the next arm or a reset has cleared it.
+captured result. This covers disabled capture, a pending detection or
+censor decision, and the cleared state after an accepted arm or reset.
 
 ### 7.2 The default is unchanged
 
@@ -269,7 +269,8 @@ counts.
 |---|---|---|---|
 | Resolution | 1 `clk` | 50 | the counter increments once per `clk`; adjacent capture cycles read back as adjacent counts |
 | `TTB_TIME` | `n - 1` | (`n - 1`) x 50 | hold option, every `n` = 1..24 |
-| Timestamp latency after the capture cycle | 0 | 0 | `TTB_TIME` names the capture cycle: the synchronizer's 2 cycles are removed |
+| Residual synchronizer offset in the encoded bin | 0 | 0 | `TTB_TIME = n − 1` identifies the cycle closed by the first high sample |
+| First flop samples high to result valid | 2 | 100 | `TTB_DET` asserts and `TTB_TIME` latches two rising edges after that sample, including a sample on the last pulse edge |
 | Quantization of an in-pulse rise, ideal sampling | 0 to 1 `clk` | 0 to 50 | the capture cycle starts up to one `clk` before the `bd_detect` rise, so `TTB_TIME x T_clk` is up to one period below the rise instant and never above it |
 | `TTB_END_ON_DETECT` response after capture | up to 2 | up to 100 | the programmed end still applies (section 7.5) |
 | Censoring final after `prog_en` falls | 2 | 100 | a detect in the last pulse cycle is still detected; a rise in the first cycle after the fall is not |
@@ -290,23 +291,25 @@ characterization.
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
 The 16-bit readback holds either the zero-based detector bin or the full
 pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
-decades), or 50 ns to 3.28 ms at 20 MHz. This covers the proposed four-decade
-window in the Weibull plan §2. A future requirement for more than 4.8 decades
-at one clock rate would require revisiting that choice. A slower clock can
-extend the duration in a separate record at the cost of a wider bin.
+decades). At the 20 MHz simulation clock the longest single pulse is
+3.277 ms, below the fastest modeled 6 V draw (3.96 ms, bench plan §12).
+A slower-clock soak would need a separate §14 record with its measured
+clock, wider bin and assessed exposure. The Weibull plan §2 specifies a
+separate window in cumulative pulse count, `N_max / N_min`.
 
 A prescaler would lose resolution at the fast end. For quantile-0.999
 cells that latch in the assumed model, section 4 gives 24.95–29.95 ns at 9.65 V
 and 34.95–39.95 ns at 9.60 V. The deadline is 50 ns. With negligible
-detector delay these endpoints share the first bin at 20 MHz. Its width
-and the FIRST observation limit are one period at the record's clock.
+detector delay these endpoints share the first bin at 20 MHz. Resolving
+those times individually at that clock requires a separately qualified
+bench measurement. Bin width and the FIRST observation limit are one
+period at the record's clock.
 For context the pre-A2 N=32 route has STA Fmax of 20.26 MHz at
 `ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
-15.2 ns). A finer-bin record requires a qualified clock on the implemented
-A2 route and detector timing at that corner.
+15.2 ns). The achievable A2 bin at a given corner is pending routed clock
+qualification and detector characterization at that corner.
 
-The pulse width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles, and is
-never 0. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
+The programmed width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
 the reset state keeps the pre-A2 rule; under a nonzero `PULSE_WIDTH_H` the
 low byte may be 0, and `PULSE_WIDTH_H = 0x00` is rejected while the low byte
 is 0. A host that wants a width whose low byte is 0 writes `PULSE_WIDTH_H`
@@ -356,10 +359,15 @@ record taken with one is never pooled with one taken with the other
 - The first eligible high sample wins. For physical timing, verify a settled
   low detector before FIRE and through pump wait until launch. A level
   already high at launch can give FIRST without an in-pulse transition.
-- The timestamp includes the delay between rupture and the detector rise.
-  Subtract its characterized range and account separately for leg turn-on
-  to report time from cell-stress onset (section 7.4). Until #783 supplies those
-  bounds the register reports only the sampled detector bin.
+- Before inferring oxide timing, #783 must characterize intact-cell turn-on
+  (including line charging), distinguish access-path faults from oxide
+  events, and establish detection efficiency across the intended filament
+  range. Record any blind interval and missed-event limits. Bench plan §14
+  gives the rule for retaining whole-path observations under OPEN-T10.
+- At the record's clock and corner, #783 must supply rupture-to-rise delay
+  bounds and a sampling-uncertainty budget, including edge uncertainty and
+  late sampling. Section 7.4 uses these and the measured stress-onset offset.
+  Until qualified, the register supplies a sampled detector bin.
 
 ### 7.8 Evidence
 
@@ -370,7 +378,7 @@ capture. The five cases the issue names:
 
 | Case | Named tests |
 |---|---|
-| Detect mid-pulse | `ttb_detect_mid_pulse_holds_full_pulse` (hold: cycles 2, 20, 39 and 40 of a 40-cycle pulse); `ttb_end_on_detect_truncates_pulse` (end on detect: cycles 1, 2, 10, 20, 39 and 40) |
+| Detect mid-pulse | `ttb_detect_mid_pulse_holds_full_pulse` (hold: cycles 2, 20, 39 and 40 of a 40-cycle pulse); `ttb_end_on_detect_truncates_pulse` (one control write, then six ARM/FIRE pairs with hits in cycles 1, 2, 10, 20, 39 and 40) |
 | No detect | `ttb_no_detect_is_right_censored` (both options, 1- and 40-cycle pulses, and a rise after `prog_en` fell) |
 | Detect in cycle 1 | `ttb_detect_in_first_cycle` (a rise in the first cycle, and a level already high at the pulse start; both options) |
 | Reset during a pulse | `ttb_reset_during_captured_pulse` (reset with the detect inside the synchronizer, after the latch, and a clean capture afterwards) |
@@ -395,9 +403,8 @@ is out of scope for #780, so they are left as they are, as #639 left them.
 ## Open items
 
 - **OPEN-D1: the detect front end (#783).** Sensed quantity, threshold,
-  minimum assertion time, latency across PVT, area and pads on each die. The
-  digital side's requirements on `bd_detect` are in section 7.7; the analog
-  delay `t_analog` of section 7.4 is unknown until #783 reports it.
+  minimum assertion time, delay bounds, sampling uncertainty and event
+  discrimination across PVT, area and pads on each die (section 7.7).
 - **OPEN-D2: sequence.** Closed 2026-12-06 by the operator ruling on #780:
   option b, the digital capture built before its signal (section 7).
 - **OPEN-D3: time base of the capture.** Decided in revision 2 for the

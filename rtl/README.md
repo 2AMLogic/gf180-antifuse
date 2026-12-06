@@ -67,7 +67,7 @@ Unsupported values stop simulation at elaboration (`translate_off` block).
 | `miso` | out | 0 whenever `miso_oe` is 0. |
 | `miso_oe` | out | High while `cs_n` is (synchronized) low; tri-state the pad with it. |
 | `row_sel[clog2(N)-1:0]`, `col_sel[...]` | out | Target cell. Always a valid index (< N); reset 0. Frozen while `busy`. |
-| `prog_en` | out | Program pulse, high for exactly `PULSE_WIDTH` `clk` cycles (`{PULSE_WIDTH_H, PULSE_WIDTH}` after A2, cut short by `TTB_END_ON_DETECT`). Never high with `read_en`. |
+| `prog_en` | out | Program pulse. The width registers set its maximum duration. An enabled end-on-detect capture can shorten it. Never high with `read_en`. |
 | `read_en` | out | Read leg enable, high for exactly `READ_SETTLE` cycles. Never high while `PROG_ARM` is set, `pump_en` is high, or `prog_en` is high. |
 | `sense_in` | in | Sensed cell state, 1 = programmed. Asynchronous; double-flop synchronized and sampled on the last `read_en` cycle. |
 | `bd_detect` | in | Breakdown detect from the program leg's front end, 1 = detected (A2, #780). Asynchronous; double-flop synchronized and sampled once per `clk` cycle while a captured pulse runs. No block on the die drives it until #783 lands. |
@@ -130,8 +130,8 @@ rejected and sets `PROTOCOL_ERROR`. Fault model, claims and evidence:
 ### Analog-side handshake
 
 The block drives abstract enables only and expects no completion handshake:
-`prog_en` for `PULSE_WIDTH` cycles, `read_en` for `READ_SETTLE` cycles, then a
-single `sense_in` sample. The analog sense path must settle within
+`prog_en` follows the A2 width rule below. On a read the block asserts
+`read_en` for `READ_SETTLE` cycles and takes one `sense_in` sample. The analog sense path must settle within
 `READ_SETTLE - 2` `clk` cycles of `read_en` rising (two cycles go to the
 `sense_in` synchronizer). The A2 capture takes one more abstract input,
 `bd_detect`, with no handshake either (below).
@@ -145,7 +145,7 @@ with a wider pulse to give it range. Register map and decision:
 
 | Addr | Name | R/W | Reset | Content |
 |---|---|---|---|---|
-| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN` (capture the next pulse), `bit1` = `TTB_END_ON_DETECT` (1 = end the pulse on a captured detect, 0 = hold the full width), `bits[7:2]` reserved (a write with any set is rejected whole) |
+| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN` (capture each pulse), `bit1` = `TTB_END_ON_DETECT` (1 = end the pulse on a captured detect, 0 = hold the full width), `bits[7:2]` reserved (a write with any set is rejected whole) |
 | `0x07` | `TTB_STATUS` | RO | `0x00` | `bit0` = `TTB_DET`, `bit1` = `TTB_CENS` (right-censored), `bit2` = `TTB_FIRST` (captured in the first cycle) |
 | `0x09`, `0x0A` | `TTB_TIME_L`, `TTB_TIME_H` | RO | `0x00` | `TTB_TIME`, 16 bits |
 | `0x0B` | `PULSE_WIDTH_H` | R/W | `0x00` | High byte of the pulse width, `{PULSE_WIDTH_H, PULSE_WIDTH}` = 1..65535 cycles |
@@ -155,6 +155,8 @@ with a wider pulse to give it range. Register map and decision:
   `bd_detect` changes nothing. A `PULSE_WIDTH` write of `0x00` is rejected
   while `PULSE_WIDTH_H = 0x00`; under a nonzero high byte either byte may
   be 0, so the 16-bit width is never 0.
+- Both `TTB_CTRL` bits persist across ARM, FIRE and pulse completion until
+  an accepted `TTB_CTRL` write or reset.
 - **What is counted.** With `TTB_EN = 1` at the `FIRE`, `TTB_TIME` counts
   complete `clk` cycles from the `prog_en` rise to the start of the cycle in
   which the first synchronizer flop sampled `bd_detect` high during the pulse. The
@@ -186,7 +188,8 @@ bench clock, the fifth configuration of `verification/run_spi_regs.sh`):
 |---|---|---|
 | Resolution | 1 `clk` | 50 |
 | `TTB_TIME` | capture cycle `n - 1` | (`n - 1`) x 50 |
-| Timestamp latency after the capture cycle | 0 | 0 |
+| Residual synchronizer offset in the encoded bin | 0 | 0 |
+| First flop samples high to `TTB_DET` and `TTB_TIME` valid | 2 | 100 |
 | Ideal detector quantization | 0 to 1 `clk` | 0 to 50 |
 | End-on-detect response, capped by the programmed end | up to 2 | up to 100 |
 | Programmed pulse width | 1..65535 | 50 ns to 3.28 ms |
