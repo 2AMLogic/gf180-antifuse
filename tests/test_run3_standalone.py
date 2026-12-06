@@ -25,6 +25,10 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _xarray_line(cdl_text: str) -> str:
+    return next(line for line in cdl_text.splitlines() if line.startswith("XARRAY "))
+
+
 class TestRun3Standalone(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -276,6 +280,20 @@ class TestReferenceCdlTranslator(unittest.TestCase):
                 committed = (STANDALONE / "variants" / variant / "reference.cdl").read_bytes()
                 regenerated = refcdl.build_variant_cdl(variant, array_ref.read_text(), pad_meta)
                 self.assertEqual(regenerated.encode("utf-8"), committed)
+
+    def test_xarray_line_matches_each_committed_reference(self) -> None:
+        """CDL calls are positional, so the complete XARRAY line must match for every variant.
+
+        region_i has no byte-for-byte regeneration test (its array reference needs a KLayout
+        build). The array reference text never reaches the XARRAY line, so an empty stand-in
+        covers that variant's selector list without the build.
+        """
+        pad_meta = json.loads((STANDALONE / "padring/padring_meta.json").read_text())
+        for variant in cfg.VARIANTS:
+            with self.subTest(variant=variant):
+                committed = (STANDALONE / "variants" / variant / "reference.cdl").read_text()
+                regenerated = refcdl.build_variant_cdl(variant, "", pad_meta)
+                self.assertEqual(_xarray_line(regenerated), _xarray_line(committed))
 
 
 if __name__ == "__main__":
