@@ -266,7 +266,7 @@ def ports(text: str) -> list[str]:
 
 
 def path_body(pdk, body_dir: Path, extracted: bool) -> tuple[str, list[dict], dict]:
-    """Nine copies of the test path, each wired for one reading (model.PATH_COPIES).
+    """Eight copies of the test path, each wired for one reading (model.PATH_COPIES).
 
     Every copy has PROG_EN low, VDD on the enabled switches' enables and its
     force node at the swept read voltage; the sense and protected pads a copy

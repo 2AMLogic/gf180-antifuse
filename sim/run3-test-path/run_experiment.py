@@ -259,6 +259,9 @@ def run(pdk, args) -> int:
                 failed.add(futures[fut].name)
         for deck in todo:      # every report is on disk before it is read
             results[deck.name] = M.load_deck(deck.name, root / deck.name)
+            if results[deck.name].unconverged:     # klt passes such a unit; it is still not evidence
+                rc = 1
+                failed.add(deck.name)
     print(f"== record {rid}: {len(results)} deck result(s) in {time.time() - t_start:.0f}s", flush=True)
     if failed:
         print(f"ERROR: deck(s) without a passing report: {', '.join(sorted(failed))}; the record is NOT "
@@ -322,6 +325,10 @@ def render_only(rid: str, note: str | None, complete: bool = True) -> int:
     for name in prov["decks"]:
         if (root / name).is_dir():
             results[name] = M.load_deck(name, root / name)
+            if results[name].unconverged:
+                print(f"ERROR: {name} has {len(results[name].unconverged)} unit(s) that did not converge "
+                      f"({', '.join(results[name].unconverged[:3])}...); the record is NOT written", file=sys.stderr)
+                return 1
     if not results:
         print(f"ERROR: no deck report for {rid}; nothing written", file=sys.stderr)
         return 2

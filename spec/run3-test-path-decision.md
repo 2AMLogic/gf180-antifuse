@@ -100,7 +100,7 @@ values:
 | 9.5 .. 10.0 V (PR #640's proposed envelope) | 9.493 .. 10.000 V | 9.663 .. 10.279 V | 9.673 .. 10.173 V | 9.612 .. 10.115 V |
 
 The pulse-side pairs are the pulse-to-gate and pulse-to-bulk ones; the
-other-terminal pairs stay at or below 0.154 V (the pad or calibration node
+other-terminal pairs stay at or below 0.293 V (the pad or calibration node
 the bench holds at 0 V). Above the pad voltage the reading carries the bit
 line's own overshoot of the pad (89 mV) and the gate's coupling undershoot.
 With every enable low the bench-held pads draw at most 2.89 nA (force),
@@ -293,7 +293,7 @@ the eight die-level density minimums every standalone block reports.
 
 ## Decision
 
-Propose: the test path of the Answer (five switches, four calibration rungs,
+Propose: the test path of the Answer (seven switches: three pad and sense switches and four calibration-rung switches,
 an on-die gate in front of every switch), the low-leakage pad pair with the
 selectable protected pad, the rating assumption of finding 2 (the bit-line
 path's tier, nothing wider), and the eleven pad-table entries. The three

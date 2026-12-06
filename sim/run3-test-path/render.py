@@ -155,11 +155,11 @@ def pulse_tables(results: dict, name: str) -> list[str]:
             over = [pair for pair, (v, _c) in peaks.items() if v is not None and v > M.SWITCH_LIMIT_V]
             out.append(f"| {PAD_NAME[tag]} | " + " | ".join(volts(peaks[p][0]) for p in ("pg", "po", "pb"))
                        + f" | {'yes: ' + ', '.join(over) if over else 'no'} | {peaks[worst_pair][1]} |")
-        others = {pair: peak(rows, f"{t}_{pair}_mx") for t in ("t", "n", "p", "s", "a", "b", "c")
+        others = {(t, pair): peak(rows, f"{t}_{pair}_mx") for t in ("t", "n", "p", "s", "a", "b", "c")
                   for pair in ("og", "ob")}
         omax = max(others.items(), key=lambda kv: kv[1][0] or 0.0)
         out += ["", f"The test-path switches' other-terminal pairs stay at or below {volts(omax[1][0])} V "
-                f"(largest: `{omax[0]}`, {omax[1][1]})."]
+                f"(largest: `{omax[0][0]}_{omax[0][1]}`, {omax[1][1]})."]
     return out
 
 

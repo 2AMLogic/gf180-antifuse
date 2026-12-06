@@ -32,6 +32,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -210,6 +211,21 @@ class Model(unittest.TestCase):
                                "diagnostics": [{"severity": "warning", "code": "nonconvergence", "message": "x"}],
                                "measurements": [{"name": "fl_i", "value": -1e-7}]}]}
         self.assertEqual(M.rows_of("d", report)[0].flags, ("warning:nonconvergence",))
+
+    def test_render_only_refuses_a_deck_with_an_unconverged_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pad_leak").mkdir()
+            (root / "run-provenance.json").write_text(json.dumps({"decks": ["pad_leak"]}))
+            bad = M.DeckResult("pad_leak", "pass", [], rows("pad_leak", pad_values))
+            bad.rows[0].flags = ("warning:nonconvergence",)
+            wrote = []
+            with mock.patch.object(RE, "run_dir_for_rendering", return_value=root), \
+                    mock.patch.object(RE.M, "load_deck", return_value=bad), \
+                    mock.patch.object(RE.R, "write_once", side_effect=lambda *a: wrote.append(a)), \
+                    mock.patch.object(RE, "THIS_DIR", root):
+                self.assertEqual(RE.render_only("20261205-000000-abcdef0", None), 1)
+            self.assertEqual(wrote, [])
 
     def test_ranges_and_peaks(self):
         self.assertEqual(M.rng([None, 1.0, 3.0, 2.0]), (1.0, 3.0))
@@ -492,6 +508,15 @@ class Record(unittest.TestCase):
         self.assertNotIn("It needs the bit-line path's rating.", text)
         self.assertIn("| MTSW (force) | n/a | 6.000 | 6.000 |", "\n".join(RENDER.pulse_tables(results, "sw_off")))
         self.assertNotIn("6.100 V at most at the 6 V pad", text)
+
+    def test_the_other_terminal_peak_is_the_largest_over_every_switch_not_the_last(self):
+        off = rows("sw_off", pulse_values(False))
+        for r in off:
+            r.values["n_og_mx"] = 0.29           # a switch listed before `c`, larger than every other
+            r.values["c_og_mx"] = 0.15
+        text = "\n".join(RENDER.pulse_tables(self.results(sw_off=off), "sw_off"))
+        self.assertIn("stay at or below 0.290 V (largest: `n_og`", text)
+        self.assertNotIn("stay at or below 0.150 V", text)
 
     def test_missing_decks_read_not_run(self):
         record = RENDER.render(RECORD_ID, {}, PROV, None, complete=False)

@@ -365,7 +365,7 @@ each cell's record.
 
 | Forced | Where | Value | Status |
 |---|---|---|---|
-| Read or calibration voltage `V_f` | `BLT` (bare force pad) or `BLP` (protected pad, `PT_EN` selected) by the source-meter, with current compliance set | one bias and temperature per record (OPEN-M2); `BLT` stays below `DVDD` on `BLP`, whose clamp to `DVDD` conducts above it | OPEN-T4 |
+| Read or calibration voltage `V_f` | `BLT` (bare force pad) or `BLP` (protected pad, `PT_EN` selected) by the source-meter, with current compliance set | one bias and temperature per record (OPEN-M2); `V_f` stays below `DVDD` on `BLP`, whose clamp to `DVDD` conducts above it; `BLP` needs both `PT_EN` and `TS_EN` asserted (`BTP` through `MPSW` to `BTF`, then through `MTSW` to `BLG_I`) | OPEN-T4 |
 | Guard potential | `BGRD`, the neighbour of `BLT` | the force potential `V_f`, so surface leakage is collected before it reaches `BLT`; `BLP` is held at `V_f` too while `BLT` is in use | derived |
 | Enables | `TS_EN`, `SN_EN`, `PT_EN`, `CS_EN`, `C1_EN` .. `C3_EN` | static; all low through any program pulse (`FIRE`). The on-die gate holds every switch off during a pulse whatever the bench holds (finding 2 of the test-path record) | bench rule |
 | Cell selection | `ADDR_ROW`, `ADDR_COL` over SPI | the column pass gate and the row's word line and plate return, as for a comparator read | unchanged |
@@ -398,11 +398,16 @@ and the record says so rather than resolving it.
 
 | Rung | Switches on | Reading | Gives |
 |---|---|---|---|
-| Short | `TS_EN`, `CS_EN` | `R_short = V_f / I_f` | the pad-to-bit-line term: the force switch and the route to `BLG_I` |
+| Short | `TS_EN`, `CS_EN` | `R_short = V_f / I_f` | the force switch `MTSW` and the short switch `MSSW` in series to `VSS`, plus the route to `BLG_I`. With `SN_EN` also asserted the two separate: `(V_f - V_node) / I_f` is `R(MTSW)` plus the route, and `V_node / I_f` is `R(MSSW)` |
 | k = 1, 2, 3 | `TS_EN`, `Ck_EN` | `R_k = V_f / I_f` | an on-die reference: `R_k - R_short` is the rung's body plus its own switch. At the typical corner (27 C, `VDD` 3.30 V, 1.0 V) the three read 4.43, 10.57 and 102.4 kohm above the short, for bodies drawn 2 x 4, 2 x 10 and 2 x 100 um (L/W over 2000 ohm/sq: 4, 10 and 100 kohm nominal; the model's sheet resistance runs 1600 to 2400 ohm/sq over the corners) |
 
-A cell's reading is `R_total` from the bit line, minus `R_short` for the
-pad-to-bit-line term, minus the floor current's share: what remains is the
+A cell's reading removes the floor on the current first, `I_net = I_f - F1`,
+then divides. With the sense pad enabled, `R_net = V_node / I_net`: the node
+is the bit line, so the force switch and the force-pad route are already
+outside it and nothing is subtracted for them. Without a sense reading
+(2-wire), `R_net = V_f / I_net - R_force`, where `R_force = (V_f - V_node) / I_f`
+is measured on the short with `SN_EN` on: the force switch and its route
+alone, never `R_short`, which also holds `MSSW`. What remains is the
 column pass gate, the access device, the filament and the row return. Of
 those, the pass gates and the access device are a **model-derived correction
 interval** with its source stated (OPEN-T5), as §5 has it for the direct-pad

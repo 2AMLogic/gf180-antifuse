@@ -26,7 +26,8 @@
 - **Floor F0 (nothing selected)**: <current at V_f, with unit>
 - **Floor F1 (column selected, no row)**: <current at V_f, with unit, per column>
 - **Column sneak stage**: <fraction of the column's cells programmed at read time>
-- **R_short (force switch and route)**: <ohm, same session and temperature>
+- **R_short (MTSW and MSSW in series, plus route)**: <ohm, same session and temperature>
+- **R_force (MTSW and route alone)**: <(V_f - V_node) / I_f on the short with SN_EN on, ohm; needed only for 2-wire readings>
 - **Calibration rungs**: <R_1, R_2, R_3 in ohm, same session and temperature>
 - **Pass-gate and access-device correction**: <interval, source sim record, OPEN-T5 status>
 - **I_prog_thr / I_unprog_hi / drift criterion**: <values and the record that set them>
@@ -44,7 +45,8 @@
 <!-- I_f: current at the force pad, with unit. V_node: bit-line voltage at the sense pad (programmed -->
 <!-- readings), with unit, or "n/a" when the sense pad was left off. I_net: I_f minus the floor F1 of -->
 <!-- the column at that sneak stage. R_total: V_node / I_f, or V_f / I_f when no sense reading, in ohm. -->
-<!-- R_net: R_total minus R_short, in ohm; reported as an interval when the correction is not small. -->
+<!-- R_net: V_node / I_net with a sense reading (nothing subtracted); V_f / I_net minus R_force without one, -->
+<!-- in ohm; never R_short. Reported as an interval when the correction is not small. -->
 <!-- I_trip: comparator trip current from the I_ref sweep, with unit, or "not taken". -->
 
 | site | measurement_cell | expected_state | V_f | I_f | V_node | floor | I_net | R_total | R_net | I_trip | outcome |
