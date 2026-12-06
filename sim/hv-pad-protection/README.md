@@ -30,6 +30,37 @@ Candidate 3 is driven negative, as in `sim/cell-breakdown-model`.
 | `nbh_f`, `nbh_s` | `cx` on the selected cell AND an unprogrammed neighbour on the same BL / WL whose own PL pad is high-impedance (policy a of the floorplan record) | failure case |
 | `nbd_f` | the same with the neighbour PL pad driven to 0 V (policy b) | failure case |
 
+## Shared-die program path (issue #797)
+
+One `VPP` pad feeding the committed program leg (`design/netlists/program_leg.spice`)
+and, through it, a Region I cell: the connection the per-plate benches do not cover.
+Candidate 1 only, because it is the candidate the leg reaches: `connection_map` reads
+who drives every candidate of the three populated variants of #779 out of their LVS
+reference CDLs (`layout/run3_standalone/variants/`), and only Region I's bit-line bus
+is the leg's output (`BLG_I_MON`). Regions II and III are driven from their own
+bench-driven bit-line buses (`BLG_II`, `BLG_III`), so a diode on `VPP` has no path to
+them. Three transient decks differ only in the pad diode, 45 corners each, plus a
+small DC deck:
+
+| Deck | Pad | Role |
+|---|---|---|
+| `sd_base` | bare `VPP` pad | the paired baseline |
+| `sd_dw2ps_a1` | plus one `diode_dw2ps`, area 1 um^2 / perimeter 4 um (the archived `jn_dw2ps_f` size) | the diode at the cited size |
+| `sd_dw2ps_a1k` | the same at 1024 um^2 / 128 um (a 32 um square) | the diode at a pad-scale area |
+| `sd_dw2ps_dc` | the two diodes alone, `.dc` 0 to 32 V | their DC reverse current, to read `ijn_hold` against |
+
+The diode's cathode (deep n-well) is on the bare pad and its anode on the substrate,
+ahead of the leg. The bench front end, the five levels, the nine process and
+temperature points and the late-hold reading (`ijn_hold` at t1 + tr + 0.9 tw) are the
+per-plate benches' own. The leg is armed before the level arrives; the selectors sit
+under the `ride` drive (`VDDH_I` = `VDD` + pad); the array is a 2 x 2 of `array_32x32`
+around the selected site, each cell its committed variant at the drawn dimensions; the
+selected capacitor carries the cited threshold filament. Every leg, shifter, pass-gate
+and access device terminal pair is probed over the whole transient against its cited
+limit (`verdicts.sd_limit`). Each corner of a diode deck is paired with the same
+corner of `sd_base`: the programmed state must not change and no rating or function
+code may appear (`sd_delta`, `sd_verdict`).
+
 Path netlists: [`design/hv-pad/hv_pad_path.spice`](../../design/hv-pad/hv_pad_path.spice),
 inlined into each deck at run time.
 
@@ -46,8 +77,8 @@ level >= V_bd).
 
 ## Layout
 
-- [`model.py`](model.py) defines the benches and pad levels, builds SPICE decks and `klt sim` requests, and collects graded corner results.
-- [`verdicts.py`](verdicts.py) applies the rating and function limits to each corner.
+- [`model.py`](model.py) defines the benches and pad levels, builds SPICE decks and `klt sim` requests, and collects graded corner results; the shared-die decks and the variants' connection map are here too.
+- [`verdicts.py`](verdicts.py) applies the rating and function limits to each corner, and the paired comparison of a pad diode against the bare circuit.
 - [`render.py`](render.py) formats graded results into Markdown records.
 - [`run_experiment.py`](run_experiment.py) runs the fleet, smoke and saved-report commands and exposes the model and rendering helpers to library callers.
 
@@ -55,6 +86,7 @@ level >= V_bd).
 
 ```
 python3 sim/hv-pad-protection/run_experiment.py --candidates 1,2,3   # batch fleet, 10-11 benches x 45 corners per candidate
+python3 sim/hv-pad-protection/run_experiment.py --shared-die         # batch fleet, the four #797 decks, one record
 python3 sim/hv-pad-protection/run_experiment.py --smoke 2:cx_f       # ONE local corner, debug only, records nothing
 python3 sim/hv-pad-protection/run_experiment.py --check RECORD_ID --candidates N   # re-apply verdicts.py to a saved run
 python3 -I -m unittest discover -s tests -p test_hv_pad_protection.py -q   # offline rules, decks and records
@@ -88,3 +120,25 @@ and the sha256 of the full klt report is committed alongside it as
 - **ESD is not simulated.** The PDK has no model of a high-voltage ESD event
   and no characterised high-voltage clamp; see the decision record.
 - Process corners only; no Monte Carlo, no mismatch.
+
+Limits of the shared-die decks:
+
+- The `VPP` pad is bare, as #797 poses it. The placed variants put an `asig_5p0` cell
+  on it (`layout/run3_standalone/README.md`); what that cell does to a program level
+  is the per-plate `astd_f` result above, not these decks'.
+- The leg is armed before the level arrives and the bench pulses the source. The
+  bench plan's own sequence holds `VPP` as a level and lets `PROG_EN` shape the pulse
+  (`spec/run3-bench-plan.md` V1); the diode sits ahead of the leg, so the pad
+  waveform is what it is exposed to either way.
+- The array is a 2 x 2, not 1,024 cells: the off-state loading of the other bit-line
+  and plate pass gates on `BLG_I` and `PLG_I` is not in the decks.
+- The 17.6 V level is the cited study's bench overshoot. The shared die bounds `VPP`
+  at 9.85 V at the pin (`spec/run3-bench-plan.md` §12), so at that level the leg and
+  selector devices are far over their 6 V rating in every deck, with the diode or
+  without.
+- In the model a reverse-biased `diode_dw2ps` passes `gmin` x V at every area below
+  `bv`. The transient `ijn_hold` of a large diode is its junction capacitance
+  settling through `gmin` (a time constant that grows with area), not DC leakage,
+  which is why the DC deck is run beside the transient ones.
+- No ESD event is simulated and no ESD claim is made: the check is only that the
+  diode is harmless to programming.
