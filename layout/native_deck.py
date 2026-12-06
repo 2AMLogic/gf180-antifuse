@@ -5,6 +5,10 @@ sweep (sweep.py, mechanism.py, check.py) each carried a private copy of these
 until issue #663: ``read_xref`` decides ``strict_match`` for both native-LVS
 control sets, ``scrub`` keeps the host's PDK root out of the committed records,
 and ``digest``, ``run`` and the gzip-JSON pair serve the records themselves.
+Issue #788: the demo_legs and test_path runners each carried a private copy of
+``cdl_line``, which translates the repository's subcircuit primitives to the
+native CDL a layout is compared against; ``RES_SHEET_OHM_PER_SQUARE`` is the
+sheet rho its poly-resistor card states.
 One implementation means the next change - a KLayout bump that reshapes the
 cross-reference pairs, a deck path the scrub rule misses - lands once, the
 same ruling rtl/scrub_report_paths.py (#285) and layout/bitcell_gen.py (#280)
@@ -108,6 +112,32 @@ def mos_terminals(work, kind, nets):
         x, y = ports[pin]["x_um"], ports[pin]["y_um"]
         terminals.append((net, x, y, x + dx))
     return terminals
+
+
+RES_SHEET_OHM_PER_SQUARE = 2000.0   # ppolyf_u_2k body in the 6.0 V area
+
+
+def cdl_line(line):
+    """Translate one repository GF180 subcircuit primitive to native CDL."""
+    fields = line.split()
+    if not fields or not fields[0].startswith("X"):
+        return line
+    name, body = fields[0][1:], " ".join(fields[1:])
+    if " ppolyf_u" in line:
+        size = {key: float(value.rstrip("u")) for key, value in
+                (field.split("=") for field in fields if field.startswith(("r_width=", "r_length=")))}
+        # The deck computes the layout resistance from its sheet rho; the
+        # schematic card carries no value, so state the same law explicitly.
+        ohms = RES_SHEET_OHM_PER_SQUARE * size["r_length"] / size["r_width"]
+        area = size["r_length"] * size["r_width"]
+        edge = 2 * (size["r_length"] + size["r_width"])
+        body = (body.replace("r_width=", "W=").replace("r_length=", "L=")
+                .replace(" m=1", f" R={ohms:g} A={area:g} P={edge:g}"))
+        return "R" + name + " " + body
+    # The native deck combines physical fingers; W is the total drawn width.
+    if fields[-1] != "m=1" or not fields[-2].startswith("nf="):
+        raise ValueError(f"Unrecognized transistor multiplicity: {line}")
+    return "M" + name + " " + " ".join(fields[1:-2])
 
 
 def read_xref(path):

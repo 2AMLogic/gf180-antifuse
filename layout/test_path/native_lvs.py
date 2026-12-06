@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from check import TOP, fault_copy  # noqa: E402
 from gds_helpers import write_gds  # noqa: E402
-from native_deck import digest, read_xref  # noqa: E402
+from native_deck import RES_SHEET_OHM_PER_SQUARE, cdl_line, digest, read_xref  # noqa: E402
 
 CASES = (TOP, "lane_cut", "pin_swap")
 VARIANT_D = dict(metal_top="11K", mim_option="B", metal_level="5LM", mim_cap="2")
@@ -34,31 +34,7 @@ SWITCHES = dict(thr="2", run_mode="flat", lvs_sub="gf180mcu_gnd", verbose="false
                 spice_net_names="true", spice_comments="false", scale="false",
                 schematic_simplify="false", net_only="false", top_lvl_pins="true",
                 combine="true", purge="true", purge_nets="true")
-RES_SHEET_OHM_PER_SQUARE = 2000.0   # ppolyf_u_2k body in the 6.0 V area
 SWAPPED = ("TS_EN", "SN_EN")
-
-
-def cdl_line(line):
-    """Translate one repository GF180 subcircuit primitive to native CDL (the legs' translation)."""
-    fields = line.split()
-    if not fields or not fields[0].startswith("X"):
-        return line
-    name, body = fields[0][1:], " ".join(fields[1:])
-    if " ppolyf_u" in line:
-        size = {key: float(value.rstrip("u")) for key, value in
-                (field.split("=") for field in fields if field.startswith(("r_width=", "r_length=")))}
-        # The deck computes the layout resistance from its sheet rho; the
-        # schematic card carries no value, so state the same law explicitly.
-        ohms = RES_SHEET_OHM_PER_SQUARE * size["r_length"] / size["r_width"]
-        area = size["r_length"] * size["r_width"]
-        edge = 2 * (size["r_length"] + size["r_width"])
-        body = (body.replace("r_width=", "W=").replace("r_length=", "L=")
-                .replace(" m=1", f" R={ohms:g} A={area:g} P={edge:g}"))
-        return "R" + name + " " + body
-    # The native deck combines physical fingers; W is the total drawn width.
-    if fields[-1] != "m=1" or not fields[-2].startswith("nf="):
-        raise ValueError(f"Unrecognized transistor multiplicity: {line}")
-    return "M" + name + " " + " ".join(fields[1:-2])
 
 
 def native_reference():
