@@ -1,18 +1,23 @@
 # Decision Record: Time-to-Breakdown Capture
 
-**Status**: Proposed. This revision carries the **finding** that issue #780
-asks for first and nothing else. It amends no register (section 5 of
-`spec/architecture.md` is untouched) and builds nothing: the finding is that
-the die has no breakdown-detect signal to time, so the capture waits on a new
-analog detect front end (#783). Nothing here relaxes a ratified line.
-**Date**: 2026-12-05
-**Scope**: Issue #780, item "Needs a finding first": whether the program leg
-already produces a signal that can serve as breakdown detect, what the
-"one-cycle endpoint" of `sim/run3-pad-source-cell` is, and whether the sibling
-`2AMLogic/gf180-comparator` supplies one. Circuit and measurement content
-only. Statements about files were read against this tree at `fc1931eb` and
-the sibling repositories at the commits named in section 5.3, on 2026-12-05;
-re-verify before relying on one.
+**Status**: Proposed. **Revision 2 (2026-12-06) records the digital capture**
+built against an abstract `bd_detect` input: amendment A2 of
+`spec/architecture.md` section 5 (section 7 below), built by the operator
+ruling on #780 (option b). Revision 1 (2026-12-05) is the **finding** that
+issue #780 asked for first: the die has no breakdown-detect signal to time,
+so the analog front end is a separate block (#783) and is not designed here.
+Nothing here relaxes a ratified line.
+**Date**: 2026-12-05 (revision 2: 2026-12-06)
+**Scope**: Issue #780. Revision 1: whether the program leg already produces
+a signal that can serve as breakdown detect, what the "one-cycle endpoint" of
+`sim/run3-pad-source-cell` is, and whether the sibling
+`2AMLogic/gf180-comparator` supplies one (sections 3 to 6). Revision 2: the
+registers, RTL behaviour, time base and figures of the capture (section 7)
+and the time-to-breakdown record it feeds
+(`spec/run3-bench-plan.md` section 14). Circuit and measurement content
+only. Statements about files were read against this tree at `fc1931eb`
+(revision 1) and at `b20b6e71` (revision 2), and the sibling repositories at
+the commits named in section 5.3; re-verify before relying on one.
 
 ## 1. Question
 
@@ -32,9 +37,11 @@ neither sibling block can observe the program leg without a new
 high-voltage front end. **A new analog detect front end is required
 (#783).** It is not designed here: the curation of #780 puts any analog
 change out of scope, and its Champion review asks the Builder to stop and
-report when a new comparator is required. The RTL, the register-map
-amendment and the bench-plan addition of #780 are therefore not built in
-this pass (section 7).
+report when a new comparator is required. Revision 1 therefore built nothing
+else. The operator ruling on #780 (2026-12-06, option b) then chose to build
+the digital capture ahead of its signal: revision 2 (section 7) is that
+capture, against an abstract `bd_detect` input that nothing on the die
+drives until #783 lands.
 
 ## 3. The "one-cycle endpoint"
 
@@ -170,38 +177,221 @@ are theirs to change; re-read them before designing against either.
    yield-at-one-pulse-width measurement under its stated assumptions. It is
    not a time measurement.
 
-## 7. What this pass does not build
+## 7. The digital capture (revision 2026-12-06, #780 option b)
 
-The remainder of #780, each item waiting on #783 or on a ruling:
+**Operator ruling (2026-12-06, attended round `20261206-attended`, question
+`af780-ttb`).** Asked whether to build the high-voltage detect front end for
+Run 3 or defer time-to-breakdown, the operator answered: "let's push to get
+as much in on antifuse as possible; we will have several days next week to
+downsize if needed." Applied on #780 as option b: build the digital capture
+now against an abstract `bd_detect` input, in parallel with the detect front
+end (#783). The operator accepts possible rework if the front end is a slow
+converter rather than a fast comparator, and scope may be cut if the die does
+not close. The resolution is recorded on #780; a change of option or scope
+needs a new one.
 
-- [ ] Register-map amendment in `spec/architecture.md` section 5.
-- [ ] RTL and tests: detect mid-pulse, no detect, detect in the first cycle,
-  reset during a pulse, both end-of-pulse options.
-- [ ] Time resolution and detect latency, from simulation.
-- [ ] Bench-plan addition for a time-to-breakdown record, including censored
-  samples.
+### 7.1 What is built
 
-The digital capture could be written ahead of its signal against an
-abstract input, as `rtl/antifuse_spi_regs.v` already takes `sense_in` and
-`pump_ready` (`rtl/README.md`, "Analog-side handshake"), with the default
-pulse unchanged. It is not, for two reasons: the Champion review of #780
-asks the Builder to stop and report when a new comparator is required, and
-the time base of the capture is better chosen after the detect latency of
-#783 is known rather than before.
+`rtl/antifuse_spi_regs.v` gains one input, `bd_detect`, passed through
+`rtl/antifuse_digital_top.v`: the breakdown-detect decision of the program
+leg's front end (1 = detected), asynchronous and double-flop synchronized
+like `sense_in` and `pump_ready`. Nothing on the die drives it until #783
+lands; until then every captured pulse reads right-censored.
+
+Amendment A2 of `spec/architecture.md` section 5 adds five registers:
+
+| Addr | Name | R/W | Reset | Content |
+|---|---|---|---|---|
+| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN`: capture the next pulse. `bit1` = `TTB_END_ON_DETECT`: 1 = end the pulse when a detect is captured, 0 = hold it for the full width. `bits[7:2]` reserved: a write with any of them set is rejected whole |
+| `0x07` | `TTB_STATUS` | RO | `0x00` | `bit0` = `TTB_DET` (a detect was captured), `bit1` = `TTB_CENS` (the pulse ended with no detect: right-censored), `bit2` = `TTB_FIRST` (captured in the first cycle). `bits[7:3]` read 0 |
+| `0x09` | `TTB_TIME_L` | RO | `0x00` | `TTB_TIME[7:0]`, the latched count |
+| `0x0A` | `TTB_TIME_H` | RO | `0x00` | `TTB_TIME[15:8]` |
+| `0x0B` | `PULSE_WIDTH_H` | R/W | `0x00` | High byte of the pulse width |
+
+`TTB_DET` and `TTB_CENS` are never both set. Both clear means there is no
+captured result: capture was off for the last pulse, the pulse has not
+completed, or the next arm or a reset has cleared it.
+
+### 7.2 The default is unchanged
+
+With `TTB_CTRL = 0x00` and `PULSE_WIDTH_H = 0x00`, both reset values, the
+pulse is the fixed-width pulse of section 5 and `bd_detect` has no effect:
+`prog_en` is high for exactly `PULSE_WIDTH` cycles, `TTB_STATUS` and
+`TTB_TIME` read 0, a `PULSE_WIDTH` write of `0x00` is rejected as before, and
+no `bd_detect` level, before or during the pulse, changes the pulse length.
+The bench shows it directly (`ttb_default_pulse_unchanged_when_disabled`)
+and the pre-A2 named tests pass unchanged, except the one that used `0x06`
+as an unknown address.
+
+### 7.3 What the count means
+
+When `TTB_EN` is 1 at the `FIRE` that starts a pulse, a 16-bit counter starts
+at the `prog_en` rise and counts `clk` cycles. `bd_detect` passes through a
+two-flop synchronizer; the first cycle `n` in which the first flop samples
+it high is the capture cycle. The sequencer sees it two cycles later and
+latches:
+
+- `TTB_TIME` = `n - 1`: the complete `clk` cycles from the `prog_en` rise to
+  the start of the capture cycle. The breakdown was observed inside cycle
+  `TTB_TIME + 1`.
+- `TTB_FIRST` = 1 exactly when `TTB_TIME = 0`: the detect was captured in
+  the first `prog_en` cycle, or was already high when the pulse started.
+- `TTB_DET` = 1.
+
+The two synchronizer cycles are removed inside the RTL, so the count names
+the capture cycle and not the latch cycle. If the pulse ends with no detect,
+the sample is right-censored: `TTB_CENS` = 1 and `TTB_TIME` = the pulse
+length in cycles. The censoring becomes final two `clk` cycles after
+`prog_en` falls, so a detect captured in the last pulse cycle still counts
+as a detection and a `bd_detect` that rises after `prog_en` fell does not.
+
+`TTB_STATUS` and `TTB_TIME` clear when the next arm is accepted, or on
+reset, as `PROG_DONE` does. A read strobe between two pulses leaves them
+alone.
+
+### 7.4 Resolution, latency and range (from simulation)
+
+Every figure below is a cycle count measured by the bench
+(`verification/tb_antifuse_spi_regs.v`: `ttb_latency_sweep_every_cycle`,
+`ttb_end_on_detect_truncates_pulse`, `ttb_detect_in_first_cycle`,
+`ttb_no_detect_is_right_censored`). A `bd_detect` rise was driven in every
+cycle `n` = 1..24 of a 24-cycle pulse, and the bench checked its own
+stimulus: that the DUT's first synchronizer flop captured the rise in cycle
+`n`. The ns values come from the same bench at the 20 MHz bench clock
+(`clk` period 50 ns: `verification/run_spi_regs.sh`, fifth configuration);
+the other configurations run a 10 ns bench clock and report the same cycle
+counts.
+
+| Quantity | Cycles | ns at 20 MHz | Where it comes from |
+|---|---|---|---|
+| Resolution | 1 `clk` | 50 | the counter increments once per `clk`; adjacent capture cycles read back as adjacent counts |
+| `TTB_TIME` | `n - 1` | (`n - 1`) x 50 | hold option, every `n` = 1..24 |
+| Timestamp latency after the capture cycle | 0 | 0 | `TTB_TIME` names the capture cycle: the synchronizer's 2 cycles are removed |
+| Quantization | 0 to 1 `clk` | 0 to 50 | the capture cycle starts up to one `clk` before the `bd_detect` rise, so `TTB_TIME x T_clk` is up to one period below the rise instant and never above it |
+| `TTB_END_ON_DETECT`: `prog_en` fall after the capture cycle | 2 | 100 | the pulse is `TTB_TIME + 3` cycles, for every `n` = 1..22 of the sweep |
+| Censoring final after `prog_en` falls | 2 | 100 | a detect in the last pulse cycle is still detected; a rise in the first cycle after the fall is not |
+| Metastability | 0 or 1 | 0 or 50 | a rise that violates setup or hold at the first flop is captured one cycle later. Stated as a bound: RTL simulation does not produce it |
+
+Not in these figures: the analog delay from the breakdown event to the
+`bd_detect` rise, which is the front end's and is **pending #783**. The
+breakdown time is `TTB_TIME x T_clk + q + t_analog`, with `q` in `[0, T_clk)`
+and `t_analog` unknown until #783 reports it across PVT.
+
+**Range, and why a wider counter rather than a prescaler.** The count and
+the pulse are both 16-bit, so the count cannot overflow: it reaches at most
+the pulse length. The range is 1 to 65535 cycles, 50 ns to 3.28 ms at
+20 MHz, about 4.8 decades; `spec/tddb-weibull-plan-proposed.md` section 2
+plans an observation window of about 4 decades. A prescaler was rejected
+because it coarsens the resolution: the one-cycle endpoint completes within
+35 to 50 ns at the top of the pad ladder (section 4), so the low end of the
+range needs one-cycle resolution and cannot trade it for range. The 8-bit
+`PULSE_WIDTH` alone stops at 255 cycles (12.75 µs at 20 MHz).
+
+The pulse width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles, and is
+never 0. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
+the reset state keeps the pre-A2 rule; under a nonzero `PULSE_WIDTH_H` the
+low byte may be 0, and `PULSE_WIDTH_H = 0x00` is rejected while the low byte
+is 0. A host that wants a width whose low byte is 0 writes `PULSE_WIDTH_H`
+first.
+
+### 7.5 The two end-of-pulse options
+
+- **`TTB_END_ON_DETECT = 0` (reset): hold.** The count is latched and the
+  pulse runs all `{PULSE_WIDTH_H, PULSE_WIDTH}` cycles. The cell sees the
+  pad for the programmed time after the breakdown.
+- **`TTB_END_ON_DETECT = 1`: end on detect.** `prog_en` falls 2 `clk` cycles
+  after the capture cycle, so the pulse is `TTB_TIME + 3` cycles; `PROG_DONE`
+  sets and `PROG_ARM`, `BUSY` and `pump_en` clear, exactly as at the end of a
+  full pulse. A detect captured in the last two cycles finds the pulse over
+  and changes nothing. A detect already high at the pulse start cuts the
+  pulse to 1 cycle.
+
+The two give different post-breakdown stress and are different conditions: a
+record taken with one is never pooled with one taken with the other
+(`spec/run3-bench-plan.md` section 14).
+
+### 7.6 Register rules under A2
+
+- **Writes.** `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape, like
+  `PULSE_WIDTH`: a write to either while `PROG_ARM = 1` takes effect, clears
+  the arm and sets `PROTOCOL_ERROR` (section 5, program sequence item 6), and
+  every write is rejected while `BUSY`. `TTB_STATUS`, `TTB_TIME_L` and
+  `TTB_TIME_H` are read-only: a write sets `PROTOCOL_ERROR` and changes
+  nothing. Reads are always allowed.
+- **Address `0x08` is left unused.** A1 requires every defined-register
+  command byte to be at Hamming distance >= 4 from `FIRE` (`0xF8`). The
+  write frame of address `0x08` is `0x88`, distance 3, so a writable register
+  there would break A1's claim C1. The eleven defined registers give 22
+  command bytes at minimum distance 4 (`0x80`, and the new `0x89` and
+  `0x8A`); the bench computes it
+  (`a2_defined_frames_keep_distance_from_fire`) and the single-bit-fault
+  sweep runs over all 22.
+- **Reset** truncates a captured pulse like any pulse, clears the capture
+  and restores every A2 register. A `bd_detect` that arrives after the reset
+  records nothing.
+
+### 7.7 What the digital side needs from `bd_detect` (#783)
+
+- It is sampled once per `clk` cycle. A high level must span at least one
+  sampling edge: hold it for 2 `clk` cycles (100 ns at 20 MHz) or until
+  `prog_en` falls, or the capture can miss it.
+- It is level-sensitive and one-shot: the first sampled high wins and the
+  result is latched. It must be low again before the next `FIRE`; a level
+  still high at the next pulse start reads as detected in the first cycle.
+- Its delay from the breakdown event adds to every timestamp and is not in
+  `TTB_TIME`. If the front end is a slow converter rather than a fast
+  comparator, the one-cycle time base and the capture's plumbing ahead of it
+  are the rework the ruling accepts.
+
+### 7.8 Evidence
+
+`verification/run_spi_regs.sh` runs the capture tests in every configuration
+(48 named tests, skipped only where a configuration does not apply), and
+`verification/run_spi_mutations.sh` kills eight single-line mutants of the
+capture. The five cases the issue names:
+
+| Case | Named tests |
+|---|---|
+| Detect mid-pulse | `ttb_detect_mid_pulse_holds_full_pulse` (hold: cycles 2, 20, 39 and 40 of a 40-cycle pulse); `ttb_end_on_detect_truncates_pulse` (end on detect: cycles 1, 2, 10, 20, 39 and 40) |
+| No detect | `ttb_no_detect_is_right_censored` (both options, 1- and 40-cycle pulses, and a rise after `prog_en` fell) |
+| Detect in cycle 1 | `ttb_detect_in_first_cycle` (a rise in the first cycle, and a level already high at the pulse start; both options) |
+| Reset during a pulse | `ttb_reset_during_captured_pulse` (reset with the detect inside the synchronizer, after the latch, and a clean capture afterwards) |
+| Both end-of-pulse options | `ttb_latency_sweep_every_cycle` (hold and end on detect, a rise in every cycle of a 24-cycle pulse) |
+
+Around them: `ttb_registers_reset_and_decode`,
+`ttb_default_pulse_unchanged_when_disabled`, `pulse_width_16bit_range`,
+`ttb_result_cleared_by_next_arm` and `ttb_capture_after_pump_ready_wait`
+(the pulse that starts from `fire_wait`). Named tests and mutants are listed
+in `verification/README.md`.
+
+### 7.9 Not refreshed by this change
+
+The synthesized netlists, the placed-and-routed macro, the STA reports and
+the gate-level reports under `rtl/synth/`, `rtl/pnr/`, `rtl/sta/` and
+`verification/cocotb/report_digital_top*` were produced before #639 and
+before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`. Layout
+is out of scope for #780, so they are left as they are, as #639 left them.
 
 ## Open items
 
 - **OPEN-D1: the detect front end (#783).** Sensed quantity, threshold,
-  minimum assertion time, latency across PVT, area and pads on each die.
-- **OPEN-D2: sequence.** Whether the digital capture is built before a
-  detect source exists, or after #783 lands. Held for the operator on #780.
-- **OPEN-D3: time base of the capture.** Resolution, range and prescaler
-  follow from the latency under OPEN-D1.
+  minimum assertion time, latency across PVT, area and pads on each die. The
+  digital side's requirements on `bd_detect` are in section 7.7; the analog
+  delay `t_analog` of section 7.4 is unknown until #783 reports it.
+- **OPEN-D2: sequence.** Closed 2026-12-06 by the operator ruling on #780:
+  option b, the digital capture built before its signal (section 7).
+- **OPEN-D3: time base of the capture.** Decided in revision 2 for the
+  digital side: 1-cycle resolution, 16-bit range (section 7.4). It stands, or
+  is revisited, with the latency under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current
   is observable at the `VPP` pad, so a bench current monitor and a scope
   could time the breakdown step without an on-die front end. That would need
   a bench-plan revision, and a monitor that keeps the `VPP` source
   requirements V1 to V4 of `spec/run3-bench-plan.md` section 12.
+- **OPEN-D5: a record template and format check.** Section 14 of
+  `spec/run3-bench-plan.md` defines the fields of a time-to-breakdown record.
+  No `measurements/` template and no `scripts/check_measurements.py` rule
+  exists for it yet, as for the `tddb` quantity (OPEN-T5 of the Weibull plan).
 
 ## References
 
@@ -211,6 +401,10 @@ the time base of the capture is better chosen after the detect latency of
   `design/breakdown/cell_candidates_bd.spice`.
 - `sim/run3-pad-source-cell/README.md` and
   `sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`.
-- `rtl/README.md`, "Analog-side handshake".
+- `rtl/README.md`, "Analog-side handshake" and "Time-to-breakdown capture".
+- `verification/README.md`, the capture's named tests and mutants.
+- `spec/tddb-weibull-plan-proposed.md` section 2 (the observation window the
+  range of section 7.4 is sized against; PROPOSED).
+- `spec/run3-bench-plan.md` section 14 (the time-to-breakdown record).
 - `2AMLogic/gf180-comparator`, `2AMLogic/gf180-current-adc` (public gf180
   canaries; circuit facts only).

@@ -26,6 +26,13 @@ through the bit-line test path
 forced, what is read, the floor measurement and how the calibration rungs are
 used. Nothing above it changes; OPEN-B1 to OPEN-B9 stay open.
 
+**Revision 2026-12-06 (#780).** Adds §14: the time-to-breakdown record of
+one program pulse, from the on-die capture of register-map amendment A2
+([`spec/time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7):
+what is recorded per instance and how censored samples are kept. Nothing
+above it changes; OPEN-B1 to OPEN-B9 and OPEN-T4 to OPEN-T5 stay open. No
+sample can be taken until the detect front end (#783) drives `bd_detect`.
+
 ## Context
 
 The chip has no SPI path, no on-die sense amplifier and no on-die `I_ref`
@@ -428,6 +435,89 @@ protected pad can be used. The test switch carries the bit-line path's 6 V
 tier and nothing wider (finding 2 of the test-path record): the bench holds
 the §10 limits.
 
+## 14. Time-to-breakdown record of one pulse (revision 2026-12-06, #780)
+
+**Scope of this section.** The nine-bit demo's sequencer can timestamp a
+breakdown inside one program pulse. Register-map amendment A2
+([`spec/architecture.md`](architecture.md) §5;
+[`spec/time-to-breakdown-decision.md`](time-to-breakdown-decision.md) §7)
+latches, when the capture is on, the number of `clk` cycles from the
+`PROG_EN` rise to the cycle in which the abstract `bd_detect` input was
+captured, and holds it to be read over SPI. This section says what a record
+of that measurement contains and how censored samples are kept. It sets no
+voltage, no threshold and no expectation of breakdown time; none exists from
+measurement. `bd_detect` has no source on the die until the detect front end
+(#783) lands, so until then this record cannot be taken: every pulse would
+read right-censored.
+
+**Rules that stay.** One record covers one measurement cell (`Gmin` or `G2x`
+of the demo's checkerboard) at one stress voltage; raw per-instance values
+are listed and exclusions never dropped; records are append-only
+(`spec/measurement-matrix.md` §1, §5, §6). It is a time-to-breakdown record
+in the sense of `spec/tddb-weibull-plan-proposed.md` §2: a retry campaign on
+the same instances, never a programming-yield record, and the ratified
+one-pulse yield records are unaffected.
+
+**What is recorded per record.**
+
+| Field | Content | Status |
+|---|---|---|
+| `VPP` | pad set point as measured at the pad, with the `VPP` source settings of §12 (V1 to V4) | bench reading |
+| `temp` | measured temperature, one per record | OPEN-M2 |
+| `f_clk` | the sequencer clock, measured or taken from its source; every time in the record is `cycles / f_clk` | bench reading |
+| `ttb_end_on_detect` | 0 (hold: the pulse runs its full width) or 1 (end on detect), fixed for the whole record | bench setting |
+| `width_code` | `{PULSE_WIDTH_H, PULSE_WIDTH}` of every pulse in the record | bench setting |
+| `detect_source` | the block that drives `bd_detect`, its threshold, and its delay `t_analog` with the corner it was taken at | pending #783 |
+| `censor` | per instance: `exact`, `right` or `first_cycle` (below) | from `TTB_STATUS` |
+
+**What is recorded per instance.** One row per pulse on one instance, keyed
+by site (row, column) and pulse number:
+
+| Field | Read from | Meaning |
+|---|---|---|
+| `ttb_status` | `TTB_STATUS` (`0x07`), after the pulse | `TTB_DET`, `TTB_CENS` and `TTB_FIRST` exactly as read |
+| `ttb_time` | `TTB_TIME_L`, `TTB_TIME_H` (`0x09`, `0x0A`) | complete `clk` cycles from the `PROG_EN` rise to the capture cycle; for a right-censored row, the pulse length in cycles |
+| `t_bd` | derived: `ttb_time / f_clk` | the time to breakdown as the die reports it, before `t_analog` |
+| `r_post` | comparator read (`RDATA[0]`) after the pulse | the cross-check: a detected cell should read 1; where it does not, the row says so |
+| `reads_n` | count | reads and exposure per instance, as everywhere in this plan |
+
+**Censored samples.** Every instance appears in exactly one of three classes,
+and no class is dropped:
+
+| `censor` | `TTB_STATUS` | Handling |
+|---|---|---|
+| `exact` | `TTB_DET = 1`, `TTB_FIRST = 0` | a breakdown timed at the clock's resolution: `t_bd` is the complete cycles before the capture cycle, and the event is inside the next cycle |
+| `right` | `TTB_CENS = 1` | the pulse ended with no detect, so the breakdown time is greater than the pulse length. Right-censored at `ttb_time / f_clk`; kept in the table and in any fit as censored, never counted as a breakdown and never dropped |
+| `first_cycle` | `TTB_DET = 1`, `TTB_FIRST = 1` | the detect was captured in the first `clk` cycle, or was already high at the pulse start. Left-censored at one cycle (`t_bd < 1 / f_clk`): kept, never reported as an exact time. A detect high before `FIRE` is a fault of the front end or an already-broken cell, and the row says which when the bench can tell |
+
+These are the `censor` values of `spec/tddb-weibull-plan-proposed.md` §2
+applied to one pulse: `exact` and `right` as there, and its
+`left_at_first_pulse` and `settling` as `first_cycle`.
+
+**Two conditions, two records.** `ttb_end_on_detect = 0` and `= 1` apply
+different stress after the breakdown: the full programmed width against 2
+`clk` cycles more after the capture cycle. They are separate records and are
+never pooled, like two pulse conditions of the matrix record. The width code
+is fixed inside a record; a sweep of widths is a series of records.
+
+**Limits, stated.**
+
+- The time runs from `PROG_EN` to the capture of `bd_detect`, in sequencer
+  cycles. It excludes the front end's own delay and the leg's turn-on (68 to
+  86 % of the pad 2 ns after `PROG_EN`, 93 to 99 % after 5 ns, conditional on
+  the assumed model: `sim/run3-pad-source-cell`). Both travel in
+  `detect_source` when #783 provides them; neither is folded into `t_bd`.
+- The resolution is one `clk` cycle (50 ns at 20 MHz). A breakdown inside the
+  first cycle is classed, not timed.
+- With `ttb_end_on_detect = 1` the pulse itself is `ttb_time + 3` cycles; the
+  record carries the count, not a measured pulse width.
+- In a repeat-pulse campaign a cell that never breaks down is right-censored
+  in every pulse. The record keeps every row; the analysis chooses its
+  window, as OPEN-T1 of the Weibull plan has it.
+- No template and no format check exists for this record yet (OPEN-D5 of the
+  decision record). Until they do, a record is written from the two tables
+  above and is not read by `scripts/check_measurements.py`.
+
 ## Open items (explicit; no numbers invented)
 
 - **OPEN-B1**: maximum ramp voltage and rated compliance current; set by the
@@ -452,6 +542,9 @@ the §10 limits.
   direct measurement (§13); follows OPEN-M2.
 - **OPEN-T5**: the correction interval for the column pass gate and the
   access device in a direct reading (§13), from `sim/` records.
+- **OPEN-B10**: the source of `bd_detect` for a time-to-breakdown record
+  (§14): the detect front end of #783, its threshold and its delay across
+  PVT. Until it drives the input, no record of §14 is taken.
 - Inherited from the matrix record: OPEN-M2 (read bias and temperature
   matrix); retention (OPEN-R1 to R5) is not part of this chip's questions.
 
@@ -473,6 +566,9 @@ the §10 limits.
 - `spec/run3-test-path-decision.md` and
   `sim/run3-test-path/records/20261206-001519-d7fa70c.md` (the direct
   measurement of §13; model-derived).
+- `spec/time-to-breakdown-decision.md` §7 and `spec/tddb-weibull-plan-proposed.md`
+  §2 (the capture and the censoring vocabulary of §14; the Weibull plan is
+  PROPOSED).
 
 ## Decision
 
@@ -482,7 +578,8 @@ the outcome classes of §6 (partial conduction is a separate outcome);
 the exact-rank-test detection criterion of §8 as the stated minimum
 detectable effect, per comparison and unpooled; the safety statement of
 §10; the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
-demo; and the direct-measurement procedure of §13. Numeric limits stay
-OPEN (B1-B9, T4-T5) until the HV pad record, the first unprogrammed
+demo; the direct-measurement procedure of §13; and the time-to-breakdown
+record of §14. Numeric limits stay
+OPEN (B1-B10, T4-T5) until the HV pad record, the first unprogrammed
 characterization, the operator's go-ahead and the ruling on #775 provide
 them.

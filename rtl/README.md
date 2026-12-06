@@ -4,7 +4,7 @@ Synthesizable digital sources (Verilog-2001).
 
 | File | What it is |
 |---|---|
-| [`antifuse_spi_regs.v`](antifuse_spi_regs.v) | SPI slave, register file and program/read sequencer for the register map in `spec/architecture.md` §5. Design-stage choices: [`spec/spi-register-implementation-decision.md`](../spec/spi-register-implementation-decision.md). |
+| [`antifuse_spi_regs.v`](antifuse_spi_regs.v) | SPI slave, register file and program/read sequencer for the register map in `spec/architecture.md` §5. Design-stage choices: [`spec/spi-register-implementation-decision.md`](../spec/spi-register-implementation-decision.md). After amendment A2 also the time-to-breakdown capture: [`spec/time-to-breakdown-decision.md`](../spec/time-to-breakdown-decision.md) §7. |
 | [`antifuse_decode.v`](antifuse_decode.v) | Binary index to one-hot select decoder with enable (see [`antifuse_decode`](#antifuse_decode)). |
 | [`antifuse_digital_top.v`](antifuse_digital_top.v) | Digital-partition top: `antifuse_spi_regs` plus one `antifuse_decode` per axis (see [`antifuse_digital_top`](#antifuse_digital_top)). |
 | [`synth/`](synth/) | Synthesized gate-level netlists and `klt synthesize` reports for `antifuse_spi_regs` and `antifuse_digital_top` (see [Synthesis](#synthesis)). |
@@ -31,8 +31,8 @@ input gives all zeros.
 
 Instantiates `antifuse_spi_regs` and two `antifuse_decode` (row, column).
 Parameters `N`, `ARM_TIMEOUT`, `READ_SETTLE`, `PUMP_WAIT_EN` pass through. Ports are those of
-`antifuse_spi_regs` (unchanged, including the binary `row_sel`/`col_sel`, plus `pump_en` and `pump_ready`) plus
-`row_onehot[N-1:0]` and `col_onehot[N-1:0]`.
+`antifuse_spi_regs` (unchanged, including the binary `row_sel`/`col_sel`, plus `pump_en`, `pump_ready`
+and `bd_detect`) plus `row_onehot[N-1:0]` and `col_onehot[N-1:0]`.
 
 Decoder enable: `prog_en | read_en`. No row or column line is selected while
 idle; during a program pulse or a read leg the addressed row and column lines
@@ -67,9 +67,10 @@ Unsupported values stop simulation at elaboration (`translate_off` block).
 | `miso` | out | 0 whenever `miso_oe` is 0. |
 | `miso_oe` | out | High while `cs_n` is (synchronized) low; tri-state the pad with it. |
 | `row_sel[clog2(N)-1:0]`, `col_sel[...]` | out | Target cell. Always a valid index (< N); reset 0. Frozen while `busy`. |
-| `prog_en` | out | Program pulse, high for exactly `PULSE_WIDTH` `clk` cycles. Never high with `read_en`. |
+| `prog_en` | out | Program pulse, high for exactly `PULSE_WIDTH` `clk` cycles (`{PULSE_WIDTH_H, PULSE_WIDTH}` after A2, cut short by `TTB_END_ON_DETECT`). Never high with `read_en`. |
 | `read_en` | out | Read leg enable, high for exactly `READ_SETTLE` cycles. Never high while `PROG_ARM` is set, `pump_en` is high, or `prog_en` is high. |
 | `sense_in` | in | Sensed cell state, 1 = programmed. Asynchronous; double-flop synchronized and sampled on the last `read_en` cycle. |
+| `bd_detect` | in | Breakdown detect from the program leg's front end, 1 = detected (A2, #780). Asynchronous; double-flop synchronized and sampled once per `clk` cycle while a captured pulse runs. No block on the die drives it until #783 lands. |
 | `busy` | out | `STATUS.BUSY`: pulse, pump startup wait (`PUMP_WAIT_EN=1`), or read settle in progress. |
 | `pump_en` | out | HV pump enable, high from accepted `ARM` through pulse completion (clears on pulse end, disarm, timeout, idle-arm error, or reset; #639). |
 | `pump_ready` | in | Asynchronous HV pump settled indicator (`PGOOD`); double-flop synchronized. When `PUMP_WAIT_EN=1`, a committed `FIRE` waits with `busy=1`, `prog_en=0` until `pump_ready` rises inside the remaining `ARM_TIMEOUT` window, or aborts at timeout with `PROTOCOL_ERROR=1` and zero `prog_en` cycles. Ignored when `PUMP_WAIT_EN=0`. |
@@ -80,7 +81,9 @@ The program strobe is the `FIRE` command, not a `CTRL` bit. A host programs a
 cell with separate CS_N-low frames, in this order:
 
 1. write `ADDR_ROW` (`{0x80, row}`), `ADDR_COL` (`{0x81, col}`), and optionally
-   `PULSE_WIDTH` (`{0x83, code}`, code 1..255);
+   `PULSE_WIDTH` (`{0x83, code}`, code 1..255); after A2 also `PULSE_WIDTH_H`
+   (`{0x8B, high}`, first when the low byte is 0) and `TTB_CTRL`
+   (`{0x86, bits}`), see [Time-to-breakdown capture](#time-to-breakdown-capture-amendment-a2-780);
 2. arm: write `CTRL = 0x01` (`{0x82, 0x01}`);
 3. fire: write the `FIRE` command (`{0xF8, 0x00}`) within `ARM_TIMEOUT` `clk`
    cycles of step 2's commit. The data byte is ignored; send `0x00`;
@@ -101,7 +104,7 @@ rejected and sets `PROTOCOL_ERROR`. Fault model, claims and evidence:
 - `rst_n` may be asserted at any time without synchronization; hold it low
   for at least one `clk` edge. Reset truncates a pulse in flight (it is not
   resumed) and restores every register to its reset value, including
-  `PULSE_WIDTH = 0x01`.
+  `PULSE_WIDTH = 0x01`, `PULSE_WIDTH_H = 0x00` and `TTB_CTRL = 0x00`.
 - No SPI traffic for 2 `clk` cycles after `rst_n` rises.
 
 ### SPI timing contract
@@ -121,7 +124,8 @@ rejected and sets `PROTOCOL_ERROR`. Fault model, claims and evidence:
   the arm commit, so one frame at the host's SCLK must fit comfortably (about
   `16 x T_SCLK`). Raise `ARM_TIMEOUT` for SCLK slower than ~`clk`/200.
 - Register behaviour, `CTRL` decode, error conditions, `BUSY` writes and flag
-  lifetimes are specified in the decision record linked above.
+  lifetimes are specified in the decision record linked above; the A2
+  registers in [`spec/time-to-breakdown-decision.md`](../spec/time-to-breakdown-decision.md) §7.
 
 ### Analog-side handshake
 
@@ -129,7 +133,70 @@ The block drives abstract enables only and expects no completion handshake:
 `prog_en` for `PULSE_WIDTH` cycles, `read_en` for `READ_SETTLE` cycles, then a
 single `sense_in` sample. The analog sense path must settle within
 `READ_SETTLE - 2` `clk` cycles of `read_en` rising (two cycles go to the
-`sense_in` synchronizer).
+`sense_in` synchronizer). The A2 capture takes one more abstract input,
+`bd_detect`, with no handshake either (below).
+
+### Time-to-breakdown capture (amendment A2, #780)
+
+A counter from the `prog_en` rise, latched when `bd_detect` is first seen,
+with a wider pulse to give it range. Register map and decision:
+[`spec/architecture.md`](../spec/architecture.md) §5 (amendment A2) and
+[`spec/time-to-breakdown-decision.md`](../spec/time-to-breakdown-decision.md) §7.
+
+| Addr | Name | R/W | Reset | Content |
+|---|---|---|---|---|
+| `0x06` | `TTB_CTRL` | R/W | `0x00` | `bit0` = `TTB_EN` (capture the next pulse), `bit1` = `TTB_END_ON_DETECT` (1 = end the pulse on a captured detect, 0 = hold the full width), `bits[7:2]` reserved (a write with any set is rejected whole) |
+| `0x07` | `TTB_STATUS` | RO | `0x00` | `bit0` = `TTB_DET`, `bit1` = `TTB_CENS` (right-censored), `bit2` = `TTB_FIRST` (captured in the first cycle) |
+| `0x09`, `0x0A` | `TTB_TIME_L`, `TTB_TIME_H` | RO | `0x00` | `TTB_TIME`, 16 bits |
+| `0x0B` | `PULSE_WIDTH_H` | R/W | `0x00` | High byte of the pulse width, `{PULSE_WIDTH_H, PULSE_WIDTH}` = 1..65535 cycles |
+
+- **Default unchanged.** With `TTB_CTRL = 0x00` and `PULSE_WIDTH_H = 0x00`
+  (both reset values) `prog_en` is high for exactly `PULSE_WIDTH` cycles and
+  `bd_detect` changes nothing. A `PULSE_WIDTH` write of `0x00` is rejected
+  while `PULSE_WIDTH_H = 0x00`; under a nonzero high byte either byte may
+  be 0, so the 16-bit width is never 0.
+- **What is counted.** With `TTB_EN = 1` at the `FIRE`, `TTB_TIME` counts
+  complete `clk` cycles from the `prog_en` rise to the start of the cycle in
+  which the first synchronizer flop sampled `bd_detect` high; the two
+  synchronizer cycles are removed inside the RTL. `TTB_FIRST` is 1 exactly
+  when `TTB_TIME = 0`. No detect by the end of the pulse gives `TTB_CENS = 1`
+  and `TTB_TIME` = the pulse length; a detect in the last pulse cycle still
+  counts, a rise after `prog_en` fell does not. `TTB_STATUS` and `TTB_TIME`
+  clear at the next accepted arm, like `PROG_DONE`.
+- **`TTB_END_ON_DETECT = 1`** ends the pulse 2 `clk` cycles after the capture
+  cycle: the pulse is `TTB_TIME + 3` cycles, then `PROG_DONE`, `PROG_ARM`,
+  `BUSY` and `pump_en` behave as at the end of a full pulse.
+- **Writes.** `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape: written while
+  `PROG_ARM = 1` they take effect, drop the arm and set `PROTOCOL_ERROR`, as
+  `PULSE_WIDTH` does; every write is rejected while `BUSY`. `0x08` is no
+  register (its write frame `0x88` is 3 bits from `FIRE`).
+- **What `bd_detect` must do.** Be high across at least one `clk` edge (hold
+  2 cycles, 100 ns at 20 MHz, or until `prog_en` falls); be low again before
+  the next `FIRE`, or the next pulse reads `TTB_FIRST`. Its analog delay is
+  not in `TTB_TIME` and is pending #783.
+
+Figures, measured by the bench (`ttb_latency_sweep_every_cycle`: a
+`bd_detect` rise in every cycle of a 24-cycle pulse, run once at the 20 MHz
+bench clock, the fifth configuration of `verification/run_spi_regs.sh`):
+
+| Quantity | Cycles | ns at 20 MHz |
+|---|---|---|
+| Resolution | 1 `clk` | 50 |
+| `TTB_TIME` | capture cycle `n - 1` | (`n - 1`) x 50 |
+| Timestamp latency after the capture cycle | 0 | 0 |
+| Quantization | 0 to 1 `clk` | 0 to 50 |
+| `TTB_END_ON_DETECT`: `prog_en` fall after the capture cycle | 2 | 100 |
+| Range (`{PULSE_WIDTH_H, PULSE_WIDTH}` and `TTB_TIME`) | 1..65535 | 50 ns to 3.28 ms |
+
+```sh
+verification/run_spi_regs.sh          # the capture's named tests in every configuration
+verification/run_spi_mutations.sh     # eight single-line mutants of the capture, each killed
+```
+
+The synthesized netlists, the routed macro, the STA reports and the
+gate-level reports below were produced before #639 and before A2: they carry
+neither `pump_en`/`pump_ready` nor `bd_detect`, and are not refreshed by
+either change (layout is out of scope for #780).
 
 ### Lint
 
@@ -170,7 +237,7 @@ Yosys 0.67, PDK gf180mcuD):
 
 | Quantity | Value |
 |---|---|
-| Instances | 423 (96 flip-flops: 92 `dffrnq_1`, 4 `dffsnq_1`) |
+| Instances | 423 (96 flip-flops: 92 `dffrnq_1`, 4 `dffsnq_1`); netlist predates #639 and A2 |
 | Area | 13820.98 um^2 (sequential 7182.69 um^2) |
 | Latches | 0 (`structural.latches`; the netlist also has no latch cells) |
 | Combinational loops / multi-driven nets | 0 / 0 (`structural`, from the tool) |

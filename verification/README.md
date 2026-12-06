@@ -44,7 +44,7 @@ verification/run_spi_mutations.sh     # mutation evidence (about 2 minutes)
 
 Exit status is nonzero if any check fails, a simulation does not report
 `RESULT: ALL ... PASSED`, a compile fails, or lint reports anything. Runtime
-is about 30 seconds. `RTL=path/to/variant.v` substitutes the DUT source (used for
+is about 1 minute 45 seconds. `RTL=path/to/variant.v` substitutes the DUT source (used for
 mutation checks).
 
 ### Configurations
@@ -55,6 +55,7 @@ mutation checks).
 | 3 | 8 | 4096 | 1 | Nine-bit Run 3 demo with HV pump enable and `pump_ready` qualification (#639). |
 | 3 | 8 | 4096 | 0 | Nine-bit Run 3 demo with external VPP fallback (`pump_ready` bypassed, #639). |
 | 20 | 200 | 2048 | 0 | Second supported N, not a power of two (addresses 20..31 fit in 5 bits but are invalid); long settle so a rejected-write frame fits inside a read. |
+| 32 | 8 | 4096 | 0 | The N = 32 design again, at the 20 MHz bench clock (`TB_HALF = 25` ns; the others run a 10 ns clock). Same cycle counts; the `[MEAS]` lines of the capture tests report ns at 20 MHz from this run (#780). |
 
 ### Named tests
 
@@ -104,17 +105,44 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
 - `global_monitors`: always-on checks that `prog_en`, `read_en`, `PROG_ARM`,
   and `pump_en` are mutually exclusive as specified, `row_sel`/`col_sel` are
   stable during every pulse, and MISO never changes while SCLK is high.
+- Time-to-breakdown capture (amendment A2; #780). `bd_detect` is driven
+  relative to the pulse (cycle 1 is the first `prog_en` cycle), and every
+  case checks its own stimulus: the monitor records the cycle of the
+  `prog_en` rise and the edge at which the DUT's first synchronizer flop
+  captured `bd_detect`:
+  `ttb_registers_reset_and_decode` (reset values, readback, reserved bits
+  rejected whole, read-only result registers, address `0x08` undefined),
+  `a2_defined_frames_keep_distance_from_fire` (all 22 defined-register
+  command bytes are at least 4 bits from `0xF8`),
+  `ttb_default_pulse_unchanged_when_disabled` (with `TTB_CTRL` at its reset
+  value, 8-bit and 16-bit widths and any `bd_detect` leave the fixed-width
+  pulse and the capture registers untouched),
+  `pulse_width_16bit_range` (256, 511, 32768, 65280 and 65535 cycles; a byte
+  may be 0 only while the other is nonzero),
+  `ttb_detect_mid_pulse_holds_full_pulse`, `ttb_no_detect_is_right_censored`,
+  `ttb_detect_in_first_cycle`, `ttb_end_on_detect_truncates_pulse`,
+  `ttb_latency_sweep_every_cycle` (a rise in every cycle of a 24-cycle pulse,
+  hold and end on detect; prints the `[MEAS]` lines),
+  `ttb_reset_during_captured_pulse`, `ttb_result_cleared_by_next_arm`,
+  `ttb_capture_after_pump_ready_wait` (skipped unless `PUMP_WAIT_EN = 1`).
+  The single-bit-fault sweep `single_bit_flip_of_any_register_frame_never_fires`
+  runs over all 22 defined command bytes (2 x 22 x 6 x 16 faulted frames).
 
 ### Mutation check
 
-`verification/run_spi_mutations.sh` applies each of nine single-line
+`verification/run_spi_mutations.sh` applies each of seventeen single-line
 mutations to a temporary copy of `rtl/antifuse_spi_regs.v`, runs the N = 32
 bench on it, and requires the bench to fail; the unmutated RTL must pass.
-Mutants: arm guard removed (the line tagged `// ARM-GUARD`); the pre-A1
-`CTRL` strobe code restored; `FIRE` decoded with a don't-care address bit
-(`0x79`, `0x7A`); a `ROW` or `PULSE_WIDTH` write of `0x03` while armed fires
-(the pre-A1 residual); `FIRE` accepted as a read command; overlong or
-truncated frames accepted. The runner exits nonzero if any mutant survives or
+Runtime is about 6 minutes. Mutants: arm guard removed (the line tagged
+`// ARM-GUARD`); the pre-A1 `CTRL` strobe code restored; `FIRE` decoded with
+a don't-care address bit (`0x79`, `0x7A`); a `ROW` or `PULSE_WIDTH` write of
+`0x03` while armed fires (the pre-A1 residual); `FIRE` accepted as a read
+command; overlong or truncated frames accepted; and, for the A2 capture
+(#780), `TTB_EN` ignored (the capture never starts), `TTB_END_ON_DETECT`
+ignored, the synchronizer's two cycles no longer removed from `TTB_TIME`, a
+no-detect pulse never censored, `TTB_FIRST` never set, `TTB_CTRL` reserved
+bits accepted, a `TTB_CTRL` write while armed accepted, and
+`PULSE_WIDTH_H` ignored. The runner exits nonzero if any mutant survives or
 fails to apply. The recorded run is in the pull request. The mutations show
 the named tests detect these removals; they do not prove no other fault
 exists outside the stated fault model.
@@ -134,8 +162,9 @@ The suite touches only top-level ports, so the same module can later be
 pointed at a netlist view (not done here; see `rtl/README.md`). It is
 additive: the Verilog bench above stays as the RTL-internal evidence.
 
-It covers every register in `spec/architecture.md` section 5 including reset
-values and out-of-range `ROW`/`COL`, the arm-then-`FIRE` sequence, the
+It covers every register of `spec/architecture.md` section 5 as of amendment
+A1, including reset values and out-of-range `ROW`/`COL`, the arm-then-`FIRE`
+sequence, the
 rejection cases (`FIRE` unarmed, `FIRE` while busy, wrong frame length), the
 arm timeout and its boundary (a FIRE accepted at the window edge, rejected one
 cycle later), the `PULSE_WIDTH` and `READ_SETTLE` cycle counts, and a
@@ -159,7 +188,9 @@ Mutants killed (recorded run, 21/21 tests pass, score 1.0): `FIRE` unarmed
 `truncated_frame_accepted`, `frame_bad_never_errors`). The `READ_SETTLE = 8`
 configuration cannot fit a rejected-write frame inside a read, so the
 write-rejected-while-reading case stays with the Verilog bench's N = 20
-configuration.
+configuration. The A2 registers (`TTB_CTRL`, `TTB_STATUS`, `TTB_TIME`,
+`PULSE_WIDTH_H`) are covered by the Verilog bench only; here `0x08` is the
+unknown address and `bd_detect` is tied low.
 
 ### Gate-level run of the routed netlist (issue #445)
 

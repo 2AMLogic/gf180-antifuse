@@ -273,6 +273,21 @@ values this architecture record invents.
 > [`spi-register-implementation-decision.md`](spi-register-implementation-decision.md)
 > § "Amendment A1".
 
+> **Amendment A2 (2026-12-06, operator ruling on #780, option b).** Adds five
+> registers for the time-to-breakdown capture, built against an abstract
+> `bd_detect` input that no block on the die drives until its front end
+> (#783) lands: `TTB_CTRL` (`0x06`), `TTB_STATUS` (`0x07`),
+> `TTB_TIME_L`/`TTB_TIME_H` (`0x09`, `0x0A`) and `PULSE_WIDTH_H` (`0x0B`).
+> `PULSE_WIDTH_H` widens the program pulse to `{PULSE_WIDTH_H, PULSE_WIDTH}`
+> = 1..65535 `clk` cycles. `PULSE_WIDTH` alone keeps its meaning and its
+> reset value; with `TTB_CTRL` and `PULSE_WIDTH_H` at their reset values the
+> pulse is the fixed-width pulse of this section and `bd_detect` has no
+> effect. `TTB_CTRL` and `PULSE_WIDTH_H` are pulse shape and follow item 6 of
+> the program sequence below. Address `0x08` stays unused (its write frame is
+> 3 bits from `FIRE`). Addresses `0x00`–`0x05` and `0x78`, A1 and everything
+> else in §5 are unchanged. Registers, behaviour, time base and figures:
+> [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) § 7.
+
 **Physical/protocol layer.** SPI slave, mode 0 (CPOL=0, CPHA=0), MSB-first,
 4-wire (`SCLK`, `MOSI`, `MISO`, `CS_N`, active-low chip select). I/O pads
 assumed to be `gf180mcu_fd_io` cells at a logic-compatible I/O voltage
@@ -295,6 +310,11 @@ only the number of *valid* low-order bits changes).
 | `0x03` | `PULSE_WIDTH` | 8 | R/W | implementation-defined | Program pulse width control code (a direct cycle count or an index into a pulse-width table — `design/`-stage choice). Program pulse *width* is a split axis per CLAUDE.md, so it must be host-settable per operation, not a fixed hardware constant. Program pulse *voltage* is set by whatever supplies `VPP` (bench or on-die per sub-issue D), not by this register. |
 | `0x04` | `STATUS` | 8 | RO | `0x00` | `bit0` = `BUSY`, `bit1` = `PROG_DONE`, `bit2` = `READ_VALID`, `bit3` = `PROTOCOL_ERROR`, `bits[7:4]` reserved (read 0). |
 | `0x05` | `RDATA` | 8 | RO | `0x00` | `bit0` = sensed cell state from the last completed read (1 = programmed, 0 = unprogrammed/unselected), per §4. `bits[7:1]` reserved for a future multi-bit/analog readback extension — not used by this record. |
+| `0x06` | `TTB_CTRL` | 8 | R/W | `0x00` | (A2) `bit0` = `TTB_EN` (capture the time to breakdown of the next pulse), `bit1` = `TTB_END_ON_DETECT` (1 = end the pulse when a detect is captured; 0 = hold it for the full width), `bits[7:2]` reserved (write 0; any other value rejects the write). |
+| `0x07` | `TTB_STATUS` | 8 | RO | `0x00` | (A2) `bit0` = `TTB_DET` (a detect was captured), `bit1` = `TTB_CENS` (the pulse ended with no detect: right-censored), `bit2` = `TTB_FIRST` (the detect was captured in the first `clk` cycle of the pulse), `bits[7:3]` reserved (read 0). |
+| `0x09` | `TTB_TIME_L` | 8 | RO | `0x00` | (A2) Low byte of `TTB_TIME`: complete `clk` cycles from the `PROG_EN` rise to the cycle in which `bd_detect` was captured; for a right-censored sample, the pulse length in cycles. |
+| `0x0A` | `TTB_TIME_H` | 8 | RO | `0x00` | (A2) High byte of `TTB_TIME`. |
+| `0x0B` | `PULSE_WIDTH_H` | 8 | R/W | `0x00` | (A2) High byte of the pulse width: the pulse is `{PULSE_WIDTH_H, PULSE_WIDTH}` `clk` cycles, 1..65535. `0x00` is rejected while `PULSE_WIDTH` is `0x00`; a `PULSE_WIDTH` write of `0x00` is accepted only under a nonzero `PULSE_WIDTH_H`. |
 | `0x78` | `FIRE` | command | WO (A1) | — | Program strobe command. Accepted only while `PROG_ARM=1` (set by an earlier committed transaction); otherwise rejected with `PROTOCOL_ERROR`. Data byte ignored (send `0x00`). Not readable (a read is an unknown-address read). |
 
 **Program sequence (enable-then-strobe interlock).** A single stray bit
@@ -321,8 +341,9 @@ guidance calls out explicitly:
 5. On pulse completion: `PROG_ARM` and `PROG_STROBE` both self-clear
    (single-use arm — a second pulse requires repeating steps 2–3),
    `PROG_DONE` sets, `BUSY` clears.
-6. Any register write to `ADDR_ROW`/`ADDR_COL`/`PULSE_WIDTH` while
-   `PROG_ARM=1` and before `PROG_STROBE` is observed clears `PROG_ARM`
+6. Any register write to `ADDR_ROW`/`ADDR_COL`/`PULSE_WIDTH` (A2: and
+   `PULSE_WIDTH_H`/`TTB_CTRL`) while `PROG_ARM=1` and before `PROG_STROBE`
+   is observed clears `PROG_ARM`
    (changing the target or pulse shape mid-arm must not silently retarget
    an already-armed pulse) and sets `PROTOCOL_ERROR`.
 

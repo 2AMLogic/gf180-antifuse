@@ -12,6 +12,9 @@ region map, `VPP` generation or the SPI register map is decided here.
 **Revision 2026-12-05 (#780).** Adds section 5: the leg has no
 breakdown-detect output. Nothing above it changes.
 
+**Revision 2026-12-06 (#780).** Section 5 notes that the digital capture is
+built against an abstract `bd_detect` input. Nothing above it changes.
+
 ## 1. What the legs are
 
 - **Program leg**: `VPP` -> high-side `pfet_06v0` switch -> `ppolyf_u_2k_6p0`
@@ -139,3 +142,8 @@ a sense element and a threshold element ahead of the digital capture: a new
 analog block, filed as #783 and not designed here. Finding, recorded figures
 and the requirement on that block:
 [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md).
+
+The digital capture is built against an abstract `bd_detect` input
+(amendment A2 of `spec/architecture.md` section 5, section 7 of the decision
+record). This leg still produces no detect, so that input has no driver on
+the die until #783 lands.
