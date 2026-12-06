@@ -1,6 +1,7 @@
 // Self-checking bench for rtl/antifuse_spi_regs.v.
 // Run via verification/run_spi_regs.sh (see verification/README.md).
-// Parameters TB_N / TB_SETTLE / TB_TIMEOUT select the DUT configuration.
+// Parameters TB_N / TB_SETTLE / TB_TIMEOUT / TB_PUMP_WAIT select the DUT
+// configuration; TB_HALF is the clk half period in ns (25 = the 20 MHz clock).
 `timescale 1ns/1ps
 
 module tb_antifuse_spi_regs;
@@ -8,6 +9,7 @@ module tb_antifuse_spi_regs;
     parameter TB_SETTLE    = 8;
     parameter TB_TIMEOUT   = 4096;
     parameter TB_PUMP_WAIT = 0;
+    parameter TB_HALF      = 5;
 
     localparam AW = (TB_N <= 2) ? 1 : (TB_N <= 4) ? 2 : (TB_N <= 8) ? 3 :
                     (TB_N <= 16) ? 4 : (TB_N <= 32) ? 5 : (TB_N <= 64) ? 6 :
@@ -18,6 +20,7 @@ module tb_antifuse_spi_regs;
     reg sclk = 1'b0, mosi = 1'b0, cs_n = 1'b1;
     reg sense_in = 1'b0;
     reg pump_ready = 1'b1;
+    reg bd_detect = 1'b0;
     wire miso, miso_oe, prog_en, read_en, busy, pump_en;
     wire [AW-1:0] row_sel, col_sel;
 
@@ -27,10 +30,10 @@ module tb_antifuse_spi_regs;
     ) dut (
         .clk(clk), .rst_n(rst_n), .sclk(sclk), .mosi(mosi), .cs_n(cs_n),
         .miso(miso), .miso_oe(miso_oe), .row_sel(row_sel), .col_sel(col_sel),
-        .prog_en(prog_en), .read_en(read_en), .sense_in(sense_in), .busy(busy),
-        .pump_en(pump_en), .pump_ready(pump_ready));
+        .prog_en(prog_en), .read_en(read_en), .sense_in(sense_in), .bd_detect(bd_detect),
+        .busy(busy), .pump_en(pump_en), .pump_ready(pump_ready));
 
-    always #5 clk = ~clk;
+    always #(TB_HALF) clk = ~clk;
 
     // ------------------------------------------------------------------
     // Monitors (always on)
@@ -41,16 +44,18 @@ module tb_antifuse_spi_regs;
     integer excl_viol = 0, stab_viol = 0, miso_viol = 0;
     integer arm_first_cyc = -1, commit_cyc = -1;
     integer arm_run = 0, arm_last_len = 0;
-    reg pe_q = 0, re_q = 0, arm_q = 0;
+    integer pe_c0 = -1, bd1_cyc = -1;       // clk cycle of the prog_en rise; edge that first captured bd_detect
+    reg pe_q = 0, re_q = 0, arm_q = 0, bd1_q = 0;
     reg [AW-1:0] pulse_row, pulse_col;
 
     always @(posedge clk) begin
         cyc <= cyc + 1;
-        pe_q <= prog_en; re_q <= read_en; arm_q <= dut.arm;
+        pe_q <= prog_en; re_q <= read_en; arm_q <= dut.arm; bd1_q <= dut.bd_1;
         if (prog_en) begin prog_cycles <= prog_cycles + 1; cur_len <= cur_len + 1; end
         else if (pe_q) begin last_len <= cur_len; cur_len <= 0; end
-        if (prog_en && !pe_q) begin pulse_cnt <= pulse_cnt + 1; pulse_row <= row_sel; pulse_col <= col_sel; end
+        if (prog_en && !pe_q) begin pulse_cnt <= pulse_cnt + 1; pulse_row <= row_sel; pulse_col <= col_sel; pe_c0 <= cyc; end
         if (prog_en && pe_q && (row_sel !== pulse_row || col_sel !== pulse_col)) stab_viol <= stab_viol + 1;
+        if (dut.bd_1 && !bd1_q) bd1_cyc <= cyc;
         if (read_en) rcur_len <= rcur_len + 1;
         else if (re_q) begin rlast_len <= rcur_len; rcur_len <= 0; read_cnt <= read_cnt + 1; end
         if ((prog_en && read_en) || (read_en && dut.arm) || (read_en && pump_en) || (prog_en && !pump_en))
@@ -100,7 +105,7 @@ module tb_antifuse_spi_regs;
 
     task hard_reset;
         begin
-            #1 rst_n = 1'b0; sclk = 0; mosi = 0; cs_n = 1; sense_in = 0; pump_ready = 1'b1; sh = 8;
+            #1 rst_n = 1'b0; sclk = 0; mosi = 0; cs_n = 1; sense_in = 0; pump_ready = 1'b1; bd_detect = 0; sh = 8;
             tick(4); rst_n = 1'b1; tick(8);
         end
     endtask
@@ -141,8 +146,15 @@ module tb_antifuse_spi_regs;
     localparam A_ROW = 7'h00, A_COL = 7'h01, A_CTRL = 7'h02, A_PW = 7'h03, A_ST = 7'h04, A_RD = 7'h05;
     localparam A_FIRE = 7'h78;      // FIRE command (spec/architecture.md section 5, amendment A1)
     localparam S_BUSY = 0, S_DONE = 1, S_VALID = 2, S_PERR = 3;
+    // amendment A2 (spec/architecture.md section 5): time-to-breakdown capture
+    localparam A_TTB = 7'h06, A_TTB_ST = 7'h07, A_TTL = 7'h09, A_TTH = 7'h0A, A_PWH = 7'h0B;
+    localparam A_NONE = 7'h08;      // no register: a write frame to 0x08 is 3 bits from FIRE
+    localparam TS_DET = 8'h01, TS_CENS = 8'h02, TS_FIRST = 8'h04, TS_DET_FIRST = 8'h05;   // TTB_STATUS values
 
     task wait_idle; begin while (busy) @(posedge clk); tick(6); end endtask
+    // the pulse that `fire` launched when the pump is ready: CS_N rises 3 clk
+    // before BUSY does, so plain wait_idle would return before the pulse starts
+    task wait_pulse; begin while (!prog_en) @(posedge clk); wait_idle; end endtask
     task st; begin xr(A_ST); end endtask
     task clear_perr; begin st; end endtask      // STATUS read clears PROTOCOL_ERROR
 
@@ -154,8 +166,39 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
-    integer p0, c0, r0, i, k, trial, fired_n;
+    integer p0, c0, r0, i, k, n, eod, trial, fired_n;
     reg [7:0] v;
+    reg [7:0] vh;                   // high byte of a 16-bit pulse width
+    reg [7:0] tl, th;               // TTB_TIME_H, TTB_TIME_L read back by ttb_time_rd
+
+    // A2 helpers. fire returns at the CS_N rise; with pump_ready high the
+    // sequencer launches the pulse on the 3rd clk edge after it, so bd_in_cycle(n)
+    // raises bd_detect during cycle n of the pulse (n = 1 is the first prog_en cycle).
+    task fire;
+        begin cs_low; send_bits(8, 32'hF8); send_bits(8, 32'h00); tick(4); cs_n = 1'b1; end
+    endtask
+    task bd_in_cycle; input integer n; begin tick(2 + n); bd_detect = 1'b1; end endtask
+    // the same for a pulse launched at an edge the bench does not time (n >= 2)
+    task bd_in_running_cycle;
+        input integer n;
+        begin
+            while (!prog_en) begin @(posedge clk); #1; end
+            tick(1);                                    // the monitor records pe_c0 one edge later
+            while (cyc < pe_c0 + n - 1) begin @(posedge clk); #1; end
+            bd_detect = 1'b1;
+        end
+    endtask
+    // program setup without the FIRE: target, 16-bit width, TTB_CTRL, then ARM
+    task ttb_setup; input [7:0] r; input [7:0] c; input [7:0] wl; input [7:0] wh; input [7:0] tc;
+        begin
+            xw(A_ROW, r); xw(A_COL, c); xw(A_PW, wl); xw(A_PWH, wh); xw(A_TTB, tc); xw(A_CTRL, 8'h01);
+        end
+    endtask
+    task ttb_time_rd; begin xr(A_TTL); tl = rd; xr(A_TTH); th = rd; end endtask   // TTB_TIME = {th, tl}
+
+    function integer popcnt; input [7:0] x; integer b;
+        begin popcnt = 0; for (b = 0; b < 8; b = b + 1) popcnt = popcnt + x[b]; end
+    endfunction
 
     // ------------------------------------------------------------------
     // Tests
@@ -173,6 +216,11 @@ module tb_antifuse_spi_regs;
             xr(A_PW); check(rd == 8'h01, "PULSE_WIDTH reset 0x01");
             xr(A_ST); check(rd == 8'h00, "STATUS reset 0x00");
             xr(A_RD); check(rd == 8'h00, "RDATA reset 0x00");
+            xr(A_TTB);    check(rd == 8'h00, "TTB_CTRL reset 0x00");
+            xr(A_TTB_ST); check(rd == 8'h00, "TTB_STATUS reset 0x00");
+            xr(A_TTL);    check(rd == 8'h00, "TTB_TIME_L reset 0x00");
+            xr(A_TTH);    check(rd == 8'h00, "TTB_TIME_H reset 0x00");
+            xr(A_PWH);    check(rd == 8'h00, "PULSE_WIDTH_H reset 0x00");
             end_test;
         end
     endtask
@@ -191,6 +239,10 @@ module tb_antifuse_spi_regs;
             xw(A_PW, 8'hFF);     xr(A_PW); check(rd == 8'hFF, "PW readback 0xFF");
             xw(A_CTRL, 8'h01);   xr(A_CTRL); check(rd == 8'h01, "CTRL reads PROG_ARM");
             xw(A_CTRL, 8'h00);   xr(A_CTRL); check(rd == 8'h00, "CTRL disarm reads 0");
+            xw(A_TTB, 8'h02);    xr(A_TTB); check(rd == 8'h02, "TTB_CTRL readback 0x02");
+            xw(A_TTB, 8'h00);
+            xw(A_PWH, 8'h5A);    xr(A_PWH); check(rd == 8'h5A, "PULSE_WIDTH_H readback 0x5A");
+            xw(A_PWH, 8'h00);
             st; check(rd[S_PERR] == 0, "no PROTOCOL_ERROR on legal accesses");
             end_test;
         end
@@ -233,10 +285,10 @@ module tb_antifuse_spi_regs;
             hard_reset;
             rval = (TB_N > 3) ? 8'h03 : (TB_N - 1);
             xw(A_ROW, rval);
-            xr(7'h06); check(rd == 8'h00, "unknown address reads 0");
+            xr(A_NONE); check(rd == 8'h00, "unknown address reads 0");
             st; check(rd[S_PERR], "unknown read sets PROTOCOL_ERROR");
             xr(7'h7F); check(rd == 8'h00, "addr 0x7F reads 0");
-            xw(7'h06, 8'hFF); xw(7'h7F, 8'h55);
+            xw(A_NONE, 8'hFF); xw(7'h7F, 8'h55);
             xr(A_ROW); check(rd == rval, "unknown-address write changed nothing");
             st; check(rd[S_PERR], "unknown write sets PROTOCOL_ERROR");
             st; check(!rd[S_PERR], "STATUS read cleared PROTOCOL_ERROR");
@@ -386,7 +438,7 @@ module tb_antifuse_spi_regs;
         integer which;
         begin
             begin_test("neg_target_or_width_write_while_armed");
-            for (which = 0; which < 4; which = which + 1) begin
+            for (which = 0; which < 6; which = which + 1) begin
                 hard_reset; xw(A_ROW, 1); xw(A_COL, 1);
                 p0 = prog_cycles; c0 = pulse_cnt;
                 xw(A_CTRL, 8'h01);
@@ -395,9 +447,13 @@ module tb_antifuse_spi_regs;
                     1: xw(A_COL, 2);
                     2: xw(A_PW, 8'd9);
                     3: xw(A_ROW, TB_N);          // out-of-range write while armed
+                    4: xw(A_TTB, 8'h01);         // A2: capture option is pulse shape too
+                    5: xw(A_PWH, 8'h01);
                 endcase
                 xr(A_CTRL); check(rd == 8'h00, "write while armed cleared PROG_ARM");
                 st; check(rd[S_PERR], "write while armed set PROTOCOL_ERROR");
+                if (which == 4) begin xr(A_TTB); check(rd == 8'h01, "TTB_CTRL write while armed took effect"); end
+                if (which == 5) begin xr(A_PWH); check(rd == 8'h01, "PULSE_WIDTH_H write while armed took effect"); end
                 xw(A_FIRE, 8'h00); tick(40);
                 check(pulse_cnt == c0 && prog_cycles == p0, "following strobe emits no pulse");
             end
@@ -455,9 +511,10 @@ module tb_antifuse_spi_regs;
     //        spurious CS_N rise inside a frame, or a missed CS_N rise between
     //        two frames.
     // Claim: a program pulse needs a committed FIRE frame (command byte 0xF8)
-    // while armed, and no defined-register frame (command bytes 0x00..0x05 and
-    // 0x80..0x85, any data) is within Hamming distance 3 of 0xF8 -- so no
-    // fault in FM1..FM3 turns a host sequence that contains no FIRE into a pulse.
+    // while armed, and no defined-register frame (command bytes 0x00..0x07,
+    // 0x09..0x0B and their 0x80|addr write forms after A2, any data) is within
+    // Hamming distance 3 of 0xF8 -- so no fault in FM1..FM3 turns a host
+    // sequence that contains no FIRE into a pulse.
 
     // Program-capable commands: every 8-bit command byte, three data bytes, armed
     // and unarmed. Exactly the FIRE command with the arm in place may pulse.
@@ -507,21 +564,24 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
-    // FM1: every defined-register frame the host can legitimately issue (all 12
-    // command bytes, a spread of data bytes), each of its 16 bits flipped, in the
-    // armed and the unarmed state. None of the 2 x 12 x 6 x 16 faulted frames
-    // may produce a pulse.
+    // FM1: every defined-register frame the host can legitimately issue (all 22
+    // command bytes after A2, a spread of data bytes), each of its 16 bits
+    // flipped, in the armed and the unarmed state. None of the 2 x 22 x 6 x 16
+    // faulted frames may produce a pulse.
     task t_single_bit_flip_never_fires;
         integer ar, ci, di, bit;
-        reg [7:0] cmdb, datb;
+        reg [7:0] cmdb, datb, ad;
         reg [15:0] fr;
         begin
             begin_test("single_bit_flip_of_any_register_frame_never_fires");
             sh = 4;
             for (ar = 0; ar < 2; ar = ar + 1)
-                for (ci = 0; ci < 12; ci = ci + 1)
+                for (ci = 0; ci < 22; ci = ci + 1)
                     for (di = 0; di < 6; di = di + 1) begin
-                        cmdb = (ci < 6) ? ci : (8'h80 | (ci - 6));
+                        // register addresses 0x00..0x07 and 0x09..0x0B, reads then writes
+                        ad = (ci < 11) ? ci : ci - 11;
+                        if (ad > 7'h07) ad = ad + 8'd1;
+                        cmdb = (ci < 11) ? ad : (8'h80 | ad);
                         datb = (di == 0) ? 8'h00 : (di == 1) ? 8'h01 : (di == 2) ? 8'h03 :
                                (di == 3) ? 8'h04 : (di == 4) ? 8'h07 : 8'hFF;
                         for (bit = 0; bit < 16; bit = bit + 1) begin
@@ -630,12 +690,12 @@ module tb_antifuse_spi_regs;
     endtask
 
     // One rejected transaction per pulse: a 16-bit frame at the fastest
-    // supported SCLK (8 clk period) takes ~140 clk, the longest pulse is 255.
+    // supported SCLK (8 clk period) takes ~140 clk; the pulse here is 255.
     task t_neg_busy_writes_program;
         integer which;
         begin
             begin_test("busy_writes_rejected_during_program_pulse");
-            for (which = 0; which < 7; which = which + 1) begin
+            for (which = 0; which < 9; which = which + 1) begin
                 hard_reset; sh = 4;
                 xw(A_ROW, 4 % TB_N); xw(A_COL, 6 % TB_N); xw(A_PW, 8'd255);
                 xw(A_CTRL, 8'h01); c0 = pulse_cnt; r0 = read_cnt;
@@ -648,18 +708,22 @@ module tb_antifuse_spi_regs;
                     3: xw(A_CTRL, 8'h01);
                     4: xw(A_CTRL, 8'h04);
                     5: xw(A_FIRE, 8'h00);                    // second FIRE while the pulse runs
+                    6: xw(A_TTB, 8'h03);                     // A2 registers are frozen during the pulse too
+                    7: xw(A_PWH, 8'h01);
                     default: st;
                 endcase
-                if (which == 6) check(rd[S_BUSY], "STATUS read during pulse shows BUSY");
+                if (which == 8) check(rd[S_BUSY], "STATUS read during pulse shows BUSY");
                 check(prog_en, "pulse still running after the transaction");
                 wait_idle;
                 check(pulse_cnt == c0 + 1 && last_len == 255, "single full-length pulse");
                 check(pulse_row == (4 % TB_N) && pulse_col == (6 % TB_N) && stab_viol == 0, "target frozen during pulse");
                 check(read_cnt == r0, "no read started during/after pulse");
                 xr(A_PW); check(rd == 8'd255, "PULSE_WIDTH unchanged");
+                xr(A_PWH); check(rd == 8'h00, "PULSE_WIDTH_H unchanged");
+                xr(A_TTB); check(rd == 8'h00, "TTB_CTRL unchanged");
                 xr(A_CTRL); check(rd == 8'h00, "CTRL clear after pulse");
                 st;
-                if (which == 6) check(!rd[S_PERR], "legal STATUS read during pulse is not an error");
+                if (which == 8) check(!rd[S_PERR], "legal STATUS read during pulse is not an error");
                 else check(rd[S_PERR], "BUSY write -> PROTOCOL_ERROR");
                 sh = 8;
             end
@@ -1068,10 +1132,395 @@ module tb_antifuse_spi_regs;
         end
     endtask
 
+    // ---- time-to-breakdown capture (amendment A2, #780) ----------------------
+    // bd_detect is driven relative to the pulse; cycle 1 is the first prog_en
+    // cycle. Every case checks its own stimulus through the monitor: bd1_cyc -
+    // pe_c0 is the cycle in which the DUT's first synchronizer stage captured
+    // bd_detect. TTB_TIME counts complete clk cycles from the prog_en rise to
+    // the start of that cycle, so a capture in cycle n reads back as n - 1.
+    task t_ttb_registers;
+        begin
+            begin_test("ttb_registers_reset_and_decode");
+            hard_reset;
+            xr(A_TTB);    check(rd == 8'h00, "TTB_CTRL reset 0x00");
+            xr(A_TTB_ST); check(rd == 8'h00, "TTB_STATUS reset 0x00");
+            ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME reset 0x0000");
+            xr(A_PWH);    check(rd == 8'h00, "PULSE_WIDTH_H reset 0x00");
+            for (n = 0; n < 4; n = n + 1) begin
+                xw(A_TTB, n); xr(A_TTB); check(rd == n, "TTB_CTRL readback");
+            end
+            xw(A_TTB, 8'h00);
+            for (n = 0; n < 5; n = n + 1) begin
+                case (n)
+                    0: v = 8'h00; 1: v = 8'h01; 2: v = 8'h7F; 3: v = 8'h80;
+                    default: v = 8'hFF;
+                endcase
+                xw(A_PWH, v); xr(A_PWH); check(rd == v, "PULSE_WIDTH_H readback");
+            end
+            xw(A_PWH, 8'h00);
+            st; check(!rd[S_PERR], "legal TTB_CTRL and PULSE_WIDTH_H writes raise no error");
+            // TTB_CTRL bits [7:2] are reserved: the write is rejected whole
+            xw(A_TTB, 8'h01);
+            for (n = 2; n < 8; n = n + 1) begin
+                xw(A_TTB, 8'h01 | (8'h01 << n)); xr(A_TTB);
+                check(rd == 8'h01, "TTB_CTRL reserved-bit write left the register");
+                st; check(rd[S_PERR], "TTB_CTRL reserved-bit write -> PROTOCOL_ERROR");
+            end
+            // the capture result is read-only
+            xw(A_TTB, 8'h00); xw(A_TTB_ST, 8'hFF); xw(A_TTL, 8'hFF); xw(A_TTH, 8'hFF);
+            xr(A_TTB_ST); check(rd == 8'h00, "TTB_STATUS is read-only");
+            ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME is read-only");
+            st; check(rd[S_PERR], "TTB_STATUS / TTB_TIME write -> PROTOCOL_ERROR");
+            // 0x08 is no register: its write frame is 3 bits from FIRE (A1 rule)
+            xr(A_NONE); check(rd == 8'h00, "address 0x08 reads 0");
+            st; check(rd[S_PERR], "address 0x08 read -> PROTOCOL_ERROR");
+            xw(A_NONE, 8'hFF); st; check(rd[S_PERR], "address 0x08 write -> PROTOCOL_ERROR");
+            xr(A_PWH); check(rd == 8'h00, "address 0x08 write changed nothing");
+            end_test;
+        end
+    endtask
+
+    // A1 claim C1 after A2: no defined-register frame is within 3 bits of FIRE.
+    task t_a2_distance;
+        integer a, dmin, ndef;
+        reg [7:0] cb;
+        begin
+            begin_test("a2_defined_frames_keep_distance_from_fire");
+            dmin = 8; ndef = 0;
+            for (a = 0; a <= 8'h0B; a = a + 1) begin
+                if (a != 8'h08) begin
+                    for (k = 0; k < 2; k = k + 1) begin
+                        cb = (k == 0) ? a : (a | 8'h80);
+                        if (popcnt(cb ^ 8'hF8) < dmin) dmin = popcnt(cb ^ 8'hF8);
+                        ndef = ndef + 1;
+                    end
+                end
+            end
+            check(ndef == 22, "eleven defined registers, read and write frames");
+            check(dmin >= 4, "every defined-register command byte is at least 4 bits from FIRE (0xF8)");
+            cb = 8'h88;
+            check(popcnt(cb ^ 8'hF8) < 4, "a write frame to 0x08 would be 3 bits from FIRE");
+            $display("[MEAS] a2: minimum Hamming distance of the %0d defined-register command bytes from FIRE = %0d",
+                     ndef, dmin);
+            end_test;
+        end
+    endtask
+
+    // With TTB_CTRL at its reset value the pulse is the pre-A2 fixed-width
+    // pulse and bd_detect changes nothing.
+    task t_ttb_default_unchanged;
+        begin
+            begin_test("ttb_default_pulse_unchanged_when_disabled");
+            for (n = 0; n < 5; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt;
+                case (n)
+                    0: begin v = 8'd1;   k = 0;   vh = 8'h00; end   // width low byte, bd cycle (0 = none)
+                    1: begin v = 8'd2;   k = 1;   vh = 8'h00; end
+                    2: begin v = 8'd16;  k = 5;   vh = 8'h00; end
+                    3: begin v = 8'd255; k = 100; vh = 8'h00; end
+                    default: begin v = 8'd255; k = 200; vh = 8'h01; end
+                endcase
+                xw(A_ROW, 8'd1); xw(A_COL, 8'd1); xw(A_PW, v); xw(A_PWH, vh); xw(A_CTRL, 8'h01);
+                fire; if (k) bd_in_cycle(k);
+                wait_pulse; tick(10);
+                check(pulse_cnt == c0 + 1 && last_len == v + 256 * vh, "pulse length is the pre-A2 fixed width");
+                if (k) check(bd1_cyc - pe_c0 == k, "stimulus: bd_detect captured in cycle k");
+                xr(A_TTB_ST); check(rd == 8'h00, "TTB_STATUS stays 0 with capture disabled");
+                ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME stays 0 with capture disabled");
+                st; check(rd[S_DONE] && !rd[S_PERR], "PROG_DONE set, no error");
+            end
+            // bd_detect high before and through a pulse, capture disabled
+            hard_reset; sh = 4; bd_detect = 1'b1; c0 = pulse_cnt;
+            xw(A_PW, 8'd9); xw(A_CTRL, 8'h01); fire; wait_pulse; tick(10);
+            check(pulse_cnt == c0 + 1 && last_len == 9, "pulse unchanged with bd_detect high and capture disabled");
+            xr(A_TTB_ST); check(rd == 8'h00, "no capture with TTB_CTRL = 0");
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // PULSE_WIDTH_H widens the pulse to 16 bits without a prescaler.
+    task t_ttb_pulse_width_16;
+        begin
+            begin_test("pulse_width_16bit_range");
+            // {PULSE_WIDTH_H, PULSE_WIDTH} = 256, 511, 32768, 65280 and 65535 clk cycles.
+            // The high byte goes first: a low byte of 0 is accepted only under a nonzero high byte.
+            for (n = 0; n < 5; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt;
+                case (n)
+                    0: begin v = 8'h00; vh = 8'h01; end
+                    1: begin v = 8'hFF; vh = 8'h01; end
+                    2: begin v = 8'h00; vh = 8'h80; end
+                    3: begin v = 8'h00; vh = 8'hFF; end
+                    default: begin v = 8'hFF; vh = 8'hFF; end
+                endcase
+                xw(A_PWH, vh); xw(A_PW, v); xw(A_CTRL, 8'h01); fire; wait_pulse; tick(10);
+                check(pulse_cnt == c0 + 1 && last_len == v + 256 * vh, "pulse is {PULSE_WIDTH_H, PULSE_WIDTH} cycles");
+                xr(A_PWH); check(rd == vh, "PULSE_WIDTH_H readback");
+                st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE after the wide pulse");
+            end
+            // a byte may be 0 only while the other byte is nonzero: the width is never 0
+            hard_reset; sh = 4;
+            xw(A_PWH, 8'h01); xw(A_PW, 8'h00); xr(A_PW);
+            check(rd == 8'h00, "low byte 0 accepted under a nonzero PULSE_WIDTH_H");
+            st; check(!rd[S_PERR], "no error for a low byte of 0 with PULSE_WIDTH_H = 1");
+            xw(A_PWH, 8'h00); xr(A_PWH);
+            check(rd == 8'h01, "PULSE_WIDTH_H = 0 rejected while the low byte is 0");
+            st; check(rd[S_PERR], "PULSE_WIDTH_H = 0 with a zero low byte -> PROTOCOL_ERROR");
+            xw(A_PW, 8'd9); xw(A_PWH, 8'h00); xr(A_PWH);
+            check(rd == 8'h00, "PULSE_WIDTH_H = 0 accepted once the low byte is nonzero");
+            st; check(!rd[S_PERR], "no error for PULSE_WIDTH_H = 0 with a nonzero low byte");
+            xw(A_PWH, 8'h01); xw(A_PW, 8'h00); c0 = pulse_cnt; xw(A_CTRL, 8'h01); fire; wait_pulse; tick(10);
+            check(pulse_cnt == c0 + 1 && last_len == 256, "width 0x0100 pulses 256 cycles");
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // TTB_END_ON_DETECT = 0: the count is latched, the pulse runs all PULSE_WIDTH cycles.
+    task t_ttb_detect_hold;
+        begin
+            begin_test("ttb_detect_mid_pulse_holds_full_pulse");
+            for (n = 0; n < 4; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt;
+                case (n) 0: k = 20; 1: k = 2; 2: k = 39; default: k = 40; endcase
+                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h01);
+                fire; bd_in_cycle(k); wait_idle; tick(4);
+                check(bd1_cyc - pe_c0 == k, "stimulus: bd_detect captured in cycle k");
+                check(pulse_cnt == c0 + 1 && last_len == 40, "hold: pulse runs the full PULSE_WIDTH");
+                xr(A_TTB_ST); check(rd == TS_DET, "TTB_STATUS = detected only");
+                ttb_time_rd;  check({th, tl} == k - 1, "TTB_TIME = complete cycles before the capture cycle");
+                st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE set, no error");
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // No bd_detect through the pulse: the sample is right-censored at the pulse length.
+    task t_ttb_no_detect;
+        begin
+            begin_test("ttb_no_detect_is_right_censored");
+            for (n = 0; n < 4; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt;
+                case (n)
+                    0: begin eod = 0; v = 8'd1;  end
+                    1: begin eod = 0; v = 8'd40; end
+                    2: begin eod = 1; v = 8'd1;  end
+                    default: begin eod = 1; v = 8'd40; end
+                endcase
+                ttb_setup(8'd1, 8'd2, v, 8'h00, 8'h01 | (eod << 1));
+                fire; wait_pulse; tick(4);
+                check(pulse_cnt == c0 + 1 && last_len == v, "no detect: pulse runs the full PULSE_WIDTH");
+                xr(A_TTB_ST); check(rd == TS_CENS, "TTB_STATUS = right-censored only");
+                ttb_time_rd;  check({th, tl} == v, "TTB_TIME = the pulse length");
+                st; check(rd[S_DONE] && !rd[S_PERR], "PROG_DONE set, no error");
+            end
+            // a bd_detect that rises after prog_en fell is not a detection of this pulse
+            hard_reset; sh = 4; c0 = pulse_cnt;
+            ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h01);
+            fire; bd_in_running_cycle(41); wait_idle; tick(4);
+            check(pulse_cnt == c0 + 1 && last_len == 40, "pulse ran to its full length");
+            xr(A_TTB_ST); check(rd == TS_CENS, "a detect after the pulse leaves the sample right-censored");
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // A detect in the first prog_en cycle, and one already high at the pulse start.
+    task t_ttb_first_cycle;
+        begin
+            begin_test("ttb_detect_in_first_cycle");
+            for (n = 0; n < 2; n = n + 1) begin
+                hard_reset; sh = 4; eod = n; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h01 | (eod << 1));
+                fire; bd_in_cycle(1); wait_idle; tick(4);
+                check(bd1_cyc - pe_c0 == 1, "stimulus: bd_detect captured in cycle 1");
+                xr(A_TTB_ST); check(rd == TS_DET_FIRST, "TTB_STATUS = detected in the first cycle");
+                ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME = 0");
+                if (eod) check(pulse_cnt == c0 + 1 && last_len == 3, "end on detect: pulse is 3 cycles");
+                else      check(pulse_cnt == c0 + 1 && last_len == 40, "hold: pulse runs 40 cycles");
+            end
+            for (n = 0; n < 2; n = n + 1) begin
+                hard_reset; sh = 4; eod = n; bd_detect = 1'b1; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h01 | (eod << 1));
+                fire; wait_pulse; tick(4);
+                xr(A_TTB_ST); check(rd == TS_DET_FIRST, "bd_detect high before the pulse reads as first cycle");
+                ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME = 0");
+                if (eod) check(pulse_cnt == c0 + 1 && last_len == 1, "end on detect: pulse is cut to 1 cycle");
+                else      check(pulse_cnt == c0 + 1 && last_len == 40, "hold: pulse runs 40 cycles");
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // TTB_END_ON_DETECT = 1: prog_en falls 2 clk cycles after the capture edge.
+    task t_ttb_end_on_detect;
+        begin
+            begin_test("ttb_end_on_detect_truncates_pulse");
+            for (n = 0; n < 6; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt; p0 = prog_cycles;
+                case (n) 0: k = 1; 1: k = 2; 2: k = 10; 3: k = 20; 4: k = 39; default: k = 40; endcase
+                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h03);
+                fire; bd_in_cycle(k); wait_idle; tick(4);
+                check(bd1_cyc - pe_c0 == k, "stimulus: bd_detect captured in cycle k");
+                if (k <= 38)
+                    check(pulse_cnt == c0 + 1 && last_len == k + 2, "pulse ends 2 cycles after the capture edge");
+                else
+                    check(pulse_cnt == c0 + 1 && last_len == 40, "a detect in the last two cycles finds the pulse over");
+                xr(A_TTB_ST); check(rd == ((k == 1) ? (TS_DET_FIRST) : (TS_DET)), "TTB_STATUS = detected");
+                ttb_time_rd;  check({th, tl} == k - 1, "TTB_TIME = complete cycles before the capture cycle");
+                st; check(rd[S_DONE] && !rd[S_BUSY] && !rd[S_PERR], "PROG_DONE set, BUSY clear, no error");
+                check(!pump_en && !prog_en, "pump_en and prog_en low after the truncated pulse");
+                xr(A_CTRL); check(rd == 8'h00, "PROG_ARM cleared by the truncation");
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // Resolution and latency, measured: a bd_detect rise in every cycle of a
+    // 24-cycle pulse. This is the evidence for the figures in
+    // spec/time-to-breakdown-decision.md; run at TB_HALF = 25 for the 20 MHz ns.
+    task t_ttb_latency_sweep;
+        begin
+            begin_test("ttb_latency_sweep_every_cycle");
+            sh = 4;
+            // hold: TTB_TIME is n - 1 for a capture in every cycle n = 1..24
+            for (n = 1; n <= 24; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd24, 8'h00, 8'h01);
+                fire; bd_in_cycle(n); wait_idle; tick(4);
+                check(bd1_cyc - pe_c0 == n, "stimulus: bd_detect captured in cycle n");
+                check(pulse_cnt == c0 + 1 && last_len == 24, "hold: full pulse");
+                ttb_time_rd;  check({th, tl} == n - 1, "TTB_TIME = n - 1");
+                xr(A_TTB_ST); check(rd == ((n == 1) ? (TS_DET_FIRST) : (TS_DET)), "TTB_STATUS");
+            end
+            // end on detect: prog_en is n + 2 cycles
+            for (n = 1; n <= 22; n = n + 1) begin
+                hard_reset; sh = 4; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd24, 8'h00, 8'h03);
+                fire; bd_in_cycle(n); wait_idle; tick(4);
+                check(bd1_cyc - pe_c0 == n, "stimulus: bd_detect captured in cycle n");
+                check(pulse_cnt == c0 + 1 && last_len == n + 2, "end on detect: pulse is n + 2 cycles");
+                ttb_time_rd;  check({th, tl} == n - 1, "TTB_TIME = n - 1");
+            end
+            $display("[MEAS] ttb: clk period %0d ns. TTB_TIME = n - 1 for a bd_detect rise in every cycle n = 1..24: resolution 1 clk = %0d ns",
+                     2 * TB_HALF, 2 * TB_HALF);
+            $display("[MEAS] ttb: timestamp latency 0 clk after the capture edge; TTB_END_ON_DETECT ends prog_en 2 clk (%0d ns) after the capture edge",
+                     4 * TB_HALF);
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // Reset truncates a captured pulse and clears the capture; a detect still
+    // inside the synchronizer records nothing.
+    task t_ttb_reset_during_pulse;
+        begin
+            begin_test("ttb_reset_during_captured_pulse");
+            // 1. reset while the detect is inside the synchronizer (bd_1 high, not yet latched)
+            for (n = 0; n < 2; n = n + 1) begin
+                hard_reset; sh = 4; eod = n; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd200, 8'h00, 8'h01 | (eod << 1));
+                fire; bd_in_cycle(5); tick(1);
+                check(prog_en && dut.bd_1 && !dut.bd_2, "detect inside the synchronizer, pulse running");
+                #1 rst_n = 1'b0; #1;
+                check(!prog_en && !busy && !pump_en, "prog_en, BUSY and pump_en drop immediately on reset");
+                tick(4); rst_n = 1'b1; tick(8);          // bd_detect stays high across the reset
+                tick(20);
+                check(pulse_cnt == c0 + 1, "the truncated pulse is the only one");
+                xr(A_TTB);    check(rd == 8'h00, "reset restored TTB_CTRL");
+                xr(A_TTB_ST); check(rd == 8'h00, "reset cleared TTB_STATUS");
+                ttb_time_rd;  check({th, tl} == 16'h0000, "reset cleared TTB_TIME");
+                xr(A_PWH);    check(rd == 8'h00, "reset restored PULSE_WIDTH_H");
+                xr(A_PW);     check(rd == 8'h01, "reset restored PULSE_WIDTH");
+                st; check(rd == 8'h00, "STATUS clean after reset");
+            end
+            // 2. reset after the latch, while the pulse still runs (hold option)
+            hard_reset; sh = 4; c0 = pulse_cnt;
+            ttb_setup(8'd1, 8'd2, 8'hE8, 8'h03, 8'h01);       // 1000 cycles
+            fire; bd_in_cycle(5); tick(6);
+            ttb_time_rd;
+            check({th, tl} == 16'd4 && prog_en, "count latched while the pulse runs on");
+            #1 rst_n = 1'b0; #1;
+            check(!prog_en && !busy, "prog_en drops immediately on reset");
+            tick(4); rst_n = 1'b1; tick(8); tick(20);
+            check(pulse_cnt == c0 + 1, "no pulse after release");
+            xr(A_TTB_ST); check(rd == 8'h00, "reset cleared the latched result");
+            ttb_time_rd;  check({th, tl} == 16'h0000, "reset cleared the latched count");
+            // 3. bd_detect high while idle records nothing; the next captured pulse is clean
+            bd_detect = 1'b1; tick(30);
+            xr(A_TTB_ST); check(rd == 8'h00, "bd_detect while idle records nothing");
+            bd_detect = 1'b0; tick(4);
+            xw(A_TTB, 8'h01); xw(A_PW, 8'd40); xw(A_CTRL, 8'h01); c0 = pulse_cnt;
+            fire; bd_in_cycle(7); wait_idle; tick(4);
+            check(bd1_cyc - pe_c0 == 7, "stimulus: bd_detect captured in cycle 7");
+            check(pulse_cnt == c0 + 1 && last_len == 40, "capture runs again after the reset");
+            xr(A_TTB_ST); check(rd == TS_DET, "TTB_STATUS = detected");
+            ttb_time_rd;  check({th, tl} == 16'd6, "TTB_TIME = 6");
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // The result holds until the next accepted arm clears it, as PROG_DONE is cleared.
+    task t_ttb_result_lifetime;
+        begin
+            begin_test("ttb_result_cleared_by_next_arm");
+            hard_reset; sh = 4;
+            ttb_setup(8'd1, 8'd2, 8'd20, 8'h00, 8'h01);
+            fire; bd_in_cycle(5); wait_idle; tick(4);
+            xr(A_TTB_ST); check(rd == TS_DET, "result present after the pulse");
+            xw(A_CTRL, 8'h04); wait_idle;                   // a read strobe between the pulses
+            xr(A_TTB_ST); check(rd == TS_DET, "a read strobe leaves the result");
+            ttb_time_rd;  check({th, tl} == 16'd4, "TTB_TIME readback");
+            xw(A_CTRL, 8'h01);
+            xr(A_TTB_ST); check(rd == 8'h00, "the next accepted arm clears TTB_STATUS");
+            ttb_time_rd;  check({th, tl} == 16'h0000, "the next accepted arm clears TTB_TIME");
+            st; check(!rd[S_DONE], "the same arm clears PROG_DONE");
+            tick(TB_TIMEOUT + 20);
+            xr(A_TTB_ST); check(rd == 8'h00, "an arm that times out leaves no result");
+            // the next pulse, capture switched off, leaves zeros as well
+            xw(A_TTB, 8'h00); xw(A_PW, 8'd40); xw(A_CTRL, 8'h01); c0 = pulse_cnt;
+            fire; bd_in_cycle(6); wait_idle; tick(4);
+            check(pulse_cnt == c0 + 1 && last_len == 40, "pulse with capture off");
+            xr(A_TTB_ST); check(rd == 8'h00, "no result with capture off");
+            ttb_time_rd;  check({th, tl} == 16'h0000, "TTB_TIME stays 0 with capture off");
+            sh = 8;
+            end_test;
+        end
+    endtask
+
+    // A pulse launched from fire_wait (PUMP_WAIT_EN = 1) is captured from its own prog_en rise.
+    task t_ttb_after_pump_wait;
+        begin
+            begin_test("ttb_capture_after_pump_ready_wait");
+            if (TB_PUMP_WAIT == 0) begin
+                skipped = 1'b1;
+            end else begin
+                hard_reset; sh = 4; pump_ready = 1'b0; c0 = pulse_cnt;
+                ttb_setup(8'd1, 8'd2, 8'd40, 8'h00, 8'h01);
+                fire; tick(120);
+                check(busy && !prog_en, "held in fire_wait while pump_ready is low");
+                pump_ready = 1'b1;
+                bd_in_running_cycle(10); wait_idle; tick(4);
+                check(bd1_cyc - pe_c0 == 10, "stimulus: bd_detect captured in cycle 10 of the delayed pulse");
+                check(pulse_cnt == c0 + 1 && last_len == 40, "full pulse after the wait");
+                xr(A_TTB_ST); check(rd == TS_DET, "TTB_STATUS = detected");
+                ttb_time_rd;  check({th, tl} == 16'd9, "TTB_TIME counts from the delayed prog_en rise");
+                st; check(rd[S_DONE] && !rd[S_PERR], "PROG_DONE set, no error");
+            end
+            sh = 8;
+            end_test;
+        end
+    endtask
+
     initial begin : main
         #1;
-        $display("antifuse_spi_regs bench: N=%0d AW=%0d READ_SETTLE=%0d ARM_TIMEOUT=%0d PUMP_WAIT_EN=%0d",
-                 TB_N, AW, TB_SETTLE, TB_TIMEOUT, TB_PUMP_WAIT);
+        $display("antifuse_spi_regs bench: N=%0d AW=%0d READ_SETTLE=%0d ARM_TIMEOUT=%0d PUMP_WAIT_EN=%0d clk_period_ns=%0d",
+                 TB_N, AW, TB_SETTLE, TB_TIMEOUT, TB_PUMP_WAIT, 2 * TB_HALF);
         hard_reset;
         t_reset_values;
         t_rw_all_registers;
@@ -1108,6 +1557,18 @@ module tb_antifuse_spi_regs;
         t_pump_undervoltage_timeout_and_read;
         t_pump_reset_during_startup;
         t_pump_timeout_boundary_wait;
+        t_ttb_registers;
+        t_a2_distance;
+        t_ttb_default_unchanged;
+        t_ttb_pulse_width_16;
+        t_ttb_detect_hold;
+        t_ttb_no_detect;
+        t_ttb_first_cycle;
+        t_ttb_end_on_detect;
+        t_ttb_latency_sweep;
+        t_ttb_reset_during_pulse;
+        t_ttb_result_lifetime;
+        t_ttb_after_pump_wait;
         begin_test("global_monitors");
         check(excl_viol == 0, "prog_en/read_en/arm/pump_en exclusion held for the whole run");
         check(stab_viol == 0, "row/col stable during every pulse");
@@ -1118,8 +1579,9 @@ module tb_antifuse_spi_regs;
         $finish;
     end
 
+    // 20 million clk cycles, whatever TB_HALF is
     initial begin
-        #200_000_000;
+        #(TB_HALF * 40_000_000);
         $display("RESULT: FAIL watchdog timeout");
         $finish;
     end

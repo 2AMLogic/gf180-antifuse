@@ -32,6 +32,7 @@ module antifuse_digital_top #(
     output wire                 prog_en,
     output wire                 read_en,
     input  wire                 sense_in,
+    input  wire                 bd_detect,   // breakdown detect, 1 = detected (A2, #780; source pending #783)
     output wire                 busy,
     output wire                 pump_en,     // HV pump enable from sequencer ARM (#639)
     input  wire                 pump_ready   // HV pump settled indicator (#639)
@@ -57,7 +58,7 @@ module antifuse_digital_top #(
         .miso(miso), .miso_oe(miso_oe),
         .row_sel(row_sel), .col_sel(col_sel),
         .prog_en(prog_en), .read_en(read_en),
-        .sense_in(sense_in), .busy(busy),
+        .sense_in(sense_in), .bd_detect(bd_detect), .busy(busy),
         .pump_en(pump_en), .pump_ready(pump_ready)
     );
 
