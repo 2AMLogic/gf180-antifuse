@@ -9,15 +9,18 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 import re
+import sys
 
 import pad_config as cfg
 
 HERE = Path(__file__).resolve().parent
 ROOT = cfg.ROOT
+sys.path.insert(0, str(HERE.parent))
+from native_deck import cdl_line  # noqa: E402
+
 STDCELL_CDL = HERE / "padring/stdcell_subset.cdl"
 IO_CDL = HERE / "padring/io_subset.cdl"
 LEGS_SPICE = ROOT / "layout/demo_legs/reference.spice"
-RES_SHEET_OHM_PER_SQUARE = 2000.0  # ppolyf_u_2k_6p0 body in the 6.0 V area
 
 # Foundry IO blackbox pin orders (exact match to gf180mcu_fd_io.cdl / LEF).
 IO_SUBCKT_PINS = {
@@ -110,32 +113,22 @@ def digital_cdl_subckt(pnr_dir: Path) -> tuple[list[str], list[str]]:
 
 
 def translate_analog_spice_to_cdl(text: str) -> str:
-    """Translate repository analog SPICE subcircuits (array / demo_legs) to native CDL."""
+    """Translate repository analog SPICE subcircuits (array / demo_legs) to native CDL.
+
+    Poly-resistor and transistor cards take the shared ``cdl_line``; capacitors
+    and hierarchical instances stay here, because ``cdl_line`` reads every
+    instance but a poly resistor as a transistor.
+    """
     out = []
     for line in text.splitlines():
         fields = line.split()
         if not fields:
             out.append(line)
             continue
-        if fields[0].startswith("X") and " ppolyf_u" in line:
-            size = {
-                key: float(val.rstrip("u"))
-                for key, val in (f.split("=") for f in fields if f.startswith(("r_width=", "r_length=")))
-            }
-            ohms = RES_SHEET_OHM_PER_SQUARE * size["r_length"] / size["r_width"]
-            area = size["r_length"] * size["r_width"]
-            edge = 2.0 * (size["r_length"] + size["r_width"])
-            body = (
-                " ".join(fields[1:])
-                .replace("r_width=", "W=")
-                .replace("r_length=", "L=")
-                .replace(" m=1", f" R={ohms:g} A={area:g} P={edge:g}")
-            )
-            out.append("R" + fields[0][1:] + " " + body)
-        elif fields[0].startswith("X") and len(fields) >= 6 and fields[5].startswith(("nfet_", "pfet_")):
-            if fields[-1] != "m=1" or not fields[-2].startswith("nf="):
-                raise ValueError(f"Unrecognized transistor multiplicity: {line}")
-            out.append("M" + fields[0][1:] + " " + " ".join(fields[1:-2]))
+        if fields[0].startswith("X") and (
+            " ppolyf_u" in line or (len(fields) >= 6 and fields[5].startswith(("nfet_", "pfet_")))
+        ):
+            out.append(cdl_line(line))
         elif fields[0].startswith("XC") and len(fields) >= 4 and fields[3].startswith("cap_"):
             out.append("C" + fields[0][1:] + " " + " ".join(fields[1:]).replace("c_width=", "w=").replace("c_length=", "l="))
         else:

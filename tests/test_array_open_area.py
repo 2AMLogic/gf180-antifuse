@@ -1,5 +1,6 @@
 """Regression checks for projected empty area of the unfilled addressed array."""
 
+from collections import Counter
 import gzip
 import hashlib
 import importlib.util
@@ -13,8 +14,10 @@ try:
 except ImportError:
     db = None
 
-ARRAY = Path(__file__).resolve().parents[1] / "layout/array_32x32"
+ROOT = Path(__file__).resolve().parents[1]
+ARRAY = ROOT / "layout/array_32x32"
 REPEAT = ARRAY / "compact/repeats/linux-x86_64"
+ORIENTATION_REPEAT = ARRAY / "compact/orientation-repeats/linux-x86_64"
 DISPUTED = ("MDN.10c", "MDN.5c", "MDP.4b")
 
 
@@ -407,6 +410,235 @@ class UbuntuRepeatTest(unittest.TestCase):
         self.assertIn("DRC RESULT: FAILURE (259 violation(s))", log)
         self.assertIn("DRC Total Run time", log)
         self.assertNotRegex(log, r"(?m)^ERROR")
+
+
+class OrientationRepeatHelperTest(unittest.TestCase):
+    """The orientation summary and the limits check read what the deck reports, nothing else."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "orientation_repeat", ARRAY / "compact/orientation_repeat.py"
+        )
+        cls.repeater = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.repeater)
+
+    def test_orientation_comes_from_the_variant_or_the_listed_reference(self):
+        database = (
+            "<report-database><cells>"
+            "<cell><name>top</name><variant/><references></references></cell>"
+            "<cell><name>dev</name><variant>r0</variant><layout-name>dev</layout-name>"
+            "<references><ref><parent>top</parent><trans>r0 *1 0,0</trans></ref></references></cell>"
+            "<cell><name>dev</name><variant>r90</variant><layout-name>dev$VAR1</layout-name>"
+            "<references><ref><parent>top</parent><trans>r90 *1 30,0</trans></ref></references></cell>"
+            "<cell><name>pair</name><variant/><layout-name>pair</layout-name>"
+            "<references><ref><parent>top</parent><trans>r180 *1 0,0</trans></ref>"
+            "<ref><parent>top</parent><trans>r270 *1 5,0</trans></ref></references></cell>"
+            "</cells><items/></report-database>"
+        )
+        placed = self.repeater.rotations(database)
+        self.assertEqual(placed, {"top": [], "dev:r0": ["r0"], "dev:r90": ["r90"],
+                                  "pair": ["r180", "r270"]})
+        polygon = ("polygon: (0.11,-2;0.11,2;0.27,2;0.27,-2)",)
+        markers = Counter({("MDN.10d", "dev:r90", polygon): 2,
+                           ("MDN.10d", "pair", ("edge: (0,0;1,0)",)): 1,
+                           ("MDN.17", "dev:r90", ("edge: (0,0;1,0)",)): 3})
+        self.assertEqual(self.repeater.by_orientation(markers, placed),
+                         {"dev": {"r0": 0, "r90": 2}, "pair": {"r180/r270": 1}})
+        self.assertEqual(self.repeater.mdn10d({"markers": markers}),
+                         Counter({("MDN.10d", "dev:r90", polygon): 2,
+                                  ("MDN.10d", "pair", ("edge: (0,0;1,0)",)): 1}))
+        self.assertEqual(self.repeater.mdn10d_summary({"markers": markers, "text": database}),
+                         {"by_cell": {"dev:r90": 2, "pair": 1},
+                          "by_orientation": {"dev": {"r0": 0, "r90": 2}, "pair": {"r180/r270": 1}},
+                          "total": 3})
+
+    def test_limits_sort_the_markers_of_both_array_controls(self):
+        masters = {cell: 2 for cell in self.repeater.EXCEPTED}
+        broke = self.repeater.exception_limits({**masters, "ldn20": 1}, {**masters, "ldn20": 2})
+        self.assertEqual(broke["as_committed"],
+                         {"on_excepted_masters": masters, "outside_the_exception": {"ldn20": 1}})
+        self.assertEqual(broke["rotated_90"],
+                         {"on_excepted_masters": masters, "on_other_cells": {"ldn20": 2}})
+        self.assertFalse(broke["rotation_control_holds"])
+        holds = self.repeater.exception_limits(masters, {"ldn20": 2, "ldn25": 2})
+        self.assertEqual(holds["as_committed"]["outside_the_exception"], {})
+        self.assertEqual(holds["rotated_90"]["on_excepted_masters"], {})
+        self.assertEqual(holds["rotated_90"]["on_other_cells"], {"ldn20": 2, "ldn25": 2})
+        self.assertTrue(holds["rotation_control_holds"])
+        self.assertEqual(holds["record"], "spec/mdn-10d-orientation-exception-decision.md")
+        self.assertEqual(holds["excepted_masters"], list(self.repeater.EXCEPTED))
+
+
+class UbuntuOrientationRepeatTest(unittest.TestCase):
+    """The Ubuntu orientation controls are bound to their databases, their logs and the macOS controls."""
+
+    STEM = {"isolated": "orientation-control", "as_committed": "rotation-control-r0",
+            "rotated_90": "rotation-control-r90"}
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "orientation_repeat", ARRAY / "compact/orientation_repeat.py"
+        )
+        cls.repeater = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.repeater)
+        cls.record = json.loads((ORIENTATION_REPEAT / "evidence.json").read_text())
+        cls.native_drc = json.loads((ARRAY / "compact/evidence.json").read_text())["native_drc"]
+
+    def reports(self, control):
+        """Both databases of one control, read through the paths the record gives."""
+        return tuple(self.repeater.read(ORIENTATION_REPEAT / control[side][name])
+                     for side, name in (("macos_arm64", "database"), ("rerun", "raw_report")))
+
+    def test_mdn10d_markers_match_macos_marker_by_marker(self):
+        self.assertEqual(sorted(self.record["controls"]), ["as_committed", "isolated", "rotated_90"])
+        for key, control in self.record["controls"].items():
+            macos, rerun = self.reports(control)
+            self.assertEqual(self.repeater.mdn10d(macos), self.repeater.mdn10d(rerun), key)
+            comparison = control["comparison"]
+            self.assertEqual(comparison, self.repeater.compare(macos, rerun), key)
+            self.assertEqual(comparison["only_in_rerun"], 0, key)
+            self.assertEqual(control["rules_only_on_this_host"], {}, key)
+            self.assertTrue(set(control["rules_only_in_macos"]) <= set(DISPUTED), key)
+            self.assertEqual(sum(control["rules_only_in_macos"].values()), comparison["only_in_first"], key)
+            self.assertTrue(control["MDN.10d"]["markers_identical"], key)
+            self.assertTrue(control["MDN.10d"]["counts_identical"], key)
+
+    def test_mdn10d_counts_by_cell_and_orientation_match_macos(self):
+        for key, control in self.record["controls"].items():
+            macos, rerun = self.reports(control)
+            for side, report in zip(("macos_arm64", "rerun"), (macos, rerun)):
+                counted = control["MDN.10d"][side]
+                self.assertEqual(counted["by_orientation"],
+                                 self.repeater.by_orientation(report["markers"],
+                                                              self.repeater.rotations(report["text"])),
+                                 (key, side))
+                by_cell = Counter(cell for (_, cell, _) in self.repeater.mdn10d(report).elements())
+                self.assertEqual(counted["by_cell"], dict(sorted(by_cell.items())), (key, side))
+                self.assertEqual(counted["total"], sum(counted["by_cell"].values()))
+            self.assertEqual(control["MDN.10d"]["macos_arm64"], control["MDN.10d"]["rerun"], key)
+        recorded = {"isolated": self.native_drc["orientation_control"]["MDN.10d_marker_cells"]}
+        for key in ("as_committed", "rotated_90"):
+            recorded[key] = self.native_drc["array_rotation_control"][key]["MDN.10d_marker_cells"]
+        for key, control in self.record["controls"].items():
+            self.assertEqual(control["MDN.10d"]["rerun"]["by_cell"], recorded[key], key)
+        rerun = {key: control["MDN.10d"]["rerun"]["by_orientation"]
+                 for key, control in self.record["controls"].items()}
+        self.assertEqual(rerun["isolated"], {"nfet_10v0_asym": {"r0": 0, "r90": 2}})
+        self.assertEqual(rerun["as_committed"], {cell: {"r90": 2} for cell in self.repeater.EXCEPTED})
+        self.assertEqual(rerun["rotated_90"], {"ldn20": {"r90": 2}, "ldn25": {"r270": 2}})
+
+    def test_exception_limits_hold_on_ubuntu(self):
+        limits = self.record["exception_limits"]
+        totals = {key: {cell: sum(turns.values())
+                        for cell, turns in control["MDN.10d"]["rerun"]["by_orientation"].items()}
+                  for key, control in self.record["controls"].items()}
+        self.assertEqual(limits,
+                         self.repeater.exception_limits(totals["as_committed"], totals["rotated_90"]))
+        self.assertEqual(limits["as_committed"]["on_excepted_masters"],
+                         {cell: 2 for cell in self.repeater.EXCEPTED})
+        self.assertEqual(limits["as_committed"]["outside_the_exception"], {})
+        self.assertEqual(limits["rotated_90"]["on_excepted_masters"], {})
+        self.assertEqual(limits["rotated_90"]["on_other_cells"], {"ldn20": 2, "ldn25": 2})
+        self.assertTrue(limits["rotation_control_holds"])
+
+    def test_excepted_masters_are_the_ones_the_decision_record_names(self):
+        text = (ROOT / "spec/mdn-10d-orientation-exception-decision.md").read_text()
+        decision = text.split("## Decision")[1].split("## Limits")[0]
+        named = re.findall(r"`(cell_candidate2\w*)`", decision)
+        self.assertEqual(sorted(self.repeater.EXCEPTED), sorted(named))
+
+    def test_as_committed_control_agrees_with_the_ubuntu_production_run(self):
+        control = self.record["controls"]["as_committed"]
+        production = self.repeater.read(ARRAY / "compact" / self.native_drc["ubuntu_x86_64"]["database"])
+        rerun = self.reports(control)[1]
+        self.assertFalse(rerun["markers"] - production["markers"])
+        self.assertEqual(self.repeater.mdn10d(production), self.repeater.mdn10d(rerun))
+
+    def test_record_is_bound_to_the_committed_files(self):
+        binary = self.record["klayout_binary"]
+        self.assertRegex(binary["version"], r"^KLayout \d+\.\d+\.\d+")
+        self.assertTrue(binary["same_as_ubuntu_production_run"])
+        self.assertEqual(binary["sha256"], self.native_drc["ubuntu_x86_64"]["klayout_binary_sha256"])
+        self.assertEqual(self.record["host"]["machine"], "x86_64")
+        self.assertEqual(self.record["host"]["system"], "Linux")
+
+        def fingerprint(path):
+            return hashlib.sha256((ORIENTATION_REPEAT / path).read_bytes()).hexdigest()
+
+        for key, control in self.record["controls"].items():
+            macos, rerun = control["macos_arm64"], control["rerun"]
+            self.assertEqual(fingerprint(macos["database"]), macos["database_sha256"], key)
+            for name, digested in (("raw_report", "raw_report_sha256"), ("log", "log_sha256")):
+                self.assertEqual(fingerprint(rerun[name]), rerun[digested], (key, name))
+            self.assertEqual(rerun["deck_exit_status"], 0, key)
+            self.assertEqual(rerun["deck_sha256"], self.native_drc["deck_sha256"], key)
+            self.assertEqual(rerun["deck"],
+                             {"variant": "D", "decks": "all" if key == "isolated" else "ldnmos",
+                              "threads": "1"}, key)
+            self.assertEqual(rerun["input_sha256"], self.record["inputs"][key]["gds_sha256"], key)
+            self.assertNotEqual(macos["generator"], rerun["generator"], key)
+            self.assertEqual(macos["klayout_binary_sha256"],
+                             self.native_drc["macos_arm64"]["klayout_binary_sha256"], key)
+        inputs = self.record["inputs"]
+        self.assertEqual(inputs["isolated"]["gds_sha256"],
+                         self.native_drc["orientation_control"]["gds_sha256"])
+        self.assertEqual(inputs["as_committed"]["gds_sha256"], self.native_drc["gds_sha256"])
+        self.assertEqual(inputs["as_committed"]["gds_sha256"],
+                         hashlib.sha256((ARRAY / "array_32x32.gds").read_bytes()).hexdigest())
+        self.assertEqual(inputs["rotated_90"]["gds_sha256"],
+                         self.native_drc["array_rotation_control"]["rotated_gds_sha256"])
+        self.assertEqual(self.record["ldnmos_rule_sha256"],
+                         self.native_drc["orientation_control"]["deck_rule"]["sha256"])
+
+    def test_evidence_summary_links_the_ubuntu_databases(self):
+        binary = self.record["klayout_binary"]
+        prefix = "orientation-repeats/linux-x86_64/"
+        linked = self.native_drc["orientation_control"]["ubuntu_x86_64"]
+        rerun = self.record["controls"]["isolated"]["rerun"]
+        self.assertEqual((linked["database"], linked["log"], linked["record"]),
+                         (prefix + "orientation-control.lyrdb.gz", prefix + "orientation-control.log.gz",
+                          prefix + "evidence.json"))
+        self.assertEqual(linked["date"], rerun["date"])
+        self.assertEqual(linked["klayout_binary_sha256"], binary["sha256"])
+        self.assertEqual(linked["klayout_cli"], binary["version"].removeprefix("KLayout "))
+        self.assertEqual(linked["declared_categories"], rerun["category_count"])
+        self.assertEqual(linked["marker_count"], rerun["total"])
+        self.assertEqual(linked["rule_counts"], rerun["rule_counts"])
+        self.assertEqual(linked["MDN.10d_marker_cells"],
+                         self.record["controls"]["isolated"]["MDN.10d"]["rerun"]["by_cell"])
+        self.assertEqual(linked["MDN.10d_markers"], {"rotated_original": 2, "unrotated_original": 0})
+        self.assertTrue(linked["MDN.10d_markers_identical_to_macos"])
+        linked = self.native_drc["array_rotation_control"]["ubuntu_x86_64"]
+        self.assertEqual(linked["record"], prefix + "evidence.json")
+        self.assertEqual(linked["date"], self.record["controls"]["as_committed"]["rerun"]["date"])
+        self.assertEqual(linked["klayout_binary_sha256"], binary["sha256"])
+        self.assertTrue(linked["MDN.10d_markers_identical_to_macos"])
+        for key in ("as_committed", "rotated_90"):
+            control = self.record["controls"][key]
+            self.assertEqual(linked[key]["database"], prefix + self.STEM[key] + ".lyrdb.gz")
+            self.assertEqual(linked[key]["log"], prefix + self.STEM[key] + ".log.gz")
+            self.assertEqual(linked[key]["rule_counts"], control["rerun"]["rule_counts"])
+            self.assertEqual(linked[key]["MDN.10d_marker_cells"], control["MDN.10d"]["rerun"]["by_cell"])
+
+    def test_logs_show_each_deck_running_to_completion(self):
+        for key, control in self.record["controls"].items():
+            rerun = control["rerun"]
+            with gzip.open(ORIENTATION_REPEAT / rerun["log"], "rt") as stream:
+                log = stream.read()
+            self.assertIn("Number of threads for DRC functions: 1", log, key)
+            self.assertIn("Run mode: deep", log, key)
+            self.assertIn("Executing rule MDN.10d", log, key)
+            self.assertIn(f"DRC RESULT: FAILURE ({rerun['total']} violation(s))", log, key)
+            self.assertIn("DRC Total Run time", log, key)
+            self.assertNotRegex(log, r"(?m)^ERROR")
+            selected = set(re.search(r"(?m)^.*Selected decks: (.*)$", log).group(1).split(", "))
+            if rerun["deck"]["decks"] == "ldnmos":
+                self.assertEqual(selected, {"ldnmos"}, key)
+            else:
+                self.assertTrue({"ldnmos", "ldpmos"} <= selected, key)
+            self.assertIn("DRC Run Report: " + self.STEM[key] + ".lyrdb", log, key)
 
 
 if __name__ == "__main__":

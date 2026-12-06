@@ -1,0 +1,369 @@
+{
+  "target": "mdn10d_orientation_controls",
+  "macos_record": "../../evidence.json",
+  "inputs": {
+    "isolated": {
+      "built_by": "orientation_control.py --output",
+      "gds_sha256": "987a981c0763b5ba4a090fac696d84deca05d28f8aa3bd0eb82ed800bc5476b2"
+    },
+    "as_committed": {
+      "source": "array_32x32.gds",
+      "gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"
+    },
+    "rotated_90": {
+      "built_by": "orientation_control.py --rotated-array",
+      "gds_sha256": "4ba07a3a24d7eacadfa15737f4c1aa051b3004a7cb784f3054fc282ff3ed0699"
+    }
+  },
+  "ldnmos_rule_sha256": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+  "controls": {
+    "isolated": {
+      "macos_arm64": {
+        "database": "../../orientation-control.lyrdb.gz",
+        "database_sha256": "cb0eab28e7693acd3b2a7c88a38a90fe11a8432bdfb7f1efac59f3d6e3790b98",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+        "generator": "drc: script='/Users/rwalters/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+        "total": 53,
+        "rule_counts": {
+          "CO.4": 32,
+          "DBU": 1,
+          "DCF.1b": 1,
+          "DF.6_MV": 4,
+          "M1.4": 1,
+          "M2.4": 1,
+          "M3.4": 1,
+          "M4.4": 1,
+          "M5.4": 1,
+          "MDN.10c": 2,
+          "MDN.10d": 2,
+          "MT.3": 1,
+          "PL.4_MV": 4,
+          "PL.8": 1
+        },
+        "category_count": 772
+      },
+      "rerun": {
+        "date": "2026-12-06",
+        "raw_report": "orientation-control.lyrdb.gz",
+        "log": "orientation-control.log.gz",
+        "raw_report_sha256": "3b4f6098fd67c2a232fc82b58192d16169d24c1feaa07c0a9a2cbe22aff6a55b",
+        "log_sha256": "d1fca0b1b24e2825fba3ffd5ac1bed3ef3a6d8faf8f098aaa632f125a4807d24",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_exit_status": 0,
+        "elapsed_deck_s": 4.4,
+        "ruby_version": "3.2.3",
+        "generator": "drc: script='/home/ubuntu/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+        "input_sha256": "987a981c0763b5ba4a090fac696d84deca05d28f8aa3bd0eb82ed800bc5476b2",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "deck": {
+          "variant": "D",
+          "decks": "all",
+          "threads": "1"
+        },
+        "total": 51,
+        "rule_counts": {
+          "CO.4": 32,
+          "DBU": 1,
+          "DCF.1b": 1,
+          "DF.6_MV": 4,
+          "M1.4": 1,
+          "M2.4": 1,
+          "M3.4": 1,
+          "M4.4": 1,
+          "M5.4": 1,
+          "MDN.10d": 2,
+          "MT.3": 1,
+          "PL.4_MV": 4,
+          "PL.8": 1
+        },
+        "category_count": 772
+      },
+      "comparison": {
+        "markers_identical": false,
+        "only_in_first": 2,
+        "only_in_rerun": 0,
+        "rule_delta_rerun_minus_first": {
+          "MDN.10c": -2
+        },
+        "declared_categories_identical": true,
+        "database_identical_except_generator": false
+      },
+      "rules_only_in_macos": {
+        "MDN.10c": 2
+      },
+      "rules_only_on_this_host": {},
+      "MDN.10d": {
+        "macos_arm64": {
+          "by_cell": {
+            "nfet_10v0_asym:r90": 2
+          },
+          "by_orientation": {
+            "nfet_10v0_asym": {
+              "r0": 0,
+              "r90": 2
+            }
+          },
+          "total": 2
+        },
+        "rerun": {
+          "by_cell": {
+            "nfet_10v0_asym:r90": 2
+          },
+          "by_orientation": {
+            "nfet_10v0_asym": {
+              "r0": 0,
+              "r90": 2
+            }
+          },
+          "total": 2
+        },
+        "markers_identical": true,
+        "counts_identical": true
+      }
+    },
+    "as_committed": {
+      "macos_arm64": {
+        "database": "../../rotation-control-r0.lyrdb.gz",
+        "database_sha256": "a8df90a6e38b8e720afa10c383235e4d8f7f9a060dd9d7a77b2f2d9861c15229",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+        "generator": "drc: script='/Users/rwalters/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+        "total": 62,
+        "rule_counts": {
+          "MDN.10c": 6,
+          "MDN.10d": 8,
+          "MDN.17": 3,
+          "MDN.5c": 45
+        },
+        "category_count": 35
+      },
+      "rerun": {
+        "date": "2026-12-06",
+        "raw_report": "rotation-control-r0.lyrdb.gz",
+        "log": "rotation-control-r0.log.gz",
+        "raw_report_sha256": "4f7f6b22c48bdbdc4eb23be219e124ad723097305debe6c2235c460daecc3284",
+        "log_sha256": "b1d5e7151072c06b973466624266f11a1fced8ecd9f18fe11dd5ba4b948f590f",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_exit_status": 0,
+        "elapsed_deck_s": 4.6,
+        "ruby_version": "3.2.3",
+        "generator": "drc: script='/home/ubuntu/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+        "input_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "deck": {
+          "variant": "D",
+          "decks": "ldnmos",
+          "threads": "1"
+        },
+        "total": 11,
+        "rule_counts": {
+          "MDN.10d": 8,
+          "MDN.17": 3
+        },
+        "category_count": 35
+      },
+      "comparison": {
+        "markers_identical": false,
+        "only_in_first": 51,
+        "only_in_rerun": 0,
+        "rule_delta_rerun_minus_first": {
+          "MDN.10c": -6,
+          "MDN.5c": -45
+        },
+        "declared_categories_identical": true,
+        "database_identical_except_generator": false
+      },
+      "rules_only_in_macos": {
+        "MDN.10c": 6,
+        "MDN.5c": 45
+      },
+      "rules_only_on_this_host": {},
+      "MDN.10d": {
+        "macos_arm64": {
+          "by_cell": {
+            "cell_candidate2_A2x_G2x_acc": 2,
+            "cell_candidate2_A2x_Gmin_acc": 2,
+            "cell_candidate2_Amin_G2x_acc": 2,
+            "cell_candidate2_acc": 2
+          },
+          "by_orientation": {
+            "cell_candidate2_A2x_G2x_acc": {
+              "r90": 2
+            },
+            "cell_candidate2_A2x_Gmin_acc": {
+              "r90": 2
+            },
+            "cell_candidate2_Amin_G2x_acc": {
+              "r90": 2
+            },
+            "cell_candidate2_acc": {
+              "r90": 2
+            }
+          },
+          "total": 8
+        },
+        "rerun": {
+          "by_cell": {
+            "cell_candidate2_A2x_G2x_acc": 2,
+            "cell_candidate2_A2x_Gmin_acc": 2,
+            "cell_candidate2_Amin_G2x_acc": 2,
+            "cell_candidate2_acc": 2
+          },
+          "by_orientation": {
+            "cell_candidate2_A2x_G2x_acc": {
+              "r90": 2
+            },
+            "cell_candidate2_A2x_Gmin_acc": {
+              "r90": 2
+            },
+            "cell_candidate2_Amin_G2x_acc": {
+              "r90": 2
+            },
+            "cell_candidate2_acc": {
+              "r90": 2
+            }
+          },
+          "total": 8
+        },
+        "markers_identical": true,
+        "counts_identical": true
+      }
+    },
+    "rotated_90": {
+      "macos_arm64": {
+        "database": "../../rotation-control-r90.lyrdb.gz",
+        "database_sha256": "7407ce74e60c0f13e47ee877fe13a611cbd5478021f62dba0005b93212f57c24",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "227b0d4c1d9e92d31e0882f1f0f0f840163eccc3615b8a5a28dd43b8450ee2cf",
+        "generator": "drc: script='/Users/rwalters/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+        "total": 58,
+        "rule_counts": {
+          "MDN.10c": 6,
+          "MDN.10d": 4,
+          "MDN.17": 3,
+          "MDN.5c": 45
+        },
+        "category_count": 35
+      },
+      "rerun": {
+        "date": "2026-12-06",
+        "raw_report": "rotation-control-r90.lyrdb.gz",
+        "log": "rotation-control-r90.log.gz",
+        "raw_report_sha256": "d4fe8ed56a68569e46747f5585f48426b7730e548b1cc055a2bb05b12bdac2ff",
+        "log_sha256": "bdc6449865b58ed93f695868eb57f1837200c593eee2ca4d295430f447bf2c9d",
+        "klayout_cli": "0.30.12",
+        "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+        "deck_exit_status": 0,
+        "elapsed_deck_s": 4.7,
+        "ruby_version": "3.2.3",
+        "generator": "drc: script='/home/ubuntu/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+        "input_sha256": "4ba07a3a24d7eacadfa15737f4c1aa051b3004a7cb784f3054fc282ff3ed0699",
+        "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+        "deck": {
+          "variant": "D",
+          "decks": "ldnmos",
+          "threads": "1"
+        },
+        "total": 7,
+        "rule_counts": {
+          "MDN.10d": 4,
+          "MDN.17": 3
+        },
+        "category_count": 35
+      },
+      "comparison": {
+        "markers_identical": false,
+        "only_in_first": 51,
+        "only_in_rerun": 0,
+        "rule_delta_rerun_minus_first": {
+          "MDN.10c": -6,
+          "MDN.5c": -45
+        },
+        "declared_categories_identical": true,
+        "database_identical_except_generator": false
+      },
+      "rules_only_in_macos": {
+        "MDN.10c": 6,
+        "MDN.5c": 45
+      },
+      "rules_only_on_this_host": {},
+      "MDN.10d": {
+        "macos_arm64": {
+          "by_cell": {
+            "ldn20": 2,
+            "ldn25": 2
+          },
+          "by_orientation": {
+            "ldn20": {
+              "r90": 2
+            },
+            "ldn25": {
+              "r270": 2
+            }
+          },
+          "total": 4
+        },
+        "rerun": {
+          "by_cell": {
+            "ldn20": 2,
+            "ldn25": 2
+          },
+          "by_orientation": {
+            "ldn20": {
+              "r90": 2
+            },
+            "ldn25": {
+              "r270": 2
+            }
+          },
+          "total": 4
+        },
+        "markers_identical": true,
+        "counts_identical": true
+      }
+    }
+  },
+  "klayout_binary": {
+    "path": "/usr/bin/klayout",
+    "version": "KLayout 0.30.12",
+    "sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+    "same_as_ubuntu_production_run": true
+  },
+  "host": {
+    "system": "Linux",
+    "release": "7.0.0-1018-aws",
+    "machine": "x86_64",
+    "os": "Ubuntu 24.04.4 LTS",
+    "package": "klayout 0.30.12-1 amd64"
+  },
+  "exception_limits": {
+    "record": "spec/mdn-10d-orientation-exception-decision.md",
+    "excepted_masters": [
+      "cell_candidate2_acc",
+      "cell_candidate2_A2x_G2x_acc",
+      "cell_candidate2_A2x_Gmin_acc",
+      "cell_candidate2_Amin_G2x_acc"
+    ],
+    "as_committed": {
+      "on_excepted_masters": {
+        "cell_candidate2_A2x_G2x_acc": 2,
+        "cell_candidate2_A2x_Gmin_acc": 2,
+        "cell_candidate2_Amin_G2x_acc": 2,
+        "cell_candidate2_acc": 2
+      },
+      "outside_the_exception": {}
+    },
+    "rotated_90": {
+      "on_excepted_masters": {},
+      "on_other_cells": {
+        "ldn20": 2,
+        "ldn25": 2
+      }
+    },
+    "rotation_control_holds": true
+  },
+  "as_committed_markers_all_in_ubuntu_production_run": true
+}

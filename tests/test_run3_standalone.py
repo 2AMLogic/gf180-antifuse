@@ -7,14 +7,18 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 STANDALONE = ROOT / "layout/run3_standalone"
 sys.path.insert(0, str(STANDALONE))
 sys.path.insert(0, str(STANDALONE / "padring"))
+sys.path.insert(0, str(STANDALONE.parent))
 
 import build_padring  # noqa: E402
+import native_deck  # noqa: E402
 import pad_config as cfg  # noqa: E402
+import reference_cdl as refcdl  # noqa: E402
 
 
 def _sha256(path: Path) -> str:
@@ -214,6 +218,64 @@ class TestRun3Standalone(unittest.TestCase):
                 self.assertNotIn("run3_standalone_array_32x32", geom["by_cell"])
                 self.assertNotIn("antifuse_digital_top", geom["by_cell"])
                 self.assertNotIn("demo_legs", geom["by_cell"])
+
+
+class TestReferenceCdlTranslator(unittest.TestCase):
+    def test_resistor_and_transistor_cards_take_the_shared_translation(self) -> None:
+        for card, cdl in (
+            ("XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1",
+             "RRB BL RB_TOP VSS ppolyf_u_2k_6p0 W=2u L=7.5u R=7500 A=15 P=19"),
+            ("XM1 BL WL CN VB nfet_10v0_asym L=0.60u W=8u nf=2 m=1",
+             "MM1 BL WL CN VB nfet_10v0_asym L=0.60u W=8u"),
+        ):
+            with self.subTest(card=card):
+                self.assertEqual(refcdl.translate_analog_spice_to_cdl(card), cdl)
+
+    def test_sheet_resistance_follows_the_shared_constant(self) -> None:
+        card = "XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=4u m=1"
+        self.assertEqual(
+            refcdl.translate_analog_spice_to_cdl(card),
+            "RRB BL RB_TOP VSS ppolyf_u_2k_6p0 W=2u L=4u R=4000 A=8 P=12",
+        )
+        with mock.patch.object(native_deck, "RES_SHEET_OHM_PER_SQUARE", 1000.0):
+            self.assertEqual(
+                refcdl.translate_analog_spice_to_cdl(card),
+                "RRB BL RB_TOP VSS ppolyf_u_2k_6p0 W=2u L=4u R=2000 A=8 P=12",
+            )
+
+    def test_capacitors_and_hierarchical_instances_stay_local_to_the_translator(self) -> None:
+        """cdl_line reads every instance but a poly resistor as a transistor, so it cannot take these."""
+        cap = "XC1 CN PL cap_nmos_03v3 c_width=1.0u c_length=0.28u m=1"
+        call = "XPG PROG_EN READ_EN VDD VSS BLG_I VPP program_leg"
+        self.assertEqual(
+            refcdl.translate_analog_spice_to_cdl(cap), "CC1 CN PL cap_nmos_03v3 w=1.0u l=0.28u m=1"
+        )
+        self.assertEqual(refcdl.translate_analog_spice_to_cdl(call), call)
+        for card in (cap, call):
+            with self.subTest(card=card), self.assertRaisesRegex(ValueError, "Unrecognized transistor multiplicity"):
+                native_deck.cdl_line(card)
+
+    def test_transistor_card_without_finger_multiplicity_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "Unrecognized transistor multiplicity"):
+            refcdl.translate_analog_spice_to_cdl("XM1 BL WL CN VB nfet_10v0_asym L=0.60u W=8u m=2")
+
+    def test_deck_lines_and_blank_lines_pass_through_without_the_trailing_newline(self) -> None:
+        text = ".subckt demo_legs PROG_EN READ_EN\n\n.ends\n"
+        self.assertEqual(
+            refcdl.translate_analog_spice_to_cdl(text), ".subckt demo_legs PROG_EN READ_EN\n\n.ends"
+        )
+
+    def test_full_die_references_regenerate_byte_for_byte(self) -> None:
+        """array_32x32 and demo_top read committed array references; the region_i macro is a KLayout build."""
+        pad_meta = json.loads((STANDALONE / "padring/padring_meta.json").read_text())
+        for variant, array_ref in (
+            ("array_32x32", ROOT / "layout/array_32x32/reference.spice"),
+            ("demo_top", ROOT / "layout/array_3x3/reference.spice"),
+        ):
+            with self.subTest(variant=variant):
+                committed = (STANDALONE / "variants" / variant / "reference.cdl").read_bytes()
+                regenerated = refcdl.build_variant_cdl(variant, array_ref.read_text(), pad_meta)
+                self.assertEqual(regenerated.encode("utf-8"), committed)
 
 
 if __name__ == "__main__":
