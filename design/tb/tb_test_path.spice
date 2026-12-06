@@ -1,0 +1,44 @@
+* gf180-antifuse: elaboration, control-gate truth-table and calibration-rung
+* check for the bit-line test path netlist (design/netlists/test_path.spice,
+* issue #781).
+*
+* NOT a design result and NOT evidence: typical corner only, nothing cornered.
+* It proves the derived netlist elaborates against the pinned PDK model files
+* (incl. the three ppolyf_u_2k_6p0 calibration resistors), that every control
+* gate is EN & ~PROG_EN (a program pulse turns each switch off whatever its
+* bench enable holds), and that each calibration rung selected on its own
+* measures its own nominal resistance through the common switch. The PVT
+* record is sim/run3-test-path/.
+*
+* Run through design/check-netlists.sh, which materializes models.spice.
+
+.include models.spice
+.include test_path.spice
+
+VDD vdd 0 DC 3.3
+VE0 e0 0 DC 0
+VE1 e1 0 DC 3.3
+
+* truth table: TS_EN = 1 in both; PROG_EN = 0 (XI0) and 3.3 V (XI1)
+VP0 p0 0 DC 0
+VP1 p1 0 DC 3.3
+XI0 p0 e1 e0 e0 e0 e0 e0 e0 vdd 0 blg0 btf0 btp0 bts0 test_path
+XI1 p1 e1 e0 e0 e0 e0 e0 e0 vdd 0 blg1 btf1 btp1 bts1 test_path
+
+* one calibration rung at a time, bit line held at 1.0 V, PROG_EN = 0
+VBLA blga 0 DC 1.0
+XIA p0 e0 e0 e0 e0 e1 e0 e0 vdd 0 blga bfa bpa btsa test_path
+VBLB blgb 0 DC 1.0
+XIB p0 e0 e0 e0 e0 e0 e1 e0 vdd 0 blgb bfb bpb btsb test_path
+VBLC blgc 0 DC 1.0
+XIC p0 e0 e0 e0 e0 e0 e0 e1 vdd 0 blgc bfc bpc btsc test_path
+VBLD blgd 0 DC 1.0
+XID p0 e0 e0 e0 e1 e0 e0 e0 vdd 0 blgd bfd bpd btsd test_path
+
+.control
+op
+print v(xi0.g_t) v(xi0.g_n) v(xi0.g_p) v(xi0.g_s) v(xi0.g_a) v(xi0.g_b) v(xi0.g_c)
+print v(xi1.g_t)
+print i(vbla) i(vblb) i(vblc) i(vbld)
+.endc
+.end

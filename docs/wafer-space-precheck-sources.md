@@ -296,6 +296,16 @@ openings of 60 × 60 µm at 104 µm pitch along the horizontal edges and
 exactly once at fixed coordinates, and replaces their contents with ID
 graphics on Metal1 to Metal5; `--id` must be 8 characters.
 
+**Re-read 2026-12-06 (#781).** `git ls-remote` on the same repository and a
+shallow clone put its head at `2b68a0be44a27d319cd87eb17259a815968503af`
+(2026-12-04, "chore: update librelane and pdk (#53)"), one commit after S13.
+That commit changes two files: the Makefile's `PDK_COMMIT` (open-pdks
+`2fdf40d5` in S16 becomes `90e033ba`) and `flake.lock`. `precheck.py` and
+everything under `scripts/klayout/` are byte-identical to `493be696`, so S2
+and S14 stand at the head, including the stage order, the four forbidden
+layers of S15 and `check_mask.drc`'s acceptance of additional pad openings.
+What the new PDK pin changes in the decks of S16 was not re-read.
+
 **S15.** `scripts/klayout/check_size.py` at `493be696`: the top cell must
 start at (0, 0); its dbu must be exactly 0.001 µm; these layers must be
 empty: Via5 82/0, MetalTop 53/0, ESD 24/0 and FuseWindow_D/POLYFUSE 96/0
