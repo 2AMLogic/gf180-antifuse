@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sys
 import tempfile
@@ -46,6 +47,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
 sys.path.insert(0, str(ROOT / "scripts"))
+from harness import evidence_store as ES  # noqa: E402
+from harness import report as R  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 import check_markdown_tables as CMT  # noqa: E402
 
@@ -241,7 +244,7 @@ class Model(unittest.TestCase):
             wrote = []
             with mock.patch.object(RE, "run_dir_for_rendering", return_value=root), \
                     mock.patch.object(RE.M, "load_deck", return_value=bad), \
-                    mock.patch.object(RE.R, "write_once", side_effect=lambda *a: wrote.append(a)), \
+                    mock.patch.object(R, "write_once", side_effect=lambda *a: wrote.append(a)), \
                     mock.patch.object(RE, "THIS_DIR", root):
                 self.assertEqual(RE.render_only(RECORD_ID, None), 1)
             self.assertEqual(wrote, [])
@@ -592,19 +595,19 @@ class Record(unittest.TestCase):
             repo = Path(tmp)
             exp = repo / "sim" / M.EXPERIMENT
             source = exp / "records" / f"{RECORD_ID}.md"
-            RE.R.write_once(source, "first record")
+            R.write_once(source, "first record")
             snapshot = exp / "netlist-snapshots" / f"{RECORD_ID}.spice"
-            RE.R.write_once(snapshot, DECKS.snapshot())
-            manifest = RE.ES.manifest_path(repo, M.EXPERIMENT, RECORD_ID)
-            RE.R.write_once(manifest, "{}")
+            R.write_once(snapshot, DECKS.snapshot())
+            manifest = ES.manifest_path(repo, M.EXPERIMENT, RECORD_ID)
+            R.write_once(manifest, "{}")
             prov = {**PROV, "inputs": RE.input_hashes(), "decks": ["sig_bl"]}
             (exp / "run-provenance.json").write_text(json.dumps(prov))
             res = M.DeckResult("sig_bl", "pass", [], rows("sig_bl"))
             new_id = "20261206-000000-1234567"
-            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(RE.ES, "manifest_path", return_value=manifest), \
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(ES, "manifest_path", return_value=manifest), \
                     mock.patch.object(RE, "run_dir_for_rendering", return_value=exp), \
                     mock.patch.object(RE.M, "load_deck", return_value=res), \
-                    mock.patch.object(RE.R, "allocate_record_id", return_value=new_id):
+                    mock.patch.object(R, "allocate_record_id", return_value=new_id):
                 self.assertEqual(RE.main(["--correct", RECORD_ID]), 0)
                 text = (exp / "records" / f"{new_id}.md").read_text()
                 self.assertIn(f"**Supersedes**: `{RECORD_ID}`", text)
@@ -640,7 +643,7 @@ class Record(unittest.TestCase):
             (root / "run-provenance.json").write_text(json.dumps({**PROV, "inputs": inputs}))
             args = Namespace(resume=RECORD_ID, only=None)
             pdk = Namespace(variant_dir=exp / "gf180mcuD")
-            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(RE.os.environ), \
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(os.environ), \
                     mock.patch.object(RE, "stage") as stage, mock.patch.object(RE, "submit") as submit, \
                     redirect_stderr(StringIO()) as err:
                 self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)

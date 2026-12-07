@@ -135,6 +135,21 @@ record per sub-configuration.
 fleet). It still keeps this directory's record / append-only conventions; see
 its README.
 
+### The deck-runner lifecycle (`sim/harness/deck_runner.py`)
+
+`run3-pad-source-cell`, `run3-test-path` and `breakdown-detect` submit decks
+(circuit bodies, each with one or more `klt sim` requests) through one shared
+lifecycle instead of a copy each: stage every deck's files and request(s)
+write-once, submit them to the batch fleet, read the saved reports back,
+render the record from the verified inputs, publish the run. A resume never
+rewrites the inputs of a saved report, and `--resume` and `--render` refuse a
+changed input, a different PDK or a deck outside the recorded plan before a
+deck is staged or a byte is written: the recorded input hashes are compared
+with the checkout first, and the netlist snapshot is built from the very bytes
+that were hashed. Each driver keeps its own `plan()`, deck builders, provenance
+content and evidence rules and supplies them to the lifecycle as hooks, so a
+check added to the lifecycle holds for every deck in the family.
+
 ## Evidence store (new runs)
 
 Runs adopting the fleet artifact store (`sim/harness/evidence_store.py`) do

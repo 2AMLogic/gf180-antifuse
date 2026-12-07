@@ -366,6 +366,12 @@ def request(pdk, deck, meas: list[dict], supply: dict) -> dict:
 # Snapshot
 # ---------------------------------------------------------------------------
 
-def snapshot() -> str:
-    """The DUT sources this record's decks wrap, verbatim."""
-    return "\n".join(f"* ===== {p.relative_to(REPO_ROOT)} =====\n{p.read_text()}" for p in M.INPUTS)
+def snapshot(inputs: dict[Path, bytes] | None = None) -> str:
+    """The DUT sources this record's decks wrap, verbatim.
+
+    ``inputs`` is the hashed ``{path: bytes}`` of a run (it may hold more than
+    ``M.INPUTS``, the pad library among them); the snapshot is built from those bytes.
+    """
+    if inputs is None:
+        inputs = {p: p.read_bytes() for p in M.INPUTS}
+    return "\n".join(f"* ===== {p.relative_to(REPO_ROOT)} =====\n{inputs[p].decode()}" for p in M.INPUTS)

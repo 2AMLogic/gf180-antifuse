@@ -64,6 +64,11 @@ GEOMS = tuple(LEAVES)
 # The committed blocks the pad-path decks are built from (included as files).
 PAD_NETLISTS = ("leg_interlock", "program_leg", "ls_hv06", "pg_n06")
 
+#: The committed inputs every record's decks wrap: what a run is hashed on
+#: and what its netlist snapshot freezes, verbatim.
+INPUTS = (SCHEMATIC_CELL, BM.M.WRAPPERS, BM.BD_DIR / "af_breakdown.spice", BM.BD_DIR / "breakdown_params.spice",
+          LAYOUT_REFERENCE, *(REPO_ROOT / "design" / "netlists" / f"{name}.spice" for name in PAD_NETLISTS))
+
 
 def parse_layout_reference(text: str) -> dict[str, dict[str, float | str]]:
     """Drawn geometry per leaf off an LVS reference netlist.

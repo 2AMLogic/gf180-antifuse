@@ -45,6 +45,9 @@ RUNNERS = (
     ("program-bias-scheme", "sim/program-bias-scheme/run_experiment.py", ("M", "RENDER")),
     ("program-read-legs", "sim/program-read-legs/run_experiment.py", ("M", "RENDER")),
     ("programming-yield", "sim/programming-yield/run_experiment.py", ("M", "RENDER")),
+    ("run3-pad-source-cell", "sim/run3-pad-source-cell/run_experiment.py", ("M", "DECKS", "RENDER")),
+    ("run3-test-path", "sim/run3-test-path/run_experiment.py", ("M", "DECKS", "RENDER")),
+    ("breakdown-detect", "sim/breakdown-detect/run_experiment.py", ("M", "DECKS", "RENDER")),
 )
 
 

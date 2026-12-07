@@ -155,7 +155,8 @@ reports named in the manifest, checks the run's DUT hashes against the
 checkout and frozen snapshot, and writes a new record that cites the source.
 Resume also verifies the input hashes before staging a deck. Rendering
 requires one passing unit at each expected coordinate and a finite value for
-each requested measurement.
+each requested measurement. The driver runs on the shared deck-runner
+lifecycle (`sim/harness/deck_runner.py`), which every check above lives in.
 
 ## Layout
 

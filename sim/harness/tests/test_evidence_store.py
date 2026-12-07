@@ -343,6 +343,17 @@ class EvidenceStoreTest(unittest.TestCase):
         self.assertEqual(E.run_dir_for_reading("bench", "old", self.root, run,
                                                klt_cmd=self.klt_get, env=self.env), run)
 
+    def test_run_dir_for_reading_fetches_only_the_named_entries(self):
+        run = self.tmp / "selected"
+        (run / "a").mkdir(parents=True)
+        (run / "a" / "x.log").write_text("x")
+        (run / "a" / "y.log").write_text("yyy")
+        E.publish_run("bench", "rid", run, self.root, klt_cmd=self.klt, env=self.env)
+        base = E.run_dir_for_reading("bench", "rid", self.root, run, klt_cmd=self.klt_get, env=self.env, names={"a/x.log"})
+        self.assertNotEqual(base, run)
+        self.assertEqual((base / "a" / "x.log").read_text(), "x")
+        self.assertFalse((base / "a" / "y.log").exists())
+
     def test_run_dir_for_reading_without_manifest_returns_run_dir(self):
         run = self.root / "sim" / "bench" / "corners" / "never-published"
         self.assertEqual(E.run_dir_for_reading("bench", "never-published", self.root, run,

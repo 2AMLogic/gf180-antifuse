@@ -47,17 +47,14 @@ stdlib only; needs `klt` on PATH and a gf180mcuD install the PDK resolver
 finds (sim/harness/pdk.py).
 """
 
+
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import os
-import shutil
-import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 THIS_DIR = Path(__file__).resolve().parent
@@ -65,9 +62,8 @@ SIM_DIR = THIS_DIR.parent
 REPO_ROOT = SIM_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR))
-from harness import evidence_store as ES  # noqa: E402
+from harness import deck_runner as DR  # noqa: E402
 from harness import klt as K  # noqa: E402
-from harness import report as R  # noqa: E402
 from harness.modload import facade_hooks, load_module  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
@@ -82,115 +78,72 @@ RENDER = load_module(THIS_DIR / "render.py", "sim_rps_render")
 # Library surface of model.py/benches.py/render.py, read through live (see modload.facade_hooks).
 __getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
 
+# This module is the deck-runner's view of the experiment: sim/harness/deck_runner.py
+# reads M, DECKS, RENDER, THIS_DIR and REPO_ROOT through it and calls the hooks below.
+RUNNER = sys.modules[__name__]
+
 
 # ---------------------------------------------------------------------------
-# Provenance
+# What a record is hashed and checked on
 # ---------------------------------------------------------------------------
 
-
-def sha256(path: Path) -> str:
-    import hashlib
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def klt_version() -> str:
-    try:
-        return subprocess.run([*M.BM.KLT_CMD, "--version"], capture_output=True, text=True,
-                              timeout=30).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
+def inputs(pdk=None) -> dict[str, Path]:
+    """The files a record's evidence is hashed on, by the key they are recorded under."""
+    return {p.relative_to(REPO_ROOT).as_posix(): p for p in M.INPUTS}
 
 
-def input_hashes() -> dict[str, str]:
-    paths = [M.SCHEMATIC_CELL, M.BM.M.WRAPPERS, M.BM.BD_DIR / "af_breakdown.spice",
-             M.BM.BD_DIR / "breakdown_params.spice", M.LAYOUT_REFERENCE,
-             *(REPO_ROOT / "design" / "netlists" / f"{name}.spice" for name in M.PAD_NETLISTS)]
-    return {p.relative_to(REPO_ROOT).as_posix(): sha256(p) for p in paths}
+def input_hashes(pdk=None) -> dict[str, str]:
+    return DR.input_hashes(RUNNER, pdk)
+
+
+def provenance_extras(pdk, params: dict) -> dict:
+    """What this experiment records beyond the deck-runner's common provenance."""
+    return {"geometry": {"drawn": M.drawn_geometry(), "access_widths": M.access_widths()},
+            "breakdown_params": params}
 
 
 def provenance(pdk, params: dict, decks) -> str:
-    geometry = {"drawn": M.drawn_geometry(), "access_widths": M.access_widths()}
-    return json.dumps({
-        "git_sha": R.git_short_sha(REPO_ROOT), "dirty": R.git_is_dirty(REPO_ROOT),
-        "issue": M.ISSUE, "klt_version": klt_version(),
-        "pdk": {"variant": pdk.variant, "revision": pdk.revision},
-        "inputs": input_hashes(), "geometry": geometry,
-        "breakdown_params": params, "decks": [d.name for d in decks],
-    }, indent=2, sort_keys=True) + "\n"
+    """The run's `run-provenance.json`."""
+    return DR.provenance(RUNNER, pdk, params, decks=decks)
+
+
+def evidence_problem(res) -> str | None:
+    """None: this experiment's rows carry no engine diagnostic flags, so a saved report is read as it is."""
+    return None
+
+
+def request_units(deck, pdk, params: dict, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
+    """The deck's staged body and its request units: one per process corner for a Monte Carlo deck."""
+    body, meas, supply = DECKS.build(deck, pdk, bdir, params)
+    return {"body.spice": body}, DECKS.requests(deck, pdk, meas, supply, deck.t0)
+
+
+def saved_results(root: Path, names) -> dict:
+    """The recorded decks that were staged; a deck never staged reads "not run" in the record."""
+    return {name: M.load_deck(name, root / name) for name in names if (root / name).is_dir()}
 
 
 # ---------------------------------------------------------------------------
-# Execution
+# Execution: the deck-runner lifecycle (sim/harness/deck_runner.py)
 # ---------------------------------------------------------------------------
-
-
-def persist(bdir: Path, suffix: str, report: dict, *, gz: bool) -> None:
-    """Write ONE parsed klt report write-once in its committed form with its sha256 sidecar."""
-    text, full_sha = R.klt_report_payload(report, indent=2)
-    if gz:
-        path = bdir / f"report{suffix}.json.gz"
-        if path.exists():
-            raise FileExistsError(f"refusing to overwrite existing evidence file: {path}")
-        with gzip.GzipFile(path, "wb", mtime=0) as fh:
-            fh.write(text.encode())
-    else:
-        R.write_once(bdir / f"report{suffix}.json", text)
-    R.write_once(bdir / f"report{suffix}.json.sha256", full_sha + "\n")
-
 
 def has_report(bdir: Path, suffix: str, mc: bool) -> bool:
-    return (bdir / f"report{suffix}.json{'.gz' if mc else ''}").is_file()
+    """Whether one request unit of a deck holds its saved report (gzipped for a Monte Carlo deck)."""
+    return DR.has_report(bdir, suffix, mc)
 
 
 def stage(deck, pdk, params: dict, bdir: Path) -> dict[str, dict] | None:
-    """Write the deck's body and request(s); -> {suffix: request}, or None.
+    """{suffix: request} once the deck's files are staged write-once; None under a saved report they would change.
 
-    A resume never rewrites the inputs of a saved report. When the deck
-    already holds one, its body and requests are regenerated and must be
-    byte-identical (None if they are not), and only a missing request is
-    added. A deck directory without any report is an interrupted attempt and
-    is staged afresh.
+    Only a missing request is added under a saved report, so a partly collected
+    Monte Carlo deck resumes where it stopped.
     """
-    body, meas, supply = DECKS.build(deck, pdk, bdir, params)
-    reqs = DECKS.requests(deck, pdk, meas, supply, deck.t0)
-    files = {"body.spice": body,
-             **{f"request{sfx}.json": json.dumps(req, indent=2) + "\n" for sfx, req in reqs.items()}}
-    saved = [name for name in files if name != "body.spice" and has_report(bdir, name[len("request"):-len(".json")], deck.mc)]
-    if saved:
-        for name, text in files.items():
-            path = bdir / name
-            if path.exists() and path.read_text() != text:
-                return None
-        for name, text in files.items():
-            if not (bdir / name).exists():
-                R.write_once(bdir / name, text)
-        return reqs
-    if bdir.exists():
-        shutil.rmtree(bdir)        # an attempt that never produced a report
-    for name, text in files.items():
-        R.write_once(bdir / name, text)
-    return reqs
+    return DR.stage(RUNNER, deck, pdk, params, bdir=bdir, fill_saved=True)
 
 
 def submit(deck, bdir: Path, suffix: str) -> tuple[str, str | None]:
     """One request to the batch fleet with the standing capacity wait; -> (status, error)."""
-    t0 = time.time()
-    report, err = K.run_klt(bdir / f"request{suffix}.json", bdir / ".work" / f"klt{suffix}", None,
-                            klt_cmd=M.BM.KLT_CMD, retry=K.BACKOFF)
-    status = "submit-error"
-    if report is not None:
-        status = report.get("status", "error")
-        if status not in ("pass", "pass_partial") and report.get("error"):
-            err = err or json.dumps(report["error"])[:2000]
-        persist(bdir, suffix, report, gz=deck.mc)
-    remote = ((report or {}).get("environment") or {}).get("remote")
-    job = ", ".join(K.remote_job_ids([remote]))
-    print(f"   {deck.name}{suffix}: {status} ({time.time() - t0:.0f}s, job {job})"
-          + (f" ERROR {str(err)[:300]}" if err and status not in ("pass", "pass_partial") else ""),
-          flush=True)
-    if status not in ("pass", "pass_partial") and not M.report_paths(bdir):
-        R.write_once(bdir / f"submit-error{suffix}.txt", str(err) + "\n")
-    return status, err
+    return DR.submit(RUNNER, deck, bdir, suffix)
 
 
 def probe(pdk, params: dict, name: str, pick: str | None) -> int:
@@ -225,113 +178,28 @@ def probe(pdk, params: dict, name: str, pick: str | None) -> int:
 
 
 def run(pdk, params: dict, args) -> int:
-    rid = args.resume or R.allocate_record_id(THIS_DIR, REPO_ROOT)
-    root = THIS_DIR / "corners" / rid
-    record = THIS_DIR / "records" / f"{rid}.md"
-    if record.exists():
-        print(f"ERROR: record {rid} already exists; start a new record", file=sys.stderr)
-        return 2
-    only = {x for x in (args.only or "").split(",") if x}
-    unknown = only - {d.name for d in M.plan()}
-    if unknown:
-        print(f"ERROR: unknown deck(s) {sorted(unknown)}", file=sys.stderr)
-        return 2
-    decks = [d for d in M.plan() if not only or d.name in only]
-    os.environ["PDK_ROOT"] = str(pdk.variant_dir.parent)   # stage the exact resolved model tree
-    if args.resume:
-        if not (root / "run-provenance.json").is_file():
-            print(f"ERROR: no run-provenance.json under {rid}; refusing to resume", file=sys.stderr)
-            return 2
-    else:
-        root.mkdir(parents=True, exist_ok=False)
-        R.write_once(root / "run-provenance.json", provenance(pdk, params, decks))
-    print(f"== record {rid}: {len(decks)} deck(s)")
-    results, todo, rc, failed = {}, [], 0, set()
-    for deck in decks:
-        bdir = root / deck.name
-        reqs = stage(deck, pdk, params, bdir)
-        if reqs is None:
-            print(f"ERROR: {deck.name} holds a saved report whose deck or request would change; a resume "
-                  "never rewrites one -- start a new record", file=sys.stderr)
-            return 2
-        if M.report_paths(bdir):
-            res = M.load_deck(deck.name, bdir)
-            if not res.ok:
-                print(f"ERROR: {deck.name} holds a report that did not pass ({res.status}); a resume never "
-                      "rewrites one -- start a new record", file=sys.stderr)
-                return 2
-            missing = {sfx: req for sfx, req in reqs.items() if not has_report(bdir, sfx, deck.mc)}
-            if not missing:
-                results[deck.name] = res
-                print(f"   {deck.name}: {res.status} (saved report reused)", flush=True)
-                continue
-            todo.append((deck, bdir, missing))
-            continue
-        todo.append((deck, bdir, reqs))
-    t_start = time.time()
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:      # fleet submits, not local simulation
-        futures = {ex.submit(submit, deck, bdir, suffix): (deck, bdir)
-                   for deck, bdir, reqs in todo for suffix in reqs}
-        for fut in futures:
-            deck, _bdir = futures[fut]
-            status, _err = fut.result()
-            if status not in ("pass", "pass_partial"):
-                rc = 1
-                failed.add(deck.name)
-        for deck, bdir, _reqs in todo:      # every report of a deck is on disk before it is read
-            results[deck.name] = M.load_deck(deck.name, bdir)
-    print(f"== record {rid}: {len(results)} deck result(s) in {time.time() - t_start:.0f}s", flush=True)
-    if failed:
-        print(f"ERROR: deck(s) without a passing report: {', '.join(sorted(failed))}; the record is NOT "
-              "written -- fix the cause, `--resume` this record id, or start a new record", file=sys.stderr)
-        return rc
-    if args.defer:
-        return rc          # the reports stay under corners/<rid>; --render and --publish finish the record
-    rc |= finish(rid, args.note, complete=not only)
-    return rc
+    """Stage, submit and read back the plan's decks; write and publish the record unless deferred."""
+    return DR.run(RUNNER, pdk, args, params)
 
 
-def finish(rid: str, note: str | None, complete: bool = True) -> int:
+def finish(rid: str, note: str | None, complete: bool = True, *, pdk=None) -> int:
     """Write the record from the run directory's saved reports, then publish the run."""
-    rc = render_only(rid, note, complete=complete)
-    if rc:
-        return rc
-    return ES.publish_for_runner(M.EXPERIMENT, rid, THIS_DIR / "corners" / rid, REPO_ROOT)
+    return DR.finish(RUNNER, rid, note, complete, pdk=pdk)
 
 
 def publish(rid: str) -> int:
     """Store a rendered, unpublished run; the record and the snapshot must already exist."""
-    if not (THIS_DIR / "records" / f"{rid}.md").is_file():
-        print(f"ERROR: records/{rid}.md does not exist; --render first", file=sys.stderr)
-        return 2
-    return ES.publish_for_runner(M.EXPERIMENT, rid, THIS_DIR / "corners" / rid, REPO_ROOT)
+    return DR.publish(RUNNER, rid)
 
 
-def render_only(rid: str, note: str | None, complete: bool = True) -> int:
-    """Write `records/<rid>.md` from the saved reports; submits nothing."""
-    record = THIS_DIR / "records" / f"{rid}.md"
-    if record.exists():
-        print(f"ERROR: record {rid} already exists", file=sys.stderr)
-        return 2
-    root = ES.run_dir_for_reading(M.EXPERIMENT, rid, REPO_ROOT, THIS_DIR / "corners" / rid)
-    prov_path = root / "run-provenance.json"
-    if not prov_path.is_file():
-        print(f"ERROR: no run-provenance.json for {rid}", file=sys.stderr)
-        return 2
-    prov = json.loads(prov_path.read_text())
-    results = {}
-    for name in prov["decks"]:
-        if (root / name).is_dir():
-            results[name] = M.load_deck(name, root / name)
-    if not results:
-        print(f"ERROR: no deck report for {rid}; nothing written", file=sys.stderr)
-        return 2
-    snap = THIS_DIR / "netlist-snapshots" / f"{rid}.spice"
-    if not snap.exists():
-        R.write_once(snap, DECKS.snapshot())
-    R.write_once(record, RENDER.render(rid, results, prov, note, complete=complete and len(results) == len(prov["decks"])))
-    print(f"re-rendered {record.relative_to(REPO_ROOT)} from {len(results)} deck result(s)")
-    return 0
+def run_dir_for_rendering(rid: str) -> Path:
+    """Read an unpublished run from its directory and a published run from its manifest."""
+    return DR.run_dir_for_rendering(RUNNER, rid)
+
+
+def render_only(rid: str, note: str | None, complete: bool = True, *, pdk=None) -> int:
+    """Write `records/<rid>.md` from the saved reports and the verified inputs; submits nothing."""
+    return DR.render_only(RUNNER, rid, note, complete, pdk=pdk)
 
 
 def main(argv: list[str] | None = None) -> int:
