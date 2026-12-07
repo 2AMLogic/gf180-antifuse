@@ -31,6 +31,7 @@ without it; everything else runs anywhere.
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import os
@@ -38,7 +39,7 @@ import re
 import sys
 import tempfile
 from argparse import Namespace
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import unittest
 from unittest import mock
@@ -384,6 +385,29 @@ class Decks(unittest.TestCase):
                              ([2.97] * 5, [9.5, 9.6, 9.65, 9.75, 9.85, 9.5]))    # the pad ladder is the inner axis
             self.assertEqual(list(files), ["body.spice"])
 
+    def test_resume_preserves_a_gzipped_single_request_report_without_resubmitting(self):
+        report = {"status": "pass", "corners": [{"corner_id": "ss/27C", "status": "pass"}]}
+        args = Namespace(resume=None, only="sig_bl", workers=1, defer=True)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(RE, "THIS_DIR", Path(tmp)), \
+                mock.patch.dict(os.environ), mock.patch.object(R, "allocate_record_id", return_value=RECORD_ID), \
+                mock.patch.object(RE.K, "run_klt", return_value=(report, None)) as fleet, redirect_stdout(StringIO()):
+            self.assertEqual(RE.run(self.pdk, args), 0)
+            fleet.assert_called_once()
+            bdir = Path(tmp) / "corners" / RECORD_ID / "sig_bl"
+            plain = bdir / "report.json"
+            compressed = gzip.compress(plain.read_bytes(), mtime=0)
+            saved = bdir / "report.json.gz"
+            saved.write_bytes(compressed)
+            plain.unlink()
+            self.assertTrue(M.load_deck("sig_bl", bdir).ok)
+
+            args.resume = RECORD_ID
+            fleet.reset_mock()
+            self.assertEqual(RE.run(self.pdk, args), 0)
+            fleet.assert_not_called()
+            self.assertEqual(saved.read_bytes(), compressed)
+            self.assertFalse(plain.exists())
+
     def test_requests_use_only_what_the_fleet_runner_has(self):
         for deck in M.plan():
             _bdir, _files, meas, supply = self.built[deck.name]
@@ -602,6 +626,7 @@ class Record(unittest.TestCase):
             R.write_once(manifest, "{}")
             prov = {**PROV, "inputs": RE.input_hashes(), "decks": ["sig_bl"]}
             (exp / "run-provenance.json").write_text(json.dumps(prov))
+            R.write_once(exp / "sig_bl" / "report.json", "{}")  # load_deck supplies the parsed fixture below
             res = M.DeckResult("sig_bl", "pass", [], rows("sig_bl"))
             new_id = "20261206-000000-1234567"
             with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(ES, "manifest_path", return_value=manifest), \

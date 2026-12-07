@@ -192,9 +192,9 @@ def publish(rid: str) -> int:
     return DR.publish(RUNNER, rid)
 
 
-def run_dir_for_rendering(rid: str, *, from_store: bool = False) -> Path:
+def run_dir_for_rendering(rid: str, *, store_dest: Path | None = None) -> Path:
     """Read an unpublished run from its directory and a published run from its manifest."""
-    return DR.run_dir_for_rendering(RUNNER, rid, from_store=from_store)
+    return DR.run_dir_for_rendering(RUNNER, rid, store_dest=store_dest)
 
 
 def render_only(rid: str, note: str | None, complete: bool = True, *, pdk=None) -> int:

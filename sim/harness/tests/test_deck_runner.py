@@ -22,6 +22,7 @@ import tempfile
 import unittest
 from argparse import Namespace
 from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest import mock
@@ -31,6 +32,7 @@ sys.path.insert(0, str(HERE.parent.parent))
 from harness import deck_runner as DR  # noqa: E402
 from harness import evidence_store as ES  # noqa: E402
 from harness import report as R  # noqa: E402
+from harness.tests.test_evidence_store import GET_STUB  # noqa: E402
 
 RID = "20261205-000000-abcdef0"
 NEW_ID = "20261206-000000-1234567"
@@ -329,8 +331,12 @@ class DeckRunnerTest(unittest.TestCase):
         with mock.patch.object(DR.K, "run_klt", return_value=(fleet_report(), None)), \
                 mock.patch.object(self.runner, "finish", return_value=0), redirect_stdout(io.StringIO()):
             self.assertEqual(DR.run(self.runner, self.pdk, self.args(defer=True)), 0)
+        bdir = self.exp / "corners" / RID / "many"
         for leftover in ("report_ss.json.gz", "report_ss.json.sha256"):      # the unit was never collected
-            (self.exp / "corners" / RID / "many" / leftover).unlink()
+            (bdir / leftover).unlink()
+        gz = bdir / "report_ff.json.gz"
+        (bdir / "report_ff.json").write_bytes(gzip.decompress(gz.read_bytes()))
+        gz.unlink()
         out = io.StringIO()
         with mock.patch.object(DR.K, "run_klt", return_value=(fleet_report("job-9"), None)) as klt, \
                 mock.patch.object(self.runner, "finish", return_value=0) as finish, redirect_stdout(out):
@@ -461,7 +467,7 @@ class DeckRunnerTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(DR.render_only(self.runner, RID, None), 0)         # the record the run published
         R.write_once(ES.manifest_path(self.repo, "probe", RID), json.dumps({"entries": []}))
-        local = mock.patch.object(ES, "fetch_run", return_value=self.exp / "corners" / RID)   # the store holds what the run dir holds
+        local = mock.patch.object(self.runner, "run_dir_for_rendering", return_value=self.exp / "corners" / RID)
         local.start()
         self.addCleanup(local.stop)
         with mock.patch.object(R, "allocate_record_id", return_value=NEW_ID), redirect_stdout(io.StringIO()) as out:
@@ -483,26 +489,49 @@ class DeckRunnerTest(unittest.TestCase):
             self.assertEqual(DR.render_only(self.runner, "20261205-000000-0000000", None, correction=True), 2)
         self.assertIn("correction requires a published record and manifest", err.getvalue())
 
-    def test_correction_reads_the_published_reports_not_the_files_a_partial_cleanup_left(self):
-        self.staged_run()
+    def test_correction_uses_only_the_current_manifest_even_with_local_and_cached_files(self):
+        root = self.staged_run()
         with redirect_stdout(io.StringIO()):
             self.assertEqual(DR.render_only(self.runner, RID, None), 0)
-        root = self.exp / "corners" / RID
-        stored = ["run-provenance.json", "one/report.json", "many/report.json"]
-        R.write_once(ES.manifest_path(self.repo, "probe", RID), json.dumps({"entries": [{"name": n} for n in stored]}))
-        fetched = self.repo / "fetched"
-        for n in stored[1:]:
-            R.write_once(fetched / n, json.dumps(fleet_report(job="job-stored")))
-        R.write_once(fetched / "run-provenance.json", (root / "run-provenance.json").read_text())
-        for n in stored[1:]:                                                  # the local copy differs from the stored one
-            (root / n).write_text(json.dumps(fleet_report(job="job-local")))
-        with mock.patch.object(ES, "fetch_run", return_value=fetched) as fetch, \
-                mock.patch.object(R, "allocate_record_id", return_value=NEW_ID), redirect_stdout(io.StringIO()):
-            self.assertEqual(DR.render_only(self.runner, RID, None, correction=True), 0)
-        fetch.assert_called_once_with("probe", RID, self.repo, names=set(stored))
-        corrected = (self.exp / "records" / f"{NEW_ID}.md").read_text()
-        self.assertIn("jobs: job-stored, job-stored", corrected)
-        self.assertNotIn("job-local", corrected)
+        source = self.exp / "records" / f"{RID}.md"
+        original = source.read_bytes()
+        cache = ES.scratch_dir(self.repo, "probe", RID) / "fetched"
+        shutil.copytree(root, cache)
+        R.write_once(cache / "one/report_z.json", json.dumps(fleet_report("job-cache")))
+
+        klt = self.repo / "klt"
+        klt.write_text(GET_STUB)
+        objects = self.repo / "objects"
+        objects.mkdir()
+        entries = []
+        for name in ("run-provenance.json", "one/report.json", "many/report.json"):
+            data = (root / name).read_bytes()
+            if name.endswith("/report.json"):
+                data = json.dumps(fleet_report("job-stored")).encode()
+                (root / name).write_text(json.dumps(fleet_report("job-local")))
+            digest = hashlib.sha256(data).hexdigest()
+            (objects / digest).write_bytes(data)
+            entries.append({"name": name, "sha256": digest})
+        # An unneeded object is unavailable. Fetching anything beyond render inputs would fail.
+        entries.append({"name": "one/body.spice", "sha256": "0" * 64})
+        manifest = ES.manifest_path(self.repo, "probe", RID)
+        manifest.parent.mkdir(parents=True)
+        fetch = partial(ES.fetch_run, klt_cmd=[sys.executable, str(klt)], env={"STUB_OBJECT_DIR": str(objects)})
+        with mock.patch.object(ES, "fetch_run", wraps=fetch):
+            for i, omitted in enumerate(("run-provenance.json", "many/report.json", None)):
+                new_id = f"20261206-00000{i}-1234567"
+                corrected = source.with_name(f"{new_id}.md")
+                manifest.write_text(json.dumps({"entries": [e for e in entries if e["name"] != omitted]}))
+                with self.subTest(omitted=omitted), mock.patch.object(R, "allocate_record_id", return_value=new_id), \
+                        redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                    rc = DR.render_only(self.runner, RID, None, correction=True)
+                    if omitted:
+                        self.assertEqual(rc, 1, err.getvalue())
+                        self.assertFalse(corrected.exists())
+                    else:
+                        self.assertEqual(rc, 0, err.getvalue())
+                        self.assertIn("jobs: job-stored, job-stored", corrected.read_text())
+                    self.assertEqual(source.read_bytes(), original)
 
     def test_finish_renders_then_publishes_the_run_directory(self):
         self.staged_run()

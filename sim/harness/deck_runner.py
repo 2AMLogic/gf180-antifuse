@@ -67,7 +67,9 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from harness import evidence_store as ES
 from harness import klt as K
@@ -179,8 +181,7 @@ def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> di
     """
     files, units = runner.request_units(deck, pdk, *extra, bdir)
     files = {**files, **{f"request{sfx}.json": json.dumps(req, indent=2) + "\n" for sfx, req in units.items()}}
-    gz = gzipped(deck)
-    if any(has_report(bdir, sfx, gz) for sfx in units):
+    if runner.M.report_paths(bdir):
         for name, text in files.items():
             path = bdir / name
             if path.is_file():
@@ -260,13 +261,17 @@ def run(runner, pdk, args, *extra) -> int:
             print(f"ERROR: {deck.name} holds a saved report whose deck or request would change; a resume "
                   "never rewrites one -- start a new record", file=sys.stderr)
             return 2
-        if runner.M.report_paths(bdir):
+        saved = runner.M.report_paths(bdir)
+        if saved:
             res = runner.M.load_deck(deck.name, bdir)
             if not res.ok:
                 print(f"ERROR: {deck.name} holds a report that did not pass ({res.status}); a resume never "
                       "rewrites one -- start a new record", file=sys.stderr)
                 return 2
-            missing = [sfx for sfx in units if not has_report(bdir, sfx, gzipped(deck))]
+            # Any readable report belongs to the sole request of an unsplit deck.
+            # Split decks must account for each suffix, in either readable encoding.
+            saved_names = {path.name.removesuffix(".gz") for path in saved}
+            missing = [sfx for sfx in units if sfx and f"report{sfx}.json" not in saved_names]
             if not missing:
                 results[deck.name] = res
                 print(f"   {deck.name}: {res.status} (saved report reused)", flush=True)
@@ -315,24 +320,23 @@ def publish(runner, rid: str) -> int:
     return ES.publish_for_runner(runner.M.EXPERIMENT, rid, runner.THIS_DIR / "corners" / rid, runner.REPO_ROOT)
 
 
-def run_dir_for_rendering(runner, rid: str, *, from_store: bool = False) -> Path:
+def run_dir_for_rendering(runner, rid: str, *, store_dest: Path | None = None) -> Path:
     """Read an unpublished run from its directory and a published run from its manifest.
 
     A published run is fetched back selectively -- its provenance and each
     deck's report, the files a render reads -- because the whole run is
-    thousands of objects, one `klt artifact get` each. ``from_store`` always
-    fetches a published run, ignoring any file left in its run directory: a
-    correction cites the published evidence, which a partial local cleanup
-    must not be able to replace.
+    thousands of objects, one `klt artifact get` each. For a correction, the
+    caller supplies a fresh ``store_dest`` so every file the loader sees
+    comes from this fetch of the published manifest.
     """
     root = runner.THIS_DIR / "corners" / rid
     manifest = ES.manifest_path(runner.REPO_ROOT, runner.M.EXPERIMENT, rid)
-    if not manifest.is_file():
+    if store_dest is None and not manifest.is_file():
         return root
     stored = {e["name"] for e in json.loads(manifest.read_text())["entries"]}
     names = {n for n in stored if RENDER_ENTRIES.fullmatch(n)}
-    if from_store:
-        return ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, names=names)
+    if store_dest is not None:
+        return ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, dest=store_dest, names=names)
     return ES.run_dir_for_reading(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, root, names=names)
 
 
@@ -348,11 +352,16 @@ def render_only(runner, rid: str, note: str | None, complete: bool = True, *,
         print(f"ERROR: record {rid} already exists", file=sys.stderr)
         return 2
     try:
-        root = runner.run_dir_for_rendering(rid, from_store=correction)
-        prov = json.loads((root / "run-provenance.json").read_text())
-        snapshot = checked_snapshot(runner, prov, pdk)
-        names = recorded_decks(runner, prov)
-        results = runner.saved_results(root, names)
+        with TemporaryDirectory() if correction else nullcontext() as dest:
+            root = runner.run_dir_for_rendering(rid, store_dest=Path(dest) if dest else None)
+            prov = json.loads((root / "run-provenance.json").read_text())
+            snapshot = checked_snapshot(runner, prov, pdk)
+            names = recorded_decks(runner, prov)
+            if correction:
+                for name in names:
+                    if not runner.M.report_paths(root / name):
+                        raise ValueError(f"{name}: no report in the published manifest")
+            results = runner.saved_results(root, names)
         for res in results.values():
             problem = runner.evidence_problem(res)
             if problem:
