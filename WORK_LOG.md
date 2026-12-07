@@ -21,7 +21,6 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **PR #825**: refactor(sim): read job records via harness.klt in three sim benches
 - **Issue #806** (closed): Decide the physical exposure limit for longer Run 3 A2 programming holds
 - **Issue #832** (closed): signoff: drop verify.sh's inline supporting_evidence pin loop and call the copy check_signoff_pins.py already has
-- **Issue #839** (closed): Share device generation helpers between demo_legs and test_path
 - **Issue #838** (closed): verification/README.md under-reports the decoder bench configurations (N=3 missing)
 - **Issue #833** (closed): Use one simulator result check for the decoder and SPI benches
 - **Issue #830** (closed): Remove five never-referenced module-level declarations and four unused imports left in run3_standalone, test_path, demo_legs and run3-test-path
