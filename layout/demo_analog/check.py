@@ -44,7 +44,7 @@ M5, M4 = 81, 46
 WIDTH = 0.5
 BLOCKS = {"demo_legs": (42, 46), "array_3x3": (81, 81)}     # pin text layer, conductor to probe
 sys.path.insert(0, str(LAYOUT))
-from gds_helpers import metal_stack_graph
+from gds_helpers import metal_stack_graph, swap_texts
 from native_deck import run_klt_lvs
 
 
@@ -147,15 +147,7 @@ def fault_copy(kind, out):
 def pin_swap(out):
     layout = db.Layout()
     layout.read(str(HERE / f"{TOP}.gds"))
-    top = layout.cell(TOP)
-    texts = layout.layer(81, 10)
-    shapes = {s.text.string: s for s in top.shapes(texts).each()}
-    a, b = shapes["PROG_EN"], shapes["READ_EN"]
-    ax, ay, bx, by = a.text.x, a.text.y, b.text.x, b.text.y
-    top.shapes(texts).erase(a)
-    top.shapes(texts).erase(b)
-    top.shapes(texts).insert(db.Text("PROG_EN", bx, by))
-    top.shapes(texts).insert(db.Text("READ_EN", ax, ay))
+    swap_texts(layout.cell(TOP), layout.layer(81, 10), "PROG_EN", "READ_EN", reinsert=True)
     layout.write(str(out))
 
 

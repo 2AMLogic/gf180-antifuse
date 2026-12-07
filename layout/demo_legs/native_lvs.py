@@ -17,7 +17,7 @@ from generate import INTERFACE  # noqa: E402
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from native_deck import cdl_line, digest, read_xref  # noqa: E402
-from gds_helpers import write_gds  # noqa: E402
+from gds_helpers import swap_texts, write_gds  # noqa: E402
 
 TOP = "demo_legs"
 LEGS = ("program_leg", "read_leg")
@@ -74,17 +74,7 @@ def physical_fault(base, kind, dest):
         leaf.shapes(layout.layer(33, 0)).clear()
         leaf.shapes(layout.layer(33, 0)).insert(cuts - broken)
     elif kind == "enable_swap":
-        texts = top.shapes(layout.layer(42, 10))
-        swapped = 0
-        for shape in texts.each():
-            name = shape.text.string
-            if name in ("PROG_EN", "READ_EN"):
-                text = shape.text
-                text.string = "READ_EN" if name == "PROG_EN" else "PROG_EN"
-                shape.text = text
-                swapped += 1
-        if swapped != 2:
-            raise ValueError(f"Expected to swap two enable labels, swapped {swapped}")
+        swap_texts(top, layout.layer(42, 10), "PROG_EN", "READ_EN")
     else:
         raise ValueError(f"Unrecognized physical control {kind}")
     write_gds(layout, dest)
