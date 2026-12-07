@@ -16,12 +16,14 @@ self-checking bench), [`run_decode.sh`](run_decode.sh) (runner),
 runners).
 
 ```sh
-verification/run_decode.sh          # N = 32, 20, 2, 256
+verification/run_decode.sh          # N = 32, 3, 20, 2, 256
 verification/run_decode.sh --lint   # decoder and digital top, verilator + iverilog
 ```
 
-Every `(en, idx)` pair is checked, including `idx >= N` at N = 20 (not a
-power of two). `en = 0` and `idx >= N` must give all zeros; `en = 1`,
+Every `(en, idx)` pair is checked, including `idx >= N` at N = 3 (the
+nine-bit demo: index 3 fits in `clog2(3) = 2` bits but selects nothing) and
+N = 20 (indices 20..31 fit in 5 bits but select nothing); neither is a
+power of two. `en = 0` and `idx >= N` must give all zeros; `en = 1`,
 `idx < N` must give exactly one hot line, `sel[idx]`. Exit status is nonzero on
 any `FAIL`, a missing `RESULT: ALL ... PASSED`, a nonzero `vvp` exit, a compile
 failure or a lint warning. `RTL=path/to/variant.v` substitutes the decoder (a
