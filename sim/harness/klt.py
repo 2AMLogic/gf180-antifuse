@@ -10,6 +10,9 @@ owns, so no script re-derives it:
 * A fleet refusal (concurrency cap / no capacity) is transient and is retried
   as the SAME request after a pause, bounded by ``RetryPolicy``. Nothing else
   is retried, and a failed batch submit is NEVER replayed on a local backend.
+* The job records of a report's ``environment.remote`` are read through
+  ``remote_jobs`` and the deck-level readers over it (``remote_job_ids``,
+  ``remote_runner_versions``), which answer for both klt shapes.
 
 What the caller does with the result (exit, record an error, ...) stays the
 experiment's call; this module only reports ``(report | None, diagnostic)``.
@@ -22,6 +25,7 @@ import random
 import subprocess
 import sys
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -130,6 +134,32 @@ def remote_jobs(remote: dict | None) -> list[dict]:
     if remote.get("job_id") is not None:
         return [remote]
     return []
+
+
+def _remote_values(remotes: Iterable[dict | None], key: str) -> list[str]:
+    out: list[str] = []
+    for remote in remotes:
+        for job in remote_jobs(remote):
+            if (v := job.get(key)) and v not in out:
+                out.append(v)
+    return out
+
+
+def remote_job_ids(remotes: Iterable[dict | None]) -> list[str]:
+    """The distinct ``job_id`` values over every job record of ``remotes``.
+
+    ``remotes`` are the ``environment.remote`` blocks of one experiment's
+    reports, so both klt shapes mix freely. The order is first-seen and never
+    sorted: a record's provenance line lists a multi-job deck's ids in the
+    order the reports were read.
+    """
+    return _remote_values(remotes, "job_id")
+
+
+def remote_runner_versions(remotes: Iterable[dict | None]) -> list[str]:
+    """The distinct ``runner_klt_version`` values over every job record of
+    ``remotes``, in ``remote_job_ids``' first-seen order."""
+    return _remote_values(remotes, "runner_klt_version")
 
 
 def run_klt_or_exit(request: Path, outdir: Path, backend: str | None = None, **kw) -> dict:
