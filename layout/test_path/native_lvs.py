@@ -6,16 +6,13 @@
 The strict native comparison layout/demo_legs/native_lvs.py gives the legs,
 for layout/test_path: the block intact (strict match), the force switch's gate
 lane cut (check.py's `lane_cut` control), and the TS_EN / SN_EN pin texts
-exchanged. The deck is invoked with its own switches because the PDK's
-run_lvs.py pins poly_res to 1k for every variant and the calibration rungs
-are the 2k body in the 6.0 V area.
+exchanged. The deck, its switches and the summary record are native_deck.py's.
 
     KLAYOUT_BINARY=klayout uv run --no-project --script layout/test_path/native_lvs.py --output DIR
 """
 import argparse
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -26,14 +23,10 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from check import TOP, fault_copy  # noqa: E402
 from gds_helpers import swap_texts, write_gds  # noqa: E402
-from native_deck import cdl_line, digest, read_xref  # noqa: E402
+from native_deck import (cdl_line, deck_dir, digest, read_xref,  # noqa: E402
+                         run_native_lvs, write_summary)
 
 CASES = (TOP, "lane_cut", "pin_swap")
-VARIANT_D = dict(metal_top="11K", mim_option="B", metal_level="5LM", mim_cap="2")
-SWITCHES = dict(thr="2", run_mode="flat", lvs_sub="gf180mcu_gnd", verbose="false",
-                spice_net_names="true", spice_comments="false", scale="false",
-                schematic_simplify="false", net_only="false", top_lvl_pins="true",
-                combine="true", purge="true", purge_nets="true")
 SWAPPED = ("TS_EN", "SN_EN")
 
 
@@ -62,14 +55,7 @@ def run(case, out, native, klayout):
         pin_swap(layout)
     cdl = work / "reference.cdl"
     cdl.write_text(native_reference())
-    switches = dict(SWITCHES, **VARIANT_D, poly_res="2k", topcell=TOP,
-                    input=str(layout), schematic=str(cdl),
-                    report=str(work / f"{TOP}.lvsdb"), target_netlist=str(work / f"{TOP}.cir"))
-    argv = [klayout, "-b", "-r", str(native / "gf180mcu.lvs")]
-    for key, value in switches.items():
-        argv += ["-rd", f"{key}={value}"]
-    with (work / "run.log").open("w") as log:
-        subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
+    run_native_lvs(klayout, native, work, TOP, layout, cdl)
     result = read_xref(work / f"{TOP}.lvsdb")
     expected = case == TOP
     if result["strict_match"] != expected:
@@ -89,17 +75,12 @@ def main():
     parser.add_argument("--summary", type=Path, default=HERE / "native_results.json",
                         help="Write every case's result under one record")
     args = parser.parse_args()
-    native = Path(os.environ["PDK_ROOT"]).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
+    native = deck_dir(os.environ["PDK_ROOT"])
     klayout = os.environ.get("KLAYOUT_BINARY") or "klayout"
     results = {}
     for case in args.case or CASES:
         results[case] = run(case, args.output.resolve(), native, klayout)
-    pin = next(line.split()[1] for line in (native.parents[3] / "SOURCES").read_text().splitlines()
-               if line.startswith("open_pdks"))
-    version = subprocess.run([klayout, "-v"], capture_output=True, text=True).stdout.strip()
-    args.summary.write_text(json.dumps({"open_pdks": pin, "klayout_cli": version.split()[-1],
-                                        "klayout_python": db.__version__, "variant": "D", "poly_res": "2k",
-                                        "cases": results}, indent=1, sort_keys=True) + "\n")
+    write_summary(args.summary, results, native, klayout, db.__version__)
 
 
 if __name__ == "__main__":

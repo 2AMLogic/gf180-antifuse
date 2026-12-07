@@ -204,6 +204,67 @@ class Subckt(unittest.TestCase):
             native_deck.model_of("XMID A B mid m=1".split())
 
 
+class NativeDeckLvs(unittest.TestCase):
+    """The deck directory, invocation and summary the demo_legs and test_path runners share (issue #831)."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        self.work = self.temp / "work"
+        self.work.mkdir()
+        self.native = self.temp / "pdk" / "gf180mcuD/libs.tech/klayout/tech/lvs"
+
+    def test_deck_dir_is_the_gf180mcuD_lvs_directory_under_the_pdk_root(self):
+        for root in (self.temp / "pdk", str(self.temp / "pdk")):
+            with self.subTest(root=root):
+                self.assertEqual(native_deck.deck_dir(root), self.native.resolve())
+
+    def test_deck_runs_flat_with_23_switches_in_order_and_logs_to_the_work_directory(self):
+        """The committed strict_match records are the deck's answer to this command line: 50 tokens."""
+        top, layout, cdl = "demo_legs", self.work / "demo_legs.gds", self.work / "reference.cdl"
+        switches = ["thr=2", "run_mode=flat", "lvs_sub=gf180mcu_gnd", "verbose=false",
+                    "spice_net_names=true", "spice_comments=false", "scale=false",
+                    "schematic_simplify=false", "net_only=false", "top_lvl_pins=true",
+                    "combine=true", "purge=true", "purge_nets=true",
+                    "metal_top=11K", "mim_option=B", "metal_level=5LM", "mim_cap=2",
+                    "poly_res=2k", f"topcell={top}", f"input={layout}", f"schematic={cdl}",
+                    f"report={self.work / (top + '.lvsdb')}", f"target_netlist={self.work / (top + '.cir')}"]
+        self.assertEqual(len(switches), 23)
+        argv = ["/usr/bin/klayout", "-b", "-r", str(self.native / "gf180mcu.lvs")]
+        for switch in switches:
+            argv += ["-rd", switch]
+        self.assertEqual(len(argv), 50)
+        with mock.patch("native_deck.subprocess.run") as invoke:
+            native_deck.run_native_lvs("/usr/bin/klayout", self.native, self.work, top, layout, cdl)
+        invoke.assert_called_once()
+        self.assertEqual(invoke.call_args.args[0], argv)
+        self.assertEqual(invoke.call_args.kwargs["cwd"], self.work)
+        self.assertEqual(invoke.call_args.kwargs["stdout"].name, str(self.work / "run.log"))
+        self.assertEqual(invoke.call_args.kwargs["stderr"], subprocess.STDOUT)
+        self.assertIs(invoke.call_args.kwargs["check"], True)
+        self.assertTrue((self.work / "run.log").exists())
+
+    def test_summary_records_the_toolchain_and_every_case(self):
+        pdk = self.native.parents[3]
+        pdk.mkdir(parents=True)
+        (pdk / "SOURCES").write_text("# generated\nopen_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 "
+                                     "https://github.com/efabless/open_pdks\n")
+        results = {"demo_legs": {"strict_match": True}, "ballast_open": {"strict_match": False}}
+        summary = self.work / "native_results.json"
+        version = subprocess.CompletedProcess([], 0, "KLayout 0.30.12\n", "")
+        with mock.patch("native_deck.subprocess.run", return_value=version) as invoke:
+            native_deck.write_summary(summary, results, self.native, "/usr/bin/klayout", "0.30.13")
+            self.assertEqual(native_deck.cli_version("/usr/bin/klayout"), "0.30.12")
+        invoke.assert_called_with(["/usr/bin/klayout", "-v"], capture_output=True, text=True)
+        self.assertEqual(invoke.call_count, 2)
+        self.assertEqual(native_deck.open_pdks_pin(self.native), "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        self.assertEqual(summary.read_text(), json.dumps({
+            "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7", "klayout_cli": "0.30.12",
+            "klayout_python": "0.30.13", "variant": "D", "poly_res": "2k", "cases": results},
+            indent=1, sort_keys=True) + "\n")
+
+
 class Scrub(unittest.TestCase):
     def test_drops_the_host_pdk_root_from_deck_paths(self):
         for host in ("/home/someone/.ciel", "/opt/pdk", "/Users/someone/.volare"):

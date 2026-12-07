@@ -12,7 +12,12 @@ sheet rho its poly-resistor card states. Issue #800: the Run 3 standalone
 generator (layout/run3_standalone/reference_cdl.py) repeated both for its
 full-die references; it now routes the resistor and transistor cards it
 recognizes through ``cdl_line`` and keeps its own capacitor and
-hierarchical-instance handling. Issue #839: the demo_legs and test_path
+hierarchical-instance handling. Issue #831: the same two runners also carried
+a private copy of the deck plumbing around ``read_xref`` - the ``-rd`` switch
+list, the ``klayout -b -r gf180mcu.lvs`` invocation, the deck directory under
+``PDK_ROOT`` and the ``native_results.json`` summary; ``strict_match`` is the
+deck's answer to those switches, so they live here once, beside ``run_klt_lvs``.
+Issue #839: the demo_legs and test_path
 generators each carried a copy of the MOS leaf lookup, the seed loop, the
 resistor terminal escapes and the SPICE subcircuit parser with its
 reference-line formatter, and test_path loaded the legs generator by file
@@ -88,6 +93,50 @@ def run_klt_lvs(klt, request_path, gds, reference, work, *, expected_exit):
     if result.returncode not in expected_exit:
         raise ValueError(f"LVS exit {result.returncode}: {result.stdout[:380]} {result.stderr[-4000:]}")
     return json.loads(result.stdout)
+
+
+# run_lvs.py pins poly_res to 1k for every variant; these blocks draw the 2k
+# body in the 6.0 V area, so the deck is invoked with its own switches.
+VARIANT_D = dict(metal_top="11K", mim_option="B", metal_level="5LM", mim_cap="2")
+SWITCHES = dict(thr="2", run_mode="flat", lvs_sub="gf180mcu_gnd", verbose="false",
+                spice_net_names="true", spice_comments="false", scale="false",
+                schematic_simplify="false", net_only="false", top_lvl_pins="true",
+                combine="true", purge="true", purge_nets="true")
+
+
+def deck_dir(pdk_root):
+    """The directory holding gf180mcu.lvs under a PDK_ROOT."""
+    return Path(pdk_root).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
+
+
+def run_native_lvs(klayout, native, work, top, layout, cdl):
+    """Run the deck flat on one top cell against a native CDL, logging to work/run.log."""
+    switches = dict(SWITCHES, **VARIANT_D, poly_res="2k", topcell=top,
+                    input=str(layout), schematic=str(cdl),
+                    report=str(work / (top + ".lvsdb")), target_netlist=str(work / (top + ".cir")))
+    argv = [klayout, "-b", "-r", str(native / "gf180mcu.lvs")]
+    for key, value in switches.items():
+        argv += ["-rd", f"{key}={value}"]
+    with (work / "run.log").open("w") as log:
+        subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
+
+
+def open_pdks_pin(native):
+    """The open_pdks commit the PDK root names in its SOURCES file."""
+    return next(line.split()[1] for line in (native.parents[3] / "SOURCES").read_text().splitlines()
+                if line.startswith("open_pdks"))
+
+
+def cli_version(klayout):
+    """The KLayout CLI's version: the last token of `klayout -v`."""
+    return subprocess.run([klayout, "-v"], capture_output=True, text=True).stdout.strip().split()[-1]
+
+
+def write_summary(path, results, native, klayout, klayout_python):
+    """Write native_results.json: the toolchain's identity and every case's verdict."""
+    record = {"open_pdks": open_pdks_pin(native), "klayout_cli": cli_version(klayout),
+              "klayout_python": klayout_python, "variant": "D", "poly_res": "2k", "cases": results}
+    path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
 
 
 def mos_seed_params(model, length, width, *, fingers=None):
