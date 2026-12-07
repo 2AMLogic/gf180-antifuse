@@ -11,6 +11,9 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-06
 
+- **PR #821**: feat(sim): evidence record for the program leg's signature at breakdown over the filament distribution and PVT
+- **PR #744**: feat(signoff): cite digital ERC, P&R and LVS as 11.digital
+- **PR #811**: refactor(run3_standalone): build the XARRAY selectors from the selected row and column counts
 - **PR #805**: feat(sim): pair the shared-die VPP program path with and without a dw2ps pad diode
 - **PR #804**: refactor(run3_standalone): replace the private worker CLI with a one-worker spawn pool
 - **PR #802**: refactor(layout): reuse cdl_line in the Run 3 standalone CDL
