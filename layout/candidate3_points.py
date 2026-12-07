@@ -60,7 +60,15 @@ RING_PAD_ACC = 1.29  # um, acc-block generator ring_padding_um. All points
                      # well overlap is legal. The generator response is the
                      # one filed upstream (public tracker, generic
                      # description): 2AMLogic/klayout-tools#6503; the
-                     # per-cell story is in layout/README.md.
+                     # per-cell story is in layout/README.md. On klt 0.10.0,
+                     # which ships #6503, the padding was re-derived by sweep
+                     # (#448: layout/cell_candidate3/sweep_ring_padding.py,
+                     # record ring-padding-sweep-klt-0.10.0.json): the four
+                     # rules fire at no drawn padding from 0.00 to 1.40 um at
+                     # any split point, and the generator's 0.5 default is
+                     # clean at every point. The committed streams stay on
+                     # this 1.29 um klt 0.9.2 generation until the arrays
+                     # built from these cells move with them.
 DPAD = RING_PAD_ACC - 0.5  # um, how far the raised acc ring moves out on all
                            # four sides (measured: acc-block bbox
                            # (-1.23,-1.23)-(2.78,3.07) at 0.5 ->
