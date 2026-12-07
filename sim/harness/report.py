@@ -1,6 +1,7 @@
 """Record-id allocation, git provenance, the append-only record writer, the
-committed form of a klt report, and the shared ``--check`` / write driver of
-the generated-bench CLIs.
+committed form of a klt report (written by ``klt_report_payload``, read back
+by ``read_report`` / ``report_paths``), and the shared ``--check`` / write
+driver of the generated-bench CLIs.
 
 Ports the shape of gf180-bandgap's ``sim/harness/report.py``: a
 ``<record-id>`` is ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``; nothing under
@@ -9,8 +10,10 @@ Ports the shape of gf180-bandgap's ``sim/harness/report.py``: a
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import time
@@ -177,3 +180,18 @@ def klt_report_payload(report: dict, *, indent: int | None = 2,
         return json.dumps(obj, indent=indent, separators=separators) + "\n"
 
     return dump(elide_coverage(report)), hashlib.sha256(dump(report).encode()).hexdigest()
+
+
+def read_report(path: Path) -> dict:
+    """-> the parsed JSON of a saved klt report, read through gzip for a `.gz` path."""
+    if path.suffix == ".gz":
+        with gzip.open(path, "rt") as fh:
+            return json.load(fh)
+    return json.loads(path.read_text())
+
+
+def report_paths(bdir: Path) -> list[Path]:
+    """A deck's saved klt reports (plain, or gzipped for a Monte Carlo deck); [] when none."""
+    if not bdir.is_dir():
+        return []
+    return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))

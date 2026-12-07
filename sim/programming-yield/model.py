@@ -13,8 +13,6 @@ module; nothing here imports render.py or the CLI.
 
 from __future__ import annotations
 
-import gzip
-import json
 import math
 import sys
 from dataclasses import dataclass, field
@@ -27,6 +25,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
+from harness import report as R  # noqa: E402
 
 
 # The bench library of sim/cell-breakdown-model is imported, not copied, so
@@ -328,11 +327,7 @@ def report_path(gdir: Path) -> Path | None:
     return None
 
 
-def read_report(path: Path) -> dict:
-    if path.suffix == ".gz":
-        with gzip.open(path, "rt") as fh:
-            return json.load(fh)
-    return json.loads(path.read_text())
+read_report = R.read_report
 
 
 def merge_into(dst: Group, src: Group) -> None:
