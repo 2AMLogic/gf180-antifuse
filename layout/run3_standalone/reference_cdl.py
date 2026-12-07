@@ -22,21 +22,6 @@ STDCELL_CDL = HERE / "padring/stdcell_subset.cdl"
 IO_CDL = HERE / "padring/io_subset.cdl"
 LEGS_SPICE = ROOT / "layout/demo_legs/reference.spice"
 
-# Foundry IO blackbox pin orders (exact match to gf180mcu_fd_io.cdl / LEF).
-IO_SUBCKT_PINS = {
-    "gf180mcu_fd_io__asig_5p0": ("ASIG5V", "DVDD", "DVSS", "VDD", "VSS"),
-    "gf180mcu_fd_io__bi_24t": ("A", "CS", "DVDD", "DVSS", "IE", "OE", "PAD", "PD", "PU", "SL", "VDD", "VSS", "Y"),
-    "gf180mcu_fd_io__in_c": ("DVDD", "DVSS", "PAD", "PD", "PU", "VDD", "VSS", "Y"),
-    "gf180mcu_fd_io__in_s": ("DVDD", "DVSS", "PAD", "PD", "PU", "VDD", "VSS", "Y"),
-    "gf180mcu_fd_io__dvdd": ("DVDD", "DVSS", "VSS"),
-    "gf180mcu_fd_io__dvss": ("DVDD", "DVSS", "VDD"),
-    "gf180mcu_fd_io__cor": ("DVDD", "DVSS", "VDD", "VSS"),
-    "gf180mcu_fd_io__fill1": ("DVDD", "DVSS", "VDD", "VSS"),
-    "gf180mcu_fd_io__fill5": ("DVDD", "DVSS", "VDD", "VSS"),
-    "gf180mcu_fd_io__fill10": ("DVDD", "DVSS", "VDD", "VSS"),
-    "gf180mcu_fd_io__fillnc": ("DVDD", "DVSS", "VDD", "VSS"),
-}
-
 
 def _clean_ident(name: str) -> str:
     """Turn a Verilog escaped identifier into a safe CDL identifier."""

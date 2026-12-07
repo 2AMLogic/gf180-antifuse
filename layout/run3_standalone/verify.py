@@ -26,7 +26,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import gzip
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -44,7 +43,6 @@ ROOT = LAYOUT_DIR.parent
 sys.path[:0] = [str(HERE), str(LAYOUT_DIR)]
 
 import pad_config as cfg  # noqa: E402
-from gds_helpers import metal_stack_graph  # noqa: E402
 from native_deck import digest, scrub  # noqa: E402
 
 PADRING_OAS = HERE / "padring/padring_0p5x0p5.oas"

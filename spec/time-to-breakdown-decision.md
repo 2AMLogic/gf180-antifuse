@@ -290,11 +290,14 @@ For an initially low, qualified detector and an ideal in-pulse transition,
 let `C = TTB_TIME` and `T = 1/f_clk`. Relative to the `prog_en` rise,
 `t_detect = C·T + q`, where the sampling residual spans up to one period.
 A positive front-end delay `d` runs from rupture to detector rise, so
-`t_breakdown = t_detect − d`. With calibrated delay bounds
-`[d_min, d_max]`, a conservative rupture interval is
+`t_breakdown = t_detect − d`. For a cell verified intact at launch, calibrated delay
+bounds `[d_min, d_max]` yield a conservative rupture interval of
 `[C·T − d_max, (C+1)·T − d_min]`. A delayed or missed sample can invalidate
 that interval. Section 14 of the bench plan records the assumptions, stress
-onset and censor limits. Physical delay and silicon sampling behavior await
+onset and censor limits. A zero post-read alone leaves intactness unknown at
+any retry cadence. Section 14 requires read-path settling and missed-event
+evidence or an independent intact-state check before assigning rupture
+to one pulse. Physical delay and silicon sampling behavior await
 characterization.
 
 **Range and clock choice.** A 17-bit internal counter spans the two drain
@@ -438,13 +441,20 @@ Around them: `ttb_registers_reset_and_decode`,
 cannot terminate the delayed pulse). Named tests and mutants are listed
 in `verification/README.md`.
 
-### 7.9 Not refreshed by this change
+### 7.9 Signoff evidence for the A2 revision
 
 The synthesized netlists, the placed-and-routed macro, the STA reports and
 the gate-level reports under `rtl/synth/`, `rtl/pnr/`, `rtl/sta/` and
 `verification/cocotb/report_digital_top*` were produced before #639 and
-before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`. Layout
-is out of scope for #780, so they are left as they are, as #639 left them.
+before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`.
+
+The A2 signoff manifest archives the pre-A2 source and layout citations
+(digital items 1–3 and 11), LVS (4), SDF simulation (7) and routed
+characterization (8) in `historical_evidence`. The checked GDS and netlist
+implement the earlier interface. These rows therefore grade `unmet` with
+reason `no_evidence` until corresponding A2 artifacts are available.
+Digital item 9 grades the shipped testbenches on the current RTL and uses
+the cold-start attestation from the merged verification inventory.
 
 ## Open items
 

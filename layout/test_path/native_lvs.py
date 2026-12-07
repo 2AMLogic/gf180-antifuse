@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from check import TOP, fault_copy  # noqa: E402
 from gds_helpers import write_gds  # noqa: E402
-from native_deck import RES_SHEET_OHM_PER_SQUARE, cdl_line, digest, read_xref  # noqa: E402
+from native_deck import cdl_line, digest, read_xref  # noqa: E402
 
 CASES = (TOP, "lane_cut", "pin_swap")
 VARIANT_D = dict(metal_top="11K", mim_option="B", metal_level="5LM", mim_cap="2")

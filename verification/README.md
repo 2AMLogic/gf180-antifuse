@@ -11,7 +11,9 @@ request, through a pinned `uvx` klt); see `signoff/README.md`.
 ## One-hot decoder bench
 
 Files: [`tb_antifuse_decode.v`](tb_antifuse_decode.v) (exhaustive
-self-checking bench), [`run_decode.sh`](run_decode.sh) (runner).
+self-checking bench), [`run_decode.sh`](run_decode.sh) (runner),
+[`sim_verdict.sh`](sim_verdict.sh) (shared simulator verdict, used by both
+runners).
 
 ```sh
 verification/run_decode.sh          # N = 32, 20, 2, 256
@@ -21,14 +23,23 @@ verification/run_decode.sh --lint   # decoder and digital top, verilator + iveri
 Every `(en, idx)` pair is checked, including `idx >= N` at N = 20 (not a
 power of two). `en = 0` and `idx >= N` must give all zeros; `en = 1`,
 `idx < N` must give exactly one hot line, `sel[idx]`. Exit status is nonzero on
-any `FAIL`, a missing `RESULT: ALL ... PASSED`, a compile failure or a lint
-warning. `RTL=path/to/variant.v` substitutes the decoder (a mutant that drops
-`en`, shifts the index by one, or turns `==` into `>=` all exit nonzero).
+any `FAIL`, a missing `RESULT: ALL ... PASSED`, a nonzero `vvp` exit, a compile
+failure or a lint warning. `RTL=path/to/variant.v` substitutes the decoder (a
+mutant that drops `en`, shifts the index by one, or turns `==` into `>=` all
+exit nonzero).
+
+Both runners give a configuration its verdict through `sim_verdict`
+(`sim_verdict.sh`): the captured transcript must report `RESULT: ALL ... PASSED`
+with no `FAIL`, **and** `vvp` must exit 0. A passing transcript from a simulator
+that exited nonzero fails the configuration; its transcript is still printed.
+`tests/test_sim_verdict.py` pins this offline with fake tools.
 
 ## SPI register file bench
 
 Files: [`tb_antifuse_spi_regs.v`](tb_antifuse_spi_regs.v) (self-checking
-Verilog-2001 bench), [`run_spi_regs.sh`](run_spi_regs.sh) (runner).
+Verilog-2001 bench), [`run_spi_regs.sh`](run_spi_regs.sh) (runner),
+[`sim_verdict.sh`](sim_verdict.sh) (shared simulator verdict, used by both
+runners).
 
 **Prerequisites:** Icarus Verilog (`iverilog`, `vvp`); Verilator for lint.
 Nothing else.
@@ -43,9 +54,9 @@ verification/run_spi_mutations.sh     # mutation evidence (about 2 minutes)
 ```
 
 Exit status is nonzero if any check fails, a simulation does not report
-`RESULT: ALL ... PASSED`, a compile fails, or lint reports anything. Runtime
-is about 1 minute 45 seconds. `RTL=path/to/variant.v` substitutes the DUT source (used for
-mutation checks).
+`RESULT: ALL ... PASSED`, `vvp` exits nonzero, a compile fails, or lint reports
+anything. The five-configuration run took 2 minutes 6 seconds with Icarus
+Verilog 13.0. `RTL=path/to/variant.v` substitutes the DUT source for mutation checks.
 
 ### Configurations
 

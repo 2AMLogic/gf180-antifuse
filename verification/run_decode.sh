@@ -3,13 +3,14 @@
 #   verification/run_decode.sh          run the bench for all configurations
 #   verification/run_decode.sh --lint   lint the RTL (verilator + iverilog) only
 # Exit status is nonzero if any check fails, any simulation does not report
-# "ALL ... TESTS PASSED", or lint reports anything.
+# "ALL ... TESTS PASSED", vvp exits nonzero, or lint reports anything.
 # RTL=<file> overrides the decoder source (used for the mutation demonstration).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 rtl=${RTL:-$root/rtl/antifuse_decode.v}
 tb=$here/tb_antifuse_decode.v
+. "$here/sim_verdict.sh"
 
 lint() {
     local rc=0 top=$root/rtl/antifuse_digital_top.v regs=$root/rtl/antifuse_spi_regs.v
@@ -38,11 +39,7 @@ run_cfg() {
     iverilog -g2005 -Wall -o "$work/sim_$n.vvp" \
         -Ptb_antifuse_decode.TB_N="$n" "$tb" "$rtl" \
         || { echo "compile failed" >&2; status=1; return; }
-    vvp -n "$work/sim_$n.vvp" > "$work/out_$n.txt" 2>&1
-    cat "$work/out_$n.txt"
-    if ! grep -q '^RESULT: ALL .* PASSED' "$work/out_$n.txt" || grep -q 'FAIL' "$work/out_$n.txt"; then
-        status=1
-    fi
+    sim_verdict "$work/sim_$n.vvp" "$work/out_$n.txt" || status=1
 }
 
 run_cfg 32    # ratified grid size

@@ -71,11 +71,12 @@ doc) or on any drift from the committed report.
 
 **Evidence for A2 (#780).** The synthesized and routed N=32 macro predates
 both the pump interface (#639) and breakdown capture. The manifest preserves
-the input pins for digital items 1–4, 7 and 11 under `historical_evidence`.
+the input pins for digital items 1–4, 7, 8 and 11 under `historical_evidence`.
 The pin checker still verifies those inputs, including the LVS GDS, P&R
-synthesized netlist and normalized SDF. The pre-A2 characterization (item 8)
-remains under `supporting_evidence`. Only `evidence` contributes to the
-current grade.
+synthesized netlist, normalized SDF and characterization report. The
+`supporting_evidence` entry for item 8 separately pins the envelope bytes.
+The current grade uses the `evidence` section. See the
+[A2 signoff decision](../spec/time-to-breakdown-decision.md#79-signoff-evidence-for-the-a2-revision).
 
 ## Current verdict
 
@@ -100,7 +101,7 @@ changes either, this paragraph moves with it.
 | 4.digital LVS clean | unmet, `no_evidence` | The LVS match covers the pre-A2 GDS and routed netlist. A2 awaits its own extraction and comparison. The historical check and fault controls are documented in `spec/digital-lvs-well-pins-decision.md`. |
 | 8.digital Characterization | unmet, `no_evidence` | The historical pre-#639, pre-A2 N=32 [routed characterization](../rtl/characterization/REPORT.md) binds Fmax, area and power at 15 PVT corners to the SPI, sequencer and address-decoder results, including the same-SDF 25 ns controls. |
 | 7.digital Post-layout simulation | unmet, `no_evidence` | The pre-A2 routed netlist passed 21/21 at TT/25 °C/1.8 V with partial SDF annotation and a 50 ns clock. A2 awaits post-layout simulation. See the [coverage and replay instructions](../rtl/README.md#post-route-simulation-with-sdf-timing). |
-| 9.digital Testbenches shipped | met | `signoff/attestations/item-9-digital.json`, a `klt signoff --attest 9` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-9-digital.json`; the manifest pins the inventory's sha256. Covers the digital partition only: the single attested `cold_start` is `verification/run_digital_cold_start.sh` (SPI register bench, decoder bench, cocotb request). `9.analog` is `met` since issue #117 (see the next row). The A2 attestation pins the shipped benches and records the passing cold start. The mutation runs are listed as a testbench file, not run. |
+| 9.digital Testbenches shipped | met | `klt signoff --attest 9` passed 11/11 checks over `signoff/inventories/item-9-digital.json`, including the shared simulator verdict helper. The manifest pins the inventory digest. The attested cold start runs the A2 SPI, decoder and port-only cocotb benches. The inventory also pins the mutation runner as a shipped file. |
 | 9.analog Testbenches shipped | met | `signoff/attestations/item-9-analog.json`, a `klt signoff --attest 9` envelope (`status: pass`, 151/151 checks) over `signoff/inventories/item-9-analog.json`; the manifest pins the inventory's sha256. Covers the analog partition: the 148 committed bench decks and `klt sim` request manifests under `sim/*/testbench/` (array-slice-bench, cell-device-characterization, integrated-transition) and `design/tb/`. Disclosed gap: the five `sim/` experiments that generate their benches at run time from committed Python -- `cell-breakdown-model`, `hv-pad-protection`, `program-bias-scheme`, `program-read-legs`, `programming-yield`, each driven by its `run_experiment.py` -- have no `testbench/` directory, so their generated benches are not cited; what the tree keeps of them are per-run records, not cited benches: generated corner decks under `corners/<record-id>/` (`cell-breakdown-model`, `program-bias-scheme`, `programming-yield`, each as a `body.spice` + `request.json` pair; the per-corner `.cir` expansions that `cell-breakdown-model` and `program-bias-scheme` also keep `.include` a netlist from the ephemeral job directory of the run that produced them), `netlist-snapshots/` (DUT netlists for those three; the snapshotted benches themselves for `program-read-legs`), and for `hv-pad-protection` only `records/*.md`. The attested `cold_start` is `design/run_analog_cold_start.sh` (typical-corner elaboration and mechanism checks only, `local_only`: needs ngspice + the pinned PDK, no xschem, no grid). Pins: gf180mcu @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (from `design/lib-pdk-root.sh` / `spec/pdk-pin-decision.md`), klt 0.8.0, ngspice 47. See "Items 1 and 9 (analog)" below. |
 | 10.analog Repo hygiene | unmet, `no_evidence` | The shared hygiene attestation pins earlier versions of the README, CI workflow and architecture. Re-attestation is tracked in #807. |
 | 10.digital Repo hygiene | unmet, `no_evidence` | The same repository-wide hygiene attestation as `10.analog` awaits refresh (#807). |

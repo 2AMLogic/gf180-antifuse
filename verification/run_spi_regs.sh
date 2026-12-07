@@ -4,13 +4,14 @@
 #   verification/run_spi_regs.sh --lint   lint the RTL (verilator + iverilog) only
 #   verification/run_spi_regs.sh --quick  N=32 configuration only (mutation runs)
 # Exit status is nonzero if any check fails, any simulation does not report
-# "ALL ... TESTS PASSED", or lint reports anything.
+# "ALL ... TESTS PASSED", vvp exits nonzero, or lint reports anything.
 # RTL=<file> overrides the DUT source (used for the mutation demonstration).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 rtl=${RTL:-$root/rtl/antifuse_spi_regs.v}
 tb=$here/tb_antifuse_spi_regs.v
+. "$here/sim_verdict.sh"
 
 lint() {
     local rc=0
@@ -42,11 +43,7 @@ run_cfg() {
         -Ptb_antifuse_spi_regs.TB_PUMP_WAIT="$pwait" \
         -Ptb_antifuse_spi_regs.TB_HALF="$half" \
         "$tb" "$rtl" || { echo "compile failed" >&2; status=1; return; }
-    vvp -n "$work/sim_${n}_${pwait}_${half}.vvp" > "$work/out_${n}_${pwait}_${half}.txt" 2>&1
-    cat "$work/out_${n}_${pwait}_${half}.txt"
-    if ! grep -q '^RESULT: ALL .* PASSED' "$work/out_${n}_${pwait}_${half}.txt" || grep -q 'FAIL' "$work/out_${n}_${pwait}_${half}.txt"; then
-        status=1
-    fi
+    sim_verdict "$work/sim_${n}_${pwait}_${half}.vvp" "$work/out_${n}_${pwait}_${half}.txt" || status=1
 }
 
 run_cfg 32 8 4096 0     # ratified 32 x 32 characterization grid, external VPP (no pump wait)
