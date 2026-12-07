@@ -1,0 +1,731 @@
+{
+  "array_macro": "array_region_i_addressed",
+  "bbox_um": [
+    0.0,
+    0.0,
+    896.0,
+    1274.0
+  ],
+  "blocks_bbox_um": {
+    "array": [
+      76.0,
+      860.0,
+      269.06,
+      1059.72
+    ],
+    "digital": [
+      56.0,
+      56.0,
+      289.095,
+      289.095
+    ],
+    "legs": [
+      276.0,
+      380.0,
+      419.92,
+      448.8
+    ]
+  },
+  "dbu_um": 0.001,
+  "digital_macro": "rtl/pnr/antifuse_digital_top.gds",
+  "legs_macro": "layout/demo_legs/demo_legs.gds",
+  "macro_name": "antifuse_macro",
+  "measurement_cells_by_master": {
+    "cell_candidate1": 88,
+    "cell_candidate1_A2x_G2x": 88,
+    "cell_candidate1_A2x_Gmin": 88,
+    "cell_candidate1_Amin_G2x": 88
+  },
+  "pad_openings_37_0_count": 0,
+  "pin_count": 25,
+  "pins": [
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "power",
+      "extra_ports": [
+        {
+          "layer": "Metal4",
+          "rect_um": [
+            10.32,
+            56.0,
+            14.32,
+            288.0
+          ]
+        }
+      ],
+      "label_um": [
+        892.0,
+        72.0
+      ],
+      "layer": "Metal5",
+      "name": "VDD",
+      "purpose": "Digital 5 V supply connected to all digital M5 VDD straps (East M5 bar + West M4 PDN bar).",
+      "rect_um": [
+        336.0,
+        70.0,
+        896.0,
+        74.0
+      ],
+      "side": "EAST",
+      "use": "POWER"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "ground",
+      "extra_ports": [
+        {
+          "layer": "Metal4",
+          "rect_um": [
+            1.92,
+            56.0,
+            5.92,
+            288.0
+          ]
+        }
+      ],
+      "label_um": [
+        892.0,
+        36.0
+      ],
+      "layer": "Metal5",
+      "name": "VSS",
+      "purpose": "Digital ground return connected to all digital M5 VSS straps (East M5 bar + West M4 PDN bar).",
+      "rect_um": [
+        336.0,
+        34.0,
+        896.0,
+        38.0
+      ],
+      "side": "EAST",
+      "use": "GROUND"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        84.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "clk",
+      "purpose": "Digital sequencer clock input (50 ns characterized period).",
+      "rect_um": [
+        83.44,
+        0.0,
+        84.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        112.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "rst_n",
+      "purpose": "Active-low asynchronous digital reset.",
+      "rect_um": [
+        111.44,
+        0.0,
+        112.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        140.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "sclk",
+      "purpose": "SPI mode 0 serial clock input.",
+      "rect_um": [
+        139.44,
+        0.0,
+        140.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        168.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "mosi",
+      "purpose": "SPI mode 0 serial data input (MSB first).",
+      "rect_um": [
+        167.44,
+        0.0,
+        168.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "OUTPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        196.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "miso",
+      "purpose": "SPI mode 0 serial data output.",
+      "rect_um": [
+        195.44,
+        0.0,
+        196.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "OUTPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        224.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "miso_oe",
+      "purpose": "Active-high output enable for tri-stating shared MISO when cs_n is high.",
+      "rect_um": [
+        223.44,
+        0.0,
+        224.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        252.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "cs_n",
+      "purpose": "Active-low SPI chip select input.",
+      "rect_um": [
+        251.44,
+        0.0,
+        252.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "OUTPUT",
+      "domain": "digital",
+      "extra_ports": [],
+      "label_um": [
+        280.0,
+        4.0
+      ],
+      "layer": "Metal4",
+      "name": "busy",
+      "purpose": "Sequencer busy status output during program or read operations.",
+      "rect_um": [
+        279.44,
+        0.0,
+        280.56,
+        8.0
+      ],
+      "side": "SOUTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        144.0
+      ],
+      "layer": "Metal5",
+      "name": "VPP",
+      "purpose": "High-voltage programming supply routed directly to demo_legs.VPP (3.2 um wide feed).",
+      "rect_um": [
+        888.0,
+        142.4,
+        896.0,
+        145.6
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        180.0
+      ],
+      "layer": "Metal5",
+      "name": "VDDH_I",
+      "purpose": "Region I level-shifter high-side supply routed to array.VDDH_I.",
+      "rect_um": [
+        888.0,
+        179.1,
+        896.0,
+        180.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": false,
+      "active_variants": [
+        "array_32x32"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        216.0
+      ],
+      "layer": "Metal5",
+      "name": "VDDH_II",
+      "purpose": "Region II level-shifter high-side supply (active in array_32x32; isolated landing pin in region_i/demo_top).",
+      "rect_um": [
+        888.0,
+        215.1,
+        896.0,
+        216.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": false,
+      "active_variants": [
+        "array_32x32"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        252.0
+      ],
+      "layer": "Metal5",
+      "name": "VDDH_III",
+      "purpose": "Region III level-shifter high-side supply (active in array_32x32; isolated landing pin in region_i/demo_top).",
+      "rect_um": [
+        888.0,
+        251.1,
+        896.0,
+        252.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        288.0
+      ],
+      "layer": "Metal5",
+      "name": "VCLAMP",
+      "purpose": "Read-leg cascode clamp gate bias routed to demo_legs.VCLAMP.",
+      "rect_um": [
+        888.0,
+        287.1,
+        896.0,
+        288.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        324.0
+      ],
+      "layer": "Metal5",
+      "name": "IREF",
+      "purpose": "Read-leg reference bias current input routed to demo_legs.IREF.",
+      "rect_um": [
+        888.0,
+        323.1,
+        896.0,
+        324.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        360.0
+      ],
+      "layer": "Metal5",
+      "name": "LEG_VDD",
+      "purpose": "Program/read leg logic-side supply routed to demo_legs.VDD.",
+      "rect_um": [
+        888.0,
+        359.1,
+        896.0,
+        360.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        396.0
+      ],
+      "layer": "Metal5",
+      "name": "VDDL",
+      "purpose": "Array level-shifter logic-side supply routed to array.VDDL.",
+      "rect_um": [
+        888.0,
+        395.1,
+        896.0,
+        396.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "analog",
+      "extra_ports": [],
+      "label_um": [
+        892.0,
+        432.0
+      ],
+      "layer": "Metal5",
+      "name": "VSS_ANALOG",
+      "purpose": "Kelvin analog return routed to demo_legs.VSS and array.VSS (shares p-substrate with VSS).",
+      "rect_um": [
+        888.0,
+        431.1,
+        896.0,
+        432.9
+      ],
+      "side": "EAST",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "analog",
+      "extra_ports": [],
+      "label_um": [
+        672.0,
+        1270.0
+      ],
+      "layer": "Metal4",
+      "name": "PLG_I",
+      "purpose": "Region I shared plate-line return/sense bus routed to array.PLG_I.",
+      "rect_um": [
+        671.16,
+        1266.0,
+        672.84,
+        1274.0
+      ],
+      "side": "NORTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": true,
+      "active_variants": [
+        "region_i",
+        "array_32x32",
+        "demo_top"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        700.0,
+        1270.0
+      ],
+      "layer": "Metal4",
+      "name": "BLG_I_MON",
+      "purpose": "Region I shared bit-line monitor/sense bus joining demo_legs.BLG_I and array.BLG_I.",
+      "rect_um": [
+        699.16,
+        1266.0,
+        700.84,
+        1274.0
+      ],
+      "side": "NORTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": false,
+      "active_variants": [
+        "array_32x32"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        728.0,
+        1270.0
+      ],
+      "layer": "Metal4",
+      "name": "PLG_II",
+      "purpose": "Region II shared plate-line bus (active in array_32x32; isolated landing pin in region_i/demo_top).",
+      "rect_um": [
+        727.16,
+        1266.0,
+        728.84,
+        1274.0
+      ],
+      "side": "NORTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": false,
+      "active_variants": [
+        "array_32x32"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        756.0,
+        1270.0
+      ],
+      "layer": "Metal4",
+      "name": "BLG_II",
+      "purpose": "Region II shared bit-line bus (active in array_32x32; isolated landing pin in region_i/demo_top).",
+      "rect_um": [
+        755.16,
+        1266.0,
+        756.84,
+        1274.0
+      ],
+      "side": "NORTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": false,
+      "active_variants": [
+        "array_32x32"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        784.0,
+        1270.0
+      ],
+      "layer": "Metal4",
+      "name": "PLG_III",
+      "purpose": "Region III shared plate-line bus (active in array_32x32; isolated landing pin in region_i/demo_top).",
+      "rect_um": [
+        783.16,
+        1266.0,
+        784.84,
+        1274.0
+      ],
+      "side": "NORTH",
+      "use": "SIGNAL"
+    },
+    {
+      "active_in_variant": false,
+      "active_variants": [
+        "array_32x32"
+      ],
+      "direction": "INOUT",
+      "domain": "hv_analog",
+      "extra_ports": [],
+      "label_um": [
+        812.0,
+        1270.0
+      ],
+      "layer": "Metal4",
+      "name": "BLG_III",
+      "purpose": "Region III shared bit-line bus (active in array_32x32; isolated landing pin in region_i/demo_top).",
+      "rect_um": [
+        811.16,
+        1266.0,
+        812.84,
+        1274.0
+      ],
+      "side": "NORTH",
+      "use": "SIGNAL"
+    }
+  ],
+  "routed_select_lines": {
+    "cols": 11,
+    "rows": 32,
+    "total": 43
+  },
+  "schema": "antifuse-macro-export/1",
+  "site": {
+    "cols": 1600,
+    "height_um": 3.92,
+    "name": "GF018hv5v_mcu_sc7",
+    "rows": 325,
+    "width_um": 0.56
+  },
+  "size_um": [
+    896.0,
+    1274.0
+  ],
+  "total_measurement_cells": 352,
+  "variant": "region_i",
+  "views": {
+    "cdl": "antifuse_macro.cdl",
+    "cdl_sha256": "b519e23b10b5a73ecc9a6380b07ccbdd6873d381d4b8992a101f7ec1bb36d062",
+    "gds": "antifuse_macro.gds",
+    "lef": "antifuse_macro.lef",
+    "lef_sha256": "558ef1f683c37e9673a9a749960864c1b9b934ca4b6e840dc49c6a2336f3645b",
+    "liberty": "antifuse_macro.lib",
+    "liberty_sha256": "394149fff91f2359f1a6ba5357b58442d54d98235b3f42efb2430dd545b754d2",
+    "verilog": "antifuse_macro.v",
+    "verilog_sha256": "f2f9d367b8cb973d0dad7ba4acb63e8e499b8fc164d9bc23aed95b2b3de5d6a2"
+  }
+}
