@@ -29,7 +29,8 @@ pinned open_pdks `f6eeac7d`, and PR #796's revision of
 ## 1. Question
 
 The time-to-breakdown capture of #780 (PR #796) counts `clk` cycles from the
-rise of `prog_en` and latches the count when `bd_detect` asserts. The die has
+rise of `prog_en` and records the bin closed by the first eligible rising
+edge that samples `bd_detect` high. The die has
 no signal to drive it (`spec/time-to-breakdown-decision.md`). Part 1 (#813)
 recorded what the program leg shows at breakdown; this part chooses what to
 sense, with which circuit, and fixes the numbers the rest of #783 is measured
@@ -40,7 +41,7 @@ against.
 | Item of #814 | Decision | Section |
 |---|---|---|
 | 1. Candidates compared | The **ballast drop**, `V(RB_TOP) - V(BL)`: the leg current developed across the committed ballast. It has the largest voltage separation (0.5232 V at the worst case) and an intact reading of 0 V at every pad voltage | 4 |
-| 2. Devices | Two switched resistor chains in `ppolyf_u_2k_6p0`, switches and input pair in `nfet_10v0_asym`, the rest 3.3 V devices. Every transistor is within its rating at the 9.85 V pin except one open case: the comparator input pair's gate oxide at 9.85 V gate-to-bulk, whose 10 V rating is a drain-extension rating (section 5.4, open item OI-A). Every resistor element is within its area designation across its body in its **settled** states only; the transient across each element on first enable and at charged re-enable, bottom and top, is open (OI-B, OI-C), as are the on-state switch and comparator-input values that follow from it. **No detector device relies on the #775 acceptance**; the other open rating is the resistor body's limit to the substrate, which the committed ballast already faces | 5.4 |
+| 2. Devices | Two switched resistor chains in `ppolyf_u_2k_6p0`, switches and input pair in `nfet_10v0_asym`, a 6 V `nfet_06v0` comparator tail, and 3.3 V devices for the remaining stages. At the 9.85 V pin the input pair sees 9.85 V gate-to-bulk. Its 10 V drain-extension rating leaves the gate-oxide limit open (OI-A). Section 5.4 lists the other terminal stresses. Every resistor element is within its area designation across its body in its **settled** states only; the transient across each element on first enable and at charged re-enable, bottom and top, is open (OI-B, OI-C), as are the on-state switch and comparator-input values that follow from it. **No detector device relies on the #775 acceptance**; the other open rating is the resistor body's limit to the substrate, which the committed ballast already faces | 5.4 |
 | 3. Threshold element | A **dedicated static comparator**, asynchronous, with no clock and no bias input; the threshold is a ratio of the two chains. The public `gf180-comparator` is not reused. No shared instrument of `gf180-ws-run3` #17 is used | 5.2 |
 | 4. Targets | Trip point 0.30 V nominal, inside 0.15 to 0.45 V; latency at most 20 ns (0.4 `clk`); blind interval at most 30 ns (0.6 `clk`); assertion at least 100 ns (2 `clk`) or until `PROG_EN` falls; a low of at most 0.3 V before the pulse | 6 |
 | 5. Bench-observable level | `BD_DET` on one pad of the standalone frame, a spare bidirectional site | 7 |
@@ -427,18 +428,26 @@ its corner; it does not relax the target.
 | Threshold error budget (design allocation) | comparator offset at most 15 mV input-referred (0.075 V at the ballast); chain ratio mismatch at most 0.3 % (0.03 V at the ballast) | derived: both together stay inside the 0.15 V half-window. The 0.3 % is an **assumption** about matched poly chains until #815's layout and #819's extraction show it | #815, #819 |
 | Divider current | at most 6.5 µA per chain at the 9.85 V pin over the resistor spread | derived: keeps the loaded intact drop at most 0.069 V over the ballast's 5,476 to 10,610 ohm (`spec/leg-design-record.md` section 2). **The hand estimate of the proposed 2 Mohm chains at the fast sheet and 125 C is 7.07 and 7.02 µA (section 5.1), over this target**: #815 meets it or reports the miss; at 7.07 µA the loaded intact drop is 0.075 V, still inside the trip window | #815 |
 | Latency | **at most 20 ns (0.4 `clk` at 20 MHz)** from `S` crossing the trip point to `BD_DET` rising, for a crossing after the blind interval, at every PVT point and each of the seven draws | the capture's bin is 1 `clk`, 50 ns (PR #796 section 7.4); a delay spread under half a bin adds less than the capture's own quantization. A **target**: the sibling's 1.5 ns at 50 mV shows the comparator class is faster than this budget. The tap lag of the proposed divider alone is a hand estimate of 23 to 34 ns (section 5.1), so the divider as proposed has a **feasibility gap** against this target that #815 closes or records | #815, #819 |
-| Blind interval | **at most 30 ns (0.6 `clk`)** from the `PROG_EN` rise, during which `BD_DET` is held low; the output gate's release behavior is section 5.3 (a rupture inside the interval is reported no earlier than its end plus `t_gate`, and no later than the rupture-to-rise upper bound below, when a sample is eligible) | record `20261206-200123-88ec26f` section 3: the excursion reaches 5.9667 V and settles by 6 to 10 ns, the fixed threshold is valid from 8 ns; the taps' lag (section 5.1) and the comparator's recovery follow. A **target** | #815, #816, #819 |
+| Blind interval | **at most 30 ns (0.6 `clk`)** from the `PROG_EN` rise. For a rupture during blanking, `BD_DET` stays low until at least `t_release + t_gate`. If the pulse stays active, the rupture-to-rise bound below applies (section 5.3) | record `20261206-200123-88ec26f` section 3: the excursion reaches 5.9667 V and settles by 6 to 10 ns, the fixed threshold is valid from 8 ns; the taps' lag (section 5.1) and the comparator's recovery follow. A **target** | #815, #816, #819 |
 | Minimum assertion time | **at least 100 ns (2 `clk` at 20 MHz)** from the rise, or until `PROG_EN` falls when that is sooner | PR #796 section 7.7: 2 `clk` cycles to span an eligible edge with margin | #815 |
 | Level before the pulse and while waiting for the program supply | `BD_DET` at most 0.3 V with `PROG_EN` low, over PVT and `VDD`, with `VPP` present, absent or ramping at the pad-edge rates of `sim/run3-pad-source-cell` | a logic low for the 3.3 V synchronizer flop; PR #796 section 7.7's settled low before `FIRE` | #815, #816 |
 | Output levels | high at least 0.8 x `VDD`, low at most 0.3 V, into the pad driver's input and one standard-cell input | the 3.3 V logic thresholds of the digital macro and the pad cell | #815 |
-| False detects on an intact cell | **0** after the blind interval over the full pulse, at every PVT point and pad voltage | a detect on an intact cell is a false timestamp | #816, #819 |
+| False detects on an intact cell | **0** after the blind interval over the full pulse, at every PVT point and pad voltage | a false assertion can produce a timestamp if an eligible edge samples it high | #816, #819 |
 | Detection efficiency | **7 of 7** fixed draws (z = -3 .. +3) at every PVT point and pad voltage; **at least 99.87 %** per PVT point and pad voltage over the assumed filament distribution | `bd_zrf_wc = 3`: 99.87 % of the assumed distribution lies at or below the +3-sigma resistance (`design/breakdown/breakdown_params.spice`, assumed) | #815, #816, #819 |
 | Rupture to rise (own target, separate from the latency) | measured from the **rupture** (the instant the filament forms), not from the threshold crossing. The actual rise is `t_rise = max(t_rupture + d_rc + d_dec, t_release + t_gate)`: `d_rc` is the leg's rupture-to-crossing delay, `d_dec` the actual crossing-to-rise delay of the decision (**at most** the 20 ns latency target), `t_release` the end of the blind interval (at most 30 ns after `PROG_EN`), `t_gate` the output gate's release delay. The **upper bound** `T_rr_max = d_rc_max + 20 ns` gives `t_rise <= max(t_rupture + T_rr_max, t_release + t_gate_max)`. An actual `T_rr` is a measured extremum, not the bound. A decision still in flight at the release rises after it | the latency starts at the crossing and a rupture can precede it. Example: release at 30 ns, rupture and crossing at 29 ns (`d_rc` = 0), actual `d_dec` = 5 ns: `t_rise` = max(34, 30 + `t_gate`) ns = 34 ns when `t_gate` is under 4 ns; the bound with 20 ns would give 49 ns and is not the value of this case. A rupture that settles by the release rises at `t_release + t_gate`. `d_rc` is #816's dynamic measurement; `d_dec` and `t_gate` are #815's, #816 reports measured rupture-to-rise extrema against this rule | #816, #819 |
-| First capture bin | a rupture inside the blind interval or within `T_rr_max` before its end is stamped at or before the bin that contains `max(t_rupture + T_rr_max, t_release + t_gate_max)`, **only if a sample is eligible**: the capture needs an eligible edge with the first flop's setup and hold satisfied while `BD_DET` is high, and `BD_DET` is forced low when `PROG_EN` falls (section 5.3). A rise after the last eligible edge of a pulse, e.g. a rupture at 49 ns in a one-cycle pulse ending at 50 ns, is **censored** (a missed event), not a late bin. The first bin is read as "no later than that", not as a time, and #816 reports missed events separately | follows from the row above and PR #796 section 7.7 | #816, #819 |
+| Sampled timestamp | If the first eligible rising edge to sample `BD_DET` high is edge `n` (counting from 1 after launch), it closes bin `n − 1` and `TTB_TIME = n − 1`. If earlier edges sampled low, a guarantee for a particular bin requires `BD_DET` high across the first flop's setup and hold window at **that bin's closing edge**, with clock-edge and late-sampling uncertainty qualified at the operating corner. A transition in the aperture can yield a later bin if another eligible edge samples high. If none samples high through the edge ending the pulse, the register returns `CENS`. #816 reports missed events separately | PR #796 sections 7.4 and 7.7 | #816, #819 |
 | Quiescent current from `VPP` | at most 0.1 µA with `PROG_EN` low; at most 15 µA with `PROG_EN` high and an intact cell | section 5.5 | #815 |
 | Quiescent current from `VDD` | at most 1 µA with `PROG_EN` low; at most 50 µA with `PROG_EN` high | section 5.5 | #815 |
 | Terminal-pair voltages | every transistor of the front end within its rating at the 9.85 V pin, the input pair's gate oxide (OI-A) and the resistor elements' first-enable and re-enable transients (OI-B, OI-C) excepted until #815 closes them, and every resistor element within its area designation across its body in its settled states, as tabled in section 5.4 | the pin bound | #815 |
 | Area | at most 15,000 µm² drawn | section 8 | #817 |
+
+For example, take a three-cycle pulse at 20 MHz. A rupture and crossing at
+29.9 ns, a 20 ns decision delay, release at 30 ns and a 1 ns gate delay
+give an analog rise at 49.9 ns. With an illustrative 0.25 ns setup time,
+the 50 ns edge needs a high by 49.75 ns and can sample low. If the 100 ns
+edge is the first to sample high, it records bin 1. With a one-cycle pulse,
+the same low sample at 50 ns yields `CENS`. Both outcomes satisfy the
+analog delay target.
 
 What the detection target covers: at the upper trip bound, 0.45 V, the
 binding corner still detects a filament of about 96 kohm (z = 3.2); at the
@@ -478,7 +487,7 @@ Two limits are stated with it:
 |---|---:|---|
 | Two chains | 8,000 µm² | 1,000 squares each (2 Mohm at the 2 kohm-per-square body) at the ballast's own 2 µm width: 2,000 µm of body per chain |
 | Four `nfet_10v0_asym` | 700 µm² | about 20 x 8 µm each |
-| Comparator, delays, output buffer, hold capacitor | 2,000 µm² | about 30 3.3 V devices and a capacitor of the order of 1 pF |
+| Comparator, delays, output buffer, hold capacitor | 2,000 µm² | about 30 transistors including the 6 V tail and the remaining 3.3 V stages, plus a capacitor of the order of 1 pF |
 | Spacing, 15 % | 1,600 µm² | |
 | Total | about 12,300 µm² | **budget: at most 15,000 µm²** |
 
@@ -540,14 +549,16 @@ brings `BD_DET` to its pad.
 
 - **It reports conduction, not the oxide event.** A conducting access path
   with an intact oxide, or a selected cell that already conducts when the
-  pulse is launched, raises the same detect. The second is reported at the
-  end of the blind interval, which a rupture inside the interval would also
-  give. The attribution is the bench plan's (its time-to-breakdown section,
-  PR #796), from the read-back and its controls.
-- **It does not resolve the blind interval.** A rupture in its first 30 ns
-  is stamped no earlier than the interval's end plus `t_gate`, and, when its
-  decision is still in flight at the release, later, bounded by `T_rr_max`
-  (section 6); a rise after the pulse's last eligible edge is censored.
+  pulse is launched, raises the same detect. If the comparator has settled
+  high by release, either an already-conducting cell or a rupture during
+  blanking can give a `BD_DET` rise at `t_release + t_gate`. The bench plan
+  uses read-back and controls to attribute the event (PR #796, section 14).
+- **It does not resolve the blind interval.** If the decision is still in
+  flight at release, the output can rise later, within the analog bound in
+  section 6 while the pulse stays active. The register identifies the bin
+  closed by the first eligible high sample. Even a bin 0 capture cannot
+  locate a rupture within blanking. A pulse with no eligible high sample
+  is censored.
 - **It does not see a rupture after `PROG_EN` falls**, which the capture
   right-censors.
 - **Its efficiency is bounded by the assumed distribution.** No detection is
@@ -572,7 +583,7 @@ record under `sim/breakdown-detect/records/`, cited here by revision.
 | Levels before the pulse, idle and waiting | at most 0.3 V | #815, #816 | none | open |
 | False detects on an intact cell | 0 | #816, #819 | none | open |
 | Detection efficiency | at least 99.87 % | #816, #819 | none | open |
-| Rupture to rise (actual `d_dec` against the 20 ns bound), `t_gate`, and censored events | section 6 | #816, #819 | none | open |
+| Rupture to rise (actual `d_dec` against the 20 ns bound), `t_gate`, sampled bin and censored events | section 6 | #816, #819 | none | open |
 | Quiescent currents | section 5.5 | #815 | none | open |
 | Every device's largest terminal-pair voltage, and the peak and duration across each resistor element (OI-A, OI-B, OI-C) | section 5.4 | #815 | none | open |
 | Drawn footprint against the budget | at most 15,000 µm² | #817 | none | open |
