@@ -145,8 +145,6 @@ LINE_SWITCHES = (
 #: Terminal pairs of a switch, by node role: pulse-side P, gate G, other
 #: terminal O, bulk B (VSS). The five an off switch can be overstressed by.
 PAIR_NAMES = ("pg", "po", "pb", "og", "ob")
-PAIR_TEXT = {"pg": "pulse to gate", "po": "pulse to other terminal", "pb": "pulse to bulk",
-             "og": "other terminal to gate", "ob": "other terminal to bulk"}
 
 #: Supply axis of the demo (the repo's +-10 % VDD points).
 VDD_V = (2.97, 3.30, 3.63)
@@ -224,10 +222,6 @@ PATH_COPIES = (
     ("pt", "TP", "blg", "protected-pad switch behind the force switch (force node driven at BTP)"),
     ("fl", "T", "btf", "floor: force switch on, sense and protected pads held at 0 V"),
 )
-#: Nominal resistance of a rung's body at the typical sheet resistance
-#: (2000 ohm/sq, rsh_ppolyf_u_2k_6p0), the schematic's drawn size.
-CAL_NOMINAL_OHM = {"c1": 2000.0 * 4.0 / 2.0, "c2": 2000.0 * 10.0 / 2.0, "c3": 2000.0 * 100.0 / 2.0,
-                   "sh": 0.0}
 
 
 @dataclass(frozen=True)

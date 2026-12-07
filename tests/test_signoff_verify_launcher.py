@@ -7,8 +7,10 @@ KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}, never through whatever
 and fails the byte-compare on a clean tree (issue #469). These tests run
 offline -- fake `uvx` / `klt` executables stand in for the real ones and record
 their argv, so each test asserts which launcher verify.sh invoked and with what
-arguments.
+arguments. The scratch repository also carries a copy of
+scripts/check_signoff_pins.py, whose pin checks verify.sh imports.
 """
+import hashlib
 import json
 import shutil
 import subprocess
@@ -57,6 +59,9 @@ class VerifyLauncherTests(unittest.TestCase):
         signoff = self.root / "signoff"
         signoff.mkdir(parents=True)
         shutil.copy2(VERIFY, signoff / "verify.sh")
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        shutil.copy2(ROOT / "scripts" / "check_signoff_pins.py", scripts / "check_signoff_pins.py")
         self.manifest = signoff / "manifest.json"
         self.report = signoff / "report.json"
         self.report.write_text(COMMITTED)
@@ -132,6 +137,39 @@ class VerifyLauncherTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("is a bare path with no pinned content_hash", r.stderr)
         self.assertIsNone(self.args("uvx"), "a dirty manifest was still graded")
+
+    def test_pinned_supporting_evidence_passes_assertion_1(self):
+        bin_dir = self.install("uvx", "klt")
+        body = b"backing envelope\n"
+        (self.root / "envelope.json").write_bytes(body)
+        self.set_manifest({"block": "b", "kind": "analog", "evidence": {},
+                           "supporting_evidence": [
+                               {"file": "envelope.json",
+                                "content_hash": "sha256:" + hashlib.sha256(body).hexdigest()}]})
+        r = self.run_verify(bin_dir)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.args("uvx"), PIN + self.signoff_args())
+
+    def test_malformed_supporting_evidence_fails_assertion_1_with_the_shared_diagnostic(self):
+        """The supporting_evidence check is verify_supporting from
+        scripts/check_signoff_pins.py -- the copy `npm run check:ci` runs --
+        so a malformed entry gets that module's diagnostic, never a traceback
+        or a re-pin hint (issue #832)."""
+        bin_dir = self.install("uvx", "klt")
+        for supporting, diagnostic in (
+            ({"README.md": "sha256:" + "0" * 64}, "'supporting_evidence' is not a list"),
+            ([{"content_hash": "sha256:" + "0" * 64}], "supporting_evidence[0]: missing 'file'"),
+            ([{"file": "README.md", "content_hash": "deadbeef"}],
+             "supporting_evidence[0]: pin 'deadbeef' is not 'sha256:' + 64 hex"),
+        ):
+            with self.subTest(supporting=supporting):
+                self.set_manifest({"block": "b", "kind": "analog", "evidence": {},
+                                   "supporting_evidence": supporting})
+                r = self.run_verify(bin_dir)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn(f"signoff/verify.sh: {diagnostic}", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertIsNone(self.args("uvx"), "a dirty manifest was still graded")
 
     def test_perturbed_report_still_fails_assertion_3(self):
         bin_dir = self.install("uvx", "klt")
