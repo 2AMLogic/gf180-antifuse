@@ -1,16 +1,18 @@
 """Tests for layout/gds_helpers.py, the shared KLayout helpers behind the
-scripts that draw, diff and probe the GF180 layouts (issue #683).
+scripts that draw, diff and probe the GF180 layouts (issues #683, #839).
 
 The array_addressing, demo_legs and demo_analog generators, the addressed-array
 composer and probe, the array_core matrix router and connectivity probe each
 carried a private copy of these until this module. Two check_stream copies had
 lost the per-mask XOR diagnostic, the matrix router's wire had lost its
-orthogonality guard, and no copy had a test. The tests here need the real
-klayout.db wheel and skip without it, so `python3 -I -m unittest discover -s
-tests` stays green on a host with only the standalone binary; the empty stub
-tests/test_demo_legs.py leaves in sys.modules on such a host does not count as
-the wheel. Run them under `uv run --no-project --with klayout==0.30.13 python -m
-unittest tests/test_gds_helpers.py`. Stdlib unittest; also runs under pytest.
+orthogonality guard, and no copy had a test. Issue #839 moved the Dualgate
+enclosure of the 6.0 V poly resistor leaf from two generator wrappers into
+``add_leaf``. The tests here need the real klayout.db wheel and skip without
+it, so `python3 -I -m unittest discover -s tests` stays green on a host with
+only the standalone binary; the empty stub tests/test_demo_legs.py leaves in
+sys.modules on such a host does not count as the wheel. Run them under `uv run
+--no-project --with klayout==0.30.13 python -m unittest tests/test_gds_helpers.py`.
+Stdlib unittest; also runs under pytest.
 """
 import contextlib
 import io
@@ -201,6 +203,23 @@ class GdsHelpers(unittest.TestCase):
         self.assertEqual(sum(1 for _ in leaf.each_inst()), 0)
         self.assertEqual(db.Region(leaf.shapes(target.layer(34, 0))).bbox(), db.Box(0, 0, 4000, 4000))
         self.assertEqual([text.string for text in db.Texts(leaf.shapes(target.layer(34, 10))).each()], [])
+
+    def test_add_leaf_gives_the_dualgate_enclosure_to_the_named_resistor_leaves_only(self):
+        for name in ("fet", "res"):
+            seed = db.Layout()
+            seed.create_cell(name).shapes(seed.layer(30, 0)).insert(db.DBox(0, 0, 10, 2))
+            self.helpers.write_gds(seed, self.work / f"{name}.gds")
+        target = db.Layout()
+        target.dbu = 0.0005
+        fet = self.helpers.add_leaf(target, self.work / "fet.gds", resistors=("res",))
+        res = self.helpers.add_leaf(target, self.work / "res.gds", resistors=("res",))
+        self.assertEqual((self.helpers.DUALGATE, self.helpers.DUALGATE_ENCLOSURE), (55, 0.4))
+        layer = target.layer(self.helpers.DUALGATE, 0)
+        self.assertTrue(db.Region(fet.begin_shapes_rec(layer)).is_empty())
+        # the 10 x 2 um poly2 grown by DV.8's 0.4 um on every side, on the target's 0.5 nm grid
+        dualgate = db.Region(res.begin_shapes_rec(layer))
+        self.assertEqual((dualgate.count(), dualgate.bbox()), (1, db.Box(-800, -800, 20800, 4800)))
+        self.assertEqual([cell.name for cell in target.each_cell()], ["fet", "res"])
 
     def test_check_stream_accepts_identical_and_reordered_streams(self):
         boxes, text = ((0, 0, 1, 1), (5, 0, 6, 1)), "A"
