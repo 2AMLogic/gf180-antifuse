@@ -111,7 +111,11 @@ never sees the programming voltage directly (`spec/architecture.md` §5,
 3. An accepted `READ_STROBE` sets `RD_BUSY`. The controller drives
    `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`, holding the read
    switch off throughout ARM, pump wait and the program pulse
-   (`spec/architecture.md` §1.2).
+   ([architecture §1.2](architecture.md#12-shared-bit-line-mutually-exclusive-programread-legs)).
+   This rule governs the switch's enable. Its source is wired directly to
+   the bit line and still sees the program transient while the channel is
+   off. Electrical isolation of the read leg at the proposed pad bias
+   remains open (OI-11).
 4. Every row and column decoder output is actively driven at all times,
    never high-impedance (`spec/architecture.md` §3 item 1).
 
@@ -160,6 +164,16 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`spec/cell-candidates.md` open questions; `spec/program-voltage-decision.md`
   "Reconsideration triggers"). Rows 3 to 5 carry no number until then, and
   this record is to be revisited when they exist.
+- **OI-11 Read-switch stress and sense-path coupling.** Bound the
+  off-state read switch's terminal stresses and the transient coupled into
+  the sense path at the proposed 9.60 V `VPP` pad bias. The extracted
+  program transient with a 6.0 V pad reached a peak gate-to-source voltage
+  magnitude of 6.415 V on the 6.0 V read switch (`rsw_gs`). The 9.60 V pad
+  deck instantiates only the program leg. Qualification requires evidence
+  with the read leg present.
+  [Read-leg netlist](../design/netlists/read_leg.spice)
+  · [Extracted transient](../sim/demo-legs-post-layout/records/20261201-002430-c36e350.md#L91)
+  · [Pad-path deck](../sim/run3-pad-source-cell/benches.py#L262).
 
 ## References
 
@@ -175,7 +189,9 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
 ## Decision
 
 Ratify rows 1 to 17 and the domain-crossing rule as the single supply and
-return net inventory for this block, and ratify OI-1 to OI-10 as the named
-unresolved items. No voltage is chosen, no existing ratified text is relaxed,
-and the `klt erc` supply spec is not drafted here; it follows once this
-inventory is ratified and layout exists.
+return net inventory for this block. Item 3 ratifies the digital read
+inhibit. The electrical-isolation claim covers the SPI and logic domain.
+The read switch's bit-line terminal remains exposed during programming,
+and read-leg stress and coupling at the proposed bias remain open under
+OI-11. OI-1 through OI-11 are the named unresolved items. The `klt erc`
+supply spec follows this inventory once layout exists.

@@ -285,8 +285,12 @@ values this architecture record invents.
 > (#783) lands: `TTB_CTRL` (`0x06`), `TTB_STATUS` (`0x07`),
 > `TTB_TIME_L`/`TTB_TIME_H` (`0x09`, `0x0A`) and `PULSE_WIDTH_H` (`0x0B`).
 > `PULSE_WIDTH_H` widens the programmed width to `{PULSE_WIDTH_H, PULSE_WIDTH}`
-> = 1..65535 `clk` cycles. `PULSE_WIDTH` alone keeps its meaning and its
-> reset value; with `TTB_CTRL` and `PULSE_WIDTH_H` at their reset values the
+> = 1..65535 `clk` cycles, the digital sequencer range. Physical programming
+> requires [voltage and hold-duration qualification](run3-bench-plan.md#12-nine-bit-demo-the-vpp-pad-source-revision-2026-12-05-770),
+> [operator approval for each run](run3-bench-plan.md#10-safety-and-physical-programming-limits),
+> and [row and column bias histories](run3-bench-plan.md#14-time-to-breakdown-record-of-one-pulse-revision-2026-12-07-780).
+> `PULSE_WIDTH` alone keeps its meaning and reset value. With `TTB_CTRL` and
+> `PULSE_WIDTH_H` at their reset values the
 > pulse is the fixed-width pulse of this section and `bd_detect` has no
 > effect. Disabling capture preserves the last status and timestamp until an
 > accepted ARM or reset. Step 4 below specifies the pulse duration. Step 6
@@ -327,7 +331,7 @@ only the number of *valid* low-order bits changes).
 | `0x07` | `TTB_STATUS` | 8 | RO | `0x00` | (A2) `bit0` = `TTB_DET` (a detect was captured), `bit1` = `TTB_CENS` (the pulse ended with no detect: right-censored), `bit2` = `TTB_FIRST` (the detect was captured in the first `clk` cycle of the pulse), `bits[7:3]` reserved (read 0). |
 | `0x09` | `TTB_TIME_L` | 8 | RO | `0x00` | (A2) Low byte of `TTB_TIME`: complete `clk` cycles from the `PROG_EN` rise to the cycle in which `bd_detect` was captured; for a right-censored sample, the pulse length in cycles. |
 | `0x0A` | `TTB_TIME_H` | 8 | RO | `0x00` | (A2) High byte of `TTB_TIME`. |
-| `0x0B` | `PULSE_WIDTH_H` | 8 | R/W | `0x00` | (A2) High byte of the programmed duration `W = {PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 `clk` cycles. Step 4 gives the delivered duration. `0x00` is rejected while `PULSE_WIDTH` is `0x00`; a `PULSE_WIDTH` write of `0x00` is accepted only under a nonzero `PULSE_WIDTH_H`. |
+| `0x0B` | `PULSE_WIDTH_H` | 8 | R/W | `0x00` | (A2) High byte of the programmed duration `W = {PULSE_WIDTH_H, PULSE_WIDTH}`, with a digital range of 1..65535 `clk` cycles. Physical use requires [voltage and hold-duration qualification](run3-bench-plan.md#12-nine-bit-demo-the-vpp-pad-source-revision-2026-12-05-770), [per-run operator approval](run3-bench-plan.md#10-safety-and-physical-programming-limits), and [row and column bias records](run3-bench-plan.md#14-time-to-breakdown-record-of-one-pulse-revision-2026-12-07-780). Step 4 gives the delivered duration. A write of `0x00` to either byte is accepted only when the other byte is nonzero. |
 | `0x78` | `FIRE` | command | WO (A1) | — | Program strobe command. Accepted only while `PROG_ARM=1` (set by an earlier committed transaction); otherwise rejected with `PROTOCOL_ERROR`. Data byte ignored (send `0x00`). Not readable (a read is an unknown-address read). |
 
 **Program sequence (enable-then-strobe interlock).** A single stray bit
@@ -362,6 +366,11 @@ guidance calls out explicitly:
    pass-gates (§1) and the current-limiting path (§2). From the `PROG_EN`
    rise it lasts `W` clocks. If both `TTB_CTRL` bits are set and the detector
    is sampled high in bin `C = TTB_TIME`, it lasts `min(W, C + 3)` clocks.
+   The 1..65535-cycle range is the sequencer's digital capability. Before
+   issuing `FIRE` on hardware, confirm [qualification for the voltage and hold duration](run3-bench-plan.md#12-nine-bit-demo-the-vpp-pad-source-revision-2026-12-05-770)
+   and obtain [operator approval for the run](run3-bench-plan.md#10-safety-and-physical-programming-limits).
+   Record the [row and column bias histories](run3-bench-plan.md#14-time-to-breakdown-record-of-one-pulse-revision-2026-12-07-780)
+   for all affected sites, including controls.
 5. On pulse completion: `PROG_ARM` and `PROG_STROBE` both self-clear
    (single-use arm — a second pulse requires repeating steps 2–3),
    `PROG_DONE` sets, `BUSY` clears.

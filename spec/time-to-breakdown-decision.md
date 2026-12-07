@@ -314,13 +314,14 @@ decades). At the 20 MHz simulation clock the longest single pulse is
 3.27675 ms. The constant-field model gives 3.96 ms to initiation for a
 fresh cell at 6 V across the oxide (`D₀ = 0`, quantile floor
 `ubd = 10⁻⁶`, bench plan §12). To reach that particular threshold in one
-pulse requires `W / f_clk ≥ 3.96 ms` (at full width,
-`f_clk ≤ 65,535 / 3.96 ms`, about 16.55 MHz, giving a bin of at least
-60.4 ns). A2 sets a one-cycle timestamp bin and a 16-bit width. At the
-20 MHz simulation clock this favors a 50 ns bin over single-pulse
-coverage of the 3.96 ms model example. At the same field and quantile, a
-retry starting with damage `D₀` has `(1 − D₀)` times the fresh-cell time
-remaining to initiation.
+pulse requires `W / f_clk ≥ 3.96 ms`. A2 sets a one-cycle timestamp bin
+and a 16-bit width. At the 20 MHz simulation clock the bin is 50 ns
+and the longest pulse falls short of that model example. If the measured
+A2 clock is at or below `65,535 / 3.96 ms` (about 16.55 MHz), a full-width
+pulse covers the example and the bin is at least 60.4 ns. The A2 clock
+remains open (OPEN-D3). At the same field and quantile, a retry starting
+with damage `D₀` has `(1 − D₀)` times the fresh-cell time remaining to
+initiation.
 A physical soak requires the measured clock and resulting bin in its §14
 record, a voltage–duration assessment and the §10 operator go-ahead for
 that exposure. The Weibull plan §2 specifies a separate window in
@@ -337,10 +338,14 @@ individually requires a separately qualified bench measurement (OPEN-D4).
 With ideal sampling, an in-pulse detector rise after the first sampling edge
 can reach bin 1 or higher. At 20 MHz that edge is 50 ns after `PROG_EN`
 rises. The voltage window for multi-bin silicon measurements remains open.
-The pre-#639, pre-A2 N=32 route had STA Fmax of 20.26 MHz at
-`ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
-15.2 ns). The slower result is 1.3% above 20 MHz. The A2 clock needs
-routed multi-corner STA before it can support a silicon timing claim.
+On constrained paths in the pre-#639, pre-A2 N=32 route, STA reported
+Fmax of 20.26 MHz at `ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00`
+(periods of 49.4 and 15.2 ns). At `ss_125C_1v62` the 50 ns run had
+0.64007 ns of setup slack on constrained paths and four unconstrained
+endpoints. Constraint coverage was incomplete. A2 needs routed
+multi-corner STA that covers its timing paths and measurement of the
+operating clock for bench timing.
+[Historical STA report](../rtl/sta/antifuse_digital_top.sta.report.json#L990-L1001).
 
 The GF180 eFuse controller specifies a 1–100 µs controller pulse range and
 ratified 10 MHz from routed multi-corner STA. A2 specifies a cycle range
@@ -443,7 +448,7 @@ record taken with one is never pooled with one taken with the other
 ### 7.8 Evidence
 
 `verification/run_spi_regs.sh` runs the capture tests in every configuration
-(50 named tests, skipped only where a configuration does not apply), and
+(51 named tests in the suite, with configuration-specific skips), and
 `verification/run_spi_mutations.sh` kills eight single-line mutants of the
 capture. The five cases the issue names:
 
@@ -486,8 +491,9 @@ the cold-start attestation from the merged verification inventory.
 - **OPEN-D2: sequence.** Closed 2026-12-06 by the operator ruling on #780:
   option b, the digital capture built before its signal (section 7).
 - **OPEN-D3: time base of the capture.** Decided in revision 2 for the
-  digital side: 1-cycle resolution, 16-bit range (section 7.4). It stands, or
-  is revisited, with the latency under OPEN-D1.
+  digital side as 1-cycle resolution with a 16-bit range (section 7.4).
+  The A2 routed timing and the measured bench clock remain open. Revisit
+  the resolution choice with those results and the latency under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current
   is observable at the `VPP` pad, so a bench current monitor and a scope
   could time the breakdown step without an on-die front end. That would need
