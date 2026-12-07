@@ -357,8 +357,7 @@ def request(pdk, meas: list[dict], supply: dict, t0: float, *, proc: str | None 
     return req
 
 
-def request_suffix(proc: str | None) -> str:
-    return "" if proc is None else f"_{proc}"
+request_suffix = M.request_suffix
 
 
 def requests(deck, pdk, meas: list[dict], supply: dict, t0: float) -> dict[str, dict]:

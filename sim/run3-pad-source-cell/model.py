@@ -217,6 +217,10 @@ def ztag(z: float) -> str:
     return f"z{z:+.4f}".replace("+", "p").replace("-", "m").replace(".", "")
 
 
+def request_suffix(proc: str | None) -> str:
+    return "" if proc is None else f"_{proc}"
+
+
 @dataclass(frozen=True)
 class Deck:
     """One circuit body and its `klt sim` request(s)."""
@@ -232,6 +236,10 @@ class Deck:
     @property
     def t0(self) -> float:
         return T0_PAD if self.kind == "pad" else T0
+
+    @property
+    def request_suffixes(self) -> tuple[str, ...]:
+        return tuple(request_suffix(proc) for proc, *_ in PROCESS) if self.mc else ("",)
 
     @property
     def artifacts(self) -> bool:
@@ -439,7 +447,8 @@ def rows_of(deck: str, report: dict) -> list[Row]:
 def load_deck(deck: str, bdir: Path) -> DeckResult:
     """Collect a deck's saved reports; a submit error is carried, not raised."""
     res = DeckResult(deck)
-    for path in report_paths(bdir):
+    suffixes = next((d.request_suffixes for d in plan() if d.name == deck), ("",))
+    for path in R.report_paths(bdir, suffixes=suffixes):
         try:
             report = read_report(path)
         except (OSError, ValueError) as exc:

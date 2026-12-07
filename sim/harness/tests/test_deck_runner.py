@@ -15,7 +15,6 @@ import hashlib
 import io
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -48,6 +47,7 @@ def fleet_report(job="job-1", unconverged=()):
 class Deck:
     def __init__(self, name, mc=False):
         self.name, self.mc = name, mc
+        self.request_suffixes = ("_ff", "_ss") if mc else ("",)
 
 
 class Result:
@@ -61,17 +61,11 @@ class Result:
         return bool(self.rows) and self.status in ("pass", "pass_partial") and not self.unconverged
 
 
-def report_paths(bdir):
-    if not bdir.is_dir():
-        return []
-    return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))
-
-
 def load_deck(name, bdir):
     res = Result(name)
-    for path in report_paths(bdir):
-        text = gzip.open(path, "rt").read() if path.suffix == ".gz" else path.read_text()
-        report = json.loads(text)
+    suffixes = Deck(name, mc=name == "many").request_suffixes
+    for path in R.report_paths(bdir, suffixes=suffixes):
+        report = R.read_report(path)
         res.status = report["status"]
         res.job = report.get("environment", {}).get("remote", {}).get("job_id")
         res.rows.extend(report["corners"])
@@ -84,7 +78,7 @@ def request_units(deck, pdk, bdir):
     """One circuit body for every deck; a Monte Carlo deck splits its request per process corner."""
     files = {"body.spice": f"* body of {deck.name}\n", "shared.spice": "* shared\n"}
     if deck.mc:
-        return files, {sfx: {"netlist": "body.spice", "process": sfx[1:]} for sfx in ("_ff", "_ss")}
+        return files, {sfx: {"netlist": "body.spice", "process": sfx[1:]} for sfx in deck.request_suffixes}
     return files, {"": {"netlist": "body.spice"}}
 
 
@@ -120,7 +114,7 @@ class DeckRunnerTest(unittest.TestCase):
         r.M = ModuleType("deck_runner_probe_model")
         r.M.ISSUE, r.M.EXPERIMENT, r.M.BM = 827, "probe", SimpleNamespace(KLT_CMD=["klt"])
         r.M.plan = lambda: (Deck("one"), Deck("many", mc=True))
-        r.M.report_paths, r.M.load_deck = report_paths, load_deck
+        r.M.report_paths, r.M.load_deck = R.report_paths, load_deck
         r.DECKS = ModuleType("deck_runner_probe_benches")
         r.DECKS.snapshot = lambda inputs: "".join(f"* ===== {p.relative_to(self.repo)} =====\n{data.decode()}"
                                                   for p, data in inputs.items())
@@ -152,8 +146,9 @@ class DeckRunnerTest(unittest.TestCase):
         """A run directory holding a provenance and every deck's passing report."""
         root = self.exp / "corners" / RID
         R.write_once(root / "run-provenance.json", self.runner.provenance(self.pdk, self.runner.M.plan()))
-        for name in ("one", "many"):
-            R.write_once(root / name / "report.json", json.dumps(fleet_report()))
+        for deck in self.runner.M.plan():
+            for suffix in deck.request_suffixes:
+                R.write_once(root / deck.name / f"report{suffix}.json", json.dumps(fleet_report()))
         return root
 
     # -- staging and submitting ---------------------------------------------------------
@@ -332,8 +327,9 @@ class DeckRunnerTest(unittest.TestCase):
                 mock.patch.object(self.runner, "finish", return_value=0), redirect_stdout(io.StringIO()):
             self.assertEqual(DR.run(self.runner, self.pdk, self.args(defer=True)), 0)
         bdir = self.exp / "corners" / RID / "many"
-        for leftover in ("report_ss.json.gz", "report_ss.json.sha256"):      # the unit was never collected
-            (bdir / leftover).unlink()
+        backup = bdir / "report_backup.json.gz"
+        (bdir / "report_ss.json.gz").rename(backup)     # the original checksum stays at the request's name
+        original_backup = backup.read_bytes()
         gz = bdir / "report_ff.json.gz"
         (bdir / "report_ff.json").write_bytes(gzip.decompress(gz.read_bytes()))
         gz.unlink()
@@ -343,6 +339,11 @@ class DeckRunnerTest(unittest.TestCase):
             self.assertEqual(DR.run(self.runner, self.pdk, self.args(resume=RID)), 0)
         self.assertEqual(klt.call_count, 1)
         self.assertIn("request_ss.json", str(klt.call_args.args[0]))
+        self.assertEqual(backup.read_bytes(), original_backup)
+        self.assertEqual(R.read_report(bdir / "report_ss.json.gz"), fleet_report("job-9"))
+        _, digest = R.klt_report_payload(fleet_report("job-9"), indent=2)
+        self.assertEqual((bdir / "report_ss.json.sha256").read_text(), digest + "\n")
+        self.assertEqual(len(load_deck("many", bdir).rows), 2)
         self.assertIn("   one: pass (saved report reused)", out.getvalue())
         finish.assert_called_once_with(RID, "a note", complete=True, pdk=self.pdk)
 
@@ -357,12 +358,13 @@ class DeckRunnerTest(unittest.TestCase):
         self.assertIn("many holds a saved report whose deck or request would change", err.getvalue())
         submit.assert_not_called()
         (root / "many" / "body.spice").write_text("* body of many\n")
-        R.write_once(root / "one" / "report_other.json", json.dumps({"status": "error", "corners": fleet_report()["corners"]}))
+        failed = root / "one" / "report.json"
+        report = json.dumps({"status": "error", "corners": fleet_report()["corners"]})
+        failed.write_text(report)
         with redirect_stderr(io.StringIO()) as err:
             self.assertEqual(DR.run(self.runner, self.pdk, self.args(resume=RID)), 2)
         self.assertIn("one holds a report that did not pass (error)", err.getvalue())
-        self.assertEqual((root / "one" / "report_other.json").read_text(), json.dumps(
-            {"status": "error", "corners": fleet_report()["corners"]}))          # kept: a new record is the remedy
+        self.assertEqual(failed.read_text(), report)  # the request's original evidence is still intact
 
     def test_run_flags_a_deck_with_an_unconverged_unit_and_writes_no_record(self):
         reports = [(fleet_report(unconverged=True), None), (fleet_report(), None), (fleet_report(), None)]
@@ -504,9 +506,9 @@ class DeckRunnerTest(unittest.TestCase):
         objects = self.repo / "objects"
         objects.mkdir()
         entries = []
-        for name in ("run-provenance.json", "one/report.json", "many/report.json"):
+        for name in ("run-provenance.json", "one/report.json", "many/report_ff.json", "many/report_ss.json"):
             data = (root / name).read_bytes()
-            if name.endswith("/report.json"):
+            if name != "run-provenance.json":
                 data = json.dumps(fleet_report("job-stored")).encode()
                 (root / name).write_text(json.dumps(fleet_report("job-local")))
             digest = hashlib.sha256(data).hexdigest()
@@ -518,7 +520,7 @@ class DeckRunnerTest(unittest.TestCase):
         manifest.parent.mkdir(parents=True)
         fetch = partial(ES.fetch_run, klt_cmd=[sys.executable, str(klt)], env={"STUB_OBJECT_DIR": str(objects)})
         with mock.patch.object(ES, "fetch_run", wraps=fetch):
-            for i, omitted in enumerate(("run-provenance.json", "many/report.json", None)):
+            for i, omitted in enumerate(("run-provenance.json", "many/report_ss.json", None)):
                 new_id = f"20261206-00000{i}-1234567"
                 corrected = source.with_name(f"{new_id}.md")
                 manifest.write_text(json.dumps({"entries": [e for e in entries if e["name"] != omitted]}))

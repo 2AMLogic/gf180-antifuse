@@ -13,8 +13,8 @@ The contract every driver in the family keeps, wherever a check is added
 here once (the ``88ec26f6`` checks, landed in one copy before this module):
 
 * a resume never rewrites the inputs of a saved report. A deck directory
-  without any report is an interrupted attempt and is staged afresh; one with
-  a report is regenerated and must be identical;
+  without a report for any request is staged afresh; one with a request
+  report is regenerated and must be identical;
 * the recorded input hashes must match the checkout before anything recorded
   is reused: ``checked_snapshot`` hashes the inputs and builds the netlist
   snapshot from those very bytes, so a snapshot can never come from a
@@ -50,7 +50,8 @@ A deck has a mapping of request units ``{suffix: request}``: one empty suffix
 for a single-request deck, one suffix per process corner for a Monte Carlo
 deck. The request is ``request<suffix>.json``, the report
 ``report<suffix>.json`` (``.gz`` for a deck that says so with ``mc``), the
-fleet's scratch ``.work/klt<suffix>``.
+fleet's scratch ``.work/klt<suffix>``. Split decks expose ``request_suffixes`` so
+the runner can select their stored reports without rebuilding the deck.
 
 stdlib only; needs ``klt`` on PATH for a real submit.
 """
@@ -61,7 +62,6 @@ import gzip
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -74,12 +74,6 @@ from tempfile import TemporaryDirectory
 from harness import evidence_store as ES
 from harness import klt as K
 from harness import report as R
-
-#: The stored entries a render reads back from a published run: its provenance
-#: and each deck's saved reports (``<deck>/report<suffix>.json[.gz]``), never
-#: the ``.work/`` scratch tree beside them.
-RENDER_ENTRIES = re.compile(r"run-provenance\.json|[^/]+/report.*\.json(\.gz)?")
-
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -96,6 +90,11 @@ def klt_version(runner) -> str:
 def gzipped(deck) -> bool:
     """A Monte Carlo deck stores its reports gzipped (``deck.mc``); a deck that says nothing stores plain JSON."""
     return bool(getattr(deck, "mc", False))
+
+
+def request_suffixes(deck) -> tuple[str, ...]:
+    """The request names of a planned deck, without building it."""
+    return getattr(deck, "request_suffixes", ("",))
 
 
 def has_report(bdir: Path, suffix: str, gz: bool = False) -> bool:
@@ -157,15 +156,20 @@ def provenance(runner, pdk, *extra, decks) -> str:
 def persist(bdir: Path, suffix: str, report: dict, *, gz: bool = False) -> None:
     """Write ONE parsed klt report write-once in its committed form with its sha256 sidecar."""
     text, full_sha = R.klt_report_payload(report, indent=2)
-    if gz:
-        path = bdir / f"report{suffix}.json.gz"
+    plain = bdir / f"report{suffix}.json"
+    compressed = plain.with_suffix(".json.gz")
+    digest = plain.with_suffix(".json.sha256")
+    for path in (plain, compressed):
         if path.exists():
             raise FileExistsError(f"refusing to overwrite existing evidence file: {path}")
-        with gzip.GzipFile(path, "wb", mtime=0) as fh:
+    if gz:
+        with compressed.open("xb") as output, gzip.GzipFile(fileobj=output, mode="wb", mtime=0) as fh:
             fh.write(text.encode())
     else:
-        R.write_once(bdir / f"report{suffix}.json", text)
-    R.write_once(bdir / f"report{suffix}.json.sha256", full_sha + "\n")
+        R.write_once(plain, text)
+    # A report moved away from its request name can leave its old checksum behind.
+    digest.unlink(missing_ok=True)
+    R.write_once(digest, full_sha + "\n")
 
 
 def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> dict[str, dict] | None:
@@ -181,7 +185,7 @@ def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> di
     """
     files, units = runner.request_units(deck, pdk, *extra, bdir)
     files = {**files, **{f"request{sfx}.json": json.dumps(req, indent=2) + "\n" for sfx, req in units.items()}}
-    if runner.M.report_paths(bdir):
+    if R.report_paths(bdir, suffixes=units):
         for name, text in files.items():
             path = bdir / name
             if path.is_file():
@@ -194,7 +198,11 @@ def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> di
                 R.write_once(bdir / name, text)
         return dict(units)
     if bdir.exists():
-        shutil.rmtree(bdir)        # an attempt that never produced a report
+        unexpected = runner.M.report_paths(bdir)
+        if unexpected:
+            print(f"   {deck.name}: restaging without a request report; removing unexpected "
+                  + ", ".join(path.name for path in unexpected), file=sys.stderr)
+        shutil.rmtree(bdir)        # an attempt without a report for any request
     for name, text in files.items():
         R.write_once(bdir / name, text)
     return dict(units)
@@ -216,7 +224,7 @@ def submit(runner, deck, bdir: Path, suffix: str = "") -> tuple[str, str | None]
     print(f"   {deck.name}{suffix}: {status} ({time.time() - t0:.0f}s, job {job})"
           + (f" ERROR {str(err)[:300]}" if err and status not in ("pass", "pass_partial") else ""),
           flush=True)
-    if status not in ("pass", "pass_partial") and not runner.M.report_paths(bdir):
+    if status not in ("pass", "pass_partial") and not R.report_paths(bdir, suffixes=request_suffixes(deck)):
         R.write_once(bdir / f"submit-error{suffix}.txt", str(err) + "\n")
     return status, err
 
@@ -261,17 +269,15 @@ def run(runner, pdk, args, *extra) -> int:
             print(f"ERROR: {deck.name} holds a saved report whose deck or request would change; a resume "
                   "never rewrites one -- start a new record", file=sys.stderr)
             return 2
-        saved = runner.M.report_paths(bdir)
+        saved = R.report_paths(bdir, suffixes=units)
         if saved:
             res = runner.M.load_deck(deck.name, bdir)
             if not res.ok:
                 print(f"ERROR: {deck.name} holds a report that did not pass ({res.status}); a resume never "
                       "rewrites one -- start a new record", file=sys.stderr)
                 return 2
-            # Any readable report belongs to the sole request of an unsplit deck.
-            # Split decks must account for each suffix, in either readable encoding.
             saved_names = {path.name.removesuffix(".gz") for path in saved}
-            missing = [sfx for sfx in units if sfx and f"report{sfx}.json" not in saved_names]
+            missing = [sfx for sfx in units if f"report{sfx}.json" not in saved_names]
             if not missing:
                 results[deck.name] = res
                 print(f"   {deck.name}: {res.status} (saved report reused)", flush=True)
@@ -334,9 +340,22 @@ def run_dir_for_rendering(runner, rid: str, *, store_dest: Path | None = None) -
     if store_dest is None and not manifest.is_file():
         return root
     stored = {e["name"] for e in json.loads(manifest.read_text())["entries"]}
-    names = {n for n in stored if RENDER_ENTRIES.fullmatch(n)}
+    provenance_name = "run-provenance.json"
+    plan = {deck.name: deck for deck in runner.M.plan()}
     if store_dest is not None:
-        return ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, dest=store_dest, names=names)
+        root = ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, dest=store_dest, names={provenance_name})
+        recorded = recorded_decks(runner, json.loads((root / provenance_name).read_text()))
+        names = set()
+        for name in recorded:
+            suffixes = request_suffixes(plan[name])
+            reports = R.select_report_names(stored, suffixes, prefix=f"{name}/")
+            if len(reports) != len(suffixes):
+                raise ValueError(f"{name}: missing request report in the published manifest")
+            names.update(reports)
+        return ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, dest=root, names=names)
+    names = {provenance_name}
+    for deck in plan.values():
+        names.update(R.select_report_names(stored, request_suffixes(deck), prefix=f"{deck.name}/"))
     return ES.run_dir_for_reading(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, root, names=names)
 
 
@@ -357,10 +376,6 @@ def render_only(runner, rid: str, note: str | None, complete: bool = True, *,
             prov = json.loads((root / "run-provenance.json").read_text())
             snapshot = checked_snapshot(runner, prov, pdk)
             names = recorded_decks(runner, prov)
-            if correction:
-                for name in names:
-                    if not runner.M.report_paths(root / name):
-                        raise ValueError(f"{name}: no report in the published manifest")
             results = runner.saved_results(root, names)
         for res in results.values():
             problem = runner.evidence_problem(res)
