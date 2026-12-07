@@ -172,13 +172,34 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   across the operating corners. The extracted
   program transient with a 6.0 V pad reached a peak gate-to-source voltage
   magnitude of 6.415 V on each of the five read-switch fingers
-  (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit.
+  (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit,
+  and 6.414 V source-to-bulk on each finger (`rsw_sb_f0` through `rsw_sb_f4`,
+  a junction stress rather than an oxide stress), also over 6 V.
   The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both
   legs at 9.60 V. Across its five sentinel corners the worst transient
   peak magnitudes are 10.3591 V gate-to-source on the 6 V read switch
   (`low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL` clamp
   (`high_hot`). These are simulated device-limit violations. Qualification
   still requires the sense-input waveform and lifetime evidence.
+
+  *Acceptance bound (read-switch gate oxide).* No 9.60 V hold qualifies
+  until the cumulative time the read switch spends above its 6.0 V rating,
+  summed over every program pulse, retry and pump wait on one die, is shown
+  to stay below a stated ceiling. Under the repo's assumed E-model
+  (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm at 1 µs,
+  3 decades per MV/cm, Weibull `bd_beta` 1.5; assumed, not gf180 numbers),
+  10.3591 V across the 15.2 nm oxide is 6.82 MV/cm. That gives a median time
+  to breakdown of about 3.6e3 s and a 1e-6 per-instance quantile of about
+  0.45 s, which is the ceiling for this item. One full-width A2 pulse
+  (3.28 ms at 20 MHz) is about 1/140 of it, so a retry campaign reaches it
+  cumulatively. Qualification must therefore report the measured
+  above-rating time per pulse (not the programmed width), the retry count
+  that bounds the campaign, and their product against the ceiling. The
+  gf180mcu design manual allows excursions above the DC gate rating only at
+  a lifetime-bounded duty cycle it does not number; this bound is that
+  calculation under the assumed model and is replaced by silicon lifetime
+  data when it exists. It does not cover `rsw_sb` (junction) or the program
+  switch and shifters (bench plan §12).
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
   · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)

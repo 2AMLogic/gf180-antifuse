@@ -21,8 +21,10 @@ registers, RTL behaviour, time base and figures of the capture (section 7)
 and the time-to-breakdown record it feeds
 (`spec/run3-bench-plan.md` section 14). Circuit and measurement content
 only. Revision 1 examined this tree at `fc1931eb`. Revision 2's digital
-timing evidence comes from the RTL and five bench configurations reviewed
-at `080527c7`. Section 5.3 identifies the sibling revisions.
+timing evidence comes from the RTL and five bench configurations re-run at
+`bf1e6331` (first reviewed at `080527c7`; `read_en` gating and the bench
+runner changed after that commit, and the figures in section 7.4 were
+reproduced at `bf1e6331`). Section 5.3 identifies the sibling revisions.
 
 ## 1. Question
 
@@ -306,6 +308,11 @@ evidence or an independent intact-state check before assigning rupture
 to one pulse. Physical delay and silicon sampling behavior await
 characterization.
 
+**Evidence tier of the range.** The 1..65,535-cycle pulse width and the
+17-bit counter behind it are RTL-only evidence: the testbenches exercise the
+widened datapath functionally, but no synthesized, routed, STA or gate-level
+result exists for the A2 RTL at any clock (section 7.9).
+
 **Range and clock choice.** A 17-bit internal counter spans the two drain
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
 The 16-bit readback holds either the zero-based detector bin or the full
@@ -488,6 +495,9 @@ implement the earlier interface. These rows therefore grade `unmet` with
 reason `no_evidence` until corresponding A2 artifacts are available.
 Digital item 9 grades the shipped testbenches on the current RTL and uses
 the cold-start attestation from the merged verification inventory.
+Until refreshed A2 netlists and routed multi-corner STA exist, the 16-bit
+`PULSE_WIDTH_H` range (W = 1..65,535) and every ns figure in section 7.4 are
+RTL-only: the widened datapath has no setup or hold evidence at any clock.
 
 ## Open items
 
