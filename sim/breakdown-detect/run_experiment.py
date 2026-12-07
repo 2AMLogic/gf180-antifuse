@@ -44,17 +44,14 @@ stdlib only; needs `klt` on PATH and a gf180mcuD install the PDK resolver
 finds (sim/harness/pdk.py).
 """
 
+
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
-import shutil
-import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 THIS_DIR = Path(__file__).resolve().parent
@@ -62,10 +59,9 @@ SIM_DIR = THIS_DIR.parent
 REPO_ROOT = SIM_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR))
-from harness import evidence_store as ES  # noqa: E402
+from harness import deck_runner as DR  # noqa: E402
 from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
-from harness import report as R  # noqa: E402
 from harness.modload import facade_hooks, load_module  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
@@ -80,114 +76,75 @@ RENDER = load_module(THIS_DIR / "render.py", "sim_bd_render")
 # Library surface of model.py/benches.py/render.py, read through live (see modload.facade_hooks).
 __getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
 
+# This module is the deck-runner's view of the experiment: sim/harness/deck_runner.py
+# reads M, DECKS, RENDER, THIS_DIR and REPO_ROOT through it and calls the hooks below.
+RUNNER = sys.modules[__name__]
+
 
 # ---------------------------------------------------------------------------
-# Provenance
+# What a record is hashed and checked on
 # ---------------------------------------------------------------------------
 
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def inputs(pdk=None) -> dict[str, Path]:
+    """The files a record's evidence is hashed on, by the key they are recorded under."""
+    return {p.relative_to(REPO_ROOT).as_posix(): p for p in M.INPUTS}
 
 
-def klt_version() -> str:
-    try:
-        return subprocess.run([*M.BM.KLT_CMD, "--version"], capture_output=True, text=True,
-                              timeout=30).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
+def input_hashes(pdk=None) -> dict[str, str]:
+    return DR.input_hashes(RUNNER, pdk)
 
 
-def input_hashes() -> dict[str, str]:
-    return {p.relative_to(REPO_ROOT).as_posix(): sha256(p) for p in M.INPUTS}
-
-
-def recorded_decks(prov: dict) -> list[str]:
-    names = prov.get("decks")
-    if not isinstance(names, list) or not names or any(n not in RENDER.DECKS for n in names) or len(names) != len(set(names)):
-        raise ValueError("expected a nonempty list of distinct experiment decks in run-provenance.json")
-    return names
-
-
-def checked_snapshot(prov: dict) -> str:
-    """Hash the very bytes used in the snapshot, including when finishing a deferred run."""
-    inputs = {p: p.read_bytes() for p in M.INPUTS}
-    current = {p.relative_to(REPO_ROOT).as_posix(): hashlib.sha256(data).hexdigest() for p, data in inputs.items()}
-    recorded = prov.get("inputs")
-    if not isinstance(recorded, dict):
-        raise ValueError("missing input hashes in run-provenance.json")
-    changed = sorted(k for k in current.keys() | recorded.keys() if k not in current or current[k] != recorded.get(k))
-    if changed:
-        raise ValueError(f"run-provenance.json input hashes differ for {', '.join(changed)}")
-    return DECKS.snapshot(inputs)
+def provenance_extras(pdk, params: dict) -> dict:
+    """What this experiment records beyond the deck-runner's common provenance."""
+    return {"parent": M.PARENT,
+            "geometry": {"drawn": M.RPSM.drawn_geometry(), "access_widths": M.RPSM.access_widths()},
+            "breakdown_params": params, "filament_ohms": M.formed_ohms(params),
+            "pad_v": list(M.PAD_V), "vdd_v": list(M.VDD_V), "z_sigmas": list(M.Z_SIGMAS),
+            "samples_ns": list(M.SAMPLES_NS), "settle_fraction": M.SETTLE_FRACTION}
 
 
 def provenance(pdk, params: dict, decks) -> str:
-    return json.dumps({
-        "git_sha": R.git_short_sha(REPO_ROOT), "dirty": R.git_is_dirty(REPO_ROOT),
-        "issue": M.ISSUE, "parent": M.PARENT, "klt_version": klt_version(),
-        "pdk": {"variant": pdk.variant, "revision": pdk.revision},
-        "inputs": input_hashes(),
-        "geometry": {"drawn": M.RPSM.drawn_geometry(), "access_widths": M.RPSM.access_widths()},
-        "breakdown_params": params, "filament_ohms": M.formed_ohms(params),
-        "pad_v": list(M.PAD_V), "vdd_v": list(M.VDD_V), "z_sigmas": list(M.Z_SIGMAS),
-        "samples_ns": list(M.SAMPLES_NS), "settle_fraction": M.SETTLE_FRACTION,
-        "decks": [d.name for d in decks],
-    }, indent=2, sort_keys=True) + "\n"
+    """The run's `run-provenance.json`."""
+    return DR.provenance(RUNNER, pdk, params, decks=decks)
 
 
-# ---------------------------------------------------------------------------
-# Execution
-# ---------------------------------------------------------------------------
+def evidence_problem(res) -> str | None:
+    """Why a deck's saved reports are not evidence; None when every expected unit passed with every reading."""
+    problem = res.matrix_problem()
+    if res.unconverged:
+        problem = f"{res.name}: unconverged units {', '.join(res.unconverged)}"
+    if problem:
+        return problem
+    for row in res.rows:
+        if not row.has_readings:
+            missing = sorted(n for n in M.MEASUREMENT_NAMES if row.get(n) is None)
+            return f"{res.name} {M.setting(row)}: {len(missing)} missing measurement(s): " + ", ".join(missing[:5])
+    return None
 
-def persist(bdir: Path, report: dict) -> None:
-    """Write ONE parsed klt report write-once in its committed form with its sha256 sidecar."""
-    text, full_sha = R.klt_report_payload(report, indent=2)
-    R.write_once(bdir / "report.json", text)
-    R.write_once(bdir / "report.json.sha256", full_sha + "\n")
+
+def saved_results(root: Path, names) -> dict:
+    """Every recorded deck's saved reports: one that was never staged has no unit and fails the matrix check."""
+    return {name: M.load_deck(name, root / name) for name in names}
 
 
-def stage(deck, pdk, bdir: Path) -> dict | None:
-    """Write the deck's files and request; -> the request, or None.
-
-    A resume never rewrites the inputs of a saved report. When the deck
-    already holds one, its files are regenerated and must be byte-identical
-    (None if they are not). A deck directory without any report is an
-    interrupted attempt and is staged afresh.
-    """
+def request_units(deck, pdk, _params: dict, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
+    """Build one circuit body and request; the parsed parameters are used by provenance."""
     files, meas, supply = DECKS.build(deck, pdk, bdir)
-    files["request.json"] = json.dumps(DECKS.request(pdk, deck, meas, supply), indent=2) + "\n"
-    if M.report_paths(bdir):
-        for name, text in files.items():
-            path = bdir / name
-            if not path.is_file() or path.read_bytes() != text.encode():
-                return None
-        return json.loads(files["request.json"])
-    if bdir.exists():
-        shutil.rmtree(bdir)        # an attempt that never produced a report
-    for name, text in files.items():
-        R.write_once(bdir / name, text)
-    return json.loads(files["request.json"])
+    return files, {"": DECKS.request(pdk, deck, meas, supply)}
 
 
-def submit(deck, bdir: Path) -> tuple[str, str | None]:
+# ---------------------------------------------------------------------------
+# Execution: the deck-runner lifecycle (sim/harness/deck_runner.py)
+# ---------------------------------------------------------------------------
+
+def stage(deck, pdk, params: dict, bdir: Path) -> dict[str, dict] | None:
+    """Stage the deck's request under the empty suffix, or return None if saved inputs would change."""
+    return DR.stage(RUNNER, deck, pdk, params, bdir=bdir)
+
+
+def submit(deck, bdir: Path, suffix: str = "") -> tuple[str, str | None]:
     """One request to the batch fleet (its own capacity wait); -> (status, error)."""
-    t0 = time.time()
-    report, err = K.run_klt(bdir / "request.json", bdir / ".work" / "klt", None,
-                            klt_cmd=M.BM.KLT_CMD, retry=K.BACKOFF)
-    status = "submit-error"
-    if report is not None:
-        status = report.get("status", "error")
-        if status not in ("pass", "pass_partial") and report.get("error"):
-            err = err or json.dumps(report["error"])[:2000]
-        persist(bdir, report)
-    remote = ((report or {}).get("environment") or {}).get("remote")
-    job = ", ".join(K.remote_job_ids([remote]))
-    print(f"   {deck.name}: {status} ({time.time() - t0:.0f}s, job {job})"
-          + (f" ERROR {str(err)[:300]}" if err and status not in ("pass", "pass_partial") else ""),
-          flush=True)
-    if status not in ("pass", "pass_partial") and not M.report_paths(bdir):
-        R.write_once(bdir / "submit-error.txt", str(err) + "\n")
-    return status, err
+    return DR.submit(RUNNER, deck, bdir, suffix)
 
 
 def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
@@ -239,156 +196,30 @@ def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
 
 
 def run(pdk, args) -> int:
-    rid = args.resume or R.allocate_record_id(THIS_DIR, REPO_ROOT)
-    root = THIS_DIR / "corners" / rid
-    record = THIS_DIR / "records" / f"{rid}.md"
-    if record.exists():
-        print(f"ERROR: record {rid} already exists; start a new record", file=sys.stderr)
-        return 2
-    only = {x for x in (args.only or "").split(",") if x}
-    unknown = only - {d.name for d in M.plan()}
-    if unknown:
-        print(f"ERROR: unknown deck(s) {sorted(unknown)}", file=sys.stderr)
-        return 2
-    decks = [d for d in M.plan() if not only or d.name in only]
-    os.environ["PDK_ROOT"] = str(pdk.variant_dir.parent)   # stage the exact resolved model tree
+    """Stage, submit and read back the plan's decks; write and publish the record unless deferred."""
     params = M.RPSM.breakdown_params()
-    if args.resume:
-        try:
-            prov = json.loads((root / "run-provenance.json").read_text())
-            checked_snapshot(prov)
-            if prov["pdk"] != {"variant": pdk.variant, "revision": pdk.revision}:
-                raise ValueError("PDK differs from the recorded PDK")
-            names = recorded_decks(prov)
-            if only - set(names):
-                raise ValueError("requested deck is outside the recorded plan")
-            decks = [d for d in decks if d.name in names]
-        except (OSError, ValueError, KeyError) as exc:
-            print(f"ERROR: cannot resume {rid}: {exc}", file=sys.stderr)
-            return 2
-    else:
-        root.mkdir(parents=True, exist_ok=False)
-        R.write_once(root / "run-provenance.json", provenance(pdk, params, decks))
-    print(f"== record {rid}: {len(decks)} deck(s)")
-    results, todo, rc, failed = {}, [], 0, set()
-    for deck in decks:
-        bdir = root / deck.name
-        req = stage(deck, pdk, bdir)
-        if req is None:
-            print(f"ERROR: {deck.name} holds a saved report whose deck or request would change; a resume "
-                  "never rewrites one -- start a new record", file=sys.stderr)
-            return 2
-        if M.report_paths(bdir):
-            res = M.load_deck(deck.name, bdir)
-            if not res.ok:
-                print(f"ERROR: {deck.name} holds a report that did not pass ({res.status}); a resume never "
-                      "rewrites one -- start a new record", file=sys.stderr)
-                return 2
-            results[deck.name] = res
-            print(f"   {deck.name}: {res.status} (saved report reused)", flush=True)
-            continue
-        todo.append(deck)
-    t_start = time.time()
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:      # fleet submits, not local simulation
-        futures = {ex.submit(submit, deck, root / deck.name): deck for deck in todo}
-        for fut in futures:
-            status, _err = fut.result()
-            if status not in ("pass", "pass_partial"):
-                rc = 1
-                failed.add(futures[fut].name)
-        for deck in todo:      # every report is on disk before it is read
-            results[deck.name] = M.load_deck(deck.name, root / deck.name)
-            if results[deck.name].unconverged:     # klt passes such a unit; it is still not evidence
-                rc = 1
-                failed.add(deck.name)
-    print(f"== record {rid}: {len(results)} deck result(s) in {time.time() - t_start:.0f}s", flush=True)
-    if failed:
-        print(f"ERROR: deck(s) without a passing report: {', '.join(sorted(failed))}; the record is NOT "
-              "written -- fix the cause, `--resume` this record id, or start a new record", file=sys.stderr)
-        return rc
-    if args.defer:
-        return rc          # the reports stay under corners/<rid>; --render and --publish finish the record
-    rc |= finish(rid, args.note, complete=not only)
-    return rc
+    return DR.run(RUNNER, pdk, args, params)
 
 
-def finish(rid: str, note: str | None, complete: bool = True) -> int:
+def finish(rid: str, note: str | None, complete: bool = True, *, pdk=None) -> int:
     """Write the record from the run directory's saved reports, then publish the run."""
-    rc = render_only(rid, note, complete=complete)
-    if rc:
-        return rc
-    return ES.publish_for_runner(M.EXPERIMENT, rid, THIS_DIR / "corners" / rid, REPO_ROOT)
+    return DR.finish(RUNNER, rid, note, complete, pdk=pdk)
 
 
 def publish(rid: str) -> int:
     """Store a rendered, unpublished run; the record and the snapshot must already exist."""
-    if not (THIS_DIR / "records" / f"{rid}.md").is_file():
-        print(f"ERROR: records/{rid}.md does not exist; --render first", file=sys.stderr)
-        return 2
-    return ES.publish_for_runner(M.EXPERIMENT, rid, THIS_DIR / "corners" / rid, REPO_ROOT)
+    return DR.publish(RUNNER, rid)
 
 
-def run_dir_for_rendering(rid: str) -> Path:
-    """Read an unpublished run from its directory and a published run from its manifest.
-
-    A published run is fetched back selectively -- its provenance and each
-    deck's report, the files a render reads -- because the whole run is
-    thousands of objects, one `klt artifact get` each.
-    """
-    root = THIS_DIR / "corners" / rid
-    if not ES.manifest_path(REPO_ROOT, M.EXPERIMENT, rid).is_file():
-        return root
-    dest = ES.scratch_dir(REPO_ROOT, M.EXPERIMENT, rid) / "fetched"
-    ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={"run-provenance.json"})
-    for name in recorded_decks(json.loads((dest / "run-provenance.json").read_text())):
-        ES.fetch_run(M.EXPERIMENT, rid, REPO_ROOT, dest=dest, names={f"{name}/report.json"})
-    return dest
+def run_dir_for_rendering(rid: str, *, store_dest: Path | None = None) -> Path:
+    """Read an unpublished run from its directory and a published run from its manifest."""
+    return DR.run_dir_for_rendering(RUNNER, rid, store_dest=store_dest)
 
 
-def render_only(rid: str, note: str | None, complete: bool = True, *, correction: bool = False) -> int:
+def render_only(rid: str, note: str | None, complete: bool = True, *, correction: bool = False,
+                pdk=None) -> int:
     """Render the recorded inputs. A correction cites the original manifest and frozen snapshot."""
-    record = THIS_DIR / "records" / f"{rid}.md"
-    if correction:
-        if not record.is_file() or not ES.manifest_path(REPO_ROOT, M.EXPERIMENT, rid).is_file():
-            print(f"ERROR: correction requires a published record and manifest for {rid}", file=sys.stderr)
-            return 2
-    elif record.exists():
-        print(f"ERROR: record {rid} already exists", file=sys.stderr)
-        return 2
-    try:
-        root = run_dir_for_rendering(rid)
-        prov = json.loads((root / "run-provenance.json").read_text())
-        snapshot = checked_snapshot(prov)
-        results = {name: M.load_deck(name, root / name) for name in recorded_decks(prov)}
-        for res in results.values():
-            problem = res.matrix_problem()
-            if res.unconverged:
-                problem = f"{res.name}: unconverged units {', '.join(res.unconverged)}"
-            if problem:
-                raise ValueError(problem)
-            for row in res.rows:
-                if not row.has_readings:
-                    missing = sorted(n for n in M.MEASUREMENT_NAMES if row.get(n) is None)
-                    raise ValueError(f"{res.name} {M.setting(row)}: {len(missing)} missing measurement(s): "
-                                     + ", ".join(missing[:5]))
-        snap = THIS_DIR / "netlist-snapshots" / f"{rid}.spice"
-        if snap.exists() or correction:
-            if snap.read_bytes() != snapshot.encode():
-                raise ValueError(f"snapshot for {rid} differs from the verified run inputs")
-        output_id = R.allocate_record_id(THIS_DIR, REPO_ROOT) if correction else rid
-        content = RENDER.render(output_id, results, prov, note, complete=complete,
-                                supersedes=rid if correction else None)
-        if not snap.exists():
-            R.write_once(snap, snapshot)
-        record = THIS_DIR / "records" / f"{output_id}.md"
-        record.parent.mkdir(parents=True, exist_ok=True)
-        with record.open("x") as output:
-            output.write(content)
-    except (OSError, ValueError, KeyError, ES.EvidenceStoreError) as exc:
-        print(f"ERROR: cannot render {rid}: {exc}", file=sys.stderr)
-        return 1
-    print(f"rendered {record} from {len(results)} saved deck reports")
-    return 0
+    return DR.render_only(RUNNER, rid, note, complete, correction=correction, pdk=pdk)
 
 
 def main(argv: list[str] | None = None) -> int:

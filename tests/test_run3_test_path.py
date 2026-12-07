@@ -28,16 +28,21 @@ without it; everything else runs anywhere.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
+from contextlib import redirect_stderr
+from io import StringIO
 from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
 sys.path.insert(0, str(ROOT / "scripts"))
+from harness import report as R  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 import check_markdown_tables as CMT  # noqa: E402
 
@@ -52,6 +57,8 @@ PULSED = ("design/netlists/leg_interlock.spice", "design/netlists/program_leg.sp
           "design/netlists/read_leg.spice", "layout/array_3x3/reference.spice", "design/netlists/test_path.spice")
 PROV = {"git_sha": "abcdef0", "dirty": False, "decks": list(DECK_NAMES),
         "inputs": {"design/netlists/test_path.spice": "0" * 64}}
+HOOKS = ("inputs", "provenance_extras", "evidence_problem", "request_units", "saved_results", "run", "finish",
+         "publish", "run_dir_for_rendering", "render_only")
 
 
 def try_pdk():
@@ -213,18 +220,22 @@ class Model(unittest.TestCase):
         self.assertEqual(M.rows_of("d", report)[0].flags, ("warning:nonconvergence",))
 
     def test_render_only_refuses_a_deck_with_an_unconverged_unit(self):
+        pdk = try_pdk()
+        if pdk is None:
+            self.skipTest("pinned gf180mcuD install not found (sim/harness/pdk.py)")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "pad_leak").mkdir()
-            (root / "run-provenance.json").write_text(json.dumps({"decks": ["pad_leak"]}))
+            (root / "run-provenance.json").write_text(json.dumps({"decks": ["pad_leak"], "inputs": RE.input_hashes(pdk)}))
             bad = M.DeckResult("pad_leak", "pass", [], rows("pad_leak", pad_values))
             bad.rows[0].flags = ("warning:nonconvergence",)
             wrote = []
             with mock.patch.object(RE, "run_dir_for_rendering", return_value=root), \
                     mock.patch.object(RE.M, "load_deck", return_value=bad), \
-                    mock.patch.object(RE.R, "write_once", side_effect=lambda *a: wrote.append(a)), \
-                    mock.patch.object(RE, "THIS_DIR", root):
-                self.assertEqual(RE.render_only("20261205-000000-abcdef0", None), 1)
+                    mock.patch.object(R, "write_once", side_effect=lambda *a: wrote.append(a)), \
+                    mock.patch.object(RE, "THIS_DIR", root), redirect_stderr(StringIO()) as err:
+                self.assertEqual(RE.render_only(RECORD_ID, None, pdk=pdk), 1)
+            self.assertIn(f"pad_leak: unconverged units {bad.rows[0].corner_id}", err.getvalue())   # not the input check
             self.assertEqual(wrote, [])
 
     def test_ranges_and_peaks(self):
@@ -518,6 +529,30 @@ class Record(unittest.TestCase):
         self.assertIn("stay at or below 0.290 V (largest: `n_og`", text)
         self.assertNotIn("stay at or below 0.150 V", text)
 
+    def test_changed_input_refuses_render_and_resume_before_reusing_or_staging_decks(self):
+        """The pad library is hashed beside the committed inputs, so both need the pinned PDK."""
+        pdk = try_pdk()
+        if pdk is None:
+            self.skipTest("pinned gf180mcuD install not found (sim/harness/pdk.py)")
+        with tempfile.TemporaryDirectory() as tmp:
+            exp = Path(tmp)
+            root = exp / "corners" / RECORD_ID
+            root.mkdir(parents=True)
+            inputs = RE.input_hashes(pdk)
+            inputs["design/netlists/test_path.spice"] = "a" * 64
+            (root / "run-provenance.json").write_text(json.dumps({**PROV, "inputs": inputs}))
+            args = Namespace(resume=RECORD_ID, only=None, workers=1)
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(os.environ), \
+                    mock.patch.object(RE, "stage") as stage, mock.patch.object(RE, "submit") as submit, \
+                    redirect_stderr(StringIO()) as err:
+                self.assertNotEqual(RE.render_only(RECORD_ID, None, pdk=pdk), 0)
+                self.assertNotEqual(RE.run(pdk, args), 0)
+            self.assertEqual(err.getvalue().count("input hashes differ for design/netlists/test_path.spice"), 2)
+            stage.assert_not_called()
+            submit.assert_not_called()
+            self.assertFalse((exp / "netlist-snapshots").exists())
+            self.assertFalse((exp / "records").exists())
+
     def test_missing_decks_read_not_run(self):
         record = RENDER.render(RECORD_ID, {}, PROV, None, complete=False)
         self.assertEqual(list(CMT.mismatches(record)), [])
@@ -639,6 +674,8 @@ class Facade(unittest.TestCase):
         listing = dir(RE)
         for name in ("SWITCHES", "plan", "build", "request", "render", "verdicts", "provenance", "stage", "submit",
                      "extraction_copy", "peak"):
+            self.assertIn(name, listing)
+        for name in HOOKS:                                   # what sim/harness/deck_runner.py calls on the driver
             self.assertIn(name, listing)
 
     def test_library_names_resolve_live(self):

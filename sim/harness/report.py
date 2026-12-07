@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -190,8 +191,23 @@ def read_report(path: Path) -> dict:
     return json.loads(path.read_text())
 
 
-def report_paths(bdir: Path) -> list[Path]:
-    """A deck's saved klt reports (plain, or gzipped for a Monte Carlo deck); [] when none."""
+def select_report_names(available: set[str], suffixes: Iterable[str], *, prefix: str = "") -> list[str]:
+    """Select one report per request, preferring plain JSON when both encodings exist."""
+    selected = []
+    for suffix in suffixes:
+        plain = f"{prefix}report{suffix}.json"
+        if plain in available:
+            selected.append(plain)
+        elif (compressed := plain + ".gz") in available:
+            selected.append(compressed)
+    return sorted(selected)
+
+
+def report_paths(bdir: Path, *, suffixes: Iterable[str] | None = None) -> list[Path]:
+    """Find saved klt reports, optionally limited to the deck's request suffixes."""
     if not bdir.is_dir():
         return []
+    if suffixes is not None:
+        available = {path.name for path in bdir.iterdir() if path.is_file()}
+        return [bdir / name for name in select_report_names(available, suffixes)]
     return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))

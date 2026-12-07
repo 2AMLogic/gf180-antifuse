@@ -357,8 +357,7 @@ def request(pdk, meas: list[dict], supply: dict, t0: float, *, proc: str | None 
     return req
 
 
-def request_suffix(proc: str | None) -> str:
-    return "" if proc is None else f"_{proc}"
+request_suffix = M.request_suffix
 
 
 def requests(deck, pdk, meas: list[dict], supply: dict, t0: float) -> dict[str, dict]:
@@ -375,9 +374,12 @@ def requests(deck, pdk, meas: list[dict], supply: dict, t0: float) -> dict[str, 
 # ---------------------------------------------------------------------------
 
 
-def snapshot() -> str:
-    """The DUT sources this record's decks wrap, verbatim."""
-    paths = [M.SCHEMATIC_CELL, M.BM.M.WRAPPERS, M.BM.BD_DIR / "af_breakdown.spice",
-             M.BM.BD_DIR / "breakdown_params.spice", M.LAYOUT_REFERENCE,
-             *(REPO_ROOT / "design" / "netlists" / f"{name}.spice" for name in M.PAD_NETLISTS)]
-    return "\n".join(f"* ===== {p.relative_to(REPO_ROOT)} =====\n{p.read_text()}" for p in paths)
+def snapshot(inputs: dict[Path, bytes] | None = None) -> str:
+    """The DUT sources this record's decks wrap, verbatim.
+
+    ``inputs`` is the hashed ``{path: bytes}`` of a run; the snapshot is built
+    from those very bytes, the ones the recorded hashes were compared with.
+    """
+    if inputs is None:
+        inputs = {p: p.read_bytes() for p in M.INPUTS}
+    return "\n".join(f"* ===== {p.relative_to(REPO_ROOT)} =====\n{inputs[p].decode()}" for p in M.INPUTS)

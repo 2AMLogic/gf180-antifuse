@@ -22,13 +22,20 @@ compare against references captured at import time -- so nothing this file
 loads may outlive its subTest.
 """
 import ast
+import gzip
+import io
+import os
 import sys
+import tempfile
 import unittest
+from argparse import Namespace
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
+from harness import pdk as P  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
 RUNNERS = (
@@ -45,6 +52,9 @@ RUNNERS = (
     ("program-bias-scheme", "sim/program-bias-scheme/run_experiment.py", ("M", "RENDER")),
     ("program-read-legs", "sim/program-read-legs/run_experiment.py", ("M", "RENDER")),
     ("programming-yield", "sim/programming-yield/run_experiment.py", ("M", "RENDER")),
+    ("run3-pad-source-cell", "sim/run3-pad-source-cell/run_experiment.py", ("M", "DECKS", "RENDER")),
+    ("run3-test-path", "sim/run3-test-path/run_experiment.py", ("M", "DECKS", "RENDER")),
+    ("breakdown-detect", "sim/breakdown-detect/run_experiment.py", ("M", "DECKS", "RENDER")),
 )
 
 
@@ -82,6 +92,86 @@ class RunnerFacades(unittest.TestCase):
                         eager.append(f"{node.lineno}: {' = '.join(t.id for t in targets)} = "
                                      f"{value.value.id}.{value.attr}")
                 self.assertEqual(eager, [], f"{rel} re-binds off its facade sources: {eager}")
+
+
+class DeckRunnerStaging(unittest.TestCase):
+    def test_deferred_run_submits_each_staged_request_once(self):
+        try:
+            pdk = P.resolve_pdk()
+        except P.PDKNotFoundError as exc:
+            self.skipTest(str(exc))
+
+        cases = (
+            ("breakdown-detect", "sig_bl", ("",)),
+            ("run3-test-path", "pad_leak", ("",)),
+            ("run3-pad-source-cell", "pad_mc_end", ("_typical", "_ff", "_ss", "_fs", "_sf")),
+        )
+        for experiment, deck, suffixes in cases:
+            with self.subTest(experiment=experiment), mock.patch.dict(sys.modules), \
+                    mock.patch.dict(os.environ), tempfile.TemporaryDirectory() as tmp:
+                mod = load_module(ROOT / "sim" / experiment / "run_experiment.py",
+                                  "staging_" + experiment.replace("-", "_"))
+                exp = Path(tmp)
+                args = Namespace(resume=None, only=deck, workers=1, note=None, defer=True)
+                extra = (mod.M.breakdown_params(),) if experiment == "run3-pad-source-cell" else ()
+                with mock.patch.object(mod, "THIS_DIR", exp), redirect_stdout(io.StringIO()), \
+                        mock.patch.object(mod.K, "run_klt", return_value=({"status": "pass"}, None)) as submit:
+                    self.assertEqual(mod.run(pdk, *extra, args), 0)
+
+                staged = list((exp / "corners").glob(f"*/{deck}/request*.json"))
+                self.assertCountEqual([path.name for path in staged], [f"request{sfx}.json" for sfx in suffixes])
+                self.assertCountEqual([call.args[0] for call in submit.call_args_list], staged)
+                self.assertFalse((exp / "records").exists())
+
+    def test_single_request_resume_retries_a_backup_and_reuses_the_gzip(self):
+        try:
+            pdk = P.resolve_pdk()
+        except P.PDKNotFoundError as exc:
+            self.skipTest(str(exc))
+
+        cases = (
+            ("breakdown-detect", "sig_bl"),
+            ("run3-test-path", "pad_leak"),
+            ("run3-pad-source-cell", "pad_end"),
+        )
+        report = {"status": "pass", "corners": [{"corner_id": "typical/27C", "status": "pass"}]}
+        for experiment, deck in cases:
+            with self.subTest(experiment=experiment), mock.patch.dict(sys.modules), \
+                    mock.patch.dict(os.environ), tempfile.TemporaryDirectory() as tmp:
+                mod = load_module(ROOT / "sim" / experiment / "run_experiment.py",
+                                  "resume_" + experiment.replace("-", "_"))
+                exp = Path(tmp)
+                args = Namespace(resume=None, only=deck, workers=1, note=None, defer=True)
+                extra = (mod.M.breakdown_params(),) if experiment == "run3-pad-source-cell" else ()
+                with mock.patch.object(mod, "THIS_DIR", exp), redirect_stdout(io.StringIO()), \
+                        redirect_stderr(io.StringIO()) as err, \
+                        mock.patch.object(mod.K, "run_klt", return_value=(report, None)) as fleet:
+                    self.assertEqual(mod.run(pdk, *extra, args), 0)
+                    fleet.assert_called_once()
+                    plain, = (exp / "corners").glob(f"*/{deck}/report.json")
+                    args.resume = plain.parent.parent.name
+                    backup = plain.with_name("report_backup.json")
+                    plain.rename(backup)
+
+                    fleet.reset_mock()
+                    self.assertEqual(mod.run(pdk, *extra, args), 0)
+                    fleet.assert_called_once()
+                    self.assertEqual(fleet.call_args.args[0], plain.with_name("request.json"))
+                    self.assertTrue(plain.is_file())
+                    self.assertIn("report_backup.json", err.getvalue())
+
+                    compressed = plain.with_suffix(".json.gz")
+                    original = gzip.compress(plain.read_bytes(), mtime=0)
+                    compressed.write_bytes(original)
+                    plain.unlink()
+                    backup.write_text("an unreadable backup")
+
+                    fleet.reset_mock()
+                    self.assertEqual(mod.run(pdk, *extra, args), 0)
+                    fleet.assert_not_called()
+                    self.assertEqual(compressed.read_bytes(), original)
+                    self.assertEqual(backup.read_text(), "an unreadable backup")
+                    self.assertFalse(plain.exists())
 
 
 if __name__ == "__main__":
