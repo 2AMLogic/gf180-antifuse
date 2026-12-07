@@ -320,9 +320,80 @@ Foreign-host evidence (2026-11-15, klayout-tools 0.8.0, this report's flow):
   (invocation ids and their interpolated paths), `provenance.klayout_version`
   (0.30.12 committed vs 0.30.13 fresh — version drift under the repo pin) and
   the two resolution-provenance fields. Filed upstream as
-  [2AMLogic/klayout-tools#5863](https://github.com/2AMLogic/klayout-tools/issues/5863);
-  until it lands, `--check` (hash-level, exit 0 above) plus this drift
-  classification is the cross-host verification available for this report.
+  [2AMLogic/klayout-tools#5863](https://github.com/2AMLogic/klayout-tools/issues/5863)
+  (fixed by klayout-tools PR #6113, released in 0.10.0; re-measured below).
+  At 0.8.0, `--check` (hash-level, exit 0 above) plus this drift
+  classification was the cross-host verification available for this report.
+
+Foreign-host re-verification (2026-12-07, klayout-tools 0.10.0 through the
+script's `KLT_CMD` override, issue #341; the `run_pnr.sh` pin stays 0.8.0).
+0.10.0 carries the #5863 fix — output-path fields compare by file name and
+`provenance.pdk.source` is excluded — so this is the check #316's AC5 named.
+
+- **Host form**: a second checkout of `origin/main` @ `d65515c6` at
+  `.loom/worktrees/issue-341` (recorded repo path
+  `/home/ubuntu/GitHub/gf180-antifuse`),
+  `HOME=<that checkout>/.loom/fh341.tmp/home`, `PDK_ROOT=/home/ubuntu/.ciel`
+  — resolving outside that `$HOME`, as above. Single-unit local OpenROAD run
+  (`-threads 1`), about 5.5 minutes wall; no job or parallelism flag raised.
+  The committed report is the comparison reference and is byte-identical to
+  `d65515c6` after both runs:
+  `git diff --exit-code d65515c6 -- rtl/pnr/antifuse_digital_top.pnr.report.json`
+  exits 0.
+- `rtl/pnr/run_pnr.sh --check`: **exit 0** (`match` on both content hashes),
+  as at 0.8.0.
+- `rtl/pnr/run_pnr.sh --rerun`: **exit 3**, `status: drifted`, 64 entries.
+  The 0.8.0 drift is gone — no output-path field, no `layer_map.path`, no
+  `provenance.pdk.source`/`ambiguous_sources` — and **no verdict field
+  drifted**: status, stage, power, routing, die, utilization and every corner
+  are absent from the list. Every entry is a report key the 0.10.0 flow emits
+  that the 0.8.0-produced committed report does not carry, plus two
+  consequences of the same version change. The full list:
+  - 61 entries read `committed: None`. 36 of them are `None` on both sides —
+    the key is absent from the committed report and present-and-null in the
+    fresh one: `corners[].library_limit_report_path` (15) and its
+    `stages[3].corners[]` mirror (15), the top-level and `stages[3]`
+    `library_limit_report_path` (2), and the
+    `congestion.global_route.overflow_by_region` / `overflow_regions` pair (2),
+    also under `stages[3]` (2). The other 25 carry
+    a fresh value: new top-level keys `applied` (density 0.6, signal layers
+    `Metal2-Metal5`), `clock_roots` (`clk`, 50 ns, 96 registers), `gds_dbu_um`
+    (0.0005), `instance_groups` (`[]`), `m4_grid_repair`, `pin_abutment`
+    (`[]`), `pin_conductor`, `power.connects_overridden` (false),
+    `power.tapless` (false), `power_basis`, `power_stack_repair`,
+    `timing_repair` (no margins set) and `via_pad_trim` (13); `clock_roots`
+    again on each of `stages[0..3]` (4); the
+    `congestion.completeness.partially_routed_net_count` (0) and
+    `congestion.completeness.pin_connectivity` (548 nets checked, none open)
+    pair, top level and `stages[3]` (4); and the
+    `congestion.null_reasons.global_route.overflow_*` reason strings, top
+    level and `stages[3]` (4). The three `*_repair` / `via_pad_trim` keys are
+    `status: skipped` no-ops for this PDK family.
+  - 3 entries had a committed value. The
+    `congestion.null_reasons.completeness.partially_routed_net_count` entry
+    (and its `stages[3]` copy) drops its "OpenROAD exposes no per-net
+    connectivity check" reason, because 0.10.0 now performs that check (the
+    `pin_connectivity` entry above); and `warnings` goes from `[]` to one
+    deck advisory new in 0.10.0 (klt #7311): the request's 25 um tapcell
+    pitch exceeds the 15 um reach of the `--deck gf180mcu`
+    `comp.tap_distance.*` rules, "so the placed design may fail them". That
+    check is already on record — `klt drc --deck gf180mcu` on this GDS
+    (`pnr/antifuse_digital_top.drc.json`) is `clean` and carries those rules.
+  - `schema_version` is not in the list — the committed report carries 1 and
+    it did not drift, so 0.10.0 added keys without a bump.
+- **Reading**: the drift is schema evolution across the klt pin, not host
+  dependence. `--rerun` compares the 0.10.0 flow against a report the pinned
+  0.8.0 produced, and a key the committed report lacks reads as drift even
+  when the fresh value is `null`. `--rerun` can exit 0 only against a report
+  the same version produced, and regenerating the committed report under
+  0.10.0 to get there is the regeneration #316 and #341 put out of scope
+  (append-only evidence). So the N = 32 pin stays 0.8.0 in
+  `rtl/pnr/run_pnr.sh` (the N = 3, DRC and STA pins are separate and
+  unchanged), the measurement is filed upstream as
+  [2AMLogic/klayout-tools#9217](https://github.com/2AMLogic/klayout-tools/issues/9217)
+  (the mirror of #5866's committed-only case), and **#316's AC5 stays
+  answered by `--check` plus this drift classification** — the cross-host
+  verification available for this report.
 
 ### Post-route STA (issue #250)
 
