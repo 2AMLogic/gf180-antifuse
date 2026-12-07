@@ -62,9 +62,10 @@ uv run --no-project --script layout/test_path/generate.py --check    # byte-comp
 The script's PEP-723 header pins `klayout==0.30.13` and
 `klayout-tools==0.9.2`; `--check` regenerates into a scratch directory and
 compares the stream (`gds_helpers.check_stream`) and the two records. The
-seeds come from `klt gen mos_array` and `res_array` through the legs
-generator's helpers, so both blocks parse the netlists and copy the seeds the
-same way.
+seeds come from `klt gen mos_array` and `res_array` through the shared
+helpers of `layout/native_deck.py` and `layout/gds_helpers.py` (issue #839),
+the ones [`layout/demo_legs`](../demo_legs/README.md) draws through, so both
+blocks parse the netlists, seed their leaves and copy them the same way.
 
 ## Verification
 
