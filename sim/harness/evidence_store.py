@@ -220,15 +220,18 @@ def fetch_run(bench: str, run_id: str, repo_root: Path, *, dest: Path | None = N
 
 
 def run_dir_for_reading(bench: str, run_id: str, repo_root: Path, run_dir: Path, *,
-                        klt_cmd=("klt",), env: dict[str, str] | None = None) -> Path:
+                        klt_cmd=("klt",), env: dict[str, str] | None = None,
+                        names: set[str] | None = None) -> Path:
     """Where a reader should look for a run's files: the run dir, or the store.
 
     The run directory itself while it still holds named (non-``.work``) files
     — pre-adoption runs whose bytes are committed keep working from disk. A
     published-and-consumed run (only git-ignored ``.work`` scratch left, or
-    nothing at all) is fetched back into scratch with ``fetch_run``. A run
-    with no manifest was never stored — its run dir answer is returned
-    unchanged so callers report their usual missing-files error.
+    nothing at all) is fetched back into scratch with ``fetch_run``; pass
+    ``names`` to fetch only the entries the reader needs (a whole run is
+    thousands of objects, one `klt artifact get` each). A run with no
+    manifest was never stored — its run dir answer is returned unchanged so
+    callers report their usual missing-files error.
     """
     run_dir = Path(run_dir)
     if not manifest_path(repo_root, bench, run_id).is_file():
@@ -236,7 +239,7 @@ def run_dir_for_reading(bench: str, run_id: str, repo_root: Path, run_dir: Path,
     for p in run_dir.rglob("*"):
         if p.is_file() and WORK_DIR_NAME not in p.relative_to(run_dir).parts:
             return run_dir
-    return fetch_run(bench, run_id, repo_root, klt_cmd=klt_cmd, env=env)
+    return fetch_run(bench, run_id, repo_root, klt_cmd=klt_cmd, env=env, names=names)
 
 
 def _sha256(path: Path) -> str:

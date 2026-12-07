@@ -31,13 +31,17 @@ without it; everything else runs anywhere.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import math
+import os
 import re
 import sys
 import tempfile
 from argparse import Namespace
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
 from io import StringIO
 import unittest
 from unittest import mock
@@ -46,7 +50,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
 sys.path.insert(0, str(ROOT / "scripts"))
+from harness import evidence_store as ES  # noqa: E402
+from harness import report as R  # noqa: E402
 from harness.modload import load_module  # noqa: E402
+from harness.tests.test_evidence_store import GET_STUB  # noqa: E402
 import check_markdown_tables as CMT  # noqa: E402
 
 EXP = ROOT / "sim" / "breakdown-detect"
@@ -241,7 +248,7 @@ class Model(unittest.TestCase):
             wrote = []
             with mock.patch.object(RE, "run_dir_for_rendering", return_value=root), \
                     mock.patch.object(RE.M, "load_deck", return_value=bad), \
-                    mock.patch.object(RE.R, "write_once", side_effect=lambda *a: wrote.append(a)), \
+                    mock.patch.object(R, "write_once", side_effect=lambda *a: wrote.append(a)), \
                     mock.patch.object(RE, "THIS_DIR", root):
                 self.assertEqual(RE.render_only(RECORD_ID, None), 1)
             self.assertEqual(wrote, [])
@@ -380,6 +387,29 @@ class Decks(unittest.TestCase):
             self.assertEqual((supply["vdd"][:5], supply["vpp"][:6]),
                              ([2.97] * 5, [9.5, 9.6, 9.65, 9.75, 9.85, 9.5]))    # the pad ladder is the inner axis
             self.assertEqual(list(files), ["body.spice"])
+
+    def test_resume_preserves_a_gzipped_single_request_report_without_resubmitting(self):
+        report = {"status": "pass", "corners": [{"corner_id": "ss/27C", "status": "pass"}]}
+        args = Namespace(resume=None, only="sig_bl", workers=1, defer=True)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(RE, "THIS_DIR", Path(tmp)), \
+                mock.patch.dict(os.environ), mock.patch.object(R, "allocate_record_id", return_value=RECORD_ID), \
+                mock.patch.object(RE.K, "run_klt", return_value=(report, None)) as fleet, redirect_stdout(StringIO()):
+            self.assertEqual(RE.run(self.pdk, args), 0)
+            fleet.assert_called_once()
+            bdir = Path(tmp) / "corners" / RECORD_ID / "sig_bl"
+            plain = bdir / "report.json"
+            compressed = gzip.compress(plain.read_bytes(), mtime=0)
+            saved = bdir / "report.json.gz"
+            saved.write_bytes(compressed)
+            plain.unlink()
+            self.assertTrue(M.load_deck("sig_bl", bdir).ok)
+
+            args.resume = RECORD_ID
+            fleet.reset_mock()
+            self.assertEqual(RE.run(self.pdk, args), 0)
+            fleet.assert_not_called()
+            self.assertEqual(saved.read_bytes(), compressed)
+            self.assertFalse(plain.exists())
 
     def test_requests_use_only_what_the_fleet_runner_has(self):
         for deck in M.plan():
@@ -592,19 +622,20 @@ class Record(unittest.TestCase):
             repo = Path(tmp)
             exp = repo / "sim" / M.EXPERIMENT
             source = exp / "records" / f"{RECORD_ID}.md"
-            RE.R.write_once(source, "first record")
+            R.write_once(source, "first record")
             snapshot = exp / "netlist-snapshots" / f"{RECORD_ID}.spice"
-            RE.R.write_once(snapshot, DECKS.snapshot())
-            manifest = RE.ES.manifest_path(repo, M.EXPERIMENT, RECORD_ID)
-            RE.R.write_once(manifest, "{}")
+            R.write_once(snapshot, DECKS.snapshot())
+            manifest = ES.manifest_path(repo, M.EXPERIMENT, RECORD_ID)
+            R.write_once(manifest, "{}")
             prov = {**PROV, "inputs": RE.input_hashes(), "decks": ["sig_bl"]}
             (exp / "run-provenance.json").write_text(json.dumps(prov))
+            R.write_once(exp / "sig_bl" / "report.json", "{}")  # load_deck supplies the parsed fixture below
             res = M.DeckResult("sig_bl", "pass", [], rows("sig_bl"))
             new_id = "20261206-000000-1234567"
-            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(RE.ES, "manifest_path", return_value=manifest), \
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(ES, "manifest_path", return_value=manifest), \
                     mock.patch.object(RE, "run_dir_for_rendering", return_value=exp), \
                     mock.patch.object(RE.M, "load_deck", return_value=res), \
-                    mock.patch.object(RE.R, "allocate_record_id", return_value=new_id):
+                    mock.patch.object(R, "allocate_record_id", return_value=new_id):
                 self.assertEqual(RE.main(["--correct", RECORD_ID]), 0)
                 text = (exp / "records" / f"{new_id}.md").read_text()
                 self.assertIn(f"**Supersedes**: `{RECORD_ID}`", text)
@@ -616,6 +647,77 @@ class Record(unittest.TestCase):
                 self.assertIn("1 missing measurement(s): in_ibl_p2", err.getvalue())
             self.assertEqual(source.read_text(), "first record")
             self.assertEqual(snapshot.read_text(), DECKS.snapshot())
+
+    def test_correct_fetches_only_the_request_report_in_either_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            exp = repo / "sim" / M.EXPERIMENT
+            source = exp / "records" / f"{RECORD_ID}.md"
+            R.write_once(source, "first record")
+            R.write_once(exp / "netlist-snapshots" / f"{RECORD_ID}.spice", DECKS.snapshot())
+            manifest = ES.manifest_path(repo, M.EXPERIMENT, RECORD_ID)
+            manifest.parent.mkdir(parents=True)
+            stub = repo / "get-artifact.py"
+            stub.write_text(GET_STUB)
+            objects = repo / "objects"
+            objects.mkdir()
+
+            def entry(name, data):
+                digest = hashlib.sha256(data).hexdigest()
+                (objects / digest).write_bytes(data)
+                return {"name": name, "sha256": digest}
+
+            measurements = [{"name": name, "value": value}
+                            for name, value in sig_values("typical", 27.0, {"vpp": 9.5}).items()]
+            corners = [{"corner_id": row.corner_id, "process": row.process, "temperature_c": row.temp_c,
+                        "supply_v": row.supply, "status": row.status, "measurements": measurements}
+                       for row in rows("sig_bl", values=lambda *_: {})]
+
+            def report(job):
+                return json.dumps({"status": "pass", "corners": corners,
+                                   "environment": {"remote": {"job_id": job}}}).encode()
+
+            prov = entry("run-provenance.json", json.dumps({**PROV, "inputs": RE.input_hashes(),
+                                                           "decks": ["sig_bl"]}).encode())
+            data = report("klt-sim-store")
+            plain = entry("sig_bl/report.json", data)
+            compressed = entry("sig_bl/report.json.gz", gzip.compress(data, mtime=0))
+            backup = entry("sig_bl/report_backup.json", report("klt-sim-backup"))
+            fetch = partial(ES.fetch_run, klt_cmd=[sys.executable, str(stub)], env={"STUB_OBJECT_DIR": str(objects)})
+            cache = ES.scratch_dir(repo, M.EXPERIMENT, RECORD_ID) / "fetched"
+            R.write_once(cache / "sig_bl" / "report.json", report("klt-sim-cache").decode())
+            R.write_once(exp / "corners" / RECORD_ID / "sig_bl" / "report.json", report("klt-sim-local").decode())
+
+            cases = (
+                ("request only", [plain], 0),
+                ("backup only", [backup], 1),
+                ("request and backup", [plain, backup], 0),
+                ("gzip and backup", [compressed, backup], 0),
+            )
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(ES, "manifest_path", return_value=manifest), \
+                    mock.patch.object(ES, "fetch_run", wraps=fetch) as fetch_run:
+                for i, (case, entries, expected) in enumerate(cases):
+                    with self.subTest(case=case):
+                        manifest.write_text(json.dumps({"entries": [prov, *entries]}))
+                        new_id = f"20261206-00000{i}-1234567"
+                        corrected = source.with_name(f"{new_id}.md")
+                        fetch_run.reset_mock()
+                        with mock.patch.object(R, "allocate_record_id", return_value=new_id), \
+                                redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
+                            self.assertEqual(RE.main(["--correct", RECORD_ID]), expected, err.getvalue())
+                        fetched = set().union(*(call.kwargs["names"] for call in fetch_run.call_args_list))
+                        if expected:
+                            self.assertEqual(fetched, {"run-provenance.json"})
+                            self.assertIn("sig_bl: missing request report", err.getvalue())
+                            self.assertFalse(corrected.exists())
+                        else:
+                            self.assertEqual(fetched, {"run-provenance.json", entries[0]["name"]})
+                            text = corrected.read_text()
+                            self.assertIn("klt-sim-store", text)
+                            self.assertIn("225 simulated units", text)
+                            for job in ("klt-sim-backup", "klt-sim-local", "klt-sim-cache"):
+                                self.assertNotIn(job, text)
+            self.assertEqual(source.read_text(), "first record")
 
     def test_each_draw_is_recoverable_at_each_vdd_in_a_single_pvt_row(self):
         units = rows("sig_pl")
@@ -640,7 +742,7 @@ class Record(unittest.TestCase):
             (root / "run-provenance.json").write_text(json.dumps({**PROV, "inputs": inputs}))
             args = Namespace(resume=RECORD_ID, only=None)
             pdk = Namespace(variant_dir=exp / "gf180mcuD")
-            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(RE.os.environ), \
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(os.environ), \
                     mock.patch.object(RE, "stage") as stage, mock.patch.object(RE, "submit") as submit, \
                     redirect_stderr(StringIO()) as err:
                 self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)

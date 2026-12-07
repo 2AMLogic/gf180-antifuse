@@ -64,6 +64,11 @@ GEOMS = tuple(LEAVES)
 # The committed blocks the pad-path decks are built from (included as files).
 PAD_NETLISTS = ("leg_interlock", "program_leg", "ls_hv06", "pg_n06")
 
+#: The committed inputs every record's decks wrap: what a run is hashed on
+#: and what its netlist snapshot freezes, verbatim.
+INPUTS = (SCHEMATIC_CELL, BM.M.WRAPPERS, BM.BD_DIR / "af_breakdown.spice", BM.BD_DIR / "breakdown_params.spice",
+          LAYOUT_REFERENCE, *(REPO_ROOT / "design" / "netlists" / f"{name}.spice" for name in PAD_NETLISTS))
+
 
 def parse_layout_reference(text: str) -> dict[str, dict[str, float | str]]:
     """Drawn geometry per leaf off an LVS reference netlist.
@@ -212,6 +217,10 @@ def ztag(z: float) -> str:
     return f"z{z:+.4f}".replace("+", "p").replace("-", "m").replace(".", "")
 
 
+def request_suffix(proc: str | None) -> str:
+    return "" if proc is None else f"_{proc}"
+
+
 @dataclass(frozen=True)
 class Deck:
     """One circuit body and its `klt sim` request(s)."""
@@ -227,6 +236,10 @@ class Deck:
     @property
     def t0(self) -> float:
         return T0_PAD if self.kind == "pad" else T0
+
+    @property
+    def request_suffixes(self) -> tuple[str, ...]:
+        return tuple(request_suffix(proc) for proc, *_ in PROCESS) if self.mc else ("",)
 
     @property
     def artifacts(self) -> bool:
@@ -434,7 +447,8 @@ def rows_of(deck: str, report: dict) -> list[Row]:
 def load_deck(deck: str, bdir: Path) -> DeckResult:
     """Collect a deck's saved reports; a submit error is carried, not raised."""
     res = DeckResult(deck)
-    for path in report_paths(bdir):
+    suffixes = next((d.request_suffixes for d in plan() if d.name == deck), ("",))
+    for path in R.report_paths(bdir, suffixes=suffixes):
         try:
             report = read_report(path)
         except (OSError, ValueError) as exc:

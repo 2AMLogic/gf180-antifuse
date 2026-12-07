@@ -338,7 +338,7 @@ def rows_of(deck: str, report: dict) -> list[Row]:
 def load_deck(deck: str, bdir: Path) -> DeckResult:
     """Collect a deck's saved reports; a submit error is carried, not raised."""
     res = DeckResult(deck)
-    for path in report_paths(bdir):
+    for path in R.report_paths(bdir, suffixes=("",)):
         try:
             report = read_report(path)
         except (OSError, ValueError) as exc:

@@ -137,7 +137,13 @@ local grid. The record is written once the reports are on disk and the run is
 then stored in the evidence store: the deterministic hold and pad-path decks
 keep each unit's deck and ngspice log, the endpoint and Monte Carlo decks
 (13,500 samples) are evidenced by their reports. `--defer` returns before the
-record is written, for a run whose record is to be checked first.
+record is written, for a run whose record is to be checked first. Resume and
+`--render` verify the recorded input hashes first and refuse a changed input,
+or a deck outside the recorded plan, and resume also a different PDK
+(`--render` checks the input hashes, not the PDK revision), before a deck is
+staged or a record is written; the snapshot is built from the bytes that were hashed.
+The driver runs on the shared deck-runner lifecycle
+(`sim/harness/deck_runner.py`).
 
 ## Layout
 

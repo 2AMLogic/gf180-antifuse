@@ -23,10 +23,17 @@ without it; everything else runs anywhere.
 
 from __future__ import annotations
 
+import io
+import json
+import os
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
@@ -38,6 +45,9 @@ RE = load_module(ROOT / "sim" / "run3-pad-source-cell" / "run_experiment.py", "r
 M, DECKS, RENDER = RE.M, RE.DECKS, RE.RENDER
 REQUEST_KEYS = {"netlist", "engine", "backend", "batch", "measurements", "options", "models", "corners",
                 "analysis", "monte_carlo"}
+RECORD_ID = "20261205-000000-abcdef0"
+HOOKS = ("inputs", "provenance_extras", "evidence_problem", "request_units", "saved_results", "run", "finish",
+         "publish", "run_dir_for_rendering", "render_only")
 
 
 def try_pdk():
@@ -427,6 +437,27 @@ class Record(unittest.TestCase):
         self.assertIn("**REFUTED**: no access terminal pair exceeds 6.0 V", text)
         self.assertIn("**REFUTED**: the drawn cell stays under 270 uA", text)
 
+    def test_changed_input_refuses_render_and_resume_before_reusing_or_staging_decks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exp = Path(tmp)
+            root = exp / "corners" / RECORD_ID
+            root.mkdir(parents=True)
+            inputs = RE.input_hashes()
+            inputs["design/netlists/program_leg.spice"] = "a" * 64
+            (root / "run-provenance.json").write_text(json.dumps({"decks": ["hold_pl"], "inputs": inputs}))
+            args = Namespace(resume=RECORD_ID, only=None, workers=1)
+            pdk = Namespace(variant="gf180mcuD", revision="pinned", variant_dir=exp / "gf180mcuD")
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(os.environ), \
+                    mock.patch.object(RE, "stage") as stage, mock.patch.object(RE, "submit") as submit, \
+                    redirect_stderr(StringIO()) as err:
+                self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)
+                self.assertNotEqual(RE.run(pdk, {}, args), 0)
+            self.assertEqual(err.getvalue().count("input hashes differ for design/netlists/program_leg.spice"), 2)
+            stage.assert_not_called()
+            submit.assert_not_called()
+            self.assertFalse((exp / "netlist-snapshots").exists())
+            self.assertFalse((exp / "records").exists())
+
     def test_missing_decks_read_no_data(self):
         text = RENDER.findings({}, M.breakdown_params())
         rows = [l for l in text.splitlines() if l.startswith("| ") and not l.startswith("| ---")]
@@ -498,6 +529,8 @@ class Facade(unittest.TestCase):
         for n in ("wilson", "latch_time", "Deck", "plan", "drawn_geometry", "build", "requests", "snapshot",
                   "render", "findings", "probe", "run", "finish", "publish", "render_only", "main"):
             self.assertIn(n, d, n)
+        for n in HOOKS:                                      # what sim/harness/deck_runner.py calls on the driver
+            self.assertIn(n, d, n)
 
     def test_library_names_resolve_live(self):
         self.assertIs(RE.wilson, M.wilson)
@@ -507,10 +540,22 @@ class Facade(unittest.TestCase):
             self.assertNotIn(n, vars(RE))
 
     def test_no_process_outlives_a_deferred_run(self):
-        """--defer returns before the record is written; the finish is a separate, idempotent step."""
-        src = (ROOT / "sim" / "run3-pad-source-cell" / "run_experiment.py").read_text()
-        self.assertRegex(src, r"(?m)^    if args\.defer:\n        return rc")
-        self.assertIn("rc |= finish(rid, args.note, complete=not only)", src)
+        """--defer returns before the record is written; the finish is a separate step."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ), redirect_stdout(io.StringIO()):
+            for defer in (True, False):
+                exp = Path(tmp) / str(defer)
+                pdk = Namespace(variant="gf180mcuD", revision="pinned", variant_dir=exp / "gf180mcuD")
+                args = Namespace(resume=None, only=None, workers=1, note=None, defer=defer)
+                with mock.patch.object(RE, "THIS_DIR", exp), \
+                        mock.patch.object(RE, "provenance", return_value="{}"), \
+                        mock.patch.object(RE, "stage", return_value={"": {}}), \
+                        mock.patch.object(RE, "submit", return_value=("pass", None)), \
+                        mock.patch.object(RE.M, "report_paths", return_value=[]), \
+                        mock.patch.object(RE.M, "load_deck", return_value=M.DeckResult("deck", "pass")), \
+                        mock.patch.object(RE, "finish", return_value=0) as finish, \
+                        redirect_stderr(StringIO()):
+                    self.assertEqual(RE.run(pdk, {}, args), 0)
+                self.assertEqual(finish.call_count, 0 if defer else 1, "--defer" if defer else "a full run")
 
 
 if __name__ == "__main__":

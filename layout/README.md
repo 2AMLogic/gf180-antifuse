@@ -600,6 +600,64 @@ generator's raised `ring_padding_um` 1.29 (see the ring-padding bullet below).
   marker and its well overlap is legal. The generator response is filed
   upstream (public tracker, generic description):
   2AMLogic/klayout-tools#6503.
+- **The same padding, re-derived on klt 0.10.0 (#448; operator ruling
+  option B, `spec/klt-0.10.0-mv-marker-decision.md`).** #6503 shipped in
+  0.10.0 with the MV tap-ring fix, so the padding was measured there by
+  sweep, not interpolation: `layout/cell_candidate3/sweep_ring_padding.py`
+  draws every split point at every padding from 0.00 to 1.40 um in 0.01 um
+  steps (`DX` and the straps tracking the padding as the constants derive
+  them) and runs each stream through the native deck (`--engine klayout`,
+  gf180mcuA, `decks=all,-mslot`, standalone KLayout `0.30.13`; `klt 0.10.0`,
+  KLayout Python `0.30.13`, PDK `open_pdks f6eeac7d`) and the cell's own LVS
+  request. The record is
+  `layout/cell_candidate3/ring-padding-sweep-klt-0.10.0.json` (564 tested
+  paddings, dbu 0.001), pinned by `tests/test_c3_ring_padding_sweep.py`.
+  Measured:
+
+  - The four rules the ruling names (`DF.4d_MV`, `DV.3`, `DV.6`, `DV.7`)
+    fire at **no** drawn padding at any point, and every drawn padding
+    matches in LVS with 0 errors (433 of the 434 over the committed soft
+    categories; the 0.24 um row of `cell_candidate3_A2x_Gmin` adds a soft
+    `device.body_unverified` category beside its `NW.2b_MV` finding). The
+    0.9.2 windows (`DF.4d_MV` x9 at 1.0, `DV.3` x5 over 1.05-1.28) are
+    gone.
+  - The generator refuses a padding whose ring opening would not fit:
+    0.00-0.42 um at the Amin points, 0.00-0.21 um at the A2x points.
+  - Below the default the cell picks up findings of its own. On
+    `cell_candidate3_A2x_G2x`: `NP.12` + `PL.5a_MV` + `PL.5b_MV` at
+    0.22-0.26 and `PL.5a_MV` + `PL.5b_MV` at 0.27-0.39 um. On
+    `cell_candidate3_A2x_Gmin`: `PL.5a_MV` + `PL.5b_MV` with `M1.1` and
+    `NP.12` at 0.22-0.26 um (at 0.24 `NP.12` and `NW.2b_MV` instead of
+    `M1.1`), with `M1.1` at 0.27-0.39, and `M1.1` alone at 0.40-0.46 um,
+    where the single VB band of the `w_acc` = 0.84 um, `w_cap` = 1.0 um
+    strap is 0.26 um + `DPAD` tall and drops below the 0.23 um metal1
+    minimum.
+  - Above the default the response is still not monotonic: `M1.2a` on
+    `cell_candidate3_A2x_G2x` at 1.02-1.23 um.
+  - Clean of every cell-level rule (only the die-level density rules
+    remain): 0.43-1.40 um on both Amin points, 0.47-1.40 um on `A2x_Gmin`,
+    and 0.40-1.01 plus 1.24-1.40 um on `A2x_G2x`. The committed 1.29 um is
+    clean at every point; so is the generator's **0.5 um default**, the
+    smallest padding clean at every split point and the floor of the range
+    the ruling names -- the value this record proposes for the ruling's
+    step 2.
+  - The density counts move with the cell size: `cell_candidate3` reports
+    `M1.4` from 0.92 um up (metal1 coverage diluted by the grown bbox) and
+    `DCF.1b` from 1.31 um; at 0.5 um it is down to the four rules every
+    standalone cell has.
+
+  **Not yet applied to the committed streams.** Adopting 0.5 um regenerates
+  the cells on klt 0.10.0, and every array built from them goes stale with
+  them: `layout/array_core/route_matrix.py` flattens these GDS into the
+  Region I-III streams and the 3 x 3 array, the 32 x 32 array is composed
+  from the Region streams, and `demo_top` and `demo_analog` place the 3 x 3
+  array. Each generator's `--check` and the `2.analog` attestation
+  (`layout/array_32x32/layout.attest.json`) then fails until the arrays are
+  regenerated and their evidence re-pinned -- evidence that includes the
+  macOS-arm64 native-deck replays under `layout/array_32x32/replays/` and
+  the array hash `spec/mdn-10d-orientation-exception-decision.md` cites.
+  That scope is an open operator decision on #448; the cells described
+  above are still the klt 0.9.2 generation at 1.29 um.
 - **Pitch.** The first placement at 4.2 um (candidate 1's pitch) violated
   `nwell.space.1` and `nplus.space.1`; the committed cell used 4.8 um. With
   the raised acc-ring padding the access ring moves out on all four sides by

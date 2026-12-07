@@ -494,6 +494,9 @@ the cold-start attestation from the merged verification inventory.
 - **OPEN-D1: the detect front end (#783).** Sensed quantity, threshold,
   minimum assertion time, delay bounds, sampling uncertainty and event
   discrimination across PVT, area and pads on each die (section 7.7).
+  The decision record is
+  [`breakdown-detect-decision.md`](breakdown-detect-decision.md) (#814); the
+  measured figures arrive with #815 to #819.
 - **OPEN-D2: sequence.** Closed 2026-12-06 by the operator ruling on #780:
   option b, the digital capture built before its signal (section 7).
 - **OPEN-D3: time base of the capture.** Decided in revision 2 for the
