@@ -361,12 +361,16 @@ device exceeds it after breakdown. Every physical programming run still
 requires its own operator go-ahead (§10); the selection is not that
 go-ahead.
 
-**Extended A2 programming holds.** The operator excluded these holds from
-the physical bench plan pending qualification (#806). The digital counter
-limits the duration of `PROG_EN`. A proposal for a longer hold must state
-the `VPP` pad voltage, the proposed hold duration and the exposure delivered
-to the selected access device over its full bias interval, from pre-`FIRE`
-dwell through the pulse and post-breakdown hold until the word-line and pad
+**Extended programming holds.** The operator excluded programming holds
+longer than the 255 cycles `PULSE_WIDTH` allows
+(`spec/run3-demo-variant.md`) from the physical bench plan pending
+qualification (#806). `PULSE_WIDTH` bounds the duration of `PROG_EN`
+digitally: 1 to 255 cycles today, and 65,535 cycles if the register-map
+amendment proposed in PR #796 is adopted. Neither limit is a qualified
+physical hold time. A proposal for a longer hold must state the `VPP` pad
+voltage, the proposed hold duration and the exposure delivered to the
+selected access device over its full bias interval, from pre-`FIRE` dwell
+through the pulse and post-breakdown hold until the word line and pad
 biases return within rating. Before seeking the §10 operator go-ahead for
 that run, the proposer must provide evidence of programmed-bit survival at
 that exposure.
