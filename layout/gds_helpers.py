@@ -12,7 +12,10 @@ four-via stack. The copies had drifted: two ``check_stream`` copies had lost
 the per-mask XOR diagnostic, and the matrix router's ``wire`` had lost its
 orthogonality guard. One implementation means the next change lands once, the
 same ruling layout/native_deck.py (#663), layout/bitcell_gen.py (#280) and
-rtl/scrub_report_paths.py (#285) established.
+rtl/scrub_report_paths.py (#285) established. Issue #839: the demo_legs and
+test_path generators each wrapped ``add_leaf`` to give the 6.0 V poly
+resistor leaf its Dualgate enclosure; the enclosure is ``add_leaf``'s own
+now, drawn only for the leaves a generator names as its resistors.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -24,6 +27,8 @@ import klayout.db as db
 # GF180 5LM Metal1..Metal5 and Via1..Via4, bottom to top.
 METALS = (34, 36, 42, 46, 81)
 VIAS = (35, 38, 40, 41)
+DUALGATE = 55
+DUALGATE_ENCLOSURE = 0.4
 
 
 def wire(layout, cell, layer, x, y, end_x, end_y, width=0.42):
@@ -79,8 +84,13 @@ def write_gds(layout, path, *, dbu=None):
     layout.write(str(path), options)
 
 
-def add_leaf(layout, path):
-    """Copy masks without the seed's internal pin texts."""
+def add_leaf(layout, path, *, resistors=()):
+    """Copy masks without the seed's internal pin texts; a resistor leaf gains its dualgate.
+
+    A leaf named in ``resistors`` is a 6.0 V poly resistor: the LVS decks
+    derive the ``_6p0`` device as poly2 & res_mk & resistor & dualgate, so the
+    seed's poly2 gains the dualgate enclosure DV.8 asks for.
+    """
     source = db.Layout()
     source.read(str(path))
     source.top_cell().flatten(-1, True)
@@ -91,6 +101,10 @@ def add_leaf(layout, path):
     # The primitive-only PDK can emit 1 nm units while an installation with
     # technology LEF emits 0.5 nm. Copy the physical tree across these grids.
     leaf.copy_tree(source.top_cell())
+    if path.stem in resistors:
+        poly = db.Region(leaf.begin_shapes_rec(layout.layer(30, 0))).bbox()
+        enclosure = round(DUALGATE_ENCLOSURE / layout.dbu)
+        leaf.shapes(layout.layer(DUALGATE, 0)).insert(poly.enlarged(enclosure, enclosure))
     return leaf
 
 

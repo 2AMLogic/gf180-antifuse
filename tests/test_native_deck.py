@@ -8,7 +8,11 @@ the gzip-JSON pair until this module; the two native-LVS control sets judge
 the real klayout.db wheel and skip without it, so `python3 -I -m unittest
 discover -s tests` stays green on a host with only the standalone binary; the
 empty stub tests/test_demo_legs.py leaves in sys.modules on such a host does
-not count as the wheel. Stdlib unittest; also runs under pytest.
+not count as the wheel. Issue #839: the demo_legs and test_path generators
+each carried the SPICE subcircuit parser, the MOS leaf lookup, the seed loop
+and the resistor terminals; they are native_deck's now, the leaf, seed and
+terminal ones taking a block's device tables as arguments, and the tests here
+state what each reads from them. Stdlib unittest; also runs under pytest.
 """
 from hashlib import sha256
 import gzip
@@ -124,6 +128,75 @@ class KltHelpers(unittest.TestCase):
         (self.work / "fet.json").write_text(json.dumps({"ports": ports}))
         self.assertEqual(native_deck.mos_terminals(self.work, "fet", ["D", "G", "S", "B"]),
                          [("S", 3, 6, 2.7), ("D", 0, 0, 0.32), ("G", 2, 4, 2), ("B", 1, 2, 1 - 0.55)])
+
+    def test_res_terminals_match_port_names_and_apply_escape_offsets(self):
+        ports = [{"name": name, "x_um": x, "y_um": 2 * x}
+                 for x, name in enumerate(("R0_B", "R0_A"))]
+        (self.work / "res.json").write_text(json.dumps({"ports": ports}))
+        # the resistor card's third node is its body, not a terminal
+        self.assertEqual(native_deck.res_terminals(self.work, "res", ["A", "B", "VSS"]),
+                         [("A", 1, 2, 1 - 0.30), ("B", 0, 0, 0.32)])
+
+    def test_device_terminals_pick_the_resistor_or_the_mos_ports_by_leaf_name(self):
+        names = ("R0_A", "R0_B", "U0_S", "U0_D", "U0_G", "TAP_W")
+        ports = [{"name": name, "x_um": x, "y_um": 0} for x, name in enumerate(names)]
+        for kind in ("res", "fet"):
+            (self.work / f"{kind}.json").write_text(json.dumps({"ports": ports}))
+        res = {"res": ("ppolyf_u_2k_6p0", 4.0, 2.0)}
+        self.assertEqual(native_deck.device_terminals("res", self.work, ["A", "B", "VSS"], res),
+                         [("A", 0, 0, 0 - 0.30), ("B", 1, 0, 1 + 0.32)])
+        self.assertEqual(native_deck.device_terminals("fet", self.work, ["D", "G", "S", "B"], res),
+                         [("S", 2, 0, 2 - 0.30), ("D", 3, 0, 3 + 0.32), ("G", 4, 0, 4), ("B", 5, 0, 5 - 0.55)])
+
+    def test_leaf_of_reads_a_block_table_and_rejects_a_size_the_block_does_not_draw(self):
+        mos = {"nfet_06v0_w10_l07": ("nfet_06v0", 0.7, 10.0, 5), "nfet_06v0_w2_l07": ("nfet_06v0", 0.7, 2.0, 1)}
+        self.assertEqual(native_deck.leaf_of("nfet_06v0", 0.7, 10, mos), ("nfet_06v0_w10_l07", 5))
+        self.assertEqual(native_deck.leaf_of("nfet_06v0", 0.7, 2, mos), ("nfet_06v0_w2_l07", 1))
+        with self.assertRaisesRegex(ValueError, "No nfet_06v0 W=99 L=0.7 leaf"):
+            native_deck.leaf_of("nfet_06v0", 0.7, 99, mos)
+
+    def test_generate_devices_seeds_the_mos_table_then_the_resistor_table(self):
+        mos, res = {"nfet_06v0_w10_l07": ("nfet_06v0", 0.7, 10.0, 5)}, {"res": ("ppolyf_u_2k_6p0", 4.0, 2.0)}
+        proc = subprocess.CompletedProcess([], 0, "{}", "")
+        with mock.patch("native_deck.subprocess.run", return_value=proc) as invoke:
+            native_deck.generate_devices("klt", self.work, mos, res)
+        seeds = []
+        for call in invoke.call_args_list:
+            command = call.args[0]
+            seeds.append((command[2], command[command.index("--cell-name") + 1],
+                          json.loads(command[command.index("--params") + 1])))
+        self.assertEqual(seeds, [
+            ("mos_array", "nfet_06v0_w10_l07", native_deck.mos_seed_params("nfet_06v0", 0.7, 10.0, fingers=5)),
+            ("res_array", "res", dict(length_um=4.0, width_um=2.0, spacing_um=0.5, num=1, dummy=0, rows=1,
+                                      series=False, flavor="2k", snap=True))])
+        self.assertEqual(sorted(path.name for path in self.work.iterdir()),
+                         ["nfet_06v0_w10_l07.json", "res.json"])
+
+
+class Subckt(unittest.TestCase):
+    def test_subckt_reads_the_ports_the_defaults_and_the_calls_of_a_committed_card(self):
+        ports, defaults, calls = native_deck.subckt("leg_interlock")
+        self.assertEqual(ports, ["PROG_EN", "READ_EN", "VDD", "VSS", "PON", "RON"])
+        self.assertEqual(defaults, {"lg": 0.28, "wn": 1.0, "wp": 2.0})
+        self.assertEqual(len(calls), 12)
+        self.assertEqual(calls[0][:8], ["XMN1", "PENB", "PROG_EN", "VSS", "VSS", "nfet_03v3", "L=lg", "W=wn"])
+
+    def test_sizes_keeps_the_drawn_parameters_and_binds_a_named_one_to_the_default(self):
+        fields = ("L=lg W=wn nf=1 ad='int((nf+1)/2) * wn/nf * 0.18u' "
+                  "as='int((nf+2)/2) * wn/nf * 0.18u' m=1").split()
+        self.assertEqual(native_deck.sizes(fields, {"lg": 0.28, "wn": 1.0}), {"L": 0.28, "W": 1.0})
+        self.assertEqual(native_deck.sizes("r_width=rb_w r_length=7.5u m=1".split(), {"rb_w": 2.0}),
+                         {"r_width": 2.0, "r_length": 7.5})
+
+    def test_model_of_finds_the_primitive_whatever_the_terminal_count(self):
+        self.assertEqual(native_deck.model_of("XMN5 PONB PON VSS VSS nfet_03v3 L=lg W=wn".split()),
+                         ("nfet_03v3", ["PONB", "PON", "VSS", "VSS"], ["L=lg", "W=wn"]))
+        self.assertEqual(native_deck.model_of("XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=rb_w".split()),
+                         ("ppolyf_u_2k_6p0", ["BL", "RB_TOP", "VSS"], ["r_width=rb_w"]))
+        self.assertEqual(native_deck.model_of("Xil PROG_EN READ_EN VDD VSS PON RON_nc leg_interlock m=1".split()),
+                         ("leg_interlock", ["PROG_EN", "READ_EN", "VDD", "VSS", "PON", "RON_nc"], ["m=1"]))
+        with self.assertRaisesRegex(ValueError, "No primitive in XMID"):
+            native_deck.model_of("XMID A B mid m=1".split())
 
 
 class Scrub(unittest.TestCase):
