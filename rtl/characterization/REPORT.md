@@ -58,7 +58,7 @@ The [campaign](sdf-campaign.json) records every named test outcome, SDF digest, 
 | `rtl/sta/antifuse_digital_top.spef` | `a59e2060cb56275f4079b8cc6a6b9da8822e0ccbe8b8043fc193da79f657bde7` |
 | `rtl/sta/antifuse_digital_top.sta.json` | `05a6b3ef412a5efc597df1e502c921491e34a69ace30983ad3dd65b7edc402c4` |
 | `rtl/sta/antifuse_digital_top.sta.report.json` | `9b53d36ec5c69bbb022ed3bfa1ebb9a6a57e0840b0a221d9d35e5feee625d6a2` |
-| `spec/architecture.md` | `420f001747595b07485b815192be63df78f9e3e3f03b7bbc62148e84f734082a` |
+| `spec/architecture.md` | `afd61027fa8f6520caad13dd1284cb50412c50a8e8cb98dbb368006b2f1f3917` |
 | `spec/spi-register-implementation-decision.md` | `9af89a0c610cc9c6b9a740b5cf9d36f1a7fcc446cdcc0594253f796c69dd70dc` |
 | `verification/cocotb/report_digital_top.json` | `8d2488d31aaa6ea58aa943009e0abd2b273fffc9c1cd5073c49ec28044df80c6` |
 | `verification/cocotb/report_digital_top_sdf.json` | `fcb51d4dce710bd6029c84d6ad6e19cb92250b145f7b2fd860eafd4ae40f2803` |
