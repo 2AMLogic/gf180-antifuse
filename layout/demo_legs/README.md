@@ -87,7 +87,11 @@ they are three Metal5 runs in [`demo_analog`](../demo_analog/README.md)'s
 | Control: enable labels swapped | `PROG_EN` and `READ_EN` pin texts exchanged on `demo_legs`. The circuit summary still reads Match -- the interlock is symmetric to a swap -- and the same-name pin check rejects it. |
 
 `native_lvs.py` invokes the pinned deck directly because the PDK's
-`run_lvs.py` pins `poly_res` to `1k` for every variant. The native reference
+`run_lvs.py` pins `poly_res` to `1k` for every variant. The deck's 13 `-rd`
+switches and the four variant-D ones are `SWITCHES` and `VARIANT_D` in
+`layout/native_deck.py`, shared with `layout/test_path/native_lvs.py` and
+pinned token for token by `tests/test_native_deck.py`; the record cites the
+variant and `poly_res`, not each switch. The native reference
 is translated from the generator's `reference.spice`: transistors lose their
 `nf`/`m` (the deck combines fingers), the ballast states the deck's own
 sheet-rho law (2000 ohm/square x L/W) with its A and P, and the composed
