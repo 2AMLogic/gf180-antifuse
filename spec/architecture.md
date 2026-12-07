@@ -87,6 +87,31 @@ Instead:
 
 ### 1.2 Shared bit-line, mutually exclusive program/read legs
 
+> **Amendment A3 (recorded 2026-12-07, #850; the correction landed with #796
+> at `70f4103f`).** Corrects this section so that it describes the
+> implementation as built. No requirement changes. **Superseded text**:
+> "connects to **exactly one** of two legs at a time", and
+> `READ_EN = NOT(PROG_EN OR PROG_ARMED)`, which the section gave as "a
+> stated architectural requirement for `design/`'s implementation, not merely
+> a timing convention". **Why it did not describe the implementation**: the
+> equality has no `RD_BUSY` term, so it made `READ_EN` high whenever the
+> controller was disarmed and not pulsing, idle included. In
+> `rtl/antifuse_spi_regs.v`, `read_en = rd_busy && !arm && !strobe`; `rd_busy`
+> resets to 0 and is set only by an accepted `READ_STROBE`, which the decode
+> rejects while `BUSY` or armed. Nothing enables the read leg outside a read
+> transaction. **Replacement text**: "connects to **at most one** of two
+> legs at a time", since with nothing in flight neither leg is enabled, and
+> `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`. **Retained, not
+> relaxed**: the read inhibit over the whole armed state, pump wait
+> included, and the whole program pulse. `READ_EN` stays low through both
+> whatever `RD_BUSY` holds, and the local leg interlock
+> (`RON = READ_EN & ~PROG_EN`, `spec/leg-design-record.md` §1) still holds
+> the read switch off when `PROG_EN` is high. The correction tightens the
+> isolation property: the sense amplifier is enabled only inside a read
+> transaction. An interim #796 revision (`read_en = rd_busy`) dropped the
+> inhibit term; `70f4103f` restored it before merge, so that form never
+> reached `main`.
+
 Each column's bit-line connects to at most one of two legs at a time,
 selected by non-overlapping control signals:
 
