@@ -96,19 +96,23 @@ selected by non-overlapping control signals:
   scope, not this record's).
 - **READ leg**: bit-line → sense amplifier input (§4).
 
-An accepted `READ_STROBE` sets `RD_BUSY` for the array read transaction.
-The controller gates its output as
+The read leg must prevent program-voltage transients from reaching the
+sense amplifier (§4). An accepted `READ_STROBE` sets `RD_BUSY` for the
+array read transaction. The controller gates its output as
 `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`. The output stays low
 while idle, throughout the armed state (including pump wait), and
 throughout the program pulse (§5), even if the read-state bit is high
 during either inhibit. The local leg interlock also holds the read
-switch off when `PROG_EN` is high. The switch's bit-line terminal still
-sees the program transient. Read-leg electrical isolation at the proposed
-pad bias remains open pending transient stress and coupling evidence. The
-extracted legs reached 6.415 V across the read switch's gate and source
-with a 6 V pad. The 9.60 V pad deck includes only the program leg.
-[Extracted legs](../sim/demo-legs-post-layout/README.md)
-· [Pad-path deck](../sim/run3-pad-source-cell/benches.py)
+switch off when `PROG_EN` is high.
+
+The switch's source remains connected to the bit line while the switch
+is off. With a 6.0 V pad, the extracted simulation gives a peak
+gate-to-source voltage magnitude of 6.415 V on each of the five
+read-switch fingers, above the campaign's 6.0 V design limit. The 9.60 V pad deck
+includes only the program leg. Physical verification of sense-amplifier
+protection at that bias remains open under [OI-11](supply-domains-decision.md#oi-11).
+[Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
+· [Pad-path deck](../sim/run3-pad-source-cell/benches.py#L262)
 
 ### 1.3 Row and column dimensions are symmetric
 
