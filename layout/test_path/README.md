@@ -82,7 +82,11 @@ same way.
 
 `native_lvs.py` invokes the pinned deck directly because the PDK's
 `run_lvs.py` pins `poly_res` to 1k for every variant; the rungs are the 2k
-body in the 6.0 V area (`poly_res = 2k`). The cross-reference databases and
+body in the 6.0 V area (`poly_res = 2k`). The deck's 13 `-rd` switches and
+the four variant-D ones are `SWITCHES` and `VARIANT_D` in
+`layout/native_deck.py`, shared with `layout/demo_legs/native_lvs.py` and
+pinned token for token by `tests/test_native_deck.py`; the record cites the
+variant and `poly_res`, not each switch. The cross-reference databases and
 the CDL references are kept under `native/`.
 
 ```sh
