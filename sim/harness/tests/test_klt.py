@@ -1,6 +1,7 @@
 """Targeted tests for sim/harness/klt.py: retry only on fleet refusal, absolute
-outdir, and reading the job records of a report's `environment.remote` in both
-klt shapes. Stdlib unittest; fake `klt` scripts in a temp dir. Run:
+outdir, reading the job records of a report's `environment.remote` in both
+klt shapes, and the deck-level readers over the records of several reports.
+Stdlib unittest; fake `klt` scripts in a temp dir. Run:
 
     python3 -m unittest discover -s sim/harness/tests
 """
@@ -123,6 +124,44 @@ class RemoteJobsTest(unittest.TestCase):
     def test_null_fleet_falls_back_to_the_top_level_job(self):
         remote = {"fleet": None, "job_id": "klt-sim-09cbcd8c6b33"}
         self.assertEqual(K.remote_jobs(remote), [remote])
+
+
+class DeckReadersTest(unittest.TestCase):
+    """The deck-level readers over the `remote` blocks of a deck's several reports."""
+
+    DECK = [{"fleet": [{"job_id": "klt-sim-c", "runner_klt_version": "0.9.1"}, None,
+                       {"job_id": "klt-sim-a", "runner_klt_version": "0.9.0"}],
+             "job_ids": ["klt-sim-c", "klt-sim-a"]},
+            {"job_id": "klt-sim-b", "runner_klt_version": "0.9.0"},
+            {"job_id": "klt-sim-a", "runner_klt_version": "0.9.1"}]
+
+    def test_first_seen_order_and_deduplication_across_a_decks_job_records(self):
+        self.assertEqual(K.remote_job_ids(self.DECK), ["klt-sim-c", "klt-sim-a", "klt-sim-b"])
+        self.assertEqual(K.remote_runner_versions(self.DECK), ["0.9.1", "0.9.0"])
+
+    def test_a_one_shot_iterable_of_remotes_is_read_once(self):
+        self.assertEqual(K.remote_job_ids(iter(self.DECK)), ["klt-sim-c", "klt-sim-a", "klt-sim-b"])
+        self.assertEqual(K.remote_runner_versions(r for r in self.DECK), ["0.9.1", "0.9.0"])
+
+    def test_no_job_record(self):
+        for remotes in ([], [None], [{}], [{"fleet": [None, None]}], ["local"], [None, {}, {"provider": "aws-batch-fleet"}]):
+            with self.subTest(remotes=remotes):
+                self.assertEqual(K.remote_job_ids(remotes), [])
+                self.assertEqual(K.remote_runner_versions(remotes), [])
+
+    def test_a_block_without_a_job_record_contributes_nothing(self):
+        remotes = [{"runner_klt_version": "0.9.0"}, {"job_id": None, "runner_klt_version": "0.9.0"}]
+        self.assertEqual(K.remote_job_ids(remotes), [])
+        self.assertEqual(K.remote_runner_versions(remotes), [])
+
+    def test_committed_reports(self):
+        fleet = remote_block(REPORT_09)
+        self.assertEqual(K.remote_job_ids([fleet]), fleet["job_ids"])
+        self.assertEqual(K.remote_runner_versions([fleet]), ["0.9.0"])
+        single = remote_block(REPORT_07)
+        self.assertEqual(K.remote_job_ids([single]), [single["job_id"]])
+        self.assertEqual(K.remote_runner_versions([single]), [single["runner_klt_version"]])
+        self.assertEqual(K.remote_job_ids([fleet, None, single]), [*fleet["job_ids"], single["job_id"]])
 
 
 if __name__ == "__main__":

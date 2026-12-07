@@ -9,6 +9,7 @@
     "verification/cocotb/request_spi_regs.json",
     "verification/run_spi_regs.sh",
     "verification/run_decode.sh",
+    "verification/sim_verdict.sh",
     "verification/run_spi_mutations.sh"
   ],
   "cold_start": {

@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 10/10 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 11/11 attestation checks passed (klt signoff --attest)",
   "source": "signoff/inventories/item-9-digital.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 10,
-    "passed_count": 10,
+    "check_count": 11,
+    "passed_count": 11,
     "checks": [
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "testbench",
         "path": "verification/run_decode.sh",
         "passed": true,
-        "content_hash": "sha256:609a70c00e77230b5a38983ae70ca9edbfaf1255d581ac965682a4d94283f7ed"
+        "content_hash": "sha256:fcd8edc37deb047569f96f58972d2274d4b42f83ffbe70ca5337a454cbc357da"
       },
       {
         "check": "present",
@@ -45,7 +45,14 @@
         "role": "testbench",
         "path": "verification/run_spi_regs.sh",
         "passed": true,
-        "content_hash": "sha256:7e9b776c8e422765f6d0cdf976222c4c93b78798cc3c4a952fa9b56b8350e788"
+        "content_hash": "sha256:f7ac5254fe12ad670349356b75fbf5c771da89ff398a2cfd52cb18a954684f97"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/sim_verdict.sh",
+        "passed": true,
+        "content_hash": "sha256:f4b1aa8aa74bfca9e1cfa6120fd48121357389dcde8a1562137e5be5c6f0fcd0"
       },
       {
         "check": "present",
@@ -59,7 +66,7 @@
         "role": "testbench",
         "path": "verification/tb_antifuse_spi_regs.v",
         "passed": true,
-        "content_hash": "sha256:0cc8b7aadf26ea31739faa8b09aae5b668be264400e2f715a13bb6c2ee89468d"
+        "content_hash": "sha256:c6b69dc5b1dfa624fb53afece8633481d301319692fbc5fc7563bb7ad2eed9e5"
       },
       {
         "check": "command",
@@ -103,7 +110,7 @@
         "path": "signoff/inventories/item-9-digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9de9885208fb24ea0c535002f1ff8fd768026e6c4278e325362fdd321745b619"
+      "content_hash": "sha256:0796bb43fd1d41c1b307ba4ce73c9dc8ff18a86c9c1a424a8c97a28306d9b0f7"
     }
   }
 }

@@ -157,24 +157,6 @@ def build_power_ring_and_pad_ties(rt: Router, pad_meta: dict) -> dict[str, dict[
         # Unit vector pointing INWARD from the pad edge toward the core
         return {"SOUTH": (0.0, 1.0), "NORTH": (0.0, -1.0), "WEST": (1.0, 0.0), "EAST": (-1.0, 0.0)}[side]
 
-    def tie_point_to_ring(side: str, x: float, y: float, rail: str) -> None:
-        """Connect an M2 pad control pin at (x, y) straight inward to the VSS/VDD ring."""
-        dx, dy = side_vec(side)
-        if side in ("SOUTH", "NORTH"):
-            # Ring is M5 horizontal; step M2 -> M3 -> M4 -> Via4 onto M5 ring
-            ring_y = (VSS_RING_Y if rail == "VSS" else VDD_RING_Y)[0 if side == "SOUTH" else 1]
-            rt.seg(M2, x, y, x, y + dy * 1.5, M2_W)
-            x1, y1 = rt.m2_to_m4_step(x, y + dy * 1.5, 0.0, dy * 1.2)
-            rt.seg(M4, x1, y1, x1, ring_y, M4_W)
-            rt.via4(x1, ring_y)
-        else:
-            # Ring is M4 vertical; step M2 -> M3 -> Via3 onto M4 ring
-            ring_x = (VSS_RING_X if rail == "VSS" else VDD_RING_X)[0 if side == "WEST" else 1]
-            rt.seg(M2, x, y, x + dx * 1.5, y, M2_W)
-            rt.via2(x + dx * 1.5, y)
-            rt.seg(M3, x + dx * 1.5, y, ring_x, y, M3_W)
-            rt.via3(ring_x, y)
-
     def tie_bar_to_ring(side: str, pts: list[tuple[float, float]], rail: str) -> None:
         """Short multiple adjacent M2 pins on one pad edge with one M2 bar and tie to ring."""
         dx, dy = side_vec(side)

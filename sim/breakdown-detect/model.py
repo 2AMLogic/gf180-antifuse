@@ -37,6 +37,7 @@ REPO_ROOT = SIM_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR))
 from harness.modload import load_module  # noqa: E402
+from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
 
 # The Run 3 pad-source-cell experiment is imported, not copied: its model is
@@ -555,28 +556,8 @@ def load_deck(deck: str, bdir: Path) -> DeckResult:
 
 
 def job_ids(res: DeckResult) -> list[str]:
-    out = []
-    for j in res.jobs:
-        remote = j.get("remote") or {}
-        jid = remote.get("job_id") or remote.get("batch_job_id")
-        fleet = remote.get("fleet") if isinstance(remote, dict) else None
-        if isinstance(fleet, list):
-            for shard in fleet:
-                if isinstance(shard, dict) and shard.get("job_id") and shard["job_id"] not in out:
-                    out.append(shard["job_id"])
-        if jid and jid not in out:
-            out.append(jid)
-    return out
+    return K.remote_job_ids(j.get("remote") for j in res.jobs)
 
 
 def runner_versions(res: DeckResult) -> list[str]:
-    out = []
-    for j in res.jobs:
-        remote = j.get("remote") or {}
-        fleet = remote.get("fleet") if isinstance(remote, dict) else None
-        shards = [s for s in (fleet or []) if isinstance(s, dict)] if isinstance(fleet, list) else [remote]
-        for shard in shards:
-            v = shard.get("runner_klt_version") if isinstance(shard, dict) else None
-            if v and v not in out:
-                out.append(v)
-    return out
+    return K.remote_runner_versions(j.get("remote") for j in res.jobs)

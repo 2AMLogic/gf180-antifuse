@@ -32,6 +32,7 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness.modload import load_module  # noqa: E402
+from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
 
 # The cell-level bench library of sim/cell-breakdown-model is imported, not
@@ -144,8 +145,6 @@ LINE_SWITCHES = (
 #: Terminal pairs of a switch, by node role: pulse-side P, gate G, other
 #: terminal O, bulk B (VSS). The five an off switch can be overstressed by.
 PAIR_NAMES = ("pg", "po", "pb", "og", "ob")
-PAIR_TEXT = {"pg": "pulse to gate", "po": "pulse to other terminal", "pb": "pulse to bulk",
-             "og": "other terminal to gate", "ob": "other terminal to bulk"}
 
 #: Supply axis of the demo (the repo's +-10 % VDD points).
 VDD_V = (2.97, 3.30, 3.63)
@@ -223,10 +222,6 @@ PATH_COPIES = (
     ("pt", "TP", "blg", "protected-pad switch behind the force switch (force node driven at BTP)"),
     ("fl", "T", "btf", "floor: force switch on, sense and protected pads held at 0 V"),
 )
-#: Nominal resistance of a rung's body at the typical sheet resistance
-#: (2000 ohm/sq, rsh_ppolyf_u_2k_6p0), the schematic's drawn size.
-CAL_NOMINAL_OHM = {"c1": 2000.0 * 4.0 / 2.0, "c2": 2000.0 * 10.0 / 2.0, "c3": 2000.0 * 100.0 / 2.0,
-                   "sh": 0.0}
 
 
 @dataclass(frozen=True)
@@ -378,28 +373,8 @@ def load_deck(deck: str, bdir: Path) -> DeckResult:
 
 
 def job_ids(res: DeckResult) -> list[str]:
-    out = []
-    for j in res.jobs:
-        remote = j.get("remote") or {}
-        jid = remote.get("job_id") or remote.get("batch_job_id")
-        fleet = remote.get("fleet") if isinstance(remote, dict) else None
-        if isinstance(fleet, list):
-            for shard in fleet:
-                if isinstance(shard, dict) and shard.get("job_id") and shard["job_id"] not in out:
-                    out.append(shard["job_id"])
-        if jid and jid not in out:
-            out.append(jid)
-    return out
+    return K.remote_job_ids(j.get("remote") for j in res.jobs)
 
 
 def runner_versions(res: DeckResult) -> list[str]:
-    out = []
-    for j in res.jobs:
-        remote = j.get("remote") or {}
-        fleet = remote.get("fleet") if isinstance(remote, dict) else None
-        shards = [s for s in (fleet or []) if isinstance(s, dict)] if isinstance(fleet, list) else [remote]
-        for shard in shards:
-            v = shard.get("runner_klt_version") if isinstance(shard, dict) else None
-            if v and v not in out:
-                out.append(v)
-    return out
+    return K.remote_runner_versions(j.get("remote") for j in res.jobs)

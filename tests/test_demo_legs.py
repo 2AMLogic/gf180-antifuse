@@ -62,12 +62,12 @@ class NetlistFlattening(unittest.TestCase):
         self.assertEqual(len(GEN.devices("read_leg")), 22)
 
     def test_wide_switches_are_folded_and_everything_else_is_one_finger(self):
-        self.assertEqual(GEN.leaf_of("pfet_06v0", 0.7, 20.0)[1], 5)
-        self.assertEqual(GEN.leaf_of("nfet_06v0", 0.7, 10.0)[1], 5)
+        self.assertEqual(GEN.leaf_of("pfet_06v0", 0.7, 20.0, GEN.MOS)[1], 5)
+        self.assertEqual(GEN.leaf_of("nfet_06v0", 0.7, 10.0, GEN.MOS)[1], 5)
         for model, length, width in (("nfet_03v3", 0.28, 1.0), ("pfet_03v3", 1.0, 4.0), ("nfet_06v0", 0.7, 2.0)):
-            self.assertEqual(GEN.leaf_of(model, length, width)[1], 1)
+            self.assertEqual(GEN.leaf_of(model, length, width, GEN.MOS)[1], 1)
         with self.assertRaises(ValueError):
-            GEN.leaf_of("nfet_03v3", 0.28, 99.0)
+            GEN.leaf_of("nfet_03v3", 0.28, 99.0, GEN.MOS)
 
     def test_reference_cards_state_the_drawn_size(self):
         self.assertEqual(GEN.reference_line("MSW", ["RB_TOP", "PG", "VPP", "VPP"], "pfet_06v0", 0.7, 20.0, 5),

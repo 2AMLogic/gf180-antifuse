@@ -21,7 +21,6 @@ folded into five 2 um fingers as layout/demo_legs folds the read leg's, so the
 row stays short; the native deck combines the fingers back to W = 10 um.
 """
 import argparse
-import importlib.util
 import json
 import sys
 import tempfile
@@ -31,19 +30,13 @@ import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+KLT = Path(sys.executable).with_name("klt")
 sys.path.insert(0, str(HERE.parent))
-from gds_helpers import add_leaf as seed_leaf  # noqa: E402
-from gds_helpers import check_stream, via, wire, write_gds  # noqa: E402
-from native_deck import digest, mos_seed_params, mos_terminals  # noqa: E402
+from gds_helpers import add_leaf, check_stream, via, wire, write_gds  # noqa: E402
+from native_deck import (device_terminals, digest, generate_devices, leaf_of, model_of,  # noqa: E402
+                         reference_line, sizes, subckt)
 
 TOP = "test_path"
-# The netlist-side helpers of the legs generator (subckt, sizes, model_of,
-# reference_line, run_klt_seed) and its seed copier: one parser for both blocks.
-_spec = importlib.util.spec_from_file_location("demo_legs_generate", HERE.parent / "demo_legs" / "generate.py")
-LEGS = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(LEGS)
-KLT = LEGS.KLT
-
 # Interface of the block in schematic order (design/cells/test_path.sym).
 INTERFACE = ("PROG_EN", "TS_EN", "SN_EN", "PT_EN", "CS_EN", "C1_EN", "C2_EN", "C3_EN", "VDD", "VSS",
              "BLG_I", "BTF", "BTP", "BTS")
@@ -78,27 +71,10 @@ LANE_NETS = (*INTERFACE, *GATE_NETS, *CAL_NETS)
 LANE_PITCH = 2.0        # Metal4 lane pitch in the right margin
 MARGIN = 3.0            # widest row to the first lane
 TRACK_PITCH = 1.25      # Metal3 channel pitch above a row
-TRACK_WIDTH = 0.42
 ROW_GAP = 3.0           # last channel of a row to the next row's devices
 PIN_GAP = 4.0           # last channel of the top row to the pin strip
 PIN_PAD = 0.9           # Metal4 pad under the pin text (room for a Via4)
 DEVICE_SPACE = 1.2      # leaf edge to the block edge or the next leaf (as demo_legs)
-DUALGATE, DUALGATE_ENCLOSURE = LEGS.DUALGATE, LEGS.DUALGATE_ENCLOSURE
-
-
-def add_leaf(layout, path):
-    """Copy masks without the seed's internal pin texts; the resistor gains its dualgate.
-
-    The LVS deck derives the _6p0 resistor as poly2 & res_mk & resistor &
-    dualgate; DV.8 wants the dualgate to enclose every poly2 by 0.4 um
-    (layout/demo_legs/generate.py does the same for the ballast).
-    """
-    leaf = seed_leaf(layout, path)
-    if path.stem in RES:
-        poly = db.Region(leaf.begin_shapes_rec(layout.layer(30, 0))).bbox()
-        enclosure = round(DUALGATE_ENCLOSURE / layout.dbu)
-        leaf.shapes(layout.layer(DUALGATE, 0)).insert(poly.enlarged(enclosure, enclosure))
-    return leaf
 
 
 def r3(value: float) -> float:
@@ -106,39 +82,10 @@ def r3(value: float) -> float:
     return round(value, 3)
 
 
-def generate_devices(work):
-    for name, (model, length, width, fingers) in MOS.items():
-        LEGS.run_klt_seed(KLT, work, ["mos_array"], mos_seed_params(model, length, width, fingers=fingers), name)
-    for name, (model, length, width) in RES.items():
-        params = dict(length_um=length, width_um=width, spacing_um=0.5, num=1,
-                      dummy=0, rows=1, series=False, flavor="2k", snap=True)
-        LEGS.run_klt_seed(KLT, work, ["res_array"], params, name)
-
-
-def leaf_of(model, length, width):
-    """The drawn MOS leaf for a schematic size and its finger count."""
-    for name, (known, draw_length, draw_width, fingers) in MOS.items():
-        if (known, draw_length, draw_width) == (model, length, width):
-            return name, fingers
-    raise ValueError(f"No {model} W={width:g} L={length:g} leaf")
-
-
 def kind_of(model, length, width):
     if model.startswith("ppolyf"):
         return next(n for n, v in RES.items() if v == (model, length, width))
-    return leaf_of(model, length, width)[0]
-
-
-def terminals(kind, work, nets):
-    """Metal1 contacts and the Metal2 escape x for each real terminal."""
-    if kind in RES:
-        (a, b), ports = nets[:2], {p["name"]: p for p in json.loads((work / (kind + ".json")).read_text())["ports"]}
-        out = []
-        for pin, net, dx in (("R0_A", a, -0.30), ("R0_B", b, 0.32)):
-            x, y = ports[pin]["x_um"], ports[pin]["y_um"]
-            out.append((net, x, y, x + dx))
-        return out
-    return mos_terminals(work, kind, nets)
+    return leaf_of(model, length, width, MOS)[0]
 
 
 def devices():
@@ -147,15 +94,15 @@ def devices():
     ``{row: [(instance, terminals, model, length, width, fingers)]}``, every
     row in netlist order, so the drawn rows read like the schematic.
     """
-    _, defaults, calls = LEGS.subckt(TOP)
+    _, defaults, calls = subckt(TOP)
     groups = {name: [] for name, _ in ROWS}
     for call in calls:
-        model, nodes, fields = LEGS.model_of(call)
-        instance, size = call[0][1:], LEGS.sizes(fields, defaults)
+        model, nodes, fields = model_of(call)
+        instance, size = call[0][1:], sizes(fields, defaults)
         length = size["r_length"] if model.startswith("ppolyf") else size["L"]
         width = size["r_width"] if model.startswith("ppolyf") else size["W"]
         row = next(name for name, holds in ROWS if holds(instance, model))
-        fingers = 1 if model.startswith("ppolyf") else leaf_of(model, length, width)[1]
+        fingers = 1 if model.startswith("ppolyf") else leaf_of(model, length, width, MOS)[1]
         groups[row].append((instance, nodes, model, length, width, fingers))
     return groups
 
@@ -163,11 +110,11 @@ def devices():
 def reference(groups):
     """The LVS reference: one flat subcircuit, its devices in schematic order."""
     flat = {row[0]: row for rows in groups.values() for row in rows}
-    _, _, calls = LEGS.subckt(TOP)
+    _, _, calls = subckt(TOP)
     lines = [".subckt " + TOP + " " + " ".join(INTERFACE)]
     for call in calls:
         instance, nodes, model, length, width, fingers = flat[call[0][1:]]
-        lines.append(LEGS.reference_line(instance, nodes, model, length, width, fingers))
+        lines.append(reference_line(instance, nodes, model, length, width, fingers))
     lines.append(".ends")
     return "\n".join(lines) + "\n"
 
@@ -185,7 +132,7 @@ def plan(groups, work):
             y0 = y - bounds.bottom
             top = max(top, y0 + bounds.top)
             leaves.append((instance, kind, x, y0))
-            for net, px, py, lane in terminals(kind, work, nodes):
+            for net, px, py, lane in device_terminals(kind, work, nodes, RES):
                 # (net, contacted Metal1 pin, Metal2 escape lane) in block coordinates
                 endpoints.append((net, r3(px + x), r3(py + y0), r3(lane + x)))
                 if net not in row_nets:
@@ -214,7 +161,7 @@ def draw(layout, work, groups):
     for row in rows:
         band = row["band"]
         for instance, kind, x, y0 in row["leaves"]:
-            cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"))
+            cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"), resistors=RES)
             top.insert(db.DCellInstArray(cell.cell_index(), db.DTrans(db.DVector(x, y0)))).set_property(1, instance)
         for net, px, py, lane in row["endpoints"]:
             via(layout, top, 36, 35, px, py)
@@ -294,7 +241,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        generate_devices(work)
+        generate_devices(KLT, work, MOS, RES)
         destination = work / "out" if args.check else (args.output or HERE)
         destination.mkdir(parents=True, exist_ok=True)
         build(destination, work)

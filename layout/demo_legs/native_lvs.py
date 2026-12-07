@@ -16,7 +16,7 @@ from generate import INTERFACE  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from native_deck import RES_SHEET_OHM_PER_SQUARE, cdl_line, digest, read_xref  # noqa: E402
+from native_deck import cdl_line, digest, read_xref  # noqa: E402
 from gds_helpers import write_gds  # noqa: E402
 
 TOP = "demo_legs"
