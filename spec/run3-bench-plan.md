@@ -356,22 +356,24 @@ rise on the existing circuit at 9.65 V. At each of those rise times, 0 of
 protected path remains open and requires evaluating that circuit. Option
 (c), a 6 V cap, was evaluated at the historical limit of 255 cycles
 (12.75 µs at 20 MHz). A2 extends the digital limit to 65,535 cycles
-(3.27675 ms at 20 MHz). The constant-field model gives a 3.96 ms lower
-bound on initiation for a fresh cell (`D₀ = 0`) at 6 V across the oxide,
-calculated at the model's quantile floor (`ubd = 10⁻⁶`). With prior damage
-`D₀`, the remaining time is `(1 − D₀)` times the fresh-cell time at the same
-field and quantile (see `spec/run3-demo-variant.md`). Slower clocks and extended
-post-breakdown exposure were outside the #775 assessment.
-A2 establishes a digital duration limit. Before extending physical stress,
-present the voltage, proposed hold duration, and evidence on programmed-bit
-survival to the operator. [Issue #806](https://github.com/2AMLogic/gf180-antifuse/issues/806)
-tracks whether to qualify longer holds. Each physical run requires the §10
-go-ahead. To change the voltage selection, reopen #775, re-add
+(3.27675 ms at the 20 MHz RTL bench clock). For a fresh cell (`D₀ = 0`)
+at a constant 6 V across the 8 nm oxide and the model's quantile floor
+(`ubd = 10⁻⁶`), the calculated time to initiation is 3.96 ms using the
+Region I reference of 8 V at 1 µs. Substituting the pad deck's reference
+of 9 V at 1 µs gives 22.05 s under the same assumptions. With prior damage
+`D₀`, the model gives `(1 − D₀)` times the fresh-cell time at the same
+field and quantile. Slower clocks and extended post-breakdown exposure
+were outside the #775 assessment.
+[Model and clock calculation](time-to-breakdown-decision.md#74-resolution-latency-and-range-from-simulation)
+
+Each physical run requires the §10 go-ahead. To change the voltage
+selection, reopen #775, re-add
 `loom:operator` and restore the decision block from its edit history.
 
 **Scope of A2 ratification.** The #775 selection is historical. A2 covers
-digital capture and excludes physical exposure of the 6 V access NFET to
-the proposed pad bias, including a one-cycle pulse. The BL-driven
+digital capture. Physical exposure of the access devices and shared read
+and program legs at the proposed pad bias requires separate qualification
+at every proposed width, including one cycle. The BL-driven
 `ride` pad deck (`sim/run3-pad-source-cell/benches.py`, `pad_body`) forces
 row 1 and column 1 selected before the `PROG_EN` step. With the word line at
 `VDDH = VPP + VDD` and the bulks grounded, all three access devices on
@@ -394,6 +396,17 @@ that bit line and have grounded bulks, so this bias exceeds their 6 V
 BL-to-bulk rating even with their word lines low.
 [Pad-path hold results](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md#result)
 
+The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both legs
+at a 9.60 V pad bias. Across five sentinel corners, worst transient
+terminal-pair magnitudes exceed the 6.0 V limit on the program switch
+(10.6518 V gate-to-drain), PFET shifter (10.4526 V gate-to-drain), NMOS
+shifter (10.4352 V gate-to-drain) and read switch (10.3591 V
+gate-to-source). The 3.3 V read-leg clamp reaches 4.0267 V drain-to-bulk.
+These are simulated limit violations. The sense-amplifier input waveform
+and silicon lifetime still need qualification under
+[OI-11](supply-domains-decision.md#oi-11).
+[Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+
 For each site, including controls, record both bias histories and their
 durations, including pulses before its first addressed pulse. Mark any
 unbounded interval as unknown when attributing later failures. An early
@@ -413,12 +426,16 @@ longer than the 255 cycles `PULSE_WIDTH` allows
 qualification (#806). `PULSE_WIDTH` bounds the duration of `PROG_EN`
 digitally: 1 to 255 cycles today, and 65,535 cycles if the register-map
 amendment proposed in PR #796 is adopted. Neither limit is a qualified
-physical hold time. A proposal for a longer hold must state the `VPP` pad
-voltage, the proposed hold duration and the exposure delivered to the
-access devices sharing the row or column, including any forced-select dwell,
-pulse, post-breakdown hold and release until the biases return within rating.
-Before seeking the §10 operator go-ahead for that run, the proposer must
-provide evidence of programmed-bit survival at that exposure.
+physical hold time. The voltage–duration assessment for a proposed run
+must state the `VPP` pad voltage and hold duration and include terminal-pair
+bias histories or bounds for the shared program and read legs as well as
+the access devices sharing the selected row or column. Include forced-select
+dwell, pulse, post-breakdown hold and release until the biases return within
+rating. Record peak voltages, time above each applicable limit and any
+unbounded interval. A programmed bit can survive a pulse while a shared
+device exceeds its limit. Before seeking the §10 go-ahead, provide both the
+programmed-bit survival evidence and a disposition of the device stress at
+that exposure. [Longer-hold qualification](https://github.com/2AMLogic/gf180-antifuse/issues/806)
 
 **Bound at the `VPP` pin.** 9.85 V is the upper bound at the `VPP` pin.
 The roughly 9.6 V lower end comes from the one-cycle endpoint in the pad
@@ -600,6 +617,14 @@ example a trace of the #783 detector output aligned to `PROG_EN`.
 | `ambiguous_first` | DET and FIRST, high or unverified pre-pulse baseline | An existing high can persist to the first sample. Retain the row and any observed settling event. FIRST alone supplies no physical event interval (digital `delivered_cycles` remains `min(W, 3)` for completed end-on-detect or `W` for hold when `W` and mode are known) |
 | `right` | CENS | No high was sampled through the last eligible edge at `W·T` (`W = width_code`). A rupture near pulse end (within `d_max` plus final-edge setup/sampling uncertainty) can miss capture and return CENS |
 
+For comparison with JESD35-2 endpoint criteria or JESD92 constant-voltage
+stress data, report the qualified electrical endpoint, the stress-time
+origin and the qualified observation window. In that comparison, use
+`exact` and `first_cycle` as interval observations when the endpoint
+qualifies, leave `ambiguous_first` unresolved unless independent evidence
+bounds the event, and use `right` as a right-censored observation only
+through the qualified limit derived below. Retain the original A2 class.
+
 **Qualifying an oxide event (OPEN-T10 of the Weibull plan).** By default
 DET and CENS describe the whole program path. An intact cell can cross the
 threshold as the line charges at turn-on. A damaged access device can
@@ -689,12 +714,13 @@ to establish cumulative bias exposure (§12).
   clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer
   bin or an independent bench measurement with qualified timing. At the
-  20 MHz example clock a full-width soak lasts 3.27675 ms. To reach the
-  calculated 3.96 ms initiation time for a fresh cell at constant 6 V
-  across the oxide and the model's quantile floor, 65,535 cycles require a
-  measured clock of at most 65,535 / 3.96 ms (about 16.55 MHz), giving
-  bins of at least 60.4 ns. A partly damaged cell can initiate sooner
-  (§12). Record the actual clock, width and exposure assessment.
+  20 MHz RTL bench clock a full-width pulse lasts 3.27675 ms. For a fresh
+  cell held at 6 V across the 8 nm oxide and `ubd = 10⁻⁶`, the Region I
+  E-model reference of 8 V at 1 µs gives 3.96 ms to initiation. Covering
+  that model example in 65,535 cycles gives a clock of at most 16.55 MHz
+  and bins of at least 60.4 ns. The 9 V reference at 1 µs gives a
+  different crossover (2.97 kHz, decision §7.4). A partly damaged cell can
+  initiate sooner (§12). Record the actual clock, width and exposure assessment.
 - In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
   bound only when justified for that pulse. OPEN-T1 of the Weibull plan
   governs the analysis window.

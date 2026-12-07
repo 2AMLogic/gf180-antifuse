@@ -274,12 +274,12 @@ Every figure below is a cycle count measured by the bench
 `ttb_no_detect_is_right_censored`). A `bd_detect` rise was driven in every
 cycle `n` = 1..24 of a 24-cycle pulse, and the bench checked its own
 stimulus: that the DUT's first synchronizer flop captured the rise in cycle
-`n`. The ns values come from the 20 MHz bench configuration
-(`verification/run_spi_regs.sh`, fifth configuration). A 50 ns digital
-bin in silicon requires a routed A2 clock qualified at 20 MHz at the
-operating corner. A2's routed clock qualification and end-to-end detector
-timing (#783) are open. The other configurations run a 10 ns bench clock
-and report the same cycle counts.
+`n`. A2 specifies the figures in cycles. The ns values are conversions
+for the 20 MHz RTL bench configuration (`verification/run_spi_regs.sh`,
+fifth configuration). Converting the cycle counts for silicon requires a
+measured operating clock qualified by routed multi-corner STA. Physical
+breakdown timing also requires the detector timing budget (#783). The
+other configurations run a 10 ns bench clock and report the same cycle counts.
 
 | Quantity | Cycles | RTL ns at 20 MHz | Where it comes from |
 |---|---|---|---|
@@ -310,18 +310,21 @@ characterization.
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
 The 16-bit readback holds either the zero-based detector bin or the full
 pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
-decades). At the 20 MHz simulation clock the longest single pulse is
-3.27675 ms. The constant-field model gives 3.96 ms to initiation for a
-fresh cell at 6 V across the oxide (`D₀ = 0`, quantile floor
-`ubd = 10⁻⁶`, bench plan §12). To reach that particular threshold in one
-pulse requires `W / f_clk ≥ 3.96 ms`. A2 sets a one-cycle timestamp bin
-and a 16-bit width. At the 20 MHz simulation clock the bin is 50 ns
-and the longest pulse falls short of that model example. If the measured
-A2 clock is at or below `65,535 / 3.96 ms` (about 16.55 MHz), a full-width
-pulse covers the example and the bin is at least 60.4 ns. The A2 clock
-remains open (OPEN-D3). At the same field and quantile, a retry starting
-with damage `D₀` has `(1 − D₀)` times the fresh-cell time remaining to
-initiation.
+decades). At the 20 MHz RTL bench clock the bin is 50 ns and the longest
+single pulse is 3.27675 ms. At a constant 6 V across a fresh 8 nm oxide
+(`D₀ = 0`, quantile floor `ubd = 10⁻⁶`), the E-model predicts initiation
+at 3.96 ms using the Region I reference of 8 V at 1 µs. For that model
+example, `W / f_clk ≥ 3.96 ms` at full width implies a clock of at most
+`65,535 / 3.96 ms` (about 16.55 MHz), with bins of at least 60.4 ns.
+Using the pad deck's 9 V reference at 1 µs with the same oxide bias and
+quantile gives 22.05 s and a crossover of about 2.97 kHz. Both are
+model calculations. The silicon clock remains open (OPEN-D3). At the
+same field and quantile, a retry starting with damage `D₀` has
+`(1 − D₀)` times the fresh-cell time remaining to initiation.
+[E-model](../design/breakdown/af_breakdown.spice#L27-L39)
+· [Region I parameters](../design/breakdown/breakdown_params.spice#L38-L57)
+· [Pad-deck reference](../sim/run3-pad-source-cell/model.py#L199)
+
 A physical soak requires the measured clock and resulting bin in its §14
 record, a voltage–duration assessment and the §10 operator go-ahead for
 that exposure. The Weibull plan §2 specifies a separate window in
@@ -335,6 +338,9 @@ the 20–25 or 25–30 ns intervals (§4). Timing after integrated SPI launch
 remains open. With negligible detector delay these deck endpoints share
 bin 0 at 20 MHz and would all report FIRST. Resolving those crossings
 individually requires a separately qualified bench measurement (OPEN-D4).
+Use a pulsed waveform instrument as the reference for end-to-end
+breakdown timing, comparing the detector bins against its time-aligned
+stress and current traces at a common electrical endpoint.
 With ideal sampling, an in-pulse detector rise after the first sampling edge
 can reach bin 1 or higher. At 20 MHz that edge is 50 ns after `PROG_EN`
 rises. The voltage window for multi-bin silicon measurements remains open.

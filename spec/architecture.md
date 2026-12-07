@@ -96,8 +96,8 @@ selected by non-overlapping control signals:
   scope, not this record's).
 - **READ leg**: bit-line → sense amplifier input (§4).
 
-The read leg must prevent program-voltage transients from reaching the
-sense amplifier (§4). An accepted `READ_STROBE` sets `RD_BUSY` for the
+The sense amplifier must never be exposed to a program-voltage transient
+(§4). An accepted `READ_STROBE` sets `RD_BUSY` for the
 array read transaction. The controller gates its output as
 `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`. The output stays low
 while idle, throughout the armed state (including pump wait), and
@@ -108,11 +108,16 @@ switch off when `PROG_EN` is high.
 The switch's source remains connected to the bit line while the switch
 is off. With a 6.0 V pad, the extracted simulation gives a peak
 gate-to-source voltage magnitude of 6.415 V on each of the five
-read-switch fingers, above the campaign's 6.0 V design limit. The 9.60 V pad deck
-includes only the program leg. Physical verification of sense-amplifier
-protection at that bias remains open under [OI-11](supply-domains-decision.md#oi-11).
+read-switch fingers, above the campaign's 6.0 V design limit. At a 9.60 V
+pad bias, the extracted `ext_vpp9p6_ride_b1m_vbd9` simulation includes both
+legs. Across five sentinel corners, the peak magnitudes are 10.3591 V
+gate-to-source on the read switch (6.0 V limit) and 4.0267 V
+drain-to-bulk on its `XMCL` clamp (3.3 V limit). Both exceed their limits
+in the modeled transient. Qualification of the transient at the sense
+amplifier and of silicon lifetime remains open under
+[OI-11](supply-domains-decision.md#oi-11).
 [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
-· [Pad-path deck](../sim/run3-pad-source-cell/benches.py#L262)
+· [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 ### 1.3 Row and column dimensions are symmetric
 
