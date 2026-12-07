@@ -21,7 +21,7 @@ from pathlib import Path
 import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parents[1] / "cell_candidate2/cell_candidate2.gds"
+SOURCE = HERE.parents[1] / "array_core/pinned_cells/cell_candidate2.gds"
 DEVICE = "acc__acc"
 TOP = "orientation_control"
 OFFSET_UM = 30.0
