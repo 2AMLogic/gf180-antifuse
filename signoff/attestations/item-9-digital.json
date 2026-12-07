@@ -31,7 +31,7 @@
         "role": "testbench",
         "path": "verification/run_decode.sh",
         "passed": true,
-        "content_hash": "sha256:fcd8edc37deb047569f96f58972d2274d4b42f83ffbe70ca5337a454cbc357da"
+        "content_hash": "sha256:5abea1d03371dc906bef5c0dd2684af81cd1302ddebdcb63874598fe97badf74"
       },
       {
         "check": "present",
@@ -45,14 +45,14 @@
         "role": "testbench",
         "path": "verification/run_spi_regs.sh",
         "passed": true,
-        "content_hash": "sha256:f7ac5254fe12ad670349356b75fbf5c771da89ff398a2cfd52cb18a954684f97"
+        "content_hash": "sha256:d19a91132872567d2e7b3f0acc40ad1cf0b6391b3c37c496db3c3e6c80215046"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/sim_verdict.sh",
         "passed": true,
-        "content_hash": "sha256:f4b1aa8aa74bfca9e1cfa6120fd48121357389dcde8a1562137e5be5c6f0fcd0"
+        "content_hash": "sha256:ed7eb81839e6f22370db20d917475ce6c093080f96e650bd5110e3ba9f28cb24"
       },
       {
         "check": "present",
