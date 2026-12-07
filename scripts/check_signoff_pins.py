@@ -7,10 +7,10 @@ For every `evidence` citation part, three hashes must agree (issue #443):
   3. the sha256 of the input bytes the envelope names.
 
 For every `supporting_evidence` entry, the pinned `content_hash` must equal
-the sha256 of the entry's own `file` bytes (issue #453) -- the exact check
-`signoff/verify.sh` performs on that block, minus its `klt` dependency, so
-`npm run check:ci` catches a regenerated report drifting from its pin on
-hosts where verify.sh cannot run.
+the sha256 of the entry's own `file` bytes (issue #453). `verify_supporting`
+is the one implementation of that check: `signoff/verify.sh` imports it, and
+`npm run check:ci` runs it here, so a regenerated report drifting from its
+pin is caught on hosts where verify.sh cannot run.
 
 The grader's own freshness check only runs for rows it grades on their
 envelope, and `klt signoff --check REPORT` compares verdicts, not pins -- a
@@ -132,7 +132,7 @@ def _functional_source_hash(root: Path, envelope: dict, order: list) -> str:
     return "sha256:" + hashlib.sha256("".join(digests).encode("ascii")).hexdigest()
 
 
-def _parts(evidence: dict) -> list[tuple[str, str, dict]]:
+def citation_parts(evidence: dict) -> list[tuple[str, str, dict]]:
     """Expand compound (list) citations into (row, where, part) triples."""
     out = []
     for item, cited in evidence.items():
@@ -166,7 +166,7 @@ def _check_evidence(root: Path, manifest: dict,
 
     errs: list[str] = []
     rows = 0
-    for row, where, part in _parts(evidence):
+    for row, where, part in citation_parts(evidence):
         rows += 1
         if not isinstance(part, dict) or "file" not in part:
             continue  # command-backed citation; verify.sh governs hygiene
@@ -227,12 +227,12 @@ def _check_evidence(root: Path, manifest: dict,
     return errs, rows
 
 
-def _check_supporting(root: Path, manifest: dict) -> list[str]:
+def verify_supporting(root: Path, manifest: dict) -> list[str]:
     """Errors for the 'supporting_evidence' block (#453).
 
     Each entry pins its own file's bytes -- a single sha256 per entry, no
-    envelope parsing. An absent or empty list passes, exactly as in
-    verify.sh; a present non-list value is malformed and fails closed.
+    envelope parsing. An absent or empty list passes; a present non-list
+    value is malformed and fails closed.
     """
     supporting = manifest.get("supporting_evidence")
     if supporting is None:
@@ -269,7 +269,7 @@ def _audit(root: Path, manifest_path: Path) -> tuple[list[str], int, int]:
     ev_errs, n_evidence = _check_evidence(root, manifest, manifest_path)
     supporting = manifest.get("supporting_evidence")
     n_supporting = len(supporting) if isinstance(supporting, list) else 0
-    return ev_errs + _check_supporting(root, manifest), n_evidence, n_supporting
+    return ev_errs + verify_supporting(root, manifest), n_evidence, n_supporting
 
 
 def check_pins(root: Path, manifest_path: Path | None = None) -> list[str]:
