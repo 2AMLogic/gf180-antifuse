@@ -7,7 +7,7 @@ v {xschem version=3.4.7 file_version=1.2
 *
 * PON and RON can never both be 1, and both are 0 when PROG_EN = READ_EN = 1.
 * spec/architecture.md 1.2 requires the interlock upstream
-* (READ_EN = NOT(PROG_EN OR PROG_ARM)); this block is the SECOND, local line
+* (READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)); this is the local line
 * of defence inside each leg, so a fault that asserts both enables upstream
 * still leaves both legs OFF at the bit line. Static CMOS from the 3.3 V
 * thin-oxide family, sized by the subckt parameters lg / wn / wp.

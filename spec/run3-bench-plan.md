@@ -387,11 +387,19 @@ physical exposure record, measure or bound the word-line and
 bulk voltages from assertion through level-shifter settling and release,
 including reads made while the high rail is present. A forced row select
 also includes its pre-pulse dwell. Record the time above rating for every
-column on the row, including controls and intervals before a site's first
-addressed pulse. The integrated duration remains open until the waveforms
-establish it. An early cutoff bounds the digital `PROG_EN` interval. Ballast
-limits current. The §10 go-ahead remains a separate requirement for each
-physical run.
+site sharing the selected row. Track selected-column bit-line bias as well.
+With (1,1) selected, the forced-formed pad deck reaches 6.192 V on `BL_1`
+at the deadline at 9.60 V pad. The access devices at (0,1) and (2,1) share
+that bit line and have grounded bulks, so this bias exceeds their 6 V
+BL-to-bulk rating even with their word lines low.
+[Pad-path hold results](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md#result)
+
+For each site, including controls, record both bias histories and their
+durations, including pulses before its first addressed pulse. Mark any
+unbounded interval as unknown when attributing later failures. An early
+cutoff bounds the digital `PROG_EN` interval. Use the waveforms or bounds
+to establish physical exposure through release. The §10 go-ahead remains
+a separate requirement for each physical run.
 
 **What the selection does not change.** The 6 V rating of the access
 `nfet_06v0` stays: what is accepted is that the selected cell's access
@@ -407,8 +415,8 @@ digitally: 1 to 255 cycles today, and 65,535 cycles if the register-map
 amendment proposed in PR #796 is adopted. Neither limit is a qualified
 physical hold time. A proposal for a longer hold must state the `VPP` pad
 voltage, the proposed hold duration and the exposure delivered to the
-access devices sharing the row, including any forced-select dwell, pulse,
-post-breakdown hold and release until the biases return within rating.
+access devices sharing the row or column, including any forced-select dwell,
+pulse, post-breakdown hold and release until the biases return within rating.
 Before seeking the §10 operator go-ahead for that run, the proposer must
 provide evidence of programmed-bit survival at that exposure.
 
@@ -575,6 +583,7 @@ of pulse width as in Weibull plan §2. Read after every *k*th pulse. For
 | `r_post` | independent resistance measurement if available | use `n/a_onebit` for the array's one-bit readback (Weibull plan §2) |
 | `reads_n` | actual cumulative reads per instance | increment only for a read performed. An unsampled pulse adds zero reads |
 | `row_bias_history` | row, time interval, bias and waveform or bound (§12) | Link each site, including controls, to all exposures of its shared word line through this pulse. Retain individual intervals and cumulative time above rating at each bias. Record unknown intervals explicitly. |
+| `column_bias_history` | column, time interval, bit-line-to-bulk bias and waveform or bound (§12) | Link each site, including controls with the word line low, to all selected-column exposures including earlier pulses. Retain individual intervals and cumulative time above rating at each bias. Record unknown intervals explicitly for failure attribution. |
 
 **Detector outcomes.** Retain every attempted pulse and the raw SPI bytes.
 Classify a completed, capture-enabled pulse after the two drain clocks.
@@ -670,12 +679,14 @@ while keeping the ambiguity on physical rupture time (`t_bd` unavailable); mark
 (reset/abort) or if width/mode is unknown with no direct `PROG_EN` trace. For
 post-breakdown exposure use the actual stress end relative to the bounded
 rupture time, including the leg waveform where available. In the committed
-BL-driven `ride` path, neither programmed width `W` nor early cutoff bounds
-the shared row's cumulative bias exposure. Use `row_bias_history` (§12).
+BL-driven `ride` path, use `row_bias_history` and `column_bias_history`
+to establish cumulative bias exposure (§12).
 
 **Limits.**
 
-- The raw resolution and FIRST bin are one period (50 ns at 20 MHz).
+- In RTL simulation the raw resolution and FIRST bin are one period
+  (50 ns at 20 MHz). Using that bin in silicon requires a qualified A2
+  clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer
   bin or an independent bench measurement with qualified timing. At the
   20 MHz example clock a full-width soak lasts 3.27675 ms. To reach the

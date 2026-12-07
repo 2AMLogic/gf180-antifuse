@@ -788,6 +788,7 @@ module tb_antifuse_spi_regs;
         begin
             begin_test("read_strobe_rdata_and_settle");
             hard_reset; sense_in = 0; c0 = read_cnt;
+            check(!read_en, "READ_EN stays low when idle and disarmed");
             xw(A_ROW, 1); xw(A_COL, 1); xw(A_CTRL, 8'h04);
             tick(TB_SETTLE + 10);
             check(read_cnt == c0 + 1 && rlast_len == TB_SETTLE, "READ_EN high exactly READ_SETTLE cycles");
@@ -820,6 +821,43 @@ module tb_antifuse_spi_regs;
             // combined read bits rejected
             for (i = 5; i < 8; i = i + 1) begin xw(A_CTRL, i); tick(TB_SETTLE + 10); end
             check(read_cnt == c0 && prog_cycles == p0, "CTRL 0x05/0x06/0x07 start nothing");
+            end_test;
+        end
+    endtask
+
+    task t_read_output_interlock;
+        begin
+            begin_test("read_output_inhibited_while_armed_or_programming");
+            hard_reset; sh = 4; pump_ready = 1'b0;
+            xw(A_PW, 8'd200);
+            xw(A_CTRL, 8'h01);
+            check(dut.arm && !prog_en, "armed before FIRE");
+            @(negedge clk);
+            dut.rd_busy = 1'b1;
+            #1 check(!read_en, "ARM inhibits READ_EN with rd_busy high");
+            dut.rd_busy = 1'b0;
+
+            xw(A_FIRE, 8'h00);
+            if (TB_PUMP_WAIT != 0) begin
+                check(dut.fire_wait && pump_en && !prog_en, "FIRE waits for pump_ready");
+                @(negedge clk);
+                dut.rd_busy = 1'b1;
+                #1 check(!read_en, "pump wait inhibits READ_EN with rd_busy high");
+                dut.rd_busy = 1'b0;
+            end
+            pump_ready = 1'b1;
+            tick(4);
+            check(prog_en && dut.arm, "program pulse active");
+            @(negedge clk);
+            dut.rd_busy = 1'b1;
+            #1 check(!read_en, "active pulse inhibits READ_EN with rd_busy high");
+            // Exercise the strobe inhibit independently between clock edges.
+            dut.arm = 1'b0;
+            #1 check(prog_en && !read_en, "PROG_EN alone inhibits READ_EN");
+            dut.arm = 1'b1;
+            dut.rd_busy = 1'b0;
+            wait_idle;
+            sh = 8;
             end_test;
         end
     endtask
@@ -1634,6 +1672,7 @@ module tb_antifuse_spi_regs;
         t_reset_while_armed_or_active;
         t_read_sequence;
         t_neg_read_while_armed;
+        t_read_output_interlock;
         t_addr_boundaries;
         t_framing;
         t_cs_isolation_and_miso;

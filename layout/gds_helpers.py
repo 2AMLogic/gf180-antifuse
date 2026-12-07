@@ -16,6 +16,9 @@ rtl/scrub_report_paths.py (#285) established. Issue #839: the demo_legs and
 test_path generators each wrapped ``add_leaf`` to give the 6.0 V poly
 resistor leaf its Dualgate enclosure; the enclosure is ``add_leaf``'s own
 now, drawn only for the leaves a generator names as its resistors.
+Issue #844: the test_path, demo_analog and demo_legs LVS controls each rolled
+the exchange of two pin labels by hand, in two record orders; ``swap_texts``
+is the one copy.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -64,6 +67,37 @@ def read_top_pins(path, name, dbu, *, clear=True):
         if clear:
             shapes.clear()
     return layout, top, pins
+
+
+def swap_texts(top, layer, a, b, *, reinsert=False):
+    """Exchange the pin texts ``a`` and ``b`` on ``layer``, exactly one of each.
+
+    Each shape keeps its position and takes the other's string, so a text's
+    size, font and properties stay with it. ``reinsert`` erases the two and
+    inserts fresh texts in their places instead: the test_path and demo_analog
+    controls committed their fault streams in that record order, the demo_legs
+    control in the renamed one.
+    """
+    shapes = top.shapes(layer)
+    found = {a: [], b: []}
+    for shape in shapes.each():
+        if shape.is_text() and shape.text.string in found:
+            found[shape.text.string].append(shape)
+    if len(found[a]) != 1 or len(found[b]) != 1:
+        info = top.layout().get_info(layer)
+        raise ValueError(f"Expected one {a} and one {b} text on {info}, found {len(found[a])} and {len(found[b])}")
+    first, second = found[a][0], found[b][0]
+    if reinsert:
+        (ax, ay), (bx, by) = (first.text.x, first.text.y), (second.text.x, second.text.y)
+        shapes.erase(first)
+        shapes.erase(second)
+        shapes.insert(db.Text(a, bx, by))
+        shapes.insert(db.Text(b, ax, ay))
+    else:
+        for shape, name in ((first, b), (second, a)):
+            text = shape.text
+            text.string = name
+            shape.text = text
 
 
 def sort_instances_yx(cell):

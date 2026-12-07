@@ -15,6 +15,8 @@ no PDK are needed: the scripts do their work under `if __name__ == "__main__"`.
 Issue #839: both Run 3 generators (demo_legs, test_path) bind the seed
 copier ``add_leaf`` itself, the one that draws the resistor's Dualgate
 enclosure, where demo_legs used to keep a wrapper of the same name.
+Issue #844: both native_lvs.py fault writers and demo_analog's check.py bind
+``swap_texts``, the one exchange of two pin labels behind their LVS controls.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -36,10 +38,11 @@ SCRIPTS = (
     (LAYOUT / "demo_legs/generate.py", None, ("add_leaf", "check_stream", "read_top_pins",
                                               "sort_instances_yx", "via", "wire", "write_gds")),
     (LAYOUT / "demo_analog/generate.py", None, ("check_stream", "wire", "write_gds")),
-    (LAYOUT / "demo_analog/check.py", None, ("metal_stack_graph",)),
+    (LAYOUT / "demo_analog/check.py", None, ("metal_stack_graph", "swap_texts")),
     (LAYOUT / "test_path/check.py", None, ("metal_stack_graph", "write_gds")),
     (LAYOUT / "test_path/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
-    (LAYOUT / "demo_legs/native_lvs.py", None, ("write_gds",)),
+    (LAYOUT / "demo_legs/native_lvs.py", None, ("swap_texts", "write_gds")),
+    (LAYOUT / "test_path/native_lvs.py", None, ("swap_texts", "write_gds")),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),

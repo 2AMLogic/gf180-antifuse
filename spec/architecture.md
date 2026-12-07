@@ -96,12 +96,19 @@ selected by non-overlapping control signals:
   scope, not this record's).
 - **READ leg**: bit-line → sense amplifier input (§4).
 
-An accepted `READ_STROBE` asserts `READ_EN` for the read transaction
-(`read_en = rd_busy` in the SPI RTL). With no read transaction in flight,
-`READ_EN` is low, including while idle and disarmed. The controller must inhibit
-reads throughout the armed state, including pump wait, and throughout the
-program pulse (see §5). This interlock keeps the sense amplifier isolated
-from the bit line during programming.
+An accepted `READ_STROBE` sets `RD_BUSY` for the array read transaction.
+The controller gates its output as
+`READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`. The output stays low
+while idle, throughout the armed state (including pump wait), and
+throughout the program pulse (§5), even if the read-state bit is high
+during either inhibit. The local leg interlock also holds the read
+switch off when `PROG_EN` is high. The switch's bit-line terminal still
+sees the program transient. Read-leg electrical isolation at the proposed
+pad bias remains open pending transient stress and coupling evidence. The
+extracted legs reached 6.415 V across the read switch's gate and source
+with a 6 V pad. The 9.60 V pad deck includes only the program leg.
+[Extracted legs](../sim/demo-legs-post-layout/README.md)
+· [Pad-path deck](../sim/run3-pad-source-cell/benches.py)
 
 ### 1.3 Row and column dimensions are symmetric
 

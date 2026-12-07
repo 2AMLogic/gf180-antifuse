@@ -3,7 +3,8 @@
 #   verification/run_spi_regs.sh          run the bench for all configurations
 #   verification/run_spi_regs.sh --lint   lint the RTL (verilator + iverilog) only
 #   verification/run_spi_regs.sh --quick  N=32 configuration only (mutation runs)
-# Exit status is nonzero if any check fails, any simulation does not report
+# Exit status is 2 when Icarus is missing or no scratch directory can be
+# created; otherwise nonzero if any check fails, any simulation does not report
 # "ALL ... TESTS PASSED", vvp exits nonzero, or lint reports anything.
 # RTL=<file> overrides the DUT source (used for the mutation demonstration).
 set -u
@@ -24,26 +25,20 @@ if [ "${1:-}" = "--lint" ]; then
     lint && echo "lint clean" ; exit $?
 fi
 
-for t in iverilog vvp; do
-    command -v "$t" >/dev/null || { echo "missing tool: $t" >&2; exit 2; }
-done
-
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+sim_setup
 status=0
 
 # name  N  READ_SETTLE  ARM_TIMEOUT  PUMP_WAIT_EN  clk half period (ns)
 run_cfg() {
     local n=$1 settle=$2 to=$3 pwait=${4:-0} half=${5:-5}
     echo "=== config N=$n READ_SETTLE=$settle ARM_TIMEOUT=$to PUMP_WAIT_EN=$pwait clk_half_ns=$half ==="
-    iverilog -g2005 -Wall -o "$work/sim_${n}_${pwait}_${half}.vvp" \
+    sim_run "${n}_${pwait}_${half}" \
         -Ptb_antifuse_spi_regs.TB_N="$n" \
         -Ptb_antifuse_spi_regs.TB_SETTLE="$settle" \
         -Ptb_antifuse_spi_regs.TB_TIMEOUT="$to" \
         -Ptb_antifuse_spi_regs.TB_PUMP_WAIT="$pwait" \
         -Ptb_antifuse_spi_regs.TB_HALF="$half" \
-        "$tb" "$rtl" || { echo "compile failed" >&2; status=1; return; }
-    sim_verdict "$work/sim_${n}_${pwait}_${half}.vvp" "$work/out_${n}_${pwait}_${half}.txt" || status=1
+        "$tb" "$rtl" || status=1
 }
 
 run_cfg 32 8 4096 0     # ratified 32 x 32 characterization grid, external VPP (no pump wait)

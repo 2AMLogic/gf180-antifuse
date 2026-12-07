@@ -26,8 +26,9 @@ built against an abstract `bd_detect` input. Nothing above it changes.
   node `SENSE`; two inverters give `RDATA` (1 = bit-line current above
   `I_ref`).
 - **Interlock** (inside both legs). `PON = PROG_EN & ~READ_EN` and
-  `RON = READ_EN & ~PROG_EN`. Upstream, an accepted `READ_STROBE` enables
-  the read leg, and ARM or programming inhibits reads
+  `RON = READ_EN & ~PROG_EN`. Upstream, an accepted `READ_STROBE` sets
+  `RD_BUSY`, and the controller drives
+  `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`
   (`spec/architecture.md` §1.2). The local interlock turns both legs off at
   the bit line if both enables are asserted.
 

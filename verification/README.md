@@ -12,8 +12,8 @@ request, through a pinned `uvx` klt); see `signoff/README.md`.
 
 Files: [`tb_antifuse_decode.v`](tb_antifuse_decode.v) (exhaustive
 self-checking bench), [`run_decode.sh`](run_decode.sh) (runner),
-[`sim_verdict.sh`](sim_verdict.sh) (shared simulator verdict, used by both
-runners).
+[`sim_verdict.sh`](sim_verdict.sh) (shared Icarus setup, compilation and
+verdict, used by both runners).
 
 ```sh
 verification/run_decode.sh          # N = 32, 3, 20, 2, 256
@@ -30,18 +30,23 @@ failure or a lint warning. `RTL=path/to/variant.v` substitutes the decoder (a
 mutant that drops `en`, shifts the index by one, or turns `==` into `>=` all
 exit nonzero).
 
-Both runners give a configuration its verdict through `sim_verdict`
-(`sim_verdict.sh`): the captured transcript must report `RESULT: ALL ... PASSED`
-with no `FAIL`, **and** `vvp` must exit 0. A passing transcript from a simulator
-that exited nonzero fails the configuration; its transcript is still printed.
-`tests/test_sim_verdict.py` pins this offline with fake tools.
+Both runners take their setup, compilation and verdict from `sim_verdict.sh`:
+`sim_setup` checks for the Icarus tools and creates the scratch directory, and
+`sim_run` compiles each configuration and gives it the `sim_verdict` verdict.
+The captured transcript must report `RESULT: ALL ... PASSED` with no `FAIL`,
+**and** `vvp` must exit 0. A passing transcript from a simulator that exited
+nonzero fails the configuration; its transcript is still printed. A runner that
+cannot create its scratch directory (an invalid `TMPDIR`, say) exits with status
+2 before it compiles anything, instead of compiling into root-relative paths; a
+compile failure is reported per configuration and the suite goes on to the next
+one (#846). `tests/test_sim_verdict.py` pins this offline with fake tools.
 
 ## SPI register file bench
 
 Files: [`tb_antifuse_spi_regs.v`](tb_antifuse_spi_regs.v) (self-checking
 Verilog-2001 bench), [`run_spi_regs.sh`](run_spi_regs.sh) (runner),
-[`sim_verdict.sh`](sim_verdict.sh) (shared simulator verdict, used by both
-runners).
+[`sim_verdict.sh`](sim_verdict.sh) (shared Icarus setup, compilation and
+verdict, used by both runners).
 
 **Prerequisites:** Icarus Verilog (`iverilog`, `vvp`); Verilator for lint.
 Nothing else.
@@ -102,8 +107,12 @@ the settle is too short for a frame to fit, i.e. N = 32 config).
   position)
 - `busy_writes_rejected_during_program_pulse`,
   `busy_writes_rejected_during_read_settle`
-- Read path: `read_strobe_rdata_and_settle` (sense 0 and 1, `READ_VALID`,
-  settle length, self-clearing strobe), `neg_read_strobe_while_armed`
+- Read path: `read_strobe_rdata_and_settle` (idle output, sense 0 and 1,
+  `READ_VALID`, settle length, self-clearing strobe),
+  `neg_read_strobe_while_armed` and
+  `read_output_inhibited_while_armed_or_programming` (high read-state bit
+  during ARM, pump wait and an active pulse, plus the independent strobe
+  inhibit).
 - `address_range_boundaries_no_aliasing` (N-1 accepted; N, 2^k-1, N+1,
   0x80|5, 0xFF rejected; the following pulse lands on the last valid cell)
 - `spi_truncated_and_overlong_frames`, `spi_cs_isolation_and_miso_timing`,

@@ -149,11 +149,12 @@ two inverters give `RDATA`. It cannot serve as the detect:
 
 - Its bit-line connection is the `nfet_06v0` isolation switch `MSW`, gated by
   `RON = READ_EN & ~PROG_EN` (`design/cells/leg_interlock.sch`). During a
-  program pulse `READ_EN` is low and the switch is off, so the comparator is
-  disconnected from the bit line exactly when a detect is needed.
-- An accepted `READ_STROBE` enables the read leg. The controller inhibits
-  reads throughout the armed state and program pulse to isolate the sense
-  amplifier from the bit line (`spec/architecture.md` §1.2).
+  program pulse the switch is commanded off, so the comparator has no
+  enabled path to the bit line when a detect is needed. The switch's
+  bit-line terminal still sees the program transient.
+- An accepted `READ_STROBE` sets `RD_BUSY`. The controller drives
+  `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`, including the inhibit
+  during pump wait (`spec/architecture.md` §1.2).
 - Beyond `MSW` it is 3.3 V thin-oxide devices, and its reference is a bench
   `I_ref` sized for read currents (`spec/leg-design-record.md` section 4).
 
@@ -280,7 +281,7 @@ operating corner. A2's routed clock qualification and end-to-end detector
 timing (#783) are open. The other configurations run a 10 ns bench clock
 and report the same cycle counts.
 
-| Quantity | Cycles | ns at 20 MHz | Where it comes from |
+| Quantity | Cycles | RTL ns at 20 MHz | Where it comes from |
 |---|---|---|---|
 | Resolution | 1 `clk` | 50 | the counter increments once per `clk`; adjacent capture cycles read back as adjacent counts |
 | `TTB_TIME` | `n - 1` | (`n - 1`) x 50 | hold option, every `n` = 1..24 |
@@ -315,8 +316,11 @@ fresh cell at 6 V across the oxide (`D₀ = 0`, quantile floor
 `ubd = 10⁻⁶`, bench plan §12). To reach that particular threshold in one
 pulse requires `W / f_clk ≥ 3.96 ms` (at full width,
 `f_clk ≤ 65,535 / 3.96 ms`, about 16.55 MHz, giving a bin of at least
-60.4 ns). At the same field and quantile, a retry starting with damage
-`D₀` has `(1 − D₀)` times the fresh-cell time remaining to initiation.
+60.4 ns). A2 sets a one-cycle timestamp bin and a 16-bit width. At the
+20 MHz simulation clock this favors a 50 ns bin over single-pulse
+coverage of the 3.96 ms model example. At the same field and quantile, a
+retry starting with damage `D₀` has `(1 − D₀)` times the fresh-cell time
+remaining to initiation.
 A physical soak requires the measured clock and resulting bin in its §14
 record, a voltage–duration assessment and the §10 operator go-ahead for
 that exposure. The Weibull plan §2 specifies a separate window in
@@ -330,12 +334,20 @@ the 20–25 or 25–30 ns intervals (§4). Timing after integrated SPI launch
 remains open. With negligible detector delay these deck endpoints share
 bin 0 at 20 MHz and would all report FIRST. Resolving those crossings
 individually requires a separately qualified bench measurement (OPEN-D4).
-At the example clock, the counter can resolve slower, multi-bin detector
-events during a microsecond-to-millisecond soak. Bin width and the FIRST
-observation limit are one period at the record's clock.
-For context the pre-A2 N=32 route has STA Fmax of 20.26 MHz at
+With ideal sampling, an in-pulse detector rise after the first sampling edge
+can reach bin 1 or higher. At 20 MHz that edge is 50 ns after `PROG_EN`
+rises. The voltage window for multi-bin silicon measurements remains open.
+The pre-#639, pre-A2 N=32 route had STA Fmax of 20.26 MHz at
 `ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
-15.2 ns). These are pre-A2 timing results.
+15.2 ns). The slower result is 1.3% above 20 MHz. The A2 clock needs
+routed multi-corner STA before it can support a silicon timing claim.
+
+The GF180 eFuse controller specifies a 1–100 µs controller pulse range and
+ratified 10 MHz from routed multi-corner STA. A2 specifies a cycle range
+for characterization and leaves the physical hold limit and routed clock
+qualification open.
+[eFuse pulse-width assumption](https://github.com/2AMLogic/gf180-efuse-otp/blob/eb2febe58f1ee195a11d2b238af5c996cc71c8c5/spec/efuse-otp.md)
+· [eFuse clock decision](https://github.com/2AMLogic/gf180-efuse-otp/blob/eb2febe58f1ee195a11d2b238af5c996cc71c8c5/spec/decisions/0006-controller-clock-rate.md)
 
 The programmed width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
 the reset state keeps the pre-A2 rule; under a nonzero `PULSE_WIDTH_H` the
@@ -384,8 +396,9 @@ record taken with one is never pooled with one taken with the other
   keeping `BUSY = 1` uniformly write-rejecting avoids a nondeterministic cancel
   race against asynchronous `pump_ready` in the synchronizer; the original
   `ARM_TIMEOUT` bounds the wait; and `rst_n` remains the hard abort. During an
-  active pulse the programmed end and detect rules still apply. Reads are
-  allowed throughout.
+  active pulse the programmed end and detect rules still apply. SPI
+  register reads remain available throughout. Starting an array read
+  requires an accepted `READ_STROBE`.
 - **Address `0x08` is left unused.** A1 requires every defined-register
   command byte to be at Hamming distance >= 4 from `FIRE` (`0xF8`). The
   write frame of address `0x08` is `0x88`, distance 3, so a writable register

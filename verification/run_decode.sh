@@ -2,7 +2,8 @@
 # One-command cold start for the one-hot decoder bench.
 #   verification/run_decode.sh          run the bench for all configurations
 #   verification/run_decode.sh --lint   lint the RTL (verilator + iverilog) only
-# Exit status is nonzero if any check fails, any simulation does not report
+# Exit status is 2 when Icarus is missing or no scratch directory can be
+# created; otherwise nonzero if any check fails, any simulation does not report
 # "ALL ... TESTS PASSED", vvp exits nonzero, or lint reports anything.
 # RTL=<file> overrides the decoder source (used for the mutation demonstration).
 set -u
@@ -25,21 +26,13 @@ if [ "${1:-}" = "--lint" ]; then
     lint && echo "lint clean" ; exit $?
 fi
 
-for t in iverilog vvp; do
-    command -v "$t" >/dev/null || { echo "missing tool: $t" >&2; exit 2; }
-done
-
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+sim_setup
 status=0
 
 run_cfg() {
     local n=$1
     echo "=== config N=$n ==="
-    iverilog -g2005 -Wall -o "$work/sim_$n.vvp" \
-        -Ptb_antifuse_decode.TB_N="$n" "$tb" "$rtl" \
-        || { echo "compile failed" >&2; status=1; return; }
-    sim_verdict "$work/sim_$n.vvp" "$work/out_$n.txt" || status=1
+    sim_run "$n" -Ptb_antifuse_decode.TB_N="$n" "$tb" "$rtl" || status=1
 }
 
 run_cfg 32    # ratified grid size

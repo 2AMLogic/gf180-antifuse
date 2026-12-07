@@ -406,7 +406,7 @@ module antifuse_spi_regs #(
     assign row_sel = row_r;
     assign col_sel = col_r;
     assign prog_en = strobe;
-    assign read_en = rd_busy;
+    assign read_en = rd_busy && !arm && !strobe;
     assign busy    = busy_i;
     assign pump_en = arm;
     assign miso_oe = ~cs_2;

@@ -72,7 +72,10 @@ corners (issue #446). The signoff manifest retains the historical synthesis, lay
 DRC, LVS, SDF, power-delivery and characterization evidence. Digital items 1–4, 7, 8 and 11
 await evidence for the pump interface and A2 capture logic.
 `5.digital` is uncited: the 50 ns clock target is a P&R input, not a ratified
-spec value. The same macro is built at N = 3 for the nine-bit demo.
+spec value. The A2 50 ns timestamp bin and zero residual synchronizer
+offset come from RTL simulation. Routed A2 timing and detector-path
+qualification are open. The same historical macro is built at N = 3 for
+the nine-bit demo.
 
 **Repo checks.** CI has run on pull requests and pushes to `main` since PR
 #15 merged on 2026-11-26 (#14 closed): `npm run check:ci`,
