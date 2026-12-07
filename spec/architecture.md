@@ -107,19 +107,18 @@ switch off when `PROG_EN` is high.
 
 The switch's source remains connected to the bit line while the switch
 is off. With a 6.0 V pad, the extracted simulation gives a peak
-gate-to-source voltage magnitude of 6.415 V on each of the five
-read-switch fingers, above the campaign's 6.0 V design limit; the same
-record shows 6.414 V source-to-bulk (`rsw_sb_f0` through `rsw_sb_f4`, a
-junction rather than oxide stress) over 6 V on all five fingers. At a 9.60 V
-pad bias, the extracted `ext_vpp9p6_ride_b1m_vbd9` simulation includes both
-legs. For the read leg, across five sentinel corners, the peak magnitudes are 10.3591 V
-gate-to-source on the read switch (6.0 V limit) and 4.0267 V
-drain-to-bulk on its `XMCL` clamp (3.3 V limit). Both exceed their limits
-in the modeled transient. The program switch and level shifters also exceed
-the 6.0 V limit in that case (10.65, 10.45 and 10.44 V gate-to-drain;
-[bench plan §12](run3-bench-plan.md)). Qualification of the transient at the sense
-amplifier and of silicon lifetime remains open under
-[OI-11](supply-domains-decision.md#oi-11).
+gate-to-source voltage magnitude above the campaign's 6.0 V design limit on
+each of the five read-switch fingers, and a source-to-bulk stress over 6 V
+on all five (a junction rather than oxide stress). At a 9.60 V pad bias,
+the extracted `ext_vpp9p6_ride_b1m_vbd9` simulation includes both legs.
+Across five sentinel corners the read switch exceeds its 6.0 V limit
+gate-to-source and its `XMCL` clamp exceeds its 3.3 V limit drain-to-bulk;
+the program switch and level shifters exceed the 6.0 V limit in that case
+as well, by more than the read switch does. The voltages, the device that
+binds the oxide-stress ceiling and the ceiling itself are stated once in
+[OI-11](supply-domains-decision.md#oi-11), which also records that the
+transient at the sense amplifier and silicon lifetime remain open to
+qualification.
 [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
 · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 

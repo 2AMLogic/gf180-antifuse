@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Post-route, SPEF-annotated, multi-corner STA of the routed antifuse_digital_top.
 # Two local steps, no grid: `klt extract --parasitics` writes the SPEF from the
-# routed GDS, then ONE `klt sta` request times that fixed geometry at every
-# corner listed in the P&R report.
+# routed GDS, then one `klt sta` request per `antifuse_digital_top.sta.json`
+# and `antifuse_digital_top.sta.<N>ns.json` in the directory times that fixed
+# geometry at every corner listed in the P&R report. The plain name is the
+# 50 ns clock; an `<N>ns` request times the same geometry at an N ns clock
+# (rtl/sta/a2 carries one, issue #857).
 #   rtl/sta/run_sta.sh              N = 32: run both steps, refresh the report + inputs.sha256
 #   rtl/sta/run_sta.sh --n3         N = 3:  same, under rtl/sta/n3 from the rtl/pnr/n3 route
-#   rtl/sta/run_sta.sh [--n3] --check  verify input hashes and report shape; no OpenROAD
+#   rtl/sta/run_sta.sh --a2         N = 32 on the post-A2 RTL: same, under rtl/sta/a2
+#   rtl/sta/run_sta.sh [--n3|--a2] --check  verify input hashes and report shape; no OpenROAD
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # N = 32 stays on klayout-tools 0.8.0. The N = 3 route is produced under the
@@ -17,33 +21,44 @@ D=rtl/sta
 P=rtl/pnr
 case "${1:-}" in
   --n3) D=rtl/sta/n3; P=rtl/pnr/n3; KLT=$KLT_N3; shift ;;
+  --a2) D=rtl/sta/a2; P=rtl/pnr/a2; shift ;;
 esac
 EXTRACT_REQ=$D/antifuse_digital_top.extract.json
-STA_REQ=$D/antifuse_digital_top.sta.json
-REPORT=$D/antifuse_digital_top.sta.report.json
 SPEF=$D/antifuse_digital_top.spef
 SUMS=$D/inputs.sha256
+shopt -s nullglob
+STA_REQS=("$D"/antifuse_digital_top.sta.json "$D"/antifuse_digital_top.sta.*ns.json)
+shopt -u nullglob
 INPUTS=($P/antifuse_digital_top.gds $P/antifuse_digital_top.def
-        $P/antifuse_digital_top_routed.v $SPEF $EXTRACT_REQ $STA_REQ)
+        $P/antifuse_digital_top_routed.v $SPEF $EXTRACT_REQ "${STA_REQS[@]}")
 
 check_report() {
-    python3 -I - "$P/antifuse_digital_top.pnr.report.json" "$REPORT" "$STA_REQ" "$SPEF" <<'PY'
-import json, sys
+    python3 -I - "$P/antifuse_digital_top.pnr.report.json" "$SPEF" "${STA_REQS[@]}" <<'PY'
+import json, os, re, sys
 pnr = json.load(open(sys.argv[1]))
-rep = json.load(open(sys.argv[2]))
-req = json.load(open(sys.argv[3]))
-spef = sys.argv[4]
+spef = sys.argv[2]
 want = [c["name"] for c in pnr["corners"]]
-got = [c["corner"] for c in rep["corners"]]
-assert got == want, f"corner list drifted: {got} != {want}"
-assert req["pdk"]["corners"] == want, "sta request does not name every P&R corner"
-assert req["constraints"] == {"clock_port": "clk", "clock_period_ns": 50, "output_delay_ns": 0}
-assert rep["geometry_source"] == "routed" and rep["status"] == "ok"
-assert rep["spef_path"]["path"] == spef, rep["spef_path"]
-for c in rep["corners"]:
-    a = c["spef_annotation"]
-    assert a["annotation_complete"] and a["design_nets_annotated"] == a["design_nets_total"], c["corner"]
-print(f"report ok: {len(got)} corners, all SPEF-annotated")
+periods = []
+for req_path in sys.argv[3:]:
+    stem = os.path.basename(req_path[:-len(".json")])
+    rep = json.load(open(req_path[:-len(".json")] + ".report.json"))
+    req = json.load(open(req_path))
+    m = re.fullmatch(r"antifuse_digital_top\.sta(?:\.(\d+)ns)?", stem)
+    assert m, f"unexpected STA request name {stem}"
+    period = int(m.group(1)) if m.group(1) else 50
+    periods.append(period)
+    got = [c["corner"] for c in rep["corners"]]
+    assert got == want, f"{stem}: corner list drifted: {got} != {want}"
+    assert req["pdk"]["corners"] == want, f"{stem}: sta request does not name every P&R corner"
+    assert req["constraints"] == {"clock_port": "clk", "clock_period_ns": period,
+                                  "output_delay_ns": 0}, stem
+    assert rep["geometry_source"] == "routed" and rep["status"] == "ok", stem
+    assert rep["spef_path"]["path"] == spef, rep["spef_path"]
+    for c in rep["corners"]:
+        a = c["spef_annotation"]
+        assert a["annotation_complete"] and a["design_nets_annotated"] == a["design_nets_total"], (stem, c["corner"])
+    print(f"report ok: {stem}: {len(got)} corners, all SPEF-annotated")
+assert 50 in periods, "no 50 ns STA request"
 PY
 }
 
@@ -53,20 +68,31 @@ case "${1:-}" in
     check_report
     exit 0 ;;
   "") ;;
-  *) echo "usage: $0 [--n3] [--check]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3|--a2] [--check]" >&2; exit 2 ;;
 esac
 
 $KLT extract "$EXTRACT_REQ" --format json > /dev/null
-$KLT sta "$STA_REQ" --pdk gf180mcuD --format json > "$REPORT.tmp"
-python3 -I rtl/scrub_report_paths.py "$REPORT.tmp" "$REPORT"
-# PRESERVE_RAW=<path> copies the pre-scrub report aside before the rm, for an
-# evidence run that must show what klt actually emitted before scrubbing.
-[ -z "${PRESERVE_RAW:-}" ] || cp "$REPORT.tmp" "$PRESERVE_RAW"
-# Anything the scrubber could not collapse is an absolute host path; the lint
-# stops the run here instead of letting it into the append-only committed
-# report (issue #316). Exit 3 on findings, 0 clean. On a failure the .tmp
-# survives the rm below for forensics.
-$KLT env-provenance lint-envelope "$REPORT"
-rm -f "$REPORT.tmp"
+for STA_REQ in "${STA_REQS[@]}"; do
+    REPORT=${STA_REQ%.json}.report.json
+    $KLT sta "$STA_REQ" --pdk gf180mcuD --format json > "$REPORT.tmp"
+    python3 -I rtl/scrub_report_paths.py "$REPORT.tmp" "$REPORT"
+    # PRESERVE_RAW=<path> copies the pre-scrub report aside before the rm, for
+    # an evidence run that must show what klt actually emitted before
+    # scrubbing. A request other than the plain-named one writes <path>'s stem
+    # plus the request's own name.
+    if [ -n "${PRESERVE_RAW:-}" ]; then
+        if [ "$STA_REQ" = "$D/antifuse_digital_top.sta.json" ]; then
+            cp "$REPORT.tmp" "$PRESERVE_RAW"
+        else
+            cp "$REPORT.tmp" "${PRESERVE_RAW%.json}_$(basename "${STA_REQ%.json}").json"
+        fi
+    fi
+    # Anything the scrubber could not collapse is an absolute host path; the
+    # lint stops the run here instead of letting it into the append-only
+    # committed report (issue #316). Exit 3 on findings, 0 clean. On a failure
+    # the .tmp survives the rm below for forensics.
+    $KLT env-provenance lint-envelope "$REPORT"
+    rm -f "$REPORT.tmp"
+done
 sha256sum "${INPUTS[@]}" > "$SUMS"
 check_report

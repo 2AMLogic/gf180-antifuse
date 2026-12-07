@@ -166,10 +166,11 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`spec/cell-candidates.md` open questions; `spec/program-voltage-decision.md`
   "Reconsideration triggers"). Rows 3 to 5 carry no number until then, and
   this record is to be revisited when they exist.
-- <a name="oi-11"></a>**OI-11 Read-leg stress and sense-path coupling.** Qualify
-  the read leg's terminal stresses, the transient at the sense-amplifier
-  input and silicon lifetime at the proposed 9.60 V `VPP` pad bias
-  across the operating corners. The extracted
+- <a name="oi-11"></a>**OI-11 Leg oxide stress and sense-path coupling.**
+  Qualify the terminal stresses of the read leg and of the program leg's
+  switch and shifters, the transient at the sense-amplifier input and silicon
+  lifetime at the proposed 9.60 V `VPP` pad bias across the operating
+  corners. The extracted
   program transient with a 6.0 V pad reached a peak gate-to-source voltage
   magnitude of 6.415 V on each of the five read-switch fingers
   (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit,
@@ -179,28 +180,59 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   legs at 9.60 V. Across its five sentinel corners the worst transient
   peak magnitudes are 10.3591 V gate-to-source on the 6 V read switch
   (`low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL` clamp
-  (`high_hot`). These are simulated device-limit violations. Qualification
-  still requires the sense-input waveform and lifetime evidence.
+  (`high_hot`); the program switch and both level shifters exceed the same
+  6.0 V limit in that case, at the larger peaks in the table below. These
+  are simulated device-limit violations. Qualification still requires the
+  sense-input waveform and lifetime evidence.
 
-  *Acceptance bound (read-switch gate oxide).* No 9.60 V hold qualifies
-  until the cumulative time the read switch spends above its 6.0 V rating,
-  summed over every program pulse, retry and pump wait on one die, is shown
-  to stay below a stated ceiling. Under the repo's assumed E-model
-  (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm at 1 µs,
-  3 decades per MV/cm, Weibull `bd_beta` 1.5; assumed, not gf180 numbers),
-  10.3591 V across the 15.2 nm oxide is 6.82 MV/cm. That gives a median time
-  to breakdown of about 3.6e3 s and a 1e-6 per-instance quantile of about
-  0.45 s, which is the ceiling for this item. One full-width A2 pulse
-  (3.28 ms at 20 MHz) is about 1/140 of it, so a retry campaign reaches it
-  cumulatively. Qualification must therefore report the measured
-  above-rating time per pulse (not the programmed width), the retry count
-  that bounds the campaign, and their product against the ceiling. The
-  gf180mcu design manual allows excursions above the DC gate rating only at
-  a lifetime-bounded duty cycle it does not number; this bound is that
-  calculation under the assumed model and is replaced by silicon lifetime
-  data when it exists. It does not cover `rsw_sb` (junction) or the program
-  switch and shifters (bench plan §12).
+  This item is the single source for those leg-stress figures: the 6.0 V
+  pad read-switch voltages above, the 9.60 V per-device peaks and the
+  oxide-stress ceilings derived from them. `spec/architecture.md` §1.2 and
+  `spec/run3-bench-plan.md` §12 cite this item instead of repeating the
+  numbers (tightened 2026-12-07 from a read-switch-only bound on the
+  operator's ratification of PR #796; #857).
+
+  *Acceptance bound (6 V gate oxide; the program switch binds).* No 9.60 V
+  hold qualifies until, for each 6 V device of the two legs, the cumulative
+  time it spends above its 6.0 V rating, summed over every program pulse,
+  retry and pump wait on one die, is shown to stay below that device's
+  ceiling in the table below. The binding device is the program switch
+  `XMSW`, at 10.6518 V gate-to-drain, with a ceiling of about 0.12 s. The
+  E-model these ceilings come from is **assumed** until gf180-specific TDDB
+  data exists (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm
+  at `bd_tref` 1 µs, `bd_gam` 6.9e-8 m/V, about 3 decades per MV/cm, Weibull
+  `bd_beta` 1.5; none is a gf180 number). The median time to breakdown is
+  `t50 = bd_tref × exp(−bd_gam × (E − bd_ebd))` with `E` the peak across
+  the 15.2 nm oxide of the 6 V flavor (`c2_bd_tox`), and the per-instance
+  1e-6 quantile is `t50 × (ln(1/(1 − 1e-6)) / ln 2)^(1/bd_beta)`, which is
+  `1.277e-4 × t50`. For `XMSW`, 10.6518 V across 15.2 nm is 7.008 MV/cm, so
+  `t50 = 1 µs × exp(20.65) = 926 s` and the ceiling is `1.277e-4 × 926 s =
+  0.118 s`. That field is 0.193 MV/cm above the read switch's 6.815 MV/cm
+  (10.3591 V), 0.58 decades and a factor of 3.8 under the model, so the
+  read switch's own ceiling is 0.446 s (`t50` 3.50e3 s) and the shifters'
+  lie between the two. One full-width A2 pulse is about 1/36 of the binding
+  ceiling at 20 MHz (3.28 ms) and about 1/35 at the 52 ns clock of
+  `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms), so a retry campaign
+  reaches it cumulatively. Qualification must therefore report the measured
+  above-rating time per pulse (not the programmed width) for each device in
+  the table, the retry count that bounds the campaign, and their product
+  against the ceilings. The gf180mcu design manual allows excursions above
+  the DC gate rating only at a lifetime-bounded duty cycle it does not
+  number; this bound is that calculation under the assumed model and is
+  replaced by gf180 TDDB data when they exist. It does not cover the
+  junction stresses (`rsw_sb` and the `XMCL` drain-to-bulk).
+
+  | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling |
+  |---|---|---|---|---|---|---|
+  | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.118 s (binding)** |
+  | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.292 s |
+  | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.316 s |
+  | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.2563 V | `low_line` | 6.748 MV/cm | 5.58e3 s | 0.712 s |
+  | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.92 s |
+  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s |
+  | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
+  · [Program-leg netlist](../design/netlists/program_leg.spice)
   · [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
   · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
   · [Per-corner voltages](../sim/demo-pump-integration/records/pump-integration.json).
@@ -222,7 +254,8 @@ Ratify rows 1 to 17 and the domain-crossing rule as the single supply and
 return net inventory for this block. The SPI and logic domain must remain
 electrically isolated from the programming rail. Rule 3 requires both the
 digital read inhibit and protection of the sense amplifier from program-voltage
-transients. The simulated read-leg limit violations and the remaining
-qualification at the proposed 9.60 V pad bias are recorded in [OI-11](#oi-11).
+transients. The simulated read-leg and program-leg limit violations and the
+remaining qualification at the proposed 9.60 V pad bias, including the
+oxide-stress acceptance bound, are recorded in [OI-11](#oi-11).
 OI-1 through OI-11 are the named unresolved items. The `klt erc` supply
 spec follows this inventory once layout exists.

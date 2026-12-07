@@ -68,7 +68,7 @@
     },
     "8.digital": {
       "file": "signoff/attestations/item-8-digital.json",
-      "content_hash": "sha256:15433c4718381354cca24c7017a362ef3709e5ff8558b17273dea096fbe21a9e"
+      "content_hash": "sha256:0acff3fe0308674174a8e22d544c6a1626c448a16c5d782d5f38f692d6fc9696"
     },
     "11.digital": [
       {
@@ -89,7 +89,7 @@
     {
       "file": "signoff/attestations/item-8-digital.json",
       "kind": "generic",
-      "content_hash": "sha256:f7f3978406e821aabe9df2c6a5d99806abd6db926e3662737378133480e77209",
+      "content_hash": "sha256:2b5199146caeb7e68d3dcc42d88bd2dbceb864f10acad38d93738b2aabc3e96b",
       "backs": "Routed N=32 digital characterization before the pump interface (#639) and A2 (#780)."
     },
     {

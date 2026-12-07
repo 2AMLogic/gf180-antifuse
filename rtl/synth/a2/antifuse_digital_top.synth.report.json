@@ -1,0 +1,167 @@
+{
+  "schema_version": 2,
+  "engine": "yosys",
+  "engine_version": "0.67+post",
+  "hdl_toplevel": "antifuse_digital_top",
+  "parameters": {},
+  "run_id": "run-5b8edd4af8224ac484900a92099e8618",
+  "status": "ok",
+  "instance_count": 863,
+  "area_um2": 25286.5088,
+  "sequential_area_um2": 11586.2656,
+  "instance_counts_by_type": {
+    "gf180mcu_fd_sc_mcu7t5v0__and2_1": 16,
+    "gf180mcu_fd_sc_mcu7t5v0__and3_1": 7,
+    "gf180mcu_fd_sc_mcu7t5v0__and3_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__and4_1": 7,
+    "gf180mcu_fd_sc_mcu7t5v0__and4_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__aoi211_1": 11,
+    "gf180mcu_fd_sc_mcu7t5v0__aoi21_1": 30,
+    "gf180mcu_fd_sc_mcu7t5v0__aoi21_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__aoi221_1": 4,
+    "gf180mcu_fd_sc_mcu7t5v0__aoi222_1": 7,
+    "gf180mcu_fd_sc_mcu7t5v0__aoi22_1": 44,
+    "gf180mcu_fd_sc_mcu7t5v0__buf_1": 9,
+    "gf180mcu_fd_sc_mcu7t5v0__buf_2": 5,
+    "gf180mcu_fd_sc_mcu7t5v0__buf_4": 6,
+    "gf180mcu_fd_sc_mcu7t5v0__buf_8": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__clkbuf_1": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__clkinv_1": 45,
+    "gf180mcu_fd_sc_mcu7t5v0__clkinv_2": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__clkinv_3": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__clkinv_4": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__dffrnq_1": 151,
+    "gf180mcu_fd_sc_mcu7t5v0__dffsnq_1": 4,
+    "gf180mcu_fd_sc_mcu7t5v0__inv_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__inv_3": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__inv_4": 4,
+    "gf180mcu_fd_sc_mcu7t5v0__mux2_1": 47,
+    "gf180mcu_fd_sc_mcu7t5v0__mux2_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__nand2_1": 83,
+    "gf180mcu_fd_sc_mcu7t5v0__nand2_2": 8,
+    "gf180mcu_fd_sc_mcu7t5v0__nand2_4": 12,
+    "gf180mcu_fd_sc_mcu7t5v0__nand3_1": 30,
+    "gf180mcu_fd_sc_mcu7t5v0__nand3_2": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__nand4_1": 4,
+    "gf180mcu_fd_sc_mcu7t5v0__nand4_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__nor2_1": 83,
+    "gf180mcu_fd_sc_mcu7t5v0__nor2_2": 10,
+    "gf180mcu_fd_sc_mcu7t5v0__nor2_4": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__nor3_1": 51,
+    "gf180mcu_fd_sc_mcu7t5v0__nor3_2": 8,
+    "gf180mcu_fd_sc_mcu7t5v0__nor3_4": 5,
+    "gf180mcu_fd_sc_mcu7t5v0__nor4_1": 13,
+    "gf180mcu_fd_sc_mcu7t5v0__nor4_2": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__nor4_4": 3,
+    "gf180mcu_fd_sc_mcu7t5v0__oai211_1": 4,
+    "gf180mcu_fd_sc_mcu7t5v0__oai211_4": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__oai21_1": 36,
+    "gf180mcu_fd_sc_mcu7t5v0__oai221_1": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__oai22_1": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__oai31_1": 14,
+    "gf180mcu_fd_sc_mcu7t5v0__oai31_2": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__or2_1": 18,
+    "gf180mcu_fd_sc_mcu7t5v0__or2_2": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__or2_4": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__or3_1": 8,
+    "gf180mcu_fd_sc_mcu7t5v0__or3_2": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__or3_4": 1,
+    "gf180mcu_fd_sc_mcu7t5v0__or4_1": 3,
+    "gf180mcu_fd_sc_mcu7t5v0__or4_2": 5,
+    "gf180mcu_fd_sc_mcu7t5v0__tieh": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__tiel": 2,
+    "gf180mcu_fd_sc_mcu7t5v0__xnor2_1": 4,
+    "gf180mcu_fd_sc_mcu7t5v0__xor2_1": 26
+  },
+  "leakage_power_nw": null,
+  "leakage_by_type_nw": null,
+  "timing": {
+    "source": "abc_stime",
+    "wire_load": null,
+    "critical_path_ps": 13902.08,
+    "delay_target_ps": null
+  },
+  "clock_targets": {
+    "clocks": [],
+    "delay_target_ps": null,
+    "delay_target_basis": "none",
+    "per_clock_enforced": false
+  },
+  "sta": null,
+  "sta_unavailable_reason": "the optional klt_statime_native extension is not installed (it is not shipped with the published klayout-tools package), so no gate-level static timing analysis was attempted -- from a repo checkout, run `uv sync --group statime` (or `maturin develop --release` inside native/statime/) and re-run to populate `sta`; from an installed package, `klt sta` with a `verilog` request gives a netlist-level timing estimate (needs OpenSTA)",
+  "structural": {
+    "latches": 0,
+    "expected_latches": 0,
+    "unexpected_latches": 0,
+    "comb_loops": 0,
+    "multi_driven": 0,
+    "has_critical": false
+  },
+  "cell_exclusions": {
+    "mode": "additive",
+    "requested": [],
+    "library_defaults": [],
+    "effective": [],
+    "validated": null,
+    "engine_supports_dont_use": null
+  },
+  "warnings": {
+    "total": 1,
+    "by_category": {
+      "other": 1
+    },
+    "representatives": [
+      {
+        "category": "other",
+        "count": 1,
+        "text": "Encountered `translate_off' comment! Such legacy hot comments are supported by Yosys, but are not part of any formal language specification. Using a portable and standards-compliant construct such as `ifdef is recommended!"
+      }
+    ]
+  },
+  "memory_mapping": {
+    "status": "none_detected",
+    "reason": null,
+    "modules": [],
+    "script_path": {
+      "path": "rtl/synth/a2/.klt/synthesize/run-5b8edd4af8224ac484900a92099e8618/antifuse_digital_top_memory_evidence.ys",
+      "scope": "repo"
+    }
+  },
+  "blackbox_modules": [],
+  "netlist_path": {
+    "path": "rtl/synth/a2/.klt/synthesize/run-5b8edd4af8224ac484900a92099e8618/antifuse_digital_top_synth.v",
+    "scope": "repo"
+  },
+  "netlist_sha256": "20433474b75f8df06f14c026bcd2d74139d57ed9017c1e0a24358ea6ce81c059",
+  "script_path": {
+    "path": "rtl/synth/a2/.klt/synthesize/run-5b8edd4af8224ac484900a92099e8618/synth_antifuse_digital_top.ys",
+    "scope": "repo"
+  },
+  "run_script_path": {
+    "path": "rtl/synth/a2/.klt/synthesize/run-5b8edd4af8224ac484900a92099e8618/synth_antifuse_digital_top.run.ys",
+    "scope": "repo"
+  },
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "gf180mcuD",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "gf180mcu_fd_sc_mcu7t5v0__tt_025C_1v80",
+      "content_hash": "sha256:9000042dd82b66d81d671cfc82120f27fe4721abbdfcbd0330e8f95f4ca45726",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:e9ca4c0df350dd018fa3c768c4e5fd17ecae7308ffa78679bf9f3ab349acf4c0",
+      "role": "source"
+    },
+    "parameters": {}
+  },
+  "equivalence": null,
+  "restructuring": null,
+  "arithmetic": null,
+  "baseline": null
+}

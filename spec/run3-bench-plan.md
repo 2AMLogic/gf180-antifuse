@@ -398,13 +398,13 @@ BL-to-bulk rating even with their word lines low.
 
 The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both legs
 at a 9.60 V pad bias. Across five sentinel corners, worst transient
-terminal-pair magnitudes exceed the 6.0 V limit on the program switch
-(10.6518 V gate-to-drain), PFET shifter (10.4526 V gate-to-drain), NMOS
-shifter (10.4352 V gate-to-drain) and read switch (10.3591 V
-gate-to-source). The 3.3 V read-leg clamp reaches 4.0267 V drain-to-bulk.
-These are simulated limit violations. The sense-amplifier input waveform
-and silicon lifetime still need qualification under
-[OI-11](supply-domains-decision.md#oi-11).
+terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
+both level shifters and the read switch, and the 3.3 V read-leg clamp
+exceeds its rating drain-to-bulk. These are simulated limit violations.
+The program switch is the most-stressed gate oxide and sets the
+oxide-lifetime ceiling. The per-device voltages and that ceiling are stated
+once in [OI-11](supply-domains-decision.md#oi-11); the sense-amplifier
+input waveform and silicon lifetime still need qualification there.
 [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 For each site, including controls, record both bias histories and their
@@ -710,8 +710,9 @@ to establish cumulative bias exposure (§12).
 **Limits.**
 
 - In RTL simulation the raw resolution and FIRST bin are one period
-  (50 ns at 20 MHz). Using that bin in silicon requires a qualified A2
-  clock and detector path.
+  (50 ns at 20 MHz; 52 ns at the clock the post-A2 route supports,
+  time-to-breakdown decision §7.4). Using that bin in silicon requires a
+  qualified A2 clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer
   bin or an independent bench measurement with qualified timing. At the
   20 MHz RTL bench clock a full-width pulse lasts 3.27675 ms. For a fresh

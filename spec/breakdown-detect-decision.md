@@ -335,9 +335,10 @@ pulse from a rupture in the first cycle; the front end has to suppress it
 itself. Gating on `PROG_EN` also gives the settled low that section 7.7 asks
 for before `FIRE` and through a pump wait.
 
-**Why the hold.** Section 7.7 needs 2 `clk` cycles, 100 ns at 20 MHz, of
-assertion to span an eligible edge with setup and hold margin while eligible
-edges remain. The formed state persists, so the comparator stays tripped
+**Why the hold.** Section 7.7 needs 2 `clk` cycles, 100 ns at 20 MHz and
+104 ns at the 52 ns clock the post-A2 route supports, of assertion to span
+an eligible edge with setup and hold margin while eligible edges remain.
+The formed state persists, so the comparator stays tripped
 until `PROG_EN` falls (section 6 of the record: flat from 15 ns to 50 ns);
 the hold turns that into a bound that does not depend on the filament.
 
@@ -429,7 +430,7 @@ its corner; it does not relax the target.
 | Divider current | at most 6.5 µA per chain at the 9.85 V pin over the resistor spread | derived: keeps the loaded intact drop at most 0.069 V over the ballast's 5,476 to 10,610 ohm (`spec/leg-design-record.md` section 2). **The hand estimate of the proposed 2 Mohm chains at the fast sheet and 125 C is 7.07 and 7.02 µA (section 5.1), over this target**: #815 meets it or reports the miss; at 7.07 µA the loaded intact drop is 0.075 V, still inside the trip window | #815 |
 | Latency | **at most 20 ns (0.4 `clk` at 20 MHz)** from `S` crossing the trip point to `BD_DET` rising, for a crossing after the blind interval, at every PVT point and each of the seven draws | the capture's bin is 1 `clk`, 50 ns (PR #796 section 7.4); a delay spread under half a bin adds less than the capture's own quantization. A **target**: the sibling's 1.5 ns at 50 mV shows the comparator class is faster than this budget. The tap lag of the proposed divider alone is a hand estimate of 23 to 34 ns (section 5.1), so the divider as proposed has a **feasibility gap** against this target that #815 closes or records | #815, #819 |
 | Blind interval | **at most 30 ns (0.6 `clk`)** from the `PROG_EN` rise. For a rupture during blanking, `BD_DET` stays low until at least `t_release + t_gate`. If the pulse stays active, the rupture-to-rise bound below applies (section 5.3) | record `20261206-200123-88ec26f` section 3: the excursion reaches 5.9667 V and settles by 6 to 10 ns, the fixed threshold is valid from 8 ns; the taps' lag (section 5.1) and the comparator's recovery follow. A **target** | #815, #816, #819 |
-| Minimum assertion time | **at least 100 ns (2 `clk` at 20 MHz)** from the rise, or until `PROG_EN` falls when that is sooner | PR #796 section 7.7: 2 `clk` cycles to span an eligible edge with margin | #815 |
+| Minimum assertion time | **at least 2 `clk` cycles of the capture clock: 104 ns at the 52 ns clock the post-A2 N = 32 route supports (`spec/time-to-breakdown-decision.md` section 7.4), 100 ns at the 20 MHz RTL bench clock** from the rise, or until `PROG_EN` falls when that is sooner | PR #796 section 7.7: 2 `clk` cycles to span an eligible edge with margin | #815 |
 | Level before the pulse and while waiting for the program supply | `BD_DET` at most 0.3 V with `PROG_EN` low, over PVT and `VDD`, with `VPP` present, absent or ramping at the pad-edge rates of `sim/run3-pad-source-cell` | a logic low for the 3.3 V synchronizer flop; PR #796 section 7.7's settled low before `FIRE` | #815, #816 |
 | Output levels | high at least 0.8 x `VDD`, low at most 0.3 V, into the pad driver's input and one standard-cell input | the 3.3 V logic thresholds of the digital macro and the pad cell | #815 |
 | False detects on an intact cell | **0** after the blind interval over the full pulse, at every PVT point and pad voltage | a false assertion can produce a timestamp if an eligible edge samples it high | #816, #819 |

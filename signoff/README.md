@@ -75,7 +75,12 @@ the input pins for digital items 1–4, 7, 8 and 11 under `historical_evidence`.
 The pin checker still verifies those inputs, including the LVS GDS, P&R
 synthesized netlist, normalized SDF and characterization report. The
 `supporting_evidence` entry for item 8 separately pins the envelope bytes.
-The current grade uses the `evidence` section. See the
+The current grade uses the `evidence` section. A post-A2 synthesized
+netlist, route and 15-corner routed STA exist under `rtl/synth/a2`,
+`rtl/pnr/a2` and `rtl/sta/a2` (issue #857; [the A2
+route](../rtl/README.md#a2-the-post-a2-route-issue-857)): they close 52 ns
+and not 20 MHz, and are not cited in this manifest yet, so no grade changes.
+See the
 [A2 signoff decision](../spec/time-to-breakdown-decision.md#79-signoff-evidence-for-the-a2-revision).
 
 ## Current verdict
