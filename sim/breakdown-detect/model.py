@@ -21,10 +21,7 @@ those of the record this experiment extends, identical by construction.
 
 from __future__ import annotations
 
-import gzip
-import json
 import math
-import re
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -39,6 +36,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness.modload import load_module  # noqa: E402
 from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
+from harness import report as R  # noqa: E402
 
 # The Run 3 pad-source-cell experiment is imported, not copied: its model is
 # the record sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md, the
@@ -499,18 +497,8 @@ class DeckResult:
         return bool(self.rows) and self.status in ("pass", "pass_partial") and not self.unconverged
 
 
-def read_report(path: Path) -> dict:
-    if path.suffix == ".gz":
-        with gzip.open(path, "rt") as fh:
-            return json.load(fh)
-    return json.loads(path.read_text())
-
-
-def report_paths(bdir: Path) -> list[Path]:
-    """A deck's saved klt reports; [] when none."""
-    if not bdir.is_dir():
-        return []
-    return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))
+read_report = R.read_report
+report_paths = R.report_paths
 
 
 def rows_of(deck: str, report: dict) -> list[Row]:

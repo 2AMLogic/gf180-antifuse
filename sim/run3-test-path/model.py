@@ -18,9 +18,6 @@ vocabulary, the access-device rating, the batch request policy).
 
 from __future__ import annotations
 
-import gzip
-import json
-import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +31,7 @@ from harness import corners as C  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
+from harness import report as R  # noqa: E402
 
 # The cell-level bench library of sim/cell-breakdown-model is imported, not
 # copied: the terminal-pair names, the access-device rating and the batch
@@ -319,18 +317,8 @@ class DeckResult:
         return bool(self.rows) and self.status in ("pass", "pass_partial") and not self.unconverged
 
 
-def read_report(path: Path) -> dict:
-    if path.suffix == ".gz":
-        with gzip.open(path, "rt") as fh:
-            return json.load(fh)
-    return json.loads(path.read_text())
-
-
-def report_paths(bdir: Path) -> list[Path]:
-    """A deck's saved klt reports; [] when none."""
-    if not bdir.is_dir():
-        return []
-    return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))
+read_report = R.read_report
+report_paths = R.report_paths
 
 
 def rows_of(deck: str, report: dict) -> list[Row]:
