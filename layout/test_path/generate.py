@@ -78,7 +78,6 @@ LANE_NETS = (*INTERFACE, *GATE_NETS, *CAL_NETS)
 LANE_PITCH = 2.0        # Metal4 lane pitch in the right margin
 MARGIN = 3.0            # widest row to the first lane
 TRACK_PITCH = 1.25      # Metal3 channel pitch above a row
-TRACK_WIDTH = 0.42
 ROW_GAP = 3.0           # last channel of a row to the next row's devices
 PIN_GAP = 4.0           # last channel of the top row to the pin strip
 PIN_PAD = 0.9           # Metal4 pad under the pin text (room for a Via4)

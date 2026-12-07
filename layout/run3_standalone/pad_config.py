@@ -268,7 +268,6 @@ PADS: tuple[PadSpec, ...] = (
 )
 
 PADS_BY_SIGNAL = {p.signal: p for p in PADS}
-PADS_BY_SLOT = {p.slot_id: p for p in PADS}
 
 # Measurement-cell catalog: all 12 (candidate x access x capacitor) cell masters.
 MEASUREMENT_CELLS = (
