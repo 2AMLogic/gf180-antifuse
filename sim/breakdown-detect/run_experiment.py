@@ -127,8 +127,8 @@ def saved_results(root: Path, names) -> dict:
     return {name: M.load_deck(name, root / name) for name in names}
 
 
-def request_units(deck, pdk, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
-    """The deck's staged files and its request units: one circuit body, one request."""
+def request_units(deck, pdk, _params: dict, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
+    """Build one circuit body and request; the parsed parameters are used by provenance."""
     files, meas, supply = DECKS.build(deck, pdk, bdir)
     return files, {"": DECKS.request(pdk, deck, meas, supply)}
 
@@ -137,10 +137,9 @@ def request_units(deck, pdk, bdir: Path) -> tuple[dict[str, str], dict[str, dict
 # Execution: the deck-runner lifecycle (sim/harness/deck_runner.py)
 # ---------------------------------------------------------------------------
 
-def stage(deck, pdk, bdir: Path) -> dict | None:
-    """The deck's staged request; None when a saved report's files would change."""
-    units = DR.stage(RUNNER, deck, pdk, bdir=bdir)
-    return None if units is None else units[""]
+def stage(deck, pdk, params: dict, bdir: Path) -> dict[str, dict] | None:
+    """Stage the deck's request under the empty suffix, or return None if saved inputs would change."""
+    return DR.stage(RUNNER, deck, pdk, params, bdir=bdir)
 
 
 def submit(deck, bdir: Path, suffix: str = "") -> tuple[str, str | None]:

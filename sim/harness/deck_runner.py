@@ -26,7 +26,7 @@ here once (the ``88ec26f6`` checks, landed in one copy before this module):
 A driver plugs in by passing its own module as ``runner``. The lifecycle
 reads ``runner.M`` (``plan``, ``report_paths``, ``load_deck``, ``ISSUE``,
 ``EXPERIMENT``, ``BM.KLT_CMD``), ``runner.DECKS.snapshot``, ``runner.RENDER.render``,
-``runner.THIS_DIR`` and ``runner.REPO_ROOT`` live, and calls four hooks on it:
+``runner.THIS_DIR`` and ``runner.REPO_ROOT`` live, and calls five hooks on it:
 
 * ``inputs(pdk=None)`` -- ``{recorded key: file}``, the files a record is hashed on;
 * ``provenance_extras(pdk, *extra)`` -- what the experiment records beyond the common fields;
@@ -36,13 +36,14 @@ reads ``runner.M`` (``plan``, ``report_paths``, ``load_deck``, ``ISSUE``,
 
 It also reaches the driver's own ``provenance``, ``stage``, ``submit``,
 ``finish`` and ``run_dir_for_rendering`` through the module, so each stays a
-name a test can patch on the driver. ``*extra`` is whatever else a driver's
-hooks take between ``pdk`` and the deck (run3-pad-source-cell's breakdown
-parameters); the lifecycle passes it through untouched. ``pdk`` is the
+name a test can patch on the driver. The lifecycle passes driver-specific
+``*extra`` arguments after ``pdk`` (the breakdown parameters for
+run3-pad-source-cell and breakdown-detect). ``stage(deck, pdk, *extra, bdir)``
+returns the request units or ``None`` if saved inputs would change. ``pdk`` is the
 resolved PDK where an input lives outside the repository (run3-test-path's
 pad library) and ``None`` elsewhere.
 
-A deck is a list of request units ``{suffix: request}``: one empty suffix
+A deck has a mapping of request units ``{suffix: request}``: one empty suffix
 for a single-request deck, one suffix per process corner for a Monte Carlo
 deck. The request is ``request<suffix>.json``, the report
 ``report<suffix>.json`` (``.gz`` for a deck that says so with ``mc``), the
@@ -162,7 +163,7 @@ def persist(bdir: Path, suffix: str, report: dict, *, gz: bool = False) -> None:
     R.write_once(bdir / f"report{suffix}.json.sha256", full_sha + "\n")
 
 
-def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> dict | None:
+def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> dict[str, dict] | None:
     """Write the deck's files and request(s); -> {suffix: request}, or None.
 
     A resume never rewrites the inputs of a saved report. When the deck
@@ -179,10 +180,10 @@ def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> di
     if any(has_report(bdir, sfx, gz) for sfx in units):
         for name, text in files.items():
             path = bdir / name
-            if path.exists():
+            if path.is_file():
                 if path.read_bytes() != text.encode():
                     return None
-            elif not fill_saved:
+            elif not fill_saved or path.exists():
                 return None
         for name, text in files.items():
             if not (bdir / name).exists():

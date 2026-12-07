@@ -6,7 +6,8 @@ The stand-in driver is assembled the way the real ones are (sim/run3-pad-source-
 sim/run3-test-path, sim/breakdown-detect): a module carrying M, DECKS, RENDER,
 THIS_DIR and REPO_ROOT, the five content hooks, and `provenance`, `stage`,
 `submit`, `finish` and `run_dir_for_rendering` as thin wrappers over this
-module. So every test runs the call path a real driver runs, seams included.
+module. The real drivers' staging and submission are covered in
+`tests/test_runner_facades.py`.
 """
 
 import gzip
@@ -196,6 +197,19 @@ class DeckRunnerTest(unittest.TestCase):
         (bdir / "body.spice").write_text("* changed\n")
         self.assertIsNone(DR.stage(self.runner, many, self.pdk, bdir=bdir, fill_saved=True))   # never a changed file
         self.assertEqual((bdir / "body.spice").read_text(), "* changed\n")
+
+    def test_stage_rejects_a_directory_in_place_of_a_saved_deck_file(self):
+        one, _ = self.runner.M.plan()
+        bdir = self.exp / "corners" / RID / "one"
+        DR.stage(self.runner, one, self.pdk, bdir=bdir)
+        R.write_once(bdir / "report.json", "{}")
+        body = bdir / "body.spice"
+        body.unlink()
+        body.mkdir()
+        for fill_saved in (False, True):
+            with self.subTest(fill_saved=fill_saved):
+                self.assertIsNone(DR.stage(self.runner, one, self.pdk, bdir=bdir, fill_saved=fill_saved))
+                self.assertTrue(body.is_dir())
 
     def test_submit_saves_each_report_in_its_stored_form_and_names_the_job(self):
         one, many = self.runner.M.plan()
