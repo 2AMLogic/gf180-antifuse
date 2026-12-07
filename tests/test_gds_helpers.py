@@ -12,6 +12,10 @@ it, so `python3 -I -m unittest discover -s tests` stays green on a host with
 only the standalone binary; the empty stub tests/test_demo_legs.py leaves in
 sys.modules on such a host does not count as the wheel. Run them under `uv run
 --no-project --with klayout==0.30.13 python -m unittest tests/test_gds_helpers.py`.
+Issue #844: ``swap_texts`` is the one exchange of two pin labels behind the
+test_path, demo_analog and demo_legs LVS controls, which had rolled it in two
+record orders; tests/test_native_deck.py binds each control's stream to the
+digest its evidence records.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -157,6 +161,48 @@ class GdsHelpers(unittest.TestCase):
         self.helpers.write_gds(self.layout, path)
         with self.assertRaisesRegex(ValueError, "Duplicate top port A"):
             self.helpers.read_top_pins(path, "top", 0.001)
+
+    def test_swap_texts_renames_each_text_in_place_and_keeps_its_attributes(self):
+        texts = self.layout.layer(46, 10)
+        sized = db.Text("A", 1000, 2000)
+        sized.size, sized.font = 7, 3
+        self.top.shapes(texts).insert(sized).set_property("kind", "pin")
+        self.top.shapes(texts).insert(db.Text("B", 3000, 4000))
+        self.top.shapes(texts).insert(db.Text("C", 5000, 6000))
+        self.top.shapes(self.layout.layer(46, 0)).insert(db.DBox(0, 0, 7000, 7000))
+        self.top.shapes(self.layout.layer(81, 10)).insert(db.Text("A", 0, 0))
+        self.helpers.swap_texts(self.top, texts, "A", "B")
+        after = {(s.text.x, s.text.y): s for s in self.top.shapes(texts).each()}
+        self.assertEqual(sorted((s.text.string, x, y) for (x, y), s in after.items()),
+                         [("A", 3000, 4000), ("B", 1000, 2000), ("C", 5000, 6000)])
+        self.assertEqual((after[1000, 2000].text.size, after[1000, 2000].text.font,
+                          after[1000, 2000].property("kind")), (7, 3, "pin"))
+        self.assertEqual((after[3000, 4000].text.size, after[3000, 4000].prop_id), (0, 0))
+        self.assertEqual([s.text.string for s in self.top.shapes(self.layout.layer(81, 10)).each()], ["A"])
+
+    def test_swap_texts_reinserts_fresh_texts_where_the_renaming_puts_them(self):
+        texts = self.layout.layer(46, 10)
+        sized = db.Text("A", 1000, 2000)
+        sized.size = 7
+        self.top.shapes(texts).insert(sized)
+        self.top.shapes(texts).insert(db.Text("B", 3000, 4000))
+        self.helpers.swap_texts(self.top, texts, "A", "B", reinsert=True)
+        after = {(s.text.x, s.text.y): s for s in self.top.shapes(texts).each()}
+        self.assertEqual(sorted((s.text.string, x, y) for (x, y), s in after.items()),
+                         [("A", 3000, 4000), ("B", 1000, 2000)])
+        self.assertEqual([s.text.size for s in after.values()], [0, 0])
+
+    def test_swap_texts_names_the_layer_and_the_count_of_a_missing_or_duplicate_text(self):
+        texts = self.layout.layer(46, 10)
+        self.top.shapes(texts).insert(db.Text("A", 1000, 2000))
+        with self.assertRaisesRegex(ValueError, "Expected one A and one B text on 46/10, found 1 and 0"):
+            self.helpers.swap_texts(self.top, texts, "A", "B")
+        self.top.shapes(texts).insert(db.Text("A", 3000, 4000))
+        self.top.shapes(texts).insert(db.Text("B", 5000, 6000))
+        with self.assertRaisesRegex(ValueError, "Expected one A and one B text on 46/10, found 2 and 1"):
+            self.helpers.swap_texts(self.top, texts, "A", "B", reinsert=True)
+        self.assertEqual(sorted((s.text.string, s.text.x) for s in self.top.shapes(texts).each()),
+                         [("A", 1000), ("A", 3000), ("B", 5000)])
 
     def test_sort_instances_orders_by_y_then_x_and_keeps_properties(self):
         child = self.layout.create_cell("child")
