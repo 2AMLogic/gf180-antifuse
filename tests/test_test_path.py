@@ -93,13 +93,13 @@ class Generator(unittest.TestCase):
                          {"nfet_06v0": 7, "nfet_03v3": 21, "pfet_03v3": 21, "ppolyf_u_2k_6p0": 3})
 
     def test_the_leaves_are_the_committed_sizes(self):
-        self.assertEqual(GEN.leaf_of("nfet_06v0", 0.7, 10.0), ("nfet_06v0_w10_l07", 5))
-        self.assertEqual(GEN.leaf_of("nfet_06v0", 0.7, 2.0), ("nfet_06v0_w2_l07", 1))
-        self.assertEqual(GEN.leaf_of("nfet_03v3", 0.28, 1.0), ("nfet_03v3_w1_l028", 1))
-        self.assertEqual(GEN.leaf_of("pfet_03v3", 0.28, 2.0), ("pfet_03v3_w2_l028", 1))
+        self.assertEqual(GEN.leaf_of("nfet_06v0", 0.7, 10.0, GEN.MOS), ("nfet_06v0_w10_l07", 5))
+        self.assertEqual(GEN.leaf_of("nfet_06v0", 0.7, 2.0, GEN.MOS), ("nfet_06v0_w2_l07", 1))
+        self.assertEqual(GEN.leaf_of("nfet_03v3", 0.28, 1.0, GEN.MOS), ("nfet_03v3_w1_l028", 1))
+        self.assertEqual(GEN.leaf_of("pfet_03v3", 0.28, 2.0, GEN.MOS), ("pfet_03v3_w2_l028", 1))
         self.assertEqual(GEN.kind_of("ppolyf_u_2k_6p0", 100.0, 2.0), "ppolyf_u_2k_6p0_w2_l100")
         with self.assertRaises(ValueError):
-            GEN.leaf_of("nfet_06v0", 0.7, 99.0)
+            GEN.leaf_of("nfet_06v0", 0.7, 99.0, GEN.MOS)
 
     def test_the_netlist_is_the_drawn_circuit(self):
         calls = [l.split() for l in NETLIST.read_text().splitlines() if l.startswith("X")]

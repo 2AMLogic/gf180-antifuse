@@ -17,6 +17,16 @@ a private copy of the deck plumbing around ``read_xref`` - the ``-rd`` switch
 list, the ``klayout -b -r gf180mcu.lvs`` invocation, the deck directory under
 ``PDK_ROOT`` and the ``native_results.json`` summary; ``strict_match`` is the
 deck's answer to those switches, so they live here once, beside ``run_klt_lvs``.
+Issue #839: the demo_legs and test_path
+generators each carried a copy of the MOS leaf lookup, the seed loop, the
+resistor terminal escapes and the SPICE subcircuit parser with its
+reference-line formatter, and test_path loaded the legs generator by file
+path to reach them; ``leaf_of``, ``generate_devices``, ``res_terminals``,
+``device_terminals``, ``subckt``, ``sizes``, ``model_of`` and
+``reference_line`` are those; the leaf, seed and terminal helpers take the
+block's own device tables as an argument. The Dualgate enclosure of the 6.0 V
+resistor leaf needs KLayout, so it moved to the seed copier,
+``gds_helpers.add_leaf``.
 One implementation means the next change - a KLayout bump that reshapes the
 cross-reference pairs, a deck path the scrub rule misses - lands once, the
 same ruling rtl/scrub_report_paths.py (#285) and layout/bitcell_gen.py (#280)
@@ -165,6 +175,88 @@ def mos_terminals(work, kind, nets):
         x, y = ports[pin]["x_um"], ports[pin]["y_um"]
         terminals.append((net, x, y, x + dx))
     return terminals
+
+
+def res_terminals(work, kind, nets):
+    """Metal1 contacts and the Metal2 escape x coordinates of a res_array seed's two terminals."""
+    (a, b), ports = nets[:2], {p["name"]: p for p in json.loads((work / (kind + ".json")).read_text())["ports"]}
+    terminals = []
+    for pin, net, dx in (("R0_A", a, -0.30), ("R0_B", b, 0.32)):
+        x, y = ports[pin]["x_um"], ports[pin]["y_um"]
+        terminals.append((net, x, y, x + dx))
+    return terminals
+
+
+def device_terminals(kind, work, nets, res):
+    """Metal1 contacts and the Metal2 escape x for each real terminal of a leaf.
+
+    A leaf named in ``res`` is one of the block's poly resistors and gets its
+    two terminals; any other leaf is a mos_array seed.
+    """
+    if kind in res:
+        return res_terminals(work, kind, nets)
+    return mos_terminals(work, kind, nets)
+
+
+def leaf_of(model, length, width, mos):
+    """The drawn MOS leaf for a schematic size and its finger count, from a block's ``mos`` table."""
+    for name, (known, draw_length, draw_width, fingers) in mos.items():
+        if (known, draw_length, draw_width) == (model, length, width):
+            return name, fingers
+    raise ValueError(f"No {model} W={width:g} L={length:g} leaf")
+
+
+def generate_devices(klt, work, mos, res):
+    """Seed a block's leaves into work, each as one GDS and its port report: the MOS, then the resistors.
+
+    ``mos`` maps a leaf name to (model, drawn L, drawn W, fingers) and ``res``
+    to (model, L, W): the 6.0 V-area poly resistors, seeded as one snapped body.
+    """
+    for name, (model, length, width, fingers) in mos.items():
+        run_klt_seed(klt, work, ["mos_array"], mos_seed_params(model, length, width, fingers=fingers), name)
+    for name, (model, length, width) in res.items():
+        params = dict(length_um=length, width_um=width, spacing_um=0.5, num=1,
+                      dummy=0, rows=1, series=False, flavor="2k", snap=True)
+        run_klt_seed(klt, work, ["res_array"], params, name)
+
+
+NETLISTS = Path(__file__).resolve().parents[1] / "design/netlists"
+
+
+def subckt(name):
+    """A committed schematic subcircuit: its ports, its parameter defaults and its instance calls."""
+    lines = [line.split() for line in (NETLISTS / (name + ".spice")).read_text().splitlines()]
+    head = next(words for words in lines if words[:2] == [".subckt", name])
+    ports = [token for token in head[2:] if "=" not in token]
+    defaults = {key: float(value.rstrip("u")) for key, value in
+                (token.split("=") for token in head[2:] if "=" in token)}
+    calls = [words for words in lines if words and words[0].startswith("X")]
+    return ports, defaults, calls
+
+
+def sizes(fields, defaults):
+    """The L, W, r_length and r_width of an instance card, a parameter name bound to the subcircuit default."""
+    # Quoted area expressions carry spaces; only the key=value tokens matter.
+    out = {}
+    for key, value in (field.split("=", 1) for field in fields if "=" in field):
+        if key in ("L", "W", "r_length", "r_width"):
+            out[key] = defaults[value.rstrip("u")] if value.rstrip("u") in defaults else float(value.rstrip("u"))
+    return out
+
+
+def model_of(call):
+    """The called primitive and its node list, whatever the terminal count."""
+    for index, token in enumerate(call[1:], start=1):
+        if token.startswith(("nfet_", "pfet_", "ppolyf_")) or token == "leg_interlock":
+            return call[index], call[1:index], call[index + 1:]
+    raise ValueError(f"No primitive in {call[0]}")
+
+
+def reference_line(instance, nets, model, length, width, fingers=1):
+    """The LVS reference card of one drawn device at its schematic size and drawn finger count."""
+    if model.startswith("ppolyf"):
+        return f"X{instance} {' '.join(nets)} {model} r_width={width:g}u r_length={length:g}u m=1"
+    return f"X{instance} {' '.join(nets)} {model} L={length:g}u W={width:g}u nf={fingers} m=1"
 
 
 RES_SHEET_OHM_PER_SQUARE = 2000.0   # ppolyf_u_2k body in the 6.0 V area

@@ -1,9 +1,12 @@
-"""Import-smoke tests for every native_deck consumer (issues #667, #671).
+"""Import-smoke tests for every native_deck consumer (issues #667, #671, #839).
 
 Loading a script in a fresh interpreter checks its own sys.path setup before
 another script can import and cache native_deck. Each consumer must bind the
 helpers it uses to the corresponding objects in layout/native_deck.py. The
 probe stubs klayout.db so these checks can also run without the wheel or PDK.
+Issue #839: both Run 3 generators (demo_legs, test_path) import the SPICE
+parser, the leaf lookup and the seed and terminal helpers from the module
+where test_path used to load the legs generator by file path for them.
 """
 from pathlib import Path
 import subprocess
@@ -14,6 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = ROOT / "layout"
 ARRAY = LAYOUT / "array_32x32"
 DECK = LAYOUT / "native_deck.py"
+# The names both Run 3 generators bind (issue #839): the SPICE parser, the leaf
+# lookup, the seed loop and the terminals, with the records digest.
+RUN3_GENERATOR = ("device_terminals", "digest", "generate_devices", "leaf_of", "model_of",
+                  "reference_line", "sizes", "subckt")
 
 SCRIPTS = (
     (ARRAY / "guard-spacing/sweep/pex.py", None, ("digest", "run", "write_gzip_json")),
@@ -23,7 +30,7 @@ SCRIPTS = (
     (LAYOUT / "demo_analog/check.py", None, ("run_klt_lvs",)),
     (LAYOUT / "demo_analog/generate.py", None, ("digest",)),
     (LAYOUT / "array_addressing/generate.py", None, ("mos_seed_params", "mos_terminals", "run_klt_seed")),
-    (LAYOUT / "demo_legs/generate.py", None, ("digest", "mos_seed_params", "mos_terminals", "run_klt_seed")),
+    (LAYOUT / "demo_legs/generate.py", None, RUN3_GENERATOR),
     (ARRAY / "replay.py", None, ("digest", "load_gzip_json", "run", "scrub")),
     (ARRAY / "guard-spacing/sweep/sweep.py", None, ("digest", "load_gzip_json", "run", "scrub",
                                                      "write_gzip_json")),
@@ -34,6 +41,7 @@ SCRIPTS = (
                                                   "run_native_lvs", "write_summary")),
     (LAYOUT / "test_path/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
                                                  "run_native_lvs", "write_summary")),
+    (LAYOUT / "test_path/generate.py", None, RUN3_GENERATOR),
     (LAYOUT / "run3_standalone/reference_cdl.py", LAYOUT / "run3_standalone", ("cdl_line",)),
 )
 
@@ -54,6 +62,20 @@ for name in sys.argv[5:]:
     assert getattr(script, name) is getattr(deck, name), name
 """
 
+LOADED = """\
+import sys
+import types
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from harness.modload import load_module
+for name in ("klayout", "klayout.db"):
+    sys.modules.setdefault(name, types.ModuleType(name))
+load_module(sys.argv[2], "native_deck_import_smoke")
+loaded = {Path(module.__file__).resolve() for module in list(sys.modules.values())
+          if getattr(module, "__file__", "")}
+sys.exit(int(Path(sys.argv[3]).resolve() in loaded))
+"""
+
 
 class NativeDeckImports(unittest.TestCase):
     def test_each_script_binds_its_native_deck_names_to_the_shared_module(self):
@@ -67,6 +89,15 @@ class NativeDeckImports(unittest.TestCase):
                      str(sibling_dir or ""), str(DECK), *names],
                     capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_test_path_no_longer_loads_the_legs_generator_for_the_shared_helpers(self):
+        """Issue #839: the test path used to exec layout/demo_legs/generate.py by file
+        path for the parser and the seed helpers; both import native_deck now."""
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", LOADED, str(ROOT / "sim"),
+             str(LAYOUT / "test_path/generate.py"), str(LAYOUT / "demo_legs/generate.py")],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
