@@ -53,8 +53,16 @@ command -v python3 >/dev/null 2>&1 || fail "python3 is not on PATH"
 # 1. Citation hygiene: every citation pinned, every cited file present.
 python3 - "$manifest" "$repo_root" "$committed_report" <<'PY'
 import json, os, re, subprocess, sys
+from pathlib import Path
 
 manifest_path, repo_root, report_path = sys.argv[1], sys.argv[2], sys.argv[3]
+# scripts/check_signoff_pins.py holds the pin checks this script shares with
+# `npm run check:ci`; import it the way rtl/run_gate_sim.sh does.
+sys.path.insert(0, os.path.join(repo_root, "scripts"))
+from check_signoff_pins import (
+    citation_parts, verify_lvs_gds_pin, verify_routed_sdf, verify_supporting,
+)
+
 with open(manifest_path) as fh:
     manifest = json.load(fh)
 
@@ -78,11 +86,7 @@ with open(report_path) as fh:
 # plus item 4's LVS report); check each part exactly as a single citation.
 checks = []
 for section in ("evidence", "historical_evidence"):
-    for item, cited in (manifest.get(section) or {}).items():
-        if isinstance(cited, list):
-            checks.extend((item, f"{section}[{item!r}][{n}]", part) for n, part in enumerate(cited))
-        else:
-            checks.append((item, f"{section}[{item!r}]", cited))
+    checks.extend(citation_parts(manifest.get(section) or {}, section))
 
 for item, where, entry in checks:
     match = re.fullmatch(r"(\d+)(?:\.(analog|digital))?", str(item))
@@ -112,19 +116,14 @@ for item, where, entry in checks:
         if not os.path.isfile(cited):
             problems.append(f"{where} cites {entry['file']!r}, which is not in the tree")
         elif item == "7.digital":
-            from pathlib import Path
-            sys.path.insert(0, os.path.join(repo_root, "scripts"))
-            from check_signoff_pins import verify_routed_sdf
             try:
                 with open(cited) as report:
                     verify_routed_sdf(entry, json.load(report))
             except (ValueError, OSError) as exc:
                 problems.append(f"{where}: {exc}")
         elif item == "4.digital":
-            sys.path.insert(0, os.path.join(repo_root, "scripts"))
-            from check_signoff_pins import verify_lvs_gds_pin
             try:
-                verify_lvs_gds_pin(__import__("pathlib").Path(repo_root), entry)
+                verify_lvs_gds_pin(Path(repo_root), entry)
             except ValueError as exc:
                 problems.append(f"{where}: {exc}")
     elif "command" not in entry:
@@ -132,19 +131,10 @@ for item, where, entry in checks:
 
 # `supporting_evidence` is NOT read by `klt signoff` (an unknown top-level key
 # is ignored), so it can never move a row. It records klt envelopes that back
-# claims the grader has no row for; this script is the only thing that keeps it
-# honest, so every entry must name a file that exists and whose sha256 matches.
-import hashlib
-
-for i, entry in enumerate(manifest.get("supporting_evidence") or []):
-    where = f"supporting_evidence[{i}]"
-    path = os.path.join(repo_root, str(entry.get("file", "")))
-    if not os.path.isfile(path):
-        problems.append(f"{where} cites {entry.get('file')!r}, which is not in the tree")
-        continue
-    digest = "sha256:" + hashlib.sha256(open(path, "rb").read()).hexdigest()
-    if entry.get("content_hash") != digest:
-        problems.append(f"{where} content_hash does not match {entry['file']} (now {digest})")
+# claims the grader has no row for, so every entry must name a file that exists
+# and whose sha256 matches its pin. verify_supporting is the one check, the
+# same one `npm run check:ci` runs through scripts/check_signoff_pins.py.
+problems.extend(verify_supporting(Path(repo_root), manifest))
 
 if problems:
     for problem in problems:

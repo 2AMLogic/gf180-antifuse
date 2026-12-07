@@ -1,0 +1,780 @@
+"""Offline checks for sim/breakdown-detect (issue #813).
+
+The experiment records what a detector on the program leg would see at
+breakdown, on the committed path, over the assumed filament distribution and
+PVT: the intact-cell and the post-breakdown value of V(RB_TOP), V(BL), the
+switch drop, the ballast drop and the leg current, and the separation between
+the two states. These tests pin what the evidence rests on and cannot check
+for itself:
+
+- the bench is the reference `pad` decks' PVT matrix inside the 9.85 V pin
+  bound, the filament draws are the assumed distribution's, and every deck
+  wraps the committed netlists, the drawn cell and the breakdown wrapper;
+- the leg drives the wired side (`BLG_I`) in `sig_bl` and the swapped side
+  (`PLG_I`, the PL-driven comparison) in `sig_pl`, with the other side held
+  at 0 V, `READ_EN` low and the `ride` drive; the selected site alone carries
+  the element, inert in the intact copy and forced formed in the others;
+- every swept supply key names a top-level element (the check `klt sim`
+  refuses a request on), every process bundle carries its MOS section, the
+  requests use only `.meas` cards, DC-source sweeps and process bundles with
+  the fleet's standing capacity wait;
+- a current is never a point reading (the trapezoidal ring), a voltage is;
+- the settling and separation rules are typed from saved measurements: a
+  missing reading is no verdict, never a pass; "separates at every corner"
+  and "one common threshold" are different statements; "none separates" is a
+  valid result; and every table is well-formed for scripts/check_markdown_tables.py.
+
+unittest; also runs under pytest. No simulator is invoked. Deck-building
+tests need the pinned gf180mcuD install (sim/harness/pdk.py) and are skipped
+without it; everything else runs anywhere.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import sys
+import tempfile
+from argparse import Namespace
+from contextlib import redirect_stderr
+from io import StringIO
+import unittest
+from unittest import mock
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "sim"))
+sys.path.insert(0, str(ROOT / "scripts"))
+from harness.modload import load_module  # noqa: E402
+import check_markdown_tables as CMT  # noqa: E402
+
+EXP = ROOT / "sim" / "breakdown-detect"
+RE = load_module(EXP / "run_experiment.py", "bd_run_experiment")
+M, DECKS, RENDER = RE.M, RE.DECKS, RE.RENDER
+REQUEST_KEYS = {"netlist", "engine", "backend", "batch", "measurements", "options", "models", "corners", "analysis"}
+DECK_NAMES = ("sig_bl", "sig_pl")
+RECORD_ID = "20261205-000000-abcdef0"
+WRAPPED = ("design/breakdown/cell_candidates_bd.spice", "design/netlists/leg_interlock.spice",
+           "design/netlists/program_leg.spice", "design/netlists/ls_hv06.spice", "design/netlists/pg_n06.spice")
+PROV = {"git_sha": "abcdef0", "dirty": False, "decks": list(DECK_NAMES), "inputs": {}}
+PROCS = ("typical", "ff", "ss", "fs", "sf")
+TEMPS = (-40.0, 27.0, 125.0)
+
+
+def try_pdk():
+    try:
+        return M.BM.P.resolve_pdk()
+    except M.BM.P.PDKNotFoundError:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Synthetic readings: one unit's copies from a closed-form model
+# ---------------------------------------------------------------------------
+
+def spike(s: float, tau: float) -> float:
+    """A decaying edge transient that peaks at 1 when s = tau."""
+    return s * math.exp(-s / tau) / (tau * math.exp(-1))
+
+
+def deadline_values(process: str, temp: float, vpp: float, formed: bool, z: float | None) -> dict:
+    """The deadline values of one copy: a formed cell sags the line and draws current, an intact one does not."""
+    pi, ti = PROCS.index(process), TEMPS.index(temp)
+    if formed:
+        drop = (3.0, 2.5, 2.0, 1.5, 1.2, 0.9, 0.6)[M.Z_SIGMAS.index(z)] * (1 + 0.01 * pi + 0.005 * ti)
+        cur = drop / 7500.0 * (1 - 0.02 * pi) * (1 + 0.001 * ti)
+    else:
+        drop, cur = 1e-4 * (1 + pi), 1e-12 * (1 + pi) * (1 + ti)
+    d = {"vrbt": vpp - cur * 150.0, "dbal": drop, "dsw": cur * 150.0, "ivpp": cur * 1.001, "ibl": cur}
+    d["vbl"] = d["vrbt"] - drop
+    return d
+
+
+def sig_values(process: str, temp: float, supply: dict) -> dict:
+    """Every reading of one unit: the node voltages rise, the drops and currents spike then decay."""
+    vpp, v = supply["vpp"], {}
+    for tag, formed, z in M.copies():
+        d = deadline_values(process, temp, vpp, formed, z)
+        tau = 1.0 if formed else 0.5                       # a formed line rises no faster than an intact one
+        for o in M.OBS:
+            base = f"{tag}_{o.key}_"
+
+            def x(s: float, o=o, d=d, tau=tau) -> float:
+                if o.key in ("vrbt", "vbl"):
+                    return d[o.key] * (1 - math.exp(-s / tau))
+                return d[o.key] + (1.0 if o.unit == "V" else 1e-3) * spike(s, tau)
+
+            v[base + "pre"] = 0.0
+            for s in M.SAMPLES_NS:
+                v[base + M.ttag(s)] = x(s)
+            v[base + "emn"] = min(0.0, min(x(s) for s in M.SAMPLES_NS if s <= 10.0))
+            v[base + "emx"] = max(x(s) for s in M.SAMPLES_NS if s <= 10.0)
+            v[base + "smn"], v[base + "smx"] = min(x(s) for s in M.SAMPLES_NS if s >= 40.0), max(x(s) for s in M.SAMPLES_NS if s >= 40.0)
+            if o.unit == "A":                              # the settled mean, and the ring the window's extremes show
+                v[base + "sav"] = d[o.key]
+                v[base + "smn"], v[base + "smx"] = d[o.key] - 1e-6, d[o.key] + 1e-6
+        v[f"{tag}_vcn"], v[f"{tag}_vcell"] = (0.0 if not formed else d["dbal"]), d["vbl"]
+    return v
+
+
+def rows(deck: str, values=sig_values) -> list:
+    """One passing row per PVT point and supply setting of a deck."""
+    out = []
+    for proc in M.PROCESS:
+        for temp in M.TEMPS:
+            for supply in M.points():
+                out.append(M.Row(deck, f"{proc[0]}/{temp:g}C", proc[0], temp, dict(supply), "pass",
+                                 values(proc[0], temp, supply)))
+    return out
+
+
+def results(**overrides):
+    res = {name: rows(name) for name in DECK_NAMES}
+    res.update(overrides)
+    return {name: M.DeckResult(name, "pass", [{"status": "pass", "remote": {"job_id": "klt-sim-x",
+                                                           "runner_klt_version": "0.9.0"}, "error": None, "engine": "47"}], r)
+            for name, r in res.items()}
+
+
+def overlapping_rows(deck: str) -> list:
+    """Every copy reads as the intact one does, so no observable separates anywhere."""
+    out = []
+    for proc in M.PROCESS:
+        for temp in M.TEMPS:
+            for supply in M.points():
+                intact = {k: v for k, v in sig_values(proc[0], temp, supply).items() if k.startswith(M.INTACT + "_")}
+                values = dict(intact)
+                for tag, _formed, _z in M.copies()[1:]:            # every formed copy reads as the intact one
+                    values.update({k.replace(M.INTACT + "_", tag + "_", 1): v for k, v in intact.items()})
+                out.append(M.Row(deck, f"{proc[0]}/{temp:g}C", proc[0], temp, dict(supply), "pass", values))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# The model
+# ---------------------------------------------------------------------------
+
+class Model(unittest.TestCase):
+    def test_plan_names_the_two_decks_once_each(self):
+        self.assertEqual([d.name for d in M.plan()], list(DECK_NAMES))
+        self.assertEqual([d.orient for d in M.plan()], ["bl", "pl"])
+        self.assertEqual(RENDER.DECKS, DECK_NAMES)
+
+    def test_the_bench_is_the_reference_pad_decks_matrix_inside_the_pin_bound(self):
+        self.assertEqual(M.PAD_V, (9.50, 9.60, 9.65, 9.75, 9.85))        # the reference ladder minus its 10.0 V rung
+        self.assertLessEqual(max(M.PAD_V), M.PAD_BOUND_V)
+        self.assertEqual((M.PAD_BOUND_V, M.VDD_V, M.VDD_NOM), (9.85, (2.97, 3.30, 3.63), 3.3))
+        self.assertEqual([p[0] for p in M.PROCESS], list(PROCS))
+        for mos, cap, res in M.PROCESS:
+            self.assertEqual(cap, {"typical": "moscap_typical", "ff": "moscap_ff", "ss": "moscap_ss",
+                                   "fs": "moscap_ff", "sf": "moscap_ss"}[mos])
+            self.assertEqual(res, {"typical": "res_typical", "ff": "res_ff", "ss": "res_ss",
+                                   "fs": "res_ff", "sf": "res_ss"}[mos])
+        self.assertEqual(M.TEMPS, TEMPS)
+        points = M.points()
+        self.assertEqual(len(points), 3 * 5)                               # x 15 PVT points = 225 units to a deck
+        self.assertEqual((points[0], points[4], points[5]), ({"vdd": 2.97, "vpp": 9.5}, {"vdd": 2.97, "vpp": 9.85},
+                                                              {"vdd": 3.3, "vpp": 9.5}))   # VDD is the outer axis
+
+    def test_the_filament_draws_are_the_assumed_distributions(self):
+        params = M.RPSM.breakdown_params()
+        ohms = M.formed_ohms(params)
+        self.assertEqual((params["bd_rf_med"]["value"], params["bd_rf_sig"]["value"]), (1e4, 0.7))
+        self.assertAlmostEqual(ohms["zm3"], 1e4 * math.exp(-2.1), places=6)      # about 1.22 kohm
+        self.assertEqual(ohms["zp0"], 1e4)                                      # the median
+        self.assertAlmostEqual(ohms["zp3"], 1e4 * math.exp(2.1), places=6)       # about 81.7 kohm, bd_zrf_wc
+        self.assertEqual(params["bd_zrf_wc"]["value"], 3.0)
+        self.assertEqual(M.Z_SIGMAS, (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0))
+        self.assertEqual(M.Z_TAGS, ("zm3", "zm2", "zm1", "zp0", "zp1", "zp2", "zp3"))
+        self.assertEqual([c[0] for c in M.copies()], [M.INTACT, *M.Z_TAGS])
+        self.assertTrue(all(c[1] for c in M.copies()[1:]) and not M.copies()[0][1])
+        self.assertEqual(M.state(False), "bden=1 prog=0 dyn=0")
+        self.assertEqual(M.state(True, -3.0), "bden=1 prog=1 dyn=0 zrf=-3.000000")
+        self.assertNotIn("dyn=1", " ".join(M.state(f, z) for _, f, z in M.copies()))   # no copy integrates damage
+
+    def test_the_sample_grid_and_the_windows(self):
+        self.assertEqual(M.SAMPLES_NS, (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50))
+        self.assertEqual((M.DEADLINE_NS, M.DEADLINE_TAG, M.ttag(0.5), M.ttag(12)), (50.0, "p50", "p0p5", "p12"))
+        self.assertEqual((M.T0, M.T_OBS, M.T_EDGE, M.T_SET, M.T_STOP), (100e-9, 50e-9, 10e-9, 40e-9, 151e-9))
+        self.assertEqual((M.TRP_PS, M.TSTEP, M.CP_PAD, M.GMIN, M.AVG_NS, M.SETTLE_FRACTION),
+                         (10, 20e-12, 100e-15, 1e-13, 0.5, 0.01))
+        self.assertEqual(M.SETTLED, {"V": ("smn", "smx"), "A": ("sav", "sav")})
+
+    def test_the_observables_are_the_issues_list_with_the_current_in_both_branches(self):
+        self.assertEqual([o.name for o in M.OBS],
+                         ["V(RB_TOP)", "V(BL)", "V(VPP) - V(RB_TOP)", "V(RB_TOP) - V(BL)",
+                          "leg current, VPP feed", "leg current, BL branch"])
+        self.assertEqual([o.key for o in M.OBS if o.unit == "A"], ["ivpp", "ibl"])
+        self.assertEqual(M.FORMED_ABOVE, {"vrbt": False, "vbl": False, "dsw": True, "dbal": True, "ivpp": True, "ibl": True})
+
+    def test_a_unit_ngspice_did_not_converge_on_is_not_evidence(self):
+        good = rows("sig_bl")
+        self.assertTrue(M.DeckResult("sig_bl", "pass", [], good).ok)
+        self.assertEqual(good[0].flags, ())
+        flagged = M.DeckResult("sig_bl", "pass", [], good)
+        worst = next(r for r in flagged.rows if r.process == "ff" and r.temp_c == 27.0)
+        worst.values["in_vbl_p50"], worst.flags = 1.0, ("warning:nonconvergence",)
+        self.assertEqual(flagged.unconverged, [worst.corner_id])
+        self.assertEqual(flagged.flagged, [worst])
+        self.assertFalse(flagged.ok)
+        self.assertIn("**1 unit(s) did not converge and are not evidence**: " + worst.corner_id + ".",
+                      RENDER.deck_status("sig_bl", {"sig_bl": flagged}))
+        self.assertIn(f"**1 unit(s) carry an engine diagnostic**: `{worst.corner_id}` (warning:nonconvergence)",
+                      RENDER.deck_status("sig_bl", {"sig_bl": flagged}))
+        report = {"corners": [{"corner_id": "c", "process": "ff", "temperature_c": 27.0, "status": "pass",
+                               "diagnostics": [{"severity": "warning", "code": "timestep_too_small", "message": "x"}],
+                               "measurements": [{"name": "in_vbl_p50", "value": 1.0}]}]}
+        self.assertEqual(M.rows_of("d", report)[0].flags, ("warning:timestep_too_small",))
+        listed = M.DeckResult("sig_bl", "pass", [], M.rows_of("sig_bl", report))
+        self.assertEqual(listed.unconverged, [])
+        self.assertTrue(listed.ok)                                     # another diagnostic is listed, not refused
+        self.assertIn("carry an engine diagnostic**: `c` (warning:timestep_too_small)", RENDER.deck_status("sig_bl", {"sig_bl": listed}))
+
+    def test_render_only_refuses_a_deck_with_an_unconverged_unit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sig_bl").mkdir()
+            (root / "run-provenance.json").write_text(json.dumps({"decks": ["sig_bl"], "inputs": RE.input_hashes()}))
+            bad = M.DeckResult("sig_bl", "pass", [], rows("sig_bl"))
+            bad.rows[0].flags = ("warning:nonconvergence",)
+            wrote = []
+            with mock.patch.object(RE, "run_dir_for_rendering", return_value=root), \
+                    mock.patch.object(RE.M, "load_deck", return_value=bad), \
+                    mock.patch.object(RE.R, "write_once", side_effect=lambda *a: wrote.append(a)), \
+                    mock.patch.object(RE, "THIS_DIR", root):
+                self.assertEqual(RE.render_only(RECORD_ID, None), 1)
+            self.assertEqual(wrote, [])
+
+
+# ---------------------------------------------------------------------------
+# The rules, on synthetic readings
+# ---------------------------------------------------------------------------
+
+class Rules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.res = results()["sig_bl"]
+
+    def test_the_settle_time_holds_through_the_deadline(self):
+        row = self.res.rows[0]
+        self.assertEqual((M.settle_ns(row, "vrbt"), M.settle_ns(row, "vbl")), (3.0, 3.0))   # within 1 % of a 1 - exp(-2s) rise
+        self.assertEqual((M.settle_ns(row, "dsw"), M.settle_ns(row, "ivpp")), (4.0, 4.0))   # a decaying spike
+        late = M.Row("d", "x", "typical", 27.0, {}, "pass", dict(row.values))
+        late.values["in_vbl_p20"] = late.values["in_vbl_p50"] * 0.5                       # a late excursion
+        self.assertEqual(M.settle_ns(late, "vbl"), 25.0)
+        late.values["in_vbl_p40"] = None
+        self.assertIsNone(M.settle_ns(late, "vbl"))
+        self.assertIsNone(M.settle_ns(M.Row("d", "x", "typical", 27.0, {}, "pass", {}), "vbl"))
+
+    def test_the_separation_is_signed_and_names_the_binding_readings(self):
+        sep = M.gap(self.res.rows, "ibl", "p50", "p50", True)
+        self.assertAlmostEqual(sep.value, 7.6544e-05, places=10)        # the smallest formed current over the largest intact one
+        self.assertEqual(sep.intact.at, "sf/125C, VDD 2.97 V, VPP 9.5 V")
+        self.assertEqual(sep.formed.at, "sf/-40C, VDD 2.97 V, VPP 9.5 V, z = +3")
+        sep = M.gap(self.res.rows, "vbl", "smn", "smx", False)
+        self.assertAlmostEqual(sep.value, 0.2615, places=6)             # the lowest intact line over the highest formed one
+        self.assertEqual((sep.intact.at, sep.formed.at),
+                         ("sf/125C, VDD 2.97 V, VPP 9.5 V", "typical/-40C, VDD 2.97 V, VPP 9.85 V, z = +3"))
+        at9 = M.gap(RENDER.select(self.res.rows, vpp=9.5), "vbl", "smn", "smx", False)
+        self.assertAlmostEqual(at9.value, 0.6115, places=6)
+        self.assertEqual(at9.formed.at, "typical/-40C, VDD 2.97 V, VPP 9.5 V, z = +3")
+        one = M.gap(self.res.rows[:1], "dbal", "smn", "smx", True)
+        self.assertAlmostEqual(one.value, deadline_values("typical", -40.0, 9.5, True, 3.0)["dbal"]
+                               - deadline_values("typical", -40.0, 9.5, False, None)["dbal"], places=12)
+        blind = M.gap(self.res.rows, "ibl", M.SAMPLE_TAGS[0], M.SAMPLE_TAGS[0], True).value
+        self.assertLess(blind, 0)                                       # at 0.5 ns the intact charging current is on the formed side
+        self.assertGreater(M.gap(self.res.rows, "ibl", M.SAMPLE_TAGS[1], M.SAMPLE_TAGS[1], True).value, 0)
+
+    def test_a_missing_reading_is_no_separation(self):
+        hole = M.Row("d", "x", "typical", 27.0, {"vdd": 3.3, "vpp": 9.5}, "pass", dict(self.res.rows[0].values))
+        del hole.values[f"{M.INTACT}_ibl_p50"]
+        self.assertIsNone(M.gap([hole], "ibl", "p50", "p50", True).value)
+        self.assertIsNone(M.earliest_sustained([hole], "ibl")[0])
+        self.assertEqual(M.gap([hole], "ibl", "p50", "p50", True).intact.at, "-")
+        self.assertTrue(M.corner_separates(hole, "ibl"))           # the settled reading is still there
+        hole.values["zp3_ibl_sav"] = None
+        self.assertIsNone(M.corner_separates(hole, "ibl"))
+        self.assertIsNone(M.settled_gap([hole], "ibl", True).value)
+
+    def test_separating_at_every_corner_and_a_common_threshold_are_different_statements(self):
+        """V(RB_TOP) follows the pad: every corner separates on its own, the ladder as a whole does not."""
+        self.assertTrue(all(M.corner_separates(r, "vrbt") for r in self.res.rows))
+        self.assertLess(M.gap(self.res.rows, "vrbt", "smn", "smx", False).value, 0)
+        for vpp in M.PAD_V:
+            self.assertGreater(M.gap(RENDER.select(self.res.rows, vpp=vpp), "vrbt", "smn", "smx", False).value, 0)
+        self.assertTrue(all(M.corner_separates(r, "vbl") for r in self.res.rows))
+        self.assertGreater(M.gap(self.res.rows, "vbl", "smn", "smx", False).value, 0)
+
+    def test_sustained_means_every_later_sample(self):
+        self.assertEqual(M.sustained([-1.0, 1.0, 1.0]), 1)
+        self.assertEqual(M.sustained([1.0, -1.0, 1.0]), 2)
+        self.assertIsNone(M.sustained([-1.0, -1.0]))
+        self.assertIsNone(M.sustained([1.0, None]))
+        first, gaps = M.earliest_sustained(self.res.rows, "ibl")
+        self.assertEqual(first, 4.0)
+        self.assertEqual(len(gaps), len(M.SAMPLES_NS))
+        self.assertEqual(M.earliest_sustained(self.res.rows, "dsw")[0], 5.0)
+        self.assertEqual(M.earliest_sustained(self.res.rows, "vbl")[0], 3.0)
+        first, _gaps = M.earliest_sustained(self.res.rows, "vrbt")
+        self.assertIsNone(first)                                       # the ladder overlaps at the deadline
+
+    def test_fixed_midpoint_rejects_a_moving_gap_in_both_polarities(self):
+        row = M.Row("sig_bl", "test", "ss", 125, {"vdd": 2.97, "vpp": 9.5}, "pass", {})
+        for o, sign in (("ibl", 1), ("vbl", -1)):
+            for tag, formed, _ in M.copies():
+                base = sign * (10.0e-6 if formed else 0.0)
+                for suffix in M.SETTLED[M.OBS_UNITS[o]]:
+                    row.values[f"{tag}_{o}_{suffix}"] = base
+                for t in M.SAMPLES_NS:
+                    row.values[f"{tag}_{o}_{M.ttag(t)}"] = base + (90e-6 if t < 5 else 0)
+            timing = M.fixed_timing([row], o)
+            self.assertAlmostEqual(timing.threshold, sign * 5e-6)
+            self.assertTrue(all(g > 0 for g in timing.gaps))
+            self.assertEqual(timing.first, 5.0)
+            # Equality at an intermediate sample also breaks the valid interval.
+            row.values[f"in_{o}_p20"] = timing.threshold
+            self.assertEqual(M.fixed_timing([row], o).first, 25.0)
+
+    def test_the_settled_reading_of_a_current_is_its_window_mean_and_its_ring_is_measured(self):
+        row = self.res.rows[0]
+        self.assertEqual(M.settled(row, M.INTACT, M.OBS[1]), (row.get("in_vbl_smn"), row.get("in_vbl_smx")))
+        self.assertEqual(M.settled(row, "zp3", M.OBS[4]), (row.get("zp3_ivpp_sav"), row.get("zp3_ivpp_sav")))
+        self.assertAlmostEqual(M.ring(row, M.INTACT, M.OBS[4]), 1e-6, places=12)
+        self.assertIsNone(M.ring(row, M.INTACT, M.OBS[1]))
+
+
+# ---------------------------------------------------------------------------
+# The decks
+# ---------------------------------------------------------------------------
+
+class Decks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pdk = try_pdk()
+        if cls.pdk is None:
+            raise unittest.SkipTest("pinned gf180mcuD install not found (sim/harness/pdk.py)")
+        cls.tmp = tempfile.TemporaryDirectory(prefix="bd-decks-")
+        cls.built = {}
+        for deck in M.plan():
+            bdir = Path(cls.tmp.name) / deck.name
+            bdir.mkdir()
+            cls.built[deck.name] = (bdir, *DECKS.build(deck, cls.pdk, bdir))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def body(self, name):
+        return self.built[name][1]["body.spice"]
+
+    def test_swept_supply_keys_name_top_level_elements(self):
+        """klt refuses a key that names no element; the source is the card's first token."""
+        for name, (_bdir, files, _meas, supply) in self.built.items():
+            elements = {l.split()[0].lower() for l in files["body.spice"].splitlines() if l and not l.startswith(".")}
+            self.assertEqual(sorted(supply), ["vdd", "vpp"], name)
+            for key in supply:
+                self.assertIn(key, elements, f"{name}: {key}")
+            self.assertEqual(len({len(v) for v in supply.values()}), 1, name)     # index-zipped: equal lengths
+            self.assertEqual(len(supply["vpp"]), len(M.VDD_V) * len(M.PAD_V))
+            self.assertEqual((supply["vdd"][:5], supply["vpp"][:6]),
+                             ([2.97] * 5, [9.5, 9.6, 9.65, 9.75, 9.85, 9.5]))    # the pad ladder is the inner axis
+            self.assertEqual(list(files), ["body.spice"])
+
+    def test_requests_use_only_what_the_fleet_runner_has(self):
+        for deck in M.plan():
+            _bdir, _files, meas, supply = self.built[deck.name]
+            req = DECKS.request(self.pdk, deck, meas, supply)
+            self.assertLessEqual(set(req), REQUEST_KEYS, deck.name)
+            self.assertEqual((req["backend"], req["engine"]), ("batch", "ngspice"))
+            self.assertGreaterEqual(req["batch"]["capacity_wait_s"], 600)
+            self.assertEqual(req["corners"]["temperature_c"], list(M.TEMPS))
+            self.assertEqual(req["corners"]["supply_v"], supply)
+            self.assertTrue(all(set(m) == {"name", "spice", "unit"} and m["spice"].startswith(".meas tran ") for m in meas))
+            self.assertEqual(len({m["name"] for m in meas}), len(meas), deck.name)    # names are unique
+            self.assertEqual(req["analysis"], {"kind": "tran", "args": f"{M.fmt(M.TSTEP)} {M.fmt(M.T_STOP)} uic"})
+            procs = req["corners"]["process"]
+            self.assertEqual(len(procs), 5)
+            for p in procs:
+                self.assertEqual(p["sections"][0], p["name"], deck.name)  # the MOS section is never dropped
+                self.assertTrue(p["sections"][1].startswith("moscap_") and p["sections"][2].startswith("res_"))
+            self.assertEqual(req["models"]["lib"], "libs.tech/ngspice/sm141064.ngspice")
+            self.assertEqual(req["netlist"], "body.spice")
+            self.assertTrue(req["options"]["keep_artifacts"])
+
+    def test_each_deck_wraps_the_committed_path(self):
+        for name in DECK_NAMES:
+            body = self.body(name)
+            includes = re.findall(r"(?m)^\.include (\S+)$", body)
+            for target in WRAPPED:                       # a relative path from the deck's own directory
+                self.assertEqual(sum(i.endswith("/" + target) for i in includes), 1, (name, target))
+            self.assertEqual(len(includes), len(WRAPPED))
+            self.assertNotIn("bd_ebd", body)             # the checked-in parameter file, no sensitivity override
+            for line in ("VDD vdd 0 DC 3.3", "VPP vpp_pad 0 DC 9.5", "EVDDL vddl 0 vdd 0 1",
+                         "BVDDH vddh 0 V = 'v(vdd) + v(vpp_pad)'",                   # VDDH_I rides on the pad
+                         "BPEN prog_en 0 V = 'v(vdd)*v(ramp)'",
+                         "VREAD read_en 0 DC 0",                                  # READ_EN low: the section 1.2 interlock
+                         "ERSEL1 rsel1 0 vddl 0 1", "ECSEL1 csel1 0 vddl 0 1",     # site (1,1) selected
+                         "VRSEL0 rsel0 0 DC 0", "VRSEL2 rsel2 0 DC 0", "VCSEL0 csel0 0 DC 0", "VCSEL2 csel2 0 DC 0",
+                         ".options gmin=1.000000e-13", ".param t0=1.000000e-07", "VTRPS trps 0 DC 10"):
+                self.assertEqual(body.splitlines().count(line), 1, (name, line))
+            self.assertIn("design.ngspice", body)         # the global switches, inlined from the resolved PDK
+
+    def test_the_leg_drives_the_wired_side_and_the_other_side_is_held_at_zero(self):
+        for tag, _formed, _z in M.copies():
+            u = tag.upper()
+            for name, blg, plg in (("sig_bl", f"line_{tag}", "0"), ("sig_pl", "0", f"line_{tag}")):
+                body = self.body(name)
+                for i in range(3):
+                    self.assertIn(f"XPC_{u}_{i} {blg} cg_{tag}_{i} bl_{tag}_{i} 0 pg_n06", body)   # the column pass gate
+                    self.assertIn(f"XPR_{u}_{i} pl_{tag}_{i} wl_{tag}_{i} {plg} 0 pg_n06", body)   # the row pass gate
+                self.assertIn(f"XLEG_{u} prog_en read_en vdd 0 blg_{tag} vpp_{tag} program_leg", body)
+                self.assertIn(f"CBLG_{u} line_{tag} 0 1.000000e-13", body)
+                for i in range(3):                       # the committed selector subcircuits, shared selects
+                    self.assertIn(f"XLC_{u}_{i} csel{i} vddl 0 cg_{tag}_{i} cgb_{tag}_{i} vddh ls_hv06", body)
+                    self.assertIn(f"XLR_{u}_{i} rsel{i} vddl 0 wl_{tag}_{i} rgb_{tag}_{i} vddh ls_hv06", body)
+        self.assertIn("XPC_IN_1 line_in cg_in_1 bl_in_1 0 pg_n06", self.body("sig_bl"))
+        self.assertIn("XPR_IN_1 pl_in_1 wl_in_1 0 0 pg_n06", self.body("sig_bl"))
+        self.assertIn("XPC_IN_1 0 cg_in_1 bl_in_1 0 pg_n06", self.body("sig_pl"))
+        self.assertIn("XPR_IN_1 pl_in_1 wl_in_1 line_in 0 pg_n06", self.body("sig_pl"))
+        for name in DECK_NAMES:
+            self.assertNotIn("array_3x3", self.body(name))     # expanded, so the selected cell can carry the element
+
+    def test_the_selected_site_alone_carries_the_element_at_the_drawn_geometry(self):
+        geo, width = M.RPSM.drawn_geometry(), M.RPSM.access_widths()["drawn"]
+        self.assertAlmostEqual(width, 0.42e-6, places=15)
+        self.assertEqual((geo["gmin"]["wcap"], geo["g2x"]["wcap"]), (1.0e-6, 2.0e-6))
+        dims = f"wcap={{}} lcap={M.fmt(2.8e-7)} wacc={M.fmt(0.42e-6)} lacc={M.fmt(7.0e-7)}"
+        for name in DECK_NAMES:
+            body = self.body(name)
+            self.assertEqual(body.count("cell_candidate1_bd "), len(M.copies()))
+            for tag, formed, z in M.copies():
+                u = tag.upper()
+                cells = [l for l in body.splitlines() if l.startswith(f"Xc_{u}_")]
+                self.assertEqual(len(cells), 9, tag)
+                for r in range(3):
+                    for c in range(3):
+                        leaf = dims.format(M.fmt(1.0e-6 if (r + c) % 2 == 0 else 2.0e-6))
+                        site = f"Xc_{u}_{r}_{c} bl_{tag}_{c} wl_{tag}_{r} pl_{tag}_{r} 0 "
+                        if (r, c) == (1, 1):
+                            self.assertIn(site + "cell_candidate1_bd " + leaf + " " + M.state(formed, z), cells)
+                        else:
+                            self.assertIn(site + "cell_candidate1 " + leaf, cells)
+                self.assertNotIn(f"Xc_{u}_1_1 bl_{tag}_1 wl_{tag}_1 pl_{tag}_1 0 cell_candidate1 ", body)
+
+    def test_a_top_level_expression_never_reaches_a_port_node_through_the_instance(self):
+        """`xleg_in.bl` outside the expanded subcircuit is a new, isolated node: the run fails with a singular
+        matrix. A port is named where it lives; only the internal net RB_TOP goes through `xleg_`."""
+        for name in DECK_NAMES:
+            body = self.body(name)
+            self.assertNotRegex(body, r"xleg_\w+\.(bl|vpp|prog_en|read_en|vdd|vss)\b")
+            for tag, _formed, _z in M.copies():
+                self.assertIn(f"BDSW_{tag.upper()} dsw_{tag} 0 V = 'v(vpp_{tag})-v(xleg_{tag}.rb_top)'", body)
+                self.assertIn(f"BDBAL_{tag.upper()} dbal_{tag} 0 V = 'v(xleg_{tag}.rb_top)-v(blg_{tag})'", body)
+                self.assertIn(f"VAMM_{tag.upper()} vpp_pad vpp_{tag} 0 DC 0", body)      # the leg's VPP feed
+                self.assertIn(f"VLEG_{tag.upper()} blg_{tag} line_{tag} 0 DC 0", body)   # the leg's BL branch
+            self.assertEqual(body.count("vpp_pad"), 2 + len(M.copies()))    # the pad source, the ride drive, each copy's feed
+
+    def test_a_current_is_never_a_point_reading_and_a_voltage_is(self):
+        for name in DECK_NAMES:
+            meas = {m["name"]: m for m in self.built[name][2]}
+            currents = [m for m in meas.values() if re.search(r"\bi\(v(amm|leg)_", m["spice"])]
+            self.assertEqual(len(currents), 2 * len(M.copies()) * (len(M.SAMPLES_NS) + 6))
+            for m in currents:
+                q = m["spice"]
+                if " AVG " in q:
+                    frm, to = (float(x) for x in re.search(r"FROM=(\S+) TO=(\S+)$", q).groups())
+                    windows = [(M.T0 + s * 1e-9, M.AVG_NS * 1e-9) for s in M.SAMPLES_NS]
+                    windows += [(M.T0 - 1e-9, M.AVG_NS * 1e-9), (M.T0 + M.T_OBS, M.T_OBS - M.T_SET)]   # before the pulse; settled
+                    self.assertTrue(any(abs(to - end) < 1e-15 and abs((to - frm) - width) < 1e-15 for end, width in windows), q)
+                else:
+                    self.assertRegex(q, r"^\.meas tran \S+ (MIN|MAX) i\(v(amm|leg)_\S+\) FROM=\S+ TO=\S+$")  # a window extreme
+                self.assertNotIn("FIND", q)
+            self.assertEqual(meas["in_ivpp_p1"]["spice"],
+                             f".meas tran in_ivpp_p1 AVG i(vamm_in) FROM={M.fmt(M.T0 + 0.5e-9)} TO={M.fmt(M.T0 + 1e-9)}")
+            self.assertEqual(meas["in_ivpp_pre"]["spice"],
+                             f".meas tran in_ivpp_pre AVG i(vamm_in) FROM={M.fmt(M.T0 - 1.5e-9)} TO={M.fmt(M.T0 - 1e-9)}")
+            self.assertEqual(meas["in_ivpp_sav"]["spice"],
+                             f".meas tran in_ivpp_sav AVG i(vamm_in) FROM={M.fmt(M.T0 + 40e-9)} TO={M.fmt(M.T0 + 50e-9)}")
+            self.assertEqual(meas["in_ivpp_emx"]["spice"],
+                             f".meas tran in_ivpp_emx MAX i(vamm_in) FROM={M.fmt(M.T0)} TO={M.fmt(M.T0 + 10e-9)}")
+            voltages = [m for m in meas.values() if re.search(r"\bi\(", m["spice"]) is None and re.search(r"\bv\(", m["spice"])]
+            self.assertTrue(all(("FIND" in m["spice"]) or re.search(r" (MIN|MAX) ", m["spice"]) for m in voltages))
+            self.assertFalse(any("AVG" in m["spice"] for m in voltages))
+            self.assertEqual(meas["in_vbl_p50"]["spice"], f".meas tran in_vbl_p50 FIND v(blg_in) AT={M.fmt(M.T0 + 50e-9)}")
+            self.assertEqual(meas["zp3_dsw_emx"]["spice"],
+                             f".meas tran zp3_dsw_emx MAX v(dsw_zp3) FROM={M.fmt(M.T0)} TO={M.fmt(M.T0 + 10e-9)}")
+            self.assertEqual(meas["zp3_dsw_smn"]["spice"],
+                             f".meas tran zp3_dsw_smn MIN v(dsw_zp3) FROM={M.fmt(M.T0 + 40e-9)} TO={M.fmt(M.T0 + 50e-9)}")
+
+    def test_every_copy_observable_and_instant_is_read(self):
+        for name in DECK_NAMES:
+            meas = [m["name"] for m in self.built[name][2]]
+            for tag, _formed, _z in M.copies():
+                for o in M.OBS:
+                    self.assertEqual([n for n in meas if n.startswith(f"{tag}_{o.key}_")],
+                                     [f"{tag}_{o.key}_pre", *(f"{tag}_{o.key}_{M.ttag(s)}" for s in M.SAMPLES_NS),
+                                      f"{tag}_{o.key}_emn", f"{tag}_{o.key}_emx", f"{tag}_{o.key}_smn", f"{tag}_{o.key}_smx"]
+                                     + ([f"{tag}_{o.key}_sav"] if o.unit == "A" else []), (tag, o.key))
+                self.assertIn(f"{tag}_vcn", meas)                             # the selected cell's own nodes at the deadline
+                self.assertIn(f"{tag}_vcell", meas)
+            per_copy = len(M.OBS) * (len(M.SAMPLES_NS) + 5) + 2 + 2   # x (pre, 16 samples, 4 window extremes), 2 means, 2 cell nodes
+            self.assertEqual(len(meas), len(M.copies()) * per_copy)
+            self.assertEqual(len(meas), 1040)
+            self.assertEqual(set(meas), M.MEASUREMENT_NAMES)
+
+    def test_the_snapshot_wraps_every_committed_input(self):
+        snap = DECKS.snapshot()
+        for path in M.INPUTS:
+            self.assertIn(f"* ===== {path.relative_to(ROOT)} =====", snap)
+        self.assertEqual(len(M.INPUTS), 9)
+        self.assertEqual(sorted(p.name for p in M.INPUTS),
+                         sorted(["cell_candidate1.spice", "cell_candidates_bd.spice", "af_breakdown.spice",
+                                 "breakdown_params.spice", "reference.spice", "leg_interlock.spice", "program_leg.spice",
+                                 "ls_hv06.spice", "pg_n06.spice"]))
+
+
+# ---------------------------------------------------------------------------
+# The record
+# ---------------------------------------------------------------------------
+
+class Record(unittest.TestCase):
+    def test_partial_reports_cannot_publish_full_matrix_verdicts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exp = Path(tmp)
+            root = exp / "corners" / RECORD_ID
+            root.mkdir(parents=True)
+            (root / "run-provenance.json").write_text(json.dumps({**PROV, "inputs": RE.input_hashes()}))
+            results = {}
+            for name in DECK_NAMES:
+                directory = root / name
+                directory.mkdir()
+                supply = {"vdd": 2.97, "vpp": 9.5}
+                values = sig_values("ss", 125, supply)
+                corner = {"process": "ss", "temperature_c": 125, "supply_v": supply, "status": "pass",
+                          "measurements": [{"name": k, "value": v} for k, v in values.items()]}
+                (directory / "report.json").write_text(json.dumps({"status": "pass_partial", "corners": [corner]}))
+                results[name] = M.load_deck(name, directory)
+            with mock.patch.object(RE, "THIS_DIR", exp), redirect_stderr(StringIO()) as err:
+                self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)
+            self.assertIn("224 missing", err.getvalue())
+            self.assertFalse((exp / "records").exists())
+            self.assertFalse((exp / "netlist-snapshots").exists())
+            self.assertIn("Full-matrix verdicts are unavailable", "\n".join(RENDER.verdict_text(results["sig_bl"], "bl")))
+            self.assertIn("comparison is unavailable", "\n".join(RENDER.compare(results)))
+
+    def test_matrix_checks_keys_and_unit_status_even_when_count_matches(self):
+        units = rows("sig_bl")
+        res = M.DeckResult("sig_bl", "pass_partial", [], units)
+        self.assertIsNone(res.matrix_problem())
+        units[0] = units[1]
+        self.assertIn("1 missing, 0 unexpected, 1 repeated", res.matrix_problem())
+        units[-1].supply["vpp"] = 99
+        units[-1].status = "fail"
+        self.assertIn("2 missing, 1 unexpected, 1 repeated, 1 non-passing", res.matrix_problem())
+
+    def test_missing_timing_sample_is_distinct_from_a_measured_overlap(self):
+        result = results()
+        bl = result["sig_bl"]
+        del bl.rows[0].values["in_ibl_p2"]
+        self.assertIn("224 with every reading", RENDER.deck_status("sig_bl", result))
+        text = "\n".join(RENDER.verdict_text(bl, "bl"))
+        summary = next(l for l in text.splitlines() if l.startswith("| leg current, BL branch | above"))
+        self.assertIn("7.7e-05 | 3.827201e-05", summary)
+        self.assertTrue(summary.endswith(RENDER.MISSING + " |"))
+        self.assertIn("| leg current, BL branch | " + RENDER.MISSING + " | 4 ns at", text)
+        self.assertIn("Timing evidence is incomplete", text)
+        comparison = "\n".join(RENDER.compare(result))
+        self.assertIn("| leg current, BL branch | 7.7e-05 | 7.7e-05 | " + RENDER.MISSING + " | 4 ns", comparison)
+
+    def test_correct_appends_a_record_linked_to_the_verified_original_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            exp = repo / "sim" / M.EXPERIMENT
+            source = exp / "records" / f"{RECORD_ID}.md"
+            RE.R.write_once(source, "first record")
+            snapshot = exp / "netlist-snapshots" / f"{RECORD_ID}.spice"
+            RE.R.write_once(snapshot, DECKS.snapshot())
+            manifest = RE.ES.manifest_path(repo, M.EXPERIMENT, RECORD_ID)
+            RE.R.write_once(manifest, "{}")
+            prov = {**PROV, "inputs": RE.input_hashes(), "decks": ["sig_bl"]}
+            (exp / "run-provenance.json").write_text(json.dumps(prov))
+            res = M.DeckResult("sig_bl", "pass", [], rows("sig_bl"))
+            new_id = "20261206-000000-1234567"
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.object(RE.ES, "manifest_path", return_value=manifest), \
+                    mock.patch.object(RE, "run_dir_for_rendering", return_value=exp), \
+                    mock.patch.object(RE.M, "load_deck", return_value=res), \
+                    mock.patch.object(RE.R, "allocate_record_id", return_value=new_id):
+                self.assertEqual(RE.main(["--correct", RECORD_ID]), 0)
+                text = (exp / "records" / f"{new_id}.md").read_text()
+                self.assertIn(f"**Supersedes**: `{RECORD_ID}`", text)
+                self.assertIn(manifest.name, text)
+                self.assertIn(f"netlist-snapshots/{RECORD_ID}.spice", text)
+                del res.rows[0].values["in_ibl_p2"]
+                with redirect_stderr(StringIO()) as err:
+                    self.assertNotEqual(RE.main(["--correct", RECORD_ID]), 0)
+                self.assertIn("1 missing measurement(s): in_ibl_p2", err.getvalue())
+            self.assertEqual(source.read_text(), "first record")
+            self.assertEqual(snapshot.read_text(), DECKS.snapshot())
+
+    def test_each_draw_is_recoverable_at_each_vdd_in_a_single_pvt_row(self):
+        units = rows("sig_pl")
+        target = next(r for r in units if r.unit_key == ("ss", 125, 2.97, 9.5))
+        target.values.update(zp2_vbl_smn=1.234, zp2_vbl_smx=2.345)
+        lines = RENDER.corner_table(M.DeckResult("sig_pl", "pass", [], units), RENDER.OBS["vbl"])[0].splitlines()
+        self.assertEqual(len(lines[2:]), 225)
+        self.assertTrue(all(f"Formed, z = {RENDER.zs(z)}" in lines[0] for z in M.Z_SIGMAS))
+        index = lines[0].split(" | ").index("Formed, z = +2")
+        matched = [line for line in lines if line.startswith("| 9.5 | ss / 125 C |")]
+        self.assertEqual(len(matched), 3)
+        self.assertEqual(matched[0].split(" | ")[index], "1.234 .. 2.345")
+        self.assertNotIn("1.234 .. 2.345", matched[1])
+
+    def test_changed_input_refuses_render_and_resume_before_reusing_or_staging_decks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exp = Path(tmp)
+            root = exp / "corners" / RECORD_ID
+            root.mkdir(parents=True)
+            inputs = RE.input_hashes()
+            inputs["design/netlists/program_leg.spice"] = "a" * 64
+            (root / "run-provenance.json").write_text(json.dumps({**PROV, "inputs": inputs}))
+            args = Namespace(resume=RECORD_ID, only=None)
+            pdk = Namespace(variant_dir=exp / "gf180mcuD")
+            with mock.patch.object(RE, "THIS_DIR", exp), mock.patch.dict(RE.os.environ), \
+                    mock.patch.object(RE, "stage") as stage, mock.patch.object(RE, "submit") as submit, \
+                    redirect_stderr(StringIO()) as err:
+                self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)
+                self.assertNotEqual(RE.run(pdk, args), 0)
+            self.assertEqual(err.getvalue().count("input hashes differ for design/netlists/program_leg.spice"), 2)
+            stage.assert_not_called()
+            submit.assert_not_called()
+            self.assertFalse((exp / "netlist-snapshots").exists())
+            self.assertFalse((exp / "records").exists())
+
+    def test_the_verdicts_are_typed_from_the_readings(self):
+        text = "\n".join(RENDER.verdict_text(results()["sig_bl"], "bl"))
+        for row in ("| V(RB_TOP) | below | 9.500 .. 9.850 | 9.439 .. 9.839 | -0.339 | unavailable | - | yes, 225 of 225 | none (settled ranges overlap) |",
+                    "| V(BL) | below | 9.499 .. 9.850 | 6.292 .. 9.238 | 0.261 | 9.36875 | - | yes, 225 of 225 | 3 ns |",
+                    "| V(VPP) - V(RB_TOP) | above | 0.0000 .. 0.0000 | 0.0115 .. 0.0607 | 0.0115 | 0.005740801 | - | yes, 225 of 225 | 5 ns |",
+                    "| V(RB_TOP) - V(BL) | above | 0.0001 .. 0.0005 | 0.6000 .. 3.1500 | 0.5995 | 0.30025 | - | yes, 225 of 225 | 2 ns |",
+                    "| leg current, VPP feed | above | 1.0e-12 .. 1.5e-11 | 7.7e-05 .. 4.1e-04 | 7.7e-05 | 3.831028e-05 | 5.1e+06x | yes, 225 of 225 | 4 ns |",
+                    "| leg current, BL branch | above | 1.0e-12 .. 1.5e-11 | 7.7e-05 .. 4.0e-04 | 7.7e-05 | 3.827201e-05 | 5.1e+06x | yes, 225 of 225 | 4 ns |"):
+            self.assertIn(row, text)
+        self.assertIn("| V(RB_TOP) | 0.011 | 0.011 | 0.011 | 0.011 | 0.011 | -0.339 |", text)       # per pad voltage, then the ladder
+        self.assertIn("| V(RB_TOP) | 4 ns at 9.494259 | 4 ns at 9.594259 | 4 ns at 9.644259 | 4 ns at 9.744259 | 4 ns at 9.844259 | none (settled ranges overlap) |", text)
+        self.assertIn("| V(RB_TOP) | 9.500 | sf/125C, VDD 2.97 V, VPP 9.5 V | 9.839 | sf/-40C, VDD 2.97 V, VPP 9.85 V, z = +3 |", text)
+        self.assertIn("**Reading.** 6 of the 6 observables separate at every corner and quantile by the deadline: V(RB_TOP), "
+                      "V(BL), switch drop, ballast drop, leg current, VPP feed, leg current, BL branch. One common threshold "
+                      "over the whole 9.5 .. 9.85 V pad ladder holds for 5 of them: V(BL), switch drop, ballast drop, leg "
+                      "current, VPP feed, leg current, BL branch; it fails for V(RB_TOP), whose intact and formed ranges overlap "
+                      "across pad voltages or corners even where a single pad voltage may separate on its own", text)
+        self.assertIn("from 2 ns after `PROG_EN` at the soonest (ballast drop) and 5 ns at the latest (switch drop)", text)
+
+    def test_none_separates_is_a_valid_result(self):
+        res = M.DeckResult("sig_bl", "pass", [], overlapping_rows("sig_bl"))
+        text = "\n".join(RENDER.verdict_text(res, "bl"))
+        self.assertIn("| V(BL) | below | 9.499 .. 9.850 | 9.499 .. 9.850 | -0.350 | unavailable | - | no: 225 of 225 overlap | none (settled ranges overlap) |", text)
+        self.assertIn("| leg current, VPP feed | above | 1.0e-12 .. 1.5e-11 | 1.0e-12 .. 1.5e-11 | -1.4e-11 | unavailable | 0.0667x | "
+                      "no: 225 of 225 overlap | none (settled ranges overlap) |", text)
+        self.assertIn("**Reading.** 0 of the 6 observables separate at every corner and quantile by the deadline: none. "
+                      "V(RB_TOP), V(BL), switch drop, ballast drop, leg current, VPP feed, leg current, BL branch do not: "
+                      "225 unit(s) overlap, the first typical/-40C, VDD 2.97 V, VPP 9.5 V; typical/-40C, VDD 2.97 V, VPP 9.6 V; "
+                      "typical/-40C, VDD 2.97 V, VPP 9.65 V.", text)
+        self.assertIn("\"None separates\" is this orientation's result.", text)
+        self.assertIn("No fixed threshold is valid through the deadline over the whole ladder.", text)
+        self.assertNotIn("One common threshold", text)
+        record = RENDER.render(RECORD_ID, {"sig_bl": res}, {**PROV, "decks": ["sig_bl"]}, None)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_missing_reading_is_no_verdict_never_a_pass(self):
+        blank = rows("sig_bl")
+        for r in blank:
+            del r.values["zp3_ibl_sav"]
+        res = M.DeckResult("sig_bl", "pass", [], blank)
+        text = "\n".join(RENDER.verdict_text(res, "bl"))
+        self.assertIn("| leg current, BL branch | above | 1.0e-12 .. 1.5e-11 | a reading is missing; no verdict | "
+                      "a reading is missing; no verdict | a reading is missing; no verdict | - | a reading is missing; no verdict | "
+                      "a reading is missing; no verdict |", text)
+        self.assertIn("At least one reading a verdict needs is missing: no verdict is stated for this orientation.", text)
+        self.assertNotIn("**Reading.**", text)
+        hole = rows("sig_bl")
+        del hole[0].values["in_vbl_p20"]
+        text = "\n".join(RENDER.intact_table(M.DeckResult("sig_bl", "pass", [], hole)))
+        self.assertIn("| V(BL) | 0.000 .. 0.000 | 0.000 .. 9.850 | 9.499 .. 9.850 | - | a reading is missing; no verdict | n/a | - |", text)
+
+    def test_a_unit_that_carries_a_diagnostic_is_listed_in_the_record(self):
+        res = results()
+        worst = next(r for r in res["sig_pl"].rows if r.process == "ss" and r.temp_c == 125.0)
+        worst.values["in_vbl_p50"], worst.flags = 1.0, ("warning:timestep_too_small",)
+        record = RENDER.render(RECORD_ID, res, PROV, None)
+        self.assertIn("**sig_pl**: pass, 225 simulated units, 225 with every reading, **1 unit(s) carry an engine diagnostic**: "
+                      f"`{worst.corner_id}` (warning:timestep_too_small); fleet job `klt-sim-x`, runner klt `0.9.0`.",
+                      record)
+        self.assertIn("**2 deck(s), 450 simulated units, 1 carrying an engine diagnostic, each listed above.**", record)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_missing_decks_read_not_run(self):
+        record = RENDER.render(RECORD_ID, {}, PROV, None, complete=False)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+        self.assertIn("**sig_bl**: not run in this record.", record)
+        self.assertIn("it is not a complete run of `plan()`.", record)
+        self.assertEqual(record.count("Not run in this record."), 10)
+        self.assertIn("**0 deck(s), 0 simulated units, none carrying an engine diagnostic.**", record)
+        one = RENDER.render(RECORD_ID, {"sig_bl": results()["sig_bl"]}, {**PROV, "decks": ["sig_bl"]}, None)
+        self.assertEqual(list(CMT.mismatches(one)), [])
+        pl = one[one.index("## 5. PL-driven"):]
+        self.assertTrue(pl.startswith("## 5. PL-driven, bench swap (`sig_pl`): one table per observable\n\nNot run in this record."))
+        self.assertNotIn("### PL-driven, bench swap: ", one)
+        self.assertIn("## 4. BL-driven, as wired (`sig_bl`): one table per observable", one)
+        self.assertEqual(one.count("### BL-driven, as wired: "), 6)
+
+    def test_record_tables_are_well_formed_and_carry_the_record_fields(self):
+        record = RENDER.render(RECORD_ID, results(), PROV, "a note")
+        self.assertEqual(list(CMT.mismatches(record)), [])
+        for field in ("- **Record ID**: `" + RECORD_ID + "`", "- **Claim**: issue #813", "- **Netlist provenance**",
+                      "Working tree clean at run time, commit `abcdef0`.", "- **Statistical convention**: no Monte Carlo.",
+                      "1.225 kohm, 2.466 kohm, 4.966 kohm, 10 kohm, 20.14 kohm, 40.55 kohm, 81.66 kohm",
+                      "- **Corner matrix run**: `sig_bl`: 5 MOS sections x 3 temperatures x 3 VDD x 5 pad voltages",
+                      "- **Note**: a note", "## Decks", "## 1. What is measured", "## 2. Verdicts",
+                      "## 3. The intact cell through the edge (`in` copies)",
+                      "## 4. BL-driven, as wired (`sig_bl`): one table per observable",
+                      "## 5. PL-driven, bench swap (`sig_pl`): one table per observable",
+                      "## 6. The separation against time", "## 7. The selected cell at the deadline",
+                      "## Assumptions and limits", "- **Supersedes**: (none)", "klt-sim-x", "runner klt `0.9.0`",
+                      "**sig_bl**: pass, 225 simulated units, 225 with every reading, none carrying an engine diagnostic;",
+                      "**2 deck(s), 450 simulated units, none carrying an engine diagnostic.**",
+                      "> **PROVENANCE BANNER -- READ FIRST.** Every voltage and current below is **conditional on the ASSUMED "
+                      "breakdown statistics**",
+                      "`sig_pl` is the PL-driven comparison and is labeled apart from it in every table below",
+                      "`VDDH_I = VDD + VPP`, the `ride` drive that reaches the cell. `READ_EN` stays at 0 V for the whole run",
+                      "A current is never a point reading", "nothing here selects a pad voltage, a sensed quantity or a "
+                      "threshold, and nothing relaxes a limit",
+                      f"`manifests/artifacts/breakdown-detect-{RECORD_ID}.manifest.json`"):
+            self.assertIn(field, record)
+        self.assertNotIn("n/a", record)
+        self.assertNotIn("{dirty}", record)
+        for draw in ("z = +0", "| +0 |", ", +0,"):         # the median draw reads 0, never +0
+            self.assertNotIn(draw, record)
+        self.assertEqual(record.count("### BL-driven, as wired: "), 6)      # one table per observable
+        self.assertEqual(record.count("### PL-driven, bench swap: "), 6)
+        bl = record[record.index("## 4. BL-driven"):record.index("## 5. PL-driven")]
+        self.assertEqual(bl.count("| 9.5 | typical / -40 C |"), 18)  # 3 VDD values x 6 observables
+        self.assertEqual(bl.count("\n| 9.85 | sf / 125 C |"), 18)
+        self.assertIn("| V(BL) [V] | +3 | 8.858 .. 8.888 | 8.958 .. 8.988 | 9.008 .. 9.038 | 9.108 .. 9.138 | 9.208 .. 9.238 |", bl)
+        self.assertIn("| leg current, BL branch [A] | -3 | 3.8e-04 .. 4.0e-04 | 3.8e-04 .. 4.0e-04 | 3.8e-04 .. 4.0e-04 | "
+                      "3.8e-04 .. 4.0e-04 | 3.8e-04 .. 4.0e-04 |", bl)
+        intact = record[record.index("## 3. The intact cell"):record.index("## 4. BL-driven")]
+        self.assertIn("| V(BL) | 0.000 .. 0.000 | 0.000 .. 9.850 | 9.499 .. 9.850 | - | 3 .. 3 | 3 ns | typical/-40C, VDD 2.97 V, VPP 9.5 V |", intact)
+        self.assertIn("| leg current, VPP feed | 0.0e+00 .. 0.0e+00 | 0.0e+00 .. 1.0e-03 | 1.0e-12 .. 1.5e-11 | 1.0e-06 .. 1.0e-06 | 4 .. 4 | 4 ns | typical/-40C, VDD 2.97 V, VPP 9.5 V |", intact)
+        time = record[record.index("## 6. The separation against time"):record.index("## 7. The selected cell")]
+        self.assertIn("| 0.5 | 2.134 | 2.370 | -0.1642 | 0.4239 | -9.9e-05 | -9.9e-05 |", time)
+        self.assertIn("| 50 | -0.339 | 0.261 | 0.0115 | 0.5995 | 7.7e-05 | 7.7e-05 |", time)
+        cell = record[record.index("## 7. The selected cell"):record.index("## Assumptions and limits")]
+        self.assertIn("| 9.5 | intact | - | 0.000 .. 0.000 | 9.499 .. 9.500 |", cell)
+        self.assertIn("| 9.5 | formed, z = 0 | 10000 | 1.500 .. 1.575 | 7.896 .. 7.970 |", cell)
+        self.assertIn("| 9.5 | formed, z = +3 | 81662 | 0.600 .. 0.630 | 8.858 .. 8.888 |", cell)
+        self.assertIn("V(PL_1) at the deadline [V]", cell)
+
+
+if __name__ == "__main__":
+    unittest.main()
