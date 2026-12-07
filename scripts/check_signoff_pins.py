@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check signoff/manifest.json pins against the cited files' bytes.
 
-For every `evidence` citation part, three hashes must agree (issue #443):
+For every `evidence` or `historical_evidence` citation part, three hashes must agree (issue #443):
   1. the manifest's pinned `content_hash`,
   2. the cited envelope's recorded `provenance.input.content_hash`,
   3. the sha256 of the input bytes the envelope names.
@@ -132,15 +132,15 @@ def _functional_source_hash(root: Path, envelope: dict, order: list) -> str:
     return "sha256:" + hashlib.sha256("".join(digests).encode("ascii")).hexdigest()
 
 
-def citation_parts(evidence: dict) -> list[tuple[str, str, dict]]:
+def citation_parts(evidence: dict, section: str = "evidence") -> list[tuple[str, str, dict]]:
     """Expand compound (list) citations into (row, where, part) triples."""
     out = []
     for item, cited in evidence.items():
         if isinstance(cited, list):
-            out.extend((item, f"evidence[{item!r}][{n}]", part)
+            out.extend((item, f"{section}[{item!r}][{n}]", part)
                        for n, part in enumerate(cited))
         else:
-            out.append((item, f"evidence[{item!r}]", cited))
+            out.append((item, f"{section}[{item!r}]", cited))
     return out
 
 
@@ -158,15 +158,15 @@ def _load_manifest(manifest_path: Path) -> tuple[dict | None, list[str]]:
 
 
 def _check_evidence(root: Path, manifest: dict,
-                    manifest_path: Path) -> tuple[list[str], int]:
-    """(errors, citation-part count) for the 'evidence' block (#443)."""
-    evidence = manifest.get("evidence")
+                    manifest_path: Path, section: str) -> tuple[list[str], int]:
+    """Check the input pins of one block of row-keyed citations."""
+    evidence = manifest.get(section)
     if not isinstance(evidence, dict):
-        return [f"{manifest_path}: no 'evidence' object to check"], 0
+        return [f"{manifest_path}: no {section!r} object to check"], 0
 
     errs: list[str] = []
     rows = 0
-    for row, where, part in citation_parts(evidence):
+    for row, where, part in citation_parts(evidence, section):
         rows += 1
         if not isinstance(part, dict) or "file" not in part:
             continue  # command-backed citation; verify.sh governs hygiene
@@ -223,7 +223,7 @@ def _check_evidence(root: Path, manifest: dict,
                 f"!= input {ref} bytes (now {digest}) -- re-pin or regenerate"
             )
     if rows == 0:
-        errs.append(f"{manifest_path}: 'evidence' has no citation parts")
+        errs.append(f"{manifest_path}: {section!r} has no citation parts")
     return errs, rows
 
 
@@ -266,7 +266,11 @@ def _audit(root: Path, manifest_path: Path) -> tuple[list[str], int, int]:
     manifest, errs = _load_manifest(manifest_path)
     if errs:
         return errs, 0, 0
-    ev_errs, n_evidence = _check_evidence(root, manifest, manifest_path)
+    ev_errs, n_evidence = _check_evidence(root, manifest, manifest_path, "evidence")
+    if "historical_evidence" in manifest:
+        history_errs, n_history = _check_evidence(root, manifest, manifest_path, "historical_evidence")
+        ev_errs.extend(history_errs)
+        n_evidence += n_history
     supporting = manifest.get("supporting_evidence")
     n_supporting = len(supporting) if isinstance(supporting, list) else 0
     return ev_errs + verify_supporting(root, manifest), n_evidence, n_supporting

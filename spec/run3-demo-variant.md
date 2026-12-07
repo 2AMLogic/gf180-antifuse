@@ -106,12 +106,12 @@ Read the initial state over SPI (`1` bit on `RDATA[0]` per handshake). Write
 `PULSE_WIDTH`, arm via `CTRL` (`0x01`), then commit a separate `FIRE` (`0xF8`)
 frame. After `PROG_DONE`, issue `READ_STROBE` (`CTRL = 0x04`), wait for
 `READ_VALID` and read `RDATA[0]` on MISO, then re-read the matched intact
-controls. In the characterized N=32 digital macro, `clk` passed all 21
+controls. In the characterized N=32 digital macro (pre-#639, pre-A2), `clk` passed all 21
 port-level checks across all 15 PVT corners at `T_clk = 50 ns` (`20 MHz`;
 worst-case STA `Fmax = 20.26 MHz` at `ss_125C_1v62`, `65.81 MHz` at
 `ss_125C_3v00`), bounding SPI mode 0 `SCLK` (`f_clk >= 8 × f_SCLK`) to
 `≤ 2.5 MHz` at `20 MHz` `clk` (`ARM_TIMEOUT = 4096` `clk` cycles covers one
-16-edge frame down to `f_SCLK >= f_clk / 200`). `PULSE_WIDTH` counts `1..255`
+16-edge frame down to `f_SCLK >= f_clk / 200`). On that macro `PULSE_WIDTH` counts `1..255`
 `clk` cycles (`50 ns` to `12.75 µs` at `20 MHz`, reset `0x01`, `0x00`
 rejected), and `READ_STROBE` holds `read_en` for `READ_SETTLE = 8` `clk`
 cycles (`400 ns` at `20 MHz`) before sampling synchronized `sense_in`. The
@@ -170,11 +170,16 @@ The separate Region I Monte Carlo campaign used an assumed 8 V reference
 at 1 µs. At minimum access width its simulated success fraction rose from
 1.0% at 7.68 V to 51.3% at 8.00 V and 100% at 8.32 V. All three pulse
 voltages exceed the 6 V device tier. The campaign supplies no 6 V yield
-point. Its constant-field model gives a median time to breakdown of 31 s
-at 6 V across the oxide. Even the fastest allowed draw
-(`ubd = 10⁻⁶`) takes 3.96 ms at that field, beyond a single 12.75 µs
-maximum pulse at 20 MHz. A cell held at or below 6 V for that pulse cannot
-latch at any sampled quantile under those assumptions.
+point. For a fresh cell (initial damage `D₀ = 0`), the constant-field
+model gives a median time to breakdown of 31 s at 6 V across the oxide.
+The shortest calculated time to initiation is 3.96 ms at the model's
+quantile floor (`ubd = 10⁻⁶`). The smallest recorded Monte Carlo draw was
+0.0008. Under these assumptions, a fresh cell held at or below 6 V across
+the oxide reaches neither initiation nor latch within the pre-A2 12.75 µs
+or A2 3.27675 ms maximum single pulse at 20 MHz (bench plan §12). At the
+same field and quantile, a partly damaged cell has `(1 − D₀)` times the
+fresh-cell time left to initiation. At the quantile floor with `D₀ = 0.5`,
+that is about 1.98 ms, within A2's pulse range.
 [Region I yield record](../sim/programming-yield/records/20261013-200244-7932822.md) ·
 [Breakdown model](../design/breakdown/af_breakdown.spice) ·
 [Model parameters](../design/breakdown/breakdown_params.spice)

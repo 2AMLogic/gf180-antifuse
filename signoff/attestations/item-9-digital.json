@@ -24,7 +24,7 @@
         "role": "testbench",
         "path": "verification/cocotb/test_spi_regs.py",
         "passed": true,
-        "content_hash": "sha256:a8601cda3e866447eee5245ce0476c3d6b9237d1f97f18d4749e309ccb8cbf53"
+        "content_hash": "sha256:fe1c59f3c8aa06a259465b489cb7b386d568abf121d98f81f33557beaaf2d332"
       },
       {
         "check": "present",
@@ -38,14 +38,14 @@
         "role": "testbench",
         "path": "verification/run_spi_mutations.sh",
         "passed": true,
-        "content_hash": "sha256:a21bb903c5e918a96090c0c1951d335714690470ec655b237d29d43d01b56652"
+        "content_hash": "sha256:1ab8554038bb30b57fc35876f8c5f97c7b256dfcc7b62b45cea15d3db3658a88"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/run_spi_regs.sh",
         "passed": true,
-        "content_hash": "sha256:d19a91132872567d2e7b3f0acc40ad1cf0b6391b3c37c496db3c3e6c80215046"
+        "content_hash": "sha256:a44fea2f5495c98740524c63729060bfda52a9b0a9aa42481d05787b0d4f9f1c"
       },
       {
         "check": "present",
@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "verification/tb_antifuse_spi_regs.v",
         "passed": true,
-        "content_hash": "sha256:c6b69dc5b1dfa624fb53afece8633481d301319692fbc5fc7563bb7ad2eed9e5"
+        "content_hash": "sha256:98e6fb0577b256c2a08391fec8c1ef661b7b386aba068b2ce89120701dc6819a"
       },
       {
         "check": "command",

@@ -77,7 +77,8 @@ if mode == "sdf":
     else:
         sys.path.insert(0, str(Path("scripts").resolve()))
         from check_signoff_pins import verify_routed_sdf
-        citation = json.loads(Path("signoff/manifest.json").read_text())["evidence"]["7.digital"]
+        manifest = json.loads(Path("signoff/manifest.json").read_text())
+        citation = manifest["evidence"].get("7.digital") or manifest["historical_evidence"]["7.digital"]
         verify_routed_sdf(citation, r, Path(live_sdf) if live_sdf else None)
 else:
     assert e["sdf"] is None

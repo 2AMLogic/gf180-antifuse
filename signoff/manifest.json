@@ -6,24 +6,6 @@
       "file": "layout/array_32x32/layout.attest.json",
       "content_hash": "sha256:9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"
     },
-    "2.digital": {
-      "file": "rtl/pnr/antifuse_digital_top.attest.json",
-      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
-    },
-    "1.digital": {
-      "file": "signoff/attestations/item-1-digital.json",
-      "content_hash": "sha256:8dafc6f3c571ba85bb33813fb34e74bb932356192f5e28ae24dcd9f598a5b228"
-    },
-    "3.digital": {
-      "file": "rtl/pnr/antifuse_digital_top.drc.json",
-      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
-    },
-    "4.digital": {
-      "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
-      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
-      "gds": "rtl/pnr/antifuse_digital_top.gds",
-      "gds_pin": "rtl/pnr/antifuse_digital_top.gds.lvs.sha256"
-    },
     "3.analog": {
       "file": "layout/cell_candidate1/drc_native_report.json",
       "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
@@ -42,20 +24,6 @@
         "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
       }
     ],
-    "11.digital": [
-      {
-        "file": "layout/erc/digital_erc_report.json",
-        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
-      },
-      {
-        "file": "rtl/pnr/antifuse_digital_top.pnr.report.json",
-        "content_hash": "sha256:fbfd2c8044ecdee829d2f3f5b23904763bab8c38ef377848d0b9bf430ff8df4b"
-      },
-      {
-        "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
-        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
-      }
-    ],
     "9.digital": {
       "file": "signoff/attestations/item-9-digital.json",
       "content_hash": "sha256:0796bb43fd1d41c1b307ba4ce73c9dc8ff18a86c9c1a424a8c97a28306d9b0f7"
@@ -67,14 +35,26 @@
     "9.analog": {
       "file": "signoff/attestations/item-9-analog.json",
       "content_hash": "sha256:cb1aeea225c7bb04b37b62b1bd0143fcb32ba755e0fcb874cbbd2e2e5efff7d1"
+    }
+  },
+  "historical_evidence": {
+    "1.digital": {
+      "file": "signoff/attestations/item-1-digital.json",
+      "content_hash": "sha256:8dafc6f3c571ba85bb33813fb34e74bb932356192f5e28ae24dcd9f598a5b228"
     },
-    "10.analog": {
-      "file": "signoff/attestations/item-10.json",
-      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
+    "2.digital": {
+      "file": "rtl/pnr/antifuse_digital_top.attest.json",
+      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
     },
-    "10.digital": {
-      "file": "signoff/attestations/item-10.json",
-      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
+    "3.digital": {
+      "file": "rtl/pnr/antifuse_digital_top.drc.json",
+      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
+    },
+    "4.digital": {
+      "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
+      "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
+      "gds": "rtl/pnr/antifuse_digital_top.gds",
+      "gds_pin": "rtl/pnr/antifuse_digital_top.gds.lvs.sha256"
     },
     "7.digital": {
       "file": "verification/cocotb/report_digital_top_sdf.json",
@@ -88,10 +68,30 @@
     },
     "8.digital": {
       "file": "signoff/attestations/item-8-digital.json",
-      "content_hash": "sha256:14bb5035fc06aeba9eb88e1ee7dd1431d80abeb7f545101ae6a7455bfa7f7aec"
-    }
+      "content_hash": "sha256:15433c4718381354cca24c7017a362ef3709e5ff8558b17273dea096fbe21a9e"
+    },
+    "11.digital": [
+      {
+        "file": "layout/erc/digital_erc_report.json",
+        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
+      },
+      {
+        "file": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+        "content_hash": "sha256:fbfd2c8044ecdee829d2f3f5b23904763bab8c38ef377848d0b9bf430ff8df4b"
+      },
+      {
+        "file": "rtl/pnr/antifuse_digital_top.lvs.report.json",
+        "content_hash": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5"
+      }
+    ]
   },
   "supporting_evidence": [
+    {
+      "file": "signoff/attestations/item-8-digital.json",
+      "kind": "generic",
+      "content_hash": "sha256:f7f3978406e821aabe9df2c6a5d99806abd6db926e3662737378133480e77209",
+      "backs": "Routed N=32 digital characterization before the pump interface (#639) and A2 (#780)."
+    },
     {
       "file": "sim/cell-device-characterization/klt/runs/20261009-014137-8d6e70b/c1_access-2x_cap-2x/ioff/report.json",
       "kind": "sim",
@@ -258,7 +258,7 @@
       "file": "verification/cocotb/report_digital_top.json",
       "kind": "functional-verification",
       "content_hash": "sha256:8d2488d31aaa6ea58aa943009e0abd2b273fffc9c1cd5073c49ec28044df80c6",
-      "backs": "zero-delay gate-level klt functional-verification of the routed antifuse_digital_top netlist with PDK cell models, N=32: 21/21 tests pass (SPI registers plus row/column decoder one-hot coverage through ports only); the separate SDF-annotated report is cited under 7.digital."
+      "backs": "zero-delay gate-level klt functional-verification of the routed antifuse_digital_top netlist with PDK cell models, N=32: 21/21 tests pass (SPI registers plus row/column decoder one-hot coverage through ports only); the SDF-annotated report for this pre-A2 macro is in historical_evidence."
     },
     {
       "file": "layout/cell_candidate1/pex/pex_report.json",

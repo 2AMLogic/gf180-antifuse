@@ -1,6 +1,6 @@
 # Routed antifuse digital characterization
 
-The N=32 SPI register and row/column decoder macro passed all 21 port-level cases at each of 15 PVT corners at the 50 ns implementation clock. Area, Fmax and power are reported measurements or estimates with no ratified product limits. Power uses engine-default switching activity with routed SPEF parasitics.
+The routed N=32 macro predates the pump interface (#639) and A2 breakdown capture (#780). Routed timing and functional characterization of those additions is pending. The SPI register and row/column decoder macro passed all 21 port-level cases at each of 15 PVT corners at the 50 ns implementation clock. Area, Fmax and power are reported measurements or estimates with no ratified product limits. Power uses engine-default switching activity with routed SPEF parasitics.
 
 The core occupies 44,211.3 µm² inside a 54,333.3 µm² die. SPEF annotation covered 550/550 design nets. Seven floating clock loads have no sinks. Four first-stage asynchronous endpoints are unconstrained: u_regs/_730_/D, u_regs/_733_/D, u_regs/_736_/D, u_regs/_738_/D. Setup and hold each had zero violations on constrained paths. The committed STA uses the ideal clock model.
 
@@ -58,8 +58,8 @@ The [campaign](sdf-campaign.json) records every named test outcome, SDF digest, 
 | `rtl/sta/antifuse_digital_top.spef` | `a59e2060cb56275f4079b8cc6a6b9da8822e0ccbe8b8043fc193da79f657bde7` |
 | `rtl/sta/antifuse_digital_top.sta.json` | `05a6b3ef412a5efc597df1e502c921491e34a69ace30983ad3dd65b7edc402c4` |
 | `rtl/sta/antifuse_digital_top.sta.report.json` | `9b53d36ec5c69bbb022ed3bfa1ebb9a6a57e0840b0a221d9d35e5feee625d6a2` |
-| `spec/architecture.md` | `d9f3ca783bf3cefa888b639a218e9ebc2f06fa7f08cbb2a04e65aa90a27bb160` |
-| `spec/spi-register-implementation-decision.md` | `da52c7e02bfb9bee56a57a9c6f6c36c45ec37f1650cddb1124dbc7fd61f3623a` |
+| `spec/architecture.md` | `420f001747595b07485b815192be63df78f9e3e3f03b7bbc62148e84f734082a` |
+| `spec/spi-register-implementation-decision.md` | `9af89a0c610cc9c6b9a740b5cf9d36f1a7fcc446cdcc0594253f796c69dd70dc` |
 | `verification/cocotb/report_digital_top.json` | `8d2488d31aaa6ea58aa943009e0abd2b273fffc9c1cd5073c49ec28044df80c6` |
 | `verification/cocotb/report_digital_top_sdf.json` | `fcb51d4dce710bd6029c84d6ad6e19cb92250b145f7b2fd860eafd4ae40f2803` |
 | `verification/cocotb/request_digital_top_sdf.json` | `61eec4690dd6220728f528e3b145a600a4ec487b5bb7273c2de7cce5ef97f682` |

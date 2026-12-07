@@ -28,15 +28,16 @@ fi
 sim_setup
 status=0
 
-# name  N  READ_SETTLE  ARM_TIMEOUT  PUMP_WAIT_EN
+# name  N  READ_SETTLE  ARM_TIMEOUT  PUMP_WAIT_EN  clk half period (ns)
 run_cfg() {
-    local n=$1 settle=$2 to=$3 pwait=${4:-0}
-    echo "=== config N=$n READ_SETTLE=$settle ARM_TIMEOUT=$to PUMP_WAIT_EN=$pwait ==="
-    sim_run "${n}_${pwait}" \
+    local n=$1 settle=$2 to=$3 pwait=${4:-0} half=${5:-5}
+    echo "=== config N=$n READ_SETTLE=$settle ARM_TIMEOUT=$to PUMP_WAIT_EN=$pwait clk_half_ns=$half ==="
+    sim_run "${n}_${pwait}_${half}" \
         -Ptb_antifuse_spi_regs.TB_N="$n" \
         -Ptb_antifuse_spi_regs.TB_SETTLE="$settle" \
         -Ptb_antifuse_spi_regs.TB_TIMEOUT="$to" \
         -Ptb_antifuse_spi_regs.TB_PUMP_WAIT="$pwait" \
+        -Ptb_antifuse_spi_regs.TB_HALF="$half" \
         "$tb" "$rtl" || status=1
 }
 
@@ -45,6 +46,7 @@ if [ "${1:-}" != "--quick" ]; then
     run_cfg 3 8 4096 1  # nine-bit Run 3 demo with HV pump enable and pump_ready qualification (#639)
     run_cfg 3 8 4096 0  # nine-bit Run 3 demo with external VPP fallback (pump_ready bypassed)
     run_cfg 20 200 2048 0   # second supported N (non power of two, 5-bit address), long settle for BUSY-write tests
+    run_cfg 32 8 4096 0 25  # the N = 32 design at the 20 MHz bench clock (50 ns period): time-to-breakdown figures in ns (#780)
 fi
 
 if [ $status -eq 0 ]; then echo "ALL CONFIGURATIONS PASSED"; else echo "SUITE FAILED"; fi

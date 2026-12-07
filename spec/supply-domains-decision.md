@@ -108,9 +108,16 @@ never sees the programming voltage directly (`spec/architecture.md` §5,
 2. `VPP` is not routed to any `gf180mcu_fd_io` SPI pad. The program-voltage
    pad is a separate, dedicated pad (`spec/program-voltage-decision.md`
    "Answer").
-3. The read leg is disabled for the whole armed state, so the sense path
-   (rows 10 and 11) is never exposed to a program-voltage transient
-   (`spec/architecture.md` §1.2, `READ_EN = NOT(PROG_EN OR PROG_ARMED)`).
+3. The sense path (rows 10 and 11), including the sense amplifier, must
+   never be exposed to a program-voltage transient. An accepted
+   `READ_STROBE` sets `RD_BUSY`. The controller drives
+   `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`, holding the read
+   switch off throughout ARM, pump wait and the program pulse
+   ([architecture §1.2](architecture.md#12-shared-bit-line-mutually-exclusive-programread-legs)).
+   The switch's source is wired directly to the bit line and still sees
+   the program transient while the channel is off. Physical verification
+   of sense-amplifier protection at the proposed pad bias remains open
+   under [OI-11](#oi-11).
 4. Every row and column decoder output is actively driven at all times,
    never high-impedance (`spec/architecture.md` §3 item 1).
 
@@ -159,6 +166,44 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`spec/cell-candidates.md` open questions; `spec/program-voltage-decision.md`
   "Reconsideration triggers"). Rows 3 to 5 carry no number until then, and
   this record is to be revisited when they exist.
+- <a name="oi-11"></a>**OI-11 Read-leg stress and sense-path coupling.** Qualify
+  the read leg's terminal stresses, the transient at the sense-amplifier
+  input and silicon lifetime at the proposed 9.60 V `VPP` pad bias
+  across the operating corners. The extracted
+  program transient with a 6.0 V pad reached a peak gate-to-source voltage
+  magnitude of 6.415 V on each of the five read-switch fingers
+  (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit,
+  and 6.414 V source-to-bulk on each finger (`rsw_sb_f0` through `rsw_sb_f4`,
+  a junction stress rather than an oxide stress), also over 6 V.
+  The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both
+  legs at 9.60 V. Across its five sentinel corners the worst transient
+  peak magnitudes are 10.3591 V gate-to-source on the 6 V read switch
+  (`low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL` clamp
+  (`high_hot`). These are simulated device-limit violations. Qualification
+  still requires the sense-input waveform and lifetime evidence.
+
+  *Acceptance bound (read-switch gate oxide).* No 9.60 V hold qualifies
+  until the cumulative time the read switch spends above its 6.0 V rating,
+  summed over every program pulse, retry and pump wait on one die, is shown
+  to stay below a stated ceiling. Under the repo's assumed E-model
+  (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm at 1 µs,
+  3 decades per MV/cm, Weibull `bd_beta` 1.5; assumed, not gf180 numbers),
+  10.3591 V across the 15.2 nm oxide is 6.82 MV/cm. That gives a median time
+  to breakdown of about 3.6e3 s and a 1e-6 per-instance quantile of about
+  0.45 s, which is the ceiling for this item. One full-width A2 pulse
+  (3.28 ms at 20 MHz) is about 1/140 of it, so a retry campaign reaches it
+  cumulatively. Qualification must therefore report the measured
+  above-rating time per pulse (not the programmed width), the retry count
+  that bounds the campaign, and their product against the ceiling. The
+  gf180mcu design manual allows excursions above the DC gate rating only at
+  a lifetime-bounded duty cycle it does not number; this bound is that
+  calculation under the assumed model and is replaced by silicon lifetime
+  data when it exists. It does not cover `rsw_sb` (junction) or the program
+  switch and shifters (bench plan §12).
+  [Read-leg netlist](../design/netlists/read_leg.spice)
+  · [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
+  · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+  · [Per-corner voltages](../sim/demo-pump-integration/records/pump-integration.json).
 
 ## References
 
@@ -174,7 +219,10 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
 ## Decision
 
 Ratify rows 1 to 17 and the domain-crossing rule as the single supply and
-return net inventory for this block, and ratify OI-1 to OI-10 as the named
-unresolved items. No voltage is chosen, no existing ratified text is relaxed,
-and the `klt erc` supply spec is not drafted here; it follows once this
-inventory is ratified and layout exists.
+return net inventory for this block. The SPI and logic domain must remain
+electrically isolated from the programming rail. Rule 3 requires both the
+digital read inhibit and protection of the sense amplifier from program-voltage
+transients. The simulated read-leg limit violations and the remaining
+qualification at the proposed 9.60 V pad bias are recorded in [OI-11](#oi-11).
+OI-1 through OI-11 are the named unresolved items. The `klt erc` supply
+spec follows this inventory once layout exists.

@@ -35,7 +35,7 @@ OWN_SETUP = ("missing tool", "mktemp", "compile failed")
 # (runner, arguments, configurations it simulates)
 RUNNERS = (
     ("run_decode.sh", (), 5),
-    ("run_spi_regs.sh", (), 4),
+    ("run_spi_regs.sh", (), 5),
     ("run_spi_regs.sh", ("--quick",), 1),
 )
 

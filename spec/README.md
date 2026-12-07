@@ -27,7 +27,7 @@ Ratified targets, the split-axis plan, and decision records. Spec changes land h
 - [`hv-pad-protection-decision.md`](hv-pad-protection-decision.md) — program-voltage pad and protection approach for the Run 3 test chip (proposed)
 - [`program-bias-scheme-proposed-decision.md`](program-bias-scheme-proposed-decision.md) — program bias scheme against access-device ratings (proposed)
 - [`tddb-weibull-plan-proposed.md`](tddb-weibull-plan-proposed.md) — constant-voltage time-to-breakdown and sub-programming soak plan (proposed)
-- [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) — time-to-breakdown capture: the breakdown-detect finding, no on-die signal to time (proposed; nothing built)
+- [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md) — time-to-breakdown capture: the breakdown-detect finding (no on-die signal to time) and the digital capture built against an abstract `bd_detect` input, register-map amendment A2 (proposed; the detect front end is #783)
 - [`breakdown-detect-decision.md`](breakdown-detect-decision.md) — breakdown-detect front end: the sensed quantity (the ballast drop), the switched-divider sense element with a dedicated static threshold element, the targets and the port list that parts 3 to 7 of #783 build to (design-stage decision; nothing drawn or simulated yet)
 - [`vbd-sensitivity-comparison-proposed.md`](vbd-sensitivity-comparison-proposed.md) — program and read evidence at sourced V_bd sensitivity points (proposed)
 - [`path-exception-decision.md`](path-exception-decision.md) — one-time rewrite of machine-path prefixes in 28 committed reports: the bounded exception to append-only evidence, how it was checked, and what it does not cover (#759)

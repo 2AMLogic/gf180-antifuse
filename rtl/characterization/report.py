@@ -225,7 +225,7 @@ def render():
     lines = [
         "# Routed antifuse digital characterization",
         "",
-        "The N=32 SPI register and row/column decoder macro passed all 21 port-level cases at each of 15 PVT corners at the 50 ns implementation clock. Area, Fmax and power are reported measurements or estimates with no ratified product limits. Power uses engine-default switching activity with routed SPEF parasitics.",
+        "The routed N=32 macro predates the pump interface (#639) and A2 breakdown capture (#780). Routed timing and functional characterization of those additions is pending. The SPI register and row/column decoder macro passed all 21 port-level cases at each of 15 PVT corners at the 50 ns implementation clock. Area, Fmax and power are reported measurements or estimates with no ratified product limits. Power uses engine-default switching activity with routed SPEF parasitics.",
         "",
         f"The core occupies {pnr['core_area_um2']:,.1f} µm² inside a {pnr['die_area_um2']:,.1f} µm² die. SPEF annotation covered 550/550 design nets. Seven floating clock loads have no sinks. Four first-stage asynchronous endpoints are unconstrained: {', '.join(ASYNC)}. Setup and hold each had zero violations on constrained paths. The committed STA uses the {sta['clock_mode']} clock model.",
         "",
@@ -298,7 +298,7 @@ def render():
         "kind": "generic",
         "t1_item": 8,
         "status": "pass",
-        "summary": "Routed digital characterization across 15 PVT corners, including Fmax, area, power and SPI functional outcomes.",
+        "summary": "Pre-#639, pre-A2 routed N=32 macro only: Fmax, area, power and SPI functional outcomes across 15 PVT corners. Routed characterization of the pump interface and breakdown capture is pending.",
         "source": REPORT,
         "provenance": {
             "input": {

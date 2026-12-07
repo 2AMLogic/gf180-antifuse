@@ -12,6 +12,9 @@ region map, `VPP` generation or the SPI register map is decided here.
 **Revision 2026-12-05 (#780).** Adds section 5: the leg has no
 breakdown-detect output. Nothing above it changes.
 
+**Revision 2026-12-06 (#780).** Section 5 notes that the digital capture is
+built against an abstract `bd_detect` input. Nothing above it changes.
+
 ## 1. What the legs are
 
 - **Program leg**: `VPP` -> high-side `pfet_06v0` switch -> `ppolyf_u_2k_6p0`
@@ -22,11 +25,12 @@ breakdown-detect output. Nothing above it changes.
   copy meets `I_ref` (bench-supplied current into an `nfet_03v3` mirror) at
   node `SENSE`; two inverters give `RDATA` (1 = bit-line current above
   `I_ref`).
-- **Interlock** (inside both legs): `PON = PROG_EN & ~READ_EN`,
-  `RON = READ_EN & ~PROG_EN`. This is a second, local line of defence behind
-  the upstream `READ_EN = NOT(PROG_EN OR PROG_ARM)` of `spec/architecture.md`
-  1.2 (which is unchanged and still required): if both enables are ever
-  asserted, both legs are OFF at the bit line.
+- **Interlock** (inside both legs). `PON = PROG_EN & ~READ_EN` and
+  `RON = READ_EN & ~PROG_EN`. Upstream, an accepted `READ_STROBE` sets
+  `RD_BUSY`, and the controller drives
+  `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`
+  (`spec/architecture.md` §1.2). The local interlock turns both legs off at
+  the bit line if both enables are asserted.
 
 ### Interface constraints this design introduces (to be honoured upstream)
 
@@ -126,16 +130,23 @@ document or measurement closes this.
 
 The leg has none. `program_leg` exposes `PROG_EN`, `READ_EN`, `VDD`, `VSS`,
 `BL` and `VPP`; its internal nodes are the interlock output (`PON`), the
-switch gate drive (`PG`) and the ballast top (`RB_TOP`). No sense element
-develops the leg current and no node is brought out as a detect, so the
+switch gate drive (`PG`) and the ballast top (`RB_TOP`). The ballast
+develops a voltage across `RB_TOP` and `BL` proportional to leg current.
+No circuit converts that voltage to a logic-level detect, so the
 time-to-breakdown capture of #780 has no signal to latch on this die. The
 read leg's comparator cannot stand in: `RON` cuts its path from the bit line
 for the whole armed state (section 1), as `spec/architecture.md` 1.2
 requires.
 
-At breakdown two quantities move, both in the pad-voltage domain: the leg
-current and the voltage on the switched line (`BL`). A detect therefore needs
-a sense element and a threshold element ahead of the digital capture: a new
+As the filament draws current, the conducting switch drops voltage from
+`VPP` to `RB_TOP` and the ballast drops voltage from there to `BL`.
+Sensing that current or voltage in the pad domain and producing a logic
+threshold decision for the digital capture requires a new
 analog block, filed as #783 and not designed here. Finding, recorded figures
 and the requirement on that block:
 [`time-to-breakdown-decision.md`](time-to-breakdown-decision.md).
+
+The digital capture is built against an abstract `bd_detect` input
+(amendment A2 of `spec/architecture.md` section 5, section 7 of the decision
+record). This leg still produces no detect, so that input has no driver on
+the die until #783 lands.

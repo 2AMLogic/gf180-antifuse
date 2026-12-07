@@ -235,6 +235,21 @@ class PlaceAndRouteInputTests(unittest.TestCase):
 
 
 class StalePinTests(unittest.TestCase):
+    def test_historical_pin_is_checked_after_credit_is_withdrawn(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = build_tree(td)
+            path = root / "signoff/manifest.json"
+            manifest = json.loads(path.read_text())
+            citation = manifest["evidence"].pop("1.digital")
+            manifest["historical_evidence"] = {"1.digital": citation}
+            write(path, manifest)
+            self.assertEqual(csp.check_pins(root), [])
+            citation["content_hash"] = "sha256:" + "0" * 64
+            write(path, manifest)
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn("historical_evidence['1.digital']", errs[0])
+
     def test_stale_pin_on_failing_row_is_reported(self):
         """The #443 case: a row whose envelope grades check_failed renders no
         citation in report.json, so the grader's --check misses a stale pin."""

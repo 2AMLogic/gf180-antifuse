@@ -84,7 +84,9 @@ with open(report_path) as fh:
 
 # Item 11's compound citation is a list of {file, content_hash} parts (klt erc
 # plus item 4's LVS report); check each part exactly as a single citation.
-checks = citation_parts(manifest.get("evidence") or {})
+checks = []
+for section in ("evidence", "historical_evidence"):
+    checks.extend(citation_parts(manifest.get(section) or {}, section))
 
 for item, where, entry in checks:
     match = re.fullmatch(r"(\d+)(?:\.(analog|digital))?", str(item))
@@ -139,8 +141,11 @@ if problems:
         print(f"signoff/verify.sh: {problem}", file=sys.stderr)
     sys.exit(1)
 
-# Recompute a cited digital characterization from its actual measurements.
-if "8.digital" in manifest.get("evidence", {}):
+# Replay the routed measurements even while their envelope is historical support.
+if "8.digital" in manifest.get("evidence", {}) or any(
+    entry["file"] == "signoff/attestations/item-8-digital.json"
+    for entry in (manifest.get("supporting_evidence") or [])
+):
     subprocess.run([sys.executable, os.path.join(repo_root, "rtl/characterization/report.py")], check=True)
 PY
 
