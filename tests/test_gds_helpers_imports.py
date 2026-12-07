@@ -1,4 +1,4 @@
-"""Import-smoke tests for every gds_helpers consumer (issue #683).
+"""Import-smoke tests for every gds_helpers consumer (issues #683, #839).
 
 tests/test_demo_legs.py and tests/test_demo_analog.py load two of the
 generators in-process with klayout.db stubbed, but the first script loaded
@@ -12,6 +12,9 @@ in the test process the first script loaded would do the same for the rest.
 The stub and the sibling modules the runners import by bare name (check,
 generate, regions) never reach the test process either. No klayout wheel and
 no PDK are needed: the scripts do their work under `if __name__ == "__main__"`.
+Issue #839: both Run 3 generators (demo_legs, test_path) bind the seed
+copier ``add_leaf`` itself, the one that draws the resistor's Dualgate
+enclosure, where demo_legs used to keep a wrapper of the same name.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -30,11 +33,12 @@ HELPERS = LAYOUT / "gds_helpers.py"
 # wrapper of the same name)
 SCRIPTS = (
     (LAYOUT / "array_addressing/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
-    (LAYOUT / "demo_legs/generate.py", None, ("add_leaf as seed_leaf", "check_stream", "read_top_pins",
-                                               "sort_instances_yx", "via", "wire", "write_gds")),
+    (LAYOUT / "demo_legs/generate.py", None, ("add_leaf", "check_stream", "read_top_pins",
+                                              "sort_instances_yx", "via", "wire", "write_gds")),
     (LAYOUT / "demo_analog/generate.py", None, ("check_stream", "wire", "write_gds")),
     (LAYOUT / "demo_analog/check.py", None, ("metal_stack_graph",)),
     (LAYOUT / "test_path/check.py", None, ("metal_stack_graph", "write_gds")),
+    (LAYOUT / "test_path/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
     (LAYOUT / "demo_legs/native_lvs.py", None, ("write_gds",)),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),

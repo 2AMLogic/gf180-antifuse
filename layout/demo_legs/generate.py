@@ -19,13 +19,12 @@ from pathlib import Path
 import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-NETLISTS = ROOT / "design/netlists"
 KLT = Path(sys.executable).with_name("klt")
 sys.path.insert(0, str(HERE.parent))
-from gds_helpers import add_leaf as seed_leaf
-from gds_helpers import check_stream, read_top_pins, sort_instances_yx, via, wire, write_gds
-from native_deck import digest, mos_seed_params, mos_terminals, run_klt_seed
+from gds_helpers import (add_leaf, check_stream, read_top_pins, sort_instances_yx, via, wire,
+                         write_gds)
+from native_deck import (device_terminals, digest, generate_devices, leaf_of, model_of,
+                         reference_line, sizes, subckt)
 
 LEGS = ("program_leg", "read_leg")
 TOP = "demo_legs"
@@ -49,65 +48,6 @@ MOS = {
 }
 # The 6.0 V-area poly resistor: a ppolyf_u_2k body inside the dualgate region.
 RES = {"ppolyf_u_2k_6p0_w2_l7p5": ("ppolyf_u_2k_6p0", 7.5, 2.0)}
-DUALGATE = 55
-DUALGATE_ENCLOSURE = 0.4
-
-
-def leaf_of(model, length, width):
-    """The drawn MOS leaf for a schematic size and its finger count."""
-    for name, (known, draw_length, draw_width, fingers) in MOS.items():
-        if (known, draw_length, draw_width) == (model, length, width):
-            return name, fingers
-    raise ValueError(f"No {model} W={width:g} L={length:g} leaf")
-
-
-def generate_devices(work):
-    for name, (model, length, width, fingers) in MOS.items():
-        params = mos_seed_params(model, length, width, fingers=fingers)
-        run_klt_seed(KLT, work, ["mos_array"], params, name)
-    for name, (model, length, width) in RES.items():
-        params = dict(length_um=length, width_um=width, spacing_um=0.5, num=1,
-                      dummy=0, rows=1, series=False, flavor="2k", snap=True)
-        run_klt_seed(KLT, work, ["res_array"], params, name)
-
-
-def add_leaf(layout, path):
-    """Copy masks without the seed's internal pin texts; the resistor gains its dualgate."""
-    leaf = seed_leaf(layout, path)
-    if path.stem in RES:
-        # The LVS deck derives the _6p0 resistor as poly2 & res_mk & resistor
-        # & dualgate; DV.8 wants the dualgate to enclose every poly2 by 0.4 um.
-        poly = db.Region(leaf.begin_shapes_rec(layout.layer(30, 0))).bbox()
-        enclosure = round(DUALGATE_ENCLOSURE / layout.dbu)
-        leaf.shapes(layout.layer(DUALGATE, 0)).insert(poly.enlarged(enclosure, enclosure))
-    return leaf
-
-
-def subckt(name):
-    lines = [line.split() for line in (NETLISTS / (name + ".spice")).read_text().splitlines()]
-    head = next(words for words in lines if words[:2] == [".subckt", name])
-    ports = [token for token in head[2:] if "=" not in token]
-    defaults = {key: float(value.rstrip("u")) for key, value in
-                (token.split("=") for token in head[2:] if "=" in token)}
-    calls = [words for words in lines if words and words[0].startswith("X")]
-    return ports, defaults, calls
-
-
-def sizes(fields, defaults):
-    # Quoted area expressions carry spaces; only the key=value tokens matter.
-    out = {}
-    for key, value in (field.split("=", 1) for field in fields if "=" in field):
-        if key in ("L", "W", "r_length", "r_width"):
-            out[key] = defaults[value.rstrip("u")] if value.rstrip("u") in defaults else float(value.rstrip("u"))
-    return out
-
-
-def model_of(call):
-    """The called primitive and its node list, whatever the terminal count."""
-    for index, token in enumerate(call[1:], start=1):
-        if token.startswith(("nfet_", "pfet_", "ppolyf_")) or token == "leg_interlock":
-            return call[index], call[1:index], call[index + 1:]
-    raise ValueError(f"No primitive in {call[0]}")
 
 
 def devices(leg):
@@ -134,24 +74,6 @@ def devices(leg):
     return out
 
 
-def reference_line(instance, nets, model, length, width, fingers=1):
-    if model.startswith("ppolyf"):
-        return f"X{instance} {' '.join(nets)} {model} r_width={width:g}u r_length={length:g}u m=1"
-    return f"X{instance} {' '.join(nets)} {model} L={length:g}u W={width:g}u nf={fingers} m=1"
-
-
-def device_terminals(kind, work, nets):
-    """Metal1 contacts and the Metal2 escape x for each real terminal."""
-    if kind in RES:
-        (a, b), ports = nets[:2], {p["name"]: p for p in json.loads((work / (kind + ".json")).read_text())["ports"]}
-        terminals = []
-        for pin, net, dx in (("R0_A", a, -0.30), ("R0_B", b, 0.32)):
-            x, y = ports[pin]["x_um"], ports[pin]["y_um"]
-            terminals.append((net, x, y, x + dx))
-        return terminals
-    return mos_terminals(work, kind, nets)
-
-
 def draw_leg(leg, work, destination):
     ports, _, _ = subckt(leg)
     rows = devices(leg)
@@ -169,15 +91,15 @@ def draw_leg(leg, work, destination):
         if model.startswith("ppolyf"):
             kind, fingers = next(n for n, v in RES.items() if v == (model, length, width)), 1
         else:
-            kind, fingers = leaf_of(model, length, width)
-        cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"))
+            kind, fingers = leaf_of(model, length, width, MOS)
+        cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"), resistors=RES)
         bounds = cell.dbbox()
         x, y = right - bounds.left + 1.2, 1.0 - bounds.bottom
         first_x = first_x if first_x is not None else x
         right = x + bounds.right + 1.2
         placement = top.insert(db.DCellInstArray(cell.cell_index(), db.DTrans(db.DVector(x, y))))
         placement.set_property(1, instance)
-        for net, px, py, lane in device_terminals(kind, work, nets_of_device):
+        for net, px, py, lane in device_terminals(kind, work, nets_of_device, RES):
             via(layout, top, 36, 35, px + x, py + y)
             wire(layout, top, 36, px + x, py + y, lane + x, py + y)
             endpoints.append((net, lane + x, py + y))
@@ -322,7 +244,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        generate_devices(work)
+        generate_devices(KLT, work, MOS, RES)
         destination = work / "out" if args.check else (args.output or HERE)
         destination.mkdir(parents=True, exist_ok=True)
         for leg in LEGS:
