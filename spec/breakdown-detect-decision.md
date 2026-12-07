@@ -40,7 +40,7 @@ against.
 | Item of #814 | Decision | Section |
 |---|---|---|
 | 1. Candidates compared | The **ballast drop**, `V(RB_TOP) - V(BL)`: the leg current developed across the committed ballast. It has the largest voltage separation (0.5232 V at the worst case) and an intact reading of 0 V at every pad voltage | 4 |
-| 2. Devices | Two switched resistor chains in `ppolyf_u_2k_6p0`, switches and input pair in `nfet_10v0_asym`, the rest 3.3 V devices. Every transistor is within its rating at the 9.85 V pin and every resistor element within its area designation across its body. **No detector device relies on the #775 acceptance**; the one open rating is the resistor body's limit to the substrate, which the committed ballast already faces | 5.4 |
+| 2. Devices | Two switched resistor chains in `ppolyf_u_2k_6p0`, switches and input pair in `nfet_10v0_asym`, the rest 3.3 V devices. Every transistor is within its rating at the 9.85 V pin except one open case: the comparator input pair's gate oxide at 9.85 V gate-to-bulk, whose 10 V rating is a drain-extension rating (section 5.4, open item OI-A). Every resistor element is within its area designation across its body. **No detector device relies on the #775 acceptance**; the other open rating is the resistor body's limit to the substrate, which the committed ballast already faces | 5.4 |
 | 3. Threshold element | A **dedicated static comparator**, asynchronous, with no clock and no bias input; the threshold is a ratio of the two chains. The public `gf180-comparator` is not reused. No shared instrument of `gf180-ws-run3` #17 is used | 5.2 |
 | 4. Targets | Trip point 0.30 V nominal, inside 0.15 to 0.45 V; latency at most 20 ns (0.4 `clk`); blind interval at most 30 ns (0.6 `clk`); assertion at least 100 ns (2 `clk`) or until `PROG_EN` falls; a low of at most 0.3 V before the pulse | 6 |
 | 5. Bench-observable level | `BD_DET` on one pad of the standalone frame, a spare bidirectional site | 7 |
@@ -70,7 +70,7 @@ below is its reading unless a table says otherwise.
 | The formed reading that binds every worst case | the +3-sigma draw, 81.66 kohm, at the lowest pad voltage or the slowest corner | section 2 |
 | The intact line's charging puts every observable on the formed side until | 8 ns (10 ns for `V(BL)`); the excursion reaches 5.9667 V across the ballast, 7.1717 V across the switch, 1.7 mA in the `VPP` feed and 0.9 mA in the BL branch | section 3 |
 | `RB_TOP` and the switched line settle | 2 to 4 ns and 6 to 10 ns after `PROG_EN` | section 3 |
-| The formed readings are flat from 12 ns to the deadline | the signed separation is within 3 % of its 50 ns value from 15 ns on | section 6 |
+| The formed readings are flat from 15 ns to the deadline | the signed separation is within 3 % of its 50 ns value from 15 ns on | section 6 |
 
 So an on-die detector has a signal, and the bench-side alternative
 (OPEN-D4) is not the only route on a die that carries the front end.
@@ -189,13 +189,13 @@ CMP, PROG_EN --> [ output gate: forced low while PROG_EN is low and for the blin
     and the worst-case `I_prog_min` is 8.35 µA (its 0.90 V corner) (record
     [`20261009-020137-66efd11`](../sim/cell-breakdown-model/records/20261009-020137-66efd11.md),
     conditional on the same assumed parameters). A 2 Mohm path would draw
-    about 0.5 µA over those read levels, inside the window on every cell
-    (derived).
+    about 0.5 µA over those read levels, inside the decision window, so it
+    would be read as a programmed cell (derived).
   - The bit-line test path measures intact cells and calibration rungs
     directly on the same bus (`spec/run3-test-path-decision.md`).
   - Before the pulse the leg's nodes float where leakage leaves them; the
     chains must not define them.
-- **The switches and the input pair are 10 V devices.** After a pulse on an
+- **The switches and the input pair are drain-extended 10 V devices.** After a pulse on an
   intact cell the switched line stays charged near the pad voltage, because
   the leg's switch is off and only leakage drains it
   (`spec/run3-test-path-decision.md` section 2). Everything tied to `RB_TOP`
@@ -313,17 +313,24 @@ one rating per device applied to every terminal pair
 |---|---|---|---|---|---|
 | Top elements `RTP1`, `RTP2`, `RTN1`, `RTN2`, 0.8 Mohm each | `ppolyf_u_2k_6p0` | 6.0 V area designation; the limit from the poly body to the substrate is not stated in the PDK (OI-5 of `spec/supply-domains-decision.md`) | 3.94 V across each; the first element's upper terminal 9.85 V above the substrate | within the designation across the body; open to the substrate | **No.** Not a transistor and not the access device. The exposure is the committed ballast's own: its `RB_TOP` terminal sits at the pad voltage whenever the leg's switch is on (record `20261206-200123-88ec26f`: 9.500 .. 9.850 V) |
 | Bottom elements `RBP` (0.400 Mohm) and `RBN` (0.416 Mohm) | `ppolyf_u_2k_6p0` | same | 1.97 V across `RBP`, 2.03 V across `RBN` | within the designation | No |
-| Switches `XSWP`, `XSWN` | `nfet_10v0_asym` | 10 V | open: drain at up to 9.85 V with gate and source at `VSS`, 9.85 V drain-to-source and drain-to-gate; closed: gate-to-source at most 3.63 V, drain-to-source below 10 mV | no, 1.5 % under at the pin bound | No |
-| Comparator input pair | `nfet_10v0_asym` | 10 V | `PROG_EN` low: gates at up to 9.85 V, sources and drains near `VDD`: 9.85 V gate-to-bulk and 6.88 V gate-to-source; `PROG_EN` high: 2.03 V gate-to-source and at most `VDD` drain-to-source | no | No |
+| Switches `XSWP`, `XSWN` | `nfet_10v0_asym` | 10 V | open: drain at up to 9.85 V with gate and source at `VSS`, 9.85 V drain-to-source and drain-to-gate; closed: gate-to-source at most 3.63 V, drain-to-source below 10 mV | no, 1.5 % under at the pin bound. The drain-to-source and drain-to-gate stress is the blocking direction of a drain-extended device, taken up by the drift region and not the thin gate oxide; the gate-oxide exposure is the input pair's, in the next row | No |
+| Comparator input pair | `nfet_10v0_asym` | 10 V | `PROG_EN` low: gates at up to 9.85 V, sources and drains near `VDD`: 9.85 V gate-to-bulk and 6.88 V gate-to-source; `PROG_EN` high: 2.03 V gate-to-source and at most `VDD` drain-to-source | **Open (OI-A).** The device's gate oxide is 13.98 nm (`toxe` in the pinned PDK's `smbb000149.ngspice`), thinner than the 6 V device's 15.20 nm, so the 10 V is a drain-extension rating and not a gate-oxide rating. 9.85 V across 13.98 nm is 7.05 MV/cm, about 1.8 times the roughly 4 MV/cm of the 3.3 V and 6 V tiers at their ratings. This is the resting state (`PROG_EN` low). Not resolved here | No |
 | Comparator tail device | `nfet_06v0` | 6 V | 3.63 V drain-to-source, the tail node near `VDD` while disabled | no | No |
 | Load, gain stage, inverter | `nfet_03v3`, `pfet_03v3` | 3.3 V | at most `VDD`, 2.97 to 3.63 V | no, `VDD` is the 3.3 V rail +-10 % | No |
 | Blank delay, hold timer and its capacitor, output buffer | `nfet_03v3`, `pfet_03v3` | 3.3 V | at most `VDD` | no | No |
 
 **No detector device relies on the #775 acceptance**, which covers the
-selected cell's access device. The one rating this record cannot close is
-the resistor body's limit to the substrate (OI-5). It places that under
-neither #775 nor any other acceptance; it notes that the committed ballast
-faces it at the same node and the same voltage, and it does not resolve it.
+selected cell's access device. Two ratings this record cannot close.
+
+- **OI-A, the input pair's gate oxide at 9.85 V.** The `nfet_10v0_asym`
+  10 V rating is a drain-extension rating; its gate oxide is thinner than
+  the 6 V device's (row above). Whether the gate supports 9.85 V
+  gate-to-bulk is not established here, and the record cites no source
+  that says it does. The resolution is left to #815.
+- **The resistor body's limit to the substrate (OI-5).** It places that
+  under neither #775 nor any other acceptance; it notes that the committed
+  ballast faces it at the same node and the same voltage, and it does not
+  resolve it.
 
 What the front end adds to the committed path: the `RB_TOP` port, the
 chains' capacitance on `RB_TOP` and `BL`, and the chains' current inside a
@@ -371,7 +378,7 @@ its corner; it does not relax the target.
 | Delay bounds for the capture | rupture to rise: 0 to 20 ns for a rupture after the blind interval; at the end of the blind interval, at most 30 ns after `PROG_EN`, for a rupture inside it | from the latency and blind targets | #816, #819 |
 | Quiescent current from `VPP` | at most 0.1 µA with `PROG_EN` low; at most 15 µA with `PROG_EN` high and an intact cell | section 5.5 | #815 |
 | Quiescent current from `VDD` | at most 1 µA with `PROG_EN` low; at most 50 µA with `PROG_EN` high | section 5.5 | #815 |
-| Terminal-pair voltages | every transistor of the front end within its rating at the 9.85 V pin and every resistor element within its area designation across its body, as tabled in section 5.4 | the pin bound | #815 |
+| Terminal-pair voltages | every transistor of the front end within its rating at the 9.85 V pin, the input pair's gate oxide (OI-A) excepted until #815 closes it, and every resistor element within its area designation across its body, as tabled in section 5.4 | the pin bound | #815 |
 | Area | at most 15,000 µm² drawn | section 8 | #817 |
 
 What the detection target covers: at the upper trip bound, 0.45 V, the
