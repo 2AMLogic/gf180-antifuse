@@ -25,11 +25,11 @@ built against an abstract `bd_detect` input. Nothing above it changes.
   copy meets `I_ref` (bench-supplied current into an `nfet_03v3` mirror) at
   node `SENSE`; two inverters give `RDATA` (1 = bit-line current above
   `I_ref`).
-- **Interlock** (inside both legs): `PON = PROG_EN & ~READ_EN`,
-  `RON = READ_EN & ~PROG_EN`. This is a second, local line of defence behind
-  the upstream `READ_EN = NOT(PROG_EN OR PROG_ARM)` of `spec/architecture.md`
-  1.2 (which is unchanged and still required): if both enables are ever
-  asserted, both legs are OFF at the bit line.
+- **Interlock** (inside both legs). `PON = PROG_EN & ~READ_EN` and
+  `RON = READ_EN & ~PROG_EN`. Upstream, an accepted `READ_STROBE` enables
+  the read leg, and ARM or programming inhibits reads
+  (`spec/architecture.md` §1.2). The local interlock turns both legs off at
+  the bit line if both enables are asserted.
 
 ### Interface constraints this design introduces (to be honoured upstream)
 

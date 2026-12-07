@@ -170,12 +170,16 @@ The separate Region I Monte Carlo campaign used an assumed 8 V reference
 at 1 µs. At minimum access width its simulated success fraction rose from
 1.0% at 7.68 V to 51.3% at 8.00 V and 100% at 8.32 V. All three pulse
 voltages exceed the 6 V device tier. The campaign supplies no 6 V yield
-point. Its constant-field model gives a median time to breakdown of 31 s
-at 6 V across the oxide. Even the fastest allowed draw
-(`ubd = 10⁻⁶`) takes 3.96 ms at that field, beyond the pre-A2 single-pulse
-maximum of 12.75 µs at 20 MHz. A2 allows 3.277 ms at this clock
-(bench plan §12). A cell held at or below 6 V for either pulse cannot
-latch at any sampled quantile under those assumptions.
+point. For a fresh cell (initial damage `D₀ = 0`), the constant-field
+model gives a median time to breakdown of 31 s at 6 V across the oxide.
+The shortest calculated time to initiation is 3.96 ms at the model's
+quantile floor (`ubd = 10⁻⁶`). The smallest recorded Monte Carlo draw was
+0.0008. Under these assumptions, a fresh cell held at or below 6 V across
+the oxide reaches neither initiation nor latch within the pre-A2 12.75 µs
+or A2 3.27675 ms maximum single pulse at 20 MHz (bench plan §12). At the
+same field and quantile, a partly damaged cell has `(1 − D₀)` times the
+fresh-cell time left to initiation. At the quantile floor with `D₀ = 0.5`,
+that is about 1.98 ms, within A2's pulse range.
 [Region I yield record](../sim/programming-yield/records/20261013-200244-7932822.md) ·
 [Breakdown model](../design/breakdown/af_breakdown.spice) ·
 [Model parameters](../design/breakdown/breakdown_params.spice)

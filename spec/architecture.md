@@ -87,7 +87,7 @@ Instead:
 
 ### 1.2 Shared bit-line, mutually exclusive program/read legs
 
-Each column's bit-line connects to exactly one of two legs at a time,
+Each column's bit-line connects to at most one of two legs at a time,
 selected by non-overlapping control signals:
 
 - **PROGRAM leg**: bit-line → program current-limiting element (§2) →
@@ -96,13 +96,12 @@ selected by non-overlapping control signals:
   scope, not this record's).
 - **READ leg**: bit-line → sense amplifier input (§4).
 
-`PROG_EN` and `READ_EN` are generated from the same control-logic block and
-are architecturally interlocked so at most one is asserted at a time:
-`READ_EN = NOT(PROG_EN OR PROG_ARMED)` — the read leg is disabled not only
-during an active program pulse but for the entire armed state (see §5),
-so a sense amplifier is never exposed to a program-voltage transient. This
-is a stated architectural requirement for `design/`'s implementation, not
-merely a timing convention.
+An accepted `READ_STROBE` asserts `READ_EN` for the read transaction
+(`read_en = rd_busy` in the SPI RTL). With no read transaction in flight,
+`READ_EN` is low, including while idle and disarmed. The controller must inhibit
+reads throughout the armed state, including pump wait, and throughout the
+program pulse (see §5). This interlock keeps the sense amplifier isolated
+from the bit line during programming.
 
 ### 1.3 Row and column dimensions are symmetric
 

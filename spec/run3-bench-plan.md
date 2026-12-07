@@ -353,12 +353,15 @@ was "auto-selected under `--yolo` (confidence 70%), not an operator ruling"
 (b) protect the access path. Finding 3 imposed a 3 ns or 5 ns source
 rise on the existing circuit at 9.65 V. At each of those rise times, 0 of
 30 drawn PL-driven cases latched by 50 ns. The endpoint of a redesigned
-protected path remains open and requires evaluating that circuit. Option (c), a 6 V cap, was evaluated at
-the historical limit of 255 cycles (12.75 µs at 20 MHz). A2 extends the
-digital limit to 65,535 cycles (3.277 ms at 20 MHz). Even this is shorter
-than the fastest 3.96 ms draw under the constant-field 6 V oxide model in
-`spec/run3-demo-variant.md`. This is a model comparison only. Neither a
-slower clock nor extended post-breakdown exposure was assessed in #775.
+protected path remains open and requires evaluating that circuit. Option
+(c), a 6 V cap, was evaluated at the historical limit of 255 cycles
+(12.75 µs at 20 MHz). A2 extends the digital limit to 65,535 cycles
+(3.27675 ms at 20 MHz). The constant-field model gives a 3.96 ms lower
+bound on initiation for a fresh cell (`D₀ = 0`) at 6 V across the oxide,
+calculated at the model's quantile floor (`ubd = 10⁻⁶`). With prior damage
+`D₀`, the remaining time is `(1 − D₀)` times the fresh-cell time at the same
+field and quantile (see `spec/run3-demo-variant.md`). Slower clocks and extended
+post-breakdown exposure were outside the #775 assessment.
 A2 establishes a digital duration limit. Before extending physical stress,
 present the voltage, proposed hold duration, and evidence on programmed-bit
 survival to the operator. [Issue #806](https://github.com/2AMLogic/gf180-antifuse/issues/806)
@@ -370,15 +373,17 @@ go-ahead. To change the voltage selection, reopen #775, re-add
 digital capture and excludes physical exposure of the 6 V access NFET to
 the proposed pad bias, including a one-cycle pulse. The BL-driven
 `ride` pad deck (`sim/run3-pad-source-cell/benches.py`, `pad_body`) forces
-row 1 selected before the `PROG_EN` step. With the word line at
+row 1 and column 1 selected before the `PROG_EN` step. With the word line at
 `VDDH = VPP + VDD` and the bulks grounded, all three access devices on
 that row see about 13.23 V gate-to-bulk at 9.60 V pad and 3.63 V logic
 (13.48 V at the 9.85 V pin bound). The model omits oxide wear and junction
 avalanche.
 
 In the SPI top (`rtl/antifuse_digital_top.v`), `prog_en | read_en` enables
-the row decoder. The address write, ARM and pump wait leave the row selects
-low. For a physical exposure record, measure or bound the word-line and
+both decoders. An accepted `READ_STROBE` drives `read_en` for the read
+transaction. Idle, address writes, ARM and pump wait leave both sets of
+selects low. At program launch, `prog_en` enables both decoders. For a
+physical exposure record, measure or bound the word-line and
 bulk voltages from assertion through level-shifter settling and release,
 including reads made while the high rail is present. A forced row select
 also includes its pre-pulse dwell. Record the time above rating for every
@@ -407,8 +412,9 @@ post-breakdown hold and release until the biases return within rating.
 Before seeking the §10 operator go-ahead for that run, the proposer must
 provide evidence of programmed-bit survival at that exposure.
 
-**Bound at the `VPP` pin.** 9.85 V is the upper bound, at the `VPP` pin;
-the roughly 9.6 V lower end is where the one-cycle endpoint holds (below).
+**Bound at the `VPP` pin.** 9.85 V is the upper bound at the `VPP` pin.
+The roughly 9.6 V lower end comes from the one-cycle endpoint in the pad
+deck with both selectors already asserted (below).
 `VPP` comes from the bench on a dedicated pad (`spec/run3-demo-variant.md`),
 its own pad in every variant (#775), so the bench can choose a lower set
 point (OPEN-B9). #783 (breakdown detect), #781 (bit-line test path) and
@@ -416,11 +422,14 @@ PR #640 (program supply) take this section and the 9.85 V pin bound as
 their reference.
 
 **Endpoint against the pad voltage (record evidence, not a set point).**
-Through the committed path the one-cycle endpoint follows the pad voltage:
-at 9.60 V and 9.65 V every one of the 45 fixed-quantile cases (site (1,1),
-0.999 cell, PVT and VDD) latched by the deadline, at 9.50 V none did; over
-the Monte Carlo population 96.8 % [95.8, 97.6] latched at 9.50 V and 100 %
-[99.7, 100.0] at 9.60 V and 9.65 V. The set point is **OPEN-B9**.
+With row 1 and column 1 already selected before `PROG_EN` rises, all 45
+fixed-quantile cases (site (1,1), quantile 0.999, PVT and VDD) in the pad
+deck latched by 50 ns at 9.60 V and 9.65 V. At 9.50 V none of the 45
+met the deadline. In the same preselected deck, 96.8 % [95.8, 97.6] of
+the Monte Carlo population latched by 50 ns at 9.50 V and 100 %
+[99.7, 100.0] at 9.60 V and 9.65 V. Timing from integrated SPI launch
+with both decoders enabled by `prog_en` remains open. The set point is
+**OPEN-B9**.
 
 ## 13. Direct measurement through the bit-line test path (revision 2026-12-05, #781)
 
@@ -669,10 +678,12 @@ the shared row's cumulative bias exposure. Use `row_bias_history` (§12).
 - The raw resolution and FIRST bin are one period (50 ns at 20 MHz).
   Resolving the modeled fast endpoints in decision §4 requires a finer
   bin or an independent bench measurement with qualified timing. At the
-  20 MHz example clock a soak ends by 3.277 ms. A full-width soak intended
-  to cover the fastest modeled 6 V draw (3.96 ms) needs a measured clock
-  of at most 65,535 / 3.96 ms (about 16.55 MHz), giving bins of at least
-  60.4 ns. Record the actual clock, width and exposure assessment (§12).
+  20 MHz example clock a full-width soak lasts 3.27675 ms. To reach the
+  calculated 3.96 ms initiation time for a fresh cell at constant 6 V
+  across the oxide and the model's quantile floor, 65,535 cycles require a
+  measured clock of at most 65,535 / 3.96 ms (about 16.55 MHz), giving
+  bins of at least 60.4 ns. A partly damaged cell can initiate sooner
+  (§12). Record the actual clock, width and exposure assessment.
 - In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
   bound only when justified for that pulse. OPEN-T1 of the Weibull plan
   governs the analysis window.

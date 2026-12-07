@@ -54,7 +54,7 @@ drives until #783 lands.
 |---|---|---|
 | Node read | `st`, the latched breakdown state (0 to 1) of the behavioral element `af_breakdown`: `Bst st 0 V = 'max(prog, v(sd))'` | `design/breakdown/af_breakdown.spice` |
 | How the decks reach it | `v(xcell.xbd.st)` in the cell decks and `v(xc_1_1.xbd.st)` in the pad decks, each with `.meas tran ... FIND ... AT` at fixed instants | `sim/run3-pad-source-cell/benches.py` |
-| "One cycle" | The deadline `T_DEADLINE = CLK = 50 ns`: one 20 MHz clock, the shortest SPI pulse (`PULSE_WIDTH = 1`) | `sim/run3-pad-source-cell/model.py` |
+| "One cycle" | The deck deadline `T_DEADLINE = CLK = 50 ns`, equal in duration to the shortest SPI pulse at 20 MHz (`PULSE_WIDTH = 1`) | `sim/run3-pad-source-cell/model.py` |
 | Instants sampled | 13, from 44 to 58 ns after onset, in every endpoint deck; 5 more, from 20 to 40 ns, in the pad decks | same |
 | Success | `st >= 0.99` at the deadline | `sim/run3-pad-source-cell/README.md` |
 
@@ -87,8 +87,12 @@ detect node (no occurrence of "endpoint", "detect" or "comparator" at
   decks"), so there is no detect-path delay to state across PVT: no detect
   path exists.
 
-The record reports the following values across PVT under the assumed model
-(`sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`):
+The pad deck holds row 1 and column 1 selected before `PROG_EN` rises
+(`sim/run3-pad-source-cell/benches.py`, `pad_body`). In the SPI top the
+program strobe enables both decoders at launch. Timing from that integrated
+launch remains open. These are the preselected deck's results across PVT
+under the assumed model
+(`sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md`).
 
 | Quantity | Range over PVT and VDD | Where in the record |
 |---|---|---|
@@ -147,10 +151,9 @@ two inverters give `RDATA`. It cannot serve as the detect:
   `RON = READ_EN & ~PROG_EN` (`design/cells/leg_interlock.sch`). During a
   program pulse `READ_EN` is low and the switch is off, so the comparator is
   disconnected from the bit line exactly when a detect is needed.
-- `spec/architecture.md` section 1.2 requires that: `READ_EN = NOT(PROG_EN OR
-  PROG_ARM)` for the whole armed state, "so a sense amplifier is never exposed
-  to a program-voltage transient". Using the read leg during the pulse would
-  amend a ratified line.
+- An accepted `READ_STROBE` enables the read leg. The controller inhibits
+  reads throughout the armed state and program pulse to isolate the sense
+  amplifier from the bit line (`spec/architecture.md` §1.2).
 - Beyond `MSW` it is 3.3 V thin-oxide devices, and its reference is a bench
   `I_ref` sized for read currents (`spec/leg-design-record.md` section 4).
 
@@ -270,10 +273,12 @@ Every figure below is a cycle count measured by the bench
 `ttb_no_detect_is_right_censored`). A `bd_detect` rise was driven in every
 cycle `n` = 1..24 of a 24-cycle pulse, and the bench checked its own
 stimulus: that the DUT's first synchronizer flop captured the rise in cycle
-`n`. The ns values come from the same bench at the 20 MHz bench clock
-(`clk` period 50 ns: `verification/run_spi_regs.sh`, fifth configuration);
-the other configurations run a 10 ns bench clock and report the same cycle
-counts.
+`n`. The ns values come from the 20 MHz bench configuration
+(`verification/run_spi_regs.sh`, fifth configuration). A 50 ns digital
+bin in silicon requires a routed A2 clock qualified at 20 MHz at the
+operating corner. A2's routed clock qualification and end-to-end detector
+timing (#783) are open. The other configurations run a 10 ns bench clock
+and report the same cycle counts.
 
 | Quantity | Cycles | ns at 20 MHz | Where it comes from |
 |---|---|---|---|
@@ -305,28 +310,32 @@ cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
 The 16-bit readback holds either the zero-based detector bin or the full
 pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
 decades). At the 20 MHz simulation clock the longest single pulse is
-3.277 ms, below the fastest modeled 6 V draw (3.96 ms, bench plan §12).
-For even the 3.96 ms model draw, a single pulse would require
-`W / f_clk ≥ 3.96 ms` (at full width, `f_clk ≤ 65,535 / 3.96 ms`,
-about 16.55 MHz, giving a bin of at least 60.4 ns). A physical soak requires the measured clock and wider
-bin in its §14 record, a voltage–duration assessment and the §10 operator
-go-ahead for that exposure. The Weibull plan §2 specifies a
-separate window in cumulative pulse count, `N_max / N_min`.
+3.27675 ms. The constant-field model gives 3.96 ms to initiation for a
+fresh cell at 6 V across the oxide (`D₀ = 0`, quantile floor
+`ubd = 10⁻⁶`, bench plan §12). To reach that particular threshold in one
+pulse requires `W / f_clk ≥ 3.96 ms` (at full width,
+`f_clk ≤ 65,535 / 3.96 ms`, about 16.55 MHz, giving a bin of at least
+60.4 ns). At the same field and quantile, a retry starting with damage
+`D₀` has `(1 − D₀)` times the fresh-cell time remaining to initiation.
+A physical soak requires the measured clock and resulting bin in its §14
+record, a voltage–duration assessment and the §10 operator go-ahead for
+that exposure. The Weibull plan §2 specifies a separate window in
+cumulative pulse count, `N_max / N_min`.
 
-A prescaler would lose resolution at the fast end. For quantile-0.999
-cells that latch, the assumed model puts the 0.99 crossing in the
-20–25 or 25–30 ns sample intervals at 9.65 V, and the 30–35 or 35–40 ns
-intervals at 9.60 V (§4). The deadline is 50 ns. With negligible
-detector delay these endpoints share the first bin at 20 MHz. Resolving
-those times individually at that clock requires a separately qualified
-bench measurement (OPEN-D4). The counter can resolve slower, multi-bin
-events during a microsecond-to-millisecond soak. Bin width and the FIRST observation limit are one
-period at the record's clock.
+A prescaler would lose resolution at the fast end. In the pad deck with
+row 1 and column 1 already selected, all 45 quantile-0.999 cases at
+9.60 V latched by the 50 ns deadline. The model places their 0.99 crossings
+in the 30–35 or 35–40 ns sample intervals, and the 9.65 V crossings in
+the 20–25 or 25–30 ns intervals (§4). Timing after integrated SPI launch
+remains open. With negligible detector delay these deck endpoints share
+bin 0 at 20 MHz and would all report FIRST. Resolving those crossings
+individually requires a separately qualified bench measurement (OPEN-D4).
+At the example clock, the counter can resolve slower, multi-bin detector
+events during a microsecond-to-millisecond soak. Bin width and the FIRST
+observation limit are one period at the record's clock.
 For context the pre-A2 N=32 route has STA Fmax of 20.26 MHz at
 `ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00` (periods of 49.4 and
-15.2 ns). The achievable A2 bin at a given corner is pending routed clock
-qualification and detector characterization at that corner. A 50 ns bin
-requires a routed A2 clock of 20 MHz at the operating corner.
+15.2 ns). These are pre-A2 timing results.
 
 The programmed width is `{PULSE_WIDTH_H, PULSE_WIDTH}`, 1..65535 cycles. `PULSE_WIDTH = 0x00` stays illegal while `PULSE_WIDTH_H = 0x00`, so
 the reset state keeps the pre-A2 rule; under a nonzero `PULSE_WIDTH_H` the

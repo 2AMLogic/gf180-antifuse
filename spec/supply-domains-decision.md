@@ -108,9 +108,9 @@ never sees the programming voltage directly (`spec/architecture.md` §5,
 2. `VPP` is not routed to any `gf180mcu_fd_io` SPI pad. The program-voltage
    pad is a separate, dedicated pad (`spec/program-voltage-decision.md`
    "Answer").
-3. The read leg is disabled for the whole armed state, so the sense path
-   (rows 10 and 11) is never exposed to a program-voltage transient
-   (`spec/architecture.md` §1.2, `READ_EN = NOT(PROG_EN OR PROG_ARMED)`).
+3. An accepted `READ_STROBE` enables the read leg. The controller inhibits
+   reads throughout the armed state and program pulse, isolating the sense
+   path (rows 10 and 11) during programming (`spec/architecture.md` §1.2).
 4. Every row and column decoder output is actively driven at all times,
    never high-impedance (`spec/architecture.md` §3 item 1).
 
