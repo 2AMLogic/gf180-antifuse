@@ -39,8 +39,6 @@ class PDKPaths:
     smbb000149: Path
     revision: str           # open_pdks commit hash from the variant's
                              # SOURCES file (verified against the pin)
-    path_revision: str = "unknown"  # hash from the versions/<hash> path walk,
-                                    # secondary / informational only
 
 
 def _variant_dir_from_root(root: Path, variant: str) -> Path:
@@ -62,27 +60,6 @@ def read_sources_revision(variant_dir: Path) -> str | None:
         if len(parts) >= 2 and parts[0] == "open_pdks":
             return parts[1]
     return None
-
-
-def _resolve_revision(variant_dir: Path) -> str:
-    """Best-effort open_pdks revision string from the install path.
-
-    volare/ciel lay out installs as
-    ``<root>/<tool>/<family>/versions/<hash>/<variant>``, symlinked from
-    ``<root>/<variant>``. Walk the resolved path looking for a
-    ``versions/<hash>`` segment; fall back to "unknown" rather than
-    fabricating a value if that layout is not what is on disk (e.g. a
-    hand-built PDK_ROOT).
-    """
-    try:
-        resolved = variant_dir.resolve()
-    except OSError:
-        return "unknown"
-    parts = resolved.parts
-    for i, part in enumerate(parts):
-        if part == "versions" and i + 1 < len(parts):
-            return parts[i + 1]
-    return "unknown"
 
 
 def resolve_pdk(pdk_root_override: str | None = None) -> PDKPaths:
@@ -142,5 +119,4 @@ def resolve_pdk(pdk_root_override: str | None = None) -> PDKPaths:
         sm141064=sm141064,
         smbb000149=smbb000149,
         revision=revision,
-        path_revision=_resolve_revision(variant_dir),
     )
