@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 import klayout.db as db
@@ -16,19 +15,13 @@ from generate import INTERFACE  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from native_deck import cdl_line, digest, read_xref  # noqa: E402
+from native_deck import (cdl_line, deck_dir, digest, read_xref,  # noqa: E402
+                         run_native_lvs, write_summary)
 from gds_helpers import write_gds  # noqa: E402
 
 TOP = "demo_legs"
 LEGS = ("program_leg", "read_leg")
 CASES = (TOP, *LEGS, "ballast_open", "enable_swap")
-# run_lvs.py pins poly_res to 1k for every variant; the ballast is the 2k
-# body in the 6.0 V area, so the deck is invoked with its own switches.
-VARIANT_D = dict(metal_top="11K", mim_option="B", metal_level="5LM", mim_cap="2")
-SWITCHES = dict(thr="2", run_mode="flat", lvs_sub="gf180mcu_gnd", verbose="false",
-                spice_net_names="true", spice_comments="false", scale="false",
-                schematic_simplify="false", net_only="false", top_lvl_pins="true",
-                combine="true", purge="true", purge_nets="true")
 
 
 def source(base, name):
@@ -100,14 +93,7 @@ def run(case, out, native, klayout, base):
         physical_fault(base, case, layout)
     cdl = work / "reference.cdl"
     cdl.write_text(native_reference(base, top))
-    switches = dict(SWITCHES, **VARIANT_D, poly_res="2k", topcell=top,
-                    input=str(layout), schematic=str(cdl),
-                    report=str(work / (top + ".lvsdb")), target_netlist=str(work / (top + ".cir")))
-    argv = [klayout, "-b", "-r", str(native / "gf180mcu.lvs")]
-    for key, value in switches.items():
-        argv += ["-rd", f"{key}={value}"]
-    with (work / "run.log").open("w") as log:
-        subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
+    run_native_lvs(klayout, native, work, top, layout, cdl)
     result = read_xref(work / (top + ".lvsdb"))
     expected = case in (TOP, *LEGS)
     if result["strict_match"] != expected:
@@ -128,17 +114,12 @@ def main():
     parser.add_argument("--summary", type=Path, default=HERE / "native_results.json",
                         help="Write every case's result under one record")
     args = parser.parse_args()
-    native = Path(os.environ["PDK_ROOT"]).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
+    native = deck_dir(os.environ["PDK_ROOT"])
     klayout = os.environ.get("KLAYOUT_BINARY") or "klayout"
     results = {}
     for case in args.case or CASES:
         results[case] = run(case, args.output.resolve(), native, klayout, args.directory.resolve())
-    pin = next(line.split()[1] for line in (native.parents[3] / "SOURCES").read_text().splitlines()
-               if line.startswith("open_pdks"))
-    version = subprocess.run([klayout, "-v"], capture_output=True, text=True).stdout.strip()
-    args.summary.write_text(json.dumps({"open_pdks": pin, "klayout_cli": version.split()[-1],
-                                        "klayout_python": db.__version__, "variant": "D", "poly_res": "2k",
-                                        "cases": results}, indent=1, sort_keys=True) + "\n")
+    write_summary(args.summary, results, native, klayout, db.__version__)
 
 
 if __name__ == "__main__":
