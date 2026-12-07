@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from check import TOP, fault_copy  # noqa: E402
-from gds_helpers import write_gds  # noqa: E402
+from gds_helpers import swap_texts, write_gds  # noqa: E402
 from native_deck import (cdl_line, deck_dir, digest, read_xref,  # noqa: E402
                          run_native_lvs, write_summary)
 
@@ -39,14 +39,7 @@ def pin_swap(dest):
     """Exchange the two pin texts of SWAPPED on the block's pin layer."""
     layout = db.Layout()
     layout.read(str(HERE / f"{TOP}.gds"))
-    top = layout.cell(TOP)
-    layer = layout.layer(46, 10)
-    shapes = {s.text.string: s for s in top.shapes(layer).each()}
-    (ax, ay), (bx, by) = [(shapes[n].text.x, shapes[n].text.y) for n in SWAPPED]
-    for name in SWAPPED:
-        top.shapes(layer).erase(shapes[name])
-    top.shapes(layer).insert(db.Text(SWAPPED[0], bx, by))
-    top.shapes(layer).insert(db.Text(SWAPPED[1], ax, ay))
+    swap_texts(layout.cell(TOP), layout.layer(46, 10), *SWAPPED, reinsert=True)
     write_gds(layout, dest)
 
 

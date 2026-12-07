@@ -12,10 +12,15 @@ not count as the wheel. Issue #839: the demo_legs and test_path generators
 each carried the SPICE subcircuit parser, the MOS leaf lookup, the seed loop
 and the resistor terminals; they are native_deck's now, the leaf, seed and
 terminal ones taking a block's device tables as arguments, and the tests here
-state what each reads from them. Stdlib unittest; also runs under pytest.
+state what each reads from them. Issue #844: the exchange of two pin labels
+behind the three LVS controls is gds_helpers' ``swap_texts``; FaultStream
+binds each control's fault stream to the digest its evidence records.
+Stdlib unittest; also runs under pytest.
 """
+import contextlib
 from hashlib import sha256
 import gzip
+import io
 import json
 import os
 from pathlib import Path
@@ -386,6 +391,57 @@ class FaultStream(unittest.TestCase):
         cut = json.loads((TEST_PATH / "native_results.json").read_text())["cases"]["lane_cut"]
         self.assertEqual(digests, {cut["tested_gds_sha256"]})
         self.assertNotEqual(cut["tested_gds_sha256"], cut["source_gds_sha256"])
+
+    def test_test_path_pin_swap_reproduces_its_recorded_digest(self):
+        """swap_texts reinserts the two texts for this control, the record order its digest was taken in."""
+        native = load_module(TEST_PATH / "native_lvs.py", "test_path_native_lvs")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pin_swap.gds"
+            native.pin_swap(path)
+            digest = native_deck.digest(path)
+        swap = json.loads((TEST_PATH / "native_results.json").read_text())["cases"]["pin_swap"]
+        self.assertEqual(digest, swap["tested_gds_sha256"])
+        self.assertNotEqual(swap["tested_gds_sha256"], swap["source_gds_sha256"])
+
+    def test_demo_legs_enable_swap_reproduces_its_recorded_digest(self):
+        """swap_texts renames the two texts in place for this control, the record order its digest was taken in."""
+        native = load_module(LEGS / "native_lvs.py", "demo_legs_native_lvs")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "enable_swap.gds"
+            native.physical_fault(LEGS, "enable_swap", path)
+            digest = native_deck.digest(path)
+        swap = json.loads((LEGS / "native_results.json").read_text())["cases"]["enable_swap"]
+        self.assertEqual(digest, swap["tested_gds_sha256"])
+        self.assertNotEqual(swap["tested_gds_sha256"], swap["source_gds_sha256"])
+
+    def test_demo_analog_pin_swap_exchanges_the_two_enable_texts_and_nothing_else(self):
+        """check.py writes this control with a timestamp, so no digest binds it: every pin
+        sits where it sat except the two exchanged, and the fault stream is the intact
+        one once swap_texts renames the two texts back."""
+        from gds_helpers import check_stream, swap_texts, write_gds
+        check = load_module(LAYOUT / "demo_analog/check.py", "demo_analog_check")
+        intact = LAYOUT / "demo_analog" / f"{check.TOP}.gds"
+        committed = db.Layout()
+        committed.read(str(intact))
+
+        def pins(layout):
+            return {s.text.string: (s.text.x, s.text.y)
+                    for s in layout.cell(check.TOP).shapes(layout.layer(81, 10)).each()}
+
+        before = pins(committed)
+        with tempfile.TemporaryDirectory() as temp:
+            fault = Path(temp) / "pin_swap.gds"
+            check.pin_swap(fault)
+            layout = db.Layout()
+            layout.read(str(fault))
+            self.assertEqual(pins(layout), {**before, "PROG_EN": before["READ_EN"], "READ_EN": before["PROG_EN"]})
+            swap_texts(layout.cell(check.TOP), layout.layer(81, 10), "PROG_EN", "READ_EN")
+            again = Path(temp) / "again.gds"
+            write_gds(layout, again)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                check_stream(intact, again)
+        self.assertEqual(out.getvalue(), "demo_analog.gds: identical hierarchy, masks and pin text "
+                         "in different record order\n")
 
 
 if __name__ == "__main__":
