@@ -9,6 +9,27 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #841**: refactor: share the device helpers of the demo_legs and test_path generators
+- **PR #840**: docs: add N = 3 to the decoder bench configs in verification README
+- **PR #835**: refactor: drop five unread declarations and four unused imports
+- **PR #837**: fix: reject a nonzero vvp exit in the decoder and SPI runners
+- **PR #836**: refactor: verify.sh calls the shared supporting_evidence pin check
+- **PR #823**: docs: exclude extended A2 holds from the Run 3 bench plan
+- **PR #828**: docs(rtl): record the 0.10.0 foreign-host --rerun result for the N = 32 P&R report
+- **PR #825**: refactor(sim): read job records via harness.klt in three sim benches
+- **Issue #806** (closed): Decide the physical exposure limit for longer Run 3 A2 programming holds
+- **Issue #832** (closed): signoff: drop verify.sh's inline supporting_evidence pin loop and call the copy check_signoff_pins.py already has
+- **Issue #838** (closed): verification/README.md under-reports the decoder bench configurations (N=3 missing)
+- **Issue #833** (closed): Use one simulator result check for the decoder and SPI benches
+- **Issue #830** (closed): Remove five never-referenced module-level declarations and four unused imports left in run3_standalone, test_path, demo_legs and run3-test-path
+- **Issue #824** (closed): Remove the private klt job-record readers in three sim benches: read through harness.klt.remote_jobs
+- **Issue #813** (closed): Breakdown detect 1/7: record the program leg's electrical signature at breakdown over the filament distribution and PVT
+- **Issue #809** (closed): Reuse the selected row and column counts when emitting XARRAY in the Run 3 CDL
+- **Issue #797** (closed): Check a dw2ps diode on the shared-die VPP pad does not disturb programming (before 12-16)
+- **Issue #177** (closed): T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match
+
 ### 2026-12-06
 
 - **PR #821**: feat(sim): evidence record for the program leg's signature at breakdown over the filament distribution and PVT
