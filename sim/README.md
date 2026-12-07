@@ -143,8 +143,9 @@ lifecycle instead of a copy each: stage every deck's files and request(s)
 write-once, submit them to the batch fleet, read the saved reports back,
 render the record from the verified inputs, publish the run. A resume never
 rewrites the inputs of a saved report, and `--resume` and `--render` refuse a
-changed input, a different PDK or a deck outside the recorded plan before a
-deck is staged or a byte is written: the recorded input hashes are compared
+changed input or a deck outside the recorded plan, and `--resume` also a
+different PDK, before a deck is staged or a byte is written (`--render` checks
+the input hashes, not the PDK revision): the recorded input hashes are compared
 with the checkout first, and the netlist snapshot is built from the very bytes
 that were hashed. Each driver keeps its own `plan()`, deck builders, provenance
 content and evidence rules and supplies them to the lifecycle as hooks, so a

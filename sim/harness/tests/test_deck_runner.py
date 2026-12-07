@@ -52,7 +52,7 @@ class Result:
     """The stand-in's saved-report reading: a unit klt passed with a diagnostic is not evidence."""
 
     def __init__(self, name):
-        self.name, self.status, self.rows, self.unconverged = name, "missing", [], []
+        self.name, self.status, self.rows, self.unconverged, self.job = name, "missing", [], [], None
 
     @property
     def ok(self):
@@ -71,6 +71,7 @@ def load_deck(name, bdir):
         text = gzip.open(path, "rt").read() if path.suffix == ".gz" else path.read_text()
         report = json.loads(text)
         res.status = report["status"]
+        res.job = report.get("environment", {}).get("remote", {}).get("job_id")
         res.rows.extend(report["corners"])
     flagged = [c for c in res.rows if any(d.get("code") == "nonconvergence" for d in c.get("diagnostics") or [])]
     res.unconverged = sorted({c["corner_id"] for c in flagged})
@@ -97,7 +98,8 @@ def saved_results(root, names):
 
 def render(rid, results, prov, note, complete=True, supersedes=None):
     decks = ", ".join(f"{name}:{res.status}" for name, res in results.items())
-    return f"# probe record {rid}\ndecks: {decks}\ncomplete: {complete}\nsupersedes: {supersedes}\nnote: {note}\n"
+    jobs = ", ".join(str(r.job) for r in results.values())
+    return f"# probe record {rid}\ndecks: {decks}\njobs: {jobs}\ncomplete: {complete}\nsupersedes: {supersedes}\nnote: {note}\n"
 
 
 class DeckRunnerTest(unittest.TestCase):
@@ -129,7 +131,7 @@ class DeckRunnerTest(unittest.TestCase):
         r.stage = lambda deck, pdk, bdir: DR.stage(r, deck, pdk, bdir=bdir)
         r.submit = lambda deck, bdir, suffix="": DR.submit(r, deck, bdir, suffix)
         r.finish = lambda rid, note, complete=True, *, pdk=None: DR.finish(r, rid, note, complete, pdk=pdk)
-        r.run_dir_for_rendering = lambda rid: DR.run_dir_for_rendering(r, rid)
+        r.run_dir_for_rendering = lambda rid, **kw: DR.run_dir_for_rendering(r, rid, **kw)
         self.real_klt_version = DR.klt_version
         for patcher in (mock.patch.object(R, "allocate_record_id", return_value=RID),
                         mock.patch.object(DR, "klt_version", return_value="0.9.0")):
@@ -459,6 +461,9 @@ class DeckRunnerTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(DR.render_only(self.runner, RID, None), 0)         # the record the run published
         R.write_once(ES.manifest_path(self.repo, "probe", RID), json.dumps({"entries": []}))
+        local = mock.patch.object(ES, "fetch_run", return_value=self.exp / "corners" / RID)   # the store holds what the run dir holds
+        local.start()
+        self.addCleanup(local.stop)
         with mock.patch.object(R, "allocate_record_id", return_value=NEW_ID), redirect_stdout(io.StringIO()) as out:
             self.assertEqual(DR.render_only(self.runner, RID, None, correction=True), 0)
         corrected = (self.exp / "records" / f"{NEW_ID}.md").read_text()
@@ -477,6 +482,27 @@ class DeckRunnerTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()) as err:
             self.assertEqual(DR.render_only(self.runner, "20261205-000000-0000000", None, correction=True), 2)
         self.assertIn("correction requires a published record and manifest", err.getvalue())
+
+    def test_correction_reads_the_published_reports_not_the_files_a_partial_cleanup_left(self):
+        self.staged_run()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(DR.render_only(self.runner, RID, None), 0)
+        root = self.exp / "corners" / RID
+        stored = ["run-provenance.json", "one/report.json", "many/report.json"]
+        R.write_once(ES.manifest_path(self.repo, "probe", RID), json.dumps({"entries": [{"name": n} for n in stored]}))
+        fetched = self.repo / "fetched"
+        for n in stored[1:]:
+            R.write_once(fetched / n, json.dumps(fleet_report(job="job-stored")))
+        R.write_once(fetched / "run-provenance.json", (root / "run-provenance.json").read_text())
+        for n in stored[1:]:                                                  # the local copy differs from the stored one
+            (root / n).write_text(json.dumps(fleet_report(job="job-local")))
+        with mock.patch.object(ES, "fetch_run", return_value=fetched) as fetch, \
+                mock.patch.object(R, "allocate_record_id", return_value=NEW_ID), redirect_stdout(io.StringIO()):
+            self.assertEqual(DR.render_only(self.runner, RID, None, correction=True), 0)
+        fetch.assert_called_once_with("probe", RID, self.repo, names=set(stored))
+        corrected = (self.exp / "records" / f"{NEW_ID}.md").read_text()
+        self.assertIn("jobs: job-stored, job-stored", corrected)
+        self.assertNotIn("job-local", corrected)
 
     def test_finish_renders_then_publishes_the_run_directory(self):
         self.staged_run()

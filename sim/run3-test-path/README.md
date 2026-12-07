@@ -132,7 +132,8 @@ whose report has a unit that did not converge is refused: the record is not
 written. `--render` of a published run fetches only its provenance and its
 reports. Resume and `--render` verify the recorded input hashes first -- the
 committed netlists and the pad library the copy is checked against -- and
-refuse a changed input, a different PDK or a deck outside the recorded plan
+refuse a changed input or a deck outside the recorded plan, and resume also a
+different PDK (`--render` checks the input hashes, not the PDK revision),
 before a deck is staged or a record is written; the snapshot is built from the
 bytes that were hashed. The driver runs on the shared deck-runner lifecycle
 (`sim/harness/deck_runner.py`).

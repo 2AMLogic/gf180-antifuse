@@ -19,9 +19,12 @@ here once (the ``88ec26f6`` checks, landed in one copy before this module):
   is reused: ``checked_snapshot`` hashes the inputs and builds the netlist
   snapshot from those very bytes, so a snapshot can never come from a
   different tree than the one that was verified;
-* ``--resume`` and ``--render`` refuse a changed input, a different PDK, a
-  deck outside the recorded plan or a malformed provenance before a deck is
-  staged and before a byte is written.
+* ``--resume``, ``--render`` and ``--correct`` refuse a changed input, a deck
+  outside the recorded plan or a malformed provenance before a deck is staged
+  and before a byte is written; ``--resume`` also refuses a different PDK
+  (``--render`` checks the input hashes only, not the PDK revision);
+* ``--correct`` reads the published manifest's provenance and reports, never
+  the files a partial cleanup left in the run directory.
 
 A driver plugs in by passing its own module as ``runner``. The lifecycle
 reads ``runner.M`` (``plan``, ``report_paths``, ``load_deck``, ``ISSUE``,
@@ -312,20 +315,25 @@ def publish(runner, rid: str) -> int:
     return ES.publish_for_runner(runner.M.EXPERIMENT, rid, runner.THIS_DIR / "corners" / rid, runner.REPO_ROOT)
 
 
-def run_dir_for_rendering(runner, rid: str) -> Path:
+def run_dir_for_rendering(runner, rid: str, *, from_store: bool = False) -> Path:
     """Read an unpublished run from its directory and a published run from its manifest.
 
     A published run is fetched back selectively -- its provenance and each
     deck's report, the files a render reads -- because the whole run is
-    thousands of objects, one `klt artifact get` each.
+    thousands of objects, one `klt artifact get` each. ``from_store`` always
+    fetches a published run, ignoring any file left in its run directory: a
+    correction cites the published evidence, which a partial local cleanup
+    must not be able to replace.
     """
     root = runner.THIS_DIR / "corners" / rid
     manifest = ES.manifest_path(runner.REPO_ROOT, runner.M.EXPERIMENT, rid)
     if not manifest.is_file():
         return root
     stored = {e["name"] for e in json.loads(manifest.read_text())["entries"]}
-    return ES.run_dir_for_reading(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, root,
-                                  names={n for n in stored if RENDER_ENTRIES.fullmatch(n)})
+    names = {n for n in stored if RENDER_ENTRIES.fullmatch(n)}
+    if from_store:
+        return ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, names=names)
+    return ES.run_dir_for_reading(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, root, names=names)
 
 
 def render_only(runner, rid: str, note: str | None, complete: bool = True, *,
@@ -340,7 +348,7 @@ def render_only(runner, rid: str, note: str | None, complete: bool = True, *,
         print(f"ERROR: record {rid} already exists", file=sys.stderr)
         return 2
     try:
-        root = runner.run_dir_for_rendering(rid)
+        root = runner.run_dir_for_rendering(rid, from_store=correction)
         prov = json.loads((root / "run-provenance.json").read_text())
         snapshot = checked_snapshot(runner, prov, pdk)
         names = recorded_decks(runner, prov)
