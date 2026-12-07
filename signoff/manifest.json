@@ -89,7 +89,7 @@
     {
       "file": "signoff/attestations/item-8-digital.json",
       "kind": "generic",
-      "content_hash": "sha256:572765c7e84b410a78ba8ad0cbe8b993cdc5a2a08a49d5f14703169c5dd5624a",
+      "content_hash": "sha256:1c9fe5407d2e810ec1d4cdd2d64806f318600bb56d7ad647f0e028a4c82ed7e4",
       "backs": "Routed N=32 digital characterization before the pump interface (#639) and A2 (#780)."
     },
     {
