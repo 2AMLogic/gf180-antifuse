@@ -193,6 +193,9 @@ the time base of the capture is better chosen after the detect latency of
 
 - **OPEN-D1: the detect front end (#783).** Sensed quantity, threshold,
   minimum assertion time, latency across PVT, area and pads on each die.
+  The decision record is
+  [`breakdown-detect-decision.md`](breakdown-detect-decision.md) (#814); the
+  measured figures arrive with #815 to #819.
 - **OPEN-D2: sequence.** Whether the digital capture is built before a
   detect source exists, or after #783 lands. Held for the operator on #780.
 - **OPEN-D3: time base of the capture.** Resolution, range and prescaler
