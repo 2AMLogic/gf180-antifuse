@@ -451,19 +451,21 @@ def route_macro(
         array_needed += ["BLG_II", "PLG_II", "BLG_III", "PLG_III", "VDDH_II", "VDDH_III"]
     arr_esc = escape_array_pins(rt, array_cell, array_trans, array_needed)
 
-    # 8. Route all row_onehot[i] -> RSEL_i and col_onehot[j] -> CSEL_j.
+    # 8. Route all row_onehot[i] -> RSEL_i and col_onehot[j] -> CSEL_j using Metal3
+    #    horizontal trunks (0.54 um thick) instead of 1.19 um-thick Metal5 top-metal
+    #    trunks so RSEL/CSEL nets stay well below the ANT.16_i_ANT.6 400 ratio limit.
     select_pairs = (
         [(f"row_onehot[{i}]", f"RSEL_{i}") for i in range(n_rows)]
         + [(f"col_onehot[{i}]", f"CSEL_{i}") for i in range(n_cols)]
     )
-    y_chan_base = 515.000
-    y_chan_step = 3.500
+    y_chan_base = 512.000
+    y_chan_step = 1.800
     x_wrap_w = 68.000
-    x_wrap_e = 840.000
-    y_wrap_n = 1100.000
+    x_wrap_e = 830.000
+    y_wrap_n = 1118.000
     dig_xs = [dig_m4[dpin][0] for dpin, _ in select_pairs]
     used_drop_xs: list[float] = list(dig_xs)
-    y_shelf_jog = 542.000 if variant == "demo_top" else 750.000
+    y_shelf_jog = 530.000 if variant == "demo_top" else 632.000
     x_shelf_col = 228.000
 
     def alloc_clear_drop_x() -> float:
@@ -485,42 +487,46 @@ def route_macro(
         ):
             south_direct_xs.add(apin)
             used_drop_xs.append(ax)
+    for _dpin, apin in select_pairs:
+        side, ax, _ay, _w = arr_esc[apin]
+        if side == "S" and apin not in south_direct_xs:
+            used_drop_xs.append(ax)
 
     for idx, (dpin, apin) in enumerate(select_pairs):
         y_ch = _r(y_chan_base + idx * y_chan_step)
         dx, dy = dig_m4[dpin]
         side, ax, ay, _aw = arr_esc[apin]
         rt.seg(M4, dx, dy, dx, y_ch, M4_W)
-        rt.via4(dx, y_ch)
+        rt.via3(dx, y_ch)
         if side == "S":
             if apin in south_direct_xs:
-                rt.seg(M5, dx, y_ch, ax, y_ch, M5_W)
-                rt.via4(ax, y_ch)
+                rt.seg(M3, dx, y_ch, ax, y_ch, M3_W)
+                rt.via3(ax, y_ch)
                 rt.seg(M4, ax, y_ch, ax, ay, M4_W)
             else:
                 yj = _r(y_shelf_jog)
-                y_shelf_jog = _r(y_shelf_jog + 1.4)
+                y_shelf_jog = _r(y_shelf_jog + 1.1)
                 xm = alloc_clear_drop_x()
                 rt.seg(M4, ax, yj, ax, ay, M4_W)
-                rt.via4(ax, yj)
-                rt.seg(M5, ax, yj, xm, yj, M5_W)
-                rt.via4(xm, yj)
+                rt.via3(ax, yj)
+                rt.seg(M3, ax, yj, xm, yj, M3_W)
+                rt.via3(xm, yj)
                 rt.seg(M4, xm, y_ch, xm, yj, M4_W)
-                rt.via4(xm, y_ch)
-                rt.seg(M5, dx, y_ch, xm, y_ch, M5_W)
+                rt.via3(xm, y_ch)
+                rt.seg(M3, dx, y_ch, xm, y_ch, M3_W)
         elif side == "W":
             xw = _r(x_wrap_w)
             x_wrap_w = _r(x_wrap_w - 1.8)
-            rt.seg(M5, dx, y_ch, xw, y_ch, M5_W)
-            rt.via4(xw, y_ch)
+            rt.seg(M3, dx, y_ch, xw, y_ch, M3_W)
+            rt.via3(xw, y_ch)
             rt.seg(M4, xw, y_ch, xw, ay, M4_W)
             rt.via4(xw, ay)
             rt.seg(M5, xw, ay, ax, ay, M5_W)
         elif side == "E":
             xe = _r(x_wrap_e)
             x_wrap_e = _r(x_wrap_e + 1.8)
-            rt.seg(M5, dx, y_ch, xe, y_ch, M5_W)
-            rt.via4(xe, y_ch)
+            rt.seg(M3, dx, y_ch, xe, y_ch, M3_W)
+            rt.via3(xe, y_ch)
             rt.seg(M4, xe, y_ch, xe, ay, M4_W)
             rt.via4(xe, ay)
             rt.seg(M5, xe, ay, ax, ay, M5_W)
@@ -528,13 +534,13 @@ def route_macro(
             xe = _r(x_wrap_e)
             x_wrap_e = _r(x_wrap_e + 1.8)
             yn = _r(y_wrap_n)
-            y_wrap_n = _r(y_wrap_n + 1.6)
-            rt.seg(M5, dx, y_ch, xe, y_ch, M5_W)
-            rt.via4(xe, y_ch)
+            y_wrap_n = _r(y_wrap_n + 1.2)
+            rt.seg(M3, dx, y_ch, xe, y_ch, M3_W)
+            rt.via3(xe, y_ch)
             rt.seg(M4, xe, y_ch, xe, yn, M4_W)
-            rt.via4(xe, yn)
-            rt.seg(M5, xe, yn, ax, yn, M5_W)
-            rt.via4(ax, yn)
+            rt.via3(xe, yn)
+            rt.seg(M3, xe, yn, ax, yn, M3_W)
+            rt.via3(ax, yn)
             rt.seg(M4, ax, yn, ax, ay, M4_W)
 
     # 9. Array supplies & global buses -> East M5 pins and North M4 pins.
@@ -546,8 +552,8 @@ def route_macro(
         s_dir, ax_s, _ay_s, aw_s = arr_esc[apin]
         if s_dir == "N":
             north_m4_xs.append((ax_s, aw_s))
-    y_north_jog = [1115.000]
-    x_detour_ref = [842.000]
+    y_north_jog = [1132.000]
+    x_detour_ref = [846.000]
 
     def connect_arr_to_m5_trunk(apin: str, y_trunk: float, w: float = SUPPLY_W) -> float:
         side, ax, ay, aw = arr_esc[apin]

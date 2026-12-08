@@ -40,6 +40,7 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
         sys.path.insert(0, _p)
 
 from gds_helpers import check_stream, write_gds  # noqa: E402
+import array_32x32_macro  # noqa: E402
 import macro_config as mcfg  # noqa: E402
 import macro_routing as mrouting  # noqa: E402
 import macro_views as mviews  # noqa: E402
@@ -123,7 +124,9 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         if variant == "array_32x32":
-            array_gds, array_ref_text, array_name = ARRAY_32_GDS, ARRAY_32_REF.read_text(), "array_32x32"
+            array_gds, array_ref_path = array_32x32_macro.build_array_32x32_macro(tmp)
+            array_ref_text = array_ref_path.read_text()
+            array_name = array_32x32_macro.TOP
         elif variant == "region_i":
             array_gds, array_ref_path = region_i_macro.build_region_i_macro(tmp)
             array_ref_text = array_ref_path.read_text()
