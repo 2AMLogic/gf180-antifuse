@@ -76,7 +76,8 @@ await evidence for the pump interface and A2 capture logic.
 `5.digital` is uncited: the 50 ns clock target is a P&R input, not a ratified
 spec value. The A2 50 ns timestamp bin and zero residual synchronizer
 offset come from RTL simulation. The post-A2 route's 15-corner routed STA
-closes 52 ns and not 20 MHz under an ideal clock (`rtl/sta/a2`, issue #857); a
+closes 52 ns and not 20 MHz under an ideal clock, with the sole failing corner `ss_125C_1v62` outside
+row 1's 3.3 V-class `VDD_LOGIC` (`rtl/sta/a2`, issue #857); a
 propagated-clock qualification, a ratified clock and detector-path qualification are open. The same historical macro is built at N = 3 for
 the nine-bit demo.
 

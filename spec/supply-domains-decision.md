@@ -215,8 +215,13 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   fourth, `XMLSN2`, is less stressed than the read switch and has a longer
   ceiling. One full-width A2 pulse is about 1/36 of the binding
   reference ceiling at 20 MHz (3.28 ms) and about 1/35 at the 52 ns clock of
-  `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms), so a retry campaign
-  reaches it cumulatively. Qualification must therefore report the measured
+  `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
+  corner-aware figure below (0.0162 s) the same pulse is about 1/5 at 20 MHz
+  and about 1/4.8 at 52 ns, so a campaign has about five full-width pulses,
+  not 36. For a die 0.4 nm thinner (0.0039 s) a single full-width pulse is
+  about 0.84 (20 MHz) to 0.87 (52 ns) of the ceiling. A retry campaign
+  therefore reaches it cumulatively, and the corner-aware ratio is the one to
+  carry forward. Qualification must therefore report the measured
   above-rating time per pulse (not the programmed width) for each device in
   the table, the retry count that bounds the campaign, and their product
   against the ceilings.
@@ -257,7 +262,10 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   0.4 nm global plus 0.1 to 0.13 nm local per sigma) is not run; a die 0.4 nm
   thinner would take `XMSW` from 0.0162 s to about 0.0039 s under the same
   model, so a tox Monte Carlo is needed before any column is called a bound.
-  The assumed E-model caveat above applies to both columns. The gf180mcu design manual allows excursions above
+  The assumed E-model caveat above applies to both columns, and its
+  dominant term is the assumed `bd_ebd` anchor, at about 3 decades per MV/cm,
+  whose sensitivity is larger than the thickness term's and is not quantified
+  here. The gf180mcu design manual allows excursions above
   the DC gate rating only at a lifetime-bounded duty cycle it does not
   number; this bound is that calculation under the assumed model and is
   replaced by gf180 TDDB data when they exist. This departs from the
