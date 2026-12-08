@@ -217,8 +217,10 @@ neither `pump_en`/`pump_ready` nor `bd_detect`. The post-A2 RTL is built
 apart from them under `synth/a2/`, `pnr/a2/` and `sta/a2/`
 ([A2: the post-A2 route](#a2-the-post-a2-route-issue-857)). Its 15-corner
 routed STA closes 52 ns and does not close 20 MHz, so the "ns at 20 MHz"
-column above is the RTL bench configuration; the silicon-supported
-conversions on that route are 52 ns of resolution and 104 ns of latency. The
+column above is the RTL bench configuration; the conversions at the 52 ns
+ideal-clock estimate on that route are 52 ns of resolution and 104 ns of
+result-valid latency. The STA used an ideal clock, so the routed clock tree
+is not yet qualified at 52 ns. The
 gate-level reports below are still the pre-A2 macro's.
 
 ### Lint
@@ -759,13 +761,21 @@ other corner lies above 20 MHz. The 52 ns request, the first
 whole-nanosecond period above that limit, meets setup and hold at all 15
 corners with +0.202 ns to spare at `ss_125C_1v62`.
 
-So the A2 capture's silicon-supported time base on this route is 52 ns
-(19.23 MHz): resolution 52 ns, result-valid latency 104 ns, and a programmed
+Both STA runs use an ideal clock (`clock_mode` `ideal`,
+`clock_propagation` null at all 15 corners), so the clock-tree skew is not
+in these slacks. The P&R report records 0.60608 ns of route-stage clock
+skew, and that aggregate cannot show the slack on the limiting path in
+either direction: the netlist puts that path's launch and capture flops on
+different clock-tree branches. So 52 ns is an ideal-clock estimate of the
+A2 capture's time base on this route, not a qualified silicon clock. It
+becomes one only with setup and hold at all 15 corners from the routed
+DEF/SPEF under the pinned tool's `constraints.propagated_clock` option; that
+run has not been made. At 52 ns (19.23 MHz): resolution 52 ns, result-valid latency 104 ns, and a programmed
 pulse width of 52 ns to 3.40782 ms. The "ns at 20 MHz" figures under
 [Time-to-breakdown capture](#time-to-breakdown-capture-amendment-a2-780) are
 the RTL bench configuration. `spec/time-to-breakdown-decision.md` §7.4
-carries the re-quote and closes OPEN-D3 on the digital side with these
-reports. As for the pre-A2 route, the 50 ns target is a P&R input, not a
+carries the re-quote; OPEN-D3 stays open for the routed-clock
+qualification. As for the pre-A2 route, the 50 ns target is a P&R input, not a
 spec value, and the corner set is unchanged.
 
 Not claimed: gate-level, SDF or functional simulation of the A2 route; DRC

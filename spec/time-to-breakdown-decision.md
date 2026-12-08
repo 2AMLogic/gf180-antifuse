@@ -21,9 +21,9 @@ registers, RTL behaviour, time base and figures of the capture (section 7)
 and the time-to-breakdown record it feeds
 (`spec/run3-bench-plan.md` section 14). Revision 3 (2026-12-07, #857, on the
 operator's ratification of PR #796): the routed multi-corner STA of the
-post-A2 RTL and the clock it supports, which re-quotes the ns figures of
-section 7.4 and closes OPEN-D3 on the digital side; the cycle counts are
-unchanged. Circuit and measurement content
+post-A2 RTL under an ideal clock, which re-quotes the ns figures of
+section 7.4 as an ideal-clock estimate and leaves OPEN-D3 open for routed
+(propagated) clock qualification; the cycle counts are unchanged. Circuit and measurement content
 only. Revision 1 examined this tree at `fc1931eb`. Revision 2's digital
 timing evidence comes from the RTL and five bench configurations re-run at
 `bf1e6331` (first reviewed at `080527c7`; `read_en` gating and the bench
@@ -285,7 +285,7 @@ stimulus: that the DUT's first synchronizer flop captured the rise in cycle
 `n`. A2 specifies the figures in cycles. The ns values are conversions
 for the 20 MHz RTL bench configuration (`verification/run_spi_regs.sh`,
 fifth configuration). Converting the cycle counts for silicon requires a
-measured operating clock qualified by routed multi-corner STA. Physical
+measured operating clock qualified by routed multi-corner STA with a propagated clock. Physical
 breakdown timing also requires the detector timing budget (#783). The
 other configurations run a 10 ns bench clock and report the same cycle counts.
 
@@ -315,9 +315,9 @@ to one pulse. Physical delay and silicon sampling behavior await
 characterization.
 
 **Evidence tier of the range.** The 1..65,535-cycle pulse width and the
-17-bit counter behind it are RTL and routed-STA evidence: the testbenches
+17-bit counter behind it are RTL and ideal-clock routed-STA evidence: the testbenches
 exercise the widened datapath functionally, and the post-A2 route meets
-setup and hold at 52 ns at all 15 corners but not at 50 ns (below and
+setup and hold at 52 ns with an ideal clock at all 15 corners but not at 50 ns (below and
 section 7.9); no gate-level result exists for the A2 RTL at any clock.
 
 **Range and clock choice.** A 17-bit internal counter spans the two drain
@@ -325,7 +325,7 @@ cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
 The 16-bit readback holds either the zero-based detector bin or the full
 pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
 decades). At the 20 MHz RTL bench clock the bin is 50 ns and the longest
-single pulse is 3.27675 ms; at the 52 ns clock the post-A2 route supports
+single pulse is 3.27675 ms; at the 52 ns ideal-clock estimate for the post-A2 route
 (below) they are 52 ns and 3.40782 ms. At a constant 6 V across a fresh
 8 nm oxide (`D₀ = 0`, quantile floor `ubd = 10⁻⁶`), the E-model predicts
 initiation
@@ -334,8 +334,9 @@ example, `W / f_clk ≥ 3.96 ms` at full width implies a clock of at most
 `65,535 / 3.96 ms` (about 16.55 MHz), with bins of at least 60.4 ns.
 Using the pad deck's 9 V reference at 1 µs with the same oxide bias and
 quantile gives 22.05 s and a crossover of about 2.97 kHz. Both are
-model calculations. The silicon clock is bounded on the digital side by
-the routed STA below (OPEN-D3); its measured value remains open. At the
+model calculations. The ideal-clock routed STA below estimates the digital-side limit
+(OPEN-D3 stays open for propagated-clock qualification); the measured
+silicon clock remains open. At the
 same field and quantile, a retry starting with damage `D₀` has
 `(1 − D₀)` times the fresh-cell time remaining to initiation.
 [E-model](../design/breakdown/af_breakdown.spice#L27-L39)
@@ -394,13 +395,27 @@ per-corner figures are in `rtl/README.md`.
 [50 ns STA report](../rtl/sta/a2/antifuse_digital_top.sta.report.json)
 · [52 ns STA report](../rtl/sta/a2/antifuse_digital_top.sta.52ns.report.json).
 
-**A2 timing re-quoted at the STA-supported clock, 52 ns (19.23 MHz).**
+**A2 timing re-quoted at the ideal-clock estimate, 52 ns (19.23 MHz).**
 The cycle counts of this section are unchanged; at 52 ns the resolution is
-52 ns, the result-valid latency and the end-on-detect response are 104 ns,
-the censoring window is 104 ns, and the programmed pulse width spans 52 ns
-to 3.40782 ms. The 20 MHz ns column above is the RTL bench configuration,
-not a silicon-supported figure. Running the capture at 20 MHz would need a
-timing-driven re-route of the A2 datapath, which has not been done.
+52 ns, the result-valid latency is 104 ns, the time from the first eligible
+high sample to `prog_en` falling with `TTB_END_ON_DETECT` is 0 to 104 ns
+(0 when that sample lands on the programmed final edge, 52 ns one edge
+earlier), the censoring window is 104 ns, and the programmed pulse width
+spans 52 ns to 3.40782 ms. The 20 MHz ns column above is the RTL bench
+configuration, not a silicon-supported figure.
+
+Both committed A2 STA reports use an ideal clock (`clock_mode` `ideal`,
+`clock_propagation` null at all 15 corners). The 52 ns result is therefore
+an ideal-clock estimate, not a qualified routed-clock result. The P&R
+report's 0.60608 ns route-stage clock skew is an aggregate and cannot
+establish the slack of the limiting path in either direction; the netlist
+puts the `arm_cnt[1]` to `arm_cnt[11]` path's launch and capture flops on
+different clock-tree branches. Qualifying 52 ns needs setup and hold at all
+15 corners from the routed DEF/SPEF with the pinned tool's
+`constraints.propagated_clock` option; that run has not been made. Running
+the capture at 20 MHz would need a timing-driven re-route of the A2
+datapath, including the `arm_cnt` carry chain (the worst path at 50 ns) and
+the `ttb_cnt`/`ttb_time` paths, which has not been done.
 
 The GF180 eFuse controller specifies a 1–100 µs controller pulse range and
 ratified 10 MHz from routed multi-corner STA. A2 specifies a cycle range
@@ -479,7 +494,7 @@ record taken with one is never pooled with one taken with the other
   eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
   hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
   guarantee spanning an eligible edge with margin, hold it high for at least
-  2 `clk` cycles (100 ns at 20 MHz, 104 ns at the 52 ns clock of section 7.4)
+  2 `clk` cycles (100 ns at 20 MHz, 104 ns at the 52 ns ideal-clock estimate of section 7.4)
   while eligible edges remain. Holding
   `bd_detect` only until `prog_en` falls provides no setup margin if it rises
   just before the final eligible edge, and holding it high after `prog_en`
@@ -542,7 +557,7 @@ reason `no_evidence` until corresponding A2 artifacts are available.
 Digital item 9 grades the shipped testbenches on the current RTL and uses
 the cold-start attestation from the merged verification inventory.
 The 16-bit `PULSE_WIDTH_H` range (W = 1..65,535) and the capture datapath
-now have routed setup and hold evidence at 52 ns at all 15 corners and no
+now have ideal-clock routed setup and hold evidence at 52 ns at all 15 corners and no
 such evidence at 50 ns, where `ss_125C_1v62` fails (section 7.4); they have
 no gate-level simulation at any clock.
 
@@ -558,11 +573,12 @@ no gate-level simulation at any clock.
   option b, the digital capture built before its signal (section 7).
 - **OPEN-D3: time base of the capture.** Decided in revision 2 for the
   digital side as 1-cycle resolution with a 16-bit range (section 7.4).
-  Closed on the digital side 2026-12-07 (revision 3, #857): routed
-  multi-corner STA of the post-A2 N=32 RTL meets setup and hold at 52 ns at
-  all 15 corners and fails 20 MHz at `ss_125C_1v62` by 1.798 ns, so the
-  time base is 1-cycle resolution at a clock of at most 19.31 MHz,
-  re-quoted at 52 ns in section 7.4. Still open: the measured bench clock,
+  Partly answered 2026-12-07 (revision 3, #857): routed multi-corner STA
+  of the post-A2 N=32 RTL under an ideal clock meets setup and hold at 52 ns
+  at all 15 corners and fails 20 MHz at `ss_125C_1v62` by 1.798 ns, so the
+  ideal-clock estimate is 1-cycle resolution at a clock of at most
+  19.31 MHz, re-quoted at 52 ns in section 7.4. Still open: setup and hold
+  at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,
   the A2 RTL routed at N = 3, and a timing-driven re-route if 20 MHz is
   wanted; revisit the resolution choice with those results and the latency
   under OPEN-D1.

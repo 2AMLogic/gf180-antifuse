@@ -39,6 +39,7 @@ pnr = json.load(open(sys.argv[1]))
 spef = sys.argv[2]
 want = [c["name"] for c in pnr["corners"]]
 periods = []
+slacks = {}
 for req_path in sys.argv[3:]:
     stem = os.path.basename(req_path[:-len(".json")])
     rep = json.load(open(req_path[:-len(".json")] + ".report.json"))
@@ -57,8 +58,20 @@ for req_path in sys.argv[3:]:
     for c in rep["corners"]:
         a = c["spef_annotation"]
         assert a["annotation_complete"] and a["design_nets_annotated"] == a["design_nets_total"], (stem, c["corner"])
+    slacks[period] = {c["corner"]: c["worst_slack_ns"] for c in rep["corners"]}
     print(f"report ok: {stem}: {len(got)} corners, all SPEF-annotated")
 assert 50 in periods, "no 50 ns STA request"
+# The report does not record the analysed period, so bind it through the
+# netlist/SPEF-invariant relation: with the same routed inputs, worst setup
+# slack moves one-for-one with the clock period at every corner. A report
+# copied from another period's run breaks the delta and fails here.
+base = min(periods)
+for period in periods:
+    for corner, slack in slacks[period].items():
+        delta = slack - slacks[base][corner]
+        assert abs(delta - (period - base)) < 1e-3, (
+            f"{period} ns report does not match its request: worst setup slack at "
+            f"{corner} moved {delta:+.5f} ns vs the {base} ns report, expected {period - base:+d} ns")
 PY
 }
 

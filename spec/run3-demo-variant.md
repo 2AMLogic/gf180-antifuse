@@ -177,7 +177,7 @@ quantile floor (`ubd = 10⁻⁶`). The smallest recorded Monte Carlo draw was
 0.0008. Under these assumptions, a fresh cell held at or below 6 V across
 the oxide reaches neither initiation nor latch within the pre-A2 12.75 µs
 or the A2 maximum single pulse, 3.27675 ms at 20 MHz or 3.40782 ms at
-the 52 ns clock the post-A2 route supports (bench plan §12;
+the 52 ns ideal-clock estimate for the post-A2 route (bench plan §12;
 time-to-breakdown decision §7.4). At the
 same field and quantile, a partly damaged cell has `(1 − D₀)` times the
 fresh-cell time left to initiation. At the quantile floor with `D₀ = 0.5`,
