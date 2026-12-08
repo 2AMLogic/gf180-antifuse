@@ -79,7 +79,7 @@ Bren_iii ren_iii 0 V='v(vdd)*v(bsel_III)*af_edge((time-v(tren)*1u)/1e-07)'
 * i(vamp_<b>) > 0: program leg drives the bus.  i(vamr_<b>) < 0: bus sinks into the read leg.
 Vamp_ii blp_ii BLG_II DC 0
 Vamr_ii blr_ii BLG_II DC 0
-Xpg_ii pen_ii ren_ii vdd 0 blp_ii vpp program_leg
+Xpg_ii pen_ii ren_ii vdd 0 blp_ii vpp rbt_ii program_leg
 Xrd_ii pen_ii ren_ii vclamp iref_ii vdd 0 blr_ii sense_ii rdata_ii read_leg
 Iref_ii 0 iref_ii DC 1e-06
 Rbleed_ii BLG_II 0 1e+10
@@ -87,7 +87,7 @@ Rbleed_ii BLG_II 0 1e+10
 Bboth_ii both_ii 0 V='min(v(xpg_ii.pon),v(xrd_ii.ron))'
 Vamp_iii blp_iii BLG_III DC 0
 Vamr_iii blr_iii BLG_III DC 0
-Xpg_iii pen_iii ren_iii vdd 0 blp_iii vpp program_leg
+Xpg_iii pen_iii ren_iii vdd 0 blp_iii vpp rbt_iii program_leg
 Xrd_iii pen_iii ren_iii vclamp iref_iii vdd 0 blr_iii sense_iii rdata_iii read_leg
 Iref_iii 0 iref_iii DC 1e-06
 Rbleed_iii BLG_III 0 1e+10
@@ -372,9 +372,9 @@ Bsp_st95gs sp_st95gs 0 V='abs(v(xpg_ii.ponb)-v(0))'
 Bsp_st95gd sp_st95gd 0 V='abs(v(xpg_ii.ponb)-v(xpg_ii.pgb))'
 Bsp_st95ds sp_st95ds 0 V='abs(v(xpg_ii.pgb)-v(0))'
 Bsp_st96gs sp_st96gs 0 V='abs(v(xpg_ii.pg)-v(vpp))'
-Bsp_st96gd sp_st96gd 0 V='abs(v(xpg_ii.pg)-v(xpg_ii.rb_top))'
-Bsp_st96ds sp_st96ds 0 V='abs(v(xpg_ii.rb_top)-v(vpp))'
-Bsp_st97t12 sp_st97t12 0 V='abs(v(blp_ii)-v(xpg_ii.rb_top))'
+Bsp_st96gd sp_st96gd 0 V='abs(v(xpg_ii.pg)-v(rbt_ii))'
+Bsp_st96ds sp_st96ds 0 V='abs(v(rbt_ii)-v(vpp))'
+Bsp_st97t12 sp_st97t12 0 V='abs(v(blp_ii)-v(rbt_ii))'
 Bsp_st98gs sp_st98gs 0 V='abs(v(xrd_ii.ron)-v(blr_ii))'
 Bsp_st98gd sp_st98gd 0 V='abs(v(xrd_ii.ron)-v(xrd_ii.cs))'
 Bsp_st98ds sp_st98ds 0 V='abs(v(xrd_ii.cs)-v(blr_ii))'
@@ -406,9 +406,9 @@ Bsp_st107gs sp_st107gs 0 V='abs(v(xpg_iii.ponb)-v(0))'
 Bsp_st107gd sp_st107gd 0 V='abs(v(xpg_iii.ponb)-v(xpg_iii.pgb))'
 Bsp_st107ds sp_st107ds 0 V='abs(v(xpg_iii.pgb)-v(0))'
 Bsp_st108gs sp_st108gs 0 V='abs(v(xpg_iii.pg)-v(vpp))'
-Bsp_st108gd sp_st108gd 0 V='abs(v(xpg_iii.pg)-v(xpg_iii.rb_top))'
-Bsp_st108ds sp_st108ds 0 V='abs(v(xpg_iii.rb_top)-v(vpp))'
-Bsp_st109t12 sp_st109t12 0 V='abs(v(blp_iii)-v(xpg_iii.rb_top))'
+Bsp_st108gd sp_st108gd 0 V='abs(v(xpg_iii.pg)-v(rbt_iii))'
+Bsp_st108ds sp_st108ds 0 V='abs(v(rbt_iii)-v(vpp))'
+Bsp_st109t12 sp_st109t12 0 V='abs(v(blp_iii)-v(rbt_iii))'
 Bsp_st110gs sp_st110gs 0 V='abs(v(xrd_iii.ron)-v(blr_iii))'
 Bsp_st110gd sp_st110gd 0 V='abs(v(xrd_iii.ron)-v(xrd_iii.cs))'
 Bsp_st110ds sp_st110ds 0 V='abs(v(xrd_iii.cs)-v(blr_iii))'
