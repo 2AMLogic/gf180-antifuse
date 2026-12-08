@@ -162,7 +162,8 @@ two inverters give `RDATA`. It cannot serve as the detect:
   bit-line terminal still sees the program transient.
 - An accepted `READ_STROBE` sets `RD_BUSY`. The controller drives
   `READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)`, including the inhibit
-  during pump wait (`spec/architecture.md` §1.2).
+  during pump wait (`spec/architecture.md` §1.2, as corrected by its
+  Amendment A3).
 - Beyond `MSW` it is 3.3 V thin-oxide devices, and its reference is a bench
   `I_ref` sized for read currents (`spec/leg-design-record.md` section 4).
 

@@ -10,10 +10,16 @@ ratified line; where a number below is an assumption it says so.
 region map, `VPP` generation or the SPI register map is decided here.
 
 **Revision 2026-12-05 (#780).** Adds section 5: the leg has no
-breakdown-detect output. Nothing above it changes.
+breakdown-detect output. That revision changed no other section.
 
 **Revision 2026-12-06 (#780).** Section 5 notes that the digital capture is
-built against an abstract `bd_detect` input. Nothing above it changes.
+built against an abstract `bd_detect` input. Section 1 also changes: its
+interlock bullet now carries the corrected upstream rule
+`READ_EN = RD_BUSY AND NOT(PROG_ARM OR PROG_EN)` in place of
+`READ_EN = NOT(PROG_EN OR PROG_ARM)`. Amendment A3 of
+`spec/architecture.md` §1.2 records that correction; the read inhibit over
+the armed state and the program pulse is retained. `PON` and `RON` are
+unchanged.
 
 ## 1. What the legs are
 
