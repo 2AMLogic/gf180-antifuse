@@ -80,7 +80,7 @@ The current grade uses the `evidence` section. See the
 
 ## Current verdict
 
-`tier: null` — **6 of 22 T1 items met** (five analog and one digital),
+`tier: null` — **8 of 22 T1 items met** (six analog and two digital),
 graded against `design-evidence-tiers.md` at
 `sha256:a26b90262320d0fbd32b3f549a02b6300832706041797a559d8bf6bdb62efdc7`
 (the copy bundled in klayout-tools `0.8.0`, which is the
@@ -103,8 +103,8 @@ changes either, this paragraph moves with it.
 | 7.digital Post-layout simulation | unmet, `no_evidence` | The pre-A2 routed netlist passed 21/21 at TT/25 °C/1.8 V with partial SDF annotation and a 50 ns clock. A2 awaits post-layout simulation. See the [coverage and replay instructions](../rtl/README.md#post-route-simulation-with-sdf-timing). |
 | 9.digital Testbenches shipped | met | `klt signoff --attest 9` passed 11/11 checks over `signoff/inventories/item-9-digital.json`, including the shared simulator verdict helper. The manifest pins the inventory digest. The attested cold start runs the A2 SPI, decoder and port-only cocotb benches. The inventory also pins the mutation runner as a shipped file. |
 | 9.analog Testbenches shipped | met | `signoff/attestations/item-9-analog.json`, a `klt signoff --attest 9` envelope (`status: pass`, 151/151 checks) over `signoff/inventories/item-9-analog.json`; the manifest pins the inventory's sha256. Covers the analog partition: the 148 committed bench decks and `klt sim` request manifests under `sim/*/testbench/` (array-slice-bench, cell-device-characterization, integrated-transition) and `design/tb/`. Disclosed gap: the five `sim/` experiments that generate their benches at run time from committed Python -- `cell-breakdown-model`, `hv-pad-protection`, `program-bias-scheme`, `program-read-legs`, `programming-yield`, each driven by its `run_experiment.py` -- have no `testbench/` directory, so their generated benches are not cited; what the tree keeps of them are per-run records, not cited benches: generated corner decks under `corners/<record-id>/` (`cell-breakdown-model`, `program-bias-scheme`, `programming-yield`, each as a `body.spice` + `request.json` pair; the per-corner `.cir` expansions that `cell-breakdown-model` and `program-bias-scheme` also keep `.include` a netlist from the ephemeral job directory of the run that produced them), `netlist-snapshots/` (DUT netlists for those three; the snapshotted benches themselves for `program-read-legs`), and for `hv-pad-protection` only `records/*.md`. The attested `cold_start` is `design/run_analog_cold_start.sh` (typical-corner elaboration and mechanism checks only, `local_only`: needs ngspice + the pinned PDK, no xschem, no grid). Pins: gf180mcu @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (from `design/lib-pdk-root.sh` / `spec/pdk-pin-decision.md`), klt 0.8.0, ngspice 47. See "Items 1 and 9 (analog)" below. |
-| 10.analog Repo hygiene | unmet, `no_evidence` | The shared hygiene attestation pins earlier versions of the README, CI workflow and architecture. Re-attestation is tracked in #807. |
-| 10.digital Repo hygiene | unmet, `no_evidence` | The same repository-wide hygiene attestation as `10.analog` awaits refresh (#807). |
+| 10.analog Repo hygiene | met | `signoff/attestations/item-10.json`, a `klt signoff --attest 10` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-10.json`; the manifest pins the inventory's sha256. Repo-level evidence, cited once per partition: seven `hygiene` files present and sha256-pinned in the envelope (`README.md`, `LICENSE`, `.github/workflows/ci.yml` and the four spec documents `README.md`'s table cites) and three `audit` commands passing from the repository root -- `npm run check:ci`, `./signoff/verify.sh`, `./design/check-netlists.sh` -- the same offline checks the workflow's `design netlist checks` job runs. Re-attested on 2026-12-08 (#807). See "Item 10 (both partitions)" below. |
+| 10.digital Repo hygiene | met | The same envelope and inventory pin as `10.analog`: `signoff/attestations/item-10.json`. |
 | 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.8.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
 | 11.digital Power delivery (structural) | unmet, `no_evidence` | The compound ERC, P&R and LVS check (#177) covers the pre-A2 routed GDS and synthesized netlist (retained under `historical_evidence`). A2 awaits its own place-and-route, ERC and LVS. See "Item 11" below. |
 
@@ -456,9 +456,10 @@ not re-arguing the checkboxes.
 
 ## Item 10 (both partitions): the repo hygiene attestation (issue #118)
 
-The historical passes for `10.analog` and `10.digital` came from one `klt signoff --attest 10`
+`10.analog` and `10.digital` are cited from one `klt signoff --attest 10`
 envelope over `signoff/inventories/item-10.json`. Item 10 is repo-level
-evidence with no partition boundary, so both rows require the same current envelope and inventory pin. The inventory has two parts:
+evidence with no partition boundary, so both rows cite the same file and the
+same inventory pin. The inventory has two parts:
 
 - `hygiene` -- seven repository-relative paths, each checked present and
   sha256-pinned in the envelope: `README.md`, `LICENSE`,
@@ -497,6 +498,15 @@ on `PATH` is one with `klt netlist --output-dir` -- the same wrinkle as
   (11 -> 13 of 22). No other row's status, reason, `text` or `notes` moved --
   same `0.8.0` build, same checklist hash; only the two rows and
   `t1_met_count` changed in `report.json`.
+- **Re-attested 2026-12-08 (#807).** Nothing re-ran `--check`, and three of
+  the seven `hygiene` pins had gone stale (`.github/workflows/ci.yml`,
+  `README.md`, then `spec/architecture.md` under amendment A2), so #780
+  withdrew both citations rather than keep citing the envelope. The envelope
+  was regenerated with the same `0.8.0` producer on the final tree (after
+  the citations and the regenerated report were in place) and both citations
+  restored under the unchanged inventory pin. Rows moved: `10.analog` and
+  `10.digital` `unmet`/`no_evidence` -> `met` (6 -> 8 of 22). No other row's
+  status, reason, `text` or `notes` moved.
 - **Freshness:** the grader (`verify.sh`) checks only that the manifest's pin
   equals the envelope's `provenance.input.content_hash` and the inventory
   bytes. `--check` is stricter: it re-hashes the seven hygiene files and
