@@ -122,7 +122,7 @@ def gen_interlock(out):
 # program_leg
 # ---------------------------------------------------------------------------
 PL_PINS_L = [("PROG_EN", "in"), ("READ_EN", "in"), ("VDD", "inout"), ("VSS", "inout")]
-PL_PINS_R = [("BL", "inout"), ("VPP", "inout")]
+PL_PINS_R = [("BL", "inout"), ("VPP", "inout"), ("RB_TOP", "out")]
 
 
 def gen_program(out, il_offs):
@@ -139,6 +139,10 @@ def gen_program(out, il_offs):
 * PROG_EN is gated by the local interlock: with READ_EN also high the switch
 * stays OFF.
 *
+* RB_TOP is a tap port (spec/breakdown-detect-decision.md section 9): the node
+* between the switch and the ballast, brought out for the breakdown-detect
+* front end. No device and no size of the leg depends on it.
+*
 * Interface constraint (design/README.md): VPP must idle at or above VDD
 * whenever the leg is OFF, otherwise the switch's drain-well junction is
 * forward biased by the bit-line read level. Ballast sizing: see README.
@@ -150,6 +154,7 @@ def gen_program(out, il_offs):
         s.port("ipin" if d == "in" else "iopin", pin, -100, -340 + 40 * i)
     s.port("iopin", "BL", 1000, -340)
     s.port("iopin", "VPP", 1000, -300)
+    s.port("opin", "RB_TOP", 1000, -260)
     sub(s, "Xil", "leg_interlock.sym", 100, -250,
           {"PROG_EN": "PROG_EN", "READ_EN": "READ_EN", "VDD": "VDD", "VSS": "VSS",
            "PON": "PON", "RON": "RON_nc"}, il_offs,

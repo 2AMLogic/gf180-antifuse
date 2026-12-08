@@ -1,0 +1,48 @@
+* gf180-antifuse: elaboration, trip window and current check for the
+* breakdown-detect front end netlist (design/netlists/bd_detect.spice, issue
+* #815, spec/breakdown-detect-decision.md section 5).
+*
+* NOT a design result and NOT evidence: typical corner only, nothing cornered,
+* the leg replaced by ideal sources on the front end's RB_TOP and BL pins. It
+* proves the derived netlist elaborates against the pinned PDK model files
+* (incl. the two `ppolyf_u_2k_6p0` chains and the MIM delay capacitors), that
+* BD_DET is low with PROG_EN low whatever the ballast drop, that with PROG_EN
+* high it stays low for a drop below the decision record's window and inside
+* it below the trip point, goes high inside the window above the trip point
+* and above the window, and that the VDD current sits under the record's
+* targets. The PVT record is sim/breakdown-detect/ (the `fe` decks).
+*
+* Run through design/check-netlists.sh, which materializes models.spice.
+
+.include models.spice
+.include bd_detect.spice
+
+VDD vdd 0 DC 3.3
+VP0 pen0 0 DC 0
+VP1 pen1 0 DC 3.3
+
+* RB_TOP at the pin bound, BL below it by the ballast drop S (V).
+* X0: PROG_EN low on the tripped side (S = 0.6): BD_DET low.
+* X1..X4: PROG_EN high at S = 0.15, 0.29, 0.33 and 0.45 V: the decision
+* record's window is 0.15 .. 0.45 V and the trip point 0.0316 x V(BL), about
+* 0.30 V here; X1 and X2 low, X3 and X4 high.
+VRB rbt 0 DC 9.85
+VBL0 bl0 0 DC 9.25
+VBL1 bl1 0 DC 9.70
+VBL2 bl2 0 DC 9.56
+VBL3 bl3 0 DC 9.52
+VBL4 bl4 0 DC 9.40
+VVDD0 vdd vdd0 0 DC 0
+VVDD1 vdd vdd1 0 DC 0
+X0 pen0 rbt bl0 vdd0 0 det0 bd_detect
+X1 pen1 rbt bl1 vdd1 0 det1 bd_detect
+X2 pen1 rbt bl2 vdd1 0 det2 bd_detect
+X3 pen1 rbt bl3 vdd1 0 det3 bd_detect
+X4 pen1 rbt bl4 vdd1 0 det4 bd_detect
+
+.control
+op
+print v(det0) v(det1) v(det2) v(det3) v(det4)
+print i(vvdd0) i(vvdd1)
+.endc
+.end

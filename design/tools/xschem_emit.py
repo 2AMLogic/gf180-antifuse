@@ -32,6 +32,12 @@ MOS_PINS = {
     "p": {"S": (20, -30), "G": (-20, 0), "D": (20, 30), "B": (20, 0)},
 }
 RES_PINS = {"P": (0, -30), "M": (0, 30), "B": (-20, 0)}
+#: The MOS-capacitor symbols: the gate (G) and the well or source/drain (B). Their pins
+#: sit on opposite ends: cap_nmos_03v3 has G below and B above, cap_pmos_03v3 B below
+#: and G above (the committed cell netlists' `XC1 CN PL cap_nmos_03v3`: G = CN).
+CAP_PINS = {"cap_nmos_03v3": {"G": (0, -30), "B": (0, 30)},
+            "cap_pmos_03v3": {"G": (0, 30), "B": (0, -30)},
+            "cap_mim_2f0fF": {"G": (0, -30), "B": (0, 30)}}     # cap_mim_2f0fF.sym: model=cap_mim_2f0_m2m3_noshield
 
 
 def comment_block(lines: list[str]) -> str:
@@ -124,6 +130,15 @@ class Sch:
         self.inst(f"symbols/{kind}.sym", x, y,
                   f"name={name}\nW={W}\nL={L}\nmodel={kind}\nspiceprefix=X\nm=1")
         self.pin_labels(x, y, RES_PINS, {"P": p, "M": m, "B": b})
+
+    def cap(self, kind: str, name: str, x: float, y: float, W: str, L: str, g: str, b: str,
+            model: str | None = None) -> None:
+        """Place a PDK capacitor (a MOS capacitor, or a MIM one whose symbol default names no
+        subcircuit the model file defines: `model` then gives the subcircuit) and a net label
+        on each of its pins."""
+        self.inst(f"symbols/{kind}.sym", x, y,
+                  f"name={name}\nW={W}\nL={L}\nmodel={model or kind}\nspiceprefix=X\nm=1")
+        self.pin_labels(x, y, CAP_PINS[kind], {"G": g, "B": b})
 
     def render(self) -> str:
         return (

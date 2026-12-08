@@ -443,7 +443,7 @@ class SharedDieDeckTests(unittest.TestCase):
                 self.assertEqual([ln for ln in text.splitlines() if ln.startswith("DJN ")], [] if bench == "sd_base" else ["DJN VSSJ PAD diode_dw2ps area=1.000000e-12 pj=4.000000e-06"] * (bench == "sd_dw2ps_a1") + ["DJN VSSJ PAD diode_dw2ps area=1.024000e-09 pj=1.280000e-04"] * (bench == "sd_dw2ps_a1k"))
                 for name in RUN.SD_NETLISTS:
                     self.assertIn(f"* --- inlined from design/netlists/{name}.spice (sha256 ", text)
-                self.assertIn("XLEGS prog_en read_en vdd 0 blg pad program_leg", text)
+                self.assertIn("XLEGS prog_en read_en vdd 0 blg pad rbt program_leg", text)
                 self.assertIn("SSEL pl_1 NFSEL xsel.cn pl_1 SBD", text)
         self.assertEqual([m["name"] for m in RUN.sd_body("sd_base", defs["sd_base"], cand, pdk, defaults, vbd)[1]][:7],
                          ["vpad_hold", "vblg_hold", "vbl_hold", "vcn_hold", "vwl_hold", "vddh_hold", "ifil_hold"])

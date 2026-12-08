@@ -120,7 +120,7 @@ def margin_bench(candidate: int, rel_netlists: str, iref: float = I_REF) -> tupl
             L.append(f"VAMR_{t} blr_{t} bl_{t} DC 0")
             L.append(f"VAMP_{t} blp_{t} bl_{t} DC 0")
             L.append(f"XRD_{t} prog_en read_en vclamp iref_{t} vdd 0 blr_{t} sense_{t} rdata_{t} read_leg")
-            L.append(f"XPG_{t} prog_en read_en vdd 0 blp_{t} vppi program_leg")
+            L.append(f"XPG_{t} prog_en read_en vdd 0 blp_{t} vppi rbt_{t} program_leg")
             L.append(f"IREF_{t} 0 iref_{t} DC {fmt(iref)}")
             for q, e in ((f"ird_{t}", f"i(vamr_{t})"), (f"ipg_{t}", f"i(vamp_{t})"),
                          (f"vbl_{t}", f"v(bl_{t})"), (f"vsense_{t}", f"v(sense_{t})"),
@@ -202,7 +202,7 @@ def exclusion_bench(rel_netlists: str) -> tuple[str, list[dict]]:
         L.append(f"EREN_{t} ren_{t} 0 hi 0 1" if st[1] else f"VREN_{t} ren_{t} 0 DC 0")
         L.append(f"VAMP_{t} blp_{t} bl_{t} DC 0")
         L.append(f"VAMR_{t} blr_{t} bl_{t} DC 0")
-        L.append(f"XPG_{t} pen_{t} ren_{t} vdd 0 blp_{t} vpp_{t} program_leg")
+        L.append(f"XPG_{t} pen_{t} ren_{t} vdd 0 blp_{t} vpp_{t} rbt_{t} program_leg")
         L.append(f"XRD_{t} pen_{t} ren_{t} vclamp iref_{t} vdd 0 blr_{t} sense_{t} rdata_{t} read_leg")
         L.append(f"IREF_{t} 0 iref_{t} DC {fmt(I_REF)}")
         meas.append({"name": f"ipg_{t}", "expr": f"i(vamp_{t})"})
@@ -227,7 +227,7 @@ def ballast_bench(rel_netlists: str) -> tuple[str, list[dict]]:
             L.append(f"VPP_{t} vpp_{t} 0 DC {fmt(vpp)}")
             L.append(f"VBL_{t} bl_{t} 0 DC {fmt(vbl)}")
             L.append(f"VAM_{t} blp_{t} bl_{t} DC 0")
-            L.append(f"XPG_{t} pen ren vdd 0 blp_{t} vpp_{t} program_leg")
+            L.append(f"XPG_{t} pen ren vdd 0 blp_{t} vpp_{t} rbt_{t} program_leg")
             meas.append({"name": f"ipg_{t}", "expr": f"i(vam_{t})"})
             meas.append({"name": f"vrbtop_{t}", "expr": f"v(xpg_{t}.rb_top)"})
             meas.append({"name": f"vpg_{t}", "expr": f"v(xpg_{t}.pg)"})

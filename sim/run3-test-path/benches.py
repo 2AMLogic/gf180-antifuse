@@ -204,7 +204,7 @@ def pulse_body(pdk, body_dir: Path, held: bool) -> tuple[str, list[dict], dict]:
           "VREAD read_en 0 DC 0", "VCLAMP vclamp 0 DC 1.8", "IREF 0 iref DC 1u",
           "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VRSEL2 rsel2 0 DC 0",
           "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1", "VCSEL2 csel2 0 DC 0",
-          "XLEGS prog_en read_en vdd 0 blg vpp program_leg",
+          "XLEGS prog_en read_en vdd 0 blg vpp rbt program_leg",
           "XRD prog_en read_en vclamp iref vdd 0 blg sense rdata read_leg",
           "XARRAY rsel0 rsel1 rsel2 csel0 csel1 csel2 blg plg vddh vddl 0 array_3x3",
           "VPLG plg 0 DC 0", f"CBLG blg 0 {fmt(CP_QUAL)}"]

@@ -351,7 +351,7 @@ def sd_body(bench: str, bd: dict, cand, pdk, defaults: dict, vbd: float) -> tupl
         area, pj, _ = pad_diode(defaults, bd["diode"])
         o += ["* one pad diode: deep n-well (cathode) on the bare pad, substrate (anode) at 0, ahead of the leg",
               "VJNS VSSJ 0 DC 0", f"DJN VSSJ PAD {DW2PS_MODEL} area={fnum(area)} pj={fnum(pj)}"]
-    o.append("XLEGS prog_en read_en vdd 0 blg pad program_leg")
+    o.append("XLEGS prog_en read_en vdd 0 blg pad rbt program_leg")
     for name in SD_NETLISTS:
         o += _inline(name)
     for i in (0, 1):

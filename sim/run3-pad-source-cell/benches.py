@@ -259,7 +259,7 @@ def pad_body(pdk, body_dir: Path, formed: bool, mc: bool, params: dict) -> tuple
           "VREAD read_en 0 DC 0",
           "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VRSEL2 rsel2 0 DC 0",
           "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1", "VCSEL2 csel2 0 DC 0",
-          "XLEGS prog_en read_en vdd 0 blg vpp program_leg"]
+          "XLEGS prog_en read_en vdd 0 blg vpp rbt program_leg"]
     for i in range(3):
         L += [f"XLC_{i} csel{i} vddl 0 cg_{i} cgb_{i} vddh ls_hv06",
               f"XPC_{i} blg cg_{i} bl_{i} 0 pg_n06",
