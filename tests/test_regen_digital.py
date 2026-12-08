@@ -59,7 +59,8 @@ class RegenDigitalTests(unittest.TestCase):
 
     def run_script(self, *args):
         self.log.write_text("")
-        env = dict(os.environ, KLT_CMD=str(self.root / "bin/klt"), LOG=str(self.log),
+        base = {k: v for k, v in os.environ.items() if k != "PDK_ROOT"}
+        env = dict(base, KLT_CMD=str(self.root / "bin/klt"), LOG=str(self.log),
                    FAIL_STEP=str(self.fail_step))
         result = subprocess.run(["bash", str(self.root / "rtl/regen_digital.sh"), *args],
                                 cwd=self.tmp, env=env, capture_output=True, text=True)
@@ -100,7 +101,8 @@ class RegenDigitalTests(unittest.TestCase):
         env_pdk = self.tmp / "host-pdk"
         env_pdk.mkdir()
         self.log.write_text("")
-        env = dict(os.environ, KLT_CMD=str(self.root / "bin/klt"), LOG=str(self.log),
+        base = {k: v for k, v in os.environ.items() if k != "PDK_ROOT"}
+        env = dict(base, KLT_CMD=str(self.root / "bin/klt"), LOG=str(self.log),
                    FAIL_STEP=str(self.fail_step), PDK_ROOT=str(env_pdk))
         result = subprocess.run(["bash", str(self.root / "rtl/regen_digital.sh"), "--n3"],
                                 cwd=self.tmp, env=env, capture_output=True, text=True)
