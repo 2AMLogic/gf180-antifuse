@@ -126,7 +126,7 @@ Worst-case values across all 9 PVT corners (`typical`, `ff`, `ss` × `-40`,
 `25`, `125 °C`) at `VDDL = 3.3 V`, `C_load = 100 fF` on `OUT` and `OUTB`
 ([`sim/antifuse-macro-substitutions/records/20261208-034500-67a6ade.md`](../sim/antifuse-macro-substitutions/records/20261208-034500-67a6ade.md)):
 
-| `VDDH_II` (V) | Pull-up variant | Switched | Worst `t_PLH` (ns) | Worst `t_PHL` (ns) | Max `I_peak` (mA) | Max `I_quiescent` (nA) | Steady `|Vds_pup|` / `|Vgs_pup|` (V) | Peak Transient `|Vds_pup|` / `|Vgs_pup|` (V) | `pfet_06v0` SOA Status |
+| `VDDH_II` (V) | Pull-up variant | Switched | Worst `t_PLH` (ns) | Worst `t_PHL` (ns) | Max `I_peak` (mA) | Max `I_quiescent` (nA) | Steady `Vsd_pup` / `Vsg_pup` (V) | Peak Transient `Vsd_pup` / `Vsg_pup` (V) | `pfet_06v0` SOA Status |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 5.0 | `pfet_06v0_macro` (`5 × 0.6 µm`) | `9/9` | 1.713 | 1.220 | 2.213 | 2744.510 | 5.000 | 5.376 | `within_6v0_nominal` |
 | 6.0 | `pfet_06v0_macro` (`5 × 0.6 µm`) | `9/9` | 1.642 | 1.340 | 2.790 | 2331.550 | 6.000 | 6.386 | `within_6v0_nominal` |

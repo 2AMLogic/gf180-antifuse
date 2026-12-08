@@ -305,7 +305,7 @@ def render_markdown(report: dict) -> str:
         "",
         "Each row summarizes all 9 PVT corners (`typical`, `ff`, `ss` × `-40`, `25`, `125 °C`) at `VDDL = 3.3 V`, `C_load = 100 fF`:",
         "",
-        "| `VDDH_II` (V) | Pull-up variant | Switched | Worst `t_PLH` (ns) | Worst `t_PHL` (ns) | Max `I_peak` (mA) | Max `I_quiescent` (nA) | Steady `|Vds_pup|` (V) | Peak `|Vds_pup|` / `|Vgs_pup|` (V) | `pfet_06v0` SOA Status |",
+        "| `VDDH_II` (V) | Pull-up variant | Switched | Worst `t_PLH` (ns) | Worst `t_PHL` (ns) | Max `I_peak` (mA) | Max `I_quiescent` (nA) | Steady `Vsd_pup` (V) | Peak `Vsd_pup` / `Vsg_pup` (V) | `pfet_06v0` SOA Status |",
         "| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for vddh in VDDH_LEVELS_V:
