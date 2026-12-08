@@ -209,8 +209,10 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   `t50 = 1 µs × exp(20.65) = 926 s` and the ceiling is `1.277e-4 × 926 s =
   0.118 s`. That field is 0.193 MV/cm above the read switch's 6.815 MV/cm
   (10.3591 V), 0.58 decades and a factor of 3.8 under the model, so the
-  read switch's own ceiling is 0.446 s (`t50` 3.50e3 s) and the shifters'
-  lie between the two. One full-width A2 pulse is about 1/36 of the binding
+  read switch's own ceiling is 0.446 s (`t50` 3.50e3 s). The three most
+  stressed shifters (`XMLSP2`, `XMLSP1`, `XMLSN1`) lie between the two; the
+  fourth, `XMLSN2`, is less stressed than the read switch and has a longer
+  ceiling. One full-width A2 pulse is about 1/36 of the binding
   ceiling at 20 MHz (3.28 ms) and about 1/35 at the 52 ns clock of
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms), so a retry campaign
   reaches it cumulatively. Qualification must therefore report the measured
@@ -226,8 +228,8 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   |---|---|---|---|---|---|---|
   | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.118 s (binding)** |
   | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.292 s |
+  | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.300 s |
   | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.316 s |
-  | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.2563 V | `low_line` | 6.748 MV/cm | 5.58e3 s | 0.712 s |
   | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.92 s |
   | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s |
   | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a |
