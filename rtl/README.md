@@ -770,7 +770,13 @@ different clock-tree branches. So 52 ns is an ideal-clock estimate of the
 A2 capture's time base on this route, not a qualified silicon clock. It
 becomes one only with setup and hold at all 15 corners from the routed
 DEF/SPEF under the pinned tool's `constraints.propagated_clock` option; that
-run has not been made. At 52 ns (19.23 MHz): resolution 52 ns, result-valid latency 104 ns, and a programmed
+run has not been made. The failing corner, `ss_125C_1v62`, is outside the
+3.3 V-class `VDD_LOGIC` of `spec/supply-domains-decision.md` row 1; the in-class
+`ss_125C_3v00` closes 50 ns by +33.165 ns (Fmax 59.40 MHz), so 52 ns is the
+period for a 1.8 V-class logic domain, which is not ratified. The +0.202 ns
+margin is below that corner's 0.415 ns STA clock skew, so ns figures here carry
+no propagated-clock headroom and the cycle counts are the normative ones. At
+52 ns (19.23 MHz): resolution 52 ns, result-valid latency 104 ns, and a programmed
 pulse width of 52 ns to 3.40782 ms. The "ns at 20 MHz" figures under
 [Time-to-breakdown capture](#time-to-breakdown-capture-amendment-a2-780) are
 the RTL bench configuration. `spec/time-to-breakdown-decision.md` §7.4

@@ -405,6 +405,25 @@ earlier), the censoring window is 104 ns, and the programmed pulse width
 spans 52 ns to 3.40782 ms. The 20 MHz ns column above is the RTL bench
 configuration, not a silicon-supported figure.
 
+**Which corner binds.** The only corner that fails 20 MHz, `ss_125C_1v62`, is
+a 1.62 V library corner. It lies outside the 3.3 V-class `VDD_LOGIC` of row 1
+of `spec/supply-domains-decision.md` (OI-1 still open), the same caveat
+`rtl/README.md` keeps for the pre-A2 route. At the in-class slow corner
+`ss_125C_3v00` the post-A2 route closes 50 ns by +33.165 ns (Fmax 59.40 MHz).
+So the 52 ns re-quote is conditional: it is the period for a 1.62 V logic
+supply, and it stands as the capture clock only if a 1.8 V-class logic domain
+is ratified. For a 3.3 V-class `VDD_LOGIC` the 20 MHz statements keep their
+ideal-clock STA support and 52 ns is not the binding figure.
+
+**The nanosecond conversions here are provisional; the cycle counts are the
+normative figures.** The +0.202 ns margin is 0.39 % of the period and is
+smaller than the same corner's STA clock skew (0.415 ns) and the P&R
+route-stage skew (0.60608 ns), so with a propagated clock no period below about
+53 ns can be expected to survive, and 52 ns is the first whole nanosecond above
+the ideal-clock Fmax, not a period chosen with skew headroom. Until the
+propagated-clock run exists, quote capture timing in cycles and treat every ns
+figure above as an ideal-clock estimate with no headroom.
+
 Both committed A2 STA reports use an ideal clock (`clock_mode` `ideal`,
 `clock_propagation` null at all 15 corners). The 52 ns result is therefore
 an ideal-clock estimate, not a qualified routed-clock result. The P&R
@@ -578,7 +597,11 @@ no gate-level simulation at any clock.
   of the post-A2 N=32 RTL under an ideal clock meets setup and hold at 52 ns
   at all 15 corners and fails 20 MHz at `ss_125C_1v62` by 1.798 ns, so the
   ideal-clock estimate is 1-cycle resolution at a clock of at most
-  19.31 MHz, re-quoted at 52 ns in section 7.4. Still open: setup and hold
+  19.31 MHz, re-quoted at 52 ns in section 7.4. The binding corner
+  is outside row 1's 3.3 V-class `VDD_LOGIC` (in-class `ss_125C_3v00` closes
+  50 ns, Fmax 59.40 MHz), so 52 ns holds only for a ratified 1.8 V logic
+  domain; and its +0.202 ns margin is below the route's own clock skew, so ns
+  figures stay provisional and cycles are normative. Still open: setup and hold
   at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,
   the A2 RTL routed at N = 3, and a timing-driven re-route if 20 MHz is
   wanted; revisit the resolution choice with those results and the latency

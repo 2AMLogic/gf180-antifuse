@@ -226,7 +226,9 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`c2_bd_tox`). The PFETs (`XMSW` program switch, `XMLSP1`, `XMLSP2`) are
   15.6 nm devices (`toxe` 1.56e-8 m), and the PDK's MOS corners move the effective thickness of
   both polarities (`pfet_06v0_dtox` of -1 nm at `ff` and +1 nm at `ss`;
-  `nfet_06v0_tox` of -1 nm at `ff` and +1 nm at `ss`). The fast corner
+  `nfet_06v0_tox` of -1 nm at `ff` and +1 nm at `ss`; the skewed `sf` corner,
+which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
+`nfet_06v0_tox` +0.75 nm, and `fs` the opposite signs, +0.67 and -0.75 nm). The fast corner
   (`high_cold`, `ff`) is also where `XMSW` peaks. There its effective
   thickness is 14.6 nm, the field is 7.296 MV/cm rather than 7.008, and the
   same model gives 16.2 ms rather than 118 ms, a factor of 7.3. Recomputing
