@@ -403,8 +403,13 @@ both level shifters and the read switch, and the 3.3 V read-leg clamp
 exceeds its rating drain-to-bulk. These are simulated limit violations.
 The program switch is the most-stressed gate oxide and sets the
 oxide-lifetime ceiling. The per-device voltages and that ceiling are stated
-once in [OI-11](supply-domains-decision.md#oi-11); the sense-amplifier
-input waveform and silicon lifetime still need qualification there.
+once in [OI-11](supply-domains-decision.md#oi-11). OI-11 gives a
+common-thickness reference ceiling and a shorter corner-aware lower bound
+(about 7x shorter for the program switch), and leaves the campaign
+above-rating-time limit open, so do not plan the retry count against the
+reference ceiling alone: compare each device's cumulative above-rating time
+to the corner-aware column. The sense-amplifier input waveform and silicon
+lifetime still need qualification there.
 [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 For each site, including controls, record both bias histories and their
