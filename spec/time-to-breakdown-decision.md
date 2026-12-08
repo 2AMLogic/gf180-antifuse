@@ -514,7 +514,7 @@ record taken with one is never pooled with one taken with the other
   eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
   hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
   guarantee spanning an eligible edge with margin, hold it high for at least
-  2 `clk` cycles (100 ns at 20 MHz, 104 ns at the 52 ns ideal-clock estimate of section 7.4)
+  2 `clk` cycles (100 ns at 20 MHz; the ns figure at the 52 ns ideal-clock estimate of section 7.4 is provisional and not a requirement)
   while eligible edges remain. Holding
   `bd_detect` only until `prog_en` falls provides no setup margin if it rises
   just before the final eligible edge, and holding it high after `prog_en`

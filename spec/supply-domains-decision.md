@@ -235,17 +235,26 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   every device at each of the five sentinel corners with that corner's own
   effective thickness (same peaks, same E-model, still an estimate) gives the
   shortest ceilings in the last column of the table, in table order 0.0162,
-  0.0996, 0.103, 0.0253, 0.566 and 0.466 s. The common-thickness 0.118 s
+  0.0996, 0.103, 0.0253 and 0.566 s for the five gate-to-drain rows; the read switch's cell is n/a (below). The common-thickness 0.118 s
   stays as the reference arithmetic of issue #857. **The campaign
   above-rating-time limit is left open:** it needs a corner-aware model
   (including how a die's corner is known or bounded) that this item does not
   provide, and no retry budget may be derived from 0.118 s alone. Until then
   a per-device qualification compares cumulative exposure to the
-  corner-aware column as a lower bound on what the model allows, and the
-  assumed E-model caveat above applies to both columns. The gf180mcu design manual allows excursions above
+  corner-aware column as a **corner-only** figure, not a bound: it sweeps the
+  PDK's deterministic corner thickness offsets alone, and the PDK's
+  statistical thickness spread (`pfet_06v0_tox` and `nfet_06v0_tox` carry
+  0.4 nm global plus 0.1 to 0.13 nm local per sigma) is not run; a die 0.4 nm
+  thinner would take `XMSW` from 0.0162 s to about 0.0039 s under the same
+  model, so a tox Monte Carlo is needed before any column is called a bound.
+  The assumed E-model caveat above applies to both columns. The gf180mcu design manual allows excursions above
   the DC gate rating only at a lifetime-bounded duty cycle it does not
   number; this bound is that calculation under the assumed model and is
-  replaced by gf180 TDDB data when they exist. It does not cover the
+  replaced by gf180 TDDB data when they exist. This departs from the
+  sibling gate-driver block's decisions, which decline the duty-cycle
+  allowance and bound overstress by a voltage margin; here the intended
+  peak is +77 % of the 6 V-class rating, where no millivolt margin exists,
+  so a time-at-stress bound is the only available form. It does not cover the
   junction stresses (`rsw_sb` and the `XMCL` drain-to-bulk).
 
   | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm) | Shortest corner-aware ceiling |
@@ -255,7 +264,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.300 s | 0.103 s (`high_cold`) |
   | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.316 s | 0.0253 s (`high_cold`) |
   | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.92 s | 0.566 s (`high_cold`) |
-  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s | 0.466 s (`high_cold`) |
+  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s | n/a (the `high_cold` gate-to-source peak is not in the record; the 9.669 V `rsw_sb` junction peak is a different stress) |
   | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Program-leg netlist](../design/netlists/program_leg.spice)
