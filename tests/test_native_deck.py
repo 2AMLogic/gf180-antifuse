@@ -203,6 +203,20 @@ class Subckt(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No primitive in XMID"):
             native_deck.model_of("XMID A B mid m=1".split())
 
+    def test_cdl_line_supports_1k_and_2k_poly_sheet_resistance_and_explicit_override(self):
+        self.assertEqual(
+            native_deck.cdl_line("XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1"),
+            "RRB BL RB_TOP VSS ppolyf_u_2k_6p0 W=2u L=7.5u R=7500 A=15 P=19",
+        )
+        self.assertEqual(
+            native_deck.cdl_line("XRB BL RB_TOP VSS ppolyf_u_1k_6p0 r_width=2u r_length=15u m=1"),
+            "RRB BL RB_TOP VSS ppolyf_u_1k_6p0 W=2u L=15u R=7500 A=30 P=34",
+        )
+        self.assertEqual(
+            native_deck.cdl_line("XRB BL RB_TOP VSS ppolyf_u_1k_6p0 r_width=2u r_length=15u m=1", sheet=2000.0),
+            "RRB BL RB_TOP VSS ppolyf_u_1k_6p0 W=2u L=15u R=15000 A=30 P=34",
+        )
+
 
 class NativeDeckLvs(unittest.TestCase):
     """The deck directory, invocation and summary the demo_legs and test_path runners share (issue #831)."""
