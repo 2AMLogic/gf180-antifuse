@@ -18,6 +18,9 @@ case "${1:-}" in
   --n3) N3=--n3 ;;
   *) echo "usage: $0 [--n3]" >&2; exit 2 ;;
 esac
+# The fleet job carries the deck beside rtl/ (scripts/stage_fleet_regen.py); a
+# host run without it keeps its own PDK_ROOT.
+[ ! -d pdk/gf180mcuD ] || export PDK_ROOT=$PWD/pdk
 KLT_SYNTH=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
 SCRATCH=(rtl/synth/.klt rtl/pnr/.klt rtl/synth/n3/.klt rtl/pnr/n3/.klt)
 trap 'rm -rf "${SCRATCH[@]}"' EXIT

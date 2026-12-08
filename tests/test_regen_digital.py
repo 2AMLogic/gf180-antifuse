@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "rtl/regen_digital.sh"
 
 STEP = r"""#!/usr/bin/env bash
-echo "$(basename "$0") $*" >> "$LOG"
+echo "$(basename "$0") ${*:+$* }PDK_ROOT=${PDK_ROOT-unset}" >> "$LOG"
 [ ! -f "$FAIL_STEP" ] || [ "$(cat "$FAIL_STEP")" != "$(basename "$0")" ] || exit 3
 """
 KLT_STUB = r"""#!/bin/sh
@@ -46,7 +46,8 @@ class RegenDigitalTests(unittest.TestCase):
         self.checker = self.root / "rtl/pnr/check_macro_ports.py"
         self.checker.write_text(
             "import os, sys\n"
-            "open(os.environ['LOG'], 'a').write('check_macro_ports.py %s\\n' % ' '.join(sys.argv[1:]))\n"
+            "open(os.environ['LOG'], 'a').write('check_macro_ports.py %s PDK_ROOT=%s\\n' "
+            "  % (' '.join(sys.argv[1:]), os.environ.get('PDK_ROOT', 'unset')))\n"
             "sys.exit(3 if open(os.environ['FAIL_STEP']).read() == 'check_macro_ports.py' else 0)\n")
         (self.root / "rtl/synth/antifuse_digital_top.synth.json").write_text("{}")
         klt = self.root / "bin/klt"
@@ -70,8 +71,8 @@ class RegenDigitalTests(unittest.TestCase):
         self.assertEqual(calls, [
             "klt synthesize rtl/synth/antifuse_digital_top.synth.json --pdk gf180mcuD --format json",
             "klt env-provenance lint-envelope rtl/synth/antifuse_digital_top.synth.report.json",
-            "run_pnr.sh", "run_drc.sh", "run_lvs.sh",
-            "check_macro_ports.py rtl/pnr",
+            "run_pnr.sh PDK_ROOT=unset", "run_drc.sh PDK_ROOT=unset", "run_lvs.sh PDK_ROOT=unset",
+            "check_macro_ports.py rtl/pnr PDK_ROOT=unset",
         ])
         synth = self.root / "rtl/synth"
         self.assertEqual((synth / "antifuse_digital_top_synth.v").read_text(),
@@ -84,9 +85,27 @@ class RegenDigitalTests(unittest.TestCase):
         result, calls = self.run_script("--n3")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls, [
-            "run_synth.sh", "run_pnr.sh --n3", "run_drc.sh --n3", "run_lvs.sh --n3",
-            "check_macro_ports.py rtl/pnr --n3",
+            "run_synth.sh PDK_ROOT=unset", "run_pnr.sh --n3 PDK_ROOT=unset",
+            "run_drc.sh --n3 PDK_ROOT=unset", "run_lvs.sh --n3 PDK_ROOT=unset",
+            "check_macro_ports.py rtl/pnr --n3 PDK_ROOT=unset",
         ])
+
+    def test_a_deck_beside_rtl_is_the_pdk_root_of_every_step(self):
+        (self.root / "pdk/gf180mcuD").mkdir(parents=True)
+        result, calls = self.run_script("--n3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([c.split()[-1] for c in calls], [f"PDK_ROOT={self.root}/pdk"] * 5)
+
+    def test_a_host_run_keeps_its_own_pdk_root(self):
+        env_pdk = self.tmp / "host-pdk"
+        env_pdk.mkdir()
+        self.log.write_text("")
+        env = dict(os.environ, KLT_CMD=str(self.root / "bin/klt"), LOG=str(self.log),
+                   FAIL_STEP=str(self.fail_step), PDK_ROOT=str(env_pdk))
+        result = subprocess.run(["bash", str(self.root / "rtl/regen_digital.sh"), "--n3"],
+                                cwd=self.tmp, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().count(f"PDK_ROOT={env_pdk}"), 5)
 
     def test_a_failing_step_stops_the_chain_with_its_exit_status(self):
         chain = ["run_pnr.sh", "run_drc.sh", "run_lvs.sh", "check_macro_ports.py"]
