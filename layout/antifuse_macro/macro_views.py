@@ -7,8 +7,10 @@ import sys
 import macro_config as mcfg
 
 STANDALONE_DIR = mcfg.LAYOUT_DIR / "run3_standalone"
-if str(STANDALONE_DIR) not in sys.path:
-    sys.path.insert(0, str(STANDALONE_DIR))
+for _p in (str(mcfg.LAYOUT_DIR), str(STANDALONE_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from native_deck import cdl_line  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 
 
@@ -237,16 +239,26 @@ def default_legs_1k_spice() -> str:
     return replaced + "\n"
 
 
-def default_array_32x32_spice() -> str:
-    """Return the shuttle 0-DRC ``array_32x32`` SPICE reference matching ``array_32x32_macro.py``."""
-    txt = (mcfg.ROOT / "layout/array_32x32/reference.spice").read_text().strip()
-    return (
-        txt.replace(
-            "pfet_10v0_asym L=0.6u W=8u nf=2 m=1",
-            "pfet_06v0 L=0.6u W=5u nf=1 m=1",
+def default_array_32x32_spice(text: str | None = None) -> str:
+    """Return the shuttle 0-DRC ``array_32x32`` SPICE reference matching ``array_32x32_macro.py``.
+
+    Verifies that the two ``ls_hv10`` cross-coupled PMOS pull-up cards
+    (``XM5`` and ``XM6``) in ``layout/array_32x32/reference.spice`` match the
+    expected ``pfet_10v0_asym`` pattern before substituting ``pfet_06v0``
+    (see ``spec/run3-macro-1k-and-hv10-pullup-decision.md``).
+    """
+    txt = (
+        text
+        if text is not None
+        else (mcfg.ROOT / "layout/array_32x32/reference.spice").read_text()
+    ).strip()
+    target = "pfet_10v0_asym L=0.6u W=8u nf=2 m=1"
+    count = txt.count(target)
+    if count != 2:
+        raise ValueError(
+            f"Expected exactly 2 ls_hv10 pull-up cards ({target!r}) in array_32x32 reference.spice, found {count}"
         )
-        + "\n"
-    )
+    return txt.replace(target, "pfet_06v0 L=0.6u W=5u nf=1 m=1") + "\n"
 
 
 def _inline_region_iii_bitcells(spice_text: str) -> str:
@@ -323,7 +335,7 @@ def _inline_region_iii_bitcells(spice_text: str) -> str:
 
 
 def _translate_spice_to_cdl_shuttle(text: str) -> str:
-    """Translate analog SPICE subcircuits to native GF180D CDL (supporting ``poly_res=1k`` and ``2k``)."""
+    """Translate analog SPICE subcircuits to native GF180D CDL via ``native_deck.cdl_line``."""
     out: list[str] = []
     for line in text.splitlines():
         fields = line.split()
@@ -331,24 +343,10 @@ def _translate_spice_to_cdl_shuttle(text: str) -> str:
             out.append(line)
             continue
         if fields[0].startswith("X") and " ppolyf_u_" in line:
-            name = fields[0][1:]
-            body = " ".join(fields[1:])
-            size = {
-                k: float(v.rstrip("u"))
-                for k, v in (f.split("=") for f in fields if f.startswith(("r_width=", "r_length=")))
-            }
             sheet = 1000.0 if " ppolyf_u_1k" in line else 2000.0
-            ohms = sheet * size["r_length"] / size["r_width"]
-            area = size["r_length"] * size["r_width"]
-            edge = 2.0 * (size["r_length"] + size["r_width"])
-            body = (
-                body.replace("r_width=", "W=")
-                .replace("r_length=", "L=")
-                .replace(" m=1", f" R={ohms:g} A={area:g} P={edge:g}")
-            )
-            out.append("R" + name + " " + body)
+            out.append(cdl_line(line, sheet=sheet))
         elif fields[0].startswith("X") and len(fields) >= 6 and fields[5].startswith(("nfet_", "pfet_")):
-            out.append(refcdl.cdl_line(line))
+            out.append(cdl_line(line))
         elif fields[0].startswith("XC") and len(fields) >= 4 and fields[3].startswith("cap_"):
             out.append(
                 "C"

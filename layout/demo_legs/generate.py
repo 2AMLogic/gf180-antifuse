@@ -74,9 +74,9 @@ def devices(leg):
     return out
 
 
-def draw_leg(leg, work, destination):
+def draw_leg(leg, work, destination, *, resistors=RES, rows=None):
     ports, _, _ = subckt(leg)
-    rows = devices(leg)
+    rows = devices(leg) if rows is None else rows
     layout = db.Layout()
     layout.dbu = 0.0005
     top = layout.create_cell(leg)
@@ -89,17 +89,17 @@ def draw_leg(leg, work, destination):
 
     for instance, nets_of_device, model, length, width in rows:
         if model.startswith("ppolyf"):
-            kind, fingers = next(n for n, v in RES.items() if v == (model, length, width)), 1
+            kind, fingers = next(n for n, v in resistors.items() if v == (model, length, width)), 1
         else:
             kind, fingers = leaf_of(model, length, width, MOS)
-        cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"), resistors=RES)
+        cell = layout.cell(kind) or add_leaf(layout, work / (kind + ".gds"), resistors=resistors)
         bounds = cell.dbbox()
         x, y = right - bounds.left + 1.2, 1.0 - bounds.bottom
         first_x = first_x if first_x is not None else x
         right = x + bounds.right + 1.2
         placement = top.insert(db.DCellInstArray(cell.cell_index(), db.DTrans(db.DVector(x, y))))
         placement.set_property(1, instance)
-        for net, px, py, lane in device_terminals(kind, work, nets_of_device, RES):
+        for net, px, py, lane in device_terminals(kind, work, nets_of_device, resistors):
             via(layout, top, 36, 35, px + x, py + y)
             wire(layout, top, 36, px + x, py + y, lane + x, py + y)
             endpoints.append((net, lane + x, py + y))
@@ -122,7 +122,7 @@ def draw_leg(leg, work, destination):
             top.shapes(layout.layer(42, 10)).insert(db.DText(net, x, y))
     reference.append(".ends")
     dest = destination / leg
-    dest.mkdir(exist_ok=True)
+    dest.mkdir(parents=True, exist_ok=True)
     (dest / "reference.spice").write_text("\n".join(reference) + "\n")
     write_gds(layout, dest / (leg + ".gds"), dbu=0.001)
     return pins, reference
