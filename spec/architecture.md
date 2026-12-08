@@ -140,8 +140,8 @@ Across five sentinel corners the read switch exceeds its 6.0 V limit
 gate-to-source and its `XMCL` clamp exceeds its 3.3 V limit drain-to-bulk;
 the program switch and three of the four level shifters (`XMLSP1`, `XMLSP2`,
 `XMLSN1`) exceed the 6.0 V limit in that case as well, by more than the read
-switch does, while the fourth shifter `XMLSN2` (10.0373 V) stays below it
-(10.3591 V). The voltages, the device that
+switch does, while the fourth shifter `XMLSN2` exceeds its rating but has a
+lower peak than the read switch. The voltages, the device that
 binds the oxide-stress ceiling and the ceiling itself, with its
 common-thickness and corner-aware forms, are stated once in
 [OI-11](supply-domains-decision.md#oi-11), which also records that the
