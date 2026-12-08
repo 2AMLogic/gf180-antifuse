@@ -43,7 +43,7 @@ DIGITAL_ORIGIN_UM = (56.000, 56.000)
 LEGS_ORIGIN_UM = (276.000, 380.000)
 VARIANT_ARRAY_ORIGIN_UM = {
     "region_i": (76.000, 860.000),
-    "array_32x32": (76.000, 860.000),
+    "array_32x32": (76.000, 688.000),
     "demo_top": (76.000, 576.000),
 }
 

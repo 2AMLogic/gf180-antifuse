@@ -41,8 +41,19 @@ openings**, so a full-die chip-on-board pad-mask check (`KLayout.CheckPadMask
 | Variant | Array macro | Digital macro | Measurement cells | Distinct cell masters | Placed array bbox (µm) |
 |---|---|---|---:|---:|---|
 | `region_i` (default) | `array_region_i_addressed` (`193.06 × 199.72 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.060, 1059.720)` |
-| `array_32x32` | `array_32x32` (`760.20 × 226.50 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 860.000)–(836.200, 1086.500)` |
+| `array_32x32` | `array_32x32` (`734.08 × 423.56 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 688.000)–(810.080, 1111.560)` |
 | `demo_top` | `array_3x3` (`190.63 × 510.36 µm`) | `rtl/pnr/n3/antifuse_digital_top.gds` (`N = 3`) | 9 | 2 | `(76.000, 576.000)–(266.630, 1086.360)` |
+
+For `--variant array_32x32`, [`array_32x32_macro.py`](array_32x32_macro.py)
+assembles a transient 1,024-cell `array_32x32` sub-macro (leaving the
+characterization artifacts under `layout/array_32x32/` and
+`layout/cell_candidate2*/` untouched) that places all 352 Region II 10 V cells
+at `0°` (`R0`), widens 10 V asymmetric LDMOS centre drain `COMP` to `0.360 µm`
+with symmetric `±0.070 µm` source/gate split (`CO.4 = 0`, preserving `0.160 µm`
+`MDN.10d`/`MDP.9d` spacing and exact channel `W`/`L`), adds an inner `Nwell`
+(`21/0`) ring inside `ldp8`'s `DNWELL` clear of `pgate_ldmos` (`DF.13_MV = 0`),
+and routes top-level `RSEL`/`CSEL` horizontal trunks on `0.54 µm` `Metal3`
+instead of `1.19 µm` `Metal5` (`ANT.* = 0`).
 
 Fixed sub-block placements across all three variants:
 - `antifuse_digital_top`: lower-left `(56.000, 56.000) µm` (`(56.000, 56.000)–(289.095, 289.095) µm` for `N = 32`; `(56.000, 56.000)–(267.190, 267.190) µm` for `N = 3`).
