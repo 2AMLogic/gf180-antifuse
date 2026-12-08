@@ -96,13 +96,25 @@ class TestAntifuseMacro(unittest.TestCase):
             places=9,
         )
         self.assertEqual(self.manifest["pad_openings_37_0_count"], 0)
-        self.assertEqual(self.manifest["variant"], "region_i")
-        self.assertEqual(self.manifest["total_measurement_cells"], 352)
+        self.assertEqual(self.manifest["variant"], "array_32x32")
+        self.assertEqual(self.manifest["total_measurement_cells"], 1024)
+        self.assertEqual(len(self.manifest["measurement_cells_by_master"]), 12)
 
     def test_committed_text_views_regenerate_byte_for_byte(self) -> None:
-        self.assertEqual(self.lef_text, mviews.render_lef("region_i"))
+        self.assertEqual(self.lef_text, mviews.render_lef("array_32x32"))
         self.assertEqual(self.v_text, mviews.render_verilog())
         self.assertEqual(self.lib_text, mviews.render_liberty())
+        self.assertEqual(
+            self.cdl_text,
+            mviews.render_cdl(
+                "array_32x32",
+                mviews.default_array_32x32_spice(),
+                legs_ref_text=mviews.default_legs_1k_spice(),
+            ),
+        )
+        self.assertIn("RRB BL RB_TOP VSS ppolyf_u_1k_6p0 W=2u L=15u R=7500", self.cdl_text)
+        self.assertNotIn("ppolyf_u_2k", self.cdl_text)
+        self.assertNotIn("pfet_10v0_asym", self.cdl_text)
         self.assertEqual(self.manifest["views"]["lef_sha256"], _sha256(MACRO_DIR / "antifuse_macro.lef"))
         self.assertEqual(self.manifest["views"]["verilog_sha256"], _sha256(MACRO_DIR / "antifuse_macro.v"))
         self.assertEqual(self.manifest["views"]["liberty_sha256"], _sha256(MACRO_DIR / "antifuse_macro.lib"))
@@ -182,11 +194,25 @@ class TestAntifuseMacro(unittest.TestCase):
         pad_shapes = db.Region(top.begin_shapes_rec(ly.layer(37, 0)))
         self.assertTrue(pad_shapes.is_empty())
 
+        # Hierarchical deep-LVS invariants: LVPWELL (204/0) lives inside each
+        # NMOS capacitor bitcell (not on the parent array cell), and every
+        # bitcell's MOS_CAP_MK (166/5) island stays disjoint across all 1,024
+        # array placements (1,024 raw shapes == 1,024 merged islands).
+        arr_cell = ly.cell("array_32x32")
+        self.assertIsNotNone(arr_cell)
+        self.assertEqual(arr_cell.shapes(ly.layer(204, 0)).size(), 0)
+        for cname in ("cell_candidate1", "cell_candidate2"):
+            c = ly.cell(cname)
+            self.assertIsNotNone(c, cname)
+            self.assertGreater(c.shapes(ly.layer(204, 0)).size(), 0, cname)
+        raw_mk = db.Region(top.begin_shapes_rec(ly.layer(166, 5)))
+        self.assertEqual(raw_mk.count(), 1024)
+        self.assertEqual(raw_mk.merged().count(), 1024)
+
     def test_array_32x32_cdl_and_placement_origin_fit_fixed_macro_box(self) -> None:
         ox, oy = mcfg.VARIANT_ARRAY_ORIGIN_UM["array_32x32"]
         self.assertEqual((ox, oy), (76.0, 688.0))
-        arr_ref = (ROOT / "layout/array_32x32/reference.spice").read_text()
-        cdl_32 = mviews.render_cdl("array_32x32", arr_ref)
+        cdl_32 = mviews.render_cdl("array_32x32", mviews.default_array_32x32_spice())
         expected = [p.name for p in mcfg.BOUNDARY_PINS]
         m_cdl = re.search(r"^\.SUBCKT\s+antifuse_macro\s+(.+)$", cdl_32, re.M)
         self.assertIsNotNone(m_cdl)
