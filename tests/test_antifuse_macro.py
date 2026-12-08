@@ -182,6 +182,50 @@ class TestAntifuseMacro(unittest.TestCase):
         pad_shapes = db.Region(top.begin_shapes_rec(ly.layer(37, 0)))
         self.assertTrue(pad_shapes.is_empty())
 
+    def test_array_32x32_cdl_and_placement_origin_fit_fixed_macro_box(self) -> None:
+        ox, oy = mcfg.VARIANT_ARRAY_ORIGIN_UM["array_32x32"]
+        self.assertEqual((ox, oy), (76.0, 688.0))
+        arr_ref = (ROOT / "layout/array_32x32/reference.spice").read_text()
+        cdl_32 = mviews.render_cdl("array_32x32", arr_ref)
+        expected = [p.name for p in mcfg.BOUNDARY_PINS]
+        m_cdl = re.search(r"^\.SUBCKT\s+antifuse_macro\s+(.+)$", cdl_32, re.M)
+        self.assertIsNotNone(m_cdl)
+        self.assertEqual(m_cdl.group(1).split(), expected)
+
+    def test_array_32x32_macro_builds_and_passes_physical_probe_when_klt_present(self) -> None:
+        try:
+            import klayout.db as db
+            import klayout_tools
+        except ImportError:
+            return
+        if not hasattr(db, "Layout") or getattr(klayout_tools, "__version__", None) != "0.9.2":
+            return
+        import importlib.util
+        import tempfile
+
+        def _load(mod_name: str, path: Path):
+            spec = importlib.util.spec_from_file_location(mod_name, path)
+            assert spec is not None and spec.loader is not None
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
+        ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            vdir = Path(tmp) / "array_32x32"
+            manifest = gen.generate_macro("array_32x32", vdir)
+            self.assertEqual(manifest["size_um"], [896.0, 1274.0])
+            self.assertEqual(manifest["pad_openings_37_0_count"], 0)
+            self.assertEqual(manifest["total_measurement_cells"], 1024)
+            self.assertEqual(len(manifest["measurement_cells_by_master"]), 12)
+            views_res = ver.check_views_and_obs(vdir, "array_32x32")
+            self.assertEqual(views_res["pad_37_0_shapes"], 0)
+            self.assertEqual(views_res["obs_pin_overlap"], 0)
+            probe_res = ver.physical_connectivity_probe(vdir, "array_32x32")
+            self.assertTrue(probe_res["pass"])
+            self.assertEqual(probe_res["checked_nets"], 92)
+
 
 if __name__ == "__main__":
     unittest.main()
