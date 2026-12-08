@@ -35,6 +35,14 @@
     "9.analog": {
       "file": "signoff/attestations/item-9-analog.json",
       "content_hash": "sha256:cb1aeea225c7bb04b37b62b1bd0143fcb32ba755e0fcb874cbbd2e2e5efff7d1"
+    },
+    "10.analog": {
+      "file": "signoff/attestations/item-10.json",
+      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
+    },
+    "10.digital": {
+      "file": "signoff/attestations/item-10.json",
+      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
     }
   },
   "historical_evidence": {

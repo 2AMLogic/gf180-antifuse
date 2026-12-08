@@ -35,8 +35,8 @@ MACRO_WIDTH_UM = 896.000
 MACRO_HEIGHT_UM = 1274.000
 MACRO_BBOX_UM = (0.000, 0.000, MACRO_WIDTH_UM, MACRO_HEIGHT_UM)
 
-DEFAULT_VARIANT = "region_i"
-VARIANTS = ("region_i", "array_32x32", "demo_top")
+DEFAULT_VARIANT = "array_32x32"
+VARIANTS = ("array_32x32", "region_i", "demo_top")
 
 # Placed sub-block lower-left origins (um) inside (0, 0)-(896, 1274).
 DIGITAL_ORIGIN_UM = (56.000, 56.000)
