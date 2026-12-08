@@ -235,7 +235,17 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   every device at each of the five sentinel corners with that corner's own
   effective thickness (same peaks, same E-model, still an estimate) gives the
   shortest ceilings in the last column of the table, in table order 0.0162,
-  0.0996, 0.103, 0.0253 and 0.566 s for the five gate-to-drain rows; the read switch's cell is n/a (below). The common-thickness 0.118 s
+  0.0996, 0.103, 0.0253 and 0.566 s for the five gate-to-drain rows, and
+  0.466 s for the read switch's gate-to-source pair: six values. The read
+  switch's figure comes from the `high_cold` `leg_mn_rsw_gs_f0` to `_f4`
+  peak of 9.66862 V over the 14.2 nm `ff` thickness (15.2 nm less 1.0 nm,
+  `nfet_06v0_tox = -1e-9`), a field of 6.809 MV/cm and a `t50` of 3652 s. It
+  is the one row whose corner-aware ceiling is longer than its
+  common-thickness reference (0.446 s), because its peak falls from 10.3591 V
+  at `low_line` to 9.66862 V at `high_cold` while the oxide thins by only
+  1 nm. The `rsw_sb` junction peak at `high_cold` (9.66899 V) is within
+  0.4 mV of the gate-to-source peak, a coincidence and not the source of this
+  figure. The common-thickness 0.118 s
   stays as the reference arithmetic of issue #857. **The campaign
   above-rating-time limit is left open:** it needs a corner-aware model
   (including how a die's corner is known or bounded) that this item does not
@@ -264,7 +274,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.300 s | 0.103 s (`high_cold`) |
   | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.316 s | 0.0253 s (`high_cold`) |
   | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.92 s | 0.566 s (`high_cold`) |
-  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s | n/a (the `high_cold` gate-to-source peak is not in the record; the 9.669 V `rsw_sb` junction peak is a different stress) |
+  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s | 0.466 s (`high_cold`) |
   | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Program-leg netlist](../design/netlists/program_leg.spice)
