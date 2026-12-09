@@ -415,6 +415,17 @@ supply, and it stands as the capture clock only if a 1.8 V-class logic domain
 is ratified. For a 3.3 V-class `VDD_LOGIC` the 20 MHz statements keep their
 ideal-clock STA support and 52 ns is not the binding figure.
 
+**In-class figure is the normative one (the sibling's precedent).** The
+sibling controller's ratified clock decision
+([DR-0006](https://github.com/2AMLogic/gf180-efuse-otp/blob/eb2febe58f1ee195a11d2b238af5c996cc71c8c5/spec/decisions/0006-controller-clock-rate.md))
+holds its corner set to its own 3.00 V to 3.60 V class and keeps an
+out-of-class failure as headroom information, not as the clock. This record
+follows it: for the ratified 3.3 V class the ideal-clock figure is the 50 ns
+(20 MHz) closure at `ss_125C_3v00`, and the `ss_125C_1v62` failure and the 52 ns
+re-quote are disclosed out-of-class evidence that sets no clock for any
+downstream row. Rows that need a figure for a 1.8 V-class domain (not ratified)
+use the 53 ns planning period below, not 52 ns.
+
 **The nanosecond conversions here are provisional; the cycle counts are the
 normative figures.** The +0.202 ns margin is 0.39 % of the period and is
 smaller than the same corner's STA clock skew (0.415 ns) and the P&R
@@ -422,7 +433,15 @@ route-stage skew (0.60608 ns), so with a propagated clock no period below about
 53 ns can be expected to survive, and 52 ns is the first whole nanosecond above
 the ideal-clock Fmax, not a period chosen with skew headroom. Until the
 propagated-clock run exists, quote capture timing in cycles and treat every ns
-figure above as an ideal-clock estimate with no headroom.
+figure above as an ideal-clock estimate with no headroom; where a ns planning
+figure for a 1.8 V-class domain is unavoidable, use at least 53 ns.
+
+**Hold is equally unqualified.** The worst hold slack is +0.336 ns
+(`ff_n40C_5v50`), below the route's own 0.60608 ns clock skew, so a
+propagated clock can turn hold negative as well as setup. A slower clock
+recovers setup but cannot recover hold, so the 52 ns figure does not
+mitigate it. Hold, like setup, is an ideal-clock result until the
+propagated-clock run exists.
 
 Both committed A2 STA reports use an ideal clock (`clock_mode` `ideal`,
 `clock_propagation` null at all 15 corners). The 52 ns result is therefore
@@ -514,7 +533,7 @@ record taken with one is never pooled with one taken with the other
   eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
   hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
   guarantee spanning an eligible edge with margin, hold it high for at least
-  2 `clk` cycles (100 ns at 20 MHz; the ns figure at the 52 ns ideal-clock estimate of section 7.4 is provisional and not a requirement)
+  2 `clk` cycles (100 ns at 20 MHz, and at least 104 ns at the slowest supported period, 2 x 52 ns, for an analog front end that has no clock; section 7.4)
   while eligible edges remain. Holding
   `bd_detect` only until `prog_en` falls provides no setup margin if it rises
   just before the final eligible edge, and holding it high after `prog_en`
@@ -579,7 +598,9 @@ the cold-start attestation from the merged verification inventory.
 The 16-bit `PULSE_WIDTH_H` range (W = 1..65,535) and the capture datapath
 now have ideal-clock routed setup and hold evidence at 52 ns at all 15 corners and no
 such evidence at 50 ns, where `ss_125C_1v62` fails (section 7.4); they have
-no gate-level simulation at any clock.
+no gate-level simulation at any clock. Both setup and hold are ideal-clock
+results: the worst hold slack (+0.336 ns) is under the route's 0.60608 ns
+skew, so neither is qualified under a propagated clock.
 
 ## Open items
 
@@ -600,8 +621,9 @@ no gate-level simulation at any clock.
   19.31 MHz, re-quoted at 52 ns in section 7.4. The binding corner
   is outside row 1's 3.3 V-class `VDD_LOGIC` (in-class `ss_125C_3v00` closes
   50 ns, Fmax 59.40 MHz), so 52 ns holds only for a ratified 1.8 V logic
-  domain; and its +0.202 ns margin is below the route's own clock skew, so ns
-  figures stay provisional and cycles are normative. Still open: setup and hold
+  domain; and its +0.202 ns margin is below the route's own clock skew (and the
+  +0.336 ns worst hold is too), so ns figures stay provisional, hold is as
+  unqualified as setup, and cycles are normative. Still open: setup and hold
   at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,
   the A2 RTL routed at N = 3, and a timing-driven re-route if 20 MHz is
   wanted; revisit the resolution choice with those results and the latency

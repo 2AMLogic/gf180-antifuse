@@ -143,7 +143,7 @@ the program switch and three of the four level shifters (`XMLSP1`, `XMLSP2`,
 switch does, while the fourth shifter `XMLSN2` exceeds its rating but has a
 lower peak than the read switch. The voltages, the device that
 binds the oxide-stress ceiling and the ceiling itself, with its
-common-thickness and corner-aware forms, are stated once in
+common-thickness and thickness-only corner forms, are stated once in
 [OI-11](supply-domains-decision.md#oi-11), which also records that the
 transient at the sense amplifier and silicon lifetime remain open to
 qualification.

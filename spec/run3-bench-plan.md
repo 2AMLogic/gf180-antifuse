@@ -408,13 +408,14 @@ gate-to-bulk recorded above, has a ceiling about four decades shorter under
 the same model. The per-device voltages and the leg ceiling, and the
 access-device figure, are stated once in
 [OI-11](supply-domains-decision.md#oi-11). OI-11 gives a
-common-thickness reference ceiling and a shorter corner-aware figure
-(about 7x shorter for the program switch). The corner-aware column is a
-corner-only figure, not a bound, because the statistical oxide-thickness
-Monte Carlo has not been run. OI-11 leaves the campaign above-rating-time
+common-thickness reference ceiling and a shorter thickness-only corner figure
+(about 7x shorter for the program switch). That column is isothermal and
+corner-only, not a worst-corner claim and not a bound: the model has no
+temperature term, and the statistical oxide-thickness Monte Carlo has not
+been run. OI-11 leaves the campaign above-rating-time
 limit open, so do not plan the retry count against the reference ceiling
-alone: compare each device's cumulative above-rating time to the
-corner-aware column. The sense-amplifier input waveform and silicon
+alone: compare each device's measured cumulative above-rating time to the
+thickness-only column. The sense-amplifier input waveform and silicon
 lifetime still need qualification there.
 [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 

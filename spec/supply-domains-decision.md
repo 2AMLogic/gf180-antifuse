@@ -198,7 +198,7 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   retry and pump wait on one die, is shown to stay below that device's
   ceiling in the table below. The binding device is the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
-  corner-aware, below). The
+  in the thickness-only corner sweep, below). The
   E-model these ceilings come from is **assumed** until gf180-specific TDDB
   data exists (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm
   at `bd_tref` 1 µs, `bd_gam` 6.9e-8 m/V, about 3 decades per MV/cm, Weibull
@@ -209,8 +209,10 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §1,
   `scripts/breakdown_oxide_model.py`, `quantile_factor`): the per-instance
   1e-6 quantile of a device of gate area `A` is
-  `t50 × (ln(1/(1 − 1e-6)) / ln 2 × A0/A)^(1/bd_beta)`, with `A0` = 1 µm²
-  the area `bd_ebd` is quoted for. At `A0` that factor is `1.277e-4`; for a
+  `t50 × (ln(1/(1 − 1e-6)) / ln 2 × A0/A)^(1/bd_beta)`, with `A0` = 1 µm²,
+  **an assumed reference area**: it is the cell-capacitor default of the
+  breakdown model (§2 of that note), not an area at which `bd_ebd` was
+  characterized (nothing here is a gf180 measurement). At `A0` that factor is `1.277e-4`; for a
   device of area `A` it is `1.277e-4 × (A0/A)^(2/3)` at `bd_beta` 1.5. The
   area `A` is the drawn gate area `W × L` (one finger, `nf=1`, from
   `program_leg.spice` and `read_leg.spice`; overlap and edge area are not
@@ -232,14 +234,20 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   One full-width A2 pulse is about 1/6.2 of the binding reference ceiling at
   20 MHz (3.28 ms) and about 1/6.0 at the 52 ns clock of
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
-  corner-aware figure below (0.00279 s) the same pulse is 1.18 times the
-  ceiling at 20 MHz and 1.22 times at 52 ns: one full-width pulse already
-  exceeds it, so the campaign does not have even one full-width pulse, and a
-  campaign has to be built from shorter pulses whose summed above-rating time
-  stays under 2.79 ms. For a die 0.4 nm thinner (0.00067 s) a single
-  full-width pulse is 4.9 (20 MHz) to 5.1 (52 ns) times the ceiling. A retry
-  campaign therefore reaches it cumulatively, and the corner-aware ratio is
-  the one to carry forward. Qualification must therefore report the measured
+  thickness-only figure below (0.00279 s) the programmed width is 1.18 times the
+  ceiling at 20 MHz and 1.22 times at 52 ns. These are **scenario ratios of
+  programmed width to ceiling, not exposure ratios**: the recorded results
+  hold only the min/max peaks, with no time-above-rating, and the 10.6518 V
+  figure is a peak, not the level held through the pulse (`XMSW` has its gate
+  at `VSS` and its drain at `VPP` for the pulse, which makes the exposure
+  comparable to the width, but that is not measured here). If the exposure
+  were the full width, one full-width pulse would exceed the ceiling and a
+  campaign would have to be built from shorter pulses whose summed
+  above-rating time stays under 2.79 ms. For a die 0.4 nm thinner (0.00067 s) a single
+  full-width pulse is 4.9 (20 MHz) to 5.1 (52 ns) times the ceiling, on the
+  same programmed-width basis. A retry campaign sums such exposures, so the
+  thickness-only ratio is the one to carry forward until the above-rating
+  time is measured. Qualification must therefore report the measured
   above-rating time per pulse (not the programmed width) for each device in
   the table, the retry count that bounds the campaign, and their product
   against the ceilings.
@@ -265,7 +273,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   switch's figure comes from the `high_cold` `leg_mn_rsw_gs_f0` to `_f4`
   peak of 9.66862 V over the 14.2 nm `ff` thickness (15.2 nm less 1.0 nm,
   `nfet_06v0_tox = -1e-9`), a field of 6.809 MV/cm and a `t50` of 3652 s. It
-  is the one row whose corner-aware ceiling is longer than its
+  is the one row whose thickness-only corner ceiling is longer than its
   common-thickness reference (0.122 s), because its peak falls from 10.3591 V
   at `low_line` to 9.66862 V at `high_cold` while the oxide thins by only
   1 nm. The `rsw_sb` junction peak at `high_cold` (9.66899 V) is within
@@ -277,7 +285,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   (including how a die's corner is known or bounded) that this item does not
   provide, and no retry budget may be derived from 0.0204 s alone. Until then
   a per-device qualification compares cumulative exposure to the
-  corner-aware column as a **corner-only** figure, not a bound: it sweeps the
+  thickness-only column as a **corner-only** figure, not a bound: it sweeps the
   PDK's deterministic corner thickness offsets alone, and the PDK's
   statistical thickness spread (`pfet_06v0_tox` and `nfet_06v0_tox` carry
   0.4 nm global plus 0.1 to 0.13 nm local per sigma) is not run; a die 0.4 nm
@@ -286,7 +294,20 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   The assumed E-model caveat above applies to both columns, and its
   dominant term is the assumed `bd_ebd` anchor, at about 3 decades per MV/cm,
   whose sensitivity is larger than the thickness term's and is not quantified
-  here. The gf180mcu design manual allows excursions above
+  here. The assumed reference area `A0` is a second uncalibrated term: it
+  carries a factor of 5.8 of `XMSW`'s ceiling (0.118 s at `A0` against
+  0.0204 s at 14 µm²), and any other `A0` rescales every row of the table by
+  `(A0/A)^(2/3)`. **The model is isothermal.** It has no temperature term
+  (§1 of the breakdown model note), so the "corner" column ranks the PDK's
+  corners by oxide thickness alone and is **not a worst-corner claim**:
+  `high_cold` is the thinnest-oxide corner, not shown to be the shortest
+  lifetime. The corners lie 165 C apart (`high_cold` -40 C to `high_hot` 125 C),
+  and a thermally activated breakdown with an activation energy of 0.2 to
+  0.7 eV, a range given here only to size the omission, would cost the hot
+  corner roughly 2 to 6 decades against the cold one, more than the 1.7
+  decades of thickness spread, so `high_hot` could bind instead. The minimum
+  of the column is therefore a thickness-only figure until a temperature term
+  from gf180 data exists. The gf180mcu design manual allows excursions above
   the DC gate rating only at a lifetime-bounded duty cycle it does not
   number; this bound is that calculation under the assumed model and is
   replaced by gf180 TDDB data when they exist. This departs from the
@@ -307,7 +328,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   not part of this item's acceptance bound; the leg bound above does not say
   the program switch is the most-stressed oxide on the die.
 
-  | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest corner-aware ceiling (device area) |
+  | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest thickness-only corner ceiling (device area, isothermal) |
   |---|---|---|---|---|---|---|---|
   | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (binding)** | 0.00279 s (`high_cold`) |
   | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.588 s | 0.201 s (`high_cold`) |
