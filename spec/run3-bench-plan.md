@@ -401,9 +401,13 @@ at a 9.60 V pad bias. Across five sentinel corners, worst transient
 terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
 all four level shifters and the read switch, and the 3.3 V read-leg clamp
 exceeds its rating drain-to-bulk. These are simulated limit violations.
-The program switch is the most-stressed gate oxide and sets the
-oxide-lifetime ceiling. The per-device voltages and that ceiling are stated
-once in [OI-11](supply-domains-decision.md#oi-11). OI-11 gives a
+Of the two legs' devices, the program switch is the most-stressed gate
+oxide and sets the legs' oxide-lifetime ceiling. It is not the most-stressed
+oxide on the die: the selected-row access device, at the 13.23 V
+gate-to-bulk recorded above, has a ceiling about four decades shorter under
+the same model. The per-device voltages and the leg ceiling, and the
+access-device figure, are stated once in
+[OI-11](supply-domains-decision.md#oi-11). OI-11 gives a
 common-thickness reference ceiling and a shorter corner-aware figure
 (about 7x shorter for the program switch). The corner-aware column is a
 corner-only figure, not a bound, because the statistical oxide-thickness

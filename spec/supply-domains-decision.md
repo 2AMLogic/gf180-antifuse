@@ -197,31 +197,49 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   time it spends above its 6.0 V rating, summed over every program pulse,
   retry and pump wait on one die, is shown to stay below that device's
   ceiling in the table below. The binding device is the program switch
-  `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.12 s (0.016 s
+  `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
   corner-aware, below). The
   E-model these ceilings come from is **assumed** until gf180-specific TDDB
   data exists (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm
   at `bd_tref` 1 µs, `bd_gam` 6.9e-8 m/V, about 3 decades per MV/cm, Weibull
   `bd_beta` 1.5; none is a gf180 number). The median time to breakdown is
   `t50 = bd_tref × exp(−bd_gam × (E − bd_ebd))` with `E` the peak across
-  the 15.2 nm oxide of the 6 V flavor (`c2_bd_tox`), and the per-instance
-  1e-6 quantile is `t50 × (ln(1/(1 − 1e-6)) / ln 2)^(1/bd_beta)`, which is
-  `1.277e-4 × t50`. For `XMSW`, 10.6518 V across 15.2 nm is 7.008 MV/cm, so
-  `t50 = 1 µs × exp(20.65) = 926 s` and the ceiling is `1.277e-4 × 926 s =
-  0.118 s`. That field is 0.193 MV/cm above the read switch's 6.815 MV/cm
-  (10.3591 V), 0.58 decades and a factor of 3.8 under the model, so the
-  read switch's own ceiling is 0.446 s (`t50` 3.50e3 s). The three most
-  stressed shifters (`XMLSP2`, `XMLSP1`, `XMLSN1`) lie between the two; the
-  fourth, `XMLSN2`, is less stressed than the read switch and has a longer
-  ceiling. One full-width A2 pulse is about 1/36 of the binding
-  reference ceiling at 20 MHz (3.28 ms) and about 1/35 at the 52 ns clock of
+  the 15.2 nm oxide of the 6 V flavor (`c2_bd_tox`). The quantile carries the
+  oxide-area term of this repo's breakdown model
+  ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §1,
+  `scripts/breakdown_oxide_model.py`, `quantile_factor`): the per-instance
+  1e-6 quantile of a device of gate area `A` is
+  `t50 × (ln(1/(1 − 1e-6)) / ln 2 × A0/A)^(1/bd_beta)`, with `A0` = 1 µm²
+  the area `bd_ebd` is quoted for. At `A0` that factor is `1.277e-4`; for a
+  device of area `A` it is `1.277e-4 × (A0/A)^(2/3)` at `bd_beta` 1.5. The
+  area `A` is the drawn gate area `W × L` (one finger, `nf=1`, from
+  `program_leg.spice` and `read_leg.spice`; overlap and edge area are not
+  modelled): `XMSW` of the program leg 20 µm × 0.7 µm = 14 µm² (factor 0.172),
+  `XMLSP1`/`XMLSP2` 0.5 × 0.7 = 0.35 µm² (2.01), `XMLSN1`/`XMLSN2`
+  2 × 0.7 = 1.4 µm² (0.799) and the read switch 10 × 0.7 = 7 µm² (0.273).
+  For `XMSW`, 10.6518 V across 15.2 nm is 7.008 MV/cm, so
+  `t50 = 1 µs × exp(20.65) = 926 s`; the per-instance 1e-6 ceiling at `A0`
+  is `1.277e-4 × 926 s = 0.118 s` and at its 14 µm² it is
+  `0.118 s × 0.172 = 0.0204 s`. The field is 0.193 MV/cm above the read
+  switch's 6.815 MV/cm (10.3591 V), 0.58 decades and a factor of 3.8 in
+  `t50` under the model (read switch `t50` 3.50e3 s); with each device's own
+  area the read switch's ceiling is 0.122 s (0.446 s at `A0`), a factor of 6.0
+  above `XMSW`'s. The three most stressed shifters (`XMLSP2`, `XMLSP1`,
+  `XMLSN1`) lie between the two in field and `t50`; with their areas the
+  two small PFET shifters (0.588 s and 0.604 s) fall above the read switch's
+  ceiling and `XMLSN1` (0.253 s) between the two. The fourth, `XMLSN2`, is
+  less stressed than the read switch and has the longest ceiling (1.54 s).
+  One full-width A2 pulse is about 1/6.2 of the binding reference ceiling at
+  20 MHz (3.28 ms) and about 1/6.0 at the 52 ns clock of
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
-  corner-aware figure below (0.0162 s) the same pulse is about 1/5 at 20 MHz
-  and about 1/4.8 at 52 ns, so a campaign has about five full-width pulses,
-  not 36. For a die 0.4 nm thinner (0.0039 s) a single full-width pulse is
-  about 0.84 (20 MHz) to 0.87 (52 ns) of the ceiling. A retry campaign
-  therefore reaches it cumulatively, and the corner-aware ratio is the one to
-  carry forward. Qualification must therefore report the measured
+  corner-aware figure below (0.00279 s) the same pulse is 1.18 times the
+  ceiling at 20 MHz and 1.22 times at 52 ns: one full-width pulse already
+  exceeds it, so the campaign does not have even one full-width pulse, and a
+  campaign has to be built from shorter pulses whose summed above-rating time
+  stays under 2.79 ms. For a die 0.4 nm thinner (0.00067 s) a single
+  full-width pulse is 4.9 (20 MHz) to 5.1 (52 ns) times the ceiling. A retry
+  campaign therefore reaches it cumulatively, and the corner-aware ratio is
+  the one to carry forward. Qualification must therefore report the measured
   above-rating time per pulse (not the programmed width) for each device in
   the table, the retry count that bounds the campaign, and their product
   against the ceilings.
@@ -236,31 +254,34 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
 `nfet_06v0_tox` +0.75 nm, and `fs` the opposite signs, +0.67 and -0.75 nm). The fast corner
   (`high_cold`, `ff`) is also where `XMSW` peaks. There its effective
   thickness is 14.6 nm, the field is 7.296 MV/cm rather than 7.008, and the
-  same model gives 16.2 ms rather than 118 ms, a factor of 7.3. Recomputing
-  every device at each of the five sentinel corners with that corner's own
-  effective thickness (same peaks, same E-model, still an estimate) gives the
-  shortest ceilings in the last column of the table, in table order 0.0162,
-  0.0996, 0.103, 0.0253 and 0.566 s for the five gate-to-drain rows, and
-  0.466 s for the read switch's gate-to-source pair: six values. The read
+  same model gives 16.2 ms rather than 118 ms at `A0`, a factor of 7.3 that
+  the area term leaves unchanged (0.0204 s becomes 0.00279 s at 14 µm²).
+  Recomputing every device at each of the five sentinel corners with that
+  corner's own effective thickness and its own area (same peaks, same
+  E-model, still an estimate) gives the shortest ceilings in the last column
+  of the table, in table order 0.00279, 0.201, 0.207, 0.0202 and 0.452 s for
+  the five gate-to-drain rows, and 0.127 s for the read switch's
+  gate-to-source pair: six values. The read
   switch's figure comes from the `high_cold` `leg_mn_rsw_gs_f0` to `_f4`
   peak of 9.66862 V over the 14.2 nm `ff` thickness (15.2 nm less 1.0 nm,
   `nfet_06v0_tox = -1e-9`), a field of 6.809 MV/cm and a `t50` of 3652 s. It
   is the one row whose corner-aware ceiling is longer than its
-  common-thickness reference (0.446 s), because its peak falls from 10.3591 V
+  common-thickness reference (0.122 s), because its peak falls from 10.3591 V
   at `low_line` to 9.66862 V at `high_cold` while the oxide thins by only
   1 nm. The `rsw_sb` junction peak at `high_cold` (9.66899 V) is within
   0.4 mV of the gate-to-source peak, a coincidence and not the source of this
-  figure. The common-thickness 0.118 s
-  stays as the reference arithmetic of issue #857. **The campaign
+  figure. The common-thickness 0.0204 s
+  (0.118 s at `A0` before the area term) stays as the reference arithmetic of
+  issue #857. **The campaign
   above-rating-time limit is left open:** it needs a corner-aware model
   (including how a die's corner is known or bounded) that this item does not
-  provide, and no retry budget may be derived from 0.118 s alone. Until then
+  provide, and no retry budget may be derived from 0.0204 s alone. Until then
   a per-device qualification compares cumulative exposure to the
   corner-aware column as a **corner-only** figure, not a bound: it sweeps the
   PDK's deterministic corner thickness offsets alone, and the PDK's
   statistical thickness spread (`pfet_06v0_tox` and `nfet_06v0_tox` carry
   0.4 nm global plus 0.1 to 0.13 nm local per sigma) is not run; a die 0.4 nm
-  thinner would take `XMSW` from 0.0162 s to about 0.0039 s under the same
+  thinner would take `XMSW` from 0.00279 s to about 0.00067 s under the same
   model, so a tox Monte Carlo is needed before any column is called a bound.
   The assumed E-model caveat above applies to both columns, and its
   dominant term is the assumed `bd_ebd` anchor, at about 3 decades per MV/cm,
@@ -275,14 +296,25 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   so a time-at-stress bound is the only available form. It does not cover the
   junction stresses (`rsw_sb` and the `XMCL` drain-to-bulk).
 
-  | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm) | Shortest corner-aware ceiling |
+  *Access device, outside the leg table.* The table covers the two legs. The
+  selected-row `nfet_06v0` access device is stressed harder than any leg
+  device: 13.23 V gate-to-bulk at the 9.60 V pad
+  (`spec/run3-bench-plan.md` §12), 8.70 MV/cm over 15.2 nm, so `t50` is
+  7.65 ms and the same model's per-instance 1e-6 ceiling is about 1.0 µs at
+  `A0` and about 2.8 µs at the Candidate 1 access area of 0.21 µm²
+  (0.30 × 0.70 µm, `design/netlists/cell_candidate1.spice`), about four decades
+  under `XMSW`'s 0.0204 s (five at `A0`). That exposure is the access-device overstress of #775 and is
+  not part of this item's acceptance bound; the leg bound above does not say
+  the program switch is the most-stressed oxide on the die.
+
+  | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest corner-aware ceiling (device area) |
   |---|---|---|---|---|---|---|---|
-  | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.118 s (binding)** | 0.0162 s (`high_cold`) |
-  | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.292 s | 0.0996 s (`high_cold`) |
-  | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.300 s | 0.103 s (`high_cold`) |
-  | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.316 s | 0.0253 s (`high_cold`) |
-  | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.92 s | 0.566 s (`high_cold`) |
-  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.446 s | 0.466 s (`high_cold`) |
+  | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (binding)** | 0.00279 s (`high_cold`) |
+  | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.588 s | 0.201 s (`high_cold`) |
+  | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.604 s | 0.207 s (`high_cold`) |
+  | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.253 s | 0.0202 s (`high_cold`) |
+  | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.54 s | 0.452 s (`high_cold`) |
+  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.122 s | 0.127 s (`high_cold`) |
   | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Program-leg netlist](../design/netlists/program_leg.spice)
