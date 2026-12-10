@@ -610,11 +610,14 @@ implement the earlier interface. These rows therefore grade `unmet` with
 reason `no_evidence` until corresponding A2 artifacts are available.
 Digital item 9 grades the shipped testbenches on the current RTL and uses
 the cold-start attestation from the merged verification inventory.
-The 16-bit `PULSE_WIDTH_H` range (W = 1..65,535) and the capture datapath
-now have ideal-clock routed setup and hold evidence at 52 ns at all 15 corners; at 50 ns
-they have it at every in-class corner and fail only at the out-of-class `ss_125C_1v62`
-(section 7.4); they have
-no gate-level simulation at any clock. Both setup and hold are ideal-clock
+The routed N=32 macro has ideal-clock setup and hold evidence at 52 ns at
+all 15 corners; at 50 ns it meets setup and hold at every in-class corner and
+fails setup only at the out-of-class `ss_125C_1v62` (seven setup violations,
+worst slack -1.79781 ns; section 7.4). The committed report names one path, whose endpoints
+the routed Verilog maps to `arm_cnt[1]` and `arm_cnt[11]`, and does not name
+the other six endpoints, so no claim is made here about which datapath, the 16-bit
+`PULSE_WIDTH_H` range (W = 1..65,535) or the capture, owns the failure. The
+range and capture have no gate-level simulation at any clock. Both setup and hold are ideal-clock
 results: the worst hold slack (+0.336 ns) is under the route's 0.60608 ns
 skew, so neither is qualified under a propagated clock.
 
@@ -636,8 +639,9 @@ skew, so neither is qualified under a propagated clock.
   ideal-clock estimate is 1-cycle resolution at a clock of at most
   19.31 MHz, re-quoted at 52 ns in section 7.4. The binding corner
   is outside row 1's 3.3 V-class `VDD_LOGIC` (in-class `ss_125C_3v00` closes
-  50 ns, Fmax 59.40 MHz), so 52 ns holds only for a ratified 1.8 V logic
-  domain; and its +0.202 ns margin is below the route's own clock skew (and the
+  50 ns, Fmax 59.40 MHz), so 52 ns is the tested ideal-clock period, not a
+  qualified silicon period (53 ns stays an optional planning assumption for a
+  1.8 V-class domain, and the silicon operating period stays open); and its +0.202 ns margin is below the route's own clock skew (and the
   +0.336 ns worst hold is too), so ns figures stay provisional, hold is as
   unqualified as setup, and cycles are normative. Still open: setup and hold
   at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,

@@ -806,7 +806,10 @@ DEF/SPEF under the pinned tool's `constraints.propagated_clock` option; that
 run has not been made. The failing corner, `ss_125C_1v62`, is outside the
 3.3 V-class `VDD_LOGIC` of `spec/supply-domains-decision.md` row 1; the in-class
 `ss_125C_3v00` closes 50 ns by +33.165 ns (Fmax 59.40 MHz), so 52 ns is the
-period for a 1.8 V-class logic domain, which is not ratified. The +0.202 ns
+tested ideal-clock period, not a qualified silicon period. 53 ns stays an optional
+planning assumption for a 1.8 V-class domain, which is not ratified, and the
+silicon operating period stays open pending propagated-clock setup and hold
+and a measured operating clock. The +0.202 ns
 margin is below that corner's 0.415 ns STA clock skew, so ns figures here carry
 no propagated-clock headroom and the cycle counts are the normative ones. The
 worst hold slack (+0.336 ns) is under the route's 0.60608 ns skew too; a slower
