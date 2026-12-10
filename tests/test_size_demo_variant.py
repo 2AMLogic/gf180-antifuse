@@ -144,7 +144,7 @@ class DemoSizing(unittest.TestCase):
         block = self.report["legs_block"]
         self.assertEqual(block["measured_bbox_wh_um"], [143.92, 68.8])
         self.assertEqual(block["placed_wh_um"], [144, 69])
-        self.assertEqual(block["gds"], "layout/demo_legs/demo_legs.gds")
+        self.assertEqual(block["gds"], "layout/demo_legs/nine_port/demo_legs.gds")
         prov = self.report["provenance"]
         self.assertEqual(prov["paths"]["demo_legs"]["path"], block["gds"])
         self.assertEqual(

@@ -47,7 +47,7 @@ import macro_views as mviews  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 import region_i_macro  # noqa: E402
 
-LEGS_GDS = ROOT / "layout/demo_legs/demo_legs.gds"
+LEGS_GDS = ROOT / "layout/demo_legs/nine_port/demo_legs.gds"
 DIGITAL_N32_GDS = ROOT / "rtl/pnr/antifuse_digital_top.gds"
 DIGITAL_N3_GDS = ROOT / "rtl/pnr/n3/antifuse_digital_top.gds"
 ARRAY_32_GDS = ROOT / "layout/array_32x32/array_32x32.gds"

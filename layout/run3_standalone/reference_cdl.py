@@ -20,7 +20,7 @@ from native_deck import cdl_line  # noqa: E402
 
 STDCELL_CDL = HERE / "padring/stdcell_subset.cdl"
 IO_CDL = HERE / "padring/io_subset.cdl"
-LEGS_SPICE = ROOT / "layout/demo_legs/reference.spice"
+LEGS_SPICE = ROOT / "layout/demo_legs/nine_port/reference.spice"
 
 
 def _clean_ident(name: str) -> str:

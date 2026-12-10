@@ -20,16 +20,16 @@
      "Mismatch": 5
     },
     "pin": {
-     "Match": 9
+     "Match": 10
     }
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
-   "source_reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+   "source_gds_sha256": "087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03",
+   "source_reference_sha256": "e53557b9af8a8829c662b22efa67a5a4bc2d94709647657845cec91da7fb5ada",
    "strict_match": false,
-   "tested_cdl_sha256": "25c02886e5a153d9658ff88c2672fa52d796bd686f2b959d4973c206cc95c17e",
-   "tested_gds_sha256": "354fd649328c90b08685623b07472fc560964d3040b1cc6f361e46c3c2711037"
+   "tested_cdl_sha256": "96d36898cbc28f2fd126b36b7bacc36b628da565b3d062535a0e86d73509324a",
+   "tested_gds_sha256": "a2f56dd7e944a64dcc03401328f201ba600f36566977f41a746a200683b93923"
   },
   "demo_legs": {
    "circuit": "Match",
@@ -49,16 +49,16 @@
      "Match": 29
     },
     "pin": {
-     "Match": 9
+     "Match": 10
     }
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
-   "source_reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+   "source_gds_sha256": "087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03",
+   "source_reference_sha256": "e53557b9af8a8829c662b22efa67a5a4bc2d94709647657845cec91da7fb5ada",
    "strict_match": true,
-   "tested_cdl_sha256": "25c02886e5a153d9658ff88c2672fa52d796bd686f2b959d4973c206cc95c17e",
-   "tested_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296"
+   "tested_cdl_sha256": "96d36898cbc28f2fd126b36b7bacc36b628da565b3d062535a0e86d73509324a",
+   "tested_gds_sha256": "087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03"
   },
   "enable_swap": {
    "circuit": "Match",
@@ -78,7 +78,7 @@
      "Match": 29
     },
     "pin": {
-     "Match": 9
+     "Match": 10
     }
    },
    "pin_name_differences": [
@@ -92,11 +92,11 @@
     ]
    ],
    "poly_res": "2k",
-   "source_gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
-   "source_reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+   "source_gds_sha256": "087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03",
+   "source_reference_sha256": "e53557b9af8a8829c662b22efa67a5a4bc2d94709647657845cec91da7fb5ada",
    "strict_match": false,
-   "tested_cdl_sha256": "25c02886e5a153d9658ff88c2672fa52d796bd686f2b959d4973c206cc95c17e",
-   "tested_gds_sha256": "96819188175b405729467d2c822eca7dccbda69db69100d94d45246a69b12fbc"
+   "tested_cdl_sha256": "96d36898cbc28f2fd126b36b7bacc36b628da565b3d062535a0e86d73509324a",
+   "tested_gds_sha256": "480fa404bb28c0da417edf37db942bdf6ad6ea67f398850b510f35038909eb7b"
   },
   "program_leg": {
    "circuit": "Match",
@@ -116,16 +116,16 @@
      "Match": 16
     },
     "pin": {
-     "Match": 6
+     "Match": 7
     }
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
-   "source_reference_sha256": "06cb16c9393ac1c7db33209ea669008591b684e56bc4b1b782138f26febd8c74",
+   "source_gds_sha256": "fe11f30d555eea5faab24e8e41f6b1d4dd9f2287725972e87d3f278084a955b2",
+   "source_reference_sha256": "dfb855158df76d45ae7a32629c967476f6a36928256c4f11588c8ce4daa9d151",
    "strict_match": true,
-   "tested_cdl_sha256": "18a3bdcf6cf6e959df6aa763fd248a074b8d5181d4a5646b49b48acf970192ff",
-   "tested_gds_sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc"
+   "tested_cdl_sha256": "4af4ca47c144d2176adfa9a6abac0d7684ed6010d866cdafb37c0a5d420cafce",
+   "tested_gds_sha256": "fe11f30d555eea5faab24e8e41f6b1d4dd9f2287725972e87d3f278084a955b2"
   },
   "read_leg": {
    "circuit": "Match",

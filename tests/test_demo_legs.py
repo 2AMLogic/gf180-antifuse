@@ -77,13 +77,13 @@ class NetlistFlattening(unittest.TestCase):
 
     def test_committed_references_carry_the_folded_fingers_and_interface(self):
         program = (LEGS / "program_leg" / "reference.spice").read_text().splitlines()
-        self.assertEqual(program[0], ".subckt program_leg PROG_EN READ_EN VDD VSS BL VPP")
+        self.assertEqual(program[0], ".subckt program_leg PROG_EN READ_EN VDD VSS BL VPP RB_TOP")
         self.assertEqual(program[-1], ".ends")
         self.assertEqual(sum(line.endswith("nf=5 m=1") for line in program), 1)
         self.assertEqual(len(program), 22)
-        top = (LEGS / "reference.spice").read_text()
-        self.assertIn(".subckt demo_legs PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA", top)
-        self.assertIn("XPG PROG_EN READ_EN VDD VSS BLG_I VPP program_leg", top)
+        top = (LEGS / "reference.spice").read_text().splitlines()
+        self.assertIn(".subckt demo_legs PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA RB_TOP", top)
+        self.assertIn("XPG PROG_EN READ_EN VDD VSS BLG_I VPP RB_TOP program_leg", top)
         self.assertIn("XRD PROG_EN READ_EN VCLAMP IREF VDD VSS BLG_I SENSE RDATA read_leg", top)
 
 
@@ -147,11 +147,16 @@ class VerificationReports(unittest.TestCase):
             self.assertTrue(case["strict_match"], name)
             self.assertEqual(case["pairs"]["device"], {"Match": devices}, name)
             self.assertEqual(case["layout_devices"].get("ppolyf_u_2k_6p0", 0), 0 if name == "read_leg" else 1)
-            # program_leg's RB_TOP tap (issue #815) is a port of the schematic that the drawn
-            # block does not bring out yet (#817): the committed native LVS run matched its six drawn pins.
             self.assertEqual(case["pairs"]["pin"], {"Match": len(GEN.INTERFACE) if name == "demo_legs"
-                                                    else len(GEN.subckt(name)[0]) - (name == "program_leg")}, name)
+                                                    else len(GEN.subckt(name)[0])}, name)
             self.assertEqual(case["source_gds_sha256"], case["tested_gds_sha256"], name)
+            directory = LEGS if name == "demo_legs" else LEGS / name
+            digest = sha256((directory / f"{name}.gds").read_bytes()).hexdigest()
+            self.assertEqual(case["source_gds_sha256"], digest, name)
+            drc = json.loads((directory / "drc_native_report.json").read_text())
+            self.assertEqual(drc["provenance"]["input"]["content_hash"], "sha256:" + digest, name)
+            self.assertEqual(case["source_reference_sha256"],
+                             sha256((directory / "reference.spice").read_bytes()).hexdigest(), name)
         self.assertFalse(summary["cases"]["ballast_open"]["strict_match"])
         self.assertEqual(summary["cases"]["ballast_open"]["pairs"]["device"], {"Match": 41, "Mismatch": 1})
         swap = summary["cases"]["enable_swap"]
@@ -166,15 +171,15 @@ class VerificationReports(unittest.TestCase):
                 self.assertEqual(stream.read(15), b"#%lvsdb-klayout")
             self.assertTrue((LEGS / "native" / case / "reference.cdl").is_file())
         cdl = (LEGS / "native" / "demo_legs" / "reference.cdl").read_text().splitlines()
-        self.assertEqual(cdl[0], ".subckt demo_legs PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA")
+        self.assertEqual(cdl[0], ".subckt demo_legs PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA RB_TOP")
         self.assertEqual(len(cdl), 44)
         self.assertTrue(all(line[0] in "MR." for line in cdl[1:-1]))
         ballast, = [line for line in cdl if line.startswith("R")]
-        self.assertEqual(ballast, "RRB_PG BLG_I PG_RB_TOP VSS ppolyf_u_2k_6p0 W=2u L=7.5u R=7500 A=15 P=19")
+        self.assertEqual(ballast, "RRB_PG BLG_I RB_TOP VSS ppolyf_u_2k_6p0 W=2u L=7.5u R=7500 A=15 P=19")
         # only the interface nets are shared between the legs
         self.assertIn("MIL_MN1_PG PG_IL_PENB PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u", cdl)
         self.assertIn("MIL_MN1_RD RD_IL_PENB PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u", cdl)
-        self.assertIn("MMSW_PG PG_RB_TOP PG_PG VPP VPP pfet_06v0 L=0.7u W=20u", cdl)
+        self.assertIn("MMSW_PG RB_TOP PG_PG VPP VPP pfet_06v0 L=0.7u W=20u", cdl)
 
 
 class Extraction(unittest.TestCase):
@@ -195,7 +200,7 @@ class Extraction(unittest.TestCase):
     def test_extracted_deck_has_its_parasitics(self):
         text = (LEGS / "pex" / "extracted.spice").read_text()
         self.assertTrue(text.startswith("* extracted by klt extract --deck gf180mcu\n"))
-        self.assertIn(".SUBCKT demo_legs BLG_I IREF PROG_EN RDATA READ_EN VCLAMP VDD VPP VSS", text)
+        self.assertIn(".SUBCKT demo_legs BLG_I IREF PROG_EN RB_TOP RDATA READ_EN VCLAMP VDD VPP VSS", text)
         cards = [line for line in text.splitlines() if line.startswith("X$")]
         self.assertEqual(len(cards), 50)
         self.assertEqual(sum(line.startswith("R") for line in text.splitlines()), 200)

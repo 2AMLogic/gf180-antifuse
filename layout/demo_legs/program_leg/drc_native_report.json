@@ -4,7 +4,7 @@
     "path": "layout/demo_legs/program_leg/program_leg.gds",
     "scope": "repo"
   },
-  "deck": "/home/ubuntu/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+  "deck": "~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
   "engine": "klayout",
   "environment": {
     "klayout_binary": "/usr/bin/klayout"
@@ -1130,7 +1130,7 @@
       }
     },
     "input": {
-      "content_hash": "sha256:1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
+      "content_hash": "sha256:fe11f30d555eea5faab24e8e41f6b1d4dd9f2287725972e87d3f278084a955b2",
       "role": "layout"
     },
     "klayout_version_mismatch": true
@@ -1138,7 +1138,7 @@
   "native_deck": {
     "kind": "pdk_main_script",
     "variant": "gf180mcuD",
-    "deck_file": "/home/ubuntu/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+    "deck_file": "~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
     "deck_vars_defaulted": {},
     "min_klayout_version": "0.30.9",
     "min_klayout_version_defaulted": true

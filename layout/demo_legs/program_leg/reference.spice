@@ -1,4 +1,4 @@
-.subckt program_leg PROG_EN READ_EN VDD VSS BL VPP
+.subckt program_leg PROG_EN READ_EN VDD VSS BL VPP RB_TOP
 XIL_MN1 IL_PENB PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
 XIL_MP1 IL_PENB PROG_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
 XIL_MN2 IL_RENB READ_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1

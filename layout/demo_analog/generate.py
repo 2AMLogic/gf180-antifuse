@@ -3,7 +3,7 @@
 # ///
 """Route the Run 3 demo's program and read legs to the 3 x 3 array (issue #634).
 
-Composes the two committed blocks -- layout/demo_legs/demo_legs.gds and
+Composes the two committed blocks -- layout/demo_legs/nine_port/demo_legs.gds and
 layout/array_3x3/array_3x3.gds -- into one analog assembly, `demo_analog`,
 and connects them on Metal5 following the array's public pin map
 (layout/array_3x3/README.md):
@@ -39,8 +39,8 @@ HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 TOP = "demo_analog"
 LEGS, ARRAY = "demo_legs", "array_3x3"
-BLOCKS = {LEGS: LAYOUT / LEGS / f"{LEGS}.gds", ARRAY: LAYOUT / ARRAY / f"{ARRAY}.gds"}
-REFERENCES = {LEGS: LAYOUT / LEGS / "reference.spice", ARRAY: LAYOUT / ARRAY / "reference.spice"}
+BLOCKS = {LEGS: LAYOUT / LEGS / "nine_port" / f"{LEGS}.gds", ARRAY: LAYOUT / ARRAY / f"{ARRAY}.gds"}
+REFERENCES = {name: gds.with_name("reference.spice") for name, gds in BLOCKS.items()}
 PIN_LAYER = {LEGS: 42, ARRAY: 81}          # the layer each block's pin text sits on
 # The assembly's interface: the legs' own pins, the array's public selects and
 # supplies, and the shared bit line, which both blocks drive.

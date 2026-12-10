@@ -121,9 +121,9 @@
       "matched": 50
     },
     "pins": {
-      "layout": 9,
-      "reference": 9,
-      "matched": 9
+      "layout": 10,
+      "reference": 10,
+      "matched": 10
     }
   },
   "device_classes": [
@@ -151,8 +151,8 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
-    "reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a",
+    "layout_sha256": "087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03",
+    "reference_sha256": "e53557b9af8a8829c662b22efa67a5a4bc2d94709647657845cec91da7fb5ada",
     "extracted_netlist": null
   },
   "provenance": {
@@ -178,7 +178,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "content_hash": "sha256:087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03",
       "role": "layout"
     },
     "klayout_version_mismatch": true
@@ -320,11 +320,6 @@
       "pin": false
     },
     {
-      "layout": "\\$16",
-      "reference": "PG_RB_TOP",
-      "pin": false
-    },
-    {
       "layout": "\\$11",
       "reference": "PG_RON_NC",
       "pin": false
@@ -332,6 +327,11 @@
     {
       "layout": "PROG_EN",
       "reference": "PROG_EN",
+      "pin": true
+    },
+    {
+      "layout": "RB_TOP",
+      "reference": "RB_TOP",
       "pin": true
     },
     {

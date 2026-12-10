@@ -62,7 +62,7 @@ def block_pins():
     out = {}
     for block, (text_layer, metal) in BLOCKS.items():
         layout = db.Layout()
-        layout.read(str(LAYOUT / block / f"{block}.gds"))
+        layout.read(str(LAYOUT.parent / o["inputs"][block]["gds"]))
         dx, dy = o["blocks"][block]["offset_um"]
         out[block] = {t.string: (metal, db.Point(round((t.x * layout.dbu + dx) / 0.001), round((t.y * layout.dbu + dy) / 0.001)))
                       for t in db.Texts(layout.top_cell().shapes(layout.layer(text_layer, 10))).each()}

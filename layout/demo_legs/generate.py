@@ -30,7 +30,7 @@ LEGS = ("program_leg", "read_leg")
 TOP = "demo_legs"
 # Interface of the composed block in schematic order; BLG_I is the Region I
 # global bit/plate bus name the legs connect to.
-INTERFACE = ("PROG_EN", "READ_EN", "VDD", "VSS", "BLG_I", "VPP", "VCLAMP", "IREF", "RDATA")
+INTERFACE = ("PROG_EN", "READ_EN", "VDD", "VSS", "BLG_I", "VPP", "VCLAMP", "IREF", "RDATA", "RB_TOP")
 PIN_PITCH = 3.0
 LEG_GAP = 6.0
 # Leaf name -> (model, drawn L, drawn W, fingers). Every size is a committed
