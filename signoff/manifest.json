@@ -76,7 +76,7 @@
     },
     "8.digital": {
       "file": "signoff/attestations/item-8-digital.json",
-      "content_hash": "sha256:ab038fe4936de31473566c51653f51562fa09fa94ab156a6a0d9bcfff25f5109"
+      "content_hash": "sha256:3de3ce1926827804ac529f055879aaee651e4bc78a746993bf25bc7bab77647b"
     },
     "11.digital": [
       {
