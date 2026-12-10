@@ -18,7 +18,7 @@ device exists anywhere in the cell. The only hand-drawn shapes are the
 straps, labels and MOS-capacitor markers `klt` has no primitive for
 (2AMLogic/klayout-tools#2953), exactly as in the sibling `cell_*`
 generators. The committed GDS is reproduced byte-for-byte by this script
-under the pinned klt (`uvx --from klayout-tools==0.9.2`).
+under the pinned klt (`uvx --from klayout-tools==0.10.0 --with klayout==0.30.13`).
 
 Wiring (the chip's C2-fallback group in miniature, floorplan pad table):
 the capacitors' S and D pads share one net BL (on the chip `BL_C2_Amin` is
@@ -53,7 +53,7 @@ Usage:  generate.py            write cell_candidate2_fallback.gds next to
                                this script
         generate.py --check    regenerate to a temp dir and compare with the
                                committed GDS (exit 1 on drift)
-Requires `klt` on PATH. Run with `uvx --from klayout-tools==0.9.2 klt` to
+Requires `klt` on PATH. Run with `uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 klt` to
 pin (put a wrapper for the pinned version on PATH; see layout/README.md).
 """
 import json

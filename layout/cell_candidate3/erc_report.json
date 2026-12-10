@@ -4,6 +4,7 @@
     "path": "layout/cell_candidate3/cell_candidate3.gds",
     "scope": "repo"
   },
+  "top": "cell_candidate3",
   "spec": "layout/erc/supplies_region_iii.json",
   "pdk": null,
   "findings_only": false,
@@ -39,9 +40,9 @@
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.57,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
+          "step_area_um2": 3.175,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -50,8 +51,8 @@
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -60,8 +61,8 @@
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -70,8 +71,8 @@
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -236,6 +237,7 @@
     "unknown": [],
     "nothing_checked": false,
     "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
     "checked_by_assertion": [],
     "checked_by_well_assertion": [],
     "layers_in_stream_without_declaration": [
@@ -247,12 +249,14 @@
   },
   "ties_disclosure": null,
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
-      "content_hash": "sha256:a388126da5fb2220a6c4595872dc16f03295fc5a78cd493933d56560be9b1610",
+      "content_hash": "sha256:88700f1aea8de39c853c3058020300a2f101e414fee5d6288917ba5c2438b029",
       "role": "layout"
     },
     "spec": {

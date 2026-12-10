@@ -69,10 +69,10 @@ PIN_OFFSET_UM = {
                                  "WL": (5.05, 1.38), "VB": (1.99, 4.385)},
     "cell_candidate2": {"PL": (5.71, 1.0), "BL": (0.00, 0.00),
                         "WL": (0.00, 2.91), "VB": (3.99, 2.99)},
-    "cell_candidate3": {"PL": (5.8, 0.36), "BL": (0.21, 0.21),
-                        "WL": (0.775, 1.38), "VB": (2.655, 3.595)},
-    "cell_candidate3_Amin_G2x": {"PL": (5.8, 0.36), "BL": (0.21, 0.21),
-                                 "WL": (0.775, 1.38), "VB": (3.50, 4.385)},
+    "cell_candidate3": {"PL": (5.01, 0.36), "BL": (0.21, 0.21),
+                        "WL": (0.775, 1.38), "VB": (2.655, 2.99)},
+    "cell_candidate3_Amin_G2x": {"PL": (5.01, 0.36), "BL": (0.21, 0.21),
+                                 "WL": (0.775, 1.38), "VB": (3.50, 4.28)},
 }
 
 # Escape direction (deg) per pin: the way the route leaves the pin. Ports

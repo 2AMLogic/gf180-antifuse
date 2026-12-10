@@ -4,20 +4,25 @@
   "file": "cell_candidate2.gds",
   "status": "violations",
   "identity": {
-    "layout_content_hash": "sha256:f2bb06eea53f3288cf4ef584465d2bcf84cbbb315a71e2a2e5be6fdd7e987620",
+    "layout_content_hash": "sha256:eee4f6b49032b87c11310766fae8f301e014fe2ed05c0e11de0d0fffa00be76b",
     "pdk": {
       "name": "gf180mcuA",
       "source": "PDK_ROOT environment variable",
       "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:25Z"
+      },
+      "store_layout": "manager_family"
     },
-    "klt_version": "0.9.2",
+    "klt_version": "0.10.0",
     "klayout_version": "0.30.13",
+    "native_klayout_version": "0.30.13",
     "curated_deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true
     },
     "native_deck": {
@@ -32,22 +37,42 @@
         "file_count": 6,
         "content_hash": "sha256:8af3b4875893f3ffbff639bd7e2966c5e3b9b27f70d03e86d6da46ca9510fbc4",
         "release": null
-      }
+      },
+      "preludes": [
+        {
+          "name": "gf180mcu_3lm_prelude.rb",
+          "sha256": "3755c07b6937b645db92eaa716a9c491af6a9d166d3a432b4e20f5a390442d2e",
+          "reason": "Supply empty metal4_drawn for native 3LM slot checks."
+        }
+      ]
     }
   },
   "comparison": {
     "state": "not_comparable",
     "granularity": "region: zero vs non-zero plus bbox overlap, never rule-id equality or counts",
-    "groups": [],
+    "groups": [
+      {
+        "id": "contact.enclosure",
+        "curated_rules": [
+          "comp.enclosing.contact.1"
+        ],
+        "native_categories": [
+          "CO.4"
+        ],
+        "curated_markers": 16,
+        "native_markers": 16,
+        "state": "agree_violations"
+      }
+    ],
     "unmapped": {
       "curated": [
         "comp.coverage.1",
-        "comp.enclosing.contact.1",
         "comp.ongrid.1",
         "comp.space.1",
         "comp.space.mv.1",
         "comp.tap_distance.psub.mv.1",
         "comp.width.1",
+        "comp.width.moscap.1",
         "comp.width.mv.1",
         "contact.ongrid.1",
         "contact.space.1",
@@ -111,7 +136,6 @@
         "CO.2a",
         "CO.2b",
         "CO.3",
-        "CO.4",
         "CO.5a",
         "CO.5b",
         "CO.6",
@@ -122,7 +146,6 @@
         "CO.9",
         "CUP.2",
         "CUP.3",
-        "DBU",
         "DCF.11a",
         "DCF.12",
         "DCF.2b",
@@ -750,7 +773,8 @@
         "zener_ACUTE",
         "zener_OFFGRID"
       ]
-    }
+    },
+    "reason": "unmapped_rules_ran"
   },
   "reports": {
     "curated": {
@@ -760,15 +784,14 @@
         "scope": "repo"
       },
       "deck": "gf180mcu",
-      "dbu_um": 0.0005,
+      "dbu_um": 0.001,
       "status": "violations",
-      "violation_count": 17,
+      "violation_count": 16,
       "rule_counts": {
-        "comp.enclosing.contact.1": 16,
-        "comp.width.mv.1": 1
+        "comp.enclosing.contact.1": 16
       },
       "metrics": {
-        "drc__error__count": 17
+        "drc__error__count": 16
       },
       "violations": [
         {
@@ -783,27 +806,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": -3650,
-            "right": -220,
-            "top": -2930
+            "left": -110,
+            "bottom": -1825,
+            "right": -110,
+            "top": -1465
           },
           "polygon": [
             [
-              -220,
-              -3650
+              -110,
+              -1825
             ],
             [
-              -220,
-              -3070
-            ],
-            [
-              -220,
-              -3510
-            ],
-            [
-              -220,
-              -2930
+              -110,
+              -1465
             ]
           ]
         },
@@ -819,27 +834,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": -2710,
-            "right": -220,
-            "top": -1990
+            "left": -110,
+            "bottom": -1355,
+            "right": -110,
+            "top": -995
           },
           "polygon": [
             [
-              -220,
-              -2710
+              -110,
+              -1355
             ],
             [
-              -220,
-              -2130
-            ],
-            [
-              -220,
-              -2570
-            ],
-            [
-              -220,
-              -1990
+              -110,
+              -995
             ]
           ]
         },
@@ -855,27 +862,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": -1770,
-            "right": -220,
-            "top": -1050
+            "left": -110,
+            "bottom": -885,
+            "right": -110,
+            "top": -525
           },
           "polygon": [
             [
-              -220,
-              -1770
+              -110,
+              -885
             ],
             [
-              -220,
-              -1190
-            ],
-            [
-              -220,
-              -1630
-            ],
-            [
-              -220,
-              -1050
+              -110,
+              -525
             ]
           ]
         },
@@ -891,27 +890,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": -830,
-            "right": -220,
-            "top": -110
+            "left": -110,
+            "bottom": -415,
+            "right": -110,
+            "top": -55
           },
           "polygon": [
             [
-              -220,
-              -830
+              -110,
+              -415
             ],
             [
-              -220,
-              -250
-            ],
-            [
-              -220,
-              -690
-            ],
-            [
-              -220,
-              -110
+              -110,
+              -55
             ]
           ]
         },
@@ -927,27 +918,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": 110,
-            "right": -220,
-            "top": 830
+            "left": -110,
+            "bottom": 55,
+            "right": -110,
+            "top": 415
           },
           "polygon": [
             [
-              -220,
-              110
+              -110,
+              55
             ],
             [
-              -220,
-              690
-            ],
-            [
-              -220,
-              250
-            ],
-            [
-              -220,
-              830
+              -110,
+              415
             ]
           ]
         },
@@ -963,27 +946,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": 1050,
-            "right": -220,
-            "top": 1770
+            "left": -110,
+            "bottom": 525,
+            "right": -110,
+            "top": 885
           },
           "polygon": [
             [
-              -220,
-              1050
+              -110,
+              525
             ],
             [
-              -220,
-              1630
-            ],
-            [
-              -220,
-              1190
-            ],
-            [
-              -220,
-              1770
+              -110,
+              885
             ]
           ]
         },
@@ -999,27 +974,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": 1990,
-            "right": -220,
-            "top": 2710
+            "left": -110,
+            "bottom": 995,
+            "right": -110,
+            "top": 1355
           },
           "polygon": [
             [
-              -220,
-              1990
+              -110,
+              995
             ],
             [
-              -220,
-              2570
-            ],
-            [
-              -220,
-              2130
-            ],
-            [
-              -220,
-              2710
+              -110,
+              1355
             ]
           ]
         },
@@ -1035,27 +1002,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": -220,
-            "bottom": 2930,
-            "right": -220,
-            "top": 3650
+            "left": -110,
+            "bottom": 1465,
+            "right": -110,
+            "top": 1825
           },
           "polygon": [
             [
-              -220,
-              2930
+              -110,
+              1465
             ],
             [
-              -220,
-              3510
-            ],
-            [
-              -220,
-              3070
-            ],
-            [
-              -220,
-              3650
+              -110,
+              1825
             ]
           ]
         },
@@ -1071,27 +1030,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": -3650,
-            "right": 220,
-            "top": -2930
+            "left": 110,
+            "bottom": -1825,
+            "right": 110,
+            "top": -1465
           },
           "polygon": [
             [
-              220,
-              -3650
+              110,
+              -1825
             ],
             [
-              220,
-              -2930
-            ],
-            [
-              220,
-              -3510
-            ],
-            [
-              220,
-              -3070
+              110,
+              -1465
             ]
           ]
         },
@@ -1107,27 +1058,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": -2710,
-            "right": 220,
-            "top": -1990
+            "left": 110,
+            "bottom": -1355,
+            "right": 110,
+            "top": -995
           },
           "polygon": [
             [
-              220,
-              -2710
+              110,
+              -1355
             ],
             [
-              220,
-              -1990
-            ],
-            [
-              220,
-              -2570
-            ],
-            [
-              220,
-              -2130
+              110,
+              -995
             ]
           ]
         },
@@ -1143,27 +1086,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": -1770,
-            "right": 220,
-            "top": -1050
+            "left": 110,
+            "bottom": -885,
+            "right": 110,
+            "top": -525
           },
           "polygon": [
             [
-              220,
-              -1770
+              110,
+              -885
             ],
             [
-              220,
-              -1050
-            ],
-            [
-              220,
-              -1630
-            ],
-            [
-              220,
-              -1190
+              110,
+              -525
             ]
           ]
         },
@@ -1179,27 +1114,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": -830,
-            "right": 220,
-            "top": -110
+            "left": 110,
+            "bottom": -415,
+            "right": 110,
+            "top": -55
           },
           "polygon": [
             [
-              220,
-              -830
+              110,
+              -415
             ],
             [
-              220,
-              -110
-            ],
-            [
-              220,
-              -690
-            ],
-            [
-              220,
-              -250
+              110,
+              -55
             ]
           ]
         },
@@ -1215,27 +1142,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": 110,
-            "right": 220,
-            "top": 830
+            "left": 110,
+            "bottom": 55,
+            "right": 110,
+            "top": 415
           },
           "polygon": [
             [
-              220,
-              110
+              110,
+              55
             ],
             [
-              220,
-              830
-            ],
-            [
-              220,
-              250
-            ],
-            [
-              220,
-              690
+              110,
+              415
             ]
           ]
         },
@@ -1251,27 +1170,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": 1050,
-            "right": 220,
-            "top": 1770
+            "left": 110,
+            "bottom": 525,
+            "right": 110,
+            "top": 885
           },
           "polygon": [
             [
-              220,
-              1050
+              110,
+              525
             ],
             [
-              220,
-              1770
-            ],
-            [
-              220,
-              1190
-            ],
-            [
-              220,
-              1630
+              110,
+              885
             ]
           ]
         },
@@ -1287,27 +1198,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": 1990,
-            "right": 220,
-            "top": 2710
+            "left": 110,
+            "bottom": 995,
+            "right": 110,
+            "top": 1355
           },
           "polygon": [
             [
-              220,
-              1990
+              110,
+              995
             ],
             [
-              220,
-              2710
-            ],
-            [
-              220,
-              2130
-            ],
-            [
-              220,
-              2570
+              110,
+              1355
             ]
           ]
         },
@@ -1323,63 +1226,19 @@
             "nfet_10v0_asym"
           ],
           "bbox": {
-            "left": 220,
-            "bottom": 2930,
-            "right": 220,
-            "top": 3650
+            "left": 110,
+            "bottom": 1465,
+            "right": 110,
+            "top": 1825
           },
           "polygon": [
             [
-              220,
-              2930
+              110,
+              1465
             ],
             [
-              220,
-              3650
-            ],
-            [
-              220,
-              3070
-            ],
-            [
-              220,
-              3510
-            ]
-          ]
-        },
-        {
-          "rule": "comp.width.mv.1",
-          "description": "minimum COMP (diffusion/active) width inside Dualgate (5V/6V)",
-          "check": "width",
-          "layer": "Comp",
-          "cell": "cell_candidate2",
-          "source_cell": "nfet_10v0_asym",
-          "source_path": [
-            "acc__acc",
-            "nfet_10v0_asym"
-          ],
-          "bbox": {
-            "left": -220,
-            "bottom": -4000,
-            "right": 220,
-            "top": 4000
-          },
-          "polygon": [
-            [
-              -220,
-              -4000
-            ],
-            [
-              -220,
-              4000
-            ],
-            [
-              220,
-              4000
-            ],
-            [
-              220,
-              -4000
+              110,
+              1825
             ]
           ]
         }
@@ -1412,6 +1271,7 @@
           "80/5",
           "81/0",
           "100/8",
+          "108/5",
           "110/5",
           "112/1",
           "115/5",
@@ -1419,6 +1279,7 @@
           "117/10",
           "125/5",
           "127/5",
+          "166/5",
           "167/5",
           "204/0",
           "210/0",
@@ -1435,12 +1296,12 @@
           "35/0",
           "36/0",
           "55/0",
+          "166/5",
           "210/0",
           "226/0"
         ],
         "layers_in_stream_without_rules": [
-          "34/10",
-          "166/5"
+          "34/10"
         ],
         "rules_checked": [
           "comp.coverage.1",
@@ -1450,6 +1311,7 @@
           "comp.space.mv.1",
           "comp.tap_distance.psub.mv.1",
           "comp.width.1",
+          "comp.width.moscap.1",
           "comp.width.mv.1",
           "contact.ongrid.1",
           "contact.space.1",
@@ -1575,7 +1437,7 @@
         "voltage_domain_warnings": [
           {
             "marker": "55/0",
-            "description": "Dualgate (55/0) marks gf180mcu's 5V/6V thick-oxide voltage domain. This curated deck models it for the DF.1a/DF.3a COMP width/space rules, the Dualgate DV.2/DV.5 width/space rules (issue #3791) and (issue #1111) MOS device recognition/model binding (nfet_06v0/pfet_06v0 under --pdk) only; the other Dualgate DV rules and _MV columns are listed in coverage.unmodeled_rules, and every other DRC rule still applies the 3.3V/_LV thresholds regardless of Dualgate's presence (e.g. DF.6 COMP extend beyond gate 0.24 vs. 0.40, PL.5a/PL.5b field poly to COMP 0.10 vs. 0.30 -- all in um, and neither transcribed in this deck yet). The DF.13/DF.14 tap-distance rules read it as the MV (15 um) selector (comp.tap_distance.{nwell,psub}.mv.1)."
+            "description": "Dualgate (55/0) marks gf180mcu's 5V/6V thick-oxide voltage domain. This curated deck models it for the DF.1a/DF.3a COMP width/space rules, the Dualgate DV.2/DV.5 width/space rules (issue #3791), (issue #1111) MOS device recognition/model binding (nfet_06v0/pfet_06v0 under --pdk) and (issue #8351) the ppolyf_u_{1k,2k,3k}_6p0 poly-resistor selection; the other Dualgate DV rules and _MV columns are listed in coverage.unmodeled_rules, and every other DRC rule still applies the 3.3V/_LV thresholds regardless of Dualgate's presence (e.g. DF.6 COMP extend beyond gate 0.24 vs. 0.40, PL.5a/PL.5b field poly to COMP 0.10 vs. 0.30 -- all in um, and neither transcribed in this deck yet). The DF.13/DF.14 tap-distance rules read it as the MV (15 um) selector (comp.tap_distance.{nwell,psub}.mv.1)."
           }
         ],
         "unchecked_rules": [],
@@ -1823,6 +1685,7 @@
           "comp.space.mv.1",
           "comp.tap_distance.psub.mv.1",
           "comp.width.1",
+          "comp.width.moscap.1",
           "comp.width.mv.1",
           "contact.ongrid.1",
           "contact.space.1",
@@ -2191,7 +2054,19 @@
         ],
         "unknown": [],
         "nothing_checked": false,
-        "nothing_checked_reasons": []
+        "nothing_checked_reasons": [],
+        "approximated_rules": [
+          {
+            "rule": "comp.tap_distance.psub.mv.1",
+            "class": "whole_polygon_selection",
+            "description": "D1: selection is of whole active polygons that do not interact with the tap reach region, so a long active with one end near a tap is legal; the check under-reports monotonically and a violation count of 0 does not establish the DRM DF.13/DF.14 every-point-within-distance form"
+          },
+          {
+            "rule": "comp.tap_distance.psub.mv.1",
+            "class": "non_complement_voltage_selection",
+            "description": "D3: the lv (touching neither v5_xtor nor dualgate) and mv (overlapping dualgate) selections are not complements; active touching v5_xtor without dualgate is evaluated by neither voltage column"
+          }
+        ]
       },
       "source_cell_rollup": [
         {
@@ -2199,37 +2074,36 @@
           "rule": "comp.enclosing.contact.1",
           "count": 16,
           "waived_count": 0
-        },
-        {
-          "source_cell": "nfet_10v0_asym",
-          "rule": "comp.width.mv.1",
-          "count": 1,
-          "waived_count": 0
         }
       ],
+      "top": "cell_candidate2",
       "provenance": {
-        "klt_version": "0.9.2",
-        "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-        "klt_reinstall_spec": "klayout-tools==0.9.2",
+        "klt_version": "0.10.0",
+        "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+        "klt_reinstall_spec": "klayout-tools==0.10.0",
         "klayout_version": "0.30.13",
         "pdk": {
           "name": "gf180mcuA",
           "source": "PDK_ROOT environment variable",
           "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-          "ambiguous_sources": [
-            "search root: ~/.volare"
-          ]
+          "install": {
+            "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker",
+            "synced": "2026-11-23T06:50:25Z"
+          },
+          "store_layout": "manager_family"
         },
         "deck": {
           "name": "gf180mcu",
-          "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
           "released": true
         },
         "input": {
-          "content_hash": "sha256:f2bb06eea53f3288cf4ef584465d2bcf84cbbb315a71e2a2e5be6fdd7e987620",
+          "content_hash": "sha256:eee4f6b49032b87c11310766fae8f301e014fe2ed05c0e11de0d0fffa00be76b",
           "role": "layout"
         },
-        "klayout_version_mismatch": true
+        "klayout_version_mismatch": false
       }
     },
     "native": {
@@ -2238,22 +2112,590 @@
         "path": "layout/cell_candidate2/cell_candidate2.gds",
         "scope": "repo"
       },
-      "deck": "~/.ciel/gf180mcuA/libs.tech/klayout/tech/drc/gf180mcu.drc",
+      "deck": "$PDK_ROOT/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/gf180mcu.drc",
       "engine": "klayout",
+      "top": "cell_candidate2",
       "environment": {
-        "klayout_binary": "/Applications/KLayout/klayout.app/Contents/MacOS/klayout"
+        "klayout_binary": "/workspace/work/2amlogic-gf180-antifuse-db62add3/.loom/worktrees/2amlogic-gf180-antifuse-db62add3/issue-448/.loom/scratch/448/native/usr/bin/klayout",
+        "klayout_binary_sha256": "288ed7a513436fac79255686914ff71b1d351fd79bd98f2eb6f9fecd14e149f7"
       },
-      "dbu_um": 0.0005,
+      "deck_output": {
+        "stdout": "2026-12-10 08:13:25 +0000: Memory Usage (456768K) : Executing deck df_4d_mv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing rule DF.4d_MV\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing deck df_4e_lv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing rule DF.4e_LV\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing deck df_4e_mv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing rule DF.4e_MV\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing deck df_5_lv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing rule DF.5_LV\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing deck df_5_mv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing rule DF.5_MV\n2026-12-10 08:13:25 +0000: Memory Usage (456892K) : Executing deck df_6_lv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456764K) : Executing rule DF.6_LV\n2026-12-10 08:13:25 +0000: Memory Usage (456760K) : Executing deck df_6_mv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456888K) : Executing rule DF.6_MV\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing deck df_7_lv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DF.7_LV\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing deck df_7_mv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DF.7_MV\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing deck df_8_lv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DF.8_LV\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing deck df_8_mv from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DF.8_MV\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing deck df_9 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DF.9\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing deck dnwell from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dnwell.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DN.1\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DN.2a\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DN.2b\n2026-12-10 08:13:25 +0000: Memory Usage (456876K) : Executing rule DN.3\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing deck drc_bjt from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/drc_bjt.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing rule BJT.1\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing rule BJT.2\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing rule BJT.3\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing deck dualgate from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dualgate.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing rule DV.1\n2026-12-10 08:13:25 +0000: Memory Usage (456868K) : Executing rule DV.2\n2026-12-10 08:13:25 +0000: Memory Usage (456736K) : Executing rule DV.3\n2026-12-10 08:13:25 +0000: Memory Usage (456732K) : Executing rule DV.5\n2026-12-10 08:13:25 +0000: Memory Usage (456860K) : Executing rule DV.6\n2026-12-10 08:13:25 +0000: Memory Usage (456852K) : Executing rule DV.7\n2026-12-10 08:13:25 +0000: Memory Usage (456844K) : Executing rule DV.8\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DV.9\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_comp from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_comp.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Starting dummy comp derivations\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.2b\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.4\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.5\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.6a\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.6b\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.6c\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.6d\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.8a\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.11a\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DCF.12\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_exclude from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_exclude.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DE.2\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DE.3\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DE.4\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_metal1 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_metal.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM1.2b\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM1.3\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM1.8\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_metal2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_metal.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM2.2b\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM2.3\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM2.8\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_metal3 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_metal.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM3.2b\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM3.3\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DM3.8\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_metal4 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_metal.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_metal5 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_metal.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_metal6 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_metal.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing deck dummy_poly2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/dummy_poly2.rb\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Starting Dummy Poly2 derivations\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DPF.1\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DPF.2b\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DPF.4\n2026-12-10 08:13:25 +0000: Memory Usage (456968K) : Executing rule DPF.5\n2026-12-10 08:13:25 +0000: Memory Usage (457096K) : Executing rule DPF.6a\n2026-12-10 08:13:25 +0000: Memory Usage (457096K) : Executing rule DPF.6b\n2026-12-10 08:13:25 +0000: Memory Usage (457096K) : Executing rule DPF.6c\n2026-12-10 08:13:25 +0000: Memory Usage (457096K) : Executing rule DPF.6d\n2026-12-10 08:13:25 +0000: Memory Usage (457096K) : Executing rule DPF.8\n2026-12-10 08:13:25 +0000: Memory Usage (457224K) : Executing rule DPF.9\n2026-12-10 08:13:25 +0000: Memory Usage (457224K) : Executing rule DPF.11\n2026-12-10 08:13:25 +0000: Memory Usage (457224K) : Executing rule DPF.14\n2026-12-10 08:13:25 +0000: Memory Usage (457224K) : Executing rule DPF.16\n2026-12-10 08:13:25 +0000: Memory Usage (457224K) : Executing rule DPF.19\n2026-12-10 08:13:25 +0000: Memory Usage (457352K) : Executing deck efuse from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/efuse.rb\n2026-12-10 08:13:25 +0000: Memory Usage (457352K) : Starting EFUSE derivations\n2026-12-10 08:13:25 +0000: Memory Usage (457352K) : Executing rule EF.01\n2026-12-10 08:13:25 +0000: Memory Usage (457352K) : Executing rule EF.02\n2026-12-10 08:13:25 +0000: Memory Usage (457348K) : Executing rule EF.03\n2026-12-10 08:13:25 +0000: Memory Usage (457348K) : Executing rule EF.04a\n2026-12-10 08:13:25 +0000: Memory Usage (457348K) : Executing rule EF.04b\n2026-12-10 08:13:25 +0000: Memory Usage (457348K) : Executing rule EF.04c\n2026-12-10 08:13:25 +0000: Memory Usage (457476K) : Executing rule EF.04d\n2026-12-10 08:13:25 +0000: Memory Usage (457476K) : Executing rule EF.05\n2026-12-10 08:13:25 +0000: Memory Usage (457476K) : Executing rule EF.06\n2026-12-10 08:13:25 +0000: Memory Usage (457600K) : Executing rule EF.07\n2026-12-10 08:13:25 +0000: Memory Usage (457600K) : Executing rule EF.08\n2026-12-10 08:13:25 +0000: Memory Usage (457468K) : Executing rule EF.09\n2026-12-10 08:13:25 +0000: Memory Usage (457468K) : Executing rule EF.10\n2026-12-10 08:13:25 +0000: Memory Usage (457468K) : Executing rule EF.11\n2026-12-10 08:13:25 +0000: Memory Usage (457468K) : Executing rule EF.12\n2026-12-10 08:13:25 +0000: Memory Usage (457468K) : Executing rule EF.13\n2026-12-10 08:13:25 +0000: Memory Usage (457596K) : Executing rule EF.14\n2026-12-10 08:13:25 +0000: Memory Usage (457596K) : Executing rule EF.15\n2026-12-10 08:13:25 +0000: Memory Usage (457724K) : Executing rule EF.16a\n2026-12-10 08:13:25 +0000: Memory Usage (457980K) : Executing rule EF.16b\n2026-12-10 08:13:25 +0000: Memory Usage (458108K) : Executing rule EF.17\n2026-12-10 08:13:25 +0000: Memory Usage (458236K) : Executing rule EF.18\n2026-12-10 08:13:25 +0000: Memory Usage (458748K) : Executing rule EF.19\n2026-12-10 08:13:25 +0000: Memory Usage (459004K) : Executing rule EF.20\n2026-12-10 08:13:25 +0000: Memory Usage (459516K) : Executing rule EF.21\n2026-12-10 08:13:25 +0000: Memory Usage (460276K) : Executing rule EF.22a\n2026-12-10 08:13:25 +0000: Memory Usage (460404K) : Executing rule EF.22b\n2026-12-10 08:13:25 +0000: Memory Usage (460916K) : Executing deck esd from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/esd.rb\n2026-12-10 08:13:25 +0000: Memory Usage (460916K) : Starting ESD derivations\n2026-12-10 08:13:25 +0000: Memory Usage (461044K) : Executing rule ESD.1\n2026-12-10 08:13:25 +0000: Memory Usage (460912K) : Executing rule ESD.2\n2026-12-10 08:13:25 +0000: Memory Usage (461040K) : Executing rule ESD.3a\n2026-12-10 08:13:25 +0000: Memory Usage (461296K) : Executing rule ESD.3b\n2026-12-10 08:13:25 +0000: Memory Usage (461424K) : Executing rule ESD.4a\n2026-12-10 08:13:25 +0000: Memory Usage (461936K) : Executing rule ESD.4b\n2026-12-10 08:13:25 +0000: Memory Usage (462064K) : Executing rule ESD.5a\n2026-12-10 08:13:25 +0000: Memory Usage (462192K) : Executing rule ESD.5b\n2026-12-10 08:13:25 +0000: Memory Usage (462448K) : Executing rule ESD.6\n2026-12-10 08:13:25 +0000: Memory Usage (462704K) : Executing rule ESD.7\n2026-12-10 08:13:25 +0000: Memory Usage (462832K) : Executing rule ESD.8\n2026-12-10 08:13:25 +0000: Memory Usage (463088K) : Executing rule ESD.pl\n2026-12-10 08:13:25 +0000: Memory Usage (463472K) : Executing rule ESD.9\n2026-12-10 08:13:25 +0000: Memory Usage (463600K) : Executing rule ESD.10\n2026-12-10 08:13:25 +0000: Memory Usage (463856K) : Executing deck guard_ring from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/guard_ring.rb\n2026-12-10 08:13:25 +0000: Memory Usage (463984K) : Executing rule GR.1\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing rule GR.2\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing rule GR.3\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing rule GR.4\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing rule GR.6\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing deck guard_ring_wedge from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/guard_ring.rb\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing rule GR.11\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Executing deck hres from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/hres.rb\n2026-12-10 08:13:25 +0000: Memory Usage (464112K) : Starting HRES derivations\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.1\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.2\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.3\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.4\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.5\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.6\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.7\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.8\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.9\n2026-12-10 08:13:25 +0000: Memory Usage (463848K) : Executing rule HRES.10\n2026-12-10 08:13:25 +0000: Memory Usage (463972K) : Executing rule HRES.12a\n2026-12-10 08:13:25 +0000: Memory Usage (464100K) : Executing rule HRES.12b\n2026-12-10 08:13:25 +0000: Memory Usage (464228K) : Executing deck ldnmos from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/ldnmos.rb\n2026-12-10 08:13:25 +0000: Memory Usage (464228K) : Starting 10V LDNMOS derivations\n2026-12-10 08:13:25 +0000: Memory Usage (464184K) : Executing rule MDN.1\n2026-12-10 08:13:26 +0000: Memory Usage (464184K) : Executing rule MDN.2a\n2026-12-10 08:13:26 +0000: Memory Usage (464184K) : Executing rule MDN.2b\n2026-12-10 08:13:26 +0000: Memory Usage (464184K) : Executing rule MDN.3a\n2026-12-10 08:13:26 +0000: Memory Usage (464312K) : Executing rule MDN.3b\n2026-12-10 08:13:26 +0000: Memory Usage (464308K) : Executing rule MDN.4a\n2026-12-10 08:13:26 +0000: Memory Usage (464304K) : Executing rule MDN.4b\n2026-12-10 08:13:26 +0000: Memory Usage (464304K) : Executing rule MDN.5ai\n2026-12-10 08:13:26 +0000: Memory Usage (464300K) : Executing rule MDN.5aii\n2026-12-10 08:13:26 +0000: Memory Usage (464428K) : Executing rule MDN.5b\n2026-12-10 08:13:26 +0000: Memory Usage (464296K) : Executing rule MDN.5c\n2026-12-10 08:13:26 +0000: Memory Usage (464472K) : Executing rule MDN.6\n2026-12-10 08:13:26 +0000: Memory Usage (464720K) : Executing rule MDN.6a\n2026-12-10 08:13:26 +0000: Memory Usage (464720K) : Executing rule MDN.7\n2026-12-10 08:13:26 +0000: Memory Usage (464556K) : Executing rule MDN.7a\n2026-12-10 08:13:26 +0000: Memory Usage (464424K) : Executing rule MDN.8a\n2026-12-10 08:13:26 +0000: Memory Usage (464424K) : Executing rule MDN.8b\n2026-12-10 08:13:26 +0000: Memory Usage (464424K) : Executing rule MDN.9\n2026-12-10 08:13:26 +0000: Memory Usage (464288K) : Executing rule MDN.10a\n2026-12-10 08:13:26 +0000: Memory Usage (464544K) : Executing rule MDN.10b\n2026-12-10 08:13:26 +0000: Memory Usage (464660K) : Executing rule MDN.10c\n2026-12-10 08:13:26 +0000: Memory Usage (464260K) : Executing rule MDN.10d\n2026-12-10 08:13:26 +0000: Memory Usage (464508K) : Executing rule MDN.10ei\n2026-12-10 08:13:26 +0000: Memory Usage (464368K) : Executing rule MDN.10eii\n2026-12-10 08:13:26 +0000: Memory Usage (464624K) : Executing rule MDN.10f\n2026-12-10 08:13:26 +0000: Memory Usage (464348K) : Executing rule MDN.11\n2026-12-10 08:13:26 +0000: Memory Usage (464592K) : Executing rule MDN.12\n2026-12-10 08:13:26 +0000: Memory Usage (464580K) : Executing rule MDN.13a\n2026-12-10 08:13:26 +0000: Memory Usage (464576K) : Executing rule MDN.13b\n2026-12-10 08:13:26 +0000: Memory Usage (464424K) : Executing rule MDN.13c\n2026-12-10 08:13:26 +0000: Memory Usage (464548K) : Executing rule MDN.13d\n2026-12-10 08:13:26 +0000: Memory Usage (464660K) : Executing rule MDN.14\n2026-12-10 08:13:26 +0000: Memory Usage (464660K) : Executing rule MDN.15a\n2026-12-10 08:13:26 +0000: Memory Usage (464396K) : Executing rule MDN.15b\n2026-12-10 08:13:26 +0000: Memory Usage (464512K) : Executing rule MDN.17\n2026-12-10 08:13:26 +0000: Memory Usage (464236K) : Executing deck ldpmos from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/ldpmos.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464236K) : Executing rule MDP.1\n2026-12-10 08:13:26 +0000: Memory Usage (464236K) : Executing rule MDP.1a\n2026-12-10 08:13:26 +0000: Memory Usage (464236K) : Executing rule MDP.2\n2026-12-10 08:13:26 +0000: Memory Usage (464236K) : Executing rule MDP.3\n2026-12-10 08:13:26 +0000: Memory Usage (464236K) : Executing rule MDP.3ai\n2026-12-10 08:13:26 +0000: Memory Usage (464492K) : Executing rule MDP.3aii\n2026-12-10 08:13:26 +0000: Memory Usage (464488K) : Executing rule MDP.3b\n2026-12-10 08:13:26 +0000: Memory Usage (464224K) : Executing rule MDP.3c\n2026-12-10 08:13:26 +0000: Memory Usage (464480K) : Executing rule MDP.3d\n2026-12-10 08:13:26 +0000: Memory Usage (464480K) : Executing rule MDP.4\n2026-12-10 08:13:26 +0000: Memory Usage (464600K) : Executing rule MDP.4a\n2026-12-10 08:13:26 +0000: Memory Usage (464208K) : Executing rule MDP.4b\n2026-12-10 08:13:26 +0000: Memory Usage (464208K) : Executing rule MDP.5\n2026-12-10 08:13:26 +0000: Memory Usage (464456K) : Executing rule MDP.5a\n2026-12-10 08:13:26 +0000: Memory Usage (464568K) : Executing rule MDP.6\n2026-12-10 08:13:26 +0000: Memory Usage (464568K) : Executing rule MDP.6a\n2026-12-10 08:13:26 +0000: Memory Usage (464312K) : Executing rule MDP.7\n2026-12-10 08:13:26 +0000: Memory Usage (464312K) : Executing rule MDP.8\n2026-12-10 08:13:26 +0000: Memory Usage (464568K) : Executing rule MDP.9a\n2026-12-10 08:13:26 +0000: Memory Usage (464568K) : Executing rule MDP.9b\n2026-12-10 08:13:26 +0000: Memory Usage (464308K) : Executing rule MDP.9c\n2026-12-10 08:13:26 +0000: Memory Usage (464436K) : Executing rule MDP.9d\n2026-12-10 08:13:26 +0000: Memory Usage (464416K) : Executing rule MDP.9ei\n2026-12-10 08:13:26 +0000: Memory Usage (464416K) : Executing rule MDP.9eii\n2026-12-10 08:13:26 +0000: Memory Usage (464672K) : Executing rule MDP.9f\n2026-12-10 08:13:26 +0000: Memory Usage (464400K) : Executing rule MDP.10\n2026-12-10 08:13:26 +0000: Memory Usage (464656K) : Executing rule MDP.10a\n2026-12-10 08:13:26 +0000: Memory Usage (464656K) : Executing rule MDP.10b\n2026-12-10 08:13:26 +0000: Memory Usage (464656K) : Executing rule MDP.11\n2026-12-10 08:13:26 +0000: Memory Usage (464396K) : Executing rule MDP.12\n2026-12-10 08:13:26 +0000: Memory Usage (464524K) : Executing rule MDP.13a\n2026-12-10 08:13:26 +0000: Memory Usage (464524K) : Executing rule MDP.13b\n2026-12-10 08:13:26 +0000: Memory Usage (464524K) : Executing rule MDP.13c\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Executing rule MDP.15\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Executing rule MDP.16a\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Executing rule MDP.16b\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Executing rule MDP.17a\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Executing rule MDP.17c\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Executing deck lres from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/lres.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464652K) : Starting LRES derivations\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.1\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.2\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.3\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.4\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.5\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.6\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.7\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.9a\n2026-12-10 08:13:26 +0000: Memory Usage (464648K) : Executing rule LRES.9b\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing deck lvpwell from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/lvpwell.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Starting LVPWELL derivations\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.1_LV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.1_MV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.2a_LV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.2a_MV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.2b_LV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.2b_MV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.3_LV\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.5\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.11\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LPW.12\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing deck lvs_bjt from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/lvs_bjt.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule LVS_BJT.1\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing deck mcell from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/mcell.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule MC.1\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule MC.2\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule MC.3\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule MC.4\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing deck metal1 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metal.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule M1.1\n2026-12-10 08:13:26 +0000: Memory Usage (464516K) : Executing rule M1.2a\n2026-12-10 08:13:26 +0000: Memory Usage (464512K) : Executing rule M1.2b\n2026-12-10 08:13:26 +0000: Memory Usage (464512K) : Executing rule M1.3\n2026-12-10 08:13:26 +0000: Memory Usage (464512K) : Executing deck metal2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metal.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464512K) : Executing rule M2.1\n2026-12-10 08:13:26 +0000: Memory Usage (464512K) : Executing rule M2.2a\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule M2.2b\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule M2.3\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing deck metal3 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metal.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing deck metal4 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metal.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing deck metal5 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metal.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing deck metaltop from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metaltop.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing deck metaltop_30k from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/metaltop_30k.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : MetalTop thickness 30K section\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.1a\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.1b\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.2\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.4\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.4\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.5\n2026-12-10 08:13:26 +0000: Memory Usage (464384K) : Executing rule MT30.6\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MT30.8\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing deck mim_a from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/mim_a.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : MIM Capacitor Option A section\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.1\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.2\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.3\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.4\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.5\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.6\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.7\n2026-12-10 08:13:26 +0000: Memory Usage (464376K) : Executing rule MIM.8a\n2026-12-10 08:13:26 +0000: Memory Usage (464504K) : Executing rule MIM.8b\n2026-12-10 08:13:26 +0000: Memory Usage (464504K) : Executing rule MIM.9\n2026-12-10 08:13:26 +0000: Memory Usage (464504K) : Executing rule MIM.10\n2026-12-10 08:13:26 +0000: Memory Usage (464504K) : Executing rule MIM.11\n2026-12-10 08:13:26 +0000: Memory Usage (464632K) : Executing deck mim_b from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/mim_b.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464632K) : Executing deck nat from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/nat.rb\n2026-12-10 08:13:26 +0000: Memory Usage (464632K) : Starting NAT derivations\n2026-12-10 08:13:26 +0000: Memory Usage (464632K) : Executing rule NAT.1\n2026-12-10 08:13:26 +0000: Memory Usage (464632K) : Executing rule NAT.2\n2026-12-10 08:13:26 +0000: Memory Usage (464760K) : Executing rule NAT.3\n2026-12-10 08:13:26 +0000: Memory Usage (464888K) : Executing rule NAT.4\n2026-12-10 08:13:26 +0000: Memory Usage (465396K) : Executing rule NAT.5\n2026-12-10 08:13:26 +0000: Memory Usage (466160K) : Executing rule NAT.6\n2026-12-10 08:13:26 +0000: Memory Usage (466288K) : Executing rule NAT.7\n2026-12-10 08:13:26 +0000: Memory Usage (466288K) : Executing rule NAT.8\n2026-12-10 08:13:26 +0000: Memory Usage (466288K) : Executing rule NAT.9\n2026-12-10 08:13:26 +0000: Memory Usage (466416K) : Executing rule NAT.10\n2026-12-10 08:13:26 +0000: Memory Usage (466416K) : Executing rule NAT.11\n2026-12-10 08:13:26 +0000: Memory Usage (466416K) : Executing rule NAT.12\n2026-12-10 08:13:26 +0000: Memory Usage (466416K) : Executing deck nplus from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/nplus.rb\n2026-12-10 08:13:26 +0000: Memory Usage (466416K) : Starting NPLUS derivations\n2026-12-10 08:13:27 +0000: Memory Usage (466536K) : Executing rule NP.1\n2026-12-10 08:13:27 +0000: Memory Usage (466536K) : Executing rule NP.2\n2026-12-10 08:13:27 +0000: Memory Usage (466408K) : Executing rule NP.3a\n2026-12-10 08:13:27 +0000: Memory Usage (466408K) : Executing rule NP.3bi\n2026-12-10 08:13:27 +0000: Memory Usage (466408K) : Executing rule NP.3bii\n2026-12-10 08:13:27 +0000: Memory Usage (466408K) : Executing rule NP.3ci\n2026-12-10 08:13:27 +0000: Memory Usage (466408K) : Executing rule NP.3cii\n2026-12-10 08:13:27 +0000: Memory Usage (466664K) : Executing rule NP.3d\n2026-12-10 08:13:27 +0000: Memory Usage (466404K) : Executing rule NP.3e\n2026-12-10 08:13:27 +0000: Memory Usage (466532K) : Executing rule NP.4a\n2026-12-10 08:13:27 +0000: Memory Usage (466908K) : Executing rule NP.4b\n2026-12-10 08:13:27 +0000: Memory Usage (466516K) : Executing rule NP.5a\n2026-12-10 08:13:27 +0000: Memory Usage (466504K) : Executing rule PP.5b\n2026-12-10 08:13:27 +0000: Memory Usage (466500K) : Executing rule NP.5ci\n2026-12-10 08:13:27 +0000: Memory Usage (466500K) : Executing rule NP.5cii\n2026-12-10 08:13:27 +0000: Memory Usage (466500K) : Executing rule NP.5di\n2026-12-10 08:13:27 +0000: Memory Usage (466368K) : Executing rule NP.5dii\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.6\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.7\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.8a\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.8b\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.9\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.10\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.11\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NP.12\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing deck nwell from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/nwell.rb\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Starting NWELL derivations\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.1a_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.1a_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.1b_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.1b_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.2a_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.2a_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.2b_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.2b_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.3\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.4\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.5_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.5_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing rule NW.6\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Executing deck otp_mk from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/otp_mk.rb\n2026-12-10 08:13:27 +0000: Memory Usage (466496K) : Starting OTP_MK derivations\n2026-12-10 08:13:27 +0000: Memory Usage (466752K) : Executing rule O.DF.3a\n2026-12-10 08:13:27 +0000: Memory Usage (466752K) : Executing rule O.DF.6\n2026-12-10 08:13:27 +0000: Memory Usage (466752K) : Executing rule O.DF.9\n2026-12-10 08:13:27 +0000: Memory Usage (466752K) : Executing rule O.PL.2\n2026-12-10 08:13:27 +0000: Memory Usage (466752K) : Executing rule O.PL.3a\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.PL.4\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.2\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.3\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.4\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.5b_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.9\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.11\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.13_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.SB.13_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.CO.7\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing rule O.PL.ORT\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Executing deck poly2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/poly2.rb\n2026-12-10 08:13:27 +0000: Memory Usage (466624K) : Starting POLY2 derivations\n2026-12-10 08:13:27 +0000: Memory Usage (466620K) : Executing rule PL.1_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466620K) : Executing rule PL.1_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466620K) : Executing rule PL.1a_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466620K) : Executing rule PL.1a_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466620K) : Executing rule PL.2_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466876K) : Executing rule PL.2_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466856K) : Executing rule PL.3a\n2026-12-10 08:13:27 +0000: Memory Usage (466852K) : Executing rule PL.4_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466852K) : Executing rule PL.4_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466720K) : Executing rule PL.5a_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466720K) : Executing rule PL.5a_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466848K) : Executing rule PL.5b_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466848K) : Executing rule PL.5b_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466844K) : Executing rule PL.6\n2026-12-10 08:13:27 +0000: Memory Usage (466716K) : Executing rule PL.7_LV\n2026-12-10 08:13:27 +0000: Memory Usage (466712K) : Executing rule PL.7_MV\n2026-12-10 08:13:27 +0000: Memory Usage (466444K) : Executing rule PL.9\n2026-12-10 08:13:27 +0000: Memory Usage (466824K) : Executing rule PL.11\n2026-12-10 08:13:27 +0000: Memory Usage (466824K) : Executing rule PL.12\n2026-12-10 08:13:27 +0000: Memory Usage (466820K) : Executing deck pplus from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/pplus.rb\n2026-12-10 08:13:27 +0000: Memory Usage (466820K) : Starting PPLUS derivations\n2026-12-10 08:13:27 +0000: Memory Usage (466676K) : Executing rule PP.1\n2026-12-10 08:13:27 +0000: Memory Usage (466676K) : Executing rule PP.2\n2026-12-10 08:13:27 +0000: Memory Usage (466668K) : Executing rule PP.3a\n2026-12-10 08:13:27 +0000: Memory Usage (466412K) : Executing rule PP.3bi\n2026-12-10 08:13:27 +0000: Memory Usage (466412K) : Executing rule PP.3bii\n2026-12-10 08:13:27 +0000: Memory Usage (466412K) : Executing rule PP.3ci\n2026-12-10 08:13:27 +0000: Memory Usage (466412K) : Executing rule PP.3cii\n2026-12-10 08:13:27 +0000: Memory Usage (466412K) : Executing rule PP.3d\n2026-12-10 08:13:27 +0000: Memory Usage (466408K) : Executing rule PP.3e\n2026-12-10 08:13:27 +0000: Memory Usage (466532K) : Executing rule PP.4a\n2026-12-10 08:13:27 +0000: Memory Usage (466788K) : Executing rule PP.4b\n2026-12-10 08:13:27 +0000: Memory Usage (466644K) : Executing rule PP.5a\n2026-12-10 08:13:27 +0000: Memory Usage (466644K) : Executing rule PP.5b\n2026-12-10 08:13:27 +0000: Memory Usage (466516K) : Executing rule PP.5ci\n2026-12-10 08:13:27 +0000: Memory Usage (466388K) : Executing rule PP.5cii\n2026-12-10 08:13:27 +0000: Memory Usage (466388K) : Executing rule PP.5di\n2026-12-10 08:13:27 +0000: Memory Usage (466516K) : Executing rule PP.5dii\n2026-12-10 08:13:27 +0000: Memory Usage (466516K) : Executing rule PP.6\n2026-12-10 08:13:27 +0000: Memory Usage (466768K) : Executing rule PP.7\n2026-12-10 08:13:27 +0000: Memory Usage (466768K) : Executing rule PP.8a\n2026-12-10 08:13:27 +0000: Memory Usage (466768K) : Executing rule PP.8b\n2026-12-10 08:13:27 +0000: Memory Usage (466896K) : Executing rule PP.9\n2026-12-10 08:13:27 +0000: Memory Usage (466896K) : Executing rule PP.10\n2026-12-10 08:13:27 +0000: Memory Usage (467024K) : Executing rule PP.11\n2026-12-10 08:13:27 +0000: Memory Usage (467024K) : Executing rule PP.12\n2026-12-10 08:13:27 +0000: Memory Usage (467408K) : Executing deck pres from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/pres.rb\n2026-12-10 08:13:27 +0000: Memory Usage (467408K) : Starting PRES derivations\n2026-12-10 08:13:27 +0000: Memory Usage (467920K) : Executing rule PRES.1\n2026-12-10 08:13:27 +0000: Memory Usage (468048K) : Executing rule PRES.2\n2026-12-10 08:13:27 +0000: Memory Usage (468304K) : Executing rule PRES.3\n2026-12-10 08:13:27 +0000: Memory Usage (468688K) : Executing rule PRES.4\n2026-12-10 08:13:27 +0000: Memory Usage (468944K) : Executing rule PRES.5\n2026-12-10 08:13:27 +0000: Memory Usage (469328K) : Executing rule PRES.6\n2026-12-10 08:13:27 +0000: Memory Usage (469456K) : Executing rule PRES.7\n2026-12-10 08:13:27 +0000: Memory Usage (469968K) : Executing rule PRES.9a\n2026-12-10 08:13:27 +0000: Memory Usage (470604K) : Executing rule PRES.9b\n2026-12-10 08:13:27 +0000: Memory Usage (470984K) : Executing deck sab from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/sab.rb\n2026-12-10 08:13:27 +0000: Memory Usage (470984K) : Starting sab derivations\n2026-12-10 08:13:27 +0000: Memory Usage (471240K) : Executing rule SB.1\n2026-12-10 08:13:27 +0000: Memory Usage (471368K) : Executing rule SB.2\n2026-12-10 08:13:27 +0000: Memory Usage (471624K) : Executing rule SB.3\n2026-12-10 08:13:27 +0000: Memory Usage (471880K) : Executing rule SB.4\n2026-12-10 08:13:27 +0000: Memory Usage (471880K) : Executing rule SB.5a\n2026-12-10 08:13:27 +0000: Memory Usage (471748K) : Executing rule SB.5b\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.6\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.7\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.8\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.9\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.10\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.11\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.12\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.13\n2026-12-10 08:13:27 +0000: Memory Usage (471612K) : Executing rule SB.14a\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule SB.14b\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule SB.15a\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule SB.15b\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule SB.16\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing deck sram_3p3 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/sram_3p3.rb\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Starting 3.3V SRAM derivations\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule S.DF.4c_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule S.DF.16_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule S.CO.3_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule S.CO.4_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471740K) : Executing rule S.CO.6_ii_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.M1.1_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing deck sram_5p0 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/sram_5p0.rb\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Starting 5V SRAM derivations\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.DF.4c_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.DF.6_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.DF.7_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.DF.8_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.DF.16_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.PL.5a_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.PL.5b_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule S.CO.4_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing deck ymtp_mk from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/rule_decks/ymtp_mk.rb\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Starting YMTP_MK derivations\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.NW.2b_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.NW.2b_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.DF.6_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.DF.16_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.DF.16_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.PL.1_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.PL.1_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471720K) : Executing rule Y.PL.2_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471588K) : Executing rule Y.PL.2_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471716K) : Executing rule Y.PL.4_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471716K) : Executing rule Y.PL.5a_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471716K) : Executing rule Y.PL.5a_MV\n2026-12-10 08:13:27 +0000: Memory Usage (471716K) : Executing rule Y.PL.5b_LV\n2026-12-10 08:13:27 +0000: Memory Usage (471716K) : Executing rule Y.PL.5b_MV\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) : \n2026-12-10 08:13:27 +0000: Memory Usage (472356K) : DRC RESULT: FAILURE (24 violation(s))\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) : Violated Rules:\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'CO.4'               :    16 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'DF.6_MV'            :     2 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'M1.4'               :     1 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'M2.4'               :     1 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'M3.4'               :     1 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'MT30.7'             :     1 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) :   'PL.4_MV'            :     2 violation(s)\n2026-12-10 08:13:27 +0000: Memory Usage (472356K) : # DRC Total Run time 3.235779236 seconds",
+        "truncated": true,
+        "line_count": 987
+      },
+      "native_deck": {
+        "kind": "pdk_main_script",
+        "variant": "gf180mcuA",
+        "deck_file": "$PDK_ROOT/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/gf180mcu.drc",
+        "deck_vars_defaulted": {
+          "variant": "gf180mcuA"
+        },
+        "min_klayout_version": "0.30.9",
+        "min_klayout_version_defaulted": true,
+        "preludes": [
+          {
+            "name": "gf180mcu_3lm_prelude.rb",
+            "sha256": "3755c07b6937b645db92eaa716a9c491af6a9d166d3a432b4e20f5a390442d2e",
+            "reason": "Supply empty metal4_drawn for native 3LM slot checks."
+          }
+        ],
+        "deck_selection": {
+          "requested": "all,-mslot",
+          "selected": [
+            "V1.1",
+            "V1.2a",
+            "V1.2b",
+            "V1.3a",
+            "V1.3c",
+            "V1.3d",
+            "V1.4a",
+            "V1.4b",
+            "V1.4c",
+            "V2.1",
+            "V2.2a",
+            "V2.2b",
+            "V2.3b",
+            "V2.3c",
+            "V2.3d",
+            "V2.4a",
+            "V2.4b",
+            "V2.4c",
+            "V3.1",
+            "V3.2a",
+            "V3.2b",
+            "V3.3b",
+            "V3.3c",
+            "V3.3d",
+            "V3.4a",
+            "V3.4b",
+            "V3.4c",
+            "V4.1",
+            "V4.2a",
+            "V4.2b",
+            "V4.3b",
+            "V4.3c",
+            "V4.3d",
+            "V4.4a",
+            "V4.4b",
+            "V4.4c",
+            "V5.1",
+            "V5.2a",
+            "V5.2b",
+            "V5.3b",
+            "V5.3c",
+            "V5.3d",
+            "V5.4a",
+            "V5.4b",
+            "V5.4c",
+            "antenna_contact",
+            "antenna_metal1",
+            "antenna_metal2",
+            "antenna_metal3",
+            "antenna_metal4",
+            "antenna_metal5",
+            "antenna_metaltop",
+            "antenna_poly2",
+            "antenna_via1",
+            "antenna_via2",
+            "antenna_via3",
+            "antenna_via4",
+            "antenna_via5",
+            "geom_base_1",
+            "geom_base_2",
+            "geom_dbu",
+            "geom_m1m2",
+            "geom_m3",
+            "geom_m4",
+            "geom_m5",
+            "geom_metaltop",
+            "geom_topmarkers",
+            "CO.10_no_contact_on_poly_gate",
+            "CO.11_no_contact_on_field_oxide",
+            "CO.1_min_max_contact_size",
+            "CO.2a_min_contact_spacing",
+            "CO.2b_contact_array_spacing",
+            "CO.3_poly2_overlap",
+            "CO.4_comp_overlap",
+            "CO.5a_nplus_overlap_butted",
+            "CO.5b_pplus_overlap_butted",
+            "CO.6_metal1_overlap",
+            "CO.6a_metal1_eol_overlap",
+            "CO.6b_adjacent_edge_overlap",
+            "CO.7_comp_to_poly_spacing",
+            "CO.8_poly_to_comp_spacing",
+            "CO.9_no_contact_on_butting_edge",
+            "cup",
+            "density",
+            "df_10",
+            "df_11",
+            "df_12",
+            "df_13_lv",
+            "df_13_mv",
+            "df_14_lv",
+            "df_14_mv",
+            "df_16_lv",
+            "df_16_mv",
+            "df_17_lv",
+            "df_17_mv",
+            "df_18",
+            "df_19_lv",
+            "df_19_mv",
+            "df_1a_lv",
+            "df_1a_mv",
+            "df_1c",
+            "df_2a_lv",
+            "df_2a_mv",
+            "df_2b",
+            "df_3a_lv",
+            "df_3a_mv",
+            "df_3b",
+            "df_3c_lv",
+            "df_3c_mv",
+            "df_4a_lv",
+            "df_4a_mv",
+            "df_4b_lv",
+            "df_4b_mv",
+            "df_4c_lv",
+            "df_4c_mv",
+            "df_4d_lv",
+            "df_4d_mv",
+            "df_4e_lv",
+            "df_4e_mv",
+            "df_5_lv",
+            "df_5_mv",
+            "df_6_lv",
+            "df_6_mv",
+            "df_7_lv",
+            "df_7_mv",
+            "df_8_lv",
+            "df_8_mv",
+            "df_9",
+            "dnwell",
+            "drc_bjt",
+            "dualgate",
+            "dummy_comp",
+            "dummy_exclude",
+            "dummy_metal1",
+            "dummy_metal2",
+            "dummy_metal3",
+            "dummy_metal4",
+            "dummy_metal5",
+            "dummy_metal6",
+            "dummy_poly2",
+            "efuse",
+            "esd",
+            "guard_ring",
+            "guard_ring_wedge",
+            "hres",
+            "ldnmos",
+            "ldpmos",
+            "lres",
+            "lvpwell",
+            "lvs_bjt",
+            "mcell",
+            "metal1",
+            "metal2",
+            "metal3",
+            "metal4",
+            "metal5",
+            "metaltop",
+            "metaltop_30k",
+            "mim_a",
+            "mim_b",
+            "nat",
+            "nplus",
+            "nwell",
+            "otp_mk",
+            "poly2",
+            "pplus",
+            "pres",
+            "sab",
+            "sram_3p3",
+            "sram_5p0",
+            "ymtp_mk"
+          ],
+          "omitted": [
+            "mslot1",
+            "mslot2",
+            "mslot3",
+            "mslot4",
+            "mslot5",
+            "mslot6"
+          ],
+          "narrowed": true,
+          "started": [
+            "V1.1",
+            "V1.2a",
+            "V1.2b",
+            "V1.3a",
+            "V1.3c",
+            "V1.3d",
+            "V1.4a",
+            "V1.4b",
+            "V1.4c",
+            "V2.1",
+            "V2.2a",
+            "V2.2b",
+            "V2.3b",
+            "V2.3c",
+            "V2.3d",
+            "V2.4a",
+            "V2.4b",
+            "V2.4c",
+            "V3.1",
+            "V3.2a",
+            "V3.2b",
+            "V3.3b",
+            "V3.3c",
+            "V3.3d",
+            "V3.4a",
+            "V3.4b",
+            "V3.4c",
+            "V4.1",
+            "V4.2a",
+            "V4.2b",
+            "V4.3b",
+            "V4.3c",
+            "V4.3d",
+            "V4.4a",
+            "V4.4b",
+            "V4.4c",
+            "V5.1",
+            "V5.2a",
+            "V5.2b",
+            "V5.3b",
+            "V5.3c",
+            "V5.3d",
+            "V5.4a",
+            "V5.4b",
+            "V5.4c",
+            "antenna_contact",
+            "antenna_metal1",
+            "antenna_metal2",
+            "antenna_metal3",
+            "antenna_metal4",
+            "antenna_metal5",
+            "antenna_metaltop",
+            "antenna_poly2",
+            "antenna_via1",
+            "antenna_via2",
+            "antenna_via3",
+            "antenna_via4",
+            "antenna_via5",
+            "geom_base_1",
+            "geom_base_2",
+            "geom_dbu",
+            "geom_m1m2",
+            "geom_m3",
+            "geom_m4",
+            "geom_m5",
+            "geom_metaltop",
+            "geom_topmarkers",
+            "CO.10_no_contact_on_poly_gate",
+            "CO.11_no_contact_on_field_oxide",
+            "CO.1_min_max_contact_size",
+            "CO.2a_min_contact_spacing",
+            "CO.2b_contact_array_spacing",
+            "CO.3_poly2_overlap",
+            "CO.4_comp_overlap",
+            "CO.5a_nplus_overlap_butted",
+            "CO.5b_pplus_overlap_butted",
+            "CO.6_metal1_overlap",
+            "CO.6a_metal1_eol_overlap",
+            "CO.6b_adjacent_edge_overlap",
+            "CO.7_comp_to_poly_spacing",
+            "CO.8_poly_to_comp_spacing",
+            "CO.9_no_contact_on_butting_edge",
+            "cup",
+            "density",
+            "df_10",
+            "df_11",
+            "df_12",
+            "df_13_lv",
+            "df_13_mv",
+            "df_14_lv",
+            "df_14_mv",
+            "df_16_lv",
+            "df_16_mv",
+            "df_17_lv",
+            "df_17_mv",
+            "df_18",
+            "df_19_lv",
+            "df_19_mv",
+            "df_1a_lv",
+            "df_1a_mv",
+            "df_1c",
+            "df_2a_lv",
+            "df_2a_mv",
+            "df_2b",
+            "df_3a_lv",
+            "df_3a_mv",
+            "df_3b",
+            "df_3c_lv",
+            "df_3c_mv",
+            "df_4a_lv",
+            "df_4a_mv",
+            "df_4b_lv",
+            "df_4b_mv",
+            "df_4c_lv",
+            "df_4c_mv",
+            "df_4d_lv",
+            "df_4d_mv",
+            "df_4e_lv",
+            "df_4e_mv",
+            "df_5_lv",
+            "df_5_mv",
+            "df_6_lv",
+            "df_6_mv",
+            "df_7_lv",
+            "df_7_mv",
+            "df_8_lv",
+            "df_8_mv",
+            "df_9",
+            "dnwell",
+            "drc_bjt",
+            "dualgate",
+            "dummy_comp",
+            "dummy_exclude",
+            "dummy_metal1",
+            "dummy_metal2",
+            "dummy_metal3",
+            "dummy_metal4",
+            "dummy_metal5",
+            "dummy_metal6",
+            "dummy_poly2",
+            "efuse",
+            "esd",
+            "guard_ring",
+            "guard_ring_wedge",
+            "hres",
+            "ldnmos",
+            "ldpmos",
+            "lres",
+            "lvpwell",
+            "lvs_bjt",
+            "mcell",
+            "metal1",
+            "metal2",
+            "metal3",
+            "metal4",
+            "metal5",
+            "metaltop",
+            "metaltop_30k",
+            "mim_a",
+            "mim_b",
+            "nat",
+            "nplus",
+            "nwell",
+            "otp_mk",
+            "poly2",
+            "pplus",
+            "pres",
+            "sab",
+            "sram_3p3",
+            "sram_5p0",
+            "ymtp_mk"
+          ],
+          "not_reached": []
+        }
+      },
+      "rule_selection": {
+        "selectors": [
+          "all,-mslot"
+        ],
+        "subset": true,
+        "omitted": [
+          "mslot1",
+          "mslot2",
+          "mslot3",
+          "mslot4",
+          "mslot5",
+          "mslot6"
+        ],
+        "selected": [
+          "V1.1",
+          "V1.2a",
+          "V1.2b",
+          "V1.3a",
+          "V1.3c",
+          "V1.3d",
+          "V1.4a",
+          "V1.4b",
+          "V1.4c",
+          "V2.1",
+          "V2.2a",
+          "V2.2b",
+          "V2.3b",
+          "V2.3c",
+          "V2.3d",
+          "V2.4a",
+          "V2.4b",
+          "V2.4c",
+          "V3.1",
+          "V3.2a",
+          "V3.2b",
+          "V3.3b",
+          "V3.3c",
+          "V3.3d",
+          "V3.4a",
+          "V3.4b",
+          "V3.4c",
+          "V4.1",
+          "V4.2a",
+          "V4.2b",
+          "V4.3b",
+          "V4.3c",
+          "V4.3d",
+          "V4.4a",
+          "V4.4b",
+          "V4.4c",
+          "V5.1",
+          "V5.2a",
+          "V5.2b",
+          "V5.3b",
+          "V5.3c",
+          "V5.3d",
+          "V5.4a",
+          "V5.4b",
+          "V5.4c",
+          "antenna_contact",
+          "antenna_metal1",
+          "antenna_metal2",
+          "antenna_metal3",
+          "antenna_metal4",
+          "antenna_metal5",
+          "antenna_metaltop",
+          "antenna_poly2",
+          "antenna_via1",
+          "antenna_via2",
+          "antenna_via3",
+          "antenna_via4",
+          "antenna_via5",
+          "geom_base_1",
+          "geom_base_2",
+          "geom_dbu",
+          "geom_m1m2",
+          "geom_m3",
+          "geom_m4",
+          "geom_m5",
+          "geom_metaltop",
+          "geom_topmarkers",
+          "CO.10_no_contact_on_poly_gate",
+          "CO.11_no_contact_on_field_oxide",
+          "CO.1_min_max_contact_size",
+          "CO.2a_min_contact_spacing",
+          "CO.2b_contact_array_spacing",
+          "CO.3_poly2_overlap",
+          "CO.4_comp_overlap",
+          "CO.5a_nplus_overlap_butted",
+          "CO.5b_pplus_overlap_butted",
+          "CO.6_metal1_overlap",
+          "CO.6a_metal1_eol_overlap",
+          "CO.6b_adjacent_edge_overlap",
+          "CO.7_comp_to_poly_spacing",
+          "CO.8_poly_to_comp_spacing",
+          "CO.9_no_contact_on_butting_edge",
+          "cup",
+          "density",
+          "df_10",
+          "df_11",
+          "df_12",
+          "df_13_lv",
+          "df_13_mv",
+          "df_14_lv",
+          "df_14_mv",
+          "df_16_lv",
+          "df_16_mv",
+          "df_17_lv",
+          "df_17_mv",
+          "df_18",
+          "df_19_lv",
+          "df_19_mv",
+          "df_1a_lv",
+          "df_1a_mv",
+          "df_1c",
+          "df_2a_lv",
+          "df_2a_mv",
+          "df_2b",
+          "df_3a_lv",
+          "df_3a_mv",
+          "df_3b",
+          "df_3c_lv",
+          "df_3c_mv",
+          "df_4a_lv",
+          "df_4a_mv",
+          "df_4b_lv",
+          "df_4b_mv",
+          "df_4c_lv",
+          "df_4c_mv",
+          "df_4d_lv",
+          "df_4d_mv",
+          "df_4e_lv",
+          "df_4e_mv",
+          "df_5_lv",
+          "df_5_mv",
+          "df_6_lv",
+          "df_6_mv",
+          "df_7_lv",
+          "df_7_mv",
+          "df_8_lv",
+          "df_8_mv",
+          "df_9",
+          "dnwell",
+          "drc_bjt",
+          "dualgate",
+          "dummy_comp",
+          "dummy_exclude",
+          "dummy_metal1",
+          "dummy_metal2",
+          "dummy_metal3",
+          "dummy_metal4",
+          "dummy_metal5",
+          "dummy_metal6",
+          "dummy_poly2",
+          "efuse",
+          "esd",
+          "guard_ring",
+          "guard_ring_wedge",
+          "hres",
+          "ldnmos",
+          "ldpmos",
+          "lres",
+          "lvpwell",
+          "lvs_bjt",
+          "mcell",
+          "metal1",
+          "metal2",
+          "metal3",
+          "metal4",
+          "metal5",
+          "metaltop",
+          "metaltop_30k",
+          "mim_a",
+          "mim_b",
+          "nat",
+          "nplus",
+          "nwell",
+          "otp_mk",
+          "poly2",
+          "pplus",
+          "pres",
+          "sab",
+          "sram_3p3",
+          "sram_5p0",
+          "ymtp_mk"
+        ]
+      },
+      "dbu_um": 0.001,
       "status": "violations",
-      "violation_count": 26,
+      "violation_count": 24,
       "rule_counts": {
         "CO.4": 16,
-        "DBU": 1,
         "DF.6_MV": 2,
         "M1.4": 1,
         "M2.4": 1,
         "M3.4": 1,
-        "MDN.10c": 1,
         "MT30.7": 1,
         "PL.4_MV": 2
       },
@@ -2295,7 +2737,6 @@
           "CO.9",
           "CUP.2",
           "CUP.3",
-          "DBU",
           "DCF.11a",
           "DCF.12",
           "DCF.2b",
@@ -2925,12 +3366,10 @@
         ],
         "rules_checked": [
           "CO.4",
-          "DBU",
           "DF.6_MV",
           "M1.4",
           "M2.4",
           "M3.4",
-          "MDN.10c",
           "MT30.7",
           "PL.4_MV"
         ],
@@ -2945,16 +3384,39 @@
         "known": false,
         "checked": [
           "CO.4",
-          "DBU",
           "DF.6_MV",
           "M1.4",
           "M2.4",
           "M3.4",
-          "MDN.10c",
           "MT30.7",
           "PL.4_MV"
         ],
-        "skipped": [],
+        "skipped": [
+          {
+            "id": "native_deck:[\"mslot1\"]",
+            "reason": "not_selected"
+          },
+          {
+            "id": "native_deck:[\"mslot2\"]",
+            "reason": "not_selected"
+          },
+          {
+            "id": "native_deck:[\"mslot3\"]",
+            "reason": "not_selected"
+          },
+          {
+            "id": "native_deck:[\"mslot4\"]",
+            "reason": "not_selected"
+          },
+          {
+            "id": "native_deck:[\"mslot5\"]",
+            "reason": "not_selected"
+          },
+          {
+            "id": "native_deck:[\"mslot6\"]",
+            "reason": "not_selected"
+          }
+        ],
         "inapplicable": [],
         "unknown": [
           {
@@ -2975,27 +3437,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": -3652,
-            "right": -218,
-            "top": -2928
+            "left": -111,
+            "bottom": -1826,
+            "right": -109,
+            "top": -1464
           },
           "polygon": [
             [
-              -222,
-              -3652
+              -111,
+              -1826
             ],
             [
-              -222,
-              -2928
+              -111,
+              -1464
             ],
             [
-              -218,
-              -3068
+              -109,
+              -1534
             ],
             [
-              -218,
-              -3512
+              -109,
+              -1756
             ]
           ]
         },
@@ -3008,27 +3470,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": -2712,
-            "right": -218,
-            "top": -1988
+            "left": -111,
+            "bottom": -1356,
+            "right": -109,
+            "top": -994
           },
           "polygon": [
             [
-              -222,
-              -2712
+              -111,
+              -1356
             ],
             [
-              -222,
-              -1988
+              -111,
+              -994
             ],
             [
-              -218,
-              -2128
+              -109,
+              -1064
             ],
             [
-              -218,
-              -2572
+              -109,
+              -1286
             ]
           ]
         },
@@ -3041,27 +3503,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": -1772,
-            "right": -218,
-            "top": -1048
+            "left": -111,
+            "bottom": -886,
+            "right": -109,
+            "top": -524
           },
           "polygon": [
             [
-              -222,
-              -1772
+              -111,
+              -886
             ],
             [
-              -222,
-              -1048
+              -111,
+              -524
             ],
             [
-              -218,
-              -1188
+              -109,
+              -594
             ],
             [
-              -218,
-              -1632
+              -109,
+              -816
             ]
           ]
         },
@@ -3074,27 +3536,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": -832,
-            "right": -218,
-            "top": -108
+            "left": -111,
+            "bottom": -416,
+            "right": -109,
+            "top": -54
           },
           "polygon": [
             [
-              -222,
-              -832
+              -111,
+              -416
             ],
             [
-              -222,
-              -108
+              -111,
+              -54
             ],
             [
-              -218,
-              -248
+              -109,
+              -124
             ],
             [
-              -218,
-              -692
+              -109,
+              -346
             ]
           ]
         },
@@ -3107,27 +3569,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": 108,
-            "right": -218,
-            "top": 832
+            "left": -111,
+            "bottom": 54,
+            "right": -109,
+            "top": 416
           },
           "polygon": [
             [
-              -222,
-              108
+              -111,
+              54
             ],
             [
-              -222,
-              832
+              -111,
+              416
             ],
             [
-              -218,
-              692
+              -109,
+              346
             ],
             [
-              -218,
-              248
+              -109,
+              124
             ]
           ]
         },
@@ -3140,27 +3602,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": 1048,
-            "right": -218,
-            "top": 1772
+            "left": -111,
+            "bottom": 524,
+            "right": -109,
+            "top": 886
           },
           "polygon": [
             [
-              -222,
-              1048
+              -111,
+              524
             ],
             [
-              -222,
-              1772
+              -111,
+              886
             ],
             [
-              -218,
-              1632
+              -109,
+              816
             ],
             [
-              -218,
-              1188
+              -109,
+              594
             ]
           ]
         },
@@ -3173,27 +3635,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": 1988,
-            "right": -218,
-            "top": 2712
+            "left": -111,
+            "bottom": 994,
+            "right": -109,
+            "top": 1356
           },
           "polygon": [
             [
-              -222,
-              1988
+              -111,
+              994
             ],
             [
-              -222,
-              2712
+              -111,
+              1356
             ],
             [
-              -218,
-              2572
+              -109,
+              1286
             ],
             [
-              -218,
-              2128
+              -109,
+              1064
             ]
           ]
         },
@@ -3206,27 +3668,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -222,
-            "bottom": 2928,
-            "right": -218,
-            "top": 3652
+            "left": -111,
+            "bottom": 1464,
+            "right": -109,
+            "top": 1826
           },
           "polygon": [
             [
-              -222,
-              2928
+              -111,
+              1464
             ],
             [
-              -222,
-              3652
+              -111,
+              1826
             ],
             [
-              -218,
-              3512
+              -109,
+              1756
             ],
             [
-              -218,
-              3068
+              -109,
+              1534
             ]
           ]
         },
@@ -3239,27 +3701,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": -3652,
-            "right": 222,
-            "top": -2928
+            "left": 109,
+            "bottom": -1826,
+            "right": 111,
+            "top": -1464
           },
           "polygon": [
             [
-              222,
-              -3652
+              111,
+              -1826
             ],
             [
-              218,
-              -3512
+              109,
+              -1756
             ],
             [
-              218,
-              -3068
+              109,
+              -1534
             ],
             [
-              222,
-              -2928
+              111,
+              -1464
             ]
           ]
         },
@@ -3272,27 +3734,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": -2712,
-            "right": 222,
-            "top": -1988
+            "left": 109,
+            "bottom": -1356,
+            "right": 111,
+            "top": -994
           },
           "polygon": [
             [
-              222,
-              -2712
+              111,
+              -1356
             ],
             [
-              218,
-              -2572
+              109,
+              -1286
             ],
             [
-              218,
-              -2128
+              109,
+              -1064
             ],
             [
-              222,
-              -1988
+              111,
+              -994
             ]
           ]
         },
@@ -3305,27 +3767,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": -1772,
-            "right": 222,
-            "top": -1048
+            "left": 109,
+            "bottom": -886,
+            "right": 111,
+            "top": -524
           },
           "polygon": [
             [
-              222,
-              -1772
+              111,
+              -886
             ],
             [
-              218,
-              -1632
+              109,
+              -816
             ],
             [
-              218,
-              -1188
+              109,
+              -594
             ],
             [
-              222,
-              -1048
+              111,
+              -524
             ]
           ]
         },
@@ -3338,27 +3800,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": -832,
-            "right": 222,
-            "top": -108
+            "left": 109,
+            "bottom": -416,
+            "right": 111,
+            "top": -54
           },
           "polygon": [
             [
-              222,
-              -832
+              111,
+              -416
             ],
             [
-              218,
-              -692
+              109,
+              -346
             ],
             [
-              218,
-              -248
+              109,
+              -124
             ],
             [
-              222,
-              -108
+              111,
+              -54
             ]
           ]
         },
@@ -3371,27 +3833,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": 108,
-            "right": 222,
-            "top": 832
+            "left": 109,
+            "bottom": 54,
+            "right": 111,
+            "top": 416
           },
           "polygon": [
             [
-              222,
-              108
+              111,
+              54
             ],
             [
-              218,
-              248
+              109,
+              124
             ],
             [
-              218,
-              692
+              109,
+              346
             ],
             [
-              222,
-              832
+              111,
+              416
             ]
           ]
         },
@@ -3404,27 +3866,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": 1048,
-            "right": 222,
-            "top": 1772
+            "left": 109,
+            "bottom": 524,
+            "right": 111,
+            "top": 886
           },
           "polygon": [
             [
-              222,
-              1048
+              111,
+              524
             ],
             [
-              218,
-              1188
+              109,
+              594
             ],
             [
-              218,
-              1632
+              109,
+              816
             ],
             [
-              222,
-              1772
+              111,
+              886
             ]
           ]
         },
@@ -3437,27 +3899,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": 1988,
-            "right": 222,
-            "top": 2712
+            "left": 109,
+            "bottom": 994,
+            "right": 111,
+            "top": 1356
           },
           "polygon": [
             [
-              222,
-              1988
+              111,
+              994
             ],
             [
-              218,
-              2128
+              109,
+              1064
             ],
             [
-              218,
-              2572
+              109,
+              1286
             ],
             [
-              222,
-              2712
+              111,
+              1356
             ]
           ]
         },
@@ -3470,60 +3932,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 218,
-            "bottom": 2928,
-            "right": 222,
-            "top": 3652
+            "left": 109,
+            "bottom": 1464,
+            "right": 111,
+            "top": 1826
           },
           "polygon": [
             [
-              222,
-              2928
+              111,
+              1464
             ],
             [
-              218,
-              3068
+              109,
+              1534
             ],
             [
-              218,
-              3512
+              109,
+              1756
             ],
             [
-              222,
-              3652
-            ]
-          ]
-        },
-        {
-          "rule": "DBU",
-          "description": "DBU : The design database unit must be 0.001",
-          "check": "external",
-          "layer": "DBU",
-          "cell": "cell_candidate2",
-          "source_cell": null,
-          "source_path": null,
-          "bbox": {
-            "left": -6340,
-            "bottom": -8720,
-            "right": 16860,
-            "top": 8880
-          },
-          "polygon": [
-            [
-              -6340,
-              -8720
-            ],
-            [
-              -6340,
-              8880
-            ],
-            [
-              16860,
-              8880
-            ],
-            [
-              16860,
-              -8720
+              111,
+              1826
             ]
           ]
         },
@@ -3536,10 +3965,10 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -1740,
-            "bottom": -4800,
-            "right": -1740,
-            "top": 4800
+            "left": -870,
+            "bottom": -2400,
+            "right": -870,
+            "top": 2400
           },
           "polygon": null
         },
@@ -3552,10 +3981,10 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 1740,
-            "bottom": -4800,
-            "right": 1740,
-            "top": 4800
+            "left": 870,
+            "bottom": -2400,
+            "right": 870,
+            "top": 2400
           },
           "polygon": null
         },
@@ -3568,27 +3997,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -6340,
-            "bottom": -8720,
-            "right": 16860,
-            "top": 8880
+            "left": -3170,
+            "bottom": -4360,
+            "right": 8510,
+            "top": 4520
           },
           "polygon": [
             [
-              -6340,
-              -8720
+              -3170,
+              -4360
             ],
             [
-              -6340,
-              8880
+              -3170,
+              4520
             ],
             [
-              16860,
-              8880
+              8510,
+              4520
             ],
             [
-              16860,
-              -8720
+              8510,
+              -4360
             ]
           ]
         },
@@ -3601,27 +4030,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -6340,
-            "bottom": -8720,
-            "right": 16860,
-            "top": 8880
+            "left": -3170,
+            "bottom": -4360,
+            "right": 8510,
+            "top": 4520
           },
           "polygon": [
             [
-              -6340,
-              -8720
+              -3170,
+              -4360
             ],
             [
-              -6340,
-              8880
+              -3170,
+              4520
             ],
             [
-              16860,
-              8880
+              8510,
+              4520
             ],
             [
-              16860,
-              -8720
+              8510,
+              -4360
             ]
           ]
         },
@@ -3634,45 +4063,29 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -6340,
-            "bottom": -8720,
-            "right": 16860,
-            "top": 8880
+            "left": -3170,
+            "bottom": -4360,
+            "right": 8510,
+            "top": 4520
           },
           "polygon": [
             [
-              -6340,
-              -8720
+              -3170,
+              -4360
             ],
             [
-              -6340,
-              8880
+              -3170,
+              4520
             ],
             [
-              16860,
-              8880
+              8510,
+              4520
             ],
             [
-              16860,
-              -8720
+              8510,
+              -4360
             ]
           ]
-        },
-        {
-          "rule": "MDN.10c",
-          "description": "MDN.10c : Min/Max POLY2 extension beyond COMP on the field\n                   towards LDNMOS drain COMP direction.: 0.2 um",
-          "check": "external",
-          "layer": "MDN.10c",
-          "cell": "nfet_10v0_asym",
-          "source_cell": null,
-          "source_path": null,
-          "bbox": {
-            "left": 540,
-            "bottom": -3626,
-            "right": 540,
-            "top": 3626
-          },
-          "polygon": null
         },
         {
           "rule": "MT30.7",
@@ -3683,27 +4096,27 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -6340,
-            "bottom": -8720,
-            "right": 16860,
-            "top": 8880
+            "left": -3170,
+            "bottom": -4360,
+            "right": 8510,
+            "top": 4520
           },
           "polygon": [
             [
-              -6340,
-              -8720
+              -3170,
+              -4360
             ],
             [
-              -6340,
-              8880
+              -3170,
+              4520
             ],
             [
-              16860,
-              8880
+              8510,
+              4520
             ],
             [
-              16860,
-              -8720
+              8510,
+              -4360
             ]
           ]
         },
@@ -3716,10 +4129,10 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": -1740,
-            "bottom": -4440,
-            "right": -1740,
-            "top": 4440
+            "left": -870,
+            "bottom": -2220,
+            "right": -870,
+            "top": 2220
           },
           "polygon": null
         },
@@ -3732,26 +4145,30 @@
           "source_cell": null,
           "source_path": null,
           "bbox": {
-            "left": 1740,
-            "bottom": -4440,
-            "right": 1740,
-            "top": 4440
+            "left": 870,
+            "bottom": -2220,
+            "right": 870,
+            "top": 2220
           },
           "polygon": null
         }
       ],
       "provenance": {
-        "klt_version": "0.9.2",
-        "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-        "klt_reinstall_spec": "klayout-tools==0.9.2",
+        "klt_version": "0.10.0",
+        "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+        "klt_reinstall_spec": "klayout-tools==0.10.0",
         "klayout_version": "0.30.13",
         "pdk": {
           "name": "gf180mcuA",
           "source": "PDK_ROOT environment variable",
           "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-          "ambiguous_sources": [
-            "search root: ~/.volare"
-          ]
+          "install": {
+            "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+            "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "via": "artifact-broker",
+            "synced": "2026-11-23T06:50:25Z"
+          },
+          "store_layout": "manager_family"
         },
         "deck": {
           "name": "gf180mcu.drc",
@@ -3765,24 +4182,39 @@
             "file_count": 6,
             "content_hash": "sha256:8af3b4875893f3ffbff639bd7e2966c5e3b9b27f70d03e86d6da46ca9510fbc4",
             "release": null
-          }
+          },
+          "preludes": [
+            {
+              "name": "gf180mcu_3lm_prelude.rb",
+              "sha256": "3755c07b6937b645db92eaa716a9c491af6a9d166d3a432b4e20f5a390442d2e",
+              "reason": "Supply empty metal4_drawn for native 3LM slot checks."
+            }
+          ]
         },
         "input": {
-          "content_hash": "sha256:f2bb06eea53f3288cf4ef584465d2bcf84cbbb315a71e2a2e5be6fdd7e987620",
+          "content_hash": "sha256:eee4f6b49032b87c11310766fae8f301e014fe2ed05c0e11de0d0fffa00be76b",
           "role": "layout"
         },
-        "klayout_version_mismatch": true
+        "klayout_version_mismatch": false,
+        "klayout_module_version": "0.30.13"
       }
     }
   },
   "native_deck": {
     "kind": "pdk_main_script",
     "variant": "gf180mcuA",
-    "deck_file": "~/.ciel/gf180mcuA/libs.tech/klayout/tech/drc/gf180mcu.drc",
+    "deck_file": "$PDK_ROOT/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuA/libs.tech/klayout/tech/drc/gf180mcu.drc",
     "deck_vars_defaulted": {
       "variant": "gf180mcuA"
     },
     "min_klayout_version": "0.30.9",
-    "min_klayout_version_defaulted": true
+    "min_klayout_version_defaulted": true,
+    "preludes": [
+      {
+        "name": "gf180mcu_3lm_prelude.rb",
+        "sha256": "3755c07b6937b645db92eaa716a9c491af6a9d166d3a432b4e20f5a390442d2e",
+        "reason": "Supply empty metal4_drawn for native 3LM slot checks."
+      }
+    ]
   }
 }

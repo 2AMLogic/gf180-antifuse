@@ -94,10 +94,8 @@ def build(workdir, *, gds_name, cell, flavor, l_acc, cap_gap_side, acc_gap_side,
     (padding between the finger array and the tap ring's inner edge), applied
     to the acc block only and defaulting to the generator's own 0.5: a caller
     that omits it generates the same bytes as before this keyword existed.
-    Candidate 3 raises it because the generator's default draws a pfet/MV
-    block whose N-well misses the native deck's Nwell-overlap rule (DF.4d_MV)
-    and whose Dualgate marker misses the enclosure rule (DV.6); the cap block
-    draws neither marker and stays at the default.
+    The Candidate 3 padding sweep overrides this parameter to measure the
+    ring-dependent rules. All standalone split points use 0.5 um on klt 0.10.0.
     """
     def gen(name, w_um, l_um, flavor_extra, gap_side, ring_padding_um=None):
         params = {"w_um": w_um, "l_um": l_um, "rows": 1, "cols": 1, "dummy": 0,

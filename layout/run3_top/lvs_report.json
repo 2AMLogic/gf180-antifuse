@@ -39,7 +39,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -53,6 +54,8 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -61,8 +64,13 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 31,
     "findings": [],
     "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
   },
   "device_parameter_coverage": [
     {
@@ -127,12 +135,68 @@
           "reason": "secondary"
         }
       ]
+    },
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 21,
+      "reference_devices": 21,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 10,
+      "reference_devices": 10,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
     }
   ],
-  "mismatch_count": 40,
+  "mismatches_omitted": false,
+  "mismatch_count": 39,
   "error_count": 0,
   "category_counts": {
-    "device.combine_incomplete": 1,
     "device.geometry_not_compared": 3,
     "device.placeholder_value": 3,
     "topology": 32,
@@ -146,9 +210,9 @@
       "matched": 72
     },
     "devices": {
-      "layout": 67,
-      "reference": 67,
-      "matched": 67
+      "layout": 62,
+      "reference": 62,
+      "matched": 62
     },
     "pins": {
       "layout": 41,
@@ -156,6 +220,100 @@
       "matched": 41
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "BL,BL_C1_A2x",
+      "BL,BL_C1_Amin",
+      "BL,BL_C2_Amin",
+      "BL,BL_C3_Amin",
+      "PL,PL_C1_A2x_G2x_1",
+      "PL,PL_C1_A2x_G2x_2",
+      "PL,PL_C1_A2x_G2x_3",
+      "PL,PL_C1_A2x_G2x_4",
+      "PL,PL_C1_A2x_Gmin_1",
+      "PL,PL_C1_A2x_Gmin_2",
+      "PL,PL_C1_A2x_Gmin_3",
+      "PL,PL_C1_A2x_Gmin_4",
+      "PL,PL_C1_Amin_G2x_1",
+      "PL,PL_C1_Amin_G2x_2",
+      "PL,PL_C1_Amin_G2x_3",
+      "PL,PL_C1_Amin_G2x_4",
+      "PL,PL_C1_Amin_Gmin_1",
+      "PL,PL_C1_Amin_Gmin_2",
+      "PL,PL_C1_Amin_Gmin_3",
+      "PL,PL_C1_Amin_Gmin_4"
+    ],
+    "layout_only_pins_count": 41,
+    "layout_only_pins_truncated": true,
+    "reference_only_pins": [
+      "BL_C1_A2X",
+      "BL_C1_AMIN",
+      "BL_C2_AMIN",
+      "BL_C3_AMIN",
+      "PL_C1_A2X_G2X_1",
+      "PL_C1_A2X_G2X_2",
+      "PL_C1_A2X_G2X_3",
+      "PL_C1_A2X_G2X_4",
+      "PL_C1_A2X_GMIN_1",
+      "PL_C1_A2X_GMIN_2",
+      "PL_C1_A2X_GMIN_3",
+      "PL_C1_A2X_GMIN_4",
+      "PL_C1_AMIN_G2X_1",
+      "PL_C1_AMIN_G2X_2",
+      "PL_C1_AMIN_G2X_3",
+      "PL_C1_AMIN_G2X_4",
+      "PL_C1_AMIN_GMIN_1",
+      "PL_C1_AMIN_GMIN_2",
+      "PL_C1_AMIN_GMIN_3",
+      "PL_C1_AMIN_GMIN_4"
+    ],
+    "reference_only_pins_count": 40,
+    "reference_only_pins_truncated": true
+  },
+  "ignored_layers": [
+    {
+      "layer": 0,
+      "datatype": 0,
+      "shapes": 4
+    },
+    {
+      "layer": 22,
+      "datatype": 4,
+      "shapes": 2790
+    },
+    {
+      "layer": 34,
+      "datatype": 4,
+      "shapes": 6228
+    },
+    {
+      "layer": 36,
+      "datatype": 4,
+      "shapes": 5976
+    },
+    {
+      "layer": 37,
+      "datatype": 0,
+      "shapes": 64
+    },
+    {
+      "layer": 42,
+      "datatype": 4,
+      "shapes": 6091
+    },
+    {
+      "layer": 46,
+      "datatype": 4,
+      "shapes": 6015
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 5387
+    }
+  ],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -181,19 +339,19 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "2ff9138f63a8497075a9b8edf2833ac6504de0929820af074969750e5e41c7bd",
+    "layout_sha256": "52e97f01ef570c1351f5fba57f00d1af8ce140c6c26c9a1891ca3e1e4a374118",
     "reference_sha256": "a3f24a5b2529e227cf5e154f822773d2bc226522354f03f09bee648a1d6f6664",
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true,
       "options": {
         "metal_top": "9K",
@@ -208,31 +366,12 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:2ff9138f63a8497075a9b8edf2833ac6504de0929820af074969750e5e41c7bd",
+      "content_hash": "sha256:52e97f01ef570c1351f5fba57f00d1af8ce140c6c26c9a1891ca3e1e4a374118",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   },
   "mismatches": [
-    {
-      "category": "device.combine_incomplete",
-      "severity": "warning",
-      "description": "options.combine_devices could not fully combine devices on the layout netlist after 5 attempts against independent netlist copies (issue #1185): KLayout's Netlist.combine_devices() hit an internal-consistency error on a partial-match device group (instances sharing only some, not all, of their matching terminals) and stopped -- devices it had already combined before the error remain combined, but the rest of this netlist's devices were left uncombined (Internal error: Terminal still connected after removing device in device combination: name=, circuit=run3_top, terminal=D in Netlist.combine_devices)",
-      "side": "layout",
-      "net": null,
-      "device": null,
-      "property": null,
-      "details": {
-        "terminal": "D",
-        "klayout_error": "Internal error: Terminal still connected after removing device in device combination: name=, circuit=run3_top, terminal=D in Netlist.combine_devices"
-      },
-      "circuit": {
-        "layout": "run3_top",
-        "reference": null
-      },
-      "instance": null,
-      "subcircuit": null
-    },
     {
       "category": "device.geometry_not_compared",
       "severity": "warning",
@@ -394,24 +533,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$1193",
-        "reference": "INST_C1_AMIN_G2X_2_CN"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$1636",
-        "reference": "INST_C1_AMIN_G2X_3_CN"
+        "layout": "\\$1192",
+        "layout_id": 10,
+        "reference": "INST_C1_AMIN_G2X_2_CN",
+        "reference_id": 46
       },
       "device": null,
       "property": null,
@@ -427,7 +552,27 @@
       "side": "both",
       "net": {
         "layout": "\\$1637",
-        "reference": "INST_C3_AMIN_G2X_1_CN"
+        "layout_id": 14,
+        "reference": "INST_C3_AMIN_G2X_1_CN",
+        "reference_id": 67
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$1638",
+        "layout_id": 15,
+        "reference": "INST_C1_AMIN_G2X_3_CN",
+        "reference_id": 47
       },
       "device": null,
       "property": null,
@@ -443,7 +588,9 @@
       "side": "both",
       "net": {
         "layout": "\\$2041",
-        "reference": "INST_C1_AMIN_G2X_4_CN"
+        "layout_id": 18,
+        "reference": "INST_C3_AMIN_G2X_2_CN",
+        "reference_id": 68
       },
       "device": null,
       "property": null,
@@ -459,7 +606,27 @@
       "side": "both",
       "net": {
         "layout": "\\$2042",
-        "reference": "INST_C3_AMIN_G2X_2_CN"
+        "layout_id": 19,
+        "reference": "INST_C1_AMIN_G2X_4_CN",
+        "reference_id": 48
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
+      "side": "both",
+      "net": {
+        "layout": "\\$2444",
+        "layout_id": 21,
+        "reference": "INST_C1_AMIN_GMIN_1_CN",
+        "reference_id": 41
       },
       "device": null,
       "property": null,
@@ -475,7 +642,9 @@
       "side": "both",
       "net": {
         "layout": "\\$2445",
-        "reference": "INST_C1_AMIN_GMIN_1_CN"
+        "layout_id": 22,
+        "reference": "INST_C3_AMIN_G2X_3_CN",
+        "reference_id": 69
       },
       "device": null,
       "property": null,
@@ -490,8 +659,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$2446",
-        "reference": "INST_C3_AMIN_G2X_3_CN"
+        "layout": "\\$2887",
+        "layout_id": 24,
+        "reference": "INST_C3_AMIN_G2X_4_CN",
+        "reference_id": 70
       },
       "device": null,
       "property": null,
@@ -506,8 +677,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$2889",
-        "reference": "INST_C3_AMIN_G2X_4_CN"
+        "layout": "\\$2890",
+        "layout_id": 27,
+        "reference": "INST_C1_AMIN_GMIN_2_CN",
+        "reference_id": 42
       },
       "device": null,
       "property": null,
@@ -522,8 +695,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$2891",
-        "reference": "INST_C1_AMIN_GMIN_2_CN"
+        "layout": "\\$3244",
+        "layout_id": 29,
+        "reference": "INST_C3_AMIN_G2X_5_CN",
+        "reference_id": 71
       },
       "device": null,
       "property": null,
@@ -538,24 +713,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$3245",
-        "reference": "INST_C3_AMIN_G2X_5_CN"
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "warning",
-      "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
-      "side": "both",
-      "net": {
-        "layout": "\\$3247",
-        "reference": "INST_C1_AMIN_GMIN_3_CN"
+        "layout": "\\$3246",
+        "layout_id": 31,
+        "reference": "INST_C1_AMIN_GMIN_3_CN",
+        "reference_id": 43
       },
       "device": null,
       "property": null,
@@ -571,7 +732,9 @@
       "side": "both",
       "net": {
         "layout": "\\$3448",
-        "reference": "INST_C1_AMIN_GMIN_4_CN"
+        "layout_id": 33,
+        "reference": "INST_C3_AMIN_GMIN_1_CN",
+        "reference_id": 62
       },
       "device": null,
       "property": null,
@@ -586,8 +749,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$3449",
-        "reference": "INST_C3_AMIN_GMIN_1_CN"
+        "layout": "\\$3450",
+        "layout_id": 35,
+        "reference": "INST_C1_AMIN_GMIN_4_CN",
+        "reference_id": 44
       },
       "device": null,
       "property": null,
@@ -602,8 +767,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$3893",
-        "reference": "INST_C1_A2X_G2X_1_CN"
+        "layout": "\\$3891",
+        "layout_id": 36,
+        "reference": "INST_C3_AMIN_GMIN_2_CN",
+        "reference_id": 63
       },
       "device": null,
       "property": null,
@@ -619,7 +786,9 @@
       "side": "both",
       "net": {
         "layout": "\\$3894",
-        "reference": "INST_C3_AMIN_GMIN_2_CN"
+        "layout_id": 39,
+        "reference": "INST_C1_A2X_G2X_1_CN",
+        "reference_id": 53
       },
       "device": null,
       "property": null,
@@ -635,7 +804,9 @@
       "side": "both",
       "net": {
         "layout": "\\$4297",
-        "reference": "INST_C3_AMIN_GMIN_3_CN"
+        "layout_id": 42,
+        "reference": "INST_C3_AMIN_GMIN_3_CN",
+        "reference_id": 64
       },
       "device": null,
       "property": null,
@@ -650,8 +821,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$4299",
-        "reference": "INST_C1_A2X_G2X_2_CN"
+        "layout": "\\$4298",
+        "layout_id": 43,
+        "reference": "INST_C1_A2X_G2X_2_CN",
+        "reference_id": 54
       },
       "device": null,
       "property": null,
@@ -666,8 +839,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$4701",
-        "reference": "INST_C3_AMIN_GMIN_4_CN"
+        "layout": "\\$4699",
+        "layout_id": 44,
+        "reference": "INST_C1_A2X_G2X_3_CN",
+        "reference_id": 55
       },
       "device": null,
       "property": null,
@@ -682,8 +857,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$4703",
-        "reference": "INST_C1_A2X_G2X_3_CN"
+        "layout": "\\$4700",
+        "layout_id": 45,
+        "reference": "INST_C3_AMIN_GMIN_4_CN",
+        "reference_id": 65
       },
       "device": null,
       "property": null,
@@ -698,8 +875,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$5145",
-        "reference": "INST_C3_AMIN_GMIN_5_CN"
+        "layout": "\\$5144",
+        "layout_id": 49,
+        "reference": "INST_C3_AMIN_GMIN_5_CN",
+        "reference_id": 66
       },
       "device": null,
       "property": null,
@@ -714,8 +893,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$5147",
-        "reference": "INST_C1_A2X_G2X_4_CN"
+        "layout": "\\$5146",
+        "layout_id": 51,
+        "reference": "INST_C1_A2X_G2X_4_CN",
+        "reference_id": 56
       },
       "device": null,
       "property": null,
@@ -730,8 +911,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$5509",
-        "reference": "INST_C1_A2X_GMIN_1_CN"
+        "layout": "\\$5508",
+        "layout_id": 53,
+        "reference": "INST_C1_A2X_GMIN_1_CN",
+        "reference_id": 49
       },
       "device": null,
       "property": null,
@@ -746,8 +929,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$5903",
-        "reference": "INST_C1_A2X_GMIN_2_CN"
+        "layout": "\\$5902",
+        "layout_id": 55,
+        "reference": "INST_C1_A2X_GMIN_2_CN",
+        "reference_id": 50
       },
       "device": null,
       "property": null,
@@ -762,8 +947,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$6377",
-        "reference": "INST_C1_A2X_GMIN_3_CN"
+        "layout": "\\$6375",
+        "layout_id": 56,
+        "reference": "INST_C1_A2X_GMIN_3_CN",
+        "reference_id": 51
       },
       "device": null,
       "property": null,
@@ -778,8 +965,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$6650",
-        "reference": "INST_C1_A2X_GMIN_4_CN"
+        "layout": "\\$6662",
+        "layout_id": 59,
+        "reference": "INST_C1_A2X_GMIN_4_CN",
+        "reference_id": 52
       },
       "device": null,
       "property": null,
@@ -794,8 +983,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$7069",
-        "reference": "INST_C2_AMIN_GMIN_1_CN"
+        "layout": "\\$7068",
+        "layout_id": 61,
+        "reference": "INST_C2_AMIN_GMIN_1_CN",
+        "reference_id": 57
       },
       "device": null,
       "property": null,
@@ -811,7 +1002,9 @@
       "side": "both",
       "net": {
         "layout": "\\$7447",
-        "reference": "INST_C2_AMIN_GMIN_2_CN"
+        "layout_id": 64,
+        "reference": "INST_C2_AMIN_GMIN_2_CN",
+        "reference_id": 58
       },
       "device": null,
       "property": null,
@@ -826,8 +1019,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$7825",
-        "reference": "INST_C2_AMIN_GMIN_3_CN"
+        "layout": "\\$7824",
+        "layout_id": 65,
+        "reference": "INST_C2_AMIN_GMIN_3_CN",
+        "reference_id": 59
       },
       "device": null,
       "property": null,
@@ -842,8 +1037,10 @@
       "description": "nets were paired ambiguously; the comparer resolved it structurally (consider a hints.same_nets entry to pin this down)",
       "side": "both",
       "net": {
-        "layout": "\\$8299",
-        "reference": "INST_C2_AMIN_GMIN_4_CN"
+        "layout": "\\$8298",
+        "layout_id": 67,
+        "reference": "INST_C2_AMIN_GMIN_4_CN",
+        "reference_id": 60
       },
       "device": null,
       "property": null,
@@ -859,7 +1056,9 @@
       "side": "both",
       "net": {
         "layout": "\\$841",
-        "reference": "INST_C1_AMIN_G2X_1_CN"
+        "layout_id": 8,
+        "reference": "INST_C1_AMIN_G2X_1_CN",
+        "reference_id": 45
       },
       "device": null,
       "property": null,
@@ -875,7 +1074,9 @@
       "side": "both",
       "net": {
         "layout": "\\$8672",
-        "reference": "INST_C2_AMIN_GMIN_5_CN"
+        "layout_id": 69,
+        "reference": "INST_C2_AMIN_GMIN_5_CN",
+        "reference_id": 61
       },
       "device": null,
       "property": null,
@@ -918,362 +1119,506 @@
   "net_correspondence": [
     {
       "layout": "BL|BL_C1_A2x",
+      "layout_id": 3,
       "reference": "BL_C1_A2X",
+      "reference_id": 32,
       "pin": true
     },
     {
       "layout": "BL|BL_C1_Amin",
+      "layout_id": 4,
       "reference": "BL_C1_AMIN",
+      "reference_id": 31,
       "pin": true
     },
     {
       "layout": "BL|BL_C2_Amin",
+      "layout_id": 60,
       "reference": "BL_C2_AMIN",
+      "reference_id": 33,
       "pin": true
     },
     {
       "layout": "BL|BL_C3_Amin",
+      "layout_id": 5,
       "reference": "BL_C3_AMIN",
+      "reference_id": 34,
       "pin": true
     },
     {
-      "layout": "\\$3893",
+      "layout": "\\$3894",
+      "layout_id": 39,
       "reference": "INST_C1_A2X_G2X_1_CN",
+      "reference_id": 53,
       "pin": false
     },
     {
-      "layout": "\\$4299",
+      "layout": "\\$4298",
+      "layout_id": 43,
       "reference": "INST_C1_A2X_G2X_2_CN",
+      "reference_id": 54,
       "pin": false
     },
     {
-      "layout": "\\$4703",
+      "layout": "\\$4699",
+      "layout_id": 44,
       "reference": "INST_C1_A2X_G2X_3_CN",
+      "reference_id": 55,
       "pin": false
     },
     {
-      "layout": "\\$5147",
+      "layout": "\\$5146",
+      "layout_id": 51,
       "reference": "INST_C1_A2X_G2X_4_CN",
+      "reference_id": 56,
       "pin": false
     },
     {
-      "layout": "\\$5509",
+      "layout": "\\$5508",
+      "layout_id": 53,
       "reference": "INST_C1_A2X_GMIN_1_CN",
+      "reference_id": 49,
       "pin": false
     },
     {
-      "layout": "\\$5903",
+      "layout": "\\$5902",
+      "layout_id": 55,
       "reference": "INST_C1_A2X_GMIN_2_CN",
+      "reference_id": 50,
       "pin": false
     },
     {
-      "layout": "\\$6377",
+      "layout": "\\$6375",
+      "layout_id": 56,
       "reference": "INST_C1_A2X_GMIN_3_CN",
+      "reference_id": 51,
       "pin": false
     },
     {
-      "layout": "\\$6650",
+      "layout": "\\$6662",
+      "layout_id": 59,
       "reference": "INST_C1_A2X_GMIN_4_CN",
+      "reference_id": 52,
       "pin": false
     },
     {
       "layout": "\\$841",
+      "layout_id": 8,
       "reference": "INST_C1_AMIN_G2X_1_CN",
+      "reference_id": 45,
       "pin": false
     },
     {
-      "layout": "\\$1193",
+      "layout": "\\$1192",
+      "layout_id": 10,
       "reference": "INST_C1_AMIN_G2X_2_CN",
+      "reference_id": 46,
       "pin": false
     },
     {
-      "layout": "\\$1636",
+      "layout": "\\$1638",
+      "layout_id": 15,
       "reference": "INST_C1_AMIN_G2X_3_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$2041",
-      "reference": "INST_C1_AMIN_G2X_4_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$2445",
-      "reference": "INST_C1_AMIN_GMIN_1_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$2891",
-      "reference": "INST_C1_AMIN_GMIN_2_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$3247",
-      "reference": "INST_C1_AMIN_GMIN_3_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$3448",
-      "reference": "INST_C1_AMIN_GMIN_4_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$7069",
-      "reference": "INST_C2_AMIN_GMIN_1_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$7447",
-      "reference": "INST_C2_AMIN_GMIN_2_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$7825",
-      "reference": "INST_C2_AMIN_GMIN_3_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$8299",
-      "reference": "INST_C2_AMIN_GMIN_4_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$8672",
-      "reference": "INST_C2_AMIN_GMIN_5_CN",
-      "pin": false
-    },
-    {
-      "layout": "\\$1637",
-      "reference": "INST_C3_AMIN_G2X_1_CN",
+      "reference_id": 47,
       "pin": false
     },
     {
       "layout": "\\$2042",
+      "layout_id": 19,
+      "reference": "INST_C1_AMIN_G2X_4_CN",
+      "reference_id": 48,
+      "pin": false
+    },
+    {
+      "layout": "\\$2444",
+      "layout_id": 21,
+      "reference": "INST_C1_AMIN_GMIN_1_CN",
+      "reference_id": 41,
+      "pin": false
+    },
+    {
+      "layout": "\\$2890",
+      "layout_id": 27,
+      "reference": "INST_C1_AMIN_GMIN_2_CN",
+      "reference_id": 42,
+      "pin": false
+    },
+    {
+      "layout": "\\$3246",
+      "layout_id": 31,
+      "reference": "INST_C1_AMIN_GMIN_3_CN",
+      "reference_id": 43,
+      "pin": false
+    },
+    {
+      "layout": "\\$3450",
+      "layout_id": 35,
+      "reference": "INST_C1_AMIN_GMIN_4_CN",
+      "reference_id": 44,
+      "pin": false
+    },
+    {
+      "layout": "\\$7068",
+      "layout_id": 61,
+      "reference": "INST_C2_AMIN_GMIN_1_CN",
+      "reference_id": 57,
+      "pin": false
+    },
+    {
+      "layout": "\\$7447",
+      "layout_id": 64,
+      "reference": "INST_C2_AMIN_GMIN_2_CN",
+      "reference_id": 58,
+      "pin": false
+    },
+    {
+      "layout": "\\$7824",
+      "layout_id": 65,
+      "reference": "INST_C2_AMIN_GMIN_3_CN",
+      "reference_id": 59,
+      "pin": false
+    },
+    {
+      "layout": "\\$8298",
+      "layout_id": 67,
+      "reference": "INST_C2_AMIN_GMIN_4_CN",
+      "reference_id": 60,
+      "pin": false
+    },
+    {
+      "layout": "\\$8672",
+      "layout_id": 69,
+      "reference": "INST_C2_AMIN_GMIN_5_CN",
+      "reference_id": 61,
+      "pin": false
+    },
+    {
+      "layout": "\\$1637",
+      "layout_id": 14,
+      "reference": "INST_C3_AMIN_G2X_1_CN",
+      "reference_id": 67,
+      "pin": false
+    },
+    {
+      "layout": "\\$2041",
+      "layout_id": 18,
       "reference": "INST_C3_AMIN_G2X_2_CN",
+      "reference_id": 68,
       "pin": false
     },
     {
-      "layout": "\\$2446",
+      "layout": "\\$2445",
+      "layout_id": 22,
       "reference": "INST_C3_AMIN_G2X_3_CN",
+      "reference_id": 69,
       "pin": false
     },
     {
-      "layout": "\\$2889",
+      "layout": "\\$2887",
+      "layout_id": 24,
       "reference": "INST_C3_AMIN_G2X_4_CN",
+      "reference_id": 70,
       "pin": false
     },
     {
-      "layout": "\\$3245",
+      "layout": "\\$3244",
+      "layout_id": 29,
       "reference": "INST_C3_AMIN_G2X_5_CN",
+      "reference_id": 71,
       "pin": false
     },
     {
-      "layout": "\\$3449",
+      "layout": "\\$3448",
+      "layout_id": 33,
       "reference": "INST_C3_AMIN_GMIN_1_CN",
+      "reference_id": 62,
       "pin": false
     },
     {
-      "layout": "\\$3894",
+      "layout": "\\$3891",
+      "layout_id": 36,
       "reference": "INST_C3_AMIN_GMIN_2_CN",
+      "reference_id": 63,
       "pin": false
     },
     {
       "layout": "\\$4297",
+      "layout_id": 42,
       "reference": "INST_C3_AMIN_GMIN_3_CN",
+      "reference_id": 64,
       "pin": false
     },
     {
-      "layout": "\\$4701",
+      "layout": "\\$4700",
+      "layout_id": 45,
       "reference": "INST_C3_AMIN_GMIN_4_CN",
+      "reference_id": 65,
       "pin": false
     },
     {
-      "layout": "\\$5145",
+      "layout": "\\$5144",
+      "layout_id": 49,
       "reference": "INST_C3_AMIN_GMIN_5_CN",
+      "reference_id": 66,
       "pin": false
     },
     {
       "layout": "PL|PL_C1_A2x_Gmin_1",
+      "layout_id": 37,
       "reference": "PL_C1_A2X_G2X_1",
+      "reference_id": 12,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_Gmin_2",
+      "layout_id": 41,
       "reference": "PL_C1_A2X_G2X_2",
+      "reference_id": 13,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_Gmin_3",
+      "layout_id": 46,
       "reference": "PL_C1_A2X_G2X_3",
+      "reference_id": 14,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_Gmin_4",
+      "layout_id": 50,
       "reference": "PL_C1_A2X_G2X_4",
+      "reference_id": 15,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_G2x_1",
+      "layout_id": 52,
       "reference": "PL_C1_A2X_GMIN_1",
+      "reference_id": 8,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_G2x_2",
+      "layout_id": 54,
       "reference": "PL_C1_A2X_GMIN_2",
+      "reference_id": 9,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_G2x_3",
+      "layout_id": 57,
       "reference": "PL_C1_A2X_GMIN_3",
+      "reference_id": 10,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_A2x_G2x_4",
+      "layout_id": 58,
       "reference": "PL_C1_A2X_GMIN_4",
+      "reference_id": 11,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_Gmin_1",
+      "layout_id": 7,
       "reference": "PL_C1_AMIN_G2X_1",
+      "reference_id": 4,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_Gmin_2",
+      "layout_id": 9,
       "reference": "PL_C1_AMIN_G2X_2",
+      "reference_id": 5,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_Gmin_3",
+      "layout_id": 11,
       "reference": "PL_C1_AMIN_G2X_3",
+      "reference_id": 6,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_Gmin_4",
+      "layout_id": 16,
       "reference": "PL_C1_AMIN_G2X_4",
+      "reference_id": 7,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_G2x_1",
+      "layout_id": 23,
       "reference": "PL_C1_AMIN_GMIN_1",
+      "reference_id": 0,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_G2x_2",
+      "layout_id": 25,
       "reference": "PL_C1_AMIN_GMIN_2",
+      "reference_id": 1,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_G2x_3",
+      "layout_id": 28,
       "reference": "PL_C1_AMIN_GMIN_3",
+      "reference_id": 2,
       "pin": true
     },
     {
       "layout": "PL|PL_C1_Amin_G2x_4",
+      "layout_id": 32,
       "reference": "PL_C1_AMIN_GMIN_4",
+      "reference_id": 3,
       "pin": true
     },
     {
       "layout": "PL|PL_C2_Amin_Gmin_1",
+      "layout_id": 62,
       "reference": "PL_C2_AMIN_GMIN_1",
+      "reference_id": 16,
       "pin": true
     },
     {
       "layout": "PL|PL_C2_Amin_Gmin_2",
+      "layout_id": 63,
       "reference": "PL_C2_AMIN_GMIN_2",
+      "reference_id": 17,
       "pin": true
     },
     {
       "layout": "PL|PL_C2_Amin_Gmin_3",
+      "layout_id": 66,
       "reference": "PL_C2_AMIN_GMIN_3",
+      "reference_id": 18,
       "pin": true
     },
     {
       "layout": "PL|PL_C2_Amin_Gmin_4",
+      "layout_id": 68,
       "reference": "PL_C2_AMIN_GMIN_4",
+      "reference_id": 19,
       "pin": true
     },
     {
       "layout": "PL|PL_C2_Amin_Gmin_5",
+      "layout_id": 70,
       "reference": "PL_C2_AMIN_GMIN_5",
+      "reference_id": 20,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_Gmin_1",
+      "layout_id": 13,
       "reference": "PL_C3_AMIN_G2X_1",
+      "reference_id": 26,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_Gmin_2",
+      "layout_id": 17,
       "reference": "PL_C3_AMIN_G2X_2",
+      "reference_id": 27,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_Gmin_3",
+      "layout_id": 20,
       "reference": "PL_C3_AMIN_G2X_3",
+      "reference_id": 28,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_Gmin_4",
+      "layout_id": 26,
       "reference": "PL_C3_AMIN_G2X_4",
+      "reference_id": 29,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_Gmin_5",
+      "layout_id": 30,
       "reference": "PL_C3_AMIN_G2X_5",
+      "reference_id": 30,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_G2x_1",
+      "layout_id": 34,
       "reference": "PL_C3_AMIN_GMIN_1",
+      "reference_id": 21,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_G2x_2",
+      "layout_id": 38,
       "reference": "PL_C3_AMIN_GMIN_2",
+      "reference_id": 22,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_G2x_3",
+      "layout_id": 40,
       "reference": "PL_C3_AMIN_GMIN_3",
+      "reference_id": 23,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_G2x_4",
+      "layout_id": 47,
       "reference": "PL_C3_AMIN_GMIN_4",
+      "reference_id": 24,
       "pin": true
     },
     {
       "layout": "PL|PL_C3_Amin_G2x_5",
+      "layout_id": 48,
       "reference": "PL_C3_AMIN_GMIN_5",
+      "reference_id": 25,
       "pin": true
     },
     {
       "layout": "VB|VBW_C3",
+      "layout_id": 12,
       "reference": "VBW_C3",
+      "reference_id": 39,
       "pin": true
     },
     {
       "layout": "VB|VSS_ANALOG",
+      "layout_id": 71,
       "reference": "VSS_ANALOG",
+      "reference_id": 40,
       "pin": true
     },
     {
       "layout": "WL|WL_C1_A2x",
+      "layout_id": 1,
       "reference": "WL_C1_A2X",
+      "reference_id": 36,
       "pin": true
     },
     {
       "layout": "WL|WL_C1_Amin",
+      "layout_id": 2,
       "reference": "WL_C1_AMIN",
+      "reference_id": 35,
       "pin": true
     },
     {
       "layout": "WL|WL_C2_Amin",
+      "layout_id": 0,
       "reference": "WL_C2_AMIN",
+      "reference_id": 37,
       "pin": true
     },
     {
       "layout": "WL|WL_C3_Amin",
+      "layout_id": 6,
       "reference": "WL_C3_AMIN",
+      "reference_id": 38,
       "pin": true
     }
   ]

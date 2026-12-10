@@ -5,15 +5,14 @@
     "scope": "repo"
   },
   "deck": "gf180mcu",
-  "dbu_um": 0.0005,
+  "dbu_um": 0.001,
   "status": "violations",
-  "violation_count": 17,
+  "violation_count": 16,
   "rule_counts": {
-    "comp.enclosing.contact.1": 16,
-    "comp.width.mv.1": 1
+    "comp.enclosing.contact.1": 16
   },
   "metrics": {
-    "drc__error__count": 17
+    "drc__error__count": 16
   },
   "violations": [
     {
@@ -28,27 +27,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": -3650,
-        "right": -220,
-        "top": -2930
+        "left": -110,
+        "bottom": -1825,
+        "right": -110,
+        "top": -1465
       },
       "polygon": [
         [
-          -220,
-          -3650
+          -110,
+          -1825
         ],
         [
-          -220,
-          -3070
-        ],
-        [
-          -220,
-          -3510
-        ],
-        [
-          -220,
-          -2930
+          -110,
+          -1465
         ]
       ]
     },
@@ -64,27 +55,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": -2710,
-        "right": -220,
-        "top": -1990
+        "left": -110,
+        "bottom": -1355,
+        "right": -110,
+        "top": -995
       },
       "polygon": [
         [
-          -220,
-          -2710
+          -110,
+          -1355
         ],
         [
-          -220,
-          -2130
-        ],
-        [
-          -220,
-          -2570
-        ],
-        [
-          -220,
-          -1990
+          -110,
+          -995
         ]
       ]
     },
@@ -100,27 +83,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": -1770,
-        "right": -220,
-        "top": -1050
+        "left": -110,
+        "bottom": -885,
+        "right": -110,
+        "top": -525
       },
       "polygon": [
         [
-          -220,
-          -1770
+          -110,
+          -885
         ],
         [
-          -220,
-          -1190
-        ],
-        [
-          -220,
-          -1630
-        ],
-        [
-          -220,
-          -1050
+          -110,
+          -525
         ]
       ]
     },
@@ -136,27 +111,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": -830,
-        "right": -220,
-        "top": -110
+        "left": -110,
+        "bottom": -415,
+        "right": -110,
+        "top": -55
       },
       "polygon": [
         [
-          -220,
-          -830
+          -110,
+          -415
         ],
         [
-          -220,
-          -250
-        ],
-        [
-          -220,
-          -690
-        ],
-        [
-          -220,
-          -110
+          -110,
+          -55
         ]
       ]
     },
@@ -172,27 +139,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": 110,
-        "right": -220,
-        "top": 830
+        "left": -110,
+        "bottom": 55,
+        "right": -110,
+        "top": 415
       },
       "polygon": [
         [
-          -220,
-          110
+          -110,
+          55
         ],
         [
-          -220,
-          690
-        ],
-        [
-          -220,
-          250
-        ],
-        [
-          -220,
-          830
+          -110,
+          415
         ]
       ]
     },
@@ -208,27 +167,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": 1050,
-        "right": -220,
-        "top": 1770
+        "left": -110,
+        "bottom": 525,
+        "right": -110,
+        "top": 885
       },
       "polygon": [
         [
-          -220,
-          1050
+          -110,
+          525
         ],
         [
-          -220,
-          1630
-        ],
-        [
-          -220,
-          1190
-        ],
-        [
-          -220,
-          1770
+          -110,
+          885
         ]
       ]
     },
@@ -244,27 +195,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": 1990,
-        "right": -220,
-        "top": 2710
+        "left": -110,
+        "bottom": 995,
+        "right": -110,
+        "top": 1355
       },
       "polygon": [
         [
-          -220,
-          1990
+          -110,
+          995
         ],
         [
-          -220,
-          2570
-        ],
-        [
-          -220,
-          2130
-        ],
-        [
-          -220,
-          2710
+          -110,
+          1355
         ]
       ]
     },
@@ -280,27 +223,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": -220,
-        "bottom": 2930,
-        "right": -220,
-        "top": 3650
+        "left": -110,
+        "bottom": 1465,
+        "right": -110,
+        "top": 1825
       },
       "polygon": [
         [
-          -220,
-          2930
+          -110,
+          1465
         ],
         [
-          -220,
-          3510
-        ],
-        [
-          -220,
-          3070
-        ],
-        [
-          -220,
-          3650
+          -110,
+          1825
         ]
       ]
     },
@@ -316,27 +251,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": -3650,
-        "right": 220,
-        "top": -2930
+        "left": 110,
+        "bottom": -1825,
+        "right": 110,
+        "top": -1465
       },
       "polygon": [
         [
-          220,
-          -3650
+          110,
+          -1825
         ],
         [
-          220,
-          -2930
-        ],
-        [
-          220,
-          -3510
-        ],
-        [
-          220,
-          -3070
+          110,
+          -1465
         ]
       ]
     },
@@ -352,27 +279,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": -2710,
-        "right": 220,
-        "top": -1990
+        "left": 110,
+        "bottom": -1355,
+        "right": 110,
+        "top": -995
       },
       "polygon": [
         [
-          220,
-          -2710
+          110,
+          -1355
         ],
         [
-          220,
-          -1990
-        ],
-        [
-          220,
-          -2570
-        ],
-        [
-          220,
-          -2130
+          110,
+          -995
         ]
       ]
     },
@@ -388,27 +307,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": -1770,
-        "right": 220,
-        "top": -1050
+        "left": 110,
+        "bottom": -885,
+        "right": 110,
+        "top": -525
       },
       "polygon": [
         [
-          220,
-          -1770
+          110,
+          -885
         ],
         [
-          220,
-          -1050
-        ],
-        [
-          220,
-          -1630
-        ],
-        [
-          220,
-          -1190
+          110,
+          -525
         ]
       ]
     },
@@ -424,27 +335,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": -830,
-        "right": 220,
-        "top": -110
+        "left": 110,
+        "bottom": -415,
+        "right": 110,
+        "top": -55
       },
       "polygon": [
         [
-          220,
-          -830
+          110,
+          -415
         ],
         [
-          220,
-          -110
-        ],
-        [
-          220,
-          -690
-        ],
-        [
-          220,
-          -250
+          110,
+          -55
         ]
       ]
     },
@@ -460,27 +363,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": 110,
-        "right": 220,
-        "top": 830
+        "left": 110,
+        "bottom": 55,
+        "right": 110,
+        "top": 415
       },
       "polygon": [
         [
-          220,
-          110
+          110,
+          55
         ],
         [
-          220,
-          830
-        ],
-        [
-          220,
-          250
-        ],
-        [
-          220,
-          690
+          110,
+          415
         ]
       ]
     },
@@ -496,27 +391,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": 1050,
-        "right": 220,
-        "top": 1770
+        "left": 110,
+        "bottom": 525,
+        "right": 110,
+        "top": 885
       },
       "polygon": [
         [
-          220,
-          1050
+          110,
+          525
         ],
         [
-          220,
-          1770
-        ],
-        [
-          220,
-          1190
-        ],
-        [
-          220,
-          1630
+          110,
+          885
         ]
       ]
     },
@@ -532,27 +419,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": 1990,
-        "right": 220,
-        "top": 2710
+        "left": 110,
+        "bottom": 995,
+        "right": 110,
+        "top": 1355
       },
       "polygon": [
         [
-          220,
-          1990
+          110,
+          995
         ],
         [
-          220,
-          2710
-        ],
-        [
-          220,
-          2130
-        ],
-        [
-          220,
-          2570
+          110,
+          1355
         ]
       ]
     },
@@ -568,63 +447,19 @@
         "nfet_10v0_asym"
       ],
       "bbox": {
-        "left": 220,
-        "bottom": 2930,
-        "right": 220,
-        "top": 3650
+        "left": 110,
+        "bottom": 1465,
+        "right": 110,
+        "top": 1825
       },
       "polygon": [
         [
-          220,
-          2930
+          110,
+          1465
         ],
         [
-          220,
-          3650
-        ],
-        [
-          220,
-          3070
-        ],
-        [
-          220,
-          3510
-        ]
-      ]
-    },
-    {
-      "rule": "comp.width.mv.1",
-      "description": "minimum COMP (diffusion/active) width inside Dualgate (5V/6V)",
-      "check": "width",
-      "layer": "Comp",
-      "cell": "cell_candidate2_Amin_G2x",
-      "source_cell": "nfet_10v0_asym",
-      "source_path": [
-        "acc__acc",
-        "nfet_10v0_asym"
-      ],
-      "bbox": {
-        "left": -220,
-        "bottom": -4000,
-        "right": 220,
-        "top": 4000
-      },
-      "polygon": [
-        [
-          -220,
-          -4000
-        ],
-        [
-          -220,
-          4000
-        ],
-        [
-          220,
-          4000
-        ],
-        [
-          220,
-          -4000
+          110,
+          1825
         ]
       ]
     }
@@ -657,6 +492,7 @@
       "80/5",
       "81/0",
       "100/8",
+      "108/5",
       "110/5",
       "112/1",
       "115/5",
@@ -664,6 +500,7 @@
       "117/10",
       "125/5",
       "127/5",
+      "166/5",
       "167/5",
       "204/0",
       "210/0",
@@ -680,12 +517,12 @@
       "35/0",
       "36/0",
       "55/0",
+      "166/5",
       "210/0",
       "226/0"
     ],
     "layers_in_stream_without_rules": [
-      "34/10",
-      "166/5"
+      "34/10"
     ],
     "rules_checked": [
       "comp.coverage.1",
@@ -695,6 +532,7 @@
       "comp.space.mv.1",
       "comp.tap_distance.psub.mv.1",
       "comp.width.1",
+      "comp.width.moscap.1",
       "comp.width.mv.1",
       "contact.ongrid.1",
       "contact.space.1",
@@ -820,7 +658,7 @@
     "voltage_domain_warnings": [
       {
         "marker": "55/0",
-        "description": "Dualgate (55/0) marks gf180mcu's 5V/6V thick-oxide voltage domain. This curated deck models it for the DF.1a/DF.3a COMP width/space rules, the Dualgate DV.2/DV.5 width/space rules (issue #3791) and (issue #1111) MOS device recognition/model binding (nfet_06v0/pfet_06v0 under --pdk) only; the other Dualgate DV rules and _MV columns are listed in coverage.unmodeled_rules, and every other DRC rule still applies the 3.3V/_LV thresholds regardless of Dualgate's presence (e.g. DF.6 COMP extend beyond gate 0.24 vs. 0.40, PL.5a/PL.5b field poly to COMP 0.10 vs. 0.30 -- all in um, and neither transcribed in this deck yet). The DF.13/DF.14 tap-distance rules read it as the MV (15 um) selector (comp.tap_distance.{nwell,psub}.mv.1)."
+        "description": "Dualgate (55/0) marks gf180mcu's 5V/6V thick-oxide voltage domain. This curated deck models it for the DF.1a/DF.3a COMP width/space rules, the Dualgate DV.2/DV.5 width/space rules (issue #3791), (issue #1111) MOS device recognition/model binding (nfet_06v0/pfet_06v0 under --pdk) and (issue #8351) the ppolyf_u_{1k,2k,3k}_6p0 poly-resistor selection; the other Dualgate DV rules and _MV columns are listed in coverage.unmodeled_rules, and every other DRC rule still applies the 3.3V/_LV thresholds regardless of Dualgate's presence (e.g. DF.6 COMP extend beyond gate 0.24 vs. 0.40, PL.5a/PL.5b field poly to COMP 0.10 vs. 0.30 -- all in um, and neither transcribed in this deck yet). The DF.13/DF.14 tap-distance rules read it as the MV (15 um) selector (comp.tap_distance.{nwell,psub}.mv.1)."
       }
     ],
     "unchecked_rules": [],
@@ -1068,6 +906,7 @@
       "comp.space.mv.1",
       "comp.tap_distance.psub.mv.1",
       "comp.width.1",
+      "comp.width.moscap.1",
       "comp.width.mv.1",
       "contact.ongrid.1",
       "contact.space.1",
@@ -1436,7 +1275,19 @@
     ],
     "unknown": [],
     "nothing_checked": false,
-    "nothing_checked_reasons": []
+    "nothing_checked_reasons": [],
+    "approximated_rules": [
+      {
+        "rule": "comp.tap_distance.psub.mv.1",
+        "class": "whole_polygon_selection",
+        "description": "D1: selection is of whole active polygons that do not interact with the tap reach region, so a long active with one end near a tap is legal; the check under-reports monotonically and a violation count of 0 does not establish the DRM DF.13/DF.14 every-point-within-distance form"
+      },
+      {
+        "rule": "comp.tap_distance.psub.mv.1",
+        "class": "non_complement_voltage_selection",
+        "description": "D3: the lv (touching neither v5_xtor nor dualgate) and mv (overlapping dualgate) selections are not complements; active touching v5_xtor without dualgate is evaluated by neither voltage column"
+      }
+    ]
   },
   "source_cell_rollup": [
     {
@@ -1444,29 +1295,24 @@
       "rule": "comp.enclosing.contact.1",
       "count": 16,
       "waived_count": 0
-    },
-    {
-      "source_cell": "nfet_10v0_asym",
-      "rule": "comp.width.mv.1",
-      "count": 1,
-      "waived_count": 0
     }
   ],
+  "top": "cell_candidate2_Amin_G2x",
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true
     },
     "input": {
-      "content_hash": "sha256:9842cb2a918106915e40c7760451e4f51770857df86f7f8f2959171ba230b806",
+      "content_hash": "sha256:e3af510f5a355e38af04f2e5673e019e97dc4704e8767e4ae1b84e0e203386fd",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   }
 }
