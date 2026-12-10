@@ -219,9 +219,10 @@ apart from them under `synth/a2/`, `pnr/a2/` and `sta/a2/`
 routed STA closes 52 ns and does not close 20 MHz, so the "ns at 20 MHz"
 column above is the RTL bench configuration; the conversions at the 52 ns
 ideal-clock estimate on that route are 52 ns of resolution and 104 ns of
-result-valid latency (out-of-class evidence: it sets no clock, and planning uses at least 53 ns). The STA used an ideal clock, so the routed clock tree
-is not yet qualified at 52 ns. The
-gate-level reports below are still the pre-A2 macro's.
+result-valid latency. Qualifying the routed clock requires propagated-clock
+STA. For a 1.8 V-class domain, use at least 53 ns for planning (§7.4 of the
+time-to-breakdown decision). The gate-level reports below are still the
+pre-A2 macro's.
 
 ### Lint
 

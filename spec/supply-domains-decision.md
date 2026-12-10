@@ -176,11 +176,12 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit,
   and 6.414 V source-to-bulk on each finger (`rsw_sb_f0` through `rsw_sb_f4`,
   a junction stress rather than an oxide stress), also over 6 V.
-  The two extracted 9.60 V cases, `ext_vpp9p6_ride_b1m_vbd9` (`ride`) and
-  `ext_vpp9p6_vdd_b1m_vbd9` (`vdd`, the `VDDH_I = VDD` hold in which the cell
-  does not break down, `st_end` 0.00), both include both legs. Every peak
-  below, and every figure derived from it, is the worst over the five
-  sentinel corners of **both** cases. The worst peaks are 10.4367 V
+  The two extracted programming transients, `ext_vpp9p6_ride_b1m_vbd9`
+  (`ride`) and `ext_vpp9p6_vdd_b1m_vbd9` (`vdd`), both use an external
+  9.60 V DC supply at `VPP` and include both legs. The `vdd` bench holds the
+  selector rail `VDDH_I` at `VDD`, selects row 1 and column 1, and pulses
+  `PROG_EN` with a 1.5 µs flat top. The cell does not break down (`st_end` 0.00).
+  Across the five sentinel corners of **both** cases, the worst peaks are 10.4367 V
   gate-to-source on the 6 V read switch (`release`, `vdd`; its `ride` worst is
   10.3591 V at `low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL`
   clamp (`high_hot`, `ride`). The program switch and two of the four level
@@ -201,12 +202,12 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   hold qualifies until, for each 6 V device of the two legs, the cumulative
   time it spends above its 6.0 V rating, summed over every program pulse,
   retry and pump wait on one die, is shown to stay below that device's
-  ceiling in the table below. The bound holds in **both** 9.60 V cases
-  (`ride` and `vdd`), each device against the worst of the two. The `vdd`
-  hold is a sustained-bias pump-wait case; this record holds no time-above-rating
-  for it, so whether it stays inside the bound is **not shown here** and is left to the
-  qualification below. The binding device
-  is the program switch
+  ceiling in the table below. For each device, the table uses the worst of
+  the two 9.60 V cases. During the controller's pump wait, `prog_en` and
+  the row and column selects stay low (bench plan §12). The bench records
+  terminal-voltage extrema over the whole transient. Both the time above
+  rating during programming and the exposure during pump wait remain open
+  for qualification. The binding device is the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
   in the thickness-only corner sweep, below); the read switch is next, at
   0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s. Each ceiling is a
@@ -261,10 +262,9 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   full-width pulse is 4.9 (20 MHz) to 5.1 (52 ns) times the ceiling, on the
   same programmed-width basis. A retry campaign sums such exposures, so the
   thickness-only ratio is the one to carry forward until the above-rating
-  time is measured. Qualification must therefore report the measured
-  above-rating time per pulse (not the programmed width) for each device in
-  the table, the retry count that bounds the campaign, and their product
-  against the ceilings.
+  time is measured. For each 6 V device, qualification must report the measured
+  time above rating per pulse, the retry count and the time above rating
+  during pump waits, then compare the campaign total with its ceiling.
 
   *Common-thickness reference, not a campaign limit.* The ceilings above hold
   one 15.2 nm oxide for every device and corner, the typical NFET value
@@ -289,10 +289,10 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   `leg_mn_rsw_gs_f0` to `_f4` peak of 10.4123 V over the 14.2 nm `ff`
   thickness (15.2 nm less 1.0 nm, `nfet_06v0_tox = -1e-9`), a field of
   7.333 MV/cm and a `t50` of 98.4 s. In the `ride` case the same corner peaks
-  at only 9.66862 V (ceiling 0.127 s), because the pad there rides the supply;
-  in the `vdd` case the pump is held flat and the read switch sits at 10.38 V
-  to 10.44 V gate-to-source at all five corners, a sustained bias rather than a
-  transient peak, which is the harder case for a cumulative-exposure bound.
+  at 9.66862 V (ceiling 0.127 s). Across the five `vdd` corners, the magnitude
+  of the read switch's most negative gate-to-source voltage in each transient
+  ranges from 10.38 V to 10.44 V. At `release`, for example, finger 0 ranges
+  from −10.4367 V to −0.585672 V over the run.
   `XMLSN2`'s figure (0.180 s) likewise comes from the `vdd` case's `high_cold`
   peak of 9.8187 V (the `ride` case gives 9.6286 V and 0.453 s). The
   read switch's thickness-only ceiling is therefore 1.23 times `XMSW`'s
