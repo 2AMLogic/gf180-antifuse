@@ -110,6 +110,11 @@ changes either, this paragraph moves with it.
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
 The layout citation for `2.analog` covers the addressed 32 × 32 array.
+Its rebuild uses the pre-regeneration cell streams in
+`layout/array_core/pinned_cells/`. The integration of newer cell geometry
+and the next array attestation are tracked in
+[#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+
 The cited DRC (`3.analog`), LVS (`4.analog`) and structural power
 (`11.analog`) checks each cover one Candidate 1 bitcell. The manifest lists
 the `klt sim` reports from issue #63 under the ungraded `supporting_evidence`

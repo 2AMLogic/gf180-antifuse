@@ -37,6 +37,14 @@ implements 320 Candidate 3 cells in columns 22–31, including the two
 0.84 µm access variants. [Region II](array_region_ii/README.md) implements the
 remaining 352 cells with all four asymmetric-access geometry splits.
 
+The December 13 freeze pins the 12 array cell masters to the copies in
+`array_core/pinned_cells/`. Each is the byte stream from
+`layout/<cell>/<cell>.gds` at commit `d8a254a3`. Regions I–III, the two
+addressed arrays, the MDN.10d orientation control and the demo's cell area
+model use this generation. Its Candidate 3 access-ring padding is 1.29 µm.
+The post-freeze array migration and the new `2.analog` attestation are
+tracked in [#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+
 ## Signed MOS capacitors in the drawn cells
 
 The schematic assigns the capacitor gate to CN, the internal storage terminal of the access transistor. PL drives the diffusion electrode. The private gate pads of the bare C2 fallback are a separate probe contract. They retain two independent gates, PL_GMIN and PL_G2X, over shared diffusion BL.

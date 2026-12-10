@@ -3,7 +3,7 @@
 import klayout.db as db
 from gds_helpers import METALS, VIAS, via, wire, write_gds
 from route_matrix import cell_calls
-from regions import LAYOUT
+from regions import pinned_cell_gds
 from compact.taps import close_spacing
 
 
@@ -17,7 +17,7 @@ def build(region, dest):
         if name in cells:
             continue
         source = db.Layout()
-        source.read(str(LAYOUT / name / (name + ".gds")))
+        source.read(str(pinned_cell_gds(name)))
         inst = {i.cell.name: i.cell for i in source.top_cell().each_inst()}
         parts = []
         for part in ("acc", "cap"):

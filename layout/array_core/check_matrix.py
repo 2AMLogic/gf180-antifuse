@@ -8,7 +8,7 @@ from pathlib import Path
 
 import klayout.db as db
 
-from regions import I, I3, LAYOUT
+from regions import I, I3, LAYOUT, pinned_cell_gds
 KLT = Path(sys.executable).with_name("klt")
 sys.path.insert(0, str(LAYOUT))
 from gds_helpers import METALS, metal_stack_graph
@@ -38,7 +38,7 @@ def source_cells(region):
 
 def original_pins(layout, cell):
     source = db.Layout()
-    source.read(str(LAYOUT / cell.name / (cell.name + ".gds")))
+    source.read(str(pinned_cell_gds(cell.name)))
     # Compare on the finer source grid so a half-nm coordinate rounded
     # during the 1 nm output conversion cannot survive the regression.
     scale = db.ICplxTrans(layout.dbu / source.dbu, 0, False, 0, 0)

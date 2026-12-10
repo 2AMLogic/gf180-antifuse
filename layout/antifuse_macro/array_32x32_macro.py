@@ -64,7 +64,7 @@ import_master = _arr32_gen.import_master
 master_path = _arr32_gen.master_path
 selectors = _arr32_gen.selectors
 spice_interface = _arr32_gen.spice_interface
-from regions import I, II, III  # noqa: E402
+from regions import I, II, III, pinned_cell_gds  # noqa: E402
 from route_matrix import cell_calls  # noqa: E402
 from compact.channels import ChannelSpace  # noqa: E402
 from compact.compact_selectors import draw as draw_selector, folded_pass_gate  # noqa: E402
@@ -492,9 +492,8 @@ def build_region_ii_r0(region, dest: Path) -> None:
 
     leaves: dict[str, db.Cell] = {}
     for name in sorted({n for n, _ in calls.values()}):
-        cell_dir = LAYOUT / name
         src = db.Layout()
-        src.read(str(cell_dir / f"{name}.gds"))
+        src.read(str(pinned_cell_gds(name)))
         leaves[name] = clean_10v_cell(
             src.top_cell(), layout, name, is_pmos=False, keep_texts=False
         )
