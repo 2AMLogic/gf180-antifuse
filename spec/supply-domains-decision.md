@@ -222,7 +222,7 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   Field histories during programming and pump wait remain open for
   qualification. The shortest scenario lifetime is for the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
-  in the thickness-only corner sweep, below); the read switch is next, at
+  in the per-corner sweep, below); the read switch is next, at
   0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s. Each ceiling is a
   per-instance 1e-6 quantile; the roll-up of that quantile to a die-level
   probability over the number of instances of each device is not computed
@@ -262,7 +262,7 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   One full-width A2 pulse is about 1/6.2 of the binding reference ceiling at
   20 MHz (3.28 ms) and about 1/6.0 at the 52 ns clock of
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
-  thickness-only figure below (0.00279 s) the programmed width is 1.18 times the
+  per-corner figure below (0.00279 s) the programmed width is 1.18 times the
   ceiling at 20 MHz and 1.22 times at 52 ns, if the entire pulse holds
   10.6518 V across the modeled gate area. The netlist connects `XMSW`'s drain to
   `RB_TOP`, its gate to `PG`, and its source and bulk to `VPP`
@@ -311,7 +311,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   from −10.4367 V to −0.585672 V over the run.
   `XMLSN2`'s figure (0.180 s) likewise comes from the `vdd` case's `high_cold`
   peak of 9.8187 V (the `ride` case gives 9.6286 V and 0.453 s). The
-  read switch's thickness-only ceiling is therefore 1.23 times `XMSW`'s
+  read switch's per-corner ceiling is therefore 1.23 times `XMSW`'s
   (0.00343 s against 0.00279 s): **the program switch has the shorter modeled
   lifetime in this scenario, and the margin is within the stated model
   uncertainty** (below), so qualification must carry both rows.
@@ -328,10 +328,19 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   higher, and the common-thickness figure is the conservative one, the binding order unchanged) stays as the reference arithmetic of
   issue #857. **The campaign limit remains open.** Qualifying a retry budget
   requires a calibrated damage model and a way to identify or bound the
-  die's corner. The thickness-only column sweeps the PDK's deterministic
-  corner thickness offsets alone. The PDK's
-  statistical thickness spread (`pfet_06v0_tox` and `nfet_06v0_tox` carry
-  0.4 nm global plus 0.1 to 0.13 nm local per sigma) is not run; a die 0.4 nm
+  die's corner. The per-corner column is isothermal and takes, at each corner, that
+  corner's own deterministic thickness offsets and its own peak voltage; it
+  does not isolate thickness. The PDK's
+  statistical thickness spread is not run. In the pinned PDK it is entirely
+  global (die-level): `pfet_06v0_tox` and `nfet_06v0_tox` are gated by
+  `sw_stat_global` and drawn once per run, with a 0.4 nm per-sigma term
+  (`mc_toxe`) shared by both polarities plus independent per-polarity terms
+  of 0.10 nm (PFET) and 0.13 nm (NFET). The mismatch library varies only
+  `delvto` and `mulu0` per instance and has no local oxide-thickness term. A
+  tox Monte Carlo must therefore keep the NFET and PFET thicknesses correlated
+  through the shared 0.4 nm draw, which also bears on the `XMSW`-versus-read-switch
+  comparison above (a PFET against an NFET, whose independent components are
+  only 0.10 and 0.13 nm). A die 0.4 nm
   thinner would take `XMSW` from 0.00279 s to about 0.00067 s under the same
   model, so a tox Monte Carlo is needed before any column is called a bound.
   The assumed E-model caveat above applies to both columns. Its
@@ -359,14 +368,18 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   the repo's model already carries as `bd_beta`. It is not a measured shape,
   and no column here is a bound until it is calibrated. **The model is isothermal.** It has no temperature term
   (§1 of the breakdown model note), so the "corner" column ranks the PDK's
-  corners by oxide thickness alone and is **not a worst-corner claim**:
-  `high_cold` is the thinnest-oxide corner, not shown to be the shortest
-  lifetime. The corners lie 165 C apart (`high_cold` -40 C to `high_hot` 125 C),
+  corners by each corner's own peak voltage and effective oxide thickness
+  and is **not a worst-corner claim**:
+  `high_cold` is the thinnest-oxide, highest-peak corner, not shown to be the
+  shortest lifetime. The corners lie 165 C apart (`high_cold` -40 C to `high_hot` 125 C),
   and a thermally activated breakdown with an activation energy of 0.2 to
   0.7 eV, a range given here only to size the omission, would cost the hot
   corner roughly 2 to 6 decades against the cold one, more than the 1.7
-  decades of thickness spread, so `high_hot` could bind instead. The minimum
-  of the column is therefore a thickness-only figure until a temperature term
+  decades between `XMSW`'s `high_cold` and `high_hot` ceilings (51.9 times:
+  10.6518 V over 14.60 nm against 10.0379 V over 14.93 nm, of which 0.48
+  decades is thickness and 1.23 decades is peak voltage), so `high_hot` could
+  bind instead. The minimum
+  of the column is therefore an isothermal per-corner figure until a temperature term
   from gf180 data exists. The gf180mcu design manual allows excursions above
   the DC gate rating only at a lifetime-bounded duty cycle it does not
   number. The constant-field calculations above illustrate the model's
@@ -434,7 +447,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   this item's acceptance bound, and the leg bound above does not say the
   program switch is the most-stressed oxide on the die.
 
-  | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Modeled field | `t50` | 1e-6 scenario ceiling (15.2 nm, full gate area) | Shortest thickness-only scenario ceiling (full gate area, isothermal) |
+  | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Modeled field | `t50` | 1e-6 scenario ceiling (15.2 nm, full gate area) | Shortest per-corner scenario ceiling (full gate area, isothermal) |
   |---|---|---|---|---|---|---|---|
   | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (shortest)** | 0.00279 s (`high_cold`) |
   | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.588 s | 0.201 s (`high_cold`) |

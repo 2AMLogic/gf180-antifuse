@@ -151,7 +151,7 @@ are in OI-11). The
 program switch and all four level shifters carry reverse drain-to-bulk
 excursions. Forward bias occurs on both switches and all four shifters.
 The per-device voltages and the full-area oxide lifetime
-scenarios, with their common-thickness and thickness-only corner forms,
+scenarios, with their common-thickness and per-corner forms,
 are stated once in
 [OI-11](supply-domains-decision.md#oi-11), which also records that the
 transient at the sense amplifier and silicon lifetime remain open to

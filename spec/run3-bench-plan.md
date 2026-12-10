@@ -409,12 +409,12 @@ the junction qualification still needed.
 In OI-11's full-area oxide scenarios, the program switch has the shortest
 modeled lifetime in both columns. The read-switch lifetime is 4.2 times
 the program switch's at common thickness and 1.23 times it in the
-thickness-only corner sweep. The smaller margin is within the stated model
+per-corner sweep. The smaller margin is within the stated model
 uncertainty, so qualification carries both devices. OI-11 also models
 the selected-row access device at full area and full gate-to-bulk voltage,
 using maxima that match the pinned replay. The field along its channel
 and the physical lifetime ranking remain open. OI-11 gives a
-common-thickness reference ceiling and a shorter thickness-only corner figure
+common-thickness reference ceiling and a shorter per-corner figure
 (about 7x shorter for the program switch). That column is isothermal and
 corner-only, not a worst-corner claim and not a bound: the model has no
 temperature term, and the statistical oxide-thickness Monte Carlo has not
