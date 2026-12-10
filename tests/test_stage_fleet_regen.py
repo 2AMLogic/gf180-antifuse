@@ -101,13 +101,37 @@ class StageFleetRegenTests(unittest.TestCase):
         self.assertIn("--script rtl/regen_digital.sh --shard=--n3 ", result.stdout)
 
     def test_the_tarball_is_cut_at_the_named_commit(self):
-        result = self.run_script(commit="HEAD~1")
+        # Self-contained: a throwaway two-commit repo, so the case does not
+        # depend on the ambient checkout's history depth (CI clones depth 1).
+        repo = self.tmp / "fixture-repo"
+        (repo / "rtl").mkdir(parents=True)
+
+        def git(*args):
+            return subprocess.run(
+                ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                 "-c", "commit.gpgsign=false", *args],
+                check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q")
+        (repo / "rtl/marker.txt").write_text("first\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "first")
+        first = git("rev-parse", "HEAD")
+        (repo / "rtl/marker.txt").write_text("second\n")
+        git("commit", "-q", "-am", "second")
+        self.assertNotEqual(first, git("rev-parse", "HEAD"))
+
+        env = dict(os.environ, KLT_CMD=str(self.klt))
+        result = subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), "--source-dir", str(repo),
+             "--commit", "HEAD~1", "--out", str(self.out)],
+            cwd=self.tmp, env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         with tarfile.open(self.out / "source.tar.gz") as tar:
             sha = tar.extractfile("./SOURCE_COMMIT").read().decode().strip()
-        expected = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD~1"],
-                                  capture_output=True, text=True).stdout.strip()
-        self.assertEqual(sha, expected)
+            marker = tar.extractfile("./rtl/marker.txt").read().decode()
+        self.assertEqual(sha, first)
+        self.assertEqual(marker, "first\n")
 
     def test_without_a_resolvable_pdk_it_stops_before_touching_aws(self):
         self.klt.write_text("#!/bin/sh\necho '{}' \nexit 1\n")
