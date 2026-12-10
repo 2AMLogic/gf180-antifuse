@@ -262,7 +262,7 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   One full-width A2 pulse is about 1/6.2 of the binding reference ceiling at
   20 MHz (3.28 ms) and about 1/6.0 at the 52 ns clock of
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
-  per-corner figure below (0.00279 s) the programmed width is 1.18 times the
+  per-corner figure below (0.00279 s) the programmed width is 1.17 times the
   ceiling at 20 MHz and 1.22 times at 52 ns, if the entire pulse holds
   10.6518 V across the modeled gate area. The netlist connects `XMSW`'s drain to
   `RB_TOP`, its gate to `PG`, and its source and bulk to `VPP`
@@ -273,8 +273,8 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   **across the oxide** gives a 402 ms lifetime. A 3.28 ms pulse at that field
   uses about 0.82% of the modeled lifetime even though the entire pulse is
   above rating. For a die 0.4 nm thinner, the constant-peak scenario ceiling
-  is 0.00067 s, so sustaining 10.6518 V for a full pulse gives ratios of
-  4.9 (20 MHz) to 5.1 (52 ns).
+  is 0.000676 s, so sustaining 10.6518 V for a full pulse gives ratios of
+  4.85 (20 MHz) to 5.04 (52 ns).
   For each 6 V device, qualification must capture or bound the oxide field
   over the exposed area through pulses, retries and waits, and integrate a
   calibrated field-dependent damage rate over that history or justify a
@@ -341,7 +341,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   through the shared 0.4 nm draw, which also bears on the `XMSW`-versus-read-switch
   comparison above (a PFET against an NFET, whose independent components are
   only 0.10 and 0.13 nm). A die 0.4 nm
-  thinner would take `XMSW` from 0.00279 s to about 0.00067 s under the same
+  thinner would take `XMSW` from 0.00279 s to about 0.000676 s under the same
   model, so a tox Monte Carlo is needed before any column is called a bound.
   The assumed E-model caveat above applies to both columns. Its
   `bd_ebd` anchor is assumed, not measured. The breakdown model note
@@ -361,11 +361,18 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   entry by `(A0_new/A0_old)^(2/3)`. Raising `A0` from 1 to 2 µm² takes
   `XMSW`'s 14 µm² ceiling from 0.02035 s to 0.03231 s, a factor of 1.5874 that
   applies to every row alike; the 0.118 s at `A0` is a different quantity (the
-  ceiling of a device of area `A0`), not a sensitivity of the table. **The Weibull shape `bd_beta` is a third uncalibrated term,
-  reported independently of the anchor and thickness terms; no ordering among
-  the three is claimed, because only the shape has two specified values.** The breakdown model
-  note carries two shapes for this oxide: the defect-limited `bd_beta` 1.5 used
-  here, and an intrinsic `beta_i = 0.4/nm × tox` = 6.08 at 15.2 nm
+  ceiling of a device of area `A0`), not a sensitivity of the table.
+
+  **Weibull shape, field anchor and thickness have no common probability
+  basis for ranking their effects on lifetime.** The ±2 MV/cm anchor excursion
+  is an assumed range. The 14.6 nm and 14.2 nm `XMSW` cases compare the fast
+  PFET corner with a die 0.4 nm thinner at that corner (one standard deviation
+  of the shared thickness term). The Weibull shapes represent alternative
+  breakdown mechanisms. These scenarios give conditional lifetime ratios.
+  Ranking their contributions to uncertainty would require comparable probability
+  intervals or calibrated distributions for the three inputs. The breakdown model note gives a
+  defect-limited `bd_beta` of 1.5 and an intrinsic
+  `beta_i = 0.4/nm × tox` of 6.08 at 15.2 nm
   ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §2).
   Both the quantile factor and the area term scale as `1/bd_beta`; at the same
   `t50` of 926 s, `XMSW`'s ceiling is 0.118 s at `A0` and 0.0204 s at 14 µm²

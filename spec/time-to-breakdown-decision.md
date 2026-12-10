@@ -399,13 +399,14 @@ per-corner figures are in `rtl/README.md`.
 · [52 ns STA report](../rtl/sta/a2/antifuse_digital_top.sta.52ns.report.json).
 
 **A2 timing re-quoted at the ideal-clock estimate, 52 ns (19.23 MHz).**
-The cycle counts of this section are unchanged; at 52 ns the resolution is
-52 ns, the result-valid latency is 104 ns, the time from the first eligible
-high sample to `prog_en` falling with `TTB_END_ON_DETECT` is 0 to 104 ns
-(0 when that sample lands on the programmed final edge, 52 ns one edge
-earlier), the censoring window is 104 ns, and the programmed pulse width
-spans 52 ns to 3.40782 ms. The 20 MHz ns column above is the RTL bench
-configuration, not a silicon-supported figure.
+At `T = 52 ns`, the timestamp resolution is 52 ns and the result is valid
+104 ns after the first eligible high sample. With `TTB_END_ON_DETECT`,
+`prog_en` falls 0 to 104 ns after that sample (0 on the programmed final
+edge, 52 ns one edge earlier). When the pulse runs its programmed width of
+`W` cycles, the last eligible sample is on the pulse-end edge, `W × T`
+after `prog_en` rises (52 ns to 3.40782 ms). If no eligible sample was high,
+`TTB_CENS` becomes final two clocks after that edge, another 104 ns at this period.
+The 20 MHz column above gives the conversions for the RTL bench clock.
 
 **Which corner binds.** The only corner that fails 20 MHz, `ss_125C_1v62`, is
 a 1.62 V library corner. It lies outside the 3.3 V-class `VDD_LOGIC` of row 1
@@ -464,12 +465,12 @@ establish the slack of the limiting path in either direction. Qualifying 52 ns n
 15 corners from the routed DEF/SPEF with the pinned tool's
 `constraints.propagated_clock` option; that run has not been made. At 50 ns
 (20 MHz) 5 of 5 3.3 V-class corners and 14 of 15 corners overall pass; the one
-failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns). Whether
-closing 20 MHz at that corner needs a timing-driven re-route is conditional on
-the propagated-clock setup and hold check of the existing route, which has not
-been run; if that check fails, a re-route would target the failing paths,
-which the committed report does not enumerate beyond the worst one; none has
-been made.
+failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns).
+For the selected supply class, a propagated-clock hold violation requires
+repair on the failing path even at a slower operating clock. Recheck setup
+and hold after any route change. If 20 MHz is also required at
+`ss_125C_1v62`, check the existing route at 50 ns with a propagated clock.
+If setup fails, use the reported path timing to guide the re-route.
 
 The GF180 eFuse controller specifies a 1–100 µs controller pulse range and
 ratified 10 MHz from routed multi-corner STA. A2 specifies a cycle range
@@ -643,11 +644,13 @@ skew, so neither is qualified under a propagated clock.
   qualified silicon period (53 ns stays an optional planning assumption for a
   1.8 V-class domain, and the silicon operating period stays open); and its +0.202 ns margin is below the route's own clock skew (and the
   +0.336 ns worst hold is too), so ns figures stay provisional, hold is as
-  unqualified as setup, and cycles are normative. Still open: setup and hold
-  at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,
-  the A2 RTL routed at N = 3, and a timing-driven re-route only if the propagated-clock check of the existing route fails and 20 MHz is
-  wanted at the sole failing corner, `ss_125C_1v62`; revisit the resolution choice with those results and the latency
-  under OPEN-D1.
+  unqualified as setup, and cycles are normative. Open work includes
+  propagated-clock setup and hold at 52 ns on the routed DEF/SPEF, measuring
+  the bench clock, and routing the A2 RTL at N = 3. Repair any in-class
+  hold violation regardless of clock rate. Setup recovery for 20 MHz at
+  `ss_125C_1v62` is optional and depends on whether that operating point is
+  required (§7.4). Revisit the resolution choice with those results and the
+  latency under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current
   is observable at the `VPP` pad, so a bench current monitor and a scope
   could time the breakdown step without an on-die front end. That would need

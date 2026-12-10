@@ -823,6 +823,9 @@ carries the re-quote; OPEN-D3 stays open for the routed-clock
 qualification. As for the pre-A2 route, the 50 ns target is a P&R input, not a
 spec value, and the corner set is unchanged.
 
-Not claimed: gate-level, SDF or functional simulation of the A2 route; DRC
-and LVS; the A2 RTL at N = 3 or with `PUMP_WAIT_EN = 1`; and a
-timing-driven re-route, which is conditional on a propagated-clock setup and hold check of the existing route (not run) and might recover 20 MHz at `ss_125C_1v62`, the only failing corner.
+Gate-level, SDF and functional simulation of the A2 route, DRC and LVS, and
+routes at N = 3 or with `PUMP_WAIT_EN = 1` remain open. A propagated-clock
+hold violation in the selected supply class requires a timing fix at any
+clock rate. A timing-driven re-route to recover setup at `ss_125C_1v62`
+would depend on a 20 MHz requirement at that corner and a propagated-clock
+setup failure there on the existing route.
