@@ -96,13 +96,25 @@ class TestAntifuseMacro(unittest.TestCase):
             places=9,
         )
         self.assertEqual(self.manifest["pad_openings_37_0_count"], 0)
-        self.assertEqual(self.manifest["variant"], "region_i")
-        self.assertEqual(self.manifest["total_measurement_cells"], 352)
+        self.assertEqual(self.manifest["variant"], "array_32x32")
+        self.assertEqual(self.manifest["total_measurement_cells"], 1024)
+        self.assertEqual(len(self.manifest["measurement_cells_by_master"]), 12)
 
     def test_committed_text_views_regenerate_byte_for_byte(self) -> None:
-        self.assertEqual(self.lef_text, mviews.render_lef("region_i"))
+        self.assertEqual(self.lef_text, mviews.render_lef("array_32x32"))
         self.assertEqual(self.v_text, mviews.render_verilog())
         self.assertEqual(self.lib_text, mviews.render_liberty())
+        self.assertEqual(
+            self.cdl_text,
+            mviews.render_cdl(
+                "array_32x32",
+                mviews.default_array_32x32_spice(),
+                legs_ref_text=mviews.default_legs_1k_spice(),
+            ),
+        )
+        self.assertIn("RRB BL RB_TOP VSS ppolyf_u_1k_6p0 W=2u L=15u R=7500", self.cdl_text)
+        self.assertNotIn("ppolyf_u_2k", self.cdl_text)
+        self.assertNotIn("pfet_10v0_asym", self.cdl_text)
         self.assertEqual(self.manifest["views"]["lef_sha256"], _sha256(MACRO_DIR / "antifuse_macro.lef"))
         self.assertEqual(self.manifest["views"]["verilog_sha256"], _sha256(MACRO_DIR / "antifuse_macro.v"))
         self.assertEqual(self.manifest["views"]["liberty_sha256"], _sha256(MACRO_DIR / "antifuse_macro.lib"))
@@ -181,6 +193,84 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertEqual(top.dbbox(), db.DBox(0.0, 0.0, 896.0, 1274.0))
         pad_shapes = db.Region(top.begin_shapes_rec(ly.layer(37, 0)))
         self.assertTrue(pad_shapes.is_empty())
+
+        # Hierarchical deep-LVS invariants: LVPWELL (204/0) lives inside each
+        # NMOS capacitor bitcell (not on the parent array cell), and every
+        # bitcell's MOS_CAP_MK (166/5) island stays disjoint across all 1,024
+        # array placements (1,024 raw shapes == 1,024 merged islands).
+        arr_cell = ly.cell("array_32x32")
+        self.assertIsNotNone(arr_cell)
+        self.assertEqual(arr_cell.shapes(ly.layer(204, 0)).size(), 0)
+        for cname in ("cell_candidate1", "cell_candidate2"):
+            c = ly.cell(cname)
+            self.assertIsNotNone(c, cname)
+            self.assertGreater(c.shapes(ly.layer(204, 0)).size(), 0, cname)
+        raw_mk = db.Region(top.begin_shapes_rec(ly.layer(166, 5)))
+        self.assertEqual(raw_mk.count(), 1024)
+        self.assertEqual(raw_mk.merged().count(), 1024)
+
+    def test_array_32x32_cdl_and_placement_origin_fit_fixed_macro_box(self) -> None:
+        ox, oy = mcfg.VARIANT_ARRAY_ORIGIN_UM["array_32x32"]
+        self.assertEqual((ox, oy), (76.0, 688.0))
+        cdl_32 = mviews.render_cdl("array_32x32", mviews.default_array_32x32_spice())
+        expected = [p.name for p in mcfg.BOUNDARY_PINS]
+        m_cdl = re.search(r"^\.SUBCKT\s+antifuse_macro\s+(.+)$", cdl_32, re.M)
+        self.assertIsNotNone(m_cdl)
+        self.assertEqual(m_cdl.group(1).split(), expected)
+        with self.assertRaisesRegex(ValueError, "Expected exactly 2 ls_hv10 pull-up cards"):
+            mviews.default_array_32x32_spice(".subckt ls_hv10\n.ends\n")
+
+    def test_committed_substitution_characterization_record_meets_ballast_and_shifter_invariants(self) -> None:
+        rec_path = ROOT / "sim/antifuse-macro-substitutions/records/20261208-034500-67a6ade.json"
+        self.assertTrue(rec_path.is_file())
+        rec = json.loads(rec_path.read_text())
+        self.assertGreaterEqual(rec["summary"]["macro_1k_min_r_total_ohm"], 5000.0)
+        self.assertGreaterEqual(rec["summary"]["macro_1k_min_r_body_ohm"], 5000.0)
+        self.assertTrue(rec["summary"]["shifter_all_switched"])
+        self.assertEqual(rec["summary"]["shifter_total_runs"], 108)
+        self.assertEqual(rec["summary"]["recommended_dc_vddh_ii_max_v"], 6.0)
+
+    def test_array_32x32_macro_builds_and_passes_physical_probe_when_klt_present(self) -> None:
+        try:
+            import klayout.db as db
+            import klayout_tools
+        except ImportError:
+            return
+        if not hasattr(db, "Layout") or getattr(klayout_tools, "__version__", None) != "0.9.2":
+            return
+        import importlib.util
+        import tempfile
+
+        def _load(mod_name: str, path: Path):
+            spec = importlib.util.spec_from_file_location(mod_name, path)
+            assert spec is not None and spec.loader is not None
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        saved_path = list(sys.path)
+        saved_mods = set(sys.modules)
+        try:
+            gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
+            ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
+            with tempfile.TemporaryDirectory() as tmp:
+                vdir = Path(tmp) / "array_32x32"
+                manifest = gen.generate_macro("array_32x32", vdir)
+                self.assertEqual(manifest["size_um"], [896.0, 1274.0])
+                self.assertEqual(manifest["pad_openings_37_0_count"], 0)
+                self.assertEqual(manifest["total_measurement_cells"], 1024)
+                self.assertEqual(len(manifest["measurement_cells_by_master"]), 12)
+                views_res = ver.check_views_and_obs(vdir, "array_32x32")
+                self.assertEqual(views_res["pad_37_0_shapes"], 0)
+                self.assertEqual(views_res["obs_pin_overlap"], 0)
+                probe_res = ver.physical_connectivity_probe(vdir, "array_32x32")
+                self.assertTrue(probe_res["pass"])
+                self.assertEqual(probe_res["checked_nets"], 92)
+        finally:
+            sys.path[:] = saved_path
+            for k in list(sys.modules):
+                if k not in saved_mods:
+                    sys.modules.pop(k, None)
 
 
 if __name__ == "__main__":

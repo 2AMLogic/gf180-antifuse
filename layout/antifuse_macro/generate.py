@@ -40,6 +40,8 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
         sys.path.insert(0, _p)
 
 from gds_helpers import check_stream, write_gds  # noqa: E402
+import array_32x32_macro  # noqa: E402
+import legs_1k_macro  # noqa: E402
 import macro_config as mcfg  # noqa: E402
 import macro_routing as mrouting  # noqa: E402
 import macro_views as mviews  # noqa: E402
@@ -118,19 +120,34 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
 
     dig_gds = DIGITAL_N3_GDS if variant == "demo_top" else DIGITAL_N32_GDS
     digital_cell = import_cell(layout, dig_gds, "antifuse_digital_top", "antifuse_digital_top")
-    legs_cell = import_cell(layout, LEGS_GDS, "demo_legs", "demo_legs")
 
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
+        legs_gds, legs_ref_path = legs_1k_macro.build_legs_1k_macro(tmp / "legs_1k")
+        legs_ref_text = legs_ref_path.read_text()
+        if legs_ref_text.strip() != mviews.default_legs_1k_spice().strip():
+            raise ValueError("Generated legs_1k reference.spice drifted from macro_views.default_legs_1k_spice()")
+        legs_cell = import_cell(layout, legs_gds, "demo_legs", "demo_legs")
+
+        arr_tmp = tmp / "array"
         if variant == "array_32x32":
-            array_gds, array_ref_text, array_name = ARRAY_32_GDS, ARRAY_32_REF.read_text(), "array_32x32"
+            array_gds, array_ref_path = array_32x32_macro.build_array_32x32_macro(arr_tmp)
+            array_ref_text = array_ref_path.read_text()
+            if array_ref_text.strip() != mviews.default_array_32x32_spice().strip():
+                raise ValueError("Generated array_32x32 reference.spice drifted from default_array_32x32_spice()")
+            array_name = array_32x32_macro.TOP
         elif variant == "region_i":
-            array_gds, array_ref_path = region_i_macro.build_region_i_macro(tmp)
+            array_gds, array_ref_path = region_i_macro.build_region_i_macro(arr_tmp)
             array_ref_text = array_ref_path.read_text()
             array_name = region_i_macro.TOP
         else:
             array_gds, array_ref_text, array_name = ARRAY_3X3_GDS, ARRAY_3X3_REF.read_text(), "array_3x3"
         array_cell = import_cell(layout, array_gds, array_name, array_name)
+        if variant in ("region_i", "demo_top"):
+            array_cell.shapes(layout.layer(204, 0)).clear()
+            array_32x32_macro.embed_bitcell_cap_wells_and_inset_mk(layout)
+            if variant == "region_i":
+                array_32x32_macro.restore_region_i_subarray_labels(layout)
 
     digital_trans = place_bbox_origin(top, digital_cell, mcfg.DIGITAL_ORIGIN_UM)
     legs_trans = place_bbox_origin(top, legs_cell, mcfg.LEGS_ORIGIN_UM)
@@ -171,7 +188,7 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
     lef_text = mviews.render_lef(variant)
     v_text = mviews.render_verilog()
     lib_text = mviews.render_liberty()
-    cdl_text = mviews.render_cdl(variant, array_ref_text)
+    cdl_text = mviews.render_cdl(variant, array_ref_text, legs_ref_text=legs_ref_text)
 
     lef_path = out_dir / f"{mcfg.MACRO_NAME}.lef"
     v_path = out_dir / f"{mcfg.MACRO_NAME}.v"

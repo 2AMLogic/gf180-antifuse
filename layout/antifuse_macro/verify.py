@@ -41,6 +41,7 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import array_32x32_macro  # noqa: E402
 import macro_config as mcfg  # noqa: E402
 import macro_views as mviews  # noqa: E402
 import region_i_macro  # noqa: E402
@@ -458,9 +459,10 @@ def check_routing_drc_and_antenna(vdir: Path, variant: str) -> dict:
         check=False,
     )
     drc_doc = json.loads(drc.stdout)
-    n_viol = drc_doc.get("violation_count", len(drc_doc.get("violations", [])))
-    if variant in ("region_i", "demo_top") and drc_doc.get("status") != "clean":
-        raise ValueError(f"klt drc failed on {variant}: {drc.stdout}")
+    violations = drc_doc.get("violations", [])
+    n_viol = drc_doc.get("violation_count", len(violations))
+    if drc_doc.get("status") != "clean" or n_viol != 0:
+        raise ValueError(f"klt drc failed on {variant}: {json.dumps(violations[:10], indent=2)}")
 
     return {
         "klt_precheck": "pass",
@@ -488,7 +490,7 @@ def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
         ("X_" + line[2:] if line.startswith("M_") and (" nfet_05v0 " in line or " pfet_05v0 " in line) else line)
         for line in "\n".join(dig_lines).splitlines()
     ]
-    lines.append(refcdl.LEGS_SPICE.read_text().strip())
+    lines.append(mviews.default_legs_1k_spice().strip())
     arr_spice = array_ref_text.strip()
     if variant in ("region_i", "array_32x32"):
         # Compact pg_n06 folds its 20 um switch into two 10 um fingers (compact_selectors.folded_pass_gate);
@@ -531,69 +533,185 @@ def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _exec_klt_lvs_req(tmp: Path, name: str, req: dict, label: str) -> dict:
+    req_path = tmp / name
+    req_path.write_text(json.dumps(req, indent=2))
+    run = subprocess.run(
+        [str(KLT), "lvs", str(req_path), "--format", "json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if not run.stdout.strip():
+        raise ValueError(f"klt lvs crashed on {label} (rc={run.returncode}): {run.stderr}")
+    doc = json.loads(run.stdout)
+    if doc.get("status") != "match" or doc.get("error_count", 0) != 0:
+        raise ValueError(
+            f"klt lvs mismatch on {label}: status={doc.get('status')} errors={doc.get('error_count')}\n"
+            f"{json.dumps(doc.get('mismatches', [])[:10], indent=2)}"
+        )
+    return doc
+
+
 def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
     """Run full transistor-level ``klt lvs`` on ``antifuse_macro.gds``."""
     gds_path = vdir / f"{mcfg.MACRO_NAME}.gds"
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
-        ref_path = tmp / "klt_reference.spice"
-        ref_path.write_text(_build_klt_lvs_spice(variant, array_ref_text))
-
         active_pins = [
             p.name for p in mcfg.BOUNDARY_PINS if variant in p.active_variants and p.name != "VSS_ANALOG"
         ]
-        req = {
-            "layout": {
-                "file": str(gds_path),
-                "deck": "gf180mcu",
-                "top": mcfg.MACRO_NAME,
-                "deck_options": {"poly_res": "2k"},
-                "pin_source_cells": [mcfg.MACRO_NAME],
-                "declared_pins": active_pins,
-                "rename_declared_pins": True,
-                "label_layers": {
-                    "metal0": [34, 0],
-                    "metal1": [36, 0],
-                    "metal2": [42, 0],
-                    "metal3": [46, 10],
-                    "metal4": [81, 10],
-                },
-            },
-            "reference": {
-                "netlist": str(ref_path),
-                "top": mcfg.MACRO_NAME,
-                "form": "subckt-call",
-                "deck": "gf180mcu",
-                "device_map": {
-                    "ppolyf_u_2k_6p0": {"kind": "resistor", "class": "ppolyf_u_2k"},
-                    "nfet_05v0": "nfet",
-                    "pfet_05v0": "pfet",
-                },
-            },
-            "options": {
-                "flatten_layout": True,
-                "flatten_reference": True,
-                "combine_devices": False,
-                "anchor_top_level_pins": True,
-                "strict_top_level_pin_count": True,
-            },
-        }
-        req_path = tmp / "lvs_request.json"
-        req_path.write_text(json.dumps(req, indent=2))
-        run = subprocess.run(
-            [str(KLT), "lvs", str(req_path), "--format", "json"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if not run.stdout.strip():
-            raise ValueError(f"klt lvs crashed on {variant} (rc={run.returncode}): {run.stderr}")
-        doc = json.loads(run.stdout)
-        if doc.get("status") != "match" or doc.get("error_count", 0) != 0:
-            raise ValueError(
-                f"klt lvs mismatch on {variant}: status={doc.get('status')} errors={doc.get('error_count')}\n"
-                f"{json.dumps(doc.get('mismatches', [])[:10], indent=2)}"
+
+        if variant == "array_32x32":
+            # Two-level bottom-up finger-level LVS (~15 s total instead of flat 32x32
+            # matrix isomorphism backtracking):
+            #   1) Full flat finger-level LVS on array_32x32 inside antifuse_macro.gds
+            #      with all 75 Metal5 pins anchored (3,596/3,596 devices, 1,611/1,611 nets).
+            #   2) Top-level finger-level LVS on antifuse_macro with array_32x32 abstracted
+            #      at its 75 pins (6,232/6,232 digital + demo_legs devices, 99/99 pins).
+            arr_spice = array_ref_text.strip().replace(
+                ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=1 m=1\n.ends",
+                ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=2 m=1\n.ends",
             )
+            arr_ref_path = tmp / "arr_reference.spice"
+            arr_ref_path.write_text(arr_spice + "\n")
+            arr_hdr = next(l for l in arr_spice.splitlines() if l.startswith(".subckt array_32x32 "))
+            arr_pins = arr_hdr.split()[2:]
+            arr_doc = _exec_klt_lvs_req(
+                tmp,
+                "lvs_arr.json",
+                {
+                    "layout": {
+                        "file": str(gds_path),
+                        "deck": "gf180mcu",
+                        "top": "array_32x32",
+                        "pin_source_cells": ["array_32x32"],
+                        "declared_pins": arr_pins,
+                        "rename_declared_pins": True,
+                        "label_layers": {
+                            "metal0": [34, 0],
+                            "metal1": [36, 0],
+                            "metal2": [42, 0],
+                            "metal3": [46, 0],
+                            "metal4": [81, 10],
+                        },
+                    },
+                    "reference": {
+                        "netlist": str(arr_ref_path),
+                        "top": "array_32x32",
+                        "form": "subckt-call",
+                        "deck": "gf180mcu",
+                    },
+                    "options": {
+                        "flatten_layout": True,
+                        "flatten_reference": True,
+                        "combine_devices": False,
+                        "anchor_top_level_pins": True,
+                        "strict_top_level_pin_count": True,
+                    },
+                },
+                "array_32x32[submacro]",
+            )
+
+            top_ref_path = tmp / "top_reference.spice"
+            top_ref_path.write_text(_build_klt_lvs_spice(variant, arr_hdr + "\n.ends"))
+            top_doc = _exec_klt_lvs_req(
+                tmp,
+                "lvs_top.json",
+                {
+                    "layout": {
+                        "file": str(gds_path),
+                        "deck": "gf180mcu",
+                        "top": mcfg.MACRO_NAME,
+                        "deck_options": {"poly_res": "1k"},
+                        "abstract_cells": ["array_32x32"],
+                        "pin_source_cells": [mcfg.MACRO_NAME],
+                        "declared_pins": active_pins,
+                        "rename_declared_pins": True,
+                        "label_layers": {
+                            "metal0": [34, 0],
+                            "metal1": [36, 0],
+                            "metal2": [42, 0],
+                            "metal3": [46, 10],
+                            "metal4": [81, 10],
+                        },
+                    },
+                    "reference": {
+                        "netlist": str(top_ref_path),
+                        "top": mcfg.MACRO_NAME,
+                        "form": "subckt-call",
+                        "deck": "gf180mcu",
+                        "device_map": {
+                            "ppolyf_u_1k_6p0": {"kind": "resistor", "class": "ppolyf_u_1k"},
+                            "nfet_05v0": "nfet",
+                            "pfet_05v0": "pfet",
+                        },
+                    },
+                    "options": {
+                        "flatten_reference": ["array_32x32"],
+                        "combine_devices": False,
+                        "anchor_top_level_pins": True,
+                        "strict_top_level_pin_count": True,
+                    },
+                },
+                "array_32x32[top]",
+            )
+            arr_c = arr_doc.get("counts", {})
+            top_c = top_doc.get("counts", {})
+            return {
+                "status": "match",
+                "errors": 0,
+                "counts": {
+                    "array_32x32": arr_c,
+                    "top": top_c,
+                    "total_matched_devices": arr_c.get("devices", {}).get("matched", 0)
+                    + top_c.get("devices", {}).get("matched", 0),
+                },
+            }
+
+        ref_path = tmp / "klt_reference.spice"
+        ref_path.write_text(_build_klt_lvs_spice(variant, array_ref_text))
+        doc = _exec_klt_lvs_req(
+            tmp,
+            "lvs_request.json",
+            {
+                "layout": {
+                    "file": str(gds_path),
+                    "deck": "gf180mcu",
+                    "top": mcfg.MACRO_NAME,
+                    "deck_options": {"poly_res": "1k"},
+                    "pin_source_cells": [mcfg.MACRO_NAME],
+                    "declared_pins": active_pins,
+                    "rename_declared_pins": True,
+                    "label_layers": {
+                        "metal0": [34, 0],
+                        "metal1": [36, 0],
+                        "metal2": [42, 0],
+                        "metal3": [46, 10],
+                        "metal4": [81, 10],
+                    },
+                },
+                "reference": {
+                    "netlist": str(ref_path),
+                    "top": mcfg.MACRO_NAME,
+                    "form": "subckt-call",
+                    "deck": "gf180mcu",
+                    "device_map": {
+                        "ppolyf_u_1k_6p0": {"kind": "resistor", "class": "ppolyf_u_1k"},
+                        "nfet_05v0": "nfet",
+                        "pfet_05v0": "pfet",
+                    },
+                },
+                "options": {
+                    "flatten_layout": True,
+                    "flatten_reference": True,
+                    "combine_devices": False,
+                    "anchor_top_level_pins": True,
+                    "strict_top_level_pin_count": True,
+                },
+            },
+            variant,
+        )
         return {
             "status": doc["status"],
             "errors": doc.get("error_count", 0),
@@ -606,13 +724,19 @@ def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
         tmp = Path(tmp_str)
         if variant == mcfg.DEFAULT_VARIANT and (HERE / f"{mcfg.MACRO_NAME}.gds").exists():
             vdir = HERE
-            _, ref_path = region_i_macro.build_region_i_macro(tmp / "reg_i")
-            array_ref_text = ref_path.read_text()
+            if variant == "array_32x32":
+                array_ref_text = mviews.default_array_32x32_spice()
+            elif variant == "demo_top":
+                array_ref_text = gen.ARRAY_3X3_REF.read_text()
+            else:
+                _, ref_path = region_i_macro.build_region_i_macro(tmp / "reg_i")
+                array_ref_text = ref_path.read_text()
         else:
             vdir = tmp / variant
             gen.generate_macro(variant, vdir)
             if variant == "array_32x32":
-                array_ref_text = gen.ARRAY_32_REF.read_text()
+                _, ref_path = array_32x32_macro.build_array_32x32_macro(tmp / "arr_32")
+                array_ref_text = ref_path.read_text()
             elif variant == "demo_top":
                 array_ref_text = gen.ARRAY_3X3_REF.read_text()
             else:
@@ -628,9 +752,7 @@ def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
             "physical_probe": probe_res,
             "drc_and_antenna": drc_res,
         }
-        # klt's built-in gf180mcu deck models 3.3 V / 5 V / 6 V devices (region_i and demo_top);
-        # array_32x32's Region II 10 V asymmetric pfet_10v0_asym NWD well taps require stock foundry gf180mcu.lvs.
-        if not skip_lvs and variant != "array_32x32":
+        if not skip_lvs:
             res["klt_lvs"] = run_klt_lvs(vdir, variant, array_ref_text)
         return res
 

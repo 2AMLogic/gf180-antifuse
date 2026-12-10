@@ -21,13 +21,14 @@ openings**, so a full-die chip-on-board pad-mask check (`KLayout.CheckPadMask
   `Metal4` / `Metal5` boundary `PIN` rectangles and `(46/10)` / `(81/10)` pin
   labels. Swapping `--variant region_i` for `--variant array_32x32` requires no
   top-level RTL or pin-routing edits.
-- **Default committed variant (`region_i`):** Composes the 352-cell addressed
-  Region I array (`11 cols × 32 rows`, all 4 Candidate 1 `Amin/A2x × Gmin/G2x`
-  measurement cells, 88 cells each) with the routed `N = 32` digital controller
-  and `demo_legs`. In `region_i` and `demo_top`, the six Region II/III ports
-  (`VDDH_II`, `VDDH_III`, `PLG_II`, `BLG_II`, `PLG_III`, `BLG_III`) are clean
-  isolated `Metal5` / `Metal4` perimeter landing pins at their fixed
-  `array_32x32` locations.
+- **Default committed variant (`array_32x32`):** Composes the full 1,024-cell
+  addressed array (`32 cols × 32 rows`, all 12 measurement-cell splits across
+  Regions I, II, and III) with the routed `N = 32` digital controller and the
+  `poly_res=1k` `demo_legs` sub-macro. In the smaller `region_i` (352 cells) and
+  `demo_top` (9 cells) variants, the six Region II/III ports (`VDDH_II`,
+  `VDDH_III`, `PLG_II`, `BLG_II`, `PLG_III`, `BLG_III`) remain clean isolated
+  `Metal5` / `Metal4` perimeter landing pins at their fixed `array_32x32`
+  locations.
 - **Bit-line monitor (`BLG_I_MON`) vs standalone `test_path` (#781):**
   `BLG_I_MON` exposes the shared Region I bit-line node (`demo_legs.BLG_I` and
   `array.BLG_I`) directly on a `1.680 µm` wide North `Metal4` boundary pin,
@@ -40,13 +41,33 @@ openings**, so a full-die chip-on-board pad-mask check (`KLayout.CheckPadMask
 
 | Variant | Array macro | Digital macro | Measurement cells | Distinct cell masters | Placed array bbox (µm) |
 |---|---|---|---:|---:|---|
-| `region_i` (default) | `array_region_i_addressed` (`193.06 × 199.72 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.060, 1059.720)` |
-| `array_32x32` | `array_32x32` (`760.20 × 226.50 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 860.000)–(836.200, 1086.500)` |
+| `array_32x32` (default) | `array_32x32` (`734.08 × 423.56 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 688.000)–(810.080, 1111.560)` |
+| `region_i` | `array_region_i_addressed` (`193.06 × 199.72 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.060, 1059.720)` |
 | `demo_top` | `array_3x3` (`190.63 × 510.36 µm`) | `rtl/pnr/n3/antifuse_digital_top.gds` (`N = 3`) | 9 | 2 | `(76.000, 576.000)–(266.630, 1086.360)` |
+
+Without modifying the standalone characterization artifacts under
+`layout/demo_legs/`, `layout/array_32x32/`, or `layout/cell_candidate*/`, the
+pad-free macro generator constructs shuttle-ready transient sub-macros:
+- [`legs_1k_macro.py`](legs_1k_macro.py) builds `demo_legs` (`148.28 × 68.80 µm`,
+  identical `68.80 µm` height and 9 `Metal3` port coordinates) with `program_leg`
+  ballast `RRB` realized as `ppolyf_u_1k_6p0` (`W = 2.0 µm`, `L = 15.0 µm`,
+  `7.5` squares = `7.5 kΩ` nominal on `poly_res=1k` shuttle silicon).
+- [`array_32x32_macro.py`](array_32x32_macro.py) places all 352 Region II 10 V
+  cells at `0°` (`R0`), widens 10 V asymmetric `nfet_10v0_asym` centre drain
+  `COMP` to `0.360 µm` with symmetric `±0.070 µm` source/gate split (`CO.4 = 0`,
+  preserving `0.160 µm` `MDN.10d` spacing and exact channel `W`/`L`), uses
+  thick-oxide `Dualgate` `pfet_06v0` (`L = 0.60 µm`, `W = 5.0 µm`) cross-coupled
+  pull-ups in `ls_hv10` with `≥ 2.15 µm` `MDP.7` clearance (`0` markers on stock
+  `open_pdks` KLayout DRC), embeds `LVPWELL` (`204/0`) and insets `MOS_CAP_MK`
+  (`166/5`) inside every `cell_candidate1*` / `cell_candidate2*` leaf cell while
+  flattening `cell_candidate3*` one level into `array_region_iii`'s column-shared
+  `Nwell` (enabling unmodified hierarchical `run_mode=deep` Foundry `gf180mcu.lvs`
+  to match 100%), and routes top-level `RSEL`/`CSEL` horizontal trunks on
+  `0.54 µm` `Metal3` (`ANT.* = 0`).
 
 Fixed sub-block placements across all three variants:
 - `antifuse_digital_top`: lower-left `(56.000, 56.000) µm` (`(56.000, 56.000)–(289.095, 289.095) µm` for `N = 32`; `(56.000, 56.000)–(267.190, 267.190) µm` for `N = 3`).
-- `demo_legs`: `(276.000, 380.000)–(419.920, 448.800) µm`.
+- `demo_legs`: `(276.000, 380.000)–(424.280, 448.800) µm`.
 
 ## Emitted views
 
@@ -101,11 +122,11 @@ straps).
 From the repository root:
 
 ```sh
-# Regenerate and byte-compare the committed default (region_i) macro views:
+# Regenerate and byte-compare the committed default (array_32x32) macro views:
 uv run --no-project --script layout/antifuse_macro/generate.py --check
 
 # Export another hot-swap variant with identical outline and pin coordinates:
-uv run --no-project --script layout/antifuse_macro/generate.py --variant array_32x32 --output /tmp/antifuse_macro_32x32
+uv run --no-project --script layout/antifuse_macro/generate.py --variant region_i --output /tmp/antifuse_macro_region_i
 
 # Run full offline 5-view parity, physical connectivity, DRC, antenna, and LVS verification:
 uv run --no-project --script layout/antifuse_macro/verify.py --variant all
