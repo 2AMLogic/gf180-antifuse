@@ -202,8 +202,10 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   time it spends above its 6.0 V rating, summed over every program pulse,
   retry and pump wait on one die, is shown to stay below that device's
   ceiling in the table below. The bound holds in **both** 9.60 V cases
-  (`ride` and `vdd`), each device against the worst of the two; the `vdd`
-  hold is a sustained-bias pump-wait case and is inside it. The binding device
+  (`ride` and `vdd`), each device against the worst of the two. The `vdd`
+  hold is a sustained-bias pump-wait case; this record holds no time-above-rating
+  for it, so whether it stays inside the bound is **not shown here** and is left to the
+  qualification below. The binding device
   is the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
   in the thickness-only corner sweep, below); the read switch is next, at
@@ -300,7 +302,9 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   junction peak at `high_cold` in the `ride` case (9.66899 V) is within
   0.4 mV of that case's gate-to-source peak, a coincidence and not the source
   of any figure here. The common-thickness 0.0204 s
-  (0.118 s at `A0` before the area term) stays as the reference arithmetic of
+  (0.118 s at `A0` before the area term; it applies the 15.2 nm NFET thickness to
+  the 15.6 nm PFETs, so at `XMSW`'s own nominal thickness the ceiling is 0.0705 s, about 3.5 times
+  higher, and the common-thickness figure is the conservative one, the binding order unchanged) stays as the reference arithmetic of
   issue #857. **The campaign
   above-rating-time limit is left open:** it needs a corner-aware model
   (including how a die's corner is known or bounded) that this item does not

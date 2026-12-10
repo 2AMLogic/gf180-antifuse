@@ -318,8 +318,9 @@ characterization.
 **Evidence tier of the range.** The 1..65,535-cycle pulse width and the
 17-bit counter behind it are RTL and ideal-clock routed-STA evidence: the testbenches
 exercise the widened datapath functionally, and the post-A2 route meets
-setup and hold at 52 ns with an ideal clock at all 15 corners but not at 50 ns (below and
-section 7.9); no gate-level result exists for the A2 RTL at any clock.
+setup and hold at 52 ns with an ideal clock at all 15 corners; it also meets 50 ns at every
+3.3 V-class corner (+33.165 ns at `ss_125C_3v00`, 14 of 15 corners) and fails 50 ns only at the
+out-of-class `ss_125C_1v62` (below and section 7.9); no gate-level result exists for the A2 RTL at any clock.
 
 **Range and clock choice.** A 17-bit internal counter spans the two drain
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
@@ -602,8 +603,9 @@ reason `no_evidence` until corresponding A2 artifacts are available.
 Digital item 9 grades the shipped testbenches on the current RTL and uses
 the cold-start attestation from the merged verification inventory.
 The 16-bit `PULSE_WIDTH_H` range (W = 1..65,535) and the capture datapath
-now have ideal-clock routed setup and hold evidence at 52 ns at all 15 corners and no
-such evidence at 50 ns, where `ss_125C_1v62` fails (section 7.4); they have
+now have ideal-clock routed setup and hold evidence at 52 ns at all 15 corners; at 50 ns
+they have it at every in-class corner and fail only at the out-of-class `ss_125C_1v62`
+(section 7.4); they have
 no gate-level simulation at any clock. Both setup and hold are ideal-clock
 results: the worst hold slack (+0.336 ns) is under the route's 0.60608 ns
 skew, so neither is qualified under a propagated clock.

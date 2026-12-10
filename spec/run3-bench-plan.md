@@ -722,7 +722,7 @@ to establish cumulative bias exposure (§12).
 **Limits.**
 
 - In RTL simulation the raw resolution and FIRST bin are one period
-  (50 ns at 20 MHz; 52 ns at the ideal-clock estimate for the post-A2 route,
+  (50 ns at 20 MHz; 52 ns at the ideal-clock estimate for the post-A2 route, which sets no clock (planning uses at least 53 ns),
   time-to-breakdown decision §7.4). Using that bin in silicon requires a
   qualified A2 clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer
