@@ -782,10 +782,9 @@ in-flow estimate from the P&R report.
 | `tt_025C_5v00` | 44.343 | 0.548 | 0 | 176.76 | 46.343 | 0.548 | 44.468 |
 
 **20 MHz closes at 14 of 15 corners on the post-A2 route.** At 50 ns, the five 3.3 V-class corners pass and `ss_125C_1v62`
-fails setup by 1.798 ns on 7 paths (total negative slack 7.120 ns): the
-`arm_cnt[1]` to `arm_cnt[11]` carry chain (48.33 ns arrival against 46.53 ns
-required, 8 combinational cells), `ttb_time[10]`, `ttb_cnt[15]`,
-`ttb_cnt[16]`, `ttb_time[15]`, `ttb_time[12]` and `ttb_cnt[13]`. The other
+fails setup by 1.798 ns on 7 paths (total negative slack 7.120 ns). The
+committed report records the count and the worst path only, so it does not
+identify the individual violating paths. The other
 14 corners meet 50 ns; the next tightest is `ss_n40C_1v62` at +1.392 ns.
 Hold has zero violations at all 15 corners at both clocks (worst +0.336 ns
 at `ff_n40C_5v50`), and so do max-transition and max-capacitance. OpenROAD's

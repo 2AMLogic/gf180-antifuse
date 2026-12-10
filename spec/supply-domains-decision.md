@@ -352,8 +352,9 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   lifetime by `exp(6.9)` ≈ 992 (about 3 decades), so at fixed oxide field and
   fixed `bd_gam` the assumed ±2 MV/cm moves every lifetime in this section by
   a factor of about 10⁶ (`exp(13.8)` ≈ 9.8e5) in either direction, six
-  decades up or down. Every ceiling quoted here is therefore known only to
-  within that assumed range. That sensitivity is reported on its own and is
+  decades up or down. This is an anchor sensitivity only: the shape and
+  thickness terms below widen the spread further, and the physical lifetime
+  interval is unknown. That sensitivity is reported on its own and is
   not ranked against the shape or thickness terms. The assumed reference area `A0` is a second uncalibrated term: every
   table entry already includes its device area, so with the model anchor and
   device areas fixed, changing the reference area multiplies each existing

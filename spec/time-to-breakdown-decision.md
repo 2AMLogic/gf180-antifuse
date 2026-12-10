@@ -383,10 +383,9 @@ corners: ideal clock, zero output delay, no input delay on the
 asynchronous inputs, klayout-tools 0.8.0, OpenROAD `26Q3-1510-g6cb3f2b704`
 (`rtl/pnr/a2`, `rtl/sta/a2`; `rtl/README.md`, "A2: the post-A2 route").
 **It does not close 20 MHz at one corner, `ss_125C_1v62`; 14 of 15 corners (all five 3.3 V-class corners) pass.** At the 50 ns clock, `ss_125C_1v62` fails
-setup by 1.798 ns on 7 paths, six in the A2 datapath (`ttb_cnt[13]`,
-`ttb_cnt[15]`, `ttb_cnt[16]`, `ttb_time[10]`, `ttb_time[12]`,
-`ttb_time[15]`) and one in the `arm_cnt` carry chain, which is the worst;
-the other 14 corners meet 50 ns. Hold, max-transition and max-capacitance
+setup by 1.798 ns on 7 paths (total negative slack 7.120 ns); the committed
+report records the count and the worst path only and does not identify the
+individual paths; the other 14 corners meet 50 ns. Hold, max-transition and max-capacitance
 are met at all 15 corners at both clocks (worst hold +0.336 ns at
 `ff_n40C_5v50`). Fmax is 19.31 MHz at `ss_125C_1v62`, a 51.80 ns period;
 every other corner lies above 20 MHz. A second STA at 52 ns (19.23 MHz),
@@ -413,9 +412,11 @@ a 1.62 V library corner. It lies outside the 3.3 V-class `VDD_LOGIC` of row 1
 of `spec/supply-domains-decision.md` (OI-1 still open), the same caveat
 `rtl/README.md` keeps for the pre-A2 route. At the in-class slow corner
 `ss_125C_3v00` the post-A2 route closes 50 ns by +33.165 ns (Fmax 59.40 MHz).
-So the 52 ns re-quote is conditional: it is the period for a 1.62 V logic
-supply, and it stands as the capture clock only if a 1.8 V-class logic domain
-is ratified. For a 3.3 V-class `VDD_LOGIC` the 20 MHz statements keep their
+So the 52 ns re-quote is conditional: it is the STA test point that closes
+the 1.62 V corner under an ideal clock, and 53 ns remains the planning
+assumption. Ratifying a supply class does not qualify a clock: the capture
+clock stays unqualified under OPEN-D3 whichever class is ratified, until a
+propagated-clock STA and a measured silicon clock exist. For a 3.3 V-class `VDD_LOGIC` the 20 MHz statements keep their
 ideal-clock STA support and 52 ns is not the binding figure.
 
 **In-class figure is the normative one (the sibling's precedent).** The
@@ -459,18 +460,16 @@ Both committed A2 STA reports use an ideal clock (`clock_mode` `ideal`,
 `clock_propagation` null at all 15 corners). The 52 ns result is therefore
 an ideal-clock estimate, not a qualified routed-clock result. The P&R
 report's 0.60608 ns route-stage clock skew is an aggregate and cannot
-establish the slack of the limiting path in either direction; the netlist
-puts the `arm_cnt[1]` to `arm_cnt[11]` path's launch and capture flops on
-different clock-tree branches. Qualifying 52 ns needs setup and hold at all
+establish the slack of the limiting path in either direction. Qualifying 52 ns needs setup and hold at all
 15 corners from the routed DEF/SPEF with the pinned tool's
 `constraints.propagated_clock` option; that run has not been made. At 50 ns
 (20 MHz) 5 of 5 3.3 V-class corners and 14 of 15 corners overall pass; the one
 failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns). Whether
 closing 20 MHz at that corner needs a timing-driven re-route is conditional on
 the propagated-clock setup and hold check of the existing route, which has not
-been run; if that check fails, the re-route would target the A2
-datapath, including the `arm_cnt` carry chain (the worst path at 50 ns) and
-the `ttb_cnt`/`ttb_time` paths, which has not been done.
+been run; if that check fails, a re-route would target the failing paths,
+which the committed report does not enumerate beyond the worst one; none has
+been made.
 
 The GF180 eFuse controller specifies a 1–100 µs controller pulse range and
 ratified 10 MHz from routed multi-corner STA. A2 specifies a cycle range
