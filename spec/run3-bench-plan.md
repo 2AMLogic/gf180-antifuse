@@ -419,11 +419,11 @@ common-thickness reference ceiling and a shorter thickness-only corner figure
 (about 7x shorter for the program switch). That column is isothermal and
 corner-only, not a worst-corner claim and not a bound: the model has no
 temperature term, and the statistical oxide-thickness Monte Carlo has not
-been run. OI-11 leaves the campaign above-rating-time
-limit open, so do not plan the retry count against the reference ceiling
-alone: compare each device's measured cumulative above-rating time to the
-thickness-only column. The sense-amplifier input waveform and silicon
-lifetime still need qualification there.
+been run. The campaign limit remains open. For each 6 V leg device, qualify
+pulses, retries and pump waits using field-dependent oxide damage over the
+full bias history or a justified conservative damage bound covering that
+history. Record time above rating for the device-rating check. The
+sense-amplifier input waveform and silicon lifetime still need qualification.
 [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 For each site, including controls, record both bias histories and their
