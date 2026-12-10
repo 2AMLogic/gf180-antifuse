@@ -439,12 +439,11 @@ requires its own operator go-ahead (§10); the selection is not that
 go-ahead.
 
 **Extended programming holds.** The operator excluded programming holds
-longer than the 255 cycles `PULSE_WIDTH` allows
-(`spec/run3-demo-variant.md`) from the physical bench plan pending
-qualification (#806). `PULSE_WIDTH` bounds the duration of `PROG_EN`
-digitally: 1 to 255 cycles today, and 65,535 cycles if the register-map
-amendment proposed in PR #796 is adopted. Neither limit is a qualified
-physical hold time. The voltage–duration assessment for a proposed run
+longer than the historical 255-cycle digital limit from the physical
+bench plan pending qualification (#806). A2 supports a programmed
+`PROG_EN` duration of 1 to 65,535 cycles through `PULSE_WIDTH` and
+`PULSE_WIDTH_H` (PR #796). The physical hold restriction still applies.
+The voltage–duration assessment for a proposed run
 must state the `VPP` pad voltage and hold duration and include terminal-pair
 bias histories or bounds for the shared program and read legs as well as
 the access devices sharing the selected row or column. Include forced-select
