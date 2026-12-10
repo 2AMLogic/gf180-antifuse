@@ -216,11 +216,11 @@ gate-level reports below were produced before #639 and before A2: they carry
 neither `pump_en`/`pump_ready` nor `bd_detect`. The post-A2 RTL is built
 apart from them under `synth/a2/`, `pnr/a2/` and `sta/a2/`
 ([A2: the post-A2 route](#a2-the-post-a2-route-issue-857)). Its 15-corner
-routed STA closes 52 ns and does not close 20 MHz, so the "ns at 20 MHz"
+routed STA closes 52 ns; at 20 MHz 14 of 15 corners pass (all five 3.3 V-class corners) and only `ss_125C_1v62` fails, so the "ns at 20 MHz"
 column above is the RTL bench configuration; the conversions at the 52 ns
 ideal-clock estimate on that route are 52 ns of resolution and 104 ns of
 result-valid latency. Qualifying the routed clock requires propagated-clock
-STA. For a 1.8 V-class domain, use at least 53 ns for planning (§7.4 of the
+STA. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum (§7.4 of the
 time-to-breakdown decision). The gate-level reports below are still the
 pre-A2 macro's.
 
@@ -781,7 +781,7 @@ in-flow estimate from the P&R report.
 | `tt_025C_3v30` | 41.755 | 0.841 | 0 | 121.28 | 43.755 | 0.841 | 41.935 |
 | `tt_025C_5v00` | 44.343 | 0.548 | 0 | 176.76 | 46.343 | 0.548 | 44.468 |
 
-**20 MHz does not close on the post-A2 route.** At 50 ns, `ss_125C_1v62`
+**20 MHz closes at 14 of 15 corners on the post-A2 route.** At 50 ns, the five 3.3 V-class corners pass and `ss_125C_1v62`
 fails setup by 1.798 ns on 7 paths (total negative slack 7.120 ns): the
 `arm_cnt[1]` to `arm_cnt[11]` carry chain (48.33 ns arrival against 46.53 ns
 required, 8 combinational cells), `ttb_time[10]`, `ttb_cnt[15]`,
@@ -823,4 +823,4 @@ spec value, and the corner set is unchanged.
 
 Not claimed: gate-level, SDF or functional simulation of the A2 route; DRC
 and LVS; the A2 RTL at N = 3 or with `PUMP_WAIT_EN = 1`; and a
-timing-driven re-route, which might recover 20 MHz.
+timing-driven re-route, which might recover 20 MHz at `ss_125C_1v62`, the only failing corner.

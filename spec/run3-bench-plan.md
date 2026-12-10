@@ -402,10 +402,12 @@ terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
 all four level shifters and the read switch, and the 3.3 V read-leg clamp
 exceeds its rating drain-to-bulk. These are simulated limit violations.
 Of the two legs' devices, the program switch is the most-stressed gate
-oxide and sets the legs' oxide-lifetime ceiling. It is not the most-stressed
-oxide on the die: the selected-row access device, at the 13.23 V
-gate-to-bulk recorded above, has a ceiling about four decades shorter under
-the same model. The per-device voltages and the leg ceiling, and the
+oxide and sets the legs' oxide-lifetime ceiling. Whether it is the
+most-stressed oxide on the die is open: the selected-row access device sees
+13.23 V gate-to-bulk (recorded above), and applying the model to that voltage
+over its full 0.21 µm² gives 2.8 µs, a full-area, full-gate-to-bulk-voltage
+scenario; the WL-to-BL and WL-to-CN maxima (7.23235 V, 8.97469 V) leave the
+field along the channel undetermined, so the physical lifetime ranking is open. The per-device voltages and the leg ceiling, and the
 access-device figure, are stated once in
 [OI-11](supply-domains-decision.md#oi-11). OI-11 gives a
 common-thickness reference ceiling and a shorter thickness-only corner figure
@@ -723,7 +725,7 @@ to establish cumulative bias exposure (§12).
 
 - In RTL simulation the raw resolution and FIRST bin are one period
   (50 ns at 20 MHz). The post-A2 route gives a provisional 52 ns bin under
-  an ideal clock. For a 1.8 V-class domain, use at least 53 ns for planning
+  an ideal clock. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum
   (time-to-breakdown decision §7.4). Establishing the bin width in silicon requires a
   qualified A2 clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer

@@ -380,7 +380,7 @@ the pre-A2 route and timed with SPEF-annotated routed STA at the same 15
 corners: ideal clock, zero output delay, no input delay on the
 asynchronous inputs, klayout-tools 0.8.0, OpenROAD `26Q3-1510-g6cb3f2b704`
 (`rtl/pnr/a2`, `rtl/sta/a2`; `rtl/README.md`, "A2: the post-A2 route").
-**It does not close 20 MHz.** At the 50 ns clock, `ss_125C_1v62` fails
+**It does not close 20 MHz at one corner, `ss_125C_1v62`; 14 of 15 corners (all five 3.3 V-class corners) pass.** At the 50 ns clock, `ss_125C_1v62` fails
 setup by 1.798 ns on 7 paths, six in the A2 datapath (`ttb_cnt[13]`,
 `ttb_cnt[15]`, `ttb_cnt[16]`, `ttb_time[10]`, `ttb_time[12]`,
 `ttb_time[15]`) and one in the `arm_cnt` carry chain, which is the worst;
@@ -431,17 +431,20 @@ For the assumed 3.3 V class the ideal-clock figure is the 50 ns
 (20 MHz) closure at `ss_125C_3v00`, and the `ss_125C_1v62` failure and the 52 ns
 re-quote are disclosed out-of-class evidence that sets no clock for any
 downstream row. Rows that need a figure for a 1.8 V-class domain (not ratified)
-use the 53 ns planning period below, not 52 ns.
+use the 53 ns planning assumption below, not 52 ns.
 
 **The nanosecond conversions here are provisional; the cycle counts are the
 normative figures.** The +0.202 ns margin is 0.39 % of the period and is
 smaller than the same corner's STA clock skew (0.415 ns) and the P&R
-route-stage skew (0.60608 ns), so with a propagated clock no period below about
-53 ns can be expected to survive, and 52 ns is the first whole nanosecond above
-the ideal-clock Fmax, not a period chosen with skew headroom. Until the
-propagated-clock run exists, quote capture timing in cycles and treat every ns
-figure above as an ideal-clock estimate with no headroom; where a ns planning
-figure for a 1.8 V-class domain is unavoidable, use at least 53 ns.
+route-stage skew (0.60608 ns), so a propagated clock could move the limiting path's
+slack in either direction. The signed capture-minus-launch delay of that path
+is not known from either report, so no minimum period is inferred from the
+skew figures. 52 ns is the first whole nanosecond above the ideal-clock Fmax,
+not a period chosen with skew headroom. Until the propagated-clock run exists,
+quote capture timing in cycles and treat every ns figure above as an
+ideal-clock estimate with no headroom; where a ns planning figure for a
+1.8 V-class domain is unavoidable, 53 ns is a planning assumption (one
+nanosecond above the 52 ns estimate), not a derived minimum.
 
 **Hold is equally unqualified.** The worst hold slack is +0.336 ns
 (`ff_n40C_5v50`), below the route's own 0.60608 ns clock skew, so a
@@ -458,8 +461,10 @@ establish the slack of the limiting path in either direction; the netlist
 puts the `arm_cnt[1]` to `arm_cnt[11]` path's launch and capture flops on
 different clock-tree branches. Qualifying 52 ns needs setup and hold at all
 15 corners from the routed DEF/SPEF with the pinned tool's
-`constraints.propagated_clock` option; that run has not been made. Running
-the capture at 20 MHz would need a timing-driven re-route of the A2
+`constraints.propagated_clock` option; that run has not been made. At 50 ns
+(20 MHz) 5 of 5 3.3 V-class corners and 14 of 15 corners overall pass; the one
+failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns). Closing
+20 MHz at that corner would need a timing-driven re-route of the A2
 datapath, including the `arm_cnt` carry chain (the worst path at 50 ns) and
 the `ttb_cnt`/`ttb_time` paths, which has not been done.
 
@@ -540,7 +545,7 @@ record taken with one is never pooled with one taken with the other
   eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
   hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
   guarantee spanning an eligible edge with margin, hold it high for at least
-  2 `clk` cycles (100 ns at 20 MHz, or 106 ns at the 53 ns planning period of a 1.8 V-class domain, for an analog front end that has no clock; section 7.4)
+  2 `clk` cycles (100 ns at 20 MHz, or 106 ns only if 53 ns is chosen as the planning period of a 1.8 V-class domain, for an analog front end that has no clock; section 7.4)
   while eligible edges remain. Holding
   `bd_detect` only until `prog_en` falls provides no setup margin if it rises
   just before the final eligible edge, and holding it high after `prog_en`
@@ -634,7 +639,7 @@ skew, so neither is qualified under a propagated clock.
   unqualified as setup, and cycles are normative. Still open: setup and hold
   at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,
   the A2 RTL routed at N = 3, and a timing-driven re-route if 20 MHz is
-  wanted; revisit the resolution choice with those results and the latency
+  wanted at the sole failing corner, `ss_125C_1v62`; revisit the resolution choice with those results and the latency
   under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current
   is observable at the `VPP` pad, so a bench current monitor and a scope

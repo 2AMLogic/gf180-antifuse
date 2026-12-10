@@ -251,11 +251,15 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
   thickness-only figure below (0.00279 s) the programmed width is 1.18 times the
   ceiling at 20 MHz and 1.22 times at 52 ns. These are **scenario ratios of
-  programmed width to ceiling, not exposure ratios**: the recorded results
-  hold only the min/max peaks, with no time-above-rating, and the 10.6518 V
-  figure is a peak, not the level held through the pulse (`XMSW` has its gate
-  at `VSS` and its drain at `VPP` for the pulse, which makes the exposure
-  comparable to the width, but that is not measured here). If the exposure
+  programmed width to ceiling, not exposure ratios**, i.e. hypothetical
+  full-width exposures: the recorded results hold only whole-run min/max
+  peaks, with no time-above-rating, and the 10.6518 V figure is a peak, not
+  the level held through the pulse. The netlist connects `XMSW`'s drain to
+  `RB_TOP`, its gate to `PG`, and its source and bulk to `VPP`
+  (`design/netlists/program_leg.spice`); in the `ride/high_cold` transient
+  finger 4 records -9.60775 V and +10.6518 V gate-to-drain, extrema of one
+  run, so the voltage trajectory and the time spent above rating are
+  unknown and no duration is inferred from the pulse width. If the exposure
   were the full width, one full-width pulse would exceed the ceiling and a
   campaign would have to be built from shorter pulses whose summed
   above-rating time stays under 2.79 ms. For a die 0.4 nm thinner (0.00067 s) a single
@@ -319,10 +323,13 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   The assumed E-model caveat above applies to both columns, and its
   dominant term is the assumed `bd_ebd` anchor, at about 3 decades per MV/cm,
   whose sensitivity is larger than the thickness term's and is not quantified
-  here. The assumed reference area `A0` is a second uncalibrated term: it
-  carries a factor of 5.8 of `XMSW`'s ceiling (0.118 s at `A0` against
-  0.0204 s at 14 µm²), and any other `A0` rescales every row of the table by
-  `(A0/A)^(2/3)`. **The Weibull shape `bd_beta` is a third uncalibrated term,
+  here. The assumed reference area `A0` is a second uncalibrated term: every
+  table entry already includes its device area, so with the model anchor and
+  device areas fixed, changing the reference area multiplies each existing
+  entry by `(A0_new/A0_old)^(2/3)`. Raising `A0` from 1 to 2 µm² takes
+  `XMSW`'s 14 µm² ceiling from 0.02035 s to 0.03231 s, a factor of 1.5874 that
+  applies to every row alike; the 0.118 s at `A0` is a different quantity (the
+  ceiling of a device of area `A0`), not a sensitivity of the table. **The Weibull shape `bd_beta` is a third uncalibrated term,
   and its documented alternative is larger than either.** The breakdown model
   note carries two shapes for this oxide: the defect-limited `bd_beta` 1.5 used
   here, and an intrinsic `beta_i = 0.4/nm × tox` = 6.08 at 15.2 nm
@@ -354,15 +361,20 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   junction stresses (`rsw_sb` and the `XMCL` drain-to-bulk).
 
   *Access device, outside the leg table.* The table covers the two legs. The
-  selected-row `nfet_06v0` access device is stressed harder than any leg
-  device: 13.23 V gate-to-bulk at the 9.60 V pad
-  (`spec/run3-bench-plan.md` §12), 8.70 MV/cm over 15.2 nm, so `t50` is
-  7.65 ms and the same model's per-instance 1e-6 ceiling is about 1.0 µs at
-  `A0` and about 2.8 µs at the Candidate 1 access area of 0.21 µm²
-  (0.30 × 0.70 µm, `design/netlists/cell_candidate1.spice`), about four decades
-  under `XMSW`'s 0.0204 s (five at `A0`). That exposure is the access-device overstress of #775 and is
-  not part of this item's acceptance bound; the leg bound above does not say
-  the program switch is the most-stressed oxide on the die.
+  selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage
+  than any leg device: 13.23 V at the 9.60 V pad
+  (`spec/run3-bench-plan.md` §12; recorded `ride/high_cold` maxima 13.2316 V
+  WL-to-bulk, 7.23235 V WL-to-BL and 8.97469 V WL-to-CN). **The 2.8 µs below is
+  a full-area, full-gate-to-bulk-voltage scenario**: it applies the model to
+  13.23 V across 15.2 nm (8.70 MV/cm, `t50` 7.65 ms) over the whole 0.21 µm²
+  Candidate 1 access area (0.30 × 0.70 µm,
+  `design/netlists/cell_candidate1.spice`), about 1.0 µs at `A0`. The
+  WL-to-BL and WL-to-CN maxima are lower, so the field along the channel is
+  undetermined and **the physical lifetime ranking of the access device
+  against `XMSW` is left open**; it is not shown to be shorter by any number
+  of decades. The access-device overstress is that of #775, is not part of
+  this item's acceptance bound, and the leg bound above does not say the
+  program switch is the most-stressed oxide on the die.
 
   | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest thickness-only corner ceiling (device area, isothermal) |
   |---|---|---|---|---|---|---|---|
