@@ -176,10 +176,13 @@ The shortest calculated time to initiation is 3.96 ms at the model's
 quantile floor (`ubd = 10⁻⁶`). The smallest recorded Monte Carlo draw was
 0.0008. Under these assumptions, a fresh cell held at or below 6 V across
 the oxide reaches neither initiation nor latch within the pre-A2 12.75 µs
-or the A2 maximum single pulse, 3.27675 ms at 20 MHz or 3.40782 ms at
-the provisional 52 ns ideal-clock estimate for the post-A2 route (bench
-plan §12). For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum
-(time-to-breakdown decision §7.4). At the same field and quantile, a
+or the A2 maximum single pulse, 3.27675 ms at 20 MHz (bench plan §12). The
+3.40782 ms figure at the provisional 52 ns ideal-clock estimate is for the
+post-A2 **N=32** route (time-to-breakdown decision §7.4), not for this
+demo: the demo's own A2 route has no STA, so its range stays in cycles
+(65,535) pending its own timing. For a 1.8 V-class domain, 53 ns is a
+planning assumption, not a derived minimum (time-to-breakdown decision
+§7.4). At the same field and quantile, a
 partly damaged cell has `(1 − D₀)` times the fresh-cell time left to
 initiation. At the quantile floor with `D₀ = 0.5`,
 that is about 1.98 ms, within A2's pulse range.

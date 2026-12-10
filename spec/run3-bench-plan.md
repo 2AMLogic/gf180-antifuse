@@ -727,8 +727,9 @@ to establish cumulative bias exposure (§12).
 **Limits.**
 
 - In RTL simulation the raw resolution and FIRST bin are one period
-  (50 ns at 20 MHz). The post-A2 route gives a provisional 52 ns bin under
-  an ideal clock. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum
+  (50 ns at 20 MHz). The post-A2 **N=32** route gives a provisional 52 ns bin under
+  an ideal clock; the nine-bit demo's own A2 route is untimed, so its bin
+  stays in cycles pending its own STA. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum
   (time-to-breakdown decision §7.4). Establishing the bin width in silicon requires a
   qualified A2 clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer
