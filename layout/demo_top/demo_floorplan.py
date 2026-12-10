@@ -76,8 +76,8 @@ PAD_CHANNEL = 10  # between the core and the reserved ring positions
 PAD_SIDE_UM, PAD_OPEN_UM = 80.0, 60.0  # the #210 record's bare pad, as layout/run3_top
 MATRIX_PITCH = (12, 9)  # Region I routed bit pitch (layout/array_core/regions.py: I.pitch)
 SITE_RULE = "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin"
-CELLS = {"Gmin": "layout/cell_candidate1/cell_candidate1.gds",
-         "G2x": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds"}
+CELLS = {"Gmin": "layout/array_core/pinned_cells/cell_candidate1.gds",
+         "G2x": "layout/array_core/pinned_cells/cell_candidate1_Amin_G2x.gds"}
 PLACED_GDS = {"digital_n3": "rtl/pnr/n3/antifuse_digital_top.gds", "legs": LEGS["path"], "array_3x3": ARRAY["path"]}
 PLACED_TARGETS = (("digital_n3", "digital_macro_bbox_target_um"), ("array_3x3", "array_macro_bbox_target_um"),
                   ("legs", "legs_bbox_target_um"))

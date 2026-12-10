@@ -8,20 +8,20 @@
     },
     "3.analog": {
       "file": "layout/cell_candidate1/drc_native_report.json",
-      "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
+      "content_hash": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb"
     },
     "4.analog": {
       "file": "layout/cell_candidate1/lvs_report.json",
-      "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
+      "content_hash": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb"
     },
     "11.analog": [
       {
         "file": "layout/cell_candidate1/erc_report.json",
-        "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
+        "content_hash": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb"
       },
       {
         "file": "layout/cell_candidate1/lvs_report.json",
-        "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4"
+        "content_hash": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb"
       }
     ],
     "9.digital": {
@@ -35,6 +35,14 @@
     "9.analog": {
       "file": "signoff/attestations/item-9-analog.json",
       "content_hash": "sha256:cb1aeea225c7bb04b37b62b1bd0143fcb32ba755e0fcb874cbbd2e2e5efff7d1"
+    },
+    "10.analog": {
+      "file": "signoff/attestations/item-10.json",
+      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
+    },
+    "10.digital": {
+      "file": "signoff/attestations/item-10.json",
+      "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
     }
   },
   "historical_evidence": {
@@ -68,7 +76,7 @@
     },
     "8.digital": {
       "file": "signoff/attestations/item-8-digital.json",
-      "content_hash": "sha256:6c8d6d3395afb72709927a5bd515e40a7d4a715327fd1b68fcdafb2b685ad6f4"
+      "content_hash": "sha256:1899da64e73ca63da1b733051fcdcb85090ff92f421c07b8e11c7d0886b76ca4"
     },
     "11.digital": [
       {
@@ -89,7 +97,7 @@
     {
       "file": "signoff/attestations/item-8-digital.json",
       "kind": "generic",
-      "content_hash": "sha256:317f38f96ec7823b9ad282900827c033b72055a130a47011bcc06c7edc50665e",
+      "content_hash": "sha256:5193f57dd0ae6e578ad3d5556eafb79ac402405fcb604a4c145beed1432a087b",
       "backs": "Routed N=32 digital characterization before the pump interface (#639) and A2 (#780)."
     },
     {
@@ -263,19 +271,19 @@
     {
       "file": "layout/cell_candidate1/pex/pex_report.json",
       "kind": "pex",
-      "content_hash": "sha256:47215526a4572ebd274a885ccbeac9977cdc3ac7e37cf5524f797f19e400a55d",
+      "content_hash": "sha256:89fa6e322bb816f3647d59a48e87436795ea4dd87264b00a50e2fd948d01d248",
       "backs": "klt pex --extract-only probe of the drawn cell_candidate1 bitcell, pinned to the GDS sha256 (issue #447); see layout/cell_candidate1/pex/README.md"
     },
     {
       "file": "layout/cell_candidate3/pex/pex_report.json",
       "kind": "pex",
-      "content_hash": "sha256:f1ea3dbe217b8b77c3e2a2361caba551326a19e4f10c570dc0b2ef12a7b79eb2",
+      "content_hash": "sha256:5c384422832e9ec9164965a81caaa62a8eb96cf506b247f52b658bd40cbca5ee",
       "backs": "klt pex --extract-only probe of the drawn cell_candidate3 bitcell, pinned to the GDS sha256 (issue #447); see layout/cell_candidate3/pex/README.md"
     },
     {
       "file": "layout/cell_candidate2/pex/pex_report.json",
       "kind": "pex",
-      "content_hash": "sha256:bcbce20a14a9ead57765b301fa0129d64f3cca8867684c6db8e5cc29d7adc218",
+      "content_hash": "sha256:def7490fdcc4d1291c9eb5e1db4b35fc7394762a9797e4fa04aa811e40bf53e1",
       "backs": "klt pex --extract-only probe of the drawn cell_candidate2 bitcell, pinned to the GDS sha256 (issue #447); see layout/cell_candidate2/pex/README.md"
     },
     {

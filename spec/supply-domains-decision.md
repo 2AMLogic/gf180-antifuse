@@ -166,41 +166,319 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`spec/cell-candidates.md` open questions; `spec/program-voltage-decision.md`
   "Reconsideration triggers"). Rows 3 to 5 carry no number until then, and
   this record is to be revisited when they exist.
-- <a name="oi-11"></a>**OI-11 Read-leg stress and sense-path coupling.** Qualify
-  the read leg's terminal stresses, the transient at the sense-amplifier
-  input and silicon lifetime at the proposed 9.60 V `VPP` pad bias
-  across the operating corners. The extracted
+- <a name="oi-11"></a>**OI-11 Leg oxide stress and sense-path coupling.**
+  Qualify the terminal stresses of the read leg and of the program leg's
+  switch and shifters, the transient at the sense-amplifier input and silicon
+  lifetime at the proposed 9.60 V `VPP` pad bias across the operating
+  corners. The extracted
   program transient with a 6.0 V pad reached a peak gate-to-source voltage
   magnitude of 6.415 V on each of the five read-switch fingers
   (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit,
   and 6.414 V source-to-bulk on each finger (`rsw_sb_f0` through `rsw_sb_f4`,
   a junction stress rather than an oxide stress), also over 6 V.
-  The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both
-  legs at 9.60 V. Across its five sentinel corners the worst transient
-  peak magnitudes are 10.3591 V gate-to-source on the 6 V read switch
-  (`low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL` clamp
-  (`high_hot`). These are simulated device-limit violations. Qualification
-  still requires the sense-input waveform and lifetime evidence.
+  The two extracted programming transients, `ext_vpp9p6_ride_b1m_vbd9`
+  (`ride`) and `ext_vpp9p6_vdd_b1m_vbd9` (`vdd`), both use an external
+  9.60 V DC supply at `VPP` and include both legs. The `vdd` bench holds the
+  selector rail `VDDH_I` at `VDD`, selects row 1 and column 1, and pulses
+  `PROG_EN` with a 1.5 µs flat top. The cell does not break down (`st_end` 0.00).
+  Across the five sentinel corners of **both** cases, the worst peaks are 10.4367 V
+  gate-to-source on the 6 V read switch (`release`, `vdd`; its `ride` worst is
+  10.3591 V at `low_line`) and 4.0267 V drain-to-bulk on the `XMCL`
+  clamp (`high_hot`, `ride`). The clamp exceeds the campaign's 3.3 V
+  comparison limit. Its reverse drain-junction rating still needs
+  qualification. The program switch and two of the four level
+  shifters (`XMLSP1`, `XMLSP2`) exceed the same 6.0 V limit by more than the
+  read switch does; the other two shifters exceed their rating but have lower
+  peaks than the read switch, `XMLSN1` by 1.5 mV and `XMLSN2` by 0.4 V (peaks
+  in the table below). Qualification still requires the sense-input
+  waveform and lifetime evidence.
 
-  *Acceptance bound (read-switch gate oxide).* No 9.60 V hold qualifies
-  until the cumulative time the read switch spends above its 6.0 V rating,
-  summed over every program pulse, retry and pump wait on one die, is shown
-  to stay below a stated ceiling. Under the repo's assumed E-model
-  (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm at 1 µs,
-  3 decades per MV/cm, Weibull `bd_beta` 1.5; assumed, not gf180 numbers),
-  10.3591 V across the 15.2 nm oxide is 6.82 MV/cm. That gives a median time
-  to breakdown of about 3.6e3 s and a 1e-6 per-instance quantile of about
-  0.45 s, which is the ceiling for this item. One full-width A2 pulse
-  (3.28 ms at 20 MHz) is about 1/140 of it, so a retry campaign reaches it
-  cumulatively. Qualification must therefore report the measured
-  above-rating time per pulse (not the programmed width), the retry count
-  that bounds the campaign, and their product against the ceiling. The
-  gf180mcu design manual allows excursions above the DC gate rating only at
-  a lifetime-bounded duty cycle it does not number; this bound is that
-  calculation under the assumed model and is replaced by silicon lifetime
-  data when it exists. It does not cover `rsw_sb` (junction) or the program
-  switch and shifters (bench plan §12).
+  *Model provenance.* The archived batch record names `gf180mcuD`. The
+  revision used by those jobs is unverified. The
+  [40-unit ngspice 47 archive](../sim/demo-pump-integration/records/pump-integration.json)
+  supplies the numerical claims in this item. Its extracted analog and pump
+  netlist hashes match the inputs. A
+  [separate pinned ngspice 47 replay](../verification/oi-11-ext-vpp-replay.md) of both 9.60 V
+  cases at all five sentinel corners matches all 1,800 signed leg terminal
+  extrema and the three selected access-device maxima used below at the
+  recorded precision. The replay checks the installed `gf180mcuD`
+  revision against the [repository pin](pdk-pin-decision.md).
+
+  This item is the single source for those leg-stress figures: the 6.0 V
+  pad read-switch voltages above, the 9.60 V per-device peaks and the
+  oxide-stress ceilings derived from them. `spec/architecture.md` §1.2 and
+  `spec/run3-bench-plan.md` §12 cite this item instead of repeating the
+  numbers (tightened 2026-12-07 from a read-switch-only bound on the
+  operator's ratification of PR #796; #857).
+
+  *6 V gate oxide: full-area field scenarios.* The 6.0 V device rating
+  still applies. Qualifying the proposed 9.60 V pad bias requires a
+  calibrated per-device assessment of oxide damage over the full bias
+  history of a die, including program pulses, retries and pump waits.
+  The table models each device's worst peak from the two 9.60 V cases as a
+  constant voltage across its full drawn gate area. During the controller's
+  pump wait, `prog_en` and the row and column selects stay low (bench plan §12).
+  The bench records terminal-voltage extrema over the whole transient.
+  Field histories during programming and pump wait remain open for
+  qualification. The shortest scenario lifetime is for the program switch
+  `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
+  in the per-corner sweep, below); the read switch is next, at
+  0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s. Each ceiling is a
+  per-instance 1e-6 quantile; the roll-up of that quantile to a die-level
+  probability over the number of instances of each device is not computed
+  here, and the bound is not a die-level yield claim. The
+  E-model these ceilings come from is **assumed** until gf180-specific TDDB
+  data exists (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm
+  at `bd_tref` 1 µs, `bd_gam` 6.9e-8 m/V, about 3 decades per MV/cm, Weibull
+  `bd_beta` 1.5; none is a gf180 number). The median time to breakdown is
+  `t50 = bd_tref × exp(−bd_gam × (E − bd_ebd))` with `E` the peak across
+  the 15.2 nm oxide of the 6 V flavor (`c2_bd_tox`). The quantile carries the
+  oxide-area term of this repo's breakdown model
+  ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §1,
+  `scripts/breakdown_oxide_model.py`, `quantile_factor`): the per-instance
+  1e-6 quantile of a device of gate area `A` is
+  `t50 × (ln(1/(1 − 1e-6)) / ln 2 × A0/A)^(1/bd_beta)`, with `A0` = 1 µm²,
+  **an assumed reference area**: it is the cell-capacitor default of the
+  breakdown model (§2 of that note), not an area at which `bd_ebd` was
+  characterized (nothing here is a gf180 measurement). At `A0` that factor is `1.277e-4`; for a
+  device of area `A` it is `1.277e-4 × (A0/A)^(2/3)` at `bd_beta` 1.5. The
+  area `A` is the drawn gate area `W × L` (one finger, `nf=1`, from
+  `program_leg.spice` and `read_leg.spice`; overlap and edge area are not
+  modelled): `XMSW` of the program leg 20 µm × 0.7 µm = 14 µm² (factor 0.172),
+  `XMLSP1`/`XMLSP2` 0.5 × 0.7 = 0.35 µm² (2.01), `XMLSN1`/`XMLSN2`
+  2 × 0.7 = 1.4 µm² (0.799) and the read switch 10 × 0.7 = 7 µm² (0.273).
+  For `XMSW`, 10.6518 V across 15.2 nm is 7.008 MV/cm, so
+  `t50 = 1 µs × exp(20.65) = 926 s`; the per-instance 1e-6 ceiling at `A0`
+  is `1.277e-4 × 926 s = 0.118 s` and at its 14 µm² it is
+  `0.118 s × 0.172 = 0.0204 s`. The field is 0.142 MV/cm above the read
+  switch's 6.866 MV/cm (10.4367 V), 0.42 decades and a factor of 2.7 in
+  `t50` under the model (read switch `t50` 2.46e3 s); with each device's own
+  area the read switch's ceiling is 0.0858 s (0.314 s at `A0`), a factor of 4.2
+  above `XMSW`'s. The two most stressed shifters (`XMLSP2`, `XMLSP1`) lie
+  between the two in field and `t50`; with their areas they (0.588 s and
+  0.604 s) fall above the read switch's ceiling, as do `XMLSN1` (0.253 s, a
+  field 1.5 mV below the read switch's) and `XMLSN2`, which is the least
+  stressed and has the longest ceiling (1.54 s).
+  One full-width A2 pulse is about 1/6.2 of the binding reference ceiling at
+  20 MHz (3.28 ms) and about 1/6.0 at the 52 ns clock of
+  `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
+  per-corner figure below (0.00279 s) the programmed width is 1.17 times the
+  ceiling at 20 MHz and 1.22 times at 52 ns, if the entire pulse holds
+  10.6518 V across the modeled gate area. The netlist connects `XMSW`'s drain to
+  `RB_TOP`, its gate to `PG`, and its source and bulk to `VPP`
+  (`design/netlists/program_leg.spice`); in the `ride/high_cold` transient
+  finger 4 records -9.60775 V and +10.6518 V gate-to-drain, extrema of one
+  run, so the voltage trajectory and the time spent above rating are
+  unknown. Under the same model at 14.6 nm and 14 µm², a constant 9.60 V
+  **across the oxide** gives a 402 ms lifetime. A 3.28 ms pulse at that field
+  uses about 0.82% of the modeled lifetime even though the entire pulse is
+  above rating. For a die 0.4 nm thinner, the constant-peak scenario ceiling
+  is 0.000676 s, so sustaining 10.6518 V for a full pulse gives ratios of
+  4.85 (20 MHz) to 5.04 (52 ns).
+  For each 6 V device, qualification must capture or bound the oxide field
+  over the exposed area through pulses, retries and waits, and integrate a
+  calibrated field-dependent damage rate over that history or justify a
+  conservative damage bound covering it. Record time above 6.0 V for the
+  device-rating check. The constant-field lifetimes alone establish no retry
+  count.
+
+  *Common-thickness reference, not a campaign limit.* The ceilings above hold
+  one 15.2 nm oxide for every device and corner, the typical NFET value
+  (`c2_bd_tox`). The PFETs (`XMSW` program switch, `XMLSP1`, `XMLSP2`) are
+  15.6 nm devices (`toxe` 1.56e-8 m), and the PDK's MOS corners move the effective thickness of
+  both polarities (`pfet_06v0_dtox` of -1 nm at `ff` and +1 nm at `ss`;
+  `nfet_06v0_tox` of -1 nm at `ff` and +1 nm at `ss`; the skewed `sf` corner,
+which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
+`nfet_06v0_tox` +0.75 nm, and `fs` the opposite signs, +0.67 and -0.75 nm). The fast corner
+  (`high_cold`, `ff`) is also where `XMSW` peaks. There its effective
+  thickness is 14.6 nm, the field is 7.296 MV/cm rather than 7.008, and the
+  same model gives 16.2 ms rather than 118 ms at `A0`, a factor of 7.3 that
+  the area term leaves unchanged (0.0204 s becomes 0.00279 s at 14 µm²).
+  Recomputing every device at each of the five sentinel corners with that
+  corner's own effective thickness and its own area (same peaks, same
+  E-model, still an estimate) gives the shortest ceilings in the last column
+  of the table, in table order 0.00279, 0.201, 0.207, 0.0202 and 0.180 s for
+  the five gate-to-drain rows, and 0.00343 s for the read switch's
+  gate-to-source pair: six values. Each is the minimum over both 9.60 V cases
+  and the five corners. The read
+  switch's figure comes from the `vdd` case's `high_cold`
+  `leg_mn_rsw_gs_f0` to `_f4` peak of 10.4123 V over the 14.2 nm `ff`
+  thickness (15.2 nm less 1.0 nm, `nfet_06v0_tox = -1e-9`), a field of
+  7.333 MV/cm and a `t50` of 98.4 s. In the `ride` case the same corner peaks
+  at 9.66862 V (ceiling 0.127 s). Across the five `vdd` corners, the magnitude
+  of the read switch's most negative gate-to-source voltage in each transient
+  ranges from 10.38 V to 10.44 V. At `release`, for example, finger 0 ranges
+  from −10.4367 V to −0.585672 V over the run.
+  `XMLSN2`'s figure (0.180 s) likewise comes from the `vdd` case's `high_cold`
+  peak of 9.8187 V (the `ride` case gives 9.6286 V and 0.453 s). The
+  read switch's per-corner ceiling is therefore 1.23 times `XMSW`'s
+  (0.00343 s against 0.00279 s): **the program switch has the shorter modeled
+  lifetime in this scenario, and the margin is within the stated model
+  uncertainty** (below), so qualification must carry both rows.
+  In the same external-pad sweeps the
+  read-switch gate-to-bulk magnitude peaks at 3.765 V (`ride/high_hot`),
+  while its gate-to-source magnitude peaks at 10.4367 V (`vdd/release`).
+  A physical lifetime ranking requires the oxide area exposed to each field
+  and the field history over that area. The `rsw_sb`
+  junction peak at `high_cold` in the `ride` case (9.66899 V) is within
+  0.4 mV of that case's gate-to-source peak, a coincidence and not the source
+  of any figure here. The common-thickness 0.0204 s
+  (0.118 s at `A0` before the area term; it applies the 15.2 nm NFET thickness to
+  the 15.6 nm PFETs, so at `XMSW`'s own nominal thickness the ceiling is 0.0705 s, about 3.5 times
+  higher, and the common-thickness figure is the conservative one, the binding order unchanged) stays as the reference arithmetic of
+  issue #857. **The campaign limit remains open.** Qualifying a retry budget
+  requires a calibrated damage model and a way to identify or bound the
+  die's corner. The per-corner column is isothermal and takes, at each corner, that
+  corner's own deterministic thickness offsets and its own peak voltage; it
+  does not isolate thickness. The PDK's
+  statistical thickness spread is not run. In the pinned PDK it is entirely
+  global (die-level): `pfet_06v0_tox` and `nfet_06v0_tox` are gated by
+  `sw_stat_global` and drawn once per run, with a 0.4 nm per-sigma term
+  (`mc_toxe`) shared by both polarities plus independent per-polarity terms
+  of 0.10 nm (PFET) and 0.13 nm (NFET). The mismatch library varies only
+  `delvto` and `mulu0` per instance and has no local oxide-thickness term. A
+  tox Monte Carlo must therefore keep the NFET and PFET thicknesses correlated
+  through the shared 0.4 nm draw, which also bears on the `XMSW`-versus-read-switch
+  comparison above (a PFET against an NFET, whose independent components are
+  only 0.10 and 0.13 nm). A die 0.4 nm
+  thinner would take `XMSW` from 0.00279 s to about 0.000676 s under the same
+  model, so a tox Monte Carlo is needed before any column is called a bound.
+  The assumed E-model caveat above applies to both columns. Its
+  `bd_ebd` anchor is assumed, not measured. The breakdown model note
+  ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §2)
+  attaches an *assumed* range of ±2 MV/cm to it, an assumption and not a
+  measured or sourced interval. With the committed field-acceleration
+  coefficient `bd_gam` = 6.9e-8 m/V, raising it by 1 MV/cm multiplies every
+  lifetime by `exp(6.9)` ≈ 992 (about 3 decades), so at fixed oxide field and
+  fixed `bd_gam` the assumed ±2 MV/cm moves every lifetime in this section by
+  a factor of about 10⁶ (`exp(13.8)` ≈ 9.8e5) in either direction, six
+  decades up or down. This is an anchor sensitivity only: the shape and
+  thickness terms below widen the spread further, and the physical lifetime
+  interval is unknown. That sensitivity is reported on its own and is
+  not ranked against the shape or thickness terms. The assumed reference area `A0` is a second uncalibrated term: every
+  table entry already includes its device area, so with the model anchor and
+  device areas fixed, changing the reference area multiplies each existing
+  entry by `(A0_new/A0_old)^(2/3)`. Raising `A0` from 1 to 2 µm² takes
+  `XMSW`'s 14 µm² ceiling from 0.02035 s to 0.03231 s, a factor of 1.5874 that
+  applies to every row alike; the 0.118 s at `A0` is a different quantity (the
+  ceiling of a device of area `A0`), not a sensitivity of the table.
+
+  **Weibull shape, field anchor and thickness have no common probability
+  basis for ranking their effects on lifetime.** The ±2 MV/cm anchor excursion
+  is an assumed range. The 14.6 nm and 14.2 nm `XMSW` cases compare the fast
+  PFET corner with a die 0.4 nm thinner at that corner (one standard deviation
+  of the shared thickness term). The Weibull shapes represent alternative
+  breakdown mechanisms. These scenarios give conditional lifetime ratios.
+  Ranking their contributions to uncertainty would require comparable probability
+  intervals or calibrated distributions for the three inputs. The breakdown model note gives a
+  defect-limited `bd_beta` of 1.5 and an intrinsic
+  `beta_i = 0.4/nm × tox` of 6.08 at 15.2 nm
+  ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §2).
+  Both the quantile factor and the area term scale as `1/bd_beta`; at the same
+  `t50` of 926 s, `XMSW`'s ceiling is 0.118 s at `A0` and 0.0204 s at 14 µm²
+  for `bd_beta` 1.5, and 101 s and 65.7 s for 6.08, 2.9 and 3.5 decades higher.
+  Taking 1.5 is a deliberate choice between the two tabulated shapes: it
+  gives the shorter ceilings of the two evaluated here (1.5 and 6.08), and it
+  is the shape the repo's model already carries as `bd_beta`. It is not the
+  shortest the model allows: the breakdown model note gives the defect-limited
+  shape an assumed range of 1 to 2 (§2), and a lower shape shortens the
+  ceilings further. At `bd_beta` 1 the same `XMSW` 14 µm² common-thickness
+  ceiling is 0.0954 ms against 20.4 ms at 1.5 (about 213 times shorter), and
+  the per-corner `high_cold` figure of 0.00279 s becomes 0.0131 ms; the factor
+  depends on device area, because the area term scales as `(A0/A)^(1/bd_beta)`.
+  The range 1 to 2 is an assumption, not a measured interval. It is not a
+  measured shape, and no column here is a bound until it is calibrated. **The model is isothermal.** It has no temperature term
+  (§1 of the breakdown model note), so the "corner" column ranks the PDK's
+  corners by each corner's own peak voltage and effective oxide thickness
+  and is **not a worst-corner claim**:
+  `high_cold` is the thinnest-oxide, highest-peak corner, not shown to be the
+  shortest lifetime. The corners lie 165 C apart (`high_cold` -40 C to `high_hot` 125 C),
+  and a thermally activated breakdown with an activation energy of 0.2 to
+  0.7 eV, a range given here only to size the omission, would cost the hot
+  corner roughly 2 to 6 decades against the cold one, more than the 1.7
+  decades between `XMSW`'s `high_cold` and `high_hot` ceilings (51.9 times:
+  10.6518 V over 14.60 nm against 10.0379 V over 14.93 nm, of which 0.48
+  decades is thickness and 1.23 decades is peak voltage), so `high_hot` could
+  bind instead. The minimum
+  of the column is therefore an isothermal per-corner figure until a temperature term
+  from gf180 data exists. The gf180mcu design manual allows excursions above
+  the DC gate rating only at a lifetime-bounded duty cycle it does not
+  number. The constant-field calculations above illustrate the model's
+  sensitivity. Qualification of any such duty cycle requires gf180 TDDB
+  data and the campaign damage assessment above. This departs from the
+  sibling gate-driver block's decisions, which decline the duty-cycle
+  allowance and bound overstress by a voltage margin; here the intended
+  peak is +77 % of the 6 V-class rating, so qualification needs a
+  lifetime-based limit that accounts for both field and duration.
+
+  *Junction qualification.* Across the two external-pad cases, the largest reverse
+  drain-to-bulk excursions are −10.0102 V for the program switch
+  (`ride/high_cold`), +10.3978 V for `XMLSN1` (`ride/release`), +10.0087 V for
+  `XMLSN2` (`ride/low_line`), −9.8498 V for `XMLSP1` (`vdd/low_line`) and
+  −9.67396 V for `XMLSP2` (`ride/low_line`). The read switch's reverse
+  source-to-bulk peak is +10.4354 V (`vdd/release`), and the clamp's reverse
+  drain-to-bulk peak is +4.02673 V (`ride/high_hot`). The −10.229 V
+  `XMLSP2` minimum belongs to the separate pump-driven
+  `pump_vdd_b1m_vbd9/high_cold` case.
+  The forward drain-to-bulk peaks are +0.791784 V for `XMLSP1`
+  (`ride/release`), +0.408345 V for `XMLSP2` (`ride/low_line`) and
+  +0.131386 V for the program switch (`vdd/high_cold`). The forward polarity
+  is negative for NFETs: −0.247106 V drain-to-bulk for `XMLSN1`
+  (`vdd/low_line`), −0.0730768 V drain-to-bulk for `XMLSN2`
+  (`ride/low_line`) and −0.177569 V source-to-bulk for the read switch
+  (`ride/high_cold`). The program switch and the four shifters also have
+  forward source-to-bulk excursions of at most 1.31 mV in magnitude.
+  The replay lists each signed peak. Voltage extrema establish neither
+  injection current nor damage. Qualification requires the applicable
+  reverse-voltage limits and separate evidence of forward-injection current
+  and duration against the applicable junction limits.
+
+  *Drain stress during conduction.* Across the same two cases and all five
+  corners, the largest absolute drain-to-source extrema are 10.0102 V for the
+  program switch (`ride/high_cold`), 9.17962 V for the read switch
+  (`vdd/release`) and, for the four shifters, 10.3977 V for `XMLSN1`
+  (`ride/release`), 10.0086 V for `XMLSN2` (`ride/low_line`), 9.84979 V for
+  `XMLSP1` (`vdd/low_line`) and 9.67395 V for `XMLSP2` (`ride/low_line`).
+  The read clamp `XMCL` reaches 1.74673 V drain-to-source (`ride/high_hot`).
+  The gf180mcu design manual ties hot-carrier degradation to the drain voltage
+  and the fraction of time the transistor conducts (§§14.1.2 and 14.1.4.1).
+  The recorded extrema alone leave unknown whether those voltages coincide
+  with drain current and for how long. **Open for qualification**: correlate
+  drain-to-source voltage with drain current and duration for these seven
+  devices over the pulse, retry and pump-wait sequence. No hot-carrier
+  lifetime is computed here and none of these figures bounds one.
+
+  *Access device, outside the leg table.* The table covers the two legs. The
+  selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage
+  than any leg device. At the 9.60 V pad in `ride/high_cold` the archived
+  and pinned replay maxima agree at 13.2316 V WL-to-bulk, 7.23235 V WL-to-BL
+  and 8.97469 V WL-to-CN. **The 2.19 µs below is
+  a full-area, full-gate-to-bulk-voltage scenario**: it applies the model to
+  13.23 V across 15.2 nm (8.70 MV/cm, `t50` 7.65 ms) over the whole 0.294 µm²
+  extracted access area (nine instances with `L=0.7U W=0.42U` in
+  `layout/demo_analog/pex/extracted.spice`, the 0.42 µm width the monitor in
+  `sim/demo-legs-post-layout/model.py` selects), about 0.97 µs at `A0`. The
+  historical schematic's 0.30 µm width (0.21 µm²,
+  `design/netlists/cell_candidate1.spice`) is a separate design assumption and
+  would give 2.75 µs; it is not the simulated geometry. The
+  WL-to-BL and WL-to-CN maxima are lower, so the field along the channel is
+  undetermined and **the physical lifetime ranking of the access device
+  against `XMSW` is left open**; it is not shown to be shorter by any number
+  of decades. The access-device overstress is that of #775, is not part of
+  this item's acceptance bound, and the leg bound above does not say the
+  program switch is the most-stressed oxide on the die.
+
+  | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Modeled field | `t50` | 1e-6 scenario ceiling (15.2 nm, full gate area) | Shortest per-corner scenario ceiling (full gate area, isothermal) |
+  |---|---|---|---|---|---|---|---|
+  | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (shortest)** | 0.00279 s (`high_cold`) |
+  | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.588 s | 0.201 s (`high_cold`) |
+  | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.604 s | 0.207 s (`high_cold`) |
+  | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.253 s | 0.0202 s (`high_cold`) |
+  | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.54 s | 0.180 s (`high_cold`, `vdd`) |
+  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.4367 V (`vdd`) | `release` | 6.866 MV/cm | 2.46e3 s | 0.0858 s | 0.00343 s (`high_cold`, `vdd`) |
+  | Read clamp `XMCL` (`nfet_03v3`, 3.3 V-class device) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
+  · [Program-leg netlist](../design/netlists/program_leg.spice)
   · [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
   · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
   · [Per-corner voltages](../sim/demo-pump-integration/records/pump-integration.json).
@@ -222,7 +500,8 @@ Ratify rows 1 to 17 and the domain-crossing rule as the single supply and
 return net inventory for this block. The SPI and logic domain must remain
 electrically isolated from the programming rail. Rule 3 requires both the
 digital read inhibit and protection of the sense amplifier from program-voltage
-transients. The simulated read-leg limit violations and the remaining
-qualification at the proposed 9.60 V pad bias are recorded in [OI-11](#oi-11).
+transients. The simulated leg overstress, campaign-limit comparisons and
+remaining qualification at the proposed 9.60 V pad bias are recorded in
+[OI-11](#oi-11).
 OI-1 through OI-11 are the named unresolved items. The `klt erc` supply
 spec follows this inventory once layout exists.

@@ -262,7 +262,7 @@ def reference_line(instance, nets, model, length, width, fingers=1):
 RES_SHEET_OHM_PER_SQUARE = 2000.0   # ppolyf_u_2k body in the 6.0 V area
 
 
-def cdl_line(line):
+def cdl_line(line, sheet=None):
     """Translate one repository GF180 subcircuit primitive to native CDL."""
     fields = line.split()
     if not fields or not fields[0].startswith("X"):
@@ -273,7 +273,8 @@ def cdl_line(line):
                 (field.split("=") for field in fields if field.startswith(("r_width=", "r_length=")))}
         # The deck computes the layout resistance from its sheet rho; the
         # schematic card carries no value, so state the same law explicitly.
-        ohms = RES_SHEET_OHM_PER_SQUARE * size["r_length"] / size["r_width"]
+        rho = (1000.0 if " ppolyf_u_1k" in line else RES_SHEET_OHM_PER_SQUARE) if sheet is None else float(sheet)
+        ohms = rho * size["r_length"] / size["r_width"]
         area = size["r_length"] * size["r_width"]
         edge = 2 * (size["r_length"] + size["r_width"])
         body = (body.replace("r_width=", "W=").replace("r_length=", "L=")

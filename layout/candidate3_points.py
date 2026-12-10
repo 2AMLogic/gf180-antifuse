@@ -6,7 +6,7 @@ widths. Each entry gives the cell name and both drawn widths. The per-point
 generators share the signed straps, markers and ring geometry. The klt flow
 (`klt gen` mos_array + tap ring, `klt draw` straps and marker, `klt gen-compose`
 explicit placement, gf180mcu) and the `--check` byte-compare run in
-`bitcell_gen.py`, unchanged; pin klt with `uvx --from klayout-tools==0.8.0`.
+`bitcell_gen.py`, unchanged; pin klt with `uvx --from klayout-tools==0.10.0 --with klayout==0.30.13`.
 
 Capacitor widths are the levels ratified in
 `spec/capacitor-geometry-decision.md`: Minimum W = 1.0 um (the PDK runset's
@@ -14,13 +14,9 @@ Capacitor widths are the levels ratified in
 the held L = 0.28 um; 2x doubles the area exactly (2.0 x 0.28 = 0.56 um2
 against 1.0 x 0.28 = 0.28 um2). The access widths are 0.42 and 0.84 um.
 
-Unlike candidate 1 (layout/candidate1_points.py), the access block's tap ring
-is drawn at the raised generator padding `RING_PAD_ACC` (acc block only):
-this pfet + medium_voltage pairing misses two native-deck well/Dualgate rules
-at the generator default, and the padding raises the acc ring (and its TAP_N
-pad) by `DPAD` on all four sides -- hence `DX`, `y_tap_acc` and the VB flat
-band's min edge all track `DPAD`, and the strap shapes split by W_CAP
-(flat vs stacked VB).
+The standalone access ring uses the 0.5 um generator default verified across
+all four splits in ring-padding-sweep-klt-0.10.0.json. The array generators
+import their frozen 1.29 um masters from array_core/pinned_cells.
 
 Ports (text labels on Metal1): BL (access source), WL (access gate),
 PL (shorted capacitor diffusion pads), VB (both tap rings, strapped).
@@ -33,59 +29,9 @@ import bitcell_gen as bg  # noqa: E402  shared klt flow + --check (layout/bitcel
 
 # Shared constants, identical at every ratified split point.
 L_ACC = 0.55       # um, 6 V device drawn length (schematic lacc)
-RING_PAD_ACC = 1.29  # um, acc-block generator ring_padding_um. All points
-                     # pair pfet with medium_voltage exactly the same way, so
-                     # the generator default 0.5 draws the same defective acc
-                     # block: N-well 0.15 um inside the N+ tap ring (native
-                     # DF.4d_MV wants 0.16 overlap) and a Dualgate marker
-                     # missing COMP enclosure (DV.6, 0.24 um) -- both
-                     # generator-owned (#297, upstream
-                     # 2AMLogic/klayout-tools#6503). 1.29 is the smallest
-                     # padding that clears both on the COMPOSED cell,
-                     # bisected in 0.01 um steps at
-                     # DX = 4.8 + (RING_PAD_ACC - 0.5) (native rule counts,
-                     # klt drc --engine klayout, klayout-tools 0.9.2):
-                     # 0.5 -> DF.4d_MV x5 + DV.6 x1 (the committed pre-fix
-                     # state); 1.0 -> DF.4d_MV x9 + DV.6 x1 + DV.7 x1 (worse
-                     # -- the counts are non-monotonic in padding:
-                     # DF.4d_MV 5 -> 9 -> 0 across 0.5/1.0/1.05); 1.05-1.28
-                     # -> both clear but DV.3 x5 appears ("Min. Dualgate to
-                     # COMP space [unrelated]: 0.24 um" -- the raised ring's
-                     # N+ escapes the core-anchored Dualgate marker; the
-                     # window spans the whole 1.05-1.28 range); 1.29 -> clean
-                     # of all three; 1.28, one step below, still reports
-                     # DV.3 x5 (minimality evidence); 1.30-1.40 stay clean,
-                     # so 1.29 is the floor, not a window edge. The cap block
-                     # keeps the default: it draws no Dualgate marker and its
-                     # well overlap is legal. The generator response is the
-                     # one filed upstream (public tracker, generic
-                     # description): 2AMLogic/klayout-tools#6503; the
-                     # per-cell story is in layout/README.md. On klt 0.10.0,
-                     # which ships #6503, the padding was re-derived by sweep
-                     # (#448: layout/cell_candidate3/sweep_ring_padding.py,
-                     # record ring-padding-sweep-klt-0.10.0.json): the four
-                     # rules fire at no drawn padding from 0.00 to 1.40 um at
-                     # any split point, and the generator's 0.5 default is
-                     # clean at every point. The committed streams stay on
-                     # this 1.29 um klt 0.9.2 generation until the arrays
-                     # built from these cells move with them.
-DPAD = RING_PAD_ACC - 0.5  # um, how far the raised acc ring moves out on all
-                           # four sides (measured: acc-block bbox
-                           # (-1.23,-1.23)-(2.78,3.07) at 0.5 ->
-                           # (-2.02,-2.02)-(3.57,3.86) at 1.29, klt gen
-                           # mos_array 0.8.0; TAP_N centre 2.70 -> 3.49,
-                           # U0_S/D/G untouched -- the acc block is
-                           # parameter-identical at both points, so #297's
-                           # block-level measurements carry over).
-DX = 4.8 + DPAD  # um, cap-block x offset. Grows with the acc ring so the
-                 # proven 0.79 um ring-to-ring gap is kept (4.8 at the
-                 # default padding; DX = 4.2, a 0.19 um gap, violated
-                 # nwell.space.1 historically -- measured on cell_candidate3/,
-                 # whose pre-#297 literal DX = 5.59 is this same expression
-                 # evaluated at RING_PAD_ACC = 1.29). The access block sits
-                 # at (0,0), the cap block at (DX,0). Access S (BL) is at
-                 # x=0.21 and D (CN) at x=1.34; cap S/D at DX+0.21 / DX+1.07.
-                 # Ring gaps face each other.
+RING_PAD_ACC = 0.5  # um, standalone access-ring padding (#448)
+DPAD = RING_PAD_ACC - 0.5  # um, tap displacement relative to the default ring
+DX = 4.8 + DPAD  # um, capacitor offset preserving the 0.79 um ring-to-ring gap
 
 # Measured capacitor-block TAP_N pad centre per device width (klt gen
 # mos_array): the centre is W + 2.28 um at both widths the grid draws (3.28

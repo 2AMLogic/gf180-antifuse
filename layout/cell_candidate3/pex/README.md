@@ -1,6 +1,6 @@
 # cell_candidate3 signed post-layout extraction
 
-The PMOS capacitor has CN on its gate and PL on diffusion. The access drain reaches CN. The PEX report records a biased body and no floating devices. The GDS SHA-256 is `a388126da5fb2220a6c4595872dc16f03295fc5a78cd493933d56560be9b1610`. The extracted SPICE SHA-256 is `b1361a90e71e0bb58f6e2db179a0a8ab32da567c68c3e7df9d16b044f6e9c50f`.
+The PMOS capacitor has CN on its gate and PL on diffusion. The access drain reaches CN. The PEX report records a biased body and no floating devices. The GDS SHA-256 is `88700f1aea8de39c853c3058020300a2f101e414fee5d6288917ba5c2438b029`. The extracted SPICE SHA-256 is `8186da28d7831e0f35e632f873eed62bafc098ffe44294707e886d7d4dcf58cf`.
 
 The signed regression, extractor revision, reproduction instructions and three-cell ±1 V controls are in [the layout verification record](../../README.md#signed-mos-capacitors-in-the-drawn-cells).
 

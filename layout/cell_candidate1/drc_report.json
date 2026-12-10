@@ -5,7 +5,7 @@
     "scope": "repo"
   },
   "deck": "gf180mcu",
-  "dbu_um": 0.0005,
+  "dbu_um": 0.001,
   "status": "clean",
   "violation_count": 0,
   "rule_counts": {},
@@ -15,6 +15,7 @@
   "violations": [],
   "coverage": {
     "deck_layers": [
+      "11/39",
       "12/0",
       "21/0",
       "22/0",
@@ -39,6 +40,8 @@
       "75/0",
       "80/5",
       "81/0",
+      "100/8",
+      "108/5",
       "110/5",
       "112/1",
       "115/5",
@@ -46,8 +49,11 @@
       "117/10",
       "125/5",
       "127/5",
+      "166/5",
       "167/5",
       "204/0",
+      "210/0",
+      "226/0",
       "241/0"
     ],
     "layers_checked": [
@@ -59,11 +65,11 @@
       "34/0",
       "35/0",
       "36/0",
-      "55/0"
+      "55/0",
+      "166/5"
     ],
     "layers_in_stream_without_rules": [
-      "34/10",
-      "166/5"
+      "34/10"
     ],
     "rules_checked": [
       "comp.coverage.1",
@@ -74,6 +80,7 @@
       "comp.tap_distance.psub.lv.1",
       "comp.tap_distance.psub.mv.1",
       "comp.width.1",
+      "comp.width.moscap.1",
       "comp.width.mv.1",
       "contact.ongrid.1",
       "contact.space.1",
@@ -120,7 +127,9 @@
       "diode_mk.ongrid.1",
       "dnwell.ongrid.1",
       "drc_bjt.ongrid.1",
+      "efuse_mk.enclosing.lvs_source.1",
       "efuse_mk.ongrid.1",
+      "efuse_mk.space.1",
       "esd.area.1",
       "esd.holes_area.1",
       "esd.overlap.comp.1",
@@ -129,6 +138,7 @@
       "esd.space.1",
       "esd.width.1",
       "fusetop.ongrid.1",
+      "ldmos_xtor.enclosing.mvpsd.1",
       "metal1.separation.guard_ring_mk.1",
       "metal2.enclosing.via2.1",
       "metal2.separation.guard_ring_mk.1",
@@ -157,6 +167,10 @@
       "mim.enclosing.via4.1",
       "mim.space.1",
       "mim_l_mk.ongrid.1",
+      "mvpsd.ongrid.1",
+      "mvsd.ongrid.1",
+      "mvsd.separation.dnwell.1",
+      "mvsd.width.1",
       "nwell.enclosing.comp.1",
       "nwell.ongrid.1",
       "nwell.separation.guard_ring_mk.1",
@@ -164,6 +178,11 @@
       "pad.enclosing.metal5.1",
       "pad.ongrid.1",
       "plfuse.ongrid.1",
+      "plfuse.separation.comp.1",
+      "plfuse.separation.esd.1",
+      "plfuse.separation.nplus.1",
+      "plfuse.separation.resistor.1",
+      "plfuse.separation.sab.1",
       "poly2.enclosing.sab.1",
       "poly2.separation.guard_ring_mk.1",
       "pplus.enclosing.comp.1",
@@ -186,7 +205,7 @@
     "voltage_domain_warnings": [
       {
         "marker": "55/0",
-        "description": "Dualgate (55/0) marks gf180mcu's 5V/6V thick-oxide voltage domain. This curated deck models it for the DF.1a/DF.3a COMP width/space rules, the Dualgate DV.2/DV.5 width/space rules (issue #3791) and (issue #1111) MOS device recognition/model binding (nfet_06v0/pfet_06v0 under --pdk) only; the other Dualgate DV rules and _MV columns are listed in coverage.unmodeled_rules, and every other DRC rule still applies the 3.3V/_LV thresholds regardless of Dualgate's presence (e.g. DF.6 COMP extend beyond gate 0.24 vs. 0.40, PL.5a/PL.5b field poly to COMP 0.10 vs. 0.30 -- all in um, and neither transcribed in this deck yet). The DF.13/DF.14 tap-distance rules read it as the MV (15 um) selector (comp.tap_distance.{nwell,psub}.mv.1)."
+        "description": "Dualgate (55/0) marks gf180mcu's 5V/6V thick-oxide voltage domain. This curated deck models it for the DF.1a/DF.3a COMP width/space rules, the Dualgate DV.2/DV.5 width/space rules (issue #3791), (issue #1111) MOS device recognition/model binding (nfet_06v0/pfet_06v0 under --pdk) and (issue #8351) the ppolyf_u_{1k,2k,3k}_6p0 poly-resistor selection; the other Dualgate DV rules and _MV columns are listed in coverage.unmodeled_rules, and every other DRC rule still applies the 3.3V/_LV thresholds regardless of Dualgate's presence (e.g. DF.6 COMP extend beyond gate 0.24 vs. 0.40, PL.5a/PL.5b field poly to COMP 0.10 vs. 0.30 -- all in um, and neither transcribed in this deck yet). The DF.13/DF.14 tap-distance rules read it as the MV (15 um) selector (comp.tap_distance.{nwell,psub}.mv.1)."
       }
     ],
     "unchecked_rules": [],
@@ -204,8 +223,11 @@
       "7.8 Nplus",
       "7.9 Pplus",
       "9.1 Bond Pad",
+      "EF",
       "ESD",
       "GR",
+      "MDN",
+      "MDP",
       "OFFGRID",
       "SB"
     ],
@@ -235,6 +257,30 @@
       "DV.7",
       "DV.8",
       "DV.9",
+      "EF.01",
+      "EF.02",
+      "EF.03",
+      "EF.04a",
+      "EF.04b",
+      "EF.04c",
+      "EF.04d",
+      "EF.05",
+      "EF.06",
+      "EF.07",
+      "EF.08",
+      "EF.09",
+      "EF.10",
+      "EF.11",
+      "EF.12",
+      "EF.13",
+      "EF.15",
+      "EF.16a",
+      "EF.16b",
+      "EF.18",
+      "EF.19",
+      "EF.21",
+      "EF.22a",
+      "EF.22b",
       "ESD.10",
       "ESD.3a",
       "ESD.3b",
@@ -256,6 +302,76 @@
       "M3.2b",
       "M4.2b",
       "M5.2b",
+      "MDN.10a",
+      "MDN.10b",
+      "MDN.10c",
+      "MDN.10d",
+      "MDN.10ei",
+      "MDN.10eii",
+      "MDN.10f",
+      "MDN.11",
+      "MDN.12",
+      "MDN.13a",
+      "MDN.13b",
+      "MDN.13c",
+      "MDN.13d",
+      "MDN.15a",
+      "MDN.15b",
+      "MDN.17",
+      "MDN.2a",
+      "MDN.2b",
+      "MDN.3a",
+      "MDN.3b",
+      "MDN.4a",
+      "MDN.4b",
+      "MDN.5ai",
+      "MDN.5aii",
+      "MDN.5b",
+      "MDN.5c",
+      "MDN.6",
+      "MDN.6a",
+      "MDN.7",
+      "MDN.7a",
+      "MDN.8a",
+      "MDN.8b",
+      "MDN.9",
+      "MDP.1",
+      "MDP.10",
+      "MDP.10a",
+      "MDP.10b",
+      "MDP.11",
+      "MDP.12",
+      "MDP.13a",
+      "MDP.13b",
+      "MDP.13c",
+      "MDP.15",
+      "MDP.16a",
+      "MDP.16b",
+      "MDP.17a",
+      "MDP.17c",
+      "MDP.1a",
+      "MDP.2",
+      "MDP.3",
+      "MDP.3ai",
+      "MDP.3aii",
+      "MDP.3b",
+      "MDP.3c",
+      "MDP.3d",
+      "MDP.4",
+      "MDP.4a",
+      "MDP.4b",
+      "MDP.5",
+      "MDP.5a",
+      "MDP.6a",
+      "MDP.7",
+      "MDP.8",
+      "MDP.9a",
+      "MDP.9b",
+      "MDP.9c",
+      "MDP.9d",
+      "MDP.9ei",
+      "MDP.9eii",
+      "MDP.9f",
       "MSLOT.1",
       "MSLOT.2",
       "MSLOT.3",
@@ -283,6 +399,25 @@
       "NW.5_MV",
       "NW.6_MV",
       "NW.7_MV",
+      "PAD.1",
+      "PAD.10",
+      "PAD.11",
+      "PAD.12",
+      "PAD.13",
+      "PAD.14",
+      "PAD.15",
+      "PAD.16",
+      "PAD.17",
+      "PAD.18",
+      "PAD.19a",
+      "PAD.19b",
+      "PAD.2",
+      "PAD.20",
+      "PAD.5",
+      "PAD.6",
+      "PAD.7",
+      "PAD.8",
+      "PAD.9",
       "PL.1_MV",
       "PL.1a_MV",
       "PL.2_MV",
@@ -319,6 +454,7 @@
       "comp.tap_distance.psub.lv.1",
       "comp.tap_distance.psub.mv.1",
       "comp.width.1",
+      "comp.width.moscap.1",
       "comp.width.mv.1",
       "contact.ongrid.1",
       "contact.space.1",
@@ -391,7 +527,15 @@
         "reason": "no_applicable_geometry"
       },
       {
+        "id": "efuse_mk.enclosing.lvs_source.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
         "id": "efuse_mk.ongrid.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "efuse_mk.space.1",
         "reason": "no_applicable_geometry"
       },
       {
@@ -424,6 +568,10 @@
       },
       {
         "id": "fusetop.ongrid.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "ldmos_xtor.enclosing.mvpsd.1",
         "reason": "no_applicable_geometry"
       },
       {
@@ -539,6 +687,22 @@
         "reason": "no_applicable_geometry"
       },
       {
+        "id": "mvpsd.ongrid.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "mvsd.ongrid.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "mvsd.separation.dnwell.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "mvsd.width.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
         "id": "nwell.enclosing.comp.1",
         "reason": "no_applicable_geometry"
       },
@@ -564,6 +728,26 @@
       },
       {
         "id": "plfuse.ongrid.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "plfuse.separation.comp.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "plfuse.separation.esd.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "plfuse.separation.nplus.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "plfuse.separation.resistor.1",
+        "reason": "no_applicable_geometry"
+      },
+      {
+        "id": "plfuse.separation.sab.1",
         "reason": "no_applicable_geometry"
       },
       {
@@ -641,19 +825,44 @@
     ],
     "unknown": [],
     "nothing_checked": false,
-    "nothing_checked_reasons": []
+    "nothing_checked_reasons": [],
+    "approximated_rules": [
+      {
+        "rule": "comp.tap_distance.psub.lv.1",
+        "class": "whole_polygon_selection",
+        "description": "D1: selection is of whole active polygons that do not interact with the tap reach region, so a long active with one end near a tap is legal; the check under-reports monotonically and a violation count of 0 does not establish the DRM DF.13/DF.14 every-point-within-distance form"
+      },
+      {
+        "rule": "comp.tap_distance.psub.lv.1",
+        "class": "non_complement_voltage_selection",
+        "description": "D3: the lv (touching neither v5_xtor nor dualgate) and mv (overlapping dualgate) selections are not complements; active touching v5_xtor without dualgate is evaluated by neither voltage column"
+      },
+      {
+        "rule": "comp.tap_distance.psub.mv.1",
+        "class": "whole_polygon_selection",
+        "description": "D1: selection is of whole active polygons that do not interact with the tap reach region, so a long active with one end near a tap is legal; the check under-reports monotonically and a violation count of 0 does not establish the DRM DF.13/DF.14 every-point-within-distance form"
+      },
+      {
+        "rule": "comp.tap_distance.psub.mv.1",
+        "class": "non_complement_voltage_selection",
+        "description": "D3: the lv (touching neither v5_xtor nor dualgate) and mv (overlapping dualgate) selections are not complements; active touching v5_xtor without dualgate is evaluated by neither voltage column"
+      }
+    ]
   },
+  "top": "cell_candidate1",
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:0eb6df1bafc5106ec50bd58479dbd7cda36bb685f1ef18cd3a2244a6e7e48666",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true
     },
     "input": {
-      "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+      "content_hash": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
       "role": "layout"
     },
     "klayout_version_mismatch": false

@@ -75,12 +75,18 @@ the input pins for digital items 1–4, 7, 8 and 11 under `historical_evidence`.
 The pin checker still verifies those inputs, including the LVS GDS, P&R
 synthesized netlist, normalized SDF and characterization report. The
 `supporting_evidence` entry for item 8 separately pins the envelope bytes.
-The current grade uses the `evidence` section. See the
+The current grade uses the `evidence` section. A post-A2 synthesized
+netlist, route and 15-corner routed STA exist under `rtl/synth/a2`,
+`rtl/pnr/a2` and `rtl/sta/a2` (issue #857; [the A2
+route](../rtl/README.md#a2-the-post-a2-route-issue-857)): they support 52 ns
+as an ideal-clock estimate (`clock_mode=ideal`; propagated-clock
+qualification is still open, see OPEN-D3), and support 20 MHz at 14 of 15 corners (all five 3.3 V-class corners; the sole failing corner is `ss_125C_1v62`, seven setup violations, -1.79781 ns), and are not cited in this manifest yet, so no grade changes.
+See the
 [A2 signoff decision](../spec/time-to-breakdown-decision.md#79-signoff-evidence-for-the-a2-revision).
 
 ## Current verdict
 
-`tier: null` — **6 of 22 T1 items met** (five analog and one digital),
+`tier: null` — **8 of 22 T1 items met** (six analog and two digital),
 graded against `design-evidence-tiers.md` at
 `sha256:a26b90262320d0fbd32b3f549a02b6300832706041797a559d8bf6bdb62efdc7`
 (the copy bundled in klayout-tools `0.8.0`, which is the
@@ -95,76 +101,47 @@ changes either, this paragraph moves with it.
 | 1.digital Design sources | unmet, `no_evidence` | The pre-A2 source inventory and synthesis replay are archived. A2 needs a synthesized netlist matching its RTL. |
 | 2.analog Layout | met | The [addressed 32 × 32 analog array](../layout/array_32x32/README.md) contains 1,024 cells and all 128 selector pairs. The [layout attestation](../layout/array_32x32/layout.attest.json) compares a fresh rebuild with the committed GDS, pins its SHA-256 and records the generating command. This covers the array-level scope of the 2026-10-13 operator ruling. DRC, LVS, characterization, RC and die assembly have their own evidence. |
 | 2.digital Layout | unmet, `no_evidence` | The layout attestation covers the pre-A2 routed GDS. A2 awaits place-and-route. |
-| 3.analog DRC clean | unmet, `check_failed` | `layout/cell_candidate1/drc_native_report.json`, a plain native-deck `klt drc` envelope (`status: violations`, 5 findings as of 2026-11-18 -- `DBU` x1 and the die-level density rules `M2.4`/`M3.4`/`MT30.7`/`PL.8`; klayout-tools `0.9.2`, KLayout `0.30.13`, `--deck-var decks=all,-mslot`), pinned to the same GDS sha256 the curated report was pinned to. `DBU` is the klt stream-writer GDS-DBU default, owned upstream (2AMLogic/klayout-tools#5721); the density rules fire on any standalone cell and are settled by the die-level assembly (#211), outside the PCell exception's limits (`spec/pdk-pcell-drc-exception-decision.md`, "Limits"). The curated-deck report (`drc_report.json`, `status: clean`) remains committed and fresh; the 2026-10-13 operator ruling that accepted it as evidence for this row only is superseded for this row by the native runset's verdict -- see "Item 3 (analog)" below. |
+| 3.analog DRC clean | unmet, `check_failed` | The cited Candidate 1 native report records 0.001 µm, zero `DBU` findings and four density findings, one each of `M2.4`, `M3.4`, `MT30.7` and `PL.8`. |
 | 3.digital DRC clean | unmet, `no_evidence` | The historical routed GDS passed DRC. A2 awaits a check of its own routed layout. |
-| 4.analog LVS clean | met | `layout/cell_candidate1/lvs_report.json`, `status: match`, pinned to the GDS sha256. The MOS capacitor is unsubstituted (no `device_map`, no waiver). Read the report's warnings before relying on it: capacitor `A`/`P` and `C` are not compared (`layout/README.md`, "LVS"). Regenerated with the released `klayout-tools==0.8.0` (`provenance.klt_version: 0.8.0`, issue #196); the earlier report came from a dev build. `VB` appears paired in `net_correspondence`. |
+| 4.analog LVS clean | met | Candidate 1 LVS matches its reference on the regenerated GDS. The `device_parameter_coverage` field discloses that capacitor C, A and P are uncompared. |
 | 4.digital LVS clean | unmet, `no_evidence` | The LVS match covers the pre-A2 GDS and routed netlist. A2 awaits its own extraction and comparison. The historical check and fault controls are documented in `spec/digital-lvs-well-pins-decision.md`. |
 | 8.digital Characterization | unmet, `no_evidence` | The historical pre-#639, pre-A2 N=32 [routed characterization](../rtl/characterization/REPORT.md) binds Fmax, area and power at 15 PVT corners to the SPI, sequencer and address-decoder results, including the same-SDF 25 ns controls. |
 | 7.digital Post-layout simulation | unmet, `no_evidence` | The pre-A2 routed netlist passed 21/21 at TT/25 °C/1.8 V with partial SDF annotation and a 50 ns clock. A2 awaits post-layout simulation. See the [coverage and replay instructions](../rtl/README.md#post-route-simulation-with-sdf-timing). |
 | 9.digital Testbenches shipped | met | `klt signoff --attest 9` passed 11/11 checks over `signoff/inventories/item-9-digital.json`, including the shared simulator verdict helper. The manifest pins the inventory digest. The attested cold start runs the A2 SPI, decoder and port-only cocotb benches. The inventory also pins the mutation runner as a shipped file. |
 | 9.analog Testbenches shipped | met | `signoff/attestations/item-9-analog.json`, a `klt signoff --attest 9` envelope (`status: pass`, 151/151 checks) over `signoff/inventories/item-9-analog.json`; the manifest pins the inventory's sha256. Covers the analog partition: the 148 committed bench decks and `klt sim` request manifests under `sim/*/testbench/` (array-slice-bench, cell-device-characterization, integrated-transition) and `design/tb/`. Disclosed gap: the five `sim/` experiments that generate their benches at run time from committed Python -- `cell-breakdown-model`, `hv-pad-protection`, `program-bias-scheme`, `program-read-legs`, `programming-yield`, each driven by its `run_experiment.py` -- have no `testbench/` directory, so their generated benches are not cited; what the tree keeps of them are per-run records, not cited benches: generated corner decks under `corners/<record-id>/` (`cell-breakdown-model`, `program-bias-scheme`, `programming-yield`, each as a `body.spice` + `request.json` pair; the per-corner `.cir` expansions that `cell-breakdown-model` and `program-bias-scheme` also keep `.include` a netlist from the ephemeral job directory of the run that produced them), `netlist-snapshots/` (DUT netlists for those three; the snapshotted benches themselves for `program-read-legs`), and for `hv-pad-protection` only `records/*.md`. The attested `cold_start` is `design/run_analog_cold_start.sh` (typical-corner elaboration and mechanism checks only, `local_only`: needs ngspice + the pinned PDK, no xschem, no grid). Pins: gf180mcu @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (from `design/lib-pdk-root.sh` / `spec/pdk-pin-decision.md`), klt 0.8.0, ngspice 47. See "Items 1 and 9 (analog)" below. |
-| 10.analog Repo hygiene | unmet, `no_evidence` | The shared hygiene attestation pins earlier versions of the README, CI workflow and architecture. Re-attestation is tracked in #807. |
-| 10.digital Repo hygiene | unmet, `no_evidence` | The same repository-wide hygiene attestation as `10.analog` awaits refresh (#807). |
-| 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.8.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
+| 10.analog Repo hygiene | met | `signoff/attestations/item-10.json`, a `klt signoff --attest 10` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-10.json`; the manifest pins the inventory's sha256. Repo-level evidence, cited once per partition: seven `hygiene` files present and sha256-pinned in the envelope (`README.md`, `LICENSE`, `.github/workflows/ci.yml` and the four spec documents `README.md`'s table cites) and three `audit` commands passing from the repository root -- `npm run check:ci`, `./signoff/verify.sh`, `./design/check-netlists.sh` -- the same offline checks the workflow's `design netlist checks` job runs. Re-attested on 2026-12-08 (#807). See "Item 10 (both partitions)" below. |
+| 10.digital Repo hygiene | met | The same envelope and inventory pin as `10.analog`: `signoff/attestations/item-10.json`. |
+| 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.10.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
 | 11.digital Power delivery (structural) | unmet, `no_evidence` | The compound ERC, P&R and LVS check (#177) covers the pre-A2 routed GDS and synthesized netlist (retained under `historical_evidence`). A2 awaits its own place-and-route, ERC and LVS. See "Item 11" below. |
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
 The layout citation for `2.analog` covers the addressed 32 × 32 array.
+Its rebuild uses the pre-regeneration cell streams in
+`layout/array_core/pinned_cells/`. The integration of newer cell geometry
+and the next array attestation are tracked in
+[#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+
 The cited DRC (`3.analog`), LVS (`4.analog`) and structural power
 (`11.analog`) checks each cover one Candidate 1 bitcell. The manifest lists
 the `klt sim` reports from issue #63 under the ungraded `supporting_evidence`
 key (next section).
 
-## Item 3 (analog): the cited cell is not DRC clean under the PDK's own runset (issue #295)
+## Item 3 (analog) on the 1 nm standalone stream
 
-`3.analog` read `met` on the curated-deck report
-(`layout/cell_candidate1/drc_report.json`, `status: clean`), accepted as
-evidence for this row only by the operator ruling of 2026-10-13. The
-cross-check reports committed by issue #295 measured that verdict against the
-foundry's own sign-off runset, and it does not hold: the native runset's
-`status` on this cell is `violations`. (The cell-level `DF.1c` those first
-runs reported was cleared by the ratified capacitor levels of `2a8614fc`,
-issue #296, 2026-11-17; as of 2026-11-18 the cited report reads 5 findings --
-`DBU` x1 and the density rules `M2.4`/`M3.4`/`MT30.7`/`PL.8`.)
-`layout/README.md` now records
-the native verdict beside the curated one for all seven drawn cells; a
-curated-only `clean` is no longer recorded as "DRC clean" anywhere.
+The grader cites `layout/cell_candidate1/drc_native_report.json`. The run
+used klayout-tools 0.10.0, KLayout 0.30.13 and the pinned gf180mcuA native
+runset with `decks=all,-mslot`. The envelope records `dbu_um: 0.001` and
+zero `DBU` findings. Its four remaining findings are one each of `M2.4`,
+`M3.4`, `MT30.7` and `PL.8`, all density rules on the standalone cell.
+The native status is `violations`, so `3.analog` grades `unmet/check_failed`.
+The citation and deck selection remain those adopted in #295. No waiver
+was applied. The direct-pad die's separate density stage reports zero findings.
 
-The manifest cites the verdict the grader can read: a plain native-deck
-envelope, `layout/cell_candidate1/drc_native_report.json` (`klt drc --engine
-klayout`, `status: violations`, 5 findings as of 2026-11-18 -- `DBU` x1 and
-the density rules `M2.4`/`M3.4`/`MT30.7`/`PL.8` -- produced with klayout-tools
-`0.9.2` and `--deck-var decks=all,-mslot`). When the native report replaced
-the curated one as this row's citation, no geometry had moved, so the pinned
-`content_hash` carried over unchanged. The ratified capacitor levels of
-issue #296 (`2a8614fc`, 2026-11-17) then moved the GDS to
-`sha256:d31a786e...`, and the manifest still pinned the pre-#296 hash
-`sha256:4fa502d0...`: this row kept grading `unmet` / `check_failed` (its
-real verdict), while `4.analog` and `11.analog` silently dropped to
-`stale_evidence` -- invisible without CI (#14) and invisible to
-`klt signoff --check`, which compares verdicts, not pins (issue #443). All
-four analog pins were re-pinned to the envelopes' own
-`provenance.input.content_hash` (`sha256:d31a786e...`), and
-`scripts/check_signoff_pins.py` now guards the pin offline (see "CI" below).
-A
-`mode: "crosscheck"` envelope cannot be cited here: `klt signoff` grades it
-`"unrecognized_envelope"` (measured 2026-11-15; filed upstream as
-2AMLogic/klayout-tools#5815), which would make the honest verdict
-indistinguishable from a broken citation. The row therefore grades `unmet`,
-reason `check_failed`, on the real verdict.
-
-The 2026-10-13 ruling's acceptance is superseded for this row by that
-measured verdict. The graded `unmet`/`check_failed` follows mechanically from
-the cited envelope's `status: violations` -- the no-waiver rule lets no
-disposition prose turn a `violations` envelope into `met`. The findings'
-owners are live: `DBU` is owned upstream (2AMLogic/klayout-tools#5721, the
-klt stream-writer GDS-DBU default), and the density rules
-`M2.4`/`M3.4`/`MT30.7`/`PL.8` fire on any standalone cell and are settled by
-the die-level assembly (#211), outside the PCell exception's limits
-(`spec/pdk-pcell-drc-exception-decision.md`, "Limits"). The curated report
-stays committed and passes its own `--check`; the row can return to `met`
-only when the cited envelope's `status` is `clean` under the native runset --
-after assembly-level fill/stream handling, not a recording change.
+The DRC, LVS and ERC citations for Candidate 1 pin the regenerated stream
+(`a706d8278b69` SHA-256 prefix). LVS matches and structural ERC is clean,
+so `4.analog` and `11.analog` grade `met`. The 1,024-cell array still
+reproduces from its twelve frozen masters and `2.analog` grades `met`.
+The standalone and top rule counts are recorded in the [layout evidence](../layout/README.md#standalone-streams-on-the-1-nm-grid).
 
 ## klt-native simulation evidence (issue #63): which rows moved, which did not
 
@@ -224,9 +201,9 @@ changed.
 
 ## Signed post-layout evidence (issue #539)
 
-The current manifest pins the signed nonlinear PEX reports for the three minimum access cells and twelve paired ngspice 47 reports. The seven access-cell streams connect the capacitor gate to the access storage node and the diffusion to PL. The bare C2 probe retains its private gates. The GDS-level positive and swapped controls, cell and assembly hashes, native reports and isolated ±1 V measurements are in [the layout record](../layout/README.md#signed-mos-capacitors-in-the-drawn-cells).
+The manifest pins the refreshed 1 nm PEX reports for the three minimum access cells. Its twelve paired ngspice 47 reports belong to the November campaign on the preceding streams. The archived run is checked against its original DUT hashes. The seven access-cell streams connect the capacitor gate to the access storage node and the diffusion to PL. The bare C2 probe retains its private gates. The GDS-level positive and swapped controls, cell and assembly hashes, native reports and isolated ±1 V measurements are in [the layout record](../layout/README.md#signed-mos-capacitors-in-the-drawn-cells).
 
-The corrected extraction gives C3 R_on of 101.86 Ω against 2.9035 kΩ from the schematic at 10 MHz. Its cause remains open. C2's PEX report records a device-count difference from resolving the two LDMOS fingers separately. The signed bitcell results are supporting evidence. Item 7.analog still requires post-layout verification of the array.
+The November run measured C3 R_on of 101.86 Ω against 2.9035 kΩ from the schematic at 10 MHz. Its cause remains open. C2's PEX report records a device-count difference from resolving the two LDMOS fingers separately. The signed bitcell results are supporting evidence. Item 7.analog still requires post-layout verification of the array.
 
 **Pin move, 2026-12-05 (#759).** The twelve paired `report.json` under `sim/cell-device-characterization/klt/post-layout/runs/20261126-073123-ce107ea/` were rewritten in place for one path-only reason: `environment.ngspice_binary` carried a machine-specific prefix and now carries a placeholder. No measurement, corner status, diagnostic or closure entry changed. These reports are cited under `supporting_evidence` only, `klt signoff` does not read them, and the committed `signoff/report.json` is unchanged; their twelve `content_hash` pins moved to the rewritten bytes. The exception to the append-only rule is [the decision record](../spec/path-exception-decision.md).
 
@@ -456,9 +433,10 @@ not re-arguing the checkboxes.
 
 ## Item 10 (both partitions): the repo hygiene attestation (issue #118)
 
-The historical passes for `10.analog` and `10.digital` came from one `klt signoff --attest 10`
+`10.analog` and `10.digital` are cited from one `klt signoff --attest 10`
 envelope over `signoff/inventories/item-10.json`. Item 10 is repo-level
-evidence with no partition boundary, so both rows require the same current envelope and inventory pin. The inventory has two parts:
+evidence with no partition boundary, so both rows cite the same file and the
+same inventory pin. The inventory has two parts:
 
 - `hygiene` -- seven repository-relative paths, each checked present and
   sha256-pinned in the envelope: `README.md`, `LICENSE`,
@@ -497,6 +475,15 @@ on `PATH` is one with `klt netlist --output-dir` -- the same wrinkle as
   (11 -> 13 of 22). No other row's status, reason, `text` or `notes` moved --
   same `0.8.0` build, same checklist hash; only the two rows and
   `t1_met_count` changed in `report.json`.
+- **Re-attested 2026-12-08 (#807).** Nothing re-ran `--check`, and three of
+  the seven `hygiene` pins had gone stale (`.github/workflows/ci.yml`,
+  `README.md`, then `spec/architecture.md` under amendment A2), so #780
+  withdrew both citations rather than keep citing the envelope. The envelope
+  was regenerated with the same `0.8.0` producer on the final tree (after
+  the citations and the regenerated report were in place) and both citations
+  restored under the unchanged inventory pin. Rows moved: `10.analog` and
+  `10.digital` `unmet`/`no_evidence` -> `met` (6 -> 8 of 22). No other row's
+  status, reason, `text` or `notes` moved.
 - **Freshness:** the grader (`verify.sh`) checks only that the manifest's pin
   equals the envelope's `provenance.input.content_hash` and the inventory
   bytes. `--check` is stricter: it re-hashes the seven hygiene files and
@@ -559,7 +546,7 @@ the recorded paths resolve against the report's directory; re-check with
 
 **`11.analog` is `met`** with the compound citation
 `[layout/cell_candidate1/erc_report.json, layout/cell_candidate1/lvs_report.json]`
-(the second is item 4's own report, `status: match`, `klt_version: 0.8.0`;
+(the second is item 4's own report, `status: match`, `klt_version: 0.10.0`;
 `VB` is paired in its `net_correspondence`). What that does and does not say:
 
 - `erc_status: clean`, `erc_finding_count: 0`, `gate_count: 2` (both

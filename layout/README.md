@@ -37,9 +37,65 @@ implements 320 Candidate 3 cells in columns 22–31, including the two
 0.84 µm access variants. [Region II](array_region_ii/README.md) implements the
 remaining 352 cells with all four asymmetric-access geometry splits.
 
+The December 13 freeze pins the 12 array cell masters to the copies in
+`array_core/pinned_cells/`. Each is the byte stream from
+`layout/<cell>/<cell>.gds` at commit `d8a254a3`. Regions I–III, the two
+addressed arrays, the MDN.10d orientation control and the demo's cell area
+model use this generation. Its Candidate 3 access-ring padding is 1.29 µm.
+The post-freeze array migration and the new `2.analog` attestation are
+tracked in [#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+
+## Standalone streams on the 1 nm grid
+
+The 13 candidate streams and the direct-pad top use klayout-tools 0.10.0
+and KLayout 0.30.13. Each generator reproduces its stream byte for byte.
+For example, with the open_pdks `f6eeac7` installation in `PDK_ROOT`, run
+the following from the repository root.
+
+```sh
+uv run --no-project --with klayout-tools==0.10.0 --with klayout==0.30.13 \
+  python layout/cell_candidate2/generate.py --check
+uv run --no-project --script layout/run3_top/assemble_run3_top.py --check
+python3 scripts/check_layout_geometry_claims.py
+```
+
+The per-layer XOR uses a common 0.0005 µm grid against `49b62ac8`. Every
+nonempty layer agrees with the #859 trial to its published precision. In
+the nine C1/C2 streams only the Dualgate marker (55/0) grows. On C3 the
+access-ring padding drops from 1.29 to 0.5 µm, the capacitor moves 0.79 µm
+toward the access device, and the straps follow their contacts. The top also
+moves the PL landing to x = 5.01 µm and the VB landings to y = 2.99/4.28 µm
+(Gmin/G2x), changing routing and fill. The record includes both GDS hashes,
+areas, polygons and bounding boxes for every layer. [XOR record](../spec/standalone-1nm-xor.json)
+
+In `cell_candidate3_Amin_G2x`, the north Metal1 tap bands span
+access 2.49..2.91, capacitor 4.07..4.49 in y. The riser at x 3.05..3.45
+joins them west of the capacitor gate pad (x DX+0.43..DX+0.85, y 2.75..3.17).
+The capacitor sits at DX = 4.80 µm.
+
+All current native and crosscheck reports read 0.001 µm and have zero `DBU`
+findings. The standalone native counts use `decks=all,-mslot`, variant A
+except for the three suffixed C2 PCell splits, which retain variant D.
+
+| Stream | Remaining native rules and counts |
+|---|---|
+| All four C1 splits, all four C3 splits, bare C2 fallback | One each of `M2.4`, `M3.4`, `MT30.7`, `PL.8` |
+| C2 Amin/Gmin | 16 `CO.4`, two each of `DF.6_MV` and `PL.4_MV`, one each of `M1.4`, `M2.4`, `M3.4`, `MT30.7` |
+| C2 A2x/Gmin and A2x/G2x | 34 `CO.4`, two each of `DF.6_MV` and `PL.4_MV`, one each of `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` |
+| C2 Amin/G2x | 16 `CO.4`, two each of `DF.6_MV` and `PL.4_MV`, one each of `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3`, `PL.8` |
+| Direct-pad top (variant D gating stage) | 80 `CO.4`, 10 `DF.6_MV`, 10 `PL.4_MV` |
+
+All 14 layouts match their LVS references. Structural ERC is clean on
+each access cell and all 35 gates of the top. The top ERC antenna check
+flags three gates. The separate native antenna stage counts 29 shared-WL
+findings, and the native density stage counts zero. [Run 3 evidence](run3_top/README.md#evidence-regenerate-and-re-check)
+
 ## Signed MOS capacitors in the drawn cells
 
 The schematic assigns the capacitor gate to CN, the internal storage terminal of the access transistor. PL drives the diffusion electrode. The private gate pads of the bare C2 fallback are a separate probe contract. They retain two independent gates, PL_GMIN and PL_G2X, over shared diffusion BL.
+
+<details>
+<summary>November signed-capacitor comparison on the pre-regeneration streams</summary>
 
 Each access-cell generator reproduced its committed GDS with `--check`. C1 and C3 use klayout-tools 0.8.0 with the Python KLayout 0.30.12 wheel. Standard C2 and the top composer use klayout-tools 0.9.2 with KLayout 0.30.13. The GDS hashes below are SHA-256 prefixes. Each adjoining PEX report records the full input hash. Native counts use the pinned open_pdks f6eeac7 deck, gf180mcuA, `decks=all,-mslot`, and KLayout CLI 0.30.12.
 
@@ -57,6 +113,8 @@ Each access-cell generator reproduced its committed GDS with `--check`. C1 and C
 LVS matches every cell reference. Structural ERC is clean on all seven access cells. The native standalone findings include die-level density and the generator DBU. In a same-deck comparison of the standard C2, both streams have the same 26 native findings including one `MDN.10c`. The diagnostic fd_pv#42 patch also produces 22 findings on the signed C2. The dated control reports in `cell_candidate2/` identify the earlier stream. The wide C3 retains a Metal1 landing on each side of its two ring gaps to preserve its standalone density.
 
 The fully assembled top changed from `e231fe008290a62c343210bc29354ac3918a6eef3b67875f5cdb91198f1a63b7` to `2ff9138f63a8497075a9b8edf2833ac6504de0929820af074969750e5e41c7bd`. Its 31 placed instances match 72 nets and 67 devices. ERC reports zero structural findings across 35 gates. The same native gating deck produced 106 findings on both streams (80 CO.4, ten DF.6_MV, ten PL.4_MV, five MDN.10c and one DBU). The private-plate antenna findings fall from 31 to zero. The 29 shared-WL findings persist. The separate density stage records zero markers and its companion deck log reports success. See `run3_top/` for the machine-readable envelopes, ratio database and density log.
+
+</details>
 
 ### Signed electrical control
 
@@ -81,7 +139,17 @@ At 10 kHz, with `moscap_typical` and V(CN)−V(PL) as shown, the checker measure
 | C3 | +1 | 0.01064000 | 0.01064000 | 1.03410075 |
 | C3 | -1 | 1.03410075 | 1.03410075 | 0.01064000 |
 
-The paired whole-cell access bench is in `sim/cell-device-characterization/klt/post-layout/`. Its C3 R_on discrepancy remains open. Array-level post-layout verification and the five unplaced wide C2 slots remain tracked separately.
+The November post-layout campaign retains the DUT hashes of its measured netlists in
+`sim/cell-device-characterization/klt/post-layout/dut-pins/`. Live PEX reports
+and simulation requests pin the regenerated standalone streams. The paired
+whole-cell access bench is in `sim/cell-device-characterization/klt/post-layout/`. Its C3 R_on discrepancy remains open. Array-level post-layout verification and the five unplaced wide C2 slots remain tracked separately.
+
+<details>
+<summary>Earlier cell design records and toolchains (through November 2026)</summary>
+
+The older tool commands, DRC counts and padding measurements below belong to the
+indicated design revisions. The current standalone commands and rule counts
+are in [Standalone streams on the 1 nm grid](#standalone-streams-on-the-1-nm-grid).
 
 ## cell_candidate1/ -- first drawn bitcell (candidate 1), one cell only
 
@@ -646,18 +714,8 @@ generator's raised `ring_padding_um` 1.29 (see the ring-padding bullet below).
     `DCF.1b` from 1.31 um; at 0.5 um it is down to the four rules every
     standalone cell has.
 
-  **Not yet applied to the committed streams.** Adopting 0.5 um regenerates
-  the cells on klt 0.10.0, and every array built from them goes stale with
-  them: `layout/array_core/route_matrix.py` flattens these GDS into the
-  Region I-III streams and the 3 x 3 array, the 32 x 32 array is composed
-  from the Region streams, and `demo_top` and `demo_analog` place the 3 x 3
-  array. Each generator's `--check` and the `2.analog` attestation
-  (`layout/array_32x32/layout.attest.json`) then fails until the arrays are
-  regenerated and their evidence re-pinned -- evidence that includes the
-  macOS-arm64 native-deck replays under `layout/array_32x32/replays/` and
-  the array hash `spec/mdn-10d-orientation-exception-decision.md` cites.
-  That scope is an open operator decision on #448; the cells described
-  above are still the klt 0.9.2 generation at 1.29 um.
+  The standalone streams use 0.5 µm. The array generators read the
+  pre-regeneration masters in `array_core/pinned_cells/` until #858.
 - **Pitch.** The first placement at 4.2 um (candidate 1's pitch) violated
   `nwell.space.1` and `nplus.space.1`; the committed cell used 4.8 um. With
   the raised acc-ring padding the access ring moves out on all four sides by
@@ -772,24 +830,6 @@ families' x extents differ):
   to the gate of the capacitor. A Via1 at each end connects the 0.50 µm
   Metal2 run to Metal1. A separate Metal1 strap connects both capacitor
   diffusion pads to PL. The transistor and capacitor taps share VB.
-- **`VB` tap-ring strap -- stacked.** One flat band spanning both TAP_N pads
-  (y 3.28..4.49 at the committed padding) would fail `metal1.space.1`
-  (0.23 um) against the capacitor's metal1 gate pad (x DX+0.43..DX+0.85,
-  y 2.75..3.17): the band overlaps the pad in x (band right edge DX+0.79 =
-  6.38 > pad left 6.02) but its bottom edge (3.28, the raised access band's
-  level) clears the pad top (3.17) by only **0.11 um** -- measured on a
-  scratch single-flat-band variant through `klt drc --deck gf180mcu`:
-  exactly one `metal1.space.1` finding, bbox (5.818,3.170)-(6.440,3.280) um
-  (the committed GDS is clean on the same rule). The pad is **not between**
-  the two rings' metal north bands (access 3.28..3.70 = 2.49 + DPAD ..
-  2.91 + DPAD at the raised ring, capacitor 4.07..4.49, both measured off
-  the committed GDS): the access band sits entirely above the pad top 3.17,
-  so the constraint is spacing, not the sweep-through short the
-  default-padding geometry had. Two stacked bands -- one per ring, each
-  over its TAP_N pad (the access one riding the raised ring via
-  `Y_TAP_ACC = 2.70 + DPAD` = 3.49, measured off `klt gen mos_array`) -- joined
-  by a riser at x 3.05 + DPAD .. 3.45 + DPAD = 3.84..4.24 connect them
-  instead.
 - **`MOS_CAP_MK` capacitor marker -- grown with the island.** The cap COMP
   island is as tall as the device width, (DX,0)-(DX+1.28,2.0) at W = 2.0,
   so the marker grows to match, keeping `cell_candidate3/`'s 0.1 um margin.
@@ -1214,6 +1254,8 @@ deck aborts on this 3LM variant regardless of content, upstream
 2AMLogic/klayout-tools#5091); no rule was turned off, nothing waived, no
 shape hand-edited.
 
+</details>
+
 ## run3_top/ -- the Run 3 chip assembly (issue #211, part of #203)
 
 `layout/run3_top/` holds the chip-level artifacts: the #275 reference netlist
@@ -1223,33 +1265,9 @@ see that directory's README for their provenance), and, since #211, the
 outline, 48-slot pad ring + the template's 8 power pads, the 31 placed cell
 instances, HV plate routes and the shared/tie routing) plus
 `lvs_reference_drawn.spice`, deterministically, with `--check` byte-compare.
-Its README records the physical pad mapping, the template-page provenance
-(read 2026-11-18; page stamped "Generated: 24 Oct 2026 01:02 UTC"), the
-routing planes, and the evidence table: `compose_report.json` (every routing
-leg routed and landed), `lvs_request.json`/`lvs_report.json` (inline
-extraction, flattened compare against the derived 31-instance reference:
-**`match`**), `drc_report.json` (curated deck: 80 findings, all
-`comp.enclosing.contact.1` inside the unmodified `nfet_10v0_asym` PCell
-instances -- the geometry class `spec/pdk-pcell-drc-exception-decision.md`
-scopes), the three stage reports at the precheck's own binding
-configuration `gf180mcuD` (#404: `drc_stage_report.json` — nothing drawn by
-this assembly, PCell findings, five `MDN.10c` findings, and `DBU`;
-`drc_antenna_report.json` — 29 shared-WL findings, with zero private-plate findings after the signed capacitor routing fix;
-`drc_density_report.json` + `drc_density_stage.log` — every density rule
-above its floor after the fill, `DRC RESULT: SUCCESS`; the variant-A
-`drc_native_report.json` per #287 is withdrawn — its `MT30.*`/`CUP.2` rows
-are answered at the binding configuration),
-`supplies.json`/`erc_report.json` (chip ERC extending the `layout/erc/`
-convention: `erc_status: clean`), and `economy_report.json` (density).
-The five instances of `cell_candidate2_Amin_G2x` are excluded from the
-retained assembly and from the LVS reference, named in the reference header.
-The C2-Amin-G2x master is now drawn
-([`cell_candidate2_Amin_G2x/`](cell_candidate2_Amin_G2x/), landed with the
-352-cell [Region II](array_region_ii/README.md) macro in #551 on 2026-11-26),
-but the assembly is still the signed 31-instance GDS of 2026-11-25
-(`70dbef5f`): its `match` applies to that assembly and its 31-instance
-reference, while the design reference `run3_top.spice` holds 36. Placing and
-routing the five instances at their reserved private-plate pads L22–L26 and
-verifying the resulting direct-pad assembly are pending, so no 36-instance
-match has been reported. Before 2026-11-26 the cell had no drawn master and
-the five instances were excluded for that reason.
+The 31-instance layout matches its drawn reference on 72 nets with zero LVS
+errors. The curated deck reports 80 `comp.enclosing.contact.1` findings. The
+native gating, antenna and density counts are listed above. Five standard
+C2 Amin/G2x sites at L22–L26 still await integration into the 36-instance
+design. The top README gives the stage commands and pad mapping.
+[Direct-pad evidence](run3_top/README.md#evidence-regenerate-and-re-check)

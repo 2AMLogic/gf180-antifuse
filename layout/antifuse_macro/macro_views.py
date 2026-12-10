@@ -7,8 +7,10 @@ import sys
 import macro_config as mcfg
 
 STANDALONE_DIR = mcfg.LAYOUT_DIR / "run3_standalone"
-if str(STANDALONE_DIR) not in sys.path:
-    sys.path.insert(0, str(STANDALONE_DIR))
+for _p in (str(mcfg.LAYOUT_DIR), str(STANDALONE_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from native_deck import cdl_line  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 
 
@@ -225,10 +227,148 @@ def render_liberty() -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_cdl(variant: str, array_ref_text: str, *, separate_analog_vss: bool = False) -> str:
+def default_legs_1k_spice() -> str:
+    """Return the shuttle ``poly_res=1k`` ``demo_legs`` SPICE reference (``7.5 kohm`` ``RB``)."""
+    txt = refcdl.LEGS_SPICE.read_text().strip()
+    replaced = txt.replace(
+        "XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1",
+        "XRB BL RB_TOP VSS ppolyf_u_1k_6p0 r_width=2u r_length=15u m=1",
+    )
+    if "ppolyf_u_1k_6p0 r_width=2u r_length=15u" not in replaced:
+        raise ValueError(f"Expected XRB ppolyf_u_2k_6p0 card in {refcdl.LEGS_SPICE}")
+    return replaced + "\n"
+
+
+def default_array_32x32_spice(text: str | None = None) -> str:
+    """Return the shuttle 0-DRC ``array_32x32`` SPICE reference matching ``array_32x32_macro.py``.
+
+    Verifies that the two ``ls_hv10`` cross-coupled PMOS pull-up cards
+    (``XM5`` and ``XM6``) in ``layout/array_32x32/reference.spice`` match the
+    expected ``pfet_10v0_asym`` pattern before substituting ``pfet_06v0``
+    (see ``spec/run3-macro-1k-and-hv10-pullup-decision.md``).
+    """
+    txt = (
+        text
+        if text is not None
+        else (mcfg.ROOT / "layout/array_32x32/reference.spice").read_text()
+    ).strip()
+    target = "pfet_10v0_asym L=0.6u W=8u nf=2 m=1"
+    count = txt.count(target)
+    if count != 2:
+        raise ValueError(
+            f"Expected exactly 2 ls_hv10 pull-up cards ({target!r}) in array_32x32 reference.spice, found {count}"
+        )
+    return txt.replace(target, "pfet_06v0 L=0.6u W=5u nf=1 m=1") + "\n"
+
+
+def _inline_region_iii_bitcells(spice_text: str) -> str:
+    """Inline ``cell_candidate3*`` one level into ``array_region_iii`` to match column-shared Nwell."""
+    subckts: dict[str, tuple[list[str], list[str]]] = {}
+    kept_lines: list[str] = []
+    lines = spice_text.splitlines()
+    i = 0
+    while i < len(lines):
+        words = lines[i].split()
+        if len(words) >= 3 and words[0].lower() == ".subckt" and words[1].startswith("cell_candidate3"):
+            cname = words[1]
+            cports = words[2:]
+            cbody: list[str] = []
+            i += 1
+            while i < len(lines) and lines[i].split()[:1] != [".ends"]:
+                if lines[i].strip() and not lines[i].lstrip().startswith("*"):
+                    cbody.append(lines[i].strip())
+                i += 1
+            subckts[cname] = (cports, cbody)
+            i += 1
+            continue
+        kept_lines.append(lines[i])
+        i += 1
+
+    if not subckts:
+        return spice_text
+
+    expanded: list[str] = []
+    in_r3 = False
+    for line in kept_lines:
+        words = line.split()
+        if len(words) >= 2 and words[0].lower() == ".subckt" and words[1] == "array_region_iii":
+            in_r3 = True
+            expanded.append(line)
+            continue
+        if in_r3 and words[:1] == [".ends"]:
+            in_r3 = False
+            expanded.append(line)
+            continue
+        if in_r3 and words and words[0].startswith("X") and words[-1] in subckts:
+            inst_tag = words[0][1:]
+            actuals = words[1:-1]
+            cports, cbody = subckts[words[-1]]
+            net_map = dict(zip(cports, actuals, strict=True))
+            net_map["CN"] = f"cn_{inst_tag}"
+            for card in cbody:
+                ctoks = card.split()
+                if ctoks[0].startswith("XM"):
+                    expanded.append(
+                        " ".join(
+                            [
+                                f"XM_{inst_tag}",
+                                *(net_map.get(t, t) for t in ctoks[1:5]),
+                                *ctoks[5:],
+                            ]
+                        )
+                    )
+                elif ctoks[0].startswith("XC"):
+                    expanded.append(
+                        " ".join(
+                            [
+                                f"XC1_{inst_tag}",
+                                *(net_map.get(t, t) for t in ctoks[1:3]),
+                                *ctoks[3:],
+                            ]
+                        )
+                    )
+                else:
+                    raise ValueError(f"Unexpected card in {words[-1]}: {card}")
+            continue
+        expanded.append(line)
+    return "\n".join(expanded)
+
+
+def _translate_spice_to_cdl_shuttle(text: str) -> str:
+    """Translate analog SPICE subcircuits to native GF180D CDL via ``native_deck.cdl_line``."""
+    out: list[str] = []
+    for line in text.splitlines():
+        fields = line.split()
+        if not fields:
+            out.append(line)
+            continue
+        if fields[0].startswith("X") and " ppolyf_u_" in line:
+            sheet = 1000.0 if " ppolyf_u_1k" in line else 2000.0
+            out.append(cdl_line(line, sheet=sheet))
+        elif fields[0].startswith("X") and len(fields) >= 6 and fields[5].startswith(("nfet_", "pfet_")):
+            out.append(cdl_line(line))
+        elif fields[0].startswith("XC") and len(fields) >= 4 and fields[3].startswith("cap_"):
+            out.append(
+                "C"
+                + fields[0][1:]
+                + " "
+                + " ".join(fields[1:]).replace("c_width=", "w=").replace("c_length=", "l=")
+            )
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def render_cdl(
+    variant: str,
+    array_ref_text: str,
+    *,
+    legs_ref_text: str | None = None,
+    separate_analog_vss: bool = False,
+) -> str:
     """Render ``antifuse_macro.cdl`` matching ``antifuse_macro.gds`` port-for-port.
 
-    In stock GF180D native LVS (``gf180mcu.lvs``, ``lvs_sub=VSS``),
+    In stock GF180D native LVS (``gf180mcu.lvs``, ``poly_res=1k``, ``lvs_sub=VSS``),
     ``connect_global(ptap_regular, 'SUB')`` merges ``VSS`` and ``VSS_ANALOG``
     through the common p-substrate onto ``VSS``, so the committed signoff CDL
     binds ``XLEGS`` and ``XARRAY`` ground to ``VSS`` while keeping all 25
@@ -251,13 +391,18 @@ def render_cdl(variant: str, array_ref_text: str, *, separate_analog_vss: bool =
     else:
         raise ValueError(f"Unknown variant: {variant}")
 
+    legs_spice = (legs_ref_text if legs_ref_text is not None else default_legs_1k_spice()).strip()
+    arr_spice = array_ref_text.strip()
+    if variant == "array_32x32":
+        arr_spice = _inline_region_iii_bitcells(arr_spice)
+
     lines, dig_pins = refcdl.digital_cdl_subckt(pnr_dir)
     lines.append("")
-    lines.append("* --- Program/read legs (layout/demo_legs) ---")
-    lines.append(refcdl.translate_analog_spice_to_cdl(refcdl.LEGS_SPICE.read_text().strip()))
+    lines.append("* --- Program/read legs (shuttle poly_res=1k, 7.5 kohm ballast) ---")
+    lines.append(_translate_spice_to_cdl_shuttle(legs_spice))
     lines.append("")
     lines.append(f"* --- Selected array macro ({array_subckt}) ---")
-    lines.append(refcdl.translate_analog_spice_to_cdl(array_ref_text.strip()))
+    lines.append(_translate_spice_to_cdl_shuttle(arr_spice))
 
     port_order = [p.name for p in mcfg.BOUNDARY_PINS]
     lines.append("")

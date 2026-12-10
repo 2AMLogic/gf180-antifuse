@@ -6,6 +6,11 @@ LAYOUT = Path(__file__).resolve().parents[1]
 NETLISTS = LAYOUT.parent / "design/netlists"
 
 
+def pinned_cell_gds(name):
+    """Stream used in the attested arrays before the #448 regeneration."""
+    return LAYOUT / "array_core" / "pinned_cells" / (name + ".gds")
+
+
 @dataclass(frozen=True)
 class Region:
     name: str

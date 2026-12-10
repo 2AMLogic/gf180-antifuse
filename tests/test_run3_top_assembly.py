@@ -510,11 +510,12 @@ class Run3TopAssemblyTest(unittest.TestCase):
 
     def test_post_fix_stage_reports(self):
         # Only shared WL gates have antenna findings on the signed layout.
-        # MDN.10c is also present in the same-deck replay of the earlier C2.
+        # The 1 nm stage retains only the C2 PCell findings.
         stage = json.loads(
             (ROOT / "layout/run3_top/drc_stage_report.json").read_text())
+        self.assertEqual(stage["dbu_um"], 0.001)
         self.assertEqual(stage["rule_counts"],
-                         {"CO.4": 80, "DBU": 1, "DF.6_MV": 10, "MDN.10c": 5, "PL.4_MV": 10})
+                         {"CO.4": 80, "DF.6_MV": 10, "PL.4_MV": 10})
         antenna = json.loads(
             (ROOT / "layout/run3_top/drc_antenna_report.json").read_text())
         self.assertEqual(antenna["rule_counts"],
@@ -559,11 +560,7 @@ class Run3TopAssemblyTest(unittest.TestCase):
                 else recorded["content_hash"]
             self.assertEqual(
                 recorded_hash, expected_inputs[report.name], report.name)
-        # drc_antenna_stage.lyrdb carries no input hash of its own (its
-        # companion .log names only the path it ran on), so its tie to the
-        # layout is indirect: its per-rule finding counts must equal the
-        # hash-pinned antenna report's rule_counts -- read from the report,
-        # not a second set of literals here.
+        # The native result database and JSON envelope must count the same findings.
         rdb_counts = Counter(
             item.find("category").text.strip("'")
             for item in ET.parse(
@@ -571,6 +568,11 @@ class Run3TopAssemblyTest(unittest.TestCase):
         antenna = json.loads(
             (ROOT / "layout/run3_top/drc_antenna_report.json").read_text())
         self.assertEqual(dict(rdb_counts), antenna["rule_counts"])
+        for filename, artifact in (("drc_antenna_stage.log", "deck-stdout.log"),
+                                   ("drc_antenna_stage.lyrdb", "report.lyrdb")):
+            data = (ROOT / "layout/run3_top" / filename).read_bytes()
+            self.assertEqual("sha256:" + hashlib.sha256(data).hexdigest(),
+                             antenna["deck_artifacts"]["files"][artifact]["sha256"])
 
     def test_antenna_ratio_evidence(self):
         # Issue #422: the README's quoted antenna ratios must trace to a
@@ -595,7 +597,6 @@ class Run3TopAssemblyTest(unittest.TestCase):
         self.assertAlmostEqual(min(wl), 428.958, places=3)
         self.assertAlmostEqual(max(wl), 1035.402, places=3)
         log = (ROOT / "layout/run3_top/drc_antenna_stage.log").read_text()
-        self.assertIn("drc_antenna_stage.lyrdb", log)
         self.assertRegex(log, r"'ANT\.16_ii_ANT\.4'\s*:\s+29 violation")
         # the WL remedy's "after" round -- the drawn-clamp layout whose
         # ANT.16_ii_ANT.4 count is 0 -- re-committed from 9f5dc932, where

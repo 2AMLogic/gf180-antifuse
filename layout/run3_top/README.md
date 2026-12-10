@@ -1,7 +1,6 @@
 # run3_top — chip-level reference netlist and pad table
 
-The retained 31-instance GDS and its as-measured reference predate the new
-C2-Amin-G2x master. [Region II](../array_region_ii/README.md) now supplies
+The 1 nm direct-pad GDS and its drawn reference cover 31 placed instances. [Region II](../array_region_ii/README.md) now supplies
 it for the five pending direct-pad sites. The direct-pad assembly still
 requires placement, routing and fresh whole-chip verification of those sites.
 
@@ -86,9 +85,8 @@ netlist to its own binding source instead.
 `run3_top.spice` already held, so #551 changed that subcircuit's provenance
 comment only, not its numbers.
 
-The master is not yet in this directory's chip assembly. The signed
-`run3_top.gds` of 2026-11-25 (`70dbef5f`) places 31 instances, seven of the
-eight geometry points, and predates the master. The reported LVS `match`
+The master is not yet in this directory's chip assembly. The regenerated
+`run3_top.gds` places 31 instances spanning seven of the eight geometry points. The reported LVS `match`
 (`lvs_report.json`) applies to that assembly: it compares the GDS against
 `lvs_reference_drawn.spice`, which instantiates the 31 placed instances,
 whereas the design reference `run3_top.spice` holds 36. The five missing
@@ -132,6 +130,13 @@ here.
 
 ## Chip assembly (#211)
 
+The direct-pad top reads masters from the `layout/cell_candidate*/`
+directories at 0.001 µm. C3 uses the 0.5 µm access ring. Its PL lands at
+x = 5.01 µm and VB at y = 2.99 µm (Gmin) or 4.28 µm (G2x). The arrays and the demo use pre-regeneration cell streams
+from `layout/array_core/pinned_cells/` through the December 13 freeze.
+Their migration is tracked in
+[#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+
 `assemble_run3_top.py` builds the chip layout, `run3_top.gds` (top cell
 `run3_top`, die 1936 x 2531 um), from two inputs: `pad_table.json` (the 48
 logical slots) and the shared instance table in `generate_run3_top.py`
@@ -145,7 +150,7 @@ python3 -I layout/run3_top/assemble_run3_top.py            # write both
 python3 -I layout/run3_top/assemble_run3_top.py --check    # byte-compare
 ```
 
-The committed artifacts were generated with **`klt 0.9.2`**, as recorded in
+The committed artifacts were generated with **`klt 0.10.0`**, as recorded in
 `compose_report.json` under `provenance.klt_version`. To reproduce the check
 under that toolchain, `--check` compares the full version reported by `klt` on
 PATH with the recorded version. A mismatch, including a development suffix,
@@ -154,7 +159,7 @@ or different bytes for the same request. Run the pinned check from the repositor
 root.
 
 ```sh
-uvx --from klayout-tools==0.9.2 python -I layout/run3_top/assemble_run3_top.py --check
+uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python -I layout/run3_top/assemble_run3_top.py --check
 ```
 
 Stdlib only; geometry comes from calling `klt draw` (pad ring, outline) and
@@ -239,17 +244,17 @@ than by that test.
 | `lvs_reference_drawn.spice` | LVS reference for THIS assembly: the seven drawn cells' subcircuits verbatim from the #275 generator + a top instantiating exactly the 31 placed instances over the 40 connected ports; the five excluded instances/ports are named in the header, never silently dropped | same run |
 | `compose_report.json` | `klt gen-compose` response: every net routed, every leg `landed_on_block` (asserted by the assembler before it writes) | same run |
 | `lvs_request.json`, `lvs_report.json` | `klt lvs`, inline extraction, reference `subckt-call` against `lvs_reference_drawn.spice`, flattened both sides, `combine_devices` on (the LDMOS extracts as two per-finger devices, #5277): **status `match`** — the substrate tap extracts as no device (tied to `VSS_ANALOG`, never to a signal net) | `klt lvs lvs_request.json --format json > lvs_report.json` |
-| `drc_report.json` | Curated DRC counts 80 `comp.enclosing.contact.1` and five `comp.width.mv.1` findings in the five standard C2 instances. | `klt drc run3_top.gds --deck gf180mcu --top run3_top --format json` |
-| `drc_stage_report.json` | Native DRC counts 80 `CO.4`, 10 `DF.6_MV`, 10 `PL.4_MV`, five `MDN.10c` and one `DBU`. The five `MDN.10c` findings also occur on individual standard C2 cells. | `klt drc run3_top.gds --engine klayout --top run3_top --pdk gf180mcuD --deck-var decks=all,-antenna,-density,-cup --format json` |
-| `drc_antenna_report.json`, `drc_antenna_stage.lyrdb`, `drc_antenna_stage.log` | The native antenna run records 29 shared-WL `ANT.16_ii_ANT.4` findings and zero private-plate findings. The RDB contains each measured ratio. | `klt drc run3_top.gds --engine klayout --top run3_top --pdk gf180mcuD --deck-var decks=antenna --format json` |
-| `drc_density_report.json`, `drc_density_stage.log` | the precheck's gating density stage (decks `density`): klt's JSON carries `rule_counts` `{}` (0 findings) with `status: coverage_unknown` — a native deck run that finds nothing declares no categories, so klt cannot prove execution from the RDB alone (`--expect-rule-categories` refuses 0); the companion `.log` is the deck's own stdout: every coverage ratio logged well above its floor (COMP 51.3 %, Poly2 15.7 %, Metal1–4 48.9–50.9 %, Metal5/MetalTop 53.0 %) and `DRC RESULT: SUCCESS (0 violations)` | `klt drc run3_top.gds --engine klayout --top run3_top --pdk gf180mcuD --deck-var decks=density -o drc_density_report.json --format json` + the `klayout -b` invocation recorded in the log |
-| `supplies.json`, `erc_report.json` | chip-level ERC spec extending the `layout/erc/` convention: p-substrate tie over the left column (net `VSS_ANALOG`, now reaching the C3 substrate tap), n-well tie over the right column (net `VBW_C3`); `erc_status: clean`, all 35 gates float-checked; antenna-ratio verdicts stay `unchecked` here (the build ships no gf180mcu limit table for `klt erc`) — the antenna verdict of record is `drc_antenna_report.json` above | `klt erc run3_top.gds supplies.json --top run3_top --pdk gf180mcu --deck gf180mcu --format json > erc_report.json` (exit 4 = not-checked verdict, not a tool failure) |
+| `drc_report.json` | Curated DRC counts 80 `comp.enclosing.contact.1` findings in the five standard C2 instances. | `klt drc run3_top.gds --deck gf180mcu --top run3_top --format json` |
+| `drc_stage_report.json` | Native DRC at 0.001 µm counts 80 `CO.4`, 10 `DF.6_MV` and 10 `PL.4_MV`. The `DBU` count is zero. | `klt drc run3_top.gds --engine klayout --top run3_top --pdk gf180mcuD --deck-var decks=all,-antenna,-density,-cup --format json` |
+| `drc_antenna_report.json`, `drc_antenna_stage.lyrdb`, `drc_antenna_stage.log` | The native antenna run records 29 shared-WL `ANT.16_ii_ANT.4` findings and zero private-plate findings. The RDB contains each measured ratio. | `klt drc run3_top.gds --engine klayout --top run3_top --pdk gf180mcuD --deck-var decks=antenna --keep-deck-artifacts antenna --format json` |
+| `drc_density_report.json`, `drc_density_stage.log` | the precheck's gating density stage (decks `density`): klt's JSON carries `rule_counts` `{}` (0 findings) with `status: coverage_unknown` — a native deck run that finds nothing declares no categories, so klt cannot prove execution from the RDB alone (`--expect-rule-categories` refuses 0); the companion `.log` is the deck's own stdout: every coverage ratio logged well above its floor (COMP 51.3 %, Poly2 15.7 %, Metal1–4 48.9–50.9 %, Metal5/MetalTop 53.0 %) and `DRC RESULT: SUCCESS (0 violations)` | `klt drc run3_top.gds --engine klayout --top run3_top --pdk gf180mcuD --deck-var decks=density --keep-deck-artifacts density -o drc_density_report.json --format json` |
+| `supplies.json`, `erc_report.json` | Structural ERC reports zero findings on 35 gates. The ERC antenna table flags three gates on WL_C1_Amin, WL_C1_A2x and WL_C3_Amin. The independent native stage counts 29 findings. | `klt erc run3_top.gds supplies.json --top run3_top --pdk gf180mcu --deck gf180mcu --format json > erc_report.json` |
 | `economy_report.json` | `klt economy` density/utilisation: 4.90 mm2 die, ~78 % drawn after fill | `klt economy run3_top.gds --format json > economy_report.json` |
 
-Toolchain: assembled and checked with the recorded release (`klt 0.9.2`,
-KLayout 0.30.13; `economy_report.json` with `klt 0.10.0.dev1+g9d2780c5e1c8`,
-KLayout 0.30.14 -- each report's `provenance` names its own); the committed
-artifacts reproduce from the pinned commands above. The template page's
+The GDS and current reports use klayout-tools 0.10.0 and KLayout 0.30.13.
+The retained native `deck-stdout.log` files are committed as
+`drc_antenna_stage.log` and `drc_density_stage.log`. The antenna
+`report.lyrdb` is committed as `drc_antenna_stage.lyrdb`. The template page's
 antenna/density/ERC list is empty (see provenance above); the operator's
 chip-level checklist is not yet provided and remains tracked on the issue.
 
@@ -352,9 +357,8 @@ Measured dispositions, per group:
    answered here at the binding configuration, so the file is withdrawn
    rather than left reporting findings that no longer exist.
 
-No finding is waived. The PCell-internal class (`CO.4`/`DF.6_MV`/
-`PL.4_MV`, ratified exception, #338/#299) and `DBU`
-(`2AMLogic/klayout-tools#5721`) stay out of scope as before.
+The 100 remaining gating findings are in the PCell classes tracked by #338
+and #299. No waiver was applied.
 
 ### Manual check list (operator, pre-submission)
 

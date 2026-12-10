@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "layout/array_core"))
 sys.path.insert(0, str(ROOT / "sim/harness"))
 import pdk as pdk_pin
-from regions import I
+from regions import I, pinned_cell_gds
 
 # Issue #595's shared-host comparison figure. Host terms remain open in #203.
 BUDGET = 250_000
@@ -31,10 +31,10 @@ FD_IO_LEF_COMMIT = "40cdef6d74ec5c9b7d596c147df94c98366afc5b"
 PRECHECK_COMMIT = "493be696a6573dc3ff0431f2c5eca061cdbe3733"
 
 GDS_MASTERS = {
-    "Gmin": "layout/cell_candidate1/cell_candidate1.gds",
-    "G2x": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds",
-    "A2x_Gmin": "layout/cell_candidate1_A2x_Gmin/cell_candidate1_A2x_Gmin.gds",
-    "A2x_G2x": "layout/cell_candidate1_A2x_G2x/cell_candidate1_A2x_G2x.gds",
+    "Gmin": str(pinned_cell_gds("cell_candidate1").relative_to(ROOT)),
+    "G2x": str(pinned_cell_gds("cell_candidate1_Amin_G2x").relative_to(ROOT)),
+    "A2x_Gmin": str(pinned_cell_gds("cell_candidate1_A2x_Gmin").relative_to(ROOT)),
+    "A2x_G2x": str(pinned_cell_gds("cell_candidate1_A2x_G2x").relative_to(ROOT)),
     "level_shifter": "layout/array_addressing/ls_hv06/ls_hv06.gds",
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
     "digital": "rtl/pnr/antifuse_digital_top.gds",

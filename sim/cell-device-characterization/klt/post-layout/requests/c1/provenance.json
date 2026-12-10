@@ -1,7 +1,7 @@
 {
   "cell": "cell_candidate1",
   "gds": "layout/cell_candidate1/cell_candidate1.gds",
-  "gds_sha256": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+  "gds_sha256": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
   "bench_nets": [
     "BL",
     "WL",

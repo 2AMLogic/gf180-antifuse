@@ -139,8 +139,8 @@ def _scratch_run(case: unittest.TestCase) -> Path:
     """A disposable copy of the committed run, removed with `case`."""
     t = Path(tempfile.mkdtemp())
     case.addCleanup(shutil.rmtree, t)
-    shutil.copytree(RUN, t / "run")
-    return t / "run"
+    shutil.copytree(RUN, t / RUN.name)
+    return t / RUN.name
 
 
 class BoundPoints(unittest.TestCase):
@@ -190,6 +190,11 @@ class BoundPoints(unittest.TestCase):
 class DutIdentity(unittest.TestCase):
     def _run(self):
         return _scratch_run(self)
+
+    def test_frozen_extraction_only_matches_its_archived_run(self):
+        report = json.loads((RUN / "c3_extracted/ron/report.json").read_text())
+        self.assertIsNone(C.dut_error(report, 3, "extracted", run_dir=RUN))
+        self.assertIn("sha256 mismatch", C.dut_error(report, 3, "extracted"))
 
     def test_schematic_report_in_extracted_slot_suppresses_pair(self):
         rd = self._run()
