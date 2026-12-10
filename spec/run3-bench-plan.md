@@ -396,15 +396,33 @@ that bit line and have grounded bulks, so this bias exceeds their 6 V
 BL-to-bulk rating even with their word lines low.
 [Pad-path hold results](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md#result)
 
-The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both legs
-at a 9.60 V pad bias. Across five sentinel corners, worst transient
-terminal-pair magnitudes exceed the 6.0 V limit on the program switch
-(10.6518 V gate-to-drain), PFET shifter (10.4526 V gate-to-drain), NMOS
-shifter (10.4352 V gate-to-drain) and read switch (10.3591 V
-gate-to-source). The 3.3 V read-leg clamp reaches 4.0267 V drain-to-bulk.
-These are simulated limit violations. The sense-amplifier input waveform
-and silicon lifetime still need qualification under
-[OI-11](supply-domains-decision.md#oi-11).
+The separate extracted `ext_vpp9p6_ride_b1m_vbd9` and
+`ext_vpp9p6_vdd_b1m_vbd9` cases include both legs at a 9.60 V pad bias.
+Across five sentinel corners, peak terminal-pair magnitudes exceed the
+6.0 V limit on the program switch, all four level shifters and the read
+switch. The read-leg clamp exceeds the campaign's 3.3 V drain-to-bulk
+comparison limit. Its reverse drain-junction rating remains open. The
+program switch and all four level shifters show reverse drain-to-bulk
+excursions. Forward bias occurs on both switches and all four shifters.
+[OI-11](supply-domains-decision.md#oi-11) gives the per-device peaks and
+the junction qualification still needed.
+In OI-11's full-area oxide scenarios, the program switch has the shortest
+modeled lifetime in both columns. The read-switch lifetime is 4.2 times
+the program switch's at common thickness and 1.23 times it in the
+per-corner sweep. The smaller margin is within the stated model
+uncertainty, so qualification carries both devices. OI-11 also models
+the selected-row access device at full area and full gate-to-bulk voltage,
+using maxima that match the pinned replay. The field along its channel
+and the physical lifetime ranking remain open. OI-11 gives a
+common-thickness reference ceiling and a shorter per-corner figure
+(about 7x shorter for the program switch). That column is isothermal and
+corner-only, not a worst-corner claim and not a bound: the model has no
+temperature term, and the statistical oxide-thickness Monte Carlo has not
+been run. The campaign limit remains open. For each 6 V leg device, qualify
+pulses, retries and pump waits using field-dependent oxide damage over the
+full bias history or a justified conservative damage bound covering that
+history. Record time above rating for the device-rating check. The
+sense-amplifier input waveform and silicon lifetime still need qualification.
 [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 For each site, including controls, record both bias histories and their
@@ -421,12 +439,11 @@ requires its own operator go-ahead (§10); the selection is not that
 go-ahead.
 
 **Extended programming holds.** The operator excluded programming holds
-longer than the 255 cycles `PULSE_WIDTH` allows
-(`spec/run3-demo-variant.md`) from the physical bench plan pending
-qualification (#806). `PULSE_WIDTH` bounds the duration of `PROG_EN`
-digitally: 1 to 255 cycles today, and 65,535 cycles if the register-map
-amendment proposed in PR #796 is adopted. Neither limit is a qualified
-physical hold time. The voltage–duration assessment for a proposed run
+longer than the historical 255-cycle digital limit from the physical
+bench plan pending qualification (#806). A2 supports a programmed
+`PROG_EN` duration of 1 to 65,535 cycles through `PULSE_WIDTH` and
+`PULSE_WIDTH_H` (PR #796). The physical hold restriction still applies.
+The voltage–duration assessment for a proposed run
 must state the `VPP` pad voltage and hold duration and include terminal-pair
 bias histories or bounds for the shared program and read legs as well as
 the access devices sharing the selected row or column. Include forced-select
@@ -710,8 +727,11 @@ to establish cumulative bias exposure (§12).
 **Limits.**
 
 - In RTL simulation the raw resolution and FIRST bin are one period
-  (50 ns at 20 MHz). Using that bin in silicon requires a qualified A2
-  clock and detector path.
+  (50 ns at 20 MHz). The post-A2 **N=32** route gives a provisional 52 ns bin under
+  an ideal clock; the nine-bit demo's own A2 route is untimed, so its bin
+  stays in cycles pending its own STA. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum
+  (time-to-breakdown decision §7.4). Establishing the bin width in silicon requires a
+  qualified A2 clock and detector path.
   Resolving the modeled fast endpoints in decision §4 requires a finer
   bin or an independent bench measurement with qualified timing. At the
   20 MHz RTL bench clock a full-width pulse lasts 3.27675 ms. For a fresh

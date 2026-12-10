@@ -213,8 +213,16 @@ verification/run_spi_mutations.sh     # eight single-line mutants of the capture
 
 The synthesized netlists, the routed macro, the STA reports and the
 gate-level reports below were produced before #639 and before A2: they carry
-neither `pump_en`/`pump_ready` nor `bd_detect`, and are not refreshed by
-either change (layout is out of scope for #780).
+neither `pump_en`/`pump_ready` nor `bd_detect`. The post-A2 RTL is built
+apart from them under `synth/a2/`, `pnr/a2/` and `sta/a2/`
+([A2: the post-A2 route](#a2-the-post-a2-route-issue-857)). Its 15-corner
+routed STA closes 52 ns; at 20 MHz 14 of 15 corners pass (all five 3.3 V-class corners) and only `ss_125C_1v62` fails, so the "ns at 20 MHz"
+column above is the RTL bench configuration; the conversions at the 52 ns
+ideal-clock estimate on that route are 52 ns of resolution and 104 ns of
+result-valid latency. Qualifying the routed clock requires propagated-clock
+STA. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum (§7.4 of the
+time-to-breakdown decision). The gate-level reports below are still the
+pre-A2 macro's.
 
 ### Lint
 
@@ -518,6 +526,8 @@ SPEF, then one `klt sta` request that times that fixed routed geometry at all 15
 corners of the P&R report (`klayout-tools==0.8.0`, PDK `gf180mcuD`, 50 ns `clk`,
 `output_delay_ns: 0`). `rtl/sta/run_sta.sh --check` re-hashes the inputs against
 `rtl/sta/inputs.sha256` and re-validates the report shape without OpenROAD.
+This section is the pre-A2 route; the post-A2 RTL is timed by
+`rtl/sta/run_sta.sh --a2` under [A2: the post-A2 route](#a2-the-post-a2-route-issue-857).
 
 | File | What it is |
 |---|---|
@@ -692,3 +702,130 @@ pinned input of the committed N = 32 SDF campaign, so it is imported rather
 than parameterized in place; `tests/test_cocotb_suite_parity.py` fails on any
 case-name drift between the two. The macro is placed, with the 3 × 3 array and
 its selectors, by [`layout/demo_top`](../layout/demo_top/README.md).
+
+## A2: the post-A2 route (issue #857)
+
+The route under `pnr/` and the STA under `sta/` above are the pre-#639,
+pre-A2 macro. They stay as committed: `layout/antifuse_macro` embeds that
+GDS and `signoff/manifest.json` pins those reports. The current RTL (after
+#639 and amendment A2, #780) is built apart from them through the same flow,
+library, klayout-tools 0.8.0 pin and the same P&R and STA requests, at the
+default parameters (N = 32, `ARM_TIMEOUT` 4096, `READ_SETTLE` 8,
+`PUMP_WAIT_EN` 0):
+
+```sh
+rtl/synth/a2/run_synth.sh          # klt synthesize on the current RTL
+rtl/pnr/run_pnr.sh --a2            # the rtl/pnr request on that netlist, under pnr/a2
+rtl/sta/run_sta.sh --a2            # SPEF extraction, then 15-corner STA at 50 ns and at 52 ns
+```
+
+Each takes `--check` (no OpenROAD, no Yosys re-run); `run_sta.sh --a2 --check`
+verifies both STA reports. The pre-A2 sets under `synth/`, `pnr/`, `sta/`,
+`pnr/n3/` and `sta/n3/` are untouched, as are the cocotb reports.
+
+| File | What it is |
+|---|---|
+| `synth/a2/antifuse_digital_top.synth.json`, `synth/a2/antifuse_digital_top.synth.report.json`, `synth/a2/antifuse_digital_top_synth.v` | Synthesis request (the `synth/` one), report and mapped netlist of the post-A2 RTL. `run_synth.sh` asserts that the mapped top carries `bd_detect`, `pump_en` and `pump_ready`. |
+| `pnr/a2/antifuse_digital_top.pnr.json`, `pnr/a2/antifuse_digital_top.pnr.report.json` | The `pnr/` request with only the netlist path changed, and its response. |
+| `pnr/a2/antifuse_digital_top.gds`, `pnr/a2/antifuse_digital_top.def`, `pnr/a2/antifuse_digital_top_routed.v` | Routed GDS, DEF and as-built netlist. |
+| `sta/a2/antifuse_digital_top.extract.json`, `sta/a2/antifuse_digital_top.spef` | Extraction request (the `sta/` one with the GDS and DEF paths changed) and the extracted parasitics. |
+| `sta/a2/antifuse_digital_top.sta.json`, `sta/a2/antifuse_digital_top.sta.report.json` | The 50 ns STA request and report: the A2 clock asked for. |
+| `sta/a2/antifuse_digital_top.sta.52ns.json`, `sta/a2/antifuse_digital_top.sta.52ns.report.json` | The same request at 52 ns, and its report. |
+| `sta/a2/inputs.sha256` | sha256 of GDS, DEF, routed netlist, SPEF, the extract request and both STA requests. |
+
+**Synthesis** (klayout-tools 0.8.0, Yosys 0.67, PDK gf180mcuD, library
+`gf180mcu_fd_sc_mcu7t5v0`): 863 instances, 155 of them flip-flops (151
+`dffrnq_1`, 4 `dffsnq_1`), area 25286.51 um^2 (sequential 11586.27 um^2), 0
+latches, 0 combinational loops, 0 multi-driven nets, ABC critical-path
+estimate 13902.08 ps (wire-free, pre-layout; not signoff timing). The pre-A2
+pair has 532 instances and 96 flip-flops. With `PUMP_WAIT_EN = 0` the
+`pump_ready` synchronizer is constant-propagated away, so this netlist does
+not use that input; `pump_en` is a register output.
+
+**Place-and-route** (same flow and OpenROAD `26Q3-1510-g6cb3f2b704` as
+above): status `ok`, stage `route`, PDN built, 350 tapcells, 136 endcaps,
+2463 fillers, 0 antenna and 0 route DRC violations, die 83399.7 um^2,
+40.19 % utilization at route. Not claimed for this GDS: `klt drc` and LVS
+(the committed reports under `pnr/` bind the pre-A2 macro), the T1 item 2
+attestation (`pnr/attest.py` runs for the pre-A2 route only), and placement
+in any layout.
+
+**Post-route STA** (`klt extract --parasitics`, then two `klt sta` requests;
+ideal clock, `output_delay_ns: 0`, no input delay, klayout-tools 0.8.0):
+885 of 885 design nets are SPEF-annotated at every corner. OpenSTA reports
+15 floating `clkload*` outputs without parasitics (7 on the pre-A2 route)
+and 2 partially unannotated drivers, the inserted output buffers
+`place29/Z` (`prog_en`) and `place30/Z` (`pump_en`); both nets carry a
+`*D_NET` block and neither is on the worst setup path. The first-stage
+synchronizer inputs `cs_n`, `sclk`, `mosi`, `sense_in` and `bd_detect` stay
+unconstrained: 5 endpoints per corner, `timing_status` `constrained` and
+`constraint_completeness` `incomplete`, at both clocks. Setup and hold are
+the worst slack in ns; violations are path counts; the last column is the
+in-flow estimate from the P&R report.
+
+| Corner | Setup | Hold | Setup viol. | Fmax | Setup at 52 ns | Hold at 52 ns | P&R setup (in-flow) |
+|---|---|---|---|---|---|---|---|
+| `ff_125C_1v98` | 36.905 | 1.365 | 0 | 76.36 | 38.905 | 1.365 | 37.195 |
+| `ff_125C_3v60` | 43.088 | 0.663 | 0 | 144.67 | 45.088 | 0.663 | 43.234 |
+| `ff_125C_5v50` | 44.889 | 0.453 | 0 | 195.65 | 46.889 | 0.453 | 44.999 |
+| `ff_n40C_1v98` | 40.292 | 1.040 | 0 | 103.01 | 42.292 | 1.040 | 40.532 |
+| `ff_n40C_3v60` | 45.289 | 0.471 | 0 | 212.28 | 47.289 | 0.471 | 45.421 |
+| `ff_n40C_5v50` | 46.451 | 0.336 | 0 | 281.80 | 48.451 | 0.336 | 46.565 |
+| `ss_125C_1v62` | -1.798 | 5.483 | 7 | 19.31 | 0.202 | 5.483 | -0.131 |
+| `ss_125C_3v00` | 33.165 | 1.739 | 0 | 59.40 | 35.165 | 1.739 | 33.505 |
+| `ss_125C_4v50` | 39.267 | 1.047 | 0 | 93.18 | 41.267 | 1.047 | 39.485 |
+| `ss_n40C_1v62` | 1.392 | 5.079 | 0 | 20.57 | 3.392 | 5.079 | 3.130 |
+| `ss_n40C_3v00` | 38.470 | 1.227 | 0 | 86.73 | 40.470 | 1.227 | 38.725 |
+| `ss_n40C_4v50` | 42.789 | 0.726 | 0 | 138.69 | 44.789 | 0.726 | 42.975 |
+| `tt_025C_1v80` | 28.998 | 2.255 | 0 | 47.62 | 30.998 | 2.255 | 29.483 |
+| `tt_025C_3v30` | 41.755 | 0.841 | 0 | 121.28 | 43.755 | 0.841 | 41.935 |
+| `tt_025C_5v00` | 44.343 | 0.548 | 0 | 176.76 | 46.343 | 0.548 | 44.468 |
+
+**20 MHz closes at 14 of 15 corners on the post-A2 route.** At 50 ns, the five 3.3 V-class corners pass and `ss_125C_1v62`
+fails setup by 1.798 ns on 7 paths (total negative slack 7.120 ns). The
+committed report records the count and the worst path only, so it does not
+identify the individual violating paths. The other
+14 corners meet 50 ns; the next tightest is `ss_n40C_1v62` at +1.392 ns.
+Hold has zero violations at all 15 corners at both clocks (worst +0.336 ns
+at `ff_n40C_5v50`), and so do max-transition and max-capacitance. OpenROAD's
+in-flow estimate at `ss_125C_1v62` is -0.131 ns; the SPEF-annotated STA is
+the record. Fmax is 19.31 MHz at `ss_125C_1v62` (a 51.80 ns period); every
+other corner lies above 20 MHz. The 52 ns request, the first
+whole-nanosecond period above that limit, meets setup and hold at all 15
+corners with +0.202 ns to spare at `ss_125C_1v62`.
+
+Both STA runs use an ideal clock (`clock_mode` `ideal`,
+`clock_propagation` null at all 15 corners), so the clock-tree skew is not
+in these slacks. The P&R report records 0.60608 ns of route-stage clock
+skew, and that aggregate cannot show the slack on the limiting path in
+either direction: the netlist puts that path's launch and capture flops on
+different clock-tree branches. So 52 ns is an ideal-clock estimate of the
+A2 capture's time base on this route, not a qualified silicon clock. It
+becomes one only with setup and hold at all 15 corners from the routed
+DEF/SPEF under the pinned tool's `constraints.propagated_clock` option; that
+run has not been made. The failing corner, `ss_125C_1v62`, is outside the
+3.3 V-class `VDD_LOGIC` of `spec/supply-domains-decision.md` row 1; the in-class
+`ss_125C_3v00` closes 50 ns by +33.165 ns (Fmax 59.40 MHz), so 52 ns is the
+tested ideal-clock period, not a qualified silicon period. 53 ns stays an optional
+planning assumption for a 1.8 V-class domain, which is not ratified, and the
+silicon operating period stays open pending propagated-clock setup and hold
+and a measured operating clock. The +0.202 ns
+margin is below that corner's 0.415 ns STA clock skew, so ns figures here carry
+no propagated-clock headroom and the cycle counts are the normative ones. The
+worst hold slack (+0.336 ns) is under the route's 0.60608 ns skew too; a slower
+clock cannot recover hold, so hold is equally unqualified under a propagated
+clock. At
+52 ns (19.23 MHz): resolution 52 ns, result-valid latency 104 ns, and a programmed
+pulse width of 52 ns to 3.40782 ms. The "ns at 20 MHz" figures under
+[Time-to-breakdown capture](#time-to-breakdown-capture-amendment-a2-780) are
+the RTL bench configuration. `spec/time-to-breakdown-decision.md` §7.4
+carries the re-quote; OPEN-D3 stays open for the routed-clock
+qualification. As for the pre-A2 route, the 50 ns target is a P&R input, not a
+spec value, and the corner set is unchanged.
+
+Gate-level, SDF and functional simulation of the A2 route, DRC and LVS, and
+routes at N = 3 or with `PUMP_WAIT_EN = 1` remain open. A propagated-clock
+hold violation in the selected supply class requires a timing fix at any
+clock rate. A timing-driven re-route to recover setup at `ss_125C_1v62`
+would depend on a 20 MHz requirement at that corner and a propagated-clock
+setup failure there on the existing route.

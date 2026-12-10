@@ -30,6 +30,10 @@ rtl/synth/.klt/
 rtl/synth/n3/.klt/
 rtl/pnr/n3/.klt/
 rtl/sta/n3/.klt/
+# post-A2 N = 32 flow scratch, under rtl/synth/a2, rtl/pnr/a2, rtl/sta/a2
+rtl/synth/a2/.klt/
+rtl/pnr/a2/.klt/
+rtl/sta/a2/.klt/
 # local klt install, created by the setup script
 .venv/
 # >>> loom-managed (do not edit) >>>

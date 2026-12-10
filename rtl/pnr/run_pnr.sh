@@ -3,8 +3,9 @@
 # artifacts. One local OpenROAD run; no grid.
 #   rtl/pnr/run_pnr.sh              N = 32 (the RTL default), outputs next to this script
 #   rtl/pnr/run_pnr.sh --n3         N = 3 (the nine-bit demo), outputs under rtl/pnr/n3/
-#   rtl/pnr/run_pnr.sh [--n3] --check  cheap provenance check of the committed report
-#   rtl/pnr/run_pnr.sh [--n3] --rerun  full re-run diffed against the committed report
+#   rtl/pnr/run_pnr.sh --a2         N = 32 on the post-A2 RTL, outputs under rtl/pnr/a2/
+#   rtl/pnr/run_pnr.sh [--n3|--a2] --check  cheap provenance check of the committed report
+#   rtl/pnr/run_pnr.sh [--n3|--a2] --rerun  full re-run diffed against the committed report
 set -euo pipefail
 # Run from the repo root: the dockerized openroad wrapper mounts only $PWD, and
 # the netlist (rtl/synth) is outside rtl/pnr.
@@ -19,8 +20,13 @@ cd "$(dirname "$0")/../.."
 KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
 KLT_N3=${KLT_CMD:-uvx --from klayout-tools@git+https://github.com/2AMLogic/klayout-tools.git@e2e4ae09267bb916c90ea90efd49b91fcf6fc91f klt}
 D=rtl/pnr
+# --a2 routes the post-A2 netlist (rtl/synth/a2) at N = 32 under the same
+# 0.8.0 pin and the same request as the pre-A2 route next to this script; it
+# leaves that route untouched, because the placed macro under layout/ embeds
+# its GDS and signoff/manifest.json pins its reports (issue #857).
 case "${1:-}" in
   --n3) D=rtl/pnr/n3; KLT=$KLT_N3; shift ;;
+  --a2) D=rtl/pnr/a2; shift ;;
 esac
 REQ=$D/antifuse_digital_top.pnr.json
 REPORT=$D/antifuse_digital_top.pnr.report.json
@@ -29,7 +35,7 @@ case "${1:-}" in
   --check) exec $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --check "$REPORT" ;;
   --rerun) exec $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --check "$REPORT" --rerun ;;
   "") ;;
-  *) echo "usage: $0 [--n3] [--check|--rerun]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3|--a2] [--check|--rerun]" >&2; exit 2 ;;
 esac
 $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --format json > "$REPORT.tmp"
 mv "$REPORT.tmp" "$REPORT"
@@ -53,5 +59,6 @@ $KLT env-provenance lint-envelope "$REPORT"
 # PORT geometry from the routed GDS. Committed beside the GDS, DEF and Verilog.
 # Its own klt pin (>= 0.9.0, for lef-abstract --obs-mode), not the P&R one.
 python3 -I rtl/pnr/macro_lef.py "$D"
-# The T1 item 2 attestation binds the N = 32 route only (signoff/manifest.json).
-[ "$D" = rtl/pnr/n3 ] || python3 -I rtl/pnr/attest.py
+# The T1 item 2 attestation binds the pre-A2 N = 32 route only
+# (signoff/manifest.json); the --n3 and --a2 routes are not attested.
+[ "$D" != rtl/pnr ] || python3 -I rtl/pnr/attest.py

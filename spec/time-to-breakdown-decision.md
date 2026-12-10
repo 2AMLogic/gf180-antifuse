@@ -12,19 +12,25 @@ explicitly amending `spec/architecture.md` §5 step 6 and
 boundary with #639's post-`FIRE` pump wait (idle arm `BUSY = 0` rather than
 pre-strobe; section 7.6); it grants no physical stress or access-device
 exposure relaxation.
-**Date**: 2026-12-05 (revision 2: 2026-12-06)
+**Date**: 2026-12-05 (revision 2: 2026-12-06; revision 3: 2026-12-07)
 **Scope**: Issue #780. Revision 1: whether the program leg already produces
 a signal that can serve as breakdown detect, what the "one-cycle endpoint" of
 `sim/run3-pad-source-cell` is, and whether the sibling
 `2AMLogic/gf180-comparator` supplies one (sections 3 to 6). Revision 2: the
 registers, RTL behaviour, time base and figures of the capture (section 7)
 and the time-to-breakdown record it feeds
-(`spec/run3-bench-plan.md` section 14). Circuit and measurement content
+(`spec/run3-bench-plan.md` section 14). Revision 3 (2026-12-07, #857, on the
+operator's ratification of PR #796): the routed multi-corner STA of the
+post-A2 RTL under an ideal clock, which re-quotes the ns figures of
+section 7.4 as an ideal-clock estimate and leaves OPEN-D3 open for routed
+(propagated) clock qualification; the cycle counts are unchanged. Circuit and measurement content
 only. Revision 1 examined this tree at `fc1931eb`. Revision 2's digital
 timing evidence comes from the RTL and five bench configurations re-run at
 `bf1e6331` (first reviewed at `080527c7`; `read_en` gating and the bench
 runner changed after that commit, and the figures in section 7.4 were
-reproduced at `bf1e6331`). Section 5.3 identifies the sibling revisions.
+reproduced at `bf1e6331`). Revision 3's routed evidence is the committed
+route and STA reports under `rtl/pnr/a2` and `rtl/sta/a2`, produced at
+`d8a254a3`. Section 5.3 identifies the sibling revisions.
 
 ## 1. Question
 
@@ -280,7 +286,7 @@ stimulus: that the DUT's first synchronizer flop captured the rise in cycle
 `n`. A2 specifies the figures in cycles. The ns values are conversions
 for the 20 MHz RTL bench configuration (`verification/run_spi_regs.sh`,
 fifth configuration). Converting the cycle counts for silicon requires a
-measured operating clock qualified by routed multi-corner STA. Physical
+measured operating clock qualified by routed multi-corner STA with a propagated clock. Physical
 breakdown timing also requires the detector timing budget (#783). The
 other configurations run a 10 ns bench clock and report the same cycle counts.
 
@@ -310,23 +316,31 @@ to one pulse. Physical delay and silicon sampling behavior await
 characterization.
 
 **Evidence tier of the range.** The 1..65,535-cycle pulse width and the
-17-bit counter behind it are RTL-only evidence: the testbenches exercise the
-widened datapath functionally, but no synthesized, routed, STA or gate-level
-result exists for the A2 RTL at any clock (section 7.9).
+17-bit counter behind it are RTL and ideal-clock routed-STA evidence: the testbenches
+exercise the widened datapath functionally, and the post-A2 route meets
+setup and hold at 52 ns with an ideal clock at all 15 corners. At 50 ns,
+all five assumed 3.3 V-class corners pass (+33.165 ns at `ss_125C_3v00`),
+and 14 of 15 corners pass across the full matrix. The sole 50 ns failure
+is at the out-of-class `ss_125C_1v62` (below and section 7.9).
+Gate-level results for the A2 RTL are still open.
 
 **Range and clock choice.** A 17-bit internal counter spans the two drain
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
 The 16-bit readback holds either the zero-based detector bin or the full
 pulse width. At one clock rate the pulse spans 1..65,535 cycles (4.8
 decades). At the 20 MHz RTL bench clock the bin is 50 ns and the longest
-single pulse is 3.27675 ms. At a constant 6 V across a fresh 8 nm oxide
-(`D₀ = 0`, quantile floor `ubd = 10⁻⁶`), the E-model predicts initiation
+single pulse is 3.27675 ms; at the 52 ns ideal-clock estimate for the post-A2 route
+(below) they are 52 ns and 3.40782 ms. At a constant 6 V across a fresh
+8 nm oxide (`D₀ = 0`, quantile floor `ubd = 10⁻⁶`), the E-model predicts
+initiation
 at 3.96 ms using the Region I reference of 8 V at 1 µs. For that model
 example, `W / f_clk ≥ 3.96 ms` at full width implies a clock of at most
 `65,535 / 3.96 ms` (about 16.55 MHz), with bins of at least 60.4 ns.
 Using the pad deck's 9 V reference at 1 µs with the same oxide bias and
 quantile gives 22.05 s and a crossover of about 2.97 kHz. Both are
-model calculations. The silicon clock remains open (OPEN-D3). At the
+model calculations. The ideal-clock routed STA below estimates the digital-side limit
+(OPEN-D3 stays open for propagated-clock qualification); the measured
+silicon clock remains open. At the
 same field and quantile, a retry starting with damage `D₀` has
 `(1 − D₀)` times the fresh-cell time remaining to initiation.
 [E-model](../design/breakdown/af_breakdown.spice#L27-L39)
@@ -344,22 +358,119 @@ row 1 and column 1 already selected, all 45 quantile-0.999 cases at
 in the 30–35 or 35–40 ns sample intervals, and the 9.65 V crossings in
 the 20–25 or 25–30 ns intervals (§4). Timing after integrated SPI launch
 remains open. With negligible detector delay these deck endpoints share
-bin 0 at 20 MHz and would all report FIRST. Resolving those crossings
+bin 0 at 20 MHz and at the 52 ns clock re-quoted below, and would all
+report FIRST. Resolving those crossings
 individually requires a separately qualified bench measurement (OPEN-D4).
 Use a pulsed waveform instrument as the reference for end-to-end
 breakdown timing, comparing the detector bins against its time-aligned
 stress and current traces at a common electrical endpoint.
 With ideal sampling, an in-pulse detector rise after the first sampling edge
 can reach bin 1 or higher. At 20 MHz that edge is 50 ns after `PROG_EN`
-rises. The voltage window for multi-bin silicon measurements remains open.
+rises (52 ns at the re-quoted clock). The voltage window for multi-bin
+silicon measurements remains open.
+
 On constrained paths in the pre-#639, pre-A2 N=32 route, STA reported
 Fmax of 20.26 MHz at `ss_125C_1v62` and 65.81 MHz at `ss_125C_3v00`
-(periods of 49.4 and 15.2 ns). At `ss_125C_1v62` the 50 ns run had
-0.64007 ns of setup slack on constrained paths and four unconstrained
-endpoints. Constraint coverage was incomplete. A2 needs routed
-multi-corner STA that covers its timing paths and measurement of the
-operating clock for bench timing.
+(periods of 49.4 and 15.2 ns) with four unconstrained endpoints. That
+route carries none of the A2 datapath, so it is not evidence for A2.
 [Historical STA report](../rtl/sta/antifuse_digital_top.sta.report.json#L990-L1001).
+
+**Routed STA of the post-A2 RTL (revision 3).** The post-A2 N=32 RTL at
+its default parameters (`ARM_TIMEOUT` 4096, `READ_SETTLE` 8,
+`PUMP_WAIT_EN` 0) is synthesized, placed and routed with the request of
+the pre-A2 route and timed with SPEF-annotated routed STA at the same 15
+corners: ideal clock, zero output delay, no input delay on the
+asynchronous inputs, klayout-tools 0.8.0, OpenROAD `26Q3-1510-g6cb3f2b704`
+(`rtl/pnr/a2`, `rtl/sta/a2`; `rtl/README.md`, "A2: the post-A2 route").
+**It does not close 20 MHz at one corner, `ss_125C_1v62`; 14 of 15 corners (all five 3.3 V-class corners) pass.** At the 50 ns clock, `ss_125C_1v62` fails
+setup by 1.798 ns on 7 paths (total negative slack 7.120 ns); the committed
+report records the count and the worst path only and does not identify the
+individual paths; the other 14 corners meet 50 ns. Hold, max-transition and max-capacitance
+are met at all 15 corners at both clocks (worst hold +0.336 ns at
+`ff_n40C_5v50`). Fmax is 19.31 MHz at `ss_125C_1v62`, a 51.80 ns period;
+every other corner lies above 20 MHz. A second STA at 52 ns (19.23 MHz),
+the first whole-nanosecond period above that limit, meets setup and hold
+at all 15 corners with +0.202 ns to spare at `ss_125C_1v62`. The
+first-stage synchronizer inputs `cs_n`, `sclk`, `mosi`, `sense_in` and
+`bd_detect` stay unconstrained, 5 endpoints per corner reported as
+incomplete constraints; no input delay was added to hide them. The
+per-corner figures are in `rtl/README.md`.
+[50 ns STA report](../rtl/sta/a2/antifuse_digital_top.sta.report.json)
+· [52 ns STA report](../rtl/sta/a2/antifuse_digital_top.sta.52ns.report.json).
+
+**A2 timing re-quoted at the ideal-clock estimate, 52 ns (19.23 MHz).**
+At `T = 52 ns`, the timestamp resolution is 52 ns and the result is valid
+104 ns after the first eligible high sample. With `TTB_END_ON_DETECT`,
+`prog_en` falls 0 to 104 ns after that sample (0 on the programmed final
+edge, 52 ns one edge earlier). When the pulse runs its programmed width of
+`W` cycles, the last eligible sample is on the pulse-end edge, `W × T`
+after `prog_en` rises (52 ns to 3.40782 ms). If no eligible sample was high,
+`TTB_CENS` becomes final two clocks after that edge, another 104 ns at this period.
+The 20 MHz column above gives the conversions for the RTL bench clock.
+
+**Which corner binds.** The only corner that fails 20 MHz, `ss_125C_1v62`, is
+a 1.62 V library corner. It lies outside the 3.3 V-class `VDD_LOGIC` of row 1
+of `spec/supply-domains-decision.md` (OI-1 still open), the same caveat
+`rtl/README.md` keeps for the pre-A2 route. At the in-class slow corner
+`ss_125C_3v00` the post-A2 route closes 50 ns by +33.165 ns (Fmax 59.40 MHz).
+So the 52 ns re-quote is conditional: it is the STA test point that closes
+the 1.62 V corner under an ideal clock, and 53 ns remains the planning
+assumption. Ratifying a supply class does not qualify a clock: the capture
+clock stays unqualified under OPEN-D3 whichever class is ratified, until a
+propagated-clock STA and a measured silicon clock exist. For a 3.3 V-class `VDD_LOGIC` the 20 MHz statements keep their
+ideal-clock STA support and 52 ns is not the binding figure.
+
+**In-class figure is the normative one (the sibling's precedent).** The
+sibling controller's ratified clock decision
+([DR-0006](https://github.com/2AMLogic/gf180-efuse-otp/blob/eb2febe58f1ee195a11d2b238af5c996cc71c8c5/spec/decisions/0006-controller-clock-rate.md))
+holds its corner set to its own 3.00 V to 3.60 V class and keeps a failing
+out-of-spec period (its 10 ns, which fails at `ss_125C_3v00`, a corner inside
+that class) on record as headroom, not as the clock. That sibling case is not a
+corner outside the voltage class, so it is not precedent for setting a failing
+corner aside. The argument here rests on this record's own reasoning: the
+corner set of the supply class a row assumes is the normative one, and the
+`ss_125C_1v62` corner lies outside the assumed class of row 1 of
+`spec/supply-domains-decision.md` (OI-1 still open; neither class is ratified).
+For the assumed 3.3 V class the ideal-clock figure is the 50 ns
+(20 MHz) closure at `ss_125C_3v00`, and the `ss_125C_1v62` failure and the 52 ns
+re-quote are disclosed out-of-class evidence that sets no clock for any
+downstream row. Rows that need a figure for a 1.8 V-class domain (not ratified)
+use the 53 ns planning assumption below, not 52 ns.
+
+**The nanosecond conversions here are provisional; the cycle counts are the
+normative figures.** The +0.202 ns margin is 0.39 % of the period and is
+smaller than the same corner's STA clock skew (0.415 ns) and the P&R
+route-stage skew (0.60608 ns), so a propagated clock could move the limiting path's
+slack in either direction. The signed capture-minus-launch delay of that path
+is not known from either report, so no minimum period is inferred from the
+skew figures. 52 ns is the first whole nanosecond above the ideal-clock Fmax,
+not a period chosen with skew headroom. Until the propagated-clock run exists,
+quote capture timing in cycles and treat every ns figure above as an
+ideal-clock estimate with no headroom; where a ns planning figure for a
+1.8 V-class domain is unavoidable, 53 ns is a planning assumption (one
+nanosecond above the 52 ns estimate), not a derived minimum.
+
+**Hold is equally unqualified.** The worst hold slack is +0.336 ns
+(`ff_n40C_5v50`), below the route's own 0.60608 ns clock skew, so a
+propagated clock can turn hold negative as well as setup. A slower clock
+recovers setup but cannot recover hold, so the 52 ns figure does not
+mitigate it. Hold, like setup, is an ideal-clock result until the
+propagated-clock run exists.
+
+Both committed A2 STA reports use an ideal clock (`clock_mode` `ideal`,
+`clock_propagation` null at all 15 corners). The 52 ns result is therefore
+an ideal-clock estimate, not a qualified routed-clock result. The P&R
+report's 0.60608 ns route-stage clock skew is an aggregate and cannot
+establish the slack of the limiting path in either direction. Qualifying 52 ns needs setup and hold at all
+15 corners from the routed DEF/SPEF with the pinned tool's
+`constraints.propagated_clock` option; that run has not been made. At 50 ns
+(20 MHz) 5 of 5 3.3 V-class corners and 14 of 15 corners overall pass; the one
+failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns).
+For the selected supply class, a propagated-clock hold violation requires
+repair on the failing path even at a slower operating clock. Recheck setup
+and hold after any route change. If 20 MHz is also required at
+`ss_125C_1v62`, check the existing route at 50 ns with a propagated clock.
+If setup fails, use the reported path timing to guide the re-route.
 
 The GF180 eFuse controller specifies a 1–100 µs controller pulse range and
 ratified 10 MHz from routed multi-corner STA. A2 specifies a cycle range
@@ -438,7 +549,8 @@ record taken with one is never pooled with one taken with the other
   eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
   hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
   guarantee spanning an eligible edge with margin, hold it high for at least
-  2 `clk` cycles (100 ns at 20 MHz) while eligible edges remain. Holding
+  2 `clk` cycles (100 ns at 20 MHz, or 106 ns only if 53 ns is chosen as the planning period of a 1.8 V-class domain, for an analog front end that has no clock; section 7.4)
+  while eligible edges remain. Holding
   `bd_detect` only until `prog_en` falls provides no setup margin if it rises
   just before the final eligible edge, and holding it high after `prog_en`
   falls creates no additional eligible edge. Apply bench-plan §14's
@@ -487,7 +599,10 @@ in `verification/README.md`.
 The synthesized netlists, the placed-and-routed macro, the STA reports and
 the gate-level reports under `rtl/synth/`, `rtl/pnr/`, `rtl/sta/` and
 `verification/cocotb/report_digital_top*` were produced before #639 and
-before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`.
+before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`. Since
+revision 3 the post-A2 RTL has its own synthesized netlist, route and
+15-corner routed STA under `rtl/synth/a2`, `rtl/pnr/a2` and `rtl/sta/a2`
+(section 7.4); the gate-level reports are still the pre-A2 macro's.
 
 The A2 signoff manifest archives the pre-A2 source and layout citations
 (digital items 1–3 and 11), LVS (4), SDF simulation (7) and routed
@@ -496,9 +611,16 @@ implement the earlier interface. These rows therefore grade `unmet` with
 reason `no_evidence` until corresponding A2 artifacts are available.
 Digital item 9 grades the shipped testbenches on the current RTL and uses
 the cold-start attestation from the merged verification inventory.
-Until refreshed A2 netlists and routed multi-corner STA exist, the 16-bit
-`PULSE_WIDTH_H` range (W = 1..65,535) and every ns figure in section 7.4 are
-RTL-only: the widened datapath has no setup or hold evidence at any clock.
+The routed N=32 macro has ideal-clock setup and hold evidence at 52 ns at
+all 15 corners; at 50 ns it meets setup and hold at every in-class corner and
+fails setup only at the out-of-class `ss_125C_1v62` (seven setup violations,
+worst slack -1.79781 ns; section 7.4). The committed report names one path, whose endpoints
+the routed Verilog maps to `arm_cnt[1]` and `arm_cnt[11]`, and does not name
+the other six endpoints, so no claim is made here about which datapath, the 16-bit
+`PULSE_WIDTH_H` range (W = 1..65,535) or the capture, owns the failure. The
+range and capture have no gate-level simulation at any clock. Both setup and hold are ideal-clock
+results: the worst hold slack (+0.336 ns) is under the route's 0.60608 ns
+skew, so neither is qualified under a propagated clock.
 
 ## Open items
 
@@ -512,8 +634,23 @@ RTL-only: the widened datapath has no setup or hold evidence at any clock.
   option b, the digital capture built before its signal (section 7).
 - **OPEN-D3: time base of the capture.** Decided in revision 2 for the
   digital side as 1-cycle resolution with a 16-bit range (section 7.4).
-  The A2 routed timing and the measured bench clock remain open. Revisit
-  the resolution choice with those results and the latency under OPEN-D1.
+  Partly answered 2026-12-07 (revision 3, #857): routed multi-corner STA
+  of the post-A2 N=32 RTL under an ideal clock meets setup and hold at 52 ns
+  at all 15 corners and fails 20 MHz at `ss_125C_1v62` by 1.798 ns, so the
+  ideal-clock estimate is 1-cycle resolution at a clock of at most
+  19.31 MHz, re-quoted at 52 ns in section 7.4. The binding corner
+  is outside row 1's 3.3 V-class `VDD_LOGIC` (in-class `ss_125C_3v00` closes
+  50 ns, Fmax 59.40 MHz), so 52 ns is the tested ideal-clock period, not a
+  qualified silicon period (53 ns stays an optional planning assumption for a
+  1.8 V-class domain, and the silicon operating period stays open); and its +0.202 ns margin is below the route's own clock skew (and the
+  +0.336 ns worst hold is too), so ns figures stay provisional, hold is as
+  unqualified as setup, and cycles are normative. Open work includes
+  propagated-clock setup and hold at 52 ns on the routed DEF/SPEF, measuring
+  the bench clock, and routing the A2 RTL at N = 3. Repair any in-class
+  hold violation regardless of clock rate. Setup recovery for 20 MHz at
+  `ss_125C_1v62` is optional and depends on whether that operating point is
+  required (§7.4). Revisit the resolution choice with those results and the
+  latency under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current
   is observable at the `VPP` pad, so a bench current monitor and a scope
   could time the breakdown step without an on-die front end. That would need
