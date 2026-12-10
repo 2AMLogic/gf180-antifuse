@@ -423,8 +423,10 @@ out-of-spec period (its 10 ns, which fails at `ss_125C_3v00`, a corner inside
 that class) on record as headroom, not as the clock. That sibling case is not a
 corner outside the voltage class, so it is not precedent for setting a failing
 corner aside. The argument here rests on this record's own reasoning: the
-corner set of a ratified supply class is the normative one, and the
-`ss_125C_1v62` corner lies outside the class the ratified rows name. For the ratified 3.3 V class the ideal-clock figure is the 50 ns
+corner set of the supply class a row assumes is the normative one, and the
+`ss_125C_1v62` corner lies outside the assumed class of row 1 of
+`spec/supply-domains-decision.md` (OI-1 still open; neither class is ratified).
+For the assumed 3.3 V class the ideal-clock figure is the 50 ns
 (20 MHz) closure at `ss_125C_3v00`, and the `ss_125C_1v62` failure and the 52 ns
 re-quote are disclosed out-of-class evidence that sets no clock for any
 downstream row. Rows that need a figure for a 1.8 V-class domain (not ratified)
