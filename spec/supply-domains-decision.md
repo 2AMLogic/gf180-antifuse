@@ -397,6 +397,20 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   forward-injection current and duration against the applicable junction
   limits.
 
+  *Drain stress during conduction.* Across the same two cases and all five
+  corners, the largest absolute drain-to-source extrema are 10.0102 V for the
+  program switch (`ride/high_cold`), 9.17962 V for the read switch
+  (`vdd/release`) and, for the four shifters, 10.3977 V for `XMLSN1`
+  (`ride/release`), 10.0086 V for `XMLSN2` (`ride/low_line`), 9.84979 V for
+  `XMLSP1` (`vdd/low_line`) and 9.67395 V for `XMLSP2` (`ride/low_line`). The
+  gf180mcu design manual ties hot-carrier degradation to the drain voltage
+  and the fraction of time the transistor conducts (§§14.1.2 and 14.1.4.1).
+  The recorded extrema alone leave unknown whether those voltages coincide
+  with drain current and for how long. **Open for qualification**: correlate
+  drain-to-source voltage with drain current and duration for these seven
+  devices over the pulse, retry and pump-wait sequence. No hot-carrier
+  lifetime is computed here and none of these figures bounds one.
+
   *Access device, outside the leg table.* The table covers the two legs. The
   selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage
   than any leg device: 13.23 V at the 9.60 V pad

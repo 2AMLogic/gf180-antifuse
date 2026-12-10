@@ -144,9 +144,9 @@ cases as well. Taking each device's maximum over both 9.60 V benches and all
 five corners (the pooled peaks in OI-11's table), the program switch and two
 shifters (`XMLSP1`, `XMLSP2`) exceed the limit by more than the read switch
 does, the other two (`XMLSN1`, `XMLSN2`) by less. That ordering is pooled, not a
-ranking within each bench: in `ride` alone `XMLSN1` (10.4352 V) is above the
-read switch (10.3591 V), and in `vdd` the program switch (9.90988 V) is below
-the read switch (10.4367 V). The
+ranking within each bench: in `ride` alone `XMLSN1` is above the read switch,
+and in `vdd` the program switch is below the read switch (the per-bench peaks
+are in OI-11). The
 program switch and all four level shifters also carry reverse drain-to-bulk
 excursions, and the two PFET shifters additionally forward-bias their
 drain junctions. The per-device voltages and the full-area oxide lifetime

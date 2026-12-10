@@ -43,7 +43,7 @@ against.
 | 1. Candidates compared | The **ballast drop**, `V(RB_TOP) - V(BL)`: the leg current developed across the committed ballast. It has the largest voltage separation (0.5232 V at the worst case) and an intact reading of 0 V at every pad voltage | 4 |
 | 2. Devices | Two switched resistor chains in `ppolyf_u_2k_6p0`, switches and input pair in `nfet_10v0_asym`, a 6 V `nfet_06v0` comparator tail, and 3.3 V devices for the remaining stages. At the 9.85 V pin the input pair sees 9.85 V gate-to-bulk. Its 10 V drain-extension rating leaves the gate-oxide limit open (OI-A). Section 5.4 lists the other terminal stresses. Every resistor element is within its area designation across its body in its **settled** states only; the transient across each element on first enable and at charged re-enable, bottom and top, is open (OI-B, OI-C), as are the on-state switch and comparator-input values that follow from it. **No detector device relies on the #775 acceptance**; the other open rating is the resistor body's limit to the substrate, which the committed ballast already faces | 5.4 |
 | 3. Threshold element | A **dedicated static comparator**, asynchronous, with no clock and no bias input; the threshold is a ratio of the two chains. The public `gf180-comparator` is not reused. No shared instrument of `gf180-ws-run3` #17 is used | 5.2 |
-| 4. Targets | Trip point 0.30 V nominal, inside 0.15 to 0.45 V; latency at most 20 ns (0.4 `clk`); blind interval at most 30 ns (0.6 `clk`); assertion at least 100 ns (2 `clk`) or until `PROG_EN` falls; a low of at most 0.3 V before the pulse | 6 |
+| 4. Targets | Trip point 0.30 V nominal, inside 0.15 to 0.45 V; latency at most 20 ns (0.4 `clk`); blind interval at most 30 ns (0.6 `clk`); assertion at least 2 `clk` cycles of the operating capture clock (section 6) or until `PROG_EN` falls; a low of at most 0.3 V before the pulse | 6 |
 | 5. Bench-observable level | `BD_DET` on one pad of the standalone frame, a spare bidirectional site | 7 |
 | 6. Bias and reference | None from outside: the threshold is ratiometric in the resistor chains, the comparator is self-biased from `VDD`. Quiescent current at most 0.1 µA from `VPP` and 1 µA from `VDD` outside a pulse | 5.5 |
 | 7. Area and pads | Present on the three standalone variants (at most 15,000 µm², one pad); absent on the compact nine-bit demo, whose capture input is tied low; the shared Run 3 die decides in its own repository | 8 |
@@ -168,7 +168,8 @@ BL    --[RTN1]--[RTN2]--+---- SDN ----> comparator (-)
 
 SDP, SDN --> [ nfet_10v0_asym pair, 3.3 V mirror load, gain stage, inverter ] --> CMP
 CMP, PROG_EN --> [ output gate: forced low while PROG_EN is low and for the blind
-                   interval; then CMP; hold at least 100 ns once high ] --> BD_DET
+                   interval; then CMP; hold at least 2 `clk` cycles once high, or until
+                   PROG_EN falls ] --> BD_DET
 ```
 
 ### 5.1 Sense element: two switched chains
@@ -321,8 +322,9 @@ the other.
   plus the output gate's release delay `t_gate` (an upper bound `t_gate_max`
   that #815 fixes and counts into the figures of section 6); a decision still in flight rises when it
   arrives, after the release (see the rupture-to-rise target, section 6);
-- **held high for at least 100 ns once it has risen**, or until `PROG_EN`
-  falls when that is sooner.
+- **held high for at least 2 `clk` cycles of the operating capture clock once
+  it has risen** (section 6 gives the ns figure for each clock), or until
+  `PROG_EN` falls when that is sooner.
 
 The delays are RC or current-starved delays in the `VDD` domain, referenced
 to `PROG_EN`; their circuit is #815's to draw.
@@ -579,7 +581,7 @@ record under `sim/breakdown-detect/records/`, cited here by revision.
 | Latency, schematic and extracted (tap-lag feasibility gap, section 5.1) | at most 20 ns | #815, #819 | none | open |
 | Divider current at the fast sheet and 125 C | at most 6.5 µA per chain (7.07 / 7.02 µA hand estimate) | #815 | none | open |
 | Blind interval, schematic and extracted | at most 30 ns | #815, #816, #819 | none | open |
-| Minimum assertion time | at least 100 ns | #815 | none | open |
+| Minimum assertion time | at least 2 `clk` cycles at the operating capture clock (100 ns at 20 MHz, 106 ns at the 53 ns planning period, section 6), or until `PROG_EN` falls when that is sooner | #815 | none | open |
 | Levels before the pulse, idle and waiting | at most 0.3 V | #815, #816 | none | open |
 | False detects on an intact cell | 0 | #816, #819 | none | open |
 | Detection efficiency | at least 99.87 % | #816, #819 | none | open |
