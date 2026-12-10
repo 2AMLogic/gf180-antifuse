@@ -410,7 +410,7 @@ the program switch's at common thickness and 1.23 times it in the
 thickness-only corner sweep. The smaller margin is within the stated model
 uncertainty, so qualification carries both devices. The selected-row access
 device sees 13.23 V gate-to-bulk (recorded above), and applying the model to that voltage
-over its full 0.21 µm² gives 2.8 µs, a full-area, full-gate-to-bulk-voltage
+over its full extracted 0.294 µm² (0.42 × 0.70 µm) gives 2.19 µs (the historical 0.30 µm schematic width, 0.21 µm², is a separate assumption giving 2.75 µs), a full-area, full-gate-to-bulk-voltage
 scenario; the WL-to-BL and WL-to-CN maxima (7.23235 V, 8.97469 V) leave the
 field along the channel undetermined, so the physical lifetime ranking is open. The per-device voltages and the leg ceiling, and the
 access-device figure, are stated once in

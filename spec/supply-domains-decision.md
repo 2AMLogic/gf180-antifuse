@@ -192,11 +192,15 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   sense-input waveform and lifetime evidence.
 
   *Model provenance.* The archived batch record names `gf180mcuD`. The
-  revision used by those jobs is unverified. A local ngspice 47 replay of
-  seven bench/corner combinations reproduced the cited junction extrema,
-  the read-switch gate-to-source and gate-to-bulk peaks, and the program
-  switch gate-to-drain peak at the recorded precision. Both the extracted
-  analog and the pump netlist hashes matched the archive. The replay used
+  revision used by those jobs is unverified. The numerical claims in this item rest on the archived batch record
+  (`sim/demo-pump-integration/records/pump-integration.json`: a 40-unit
+  ngspice 47 run, with the extracted analog and pump netlist hashes
+  verified against the inputs with `sha256sum`). A separate local ngspice 47
+  replay of seven bench/corner combinations is **author-reported**: no
+  artifact lists its cases, corners or compared extrema, and none of the
+  figures here depends on it. It is stated to have matched the junction
+  extrema, the read-switch gate-to-source and gate-to-bulk peaks, and the
+  program switch gate-to-drain peak at the recorded precision. It used
   `gf180mcuD` with `open_pdks` revision
   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, verified from the installed
   `SOURCES` file against the [repository pin](pdk-pin-decision.md).
@@ -335,17 +339,20 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   0.4 nm global plus 0.1 to 0.13 nm local per sigma) is not run; a die 0.4 nm
   thinner would take `XMSW` from 0.00279 s to about 0.00067 s under the same
   model, so a tox Monte Carlo is needed before any column is called a bound.
-  The assumed E-model caveat above applies to both columns, and its
-  dominant term is the assumed `bd_ebd` anchor, at about 3 decades per MV/cm,
-  whose sensitivity is larger than the thickness term's and is not quantified
-  here. The assumed reference area `A0` is a second uncalibrated term: every
+  The assumed E-model caveat above applies to both columns. Its
+  `bd_ebd` anchor is assumed and has no specified uncertainty interval; with
+  the committed field-acceleration coefficient `bd_gam` = 6.9e-8 m/V, raising
+  it by 1 MV/cm multiplies every lifetime by `exp(6.9)` ≈ 992 (about 3
+  decades). That sensitivity is reported on its own and is not ranked against
+  the shape or thickness terms. The assumed reference area `A0` is a second uncalibrated term: every
   table entry already includes its device area, so with the model anchor and
   device areas fixed, changing the reference area multiplies each existing
   entry by `(A0_new/A0_old)^(2/3)`. Raising `A0` from 1 to 2 µm² takes
   `XMSW`'s 14 µm² ceiling from 0.02035 s to 0.03231 s, a factor of 1.5874 that
   applies to every row alike; the 0.118 s at `A0` is a different quantity (the
   ceiling of a device of area `A0`), not a sensitivity of the table. **The Weibull shape `bd_beta` is a third uncalibrated term,
-  and its documented alternative is larger than either.** The breakdown model
+  reported independently of the anchor and thickness terms; no ordering among
+  the three is claimed, because only the shape has two specified values.** The breakdown model
   note carries two shapes for this oxide: the defect-limited `bd_beta` 1.5 used
   here, and an intrinsic `beta_i = 0.4/nm × tox` = 6.08 at 15.2 nm
   ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §2).
@@ -394,11 +401,15 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage
   than any leg device: 13.23 V at the 9.60 V pad
   (`spec/run3-bench-plan.md` §12; recorded `ride/high_cold` maxima 13.2316 V
-  WL-to-bulk, 7.23235 V WL-to-BL and 8.97469 V WL-to-CN). **The 2.8 µs below is
+  WL-to-bulk, 7.23235 V WL-to-BL and 8.97469 V WL-to-CN). **The 2.19 µs below is
   a full-area, full-gate-to-bulk-voltage scenario**: it applies the model to
-  13.23 V across 15.2 nm (8.70 MV/cm, `t50` 7.65 ms) over the whole 0.21 µm²
-  Candidate 1 access area (0.30 × 0.70 µm,
-  `design/netlists/cell_candidate1.spice`), about 1.0 µs at `A0`. The
+  13.23 V across 15.2 nm (8.70 MV/cm, `t50` 7.65 ms) over the whole 0.294 µm²
+  extracted access area (nine instances with `L=0.7U W=0.42U` in
+  `layout/demo_analog/pex/extracted.spice`, the 0.42 µm width the monitor in
+  `sim/demo-legs-post-layout/model.py` selects), about 0.97 µs at `A0`. The
+  historical schematic's 0.30 µm width (0.21 µm²,
+  `design/netlists/cell_candidate1.spice`) is a separate design assumption and
+  would give 2.75 µs; it is not the simulated geometry. The
   WL-to-BL and WL-to-CN maxima are lower, so the field along the channel is
   undetermined and **the physical lifetime ranking of the access device
   against `XMSW` is left open**; it is not shown to be shorter by any number
