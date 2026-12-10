@@ -358,7 +358,14 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   allowance and bound overstress by a voltage margin; here the intended
   peak is +77 % of the 6 V-class rating, where no millivolt margin exists,
   so a time-at-stress bound is the only available form. It does not cover the
-  junction stresses (`rsw_sb` and the `XMCL` drain-to-bulk).
+  junction stresses, which are not bounded here and must be qualified against
+  their applicable junction limits: `rsw_sb` and the `XMCL` drain-to-bulk, and
+  also the program switch's drain-to-bulk (`leg_mn_sw_db`, about 10.0 V
+  reverse bias at `high_cold` in the `ext_vpp9p6_ride` case) and the four level
+  shifters' drain-to-bulk (`leg_mx_lsn1_db` +10.3978 V, `leg_mn_lsp2_db`
+  -10.2290 V, `leg_mx_lsn2_db` +10.0087 V, `leg_mn_lsp1_db` -9.8498 V;
+  worst-magnitude per device across the `ext_vpp9p6` cases in
+  `sim/demo-pump-integration/records/pump-integration.json`).
 
   *Access device, outside the leg table.* The table covers the two legs. The
   selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage

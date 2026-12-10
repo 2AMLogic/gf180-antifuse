@@ -141,7 +141,10 @@ Across five sentinel corners of each the read switch exceeds its 6.0 V limit
 gate-to-source and its `XMCL` clamp exceeds its 3.3 V limit drain-to-bulk;
 the program switch and all four level shifters exceed the 6.0 V limit in those
 cases as well; the program switch and two shifters (`XMLSP1`, `XMLSP2`) by more
-than the read switch does, the other two (`XMLSN1`, `XMLSN2`) by less. The voltages, the device that
+than the read switch does, the other two (`XMLSN1`, `XMLSN2`) by less. The
+program switch and all four level shifters also carry drain-to-bulk junction
+excursions near or above 10 V (per-device peaks in OI-11), which that record
+leaves unbounded. The voltages, the device that
 binds the oxide-stress ceiling and the ceiling itself, with its
 common-thickness and thickness-only corner forms, are stated once in
 [OI-11](supply-domains-decision.md#oi-11), which also records that the

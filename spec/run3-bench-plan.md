@@ -399,10 +399,14 @@ BL-to-bulk rating even with their word lines low.
 The separate extracted `ext_vpp9p6_ride_b1m_vbd9` and
 `ext_vpp9p6_vdd_b1m_vbd9` cases include both legs at a 9.60 V pad bias. Across five sentinel corners, worst transient
 terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
-all four level shifters and the read switch, and the 3.3 V read-leg clamp
-exceeds its rating drain-to-bulk. These are simulated limit violations.
-Of the two legs' devices, the program switch is the most-stressed gate
-oxide and sets the legs' oxide-lifetime ceiling. Whether it is the
+all four level shifters and the read switch; the 3.3 V read-leg clamp
+exceeds its rating drain-to-bulk, and the program switch and all four level
+shifters also carry drain-to-bulk junction excursions near or above 10 V
+(per-device peaks in OI-11). These are simulated limit violations.
+Of the two legs' devices, the program switch binds the oxide lifetime in the
+common-thickness column, only just: which of the program switch and the read
+switch binds is within the model's stated uncertainty, and OI-11 carries both
+rows. Whether it is the
 most-stressed oxide on the die is open: the selected-row access device sees
 13.23 V gate-to-bulk (recorded above), and applying the model to that voltage
 over its full 0.21 µm² gives 2.8 µs, a full-area, full-gate-to-bulk-voltage
