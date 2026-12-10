@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Replay digital LVS on the routed GDS with the standard-cell LEF from gf180mcuD.
-#   rtl/pnr/run_lvs.sh                 regenerate the report and its GDS pin
-#   rtl/pnr/run_lvs.sh --check         check pin coverage and input freshness
-#   rtl/pnr/run_lvs.sh --fault-controls  rewire each well tap on a scratch GDS
+#   rtl/pnr/run_lvs.sh                 N = 32: regenerate the report and its GDS pin
+#   rtl/pnr/run_lvs.sh --n3            N = 3 (the nine-bit demo), under rtl/pnr/n3/
+#   rtl/pnr/run_lvs.sh [--n3] --check         check pin coverage and input freshness
+#   rtl/pnr/run_lvs.sh [--n3] --fault-controls  rewire each well tap on a scratch GDS
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel}
 # klt v0.10.0 and the KLayout engine this release was tested against.
 read -r -a klt <<< "${KLT_CMD:-uvx --with klayout==0.30.13 --from git+https://github.com/2AMLogic/klayout-tools@9152898a2cde84ba0ec2d95b1053ba3274053108 klt}"
 D=rtl/pnr
+case "${1:-}" in
+  --n3) D=rtl/pnr/n3; shift ;;
+esac
 REQ=$D/antifuse_digital_top.lvs.json
 REPORT=$D/antifuse_digital_top.lvs.report.json
 GDS=$D/antifuse_digital_top.gds
@@ -56,7 +60,7 @@ check_power() {
 }
 
 case "${1:-}" in
-  --fault-controls) exec uv run --script "$D/lvs_well_controls.py" "$REQ" "${klt[@]}" ;;
+  --fault-controls) exec uv run --script rtl/pnr/lvs_well_controls.py "$REQ" "${klt[@]}" ;;
   --check)
     [[ -f "$GDS" && -f "$PIN" ]] || { echo "run_lvs.sh: missing routed GDS or GDS pin" >&2; exit 4; }
     [ "$(gds_sha)" = "$(cut -d' ' -f1 "$PIN")" ] || {
@@ -67,7 +71,7 @@ case "${1:-}" in
       echo "run_lvs.sh: abstract-cell LEFs differ from the report or lack digests; re-run" >&2; exit 3; }
     exec "${klt[@]}" lvs --check "$REPORT" ;;
   "") ;;
-  *) echo "usage: $0 [--check|--fault-controls]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3] [--check|--fault-controls]" >&2; exit 2 ;;
 esac
 
 # Bind the published report to the GDS and LEFs used during extraction.
