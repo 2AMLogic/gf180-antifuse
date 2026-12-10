@@ -397,17 +397,14 @@
   "flatten_schematic": false,
   "schematic_flatten": null,
   "provenance": {
-    "klt_version": "0.10.0.dev1+g9d2780c5e1c8",
+    "klt_version": "0.10.0.dev5704+g9d2780c5e1c8",
     "klt_git_commit": "9d2780c5e1c842777519330943a5435b118c4437",
     "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@9d2780c5e1c842777519330943a5435b118c4437",
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu",
@@ -426,9 +423,9 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:eccc4db76f8e55e8e66fe9779b8343484ac0e763730ea2256d31ec7e8570227c",
+      "content_hash": "sha256:2074de31041d93813ee84d064117a591e93c7831ebd766f639ed0f5a78b08a78",
       "role": "layout"
     },
-    "klayout_version_mismatch": false
+    "klayout_version_mismatch": true
   }
 }

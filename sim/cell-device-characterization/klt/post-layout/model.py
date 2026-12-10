@@ -73,19 +73,26 @@ def points_error(rep, n: int, leg: str, which: str):
     return f"bound points mismatch (missing {miss}, unexpected {extra})"
 
 
-def dut_error(rep, n: int, leg: str):
+def dut_error(rep, n: int, leg: str, *, run_dir: Path | None = None):
     """None if the report was produced from this leg's expected DUT.
 
     The PVT points are identical on both legs by design, so they cannot say
     which netlist ran.  `environment.netlist_closure` can: it must list the
-    leg's DUT path with the sha256 of the current file, and `netlist_source`
-    must name the leg."""
+    leg's DUT path and hash, and `netlist_source` must name the leg.
+    A frozen run uses the request pins recorded before the extraction changed.
+    A new run checks the current netlist bytes."""
     rel = "layout/cell_candidate{0}/{1}".format(
         n, "lvs_reference.spice" if leg == "schematic" else "pex/extracted.spice")
-    path = REPO / rel
-    if not path.is_file():
-        return f"{leg} leg: expected DUT {rel} is missing"
-    want = XC.sha256_hex(path)
+    pins = HERE / "dut-pins" / f"{run_dir.name}.json" if run_dir else None
+    if pins and pins.is_file():
+        want = XC.bare_sha256(json.loads(pins.read_text()).get(rel))
+        if not want:
+            return f"{leg} leg: archived run has no DUT pin for {rel}"
+    else:
+        path = REPO / rel
+        if not path.is_file():
+            return f"{leg} leg: expected DUT {rel} is missing"
+        want = XC.sha256_hex(path)
     env = rep.get("environment") or {}
     got = [e for e in (env.get("netlist_closure") or []) if e.get("path") == rel]
     if not got:
@@ -106,7 +113,7 @@ def _load_verified_leg(rundir: Path, n: int, leg: str, which: str):
     rep = M.load_report(rundir, f"c{n}_{leg}", which)
     if rep is None:
         return None, "no report (submit failed; see submit-errors.txt)"
-    return rep, dut_error(rep, n, leg) or points_error(rep, n, leg, which)
+    return rep, dut_error(rep, n, leg, run_dir=rundir) or points_error(rep, n, leg, which)
 
 
 def leg_ioff_worst(rundir: Path, n: int, leg: str):

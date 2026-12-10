@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.10.0"]
 # ///
 """Assemble the run3 test chip layout: run3_top.gds (issue #211, part of #203).
 
@@ -60,12 +60,12 @@ anything.
 Usage:  assemble_run3_top.py            write both artifacts
         assemble_run3_top.py --check    byte-compare vs committed, write nothing
 
-Requires ``klt`` on PATH. The committed artifacts are the ``klt 0.9.2`` stream
+Requires ``klt`` on PATH. The committed artifacts are the ``klt 0.10.0`` stream
 (compose_report.json ``provenance.klt_version``); ``--check`` stops under any
 other release -- a development suffix included -- before composing anything.
 Run it from the repository root under the recorded release:
 
-    uvx --from klayout-tools==0.9.2 python -I layout/run3_top/assemble_run3_top.py --check
+    uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 python -I layout/run3_top/assemble_run3_top.py --check
 
 The PEP-723 header pins that release and KLayout (compose_report.json
 ``provenance.klt_reinstall_spec`` / ``provenance.klayout_version``), which is
@@ -310,7 +310,7 @@ def run_klt_compose(req: dict, workdir: Path) -> str:
     return r.stdout
 
 
-PINNED_CHECK_COMMAND = ("uvx --from {klt_reinstall_spec} python -I "
+PINNED_CHECK_COMMAND = ("uvx --from {klt_reinstall_spec} --with klayout==0.30.13 python -I "
                         "layout/run3_top/assemble_run3_top.py --check")
 
 

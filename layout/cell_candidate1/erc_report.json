@@ -4,6 +4,7 @@
     "path": "layout/cell_candidate1/cell_candidate1.gds",
     "scope": "repo"
   },
+  "top": "cell_candidate1",
   "spec": "../erc/supplies.json",
   "pdk": null,
   "findings_only": true,
@@ -243,6 +244,7 @@
     "unknown": [],
     "nothing_checked": false,
     "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
     "checked_by_assertion": [],
     "checked_by_well_assertion": [
       "erc.missing_tie:[\"vb_psub_region_i\"]"
@@ -259,18 +261,20 @@
         "drawn_tap_area_um2": 13.0148,
         "uncovered_tap_area_um2": 0.0,
         "uncovered_tap_fraction": 0.0,
-        "extent_uncovered_fraction": 0.114166
+        "extent_uncovered_fraction": 0.136715
       }
     ]
   },
   "ties_disclosure": null,
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
-      "content_hash": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
+      "content_hash": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
       "role": "layout"
     },
     "spec": {

@@ -1,0 +1,8 @@
+{
+  "layout/cell_candidate1/lvs_reference.spice": "sha256:5d91d01e20b0e42ec61d8f85644c5e60d82cf4a50345902eff568bba3aa96831",
+  "layout/cell_candidate1/pex/extracted.spice": "sha256:7bb3d589554f9c64147b5a12e3444ead4312b76ebc685b76fb784f26121a796e",
+  "layout/cell_candidate2/lvs_reference.spice": "sha256:0e67f23274f1298bb48e0a8bb65e589fdaacb1c116b5aba9a847215091f87812",
+  "layout/cell_candidate2/pex/extracted.spice": "sha256:4172800506d200f0d2fa2e5157196d7d59c8be495c99f53669e47dedf6a9755e",
+  "layout/cell_candidate3/lvs_reference.spice": "sha256:c385fa9855ce420855f8f5c8f2bfb0bffb4110ada7f6d54b500ec24fb29e9566",
+  "layout/cell_candidate3/pex/extracted.spice": "sha256:b1361a90e71e0bb58f6e2db179a0a8ab32da567c68c3e7df9d16b044f6e9c50f"
+}

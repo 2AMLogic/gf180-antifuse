@@ -10,6 +10,7 @@ measured clean and dirty windows, and the constant the record replaces --
 so a record that stops covering any of that is a failure rather than a
 silent gap. Offline: nothing here runs klt.
 """
+import hashlib
 import importlib.util
 import json
 import unittest
@@ -155,24 +156,28 @@ class SweepRecordTests(unittest.TestCase):
                                           if not r["cell_level_rules"]]),
                                  CLEAN_WINDOWS[name])
 
-    def test_committed_and_default_paddings_are_clean_at_every_point(self):
+    def test_default_and_previous_paddings_are_clean_at_every_point(self):
         record = load_record()
         env = record["environment"]
         self.assertEqual(env["generator_default_ring_pad_um"], DEFAULT_PAD)
-        self.assertEqual(pts.RING_PAD_ACC, env["replaced_ring_pad_acc_um"])
+        self.assertEqual(pts.RING_PAD_ACC, DEFAULT_PAD)
         for name, point in record["points"].items():
-            for pad in (pts.RING_PAD_ACC, DEFAULT_PAD):
+            for pad in (env["replaced_ring_pad_acc_um"], DEFAULT_PAD):
                 with self.subTest(point=name, pad=pad):
                     self.assertIn(pad, point["clean_um"])
                     self.assertTrue(row_at(point, pad)["qualifies"])
 
-    def test_replaced_row_is_the_recorded_0_10_0_stream_of_each_cell(self):
+    def test_previous_and_current_streams_match_their_measured_rows(self):
         recorded = {r["stream"]: r["new_sha256"]
                     for r in json.loads((ROOT / "spec" / "klt-0.10.0-mv-marker-xor.json").read_text())}
-        for name, point in load_record()["points"].items():
+        record = load_record()
+        previous = record["environment"]["replaced_ring_pad_acc_um"]
+        for name, point in record["points"].items():
             with self.subTest(point=name):
                 stream = f"{point['cell']}/{point['cell']}.gds"
-                self.assertEqual(row_at(point, pts.RING_PAD_ACC)["gds_sha256"], recorded[stream])
+                self.assertEqual(row_at(point, previous)["gds_sha256"], recorded[stream])
+                current = hashlib.sha256((ROOT / "layout" / stream).read_bytes()).hexdigest()
+                self.assertEqual(row_at(point, pts.RING_PAD_ACC)["gds_sha256"], current)
 
 
 class QualifyingRuleTests(unittest.TestCase):

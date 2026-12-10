@@ -4,6 +4,7 @@
     "path": "layout/run3_top/run3_top.gds",
     "scope": "repo"
   },
+  "top": "run3_top",
   "spec": "supplies.json",
   "pdk": "gf180mcu",
   "findings_only": false,
@@ -15,7 +16,7 @@
       "gate_id": "gate0",
       "net": "WL,WL_C2_Amin",
       "gate_area_um2": 40.0,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -32,9 +33,9 @@
           "step_area_um2": 5.67,
           "cumulative_area_um2": 71.67,
           "antenna_ratio": 1.79175,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -42,9 +43,9 @@
           "step_area_um2": 0.882,
           "cumulative_area_um2": 72.552,
           "antenna_ratio": 1.8138,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -52,9 +53,9 @@
           "step_area_um2": 987.84,
           "cumulative_area_um2": 1060.392,
           "antenna_ratio": 26.5098,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -62,9 +63,9 @@
           "step_area_um2": 0.1764,
           "cumulative_area_um2": 1060.5684,
           "antenna_ratio": 26.51421,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -72,9 +73,9 @@
           "step_area_um2": 6405.0,
           "cumulative_area_um2": 7465.5684,
           "antenna_ratio": 186.63921,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -83,7 +84,7 @@
       "gate_id": "gate1",
       "net": "WL,WL_C1_A2x",
       "gate_area_um2": 4.704,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "violate",
       "levels": [
         {
           "layer": "poly",
@@ -100,9 +101,9 @@
           "step_area_um2": 1.4112,
           "cumulative_area_um2": 12.2304,
           "antenna_ratio": 2.6,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -110,9 +111,9 @@
           "step_area_um2": 1.4112,
           "cumulative_area_um2": 13.6416,
           "antenna_ratio": 2.9,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -120,9 +121,9 @@
           "step_area_um2": 784.5306,
           "cumulative_area_um2": 798.1722,
           "antenna_ratio": 169.679464,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -130,9 +131,9 @@
           "step_area_um2": 0.1764,
           "cumulative_area_um2": 798.3486,
           "antenna_ratio": 169.716964,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -140,18 +141,25 @@
           "step_area_um2": 6405.0,
           "cumulative_area_um2": 7203.3486,
           "antenna_ratio": 1531.324107,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
-          "remedy": null
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "violate",
+          "remedy": {
+            "type": "layer_jumping",
+            "net": "WL,WL_C1_A2x",
+            "layer": "metal5",
+            "target_layer": "metal4",
+            "justification": "net 'WL,WL_C1_A2x' exceeds the antenna-ratio limit at 'metal5' (ratio 1.53e+03 > 400); 'metal4' has margin (ratio 170 <= 400) -- route more of this net's connection through 'metal4' instead of continuing to accumulate area on 'metal5'"
+          }
         }
-      ]
+      ],
+      "has_contacted_diffusion": false
     },
     {
       "gate_id": "gate2",
       "net": "WL,WL_C1_Amin",
       "gate_area_um2": 2.352,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "violate",
       "levels": [
         {
           "layer": "poly",
@@ -168,9 +176,9 @@
           "step_area_um2": 1.4112,
           "cumulative_area_um2": 9.8784,
           "antenna_ratio": 4.2,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -178,9 +186,9 @@
           "step_area_um2": 1.4112,
           "cumulative_area_um2": 11.2896,
           "antenna_ratio": 4.8,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -188,9 +196,9 @@
           "step_area_um2": 460.9542,
           "cumulative_area_um2": 472.2438,
           "antenna_ratio": 200.783929,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -198,9 +206,9 @@
           "step_area_um2": 0.1764,
           "cumulative_area_um2": 472.4202,
           "antenna_ratio": 200.858929,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -208,18 +216,25 @@
           "step_area_um2": 6405.0,
           "cumulative_area_um2": 6877.4202,
           "antenna_ratio": 2924.073214,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
-          "remedy": null
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "violate",
+          "remedy": {
+            "type": "layer_jumping",
+            "net": "WL,WL_C1_Amin",
+            "layer": "metal5",
+            "target_layer": "metal4",
+            "justification": "net 'WL,WL_C1_Amin' exceeds the antenna-ratio limit at 'metal5' (ratio 2.92e+03 > 400); 'metal4' has margin (ratio 201 <= 400) -- route more of this net's connection through 'metal4' instead of continuing to accumulate area on 'metal5'"
+          }
         }
-      ]
+      ],
+      "has_contacted_diffusion": false
     },
     {
       "gate_id": "gate3",
       "net": "WL,WL_C3_Amin",
       "gate_area_um2": 2.31,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "violate",
       "levels": [
         {
           "layer": "poly",
@@ -236,9 +251,9 @@
           "step_area_um2": 1.764,
           "cumulative_area_um2": 10.818,
           "antenna_ratio": 4.683117,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -246,9 +261,9 @@
           "step_area_um2": 1.764,
           "cumulative_area_um2": 12.582,
           "antenna_ratio": 5.446753,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -256,38 +271,57 @@
           "step_area_um2": 929.9598,
           "cumulative_area_um2": 942.5418,
           "antenna_ratio": 408.026753,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
-          "remedy": null
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "violate",
+          "remedy": {
+            "type": "layer_jumping",
+            "net": "WL,WL_C3_Amin",
+            "layer": "metal3",
+            "target_layer": "metal2",
+            "justification": "net 'WL,WL_C3_Amin' exceeds the antenna-ratio limit at 'metal3' (ratio 408 > 400); 'metal2' has margin (ratio 5.45 <= 400) -- route more of this net's connection through 'metal2' instead of continuing to accumulate area on 'metal3'"
+          }
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.1764,
           "cumulative_area_um2": 942.7182,
           "antenna_ratio": 408.103117,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
-          "remedy": null
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "violate",
+          "remedy": {
+            "type": "diode_insertion",
+            "net": "WL,WL_C3_Amin",
+            "layer": "metal4",
+            "target_layer": null,
+            "justification": "net 'WL,WL_C3_Amin' exceeds the antenna-ratio limit at 'metal4' (ratio 408 > 400); the violation is already present at the preceding stackup level ('metal3'), so it carries forward regardless of how routing on 'metal4' is redistributed -- insert an antenna diode on this net at 'metal4' to bleed off accumulated charge"
+          }
         },
         {
           "layer": "metal5",
           "step_area_um2": 6405.0,
           "cumulative_area_um2": 7347.7182,
           "antenna_ratio": 3180.83039,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
-          "remedy": null
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "violate",
+          "remedy": {
+            "type": "diode_insertion",
+            "net": "WL,WL_C3_Amin",
+            "layer": "metal5",
+            "target_layer": null,
+            "justification": "net 'WL,WL_C3_Amin' exceeds the antenna-ratio limit at 'metal5' (ratio 3.18e+03 > 400); the violation is already present at the preceding stackup level ('metal4'), so it carries forward regardless of how routing on 'metal5' is redistributed -- insert an antenna diode on this net at 'metal5' to bleed off accumulated charge"
+          }
         }
-      ]
+      ],
+      "has_contacted_diffusion": false
     },
     {
       "gate_id": "gate4",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -304,9 +338,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -314,9 +348,9 @@
           "step_area_um2": 3.01,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -324,9 +358,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -334,9 +368,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -344,9 +378,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -355,7 +389,7 @@
       "gate_id": "gate5",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -372,9 +406,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -382,9 +416,9 @@
           "step_area_um2": 3.01,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -392,9 +426,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -402,9 +436,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -412,9 +446,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -423,7 +457,7 @@
       "gate_id": "gate6",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -440,49 +474,49 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.57,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.175,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -491,7 +525,7 @@
       "gate_id": "gate7",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -508,9 +542,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -518,9 +552,9 @@
           "step_area_um2": 3.01,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -528,9 +562,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -538,9 +572,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -548,9 +582,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -559,7 +593,7 @@
       "gate_id": "gate8",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -576,49 +610,49 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.57,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.175,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -627,7 +661,7 @@
       "gate_id": "gate9",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -644,9 +678,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -654,9 +688,9 @@
           "step_area_um2": 3.01,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -664,9 +698,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -674,9 +708,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -684,9 +718,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.1552,
           "antenna_ratio": 14.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -695,7 +729,7 @@
       "gate_id": "gate10",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -712,49 +746,49 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.57,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.175,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -763,7 +797,7 @@
       "gate_id": "gate11",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -780,9 +814,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.4252,
           "antenna_ratio": 2.545,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -790,9 +824,9 @@
           "step_area_um2": 3.51,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -800,9 +834,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -810,9 +844,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -820,9 +854,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -831,7 +865,7 @@
       "gate_id": "gate12",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -848,49 +882,49 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.57,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.175,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -899,7 +933,7 @@
       "gate_id": "gate13",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -916,9 +950,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.4252,
           "antenna_ratio": 2.545,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -926,9 +960,9 @@
           "step_area_um2": 3.51,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -936,9 +970,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -946,9 +980,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -956,9 +990,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -967,7 +1001,7 @@
       "gate_id": "gate14",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -984,49 +1018,49 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.1452,
           "antenna_ratio": 4.09,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.57,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.175,
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7152,
-          "antenna_ratio": 16.84,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 4.3202,
+          "antenna_ratio": 15.429286,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1035,7 +1069,7 @@
       "gate_id": "gate15",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1052,9 +1086,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.4252,
           "antenna_ratio": 2.545,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1062,9 +1096,9 @@
           "step_area_um2": 3.51,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1072,9 +1106,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1082,9 +1116,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1092,9 +1126,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1103,7 +1137,7 @@
       "gate_id": "gate16",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1117,52 +1151,52 @@
         },
         {
           "layer": "metal1",
-          "step_area_um2": 1.6839,
-          "cumulative_area_um2": 2.7563,
-          "antenna_ratio": 4.921964,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.3284,
+          "cumulative_area_um2": 2.4008,
+          "antenna_ratio": 4.287143,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 4.07,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.675,
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1171,7 +1205,7 @@
       "gate_id": "gate17",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1188,9 +1222,9 @@
           "step_area_um2": 0.3528,
           "cumulative_area_um2": 1.4252,
           "antenna_ratio": 2.545,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1198,9 +1232,9 @@
           "step_area_um2": 3.51,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1208,9 +1242,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1218,9 +1252,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1228,9 +1262,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.9352,
           "antenna_ratio": 8.812857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1239,7 +1273,7 @@
       "gate_id": "gate18",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1253,52 +1287,52 @@
         },
         {
           "layer": "metal1",
-          "step_area_um2": 1.6839,
-          "cumulative_area_um2": 2.7563,
-          "antenna_ratio": 4.921964,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.3284,
+          "cumulative_area_um2": 2.4008,
+          "antenna_ratio": 4.287143,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 4.07,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.675,
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1307,7 +1341,7 @@
       "gate_id": "gate19",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1324,9 +1358,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.3216,
           "antenna_ratio": 4.72,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1334,9 +1368,9 @@
           "step_area_um2": 2.905,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1344,9 +1378,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1354,9 +1388,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1364,9 +1398,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1375,7 +1409,7 @@
       "gate_id": "gate20",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1389,52 +1423,52 @@
         },
         {
           "layer": "metal1",
-          "step_area_um2": 1.6839,
-          "cumulative_area_um2": 2.7563,
-          "antenna_ratio": 4.921964,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.3284,
+          "cumulative_area_um2": 2.4008,
+          "antenna_ratio": 4.287143,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 4.07,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.675,
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1443,7 +1477,7 @@
       "gate_id": "gate21",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1460,9 +1494,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.3216,
           "antenna_ratio": 4.72,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1470,9 +1504,9 @@
           "step_area_um2": 2.905,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1480,9 +1514,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1490,9 +1524,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1500,9 +1534,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1511,7 +1545,7 @@
       "gate_id": "gate22",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1525,52 +1559,52 @@
         },
         {
           "layer": "metal1",
-          "step_area_um2": 1.6839,
-          "cumulative_area_um2": 2.7563,
-          "antenna_ratio": 4.921964,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.3284,
+          "cumulative_area_um2": 2.4008,
+          "antenna_ratio": 4.287143,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 4.07,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.675,
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1579,7 +1613,7 @@
       "gate_id": "gate23",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1596,9 +1630,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.3216,
           "antenna_ratio": 4.72,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1606,9 +1640,9 @@
           "step_area_um2": 2.905,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1616,9 +1650,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1626,9 +1660,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1636,9 +1670,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1647,7 +1681,7 @@
       "gate_id": "gate24",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1661,52 +1695,52 @@
         },
         {
           "layer": "metal1",
-          "step_area_um2": 1.6839,
-          "cumulative_area_um2": 2.7563,
-          "antenna_ratio": 4.921964,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.3284,
+          "cumulative_area_um2": 2.4008,
+          "antenna_ratio": 4.287143,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal2",
-          "step_area_um2": 4.07,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 3.675,
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 6.8263,
-          "antenna_ratio": 12.189821,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "cumulative_area_um2": 6.0758,
+          "antenna_ratio": 10.849643,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1715,7 +1749,7 @@
       "gate_id": "gate25",
       "net": null,
       "gate_area_um2": 0.28,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1732,9 +1766,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.3216,
           "antenna_ratio": 4.72,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1742,9 +1776,9 @@
           "step_area_um2": 2.905,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1752,9 +1786,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1762,9 +1796,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1772,9 +1806,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 4.2266,
           "antenna_ratio": 15.095,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1783,7 +1817,7 @@
       "gate_id": "gate26",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1800,9 +1834,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.6016,
           "antenna_ratio": 2.86,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1810,9 +1844,9 @@
           "step_area_um2": 3.405,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1820,9 +1854,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1830,9 +1864,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1840,9 +1874,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1851,7 +1885,7 @@
       "gate_id": "gate27",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1868,9 +1902,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.6016,
           "antenna_ratio": 2.86,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1878,9 +1912,9 @@
           "step_area_um2": 3.405,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1888,9 +1922,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1898,9 +1932,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1908,9 +1942,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1919,7 +1953,7 @@
       "gate_id": "gate28",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -1936,9 +1970,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.6016,
           "antenna_ratio": 2.86,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1946,9 +1980,9 @@
           "step_area_um2": 3.405,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1956,9 +1990,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1966,9 +2000,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -1976,9 +2010,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -1987,7 +2021,7 @@
       "gate_id": "gate29",
       "net": null,
       "gate_area_um2": 0.56,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -2004,9 +2038,9 @@
           "step_area_um2": 0.5292,
           "cumulative_area_um2": 1.6016,
           "antenna_ratio": 2.86,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2014,9 +2048,9 @@
           "step_area_um2": 3.405,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2024,9 +2058,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2034,9 +2068,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2044,9 +2078,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 5.0066,
           "antenna_ratio": 8.940357,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -2055,7 +2089,7 @@
       "gate_id": "gate30",
       "net": null,
       "gate_area_um2": 0.7,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -2072,9 +2106,9 @@
           "step_area_um2": 3.2164,
           "cumulative_area_um2": 4.6808,
           "antenna_ratio": 6.686857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2082,9 +2116,9 @@
           "step_area_um2": 5.125,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2092,9 +2126,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2102,9 +2136,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2112,9 +2146,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -2123,7 +2157,7 @@
       "gate_id": "gate31",
       "net": null,
       "gate_area_um2": 0.7,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -2140,9 +2174,9 @@
           "step_area_um2": 3.2164,
           "cumulative_area_um2": 4.6808,
           "antenna_ratio": 6.686857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2150,9 +2184,9 @@
           "step_area_um2": 5.125,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2160,9 +2194,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2170,9 +2204,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2180,9 +2214,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -2191,7 +2225,7 @@
       "gate_id": "gate32",
       "net": null,
       "gate_area_um2": 0.7,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -2208,9 +2242,9 @@
           "step_area_um2": 3.2164,
           "cumulative_area_um2": 4.6808,
           "antenna_ratio": 6.686857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2218,9 +2252,9 @@
           "step_area_um2": 5.125,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2228,9 +2262,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2238,9 +2272,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2248,9 +2282,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -2259,7 +2293,7 @@
       "gate_id": "gate33",
       "net": null,
       "gate_area_um2": 0.7,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -2276,9 +2310,9 @@
           "step_area_um2": 3.2164,
           "cumulative_area_um2": 4.6808,
           "antenna_ratio": 6.686857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2286,9 +2320,9 @@
           "step_area_um2": 5.125,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2296,9 +2330,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2306,9 +2340,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2316,9 +2350,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -2327,7 +2361,7 @@
       "gate_id": "gate34",
       "net": null,
       "gate_area_um2": 0.7,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass",
       "levels": [
         {
           "layer": "poly",
@@ -2344,9 +2378,9 @@
           "step_area_um2": 3.2164,
           "cumulative_area_um2": 4.6808,
           "antenna_ratio": 6.686857,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.2', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2354,9 +2388,9 @@
           "step_area_um2": 5.125,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.3', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2364,9 +2398,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.4', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2374,9 +2408,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.5', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         },
         {
@@ -2384,9 +2418,9 @@
           "step_area_um2": 0.0,
           "cumulative_area_um2": 9.8058,
           "antenna_ratio": 14.008286,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/gf180mcu-pdk/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/libs.tech/klayout/tech/drc/rule_decks/antenna.rb rule 'ANT.16_i_ANT.6', gf180mcu-pdk f6eeac7, w/o-diode limit (area approximates perimeter)",
+          "verdict": "pass",
           "remedy": null
         }
       ]
@@ -2417,862 +2451,199 @@
   "erc_findings": [],
   "erc_finding_count": 0,
   "erc_status": "clean",
-  "status": "not_checked",
+  "status": "violations",
   "coverage": {
     "scope": "antenna",
     "schema_version": 1,
     "known": true,
-    "checked": [],
-    "skipped": [
-      {
-        "id": "antenna:[\"gate0\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate10\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate10\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate10\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate10\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate10\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate11\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate11\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate11\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate11\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate11\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate12\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate12\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate12\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate12\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate12\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate13\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate13\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate13\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate13\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate13\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate14\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate14\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate14\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate14\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate14\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate15\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate15\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate15\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate15\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate15\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate16\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate16\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate16\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate16\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate16\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate17\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate17\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate17\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate17\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate17\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate18\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate18\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate18\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate18\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate18\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate19\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate19\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate19\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate19\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate19\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate20\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate20\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate20\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate20\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate20\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate21\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate21\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate21\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate21\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate21\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate22\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate22\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate22\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate22\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate22\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate23\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate23\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate23\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate23\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate23\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate24\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate24\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate24\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate24\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate24\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate25\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate25\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate25\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate25\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate25\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate26\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate26\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate26\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate26\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate26\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate27\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate27\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate27\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate27\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate27\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate28\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate28\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate28\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate28\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate28\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate29\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate29\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate29\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate29\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate29\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate30\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate30\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate30\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate30\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate30\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate31\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate31\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate31\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate31\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate31\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate32\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate32\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate32\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate32\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate32\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate33\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate33\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate33\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate33\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate33\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate34\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate34\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate34\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate34\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate34\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate5\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate5\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate5\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate5\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate5\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate6\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate6\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate6\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate6\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate6\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate7\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate7\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate7\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate7\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate7\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate8\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate8\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate8\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate8\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate8\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate9\",\"metal1\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate9\",\"metal2\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate9\",\"metal3\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate9\",\"metal4\"]",
-        "reason": "missing_antenna_limit"
-      },
-      {
-        "id": "antenna:[\"gate9\",\"metal5\"]",
-        "reason": "missing_antenna_limit"
-      }
+    "checked": [
+      "antenna:[\"gate0\",\"metal1\"]",
+      "antenna:[\"gate0\",\"metal2\"]",
+      "antenna:[\"gate0\",\"metal3\"]",
+      "antenna:[\"gate0\",\"metal4\"]",
+      "antenna:[\"gate0\",\"metal5\"]",
+      "antenna:[\"gate1\",\"metal1\"]",
+      "antenna:[\"gate1\",\"metal2\"]",
+      "antenna:[\"gate1\",\"metal3\"]",
+      "antenna:[\"gate1\",\"metal4\"]",
+      "antenna:[\"gate1\",\"metal5\"]",
+      "antenna:[\"gate10\",\"metal1\"]",
+      "antenna:[\"gate10\",\"metal2\"]",
+      "antenna:[\"gate10\",\"metal3\"]",
+      "antenna:[\"gate10\",\"metal4\"]",
+      "antenna:[\"gate10\",\"metal5\"]",
+      "antenna:[\"gate11\",\"metal1\"]",
+      "antenna:[\"gate11\",\"metal2\"]",
+      "antenna:[\"gate11\",\"metal3\"]",
+      "antenna:[\"gate11\",\"metal4\"]",
+      "antenna:[\"gate11\",\"metal5\"]",
+      "antenna:[\"gate12\",\"metal1\"]",
+      "antenna:[\"gate12\",\"metal2\"]",
+      "antenna:[\"gate12\",\"metal3\"]",
+      "antenna:[\"gate12\",\"metal4\"]",
+      "antenna:[\"gate12\",\"metal5\"]",
+      "antenna:[\"gate13\",\"metal1\"]",
+      "antenna:[\"gate13\",\"metal2\"]",
+      "antenna:[\"gate13\",\"metal3\"]",
+      "antenna:[\"gate13\",\"metal4\"]",
+      "antenna:[\"gate13\",\"metal5\"]",
+      "antenna:[\"gate14\",\"metal1\"]",
+      "antenna:[\"gate14\",\"metal2\"]",
+      "antenna:[\"gate14\",\"metal3\"]",
+      "antenna:[\"gate14\",\"metal4\"]",
+      "antenna:[\"gate14\",\"metal5\"]",
+      "antenna:[\"gate15\",\"metal1\"]",
+      "antenna:[\"gate15\",\"metal2\"]",
+      "antenna:[\"gate15\",\"metal3\"]",
+      "antenna:[\"gate15\",\"metal4\"]",
+      "antenna:[\"gate15\",\"metal5\"]",
+      "antenna:[\"gate16\",\"metal1\"]",
+      "antenna:[\"gate16\",\"metal2\"]",
+      "antenna:[\"gate16\",\"metal3\"]",
+      "antenna:[\"gate16\",\"metal4\"]",
+      "antenna:[\"gate16\",\"metal5\"]",
+      "antenna:[\"gate17\",\"metal1\"]",
+      "antenna:[\"gate17\",\"metal2\"]",
+      "antenna:[\"gate17\",\"metal3\"]",
+      "antenna:[\"gate17\",\"metal4\"]",
+      "antenna:[\"gate17\",\"metal5\"]",
+      "antenna:[\"gate18\",\"metal1\"]",
+      "antenna:[\"gate18\",\"metal2\"]",
+      "antenna:[\"gate18\",\"metal3\"]",
+      "antenna:[\"gate18\",\"metal4\"]",
+      "antenna:[\"gate18\",\"metal5\"]",
+      "antenna:[\"gate19\",\"metal1\"]",
+      "antenna:[\"gate19\",\"metal2\"]",
+      "antenna:[\"gate19\",\"metal3\"]",
+      "antenna:[\"gate19\",\"metal4\"]",
+      "antenna:[\"gate19\",\"metal5\"]",
+      "antenna:[\"gate2\",\"metal1\"]",
+      "antenna:[\"gate2\",\"metal2\"]",
+      "antenna:[\"gate2\",\"metal3\"]",
+      "antenna:[\"gate2\",\"metal4\"]",
+      "antenna:[\"gate2\",\"metal5\"]",
+      "antenna:[\"gate20\",\"metal1\"]",
+      "antenna:[\"gate20\",\"metal2\"]",
+      "antenna:[\"gate20\",\"metal3\"]",
+      "antenna:[\"gate20\",\"metal4\"]",
+      "antenna:[\"gate20\",\"metal5\"]",
+      "antenna:[\"gate21\",\"metal1\"]",
+      "antenna:[\"gate21\",\"metal2\"]",
+      "antenna:[\"gate21\",\"metal3\"]",
+      "antenna:[\"gate21\",\"metal4\"]",
+      "antenna:[\"gate21\",\"metal5\"]",
+      "antenna:[\"gate22\",\"metal1\"]",
+      "antenna:[\"gate22\",\"metal2\"]",
+      "antenna:[\"gate22\",\"metal3\"]",
+      "antenna:[\"gate22\",\"metal4\"]",
+      "antenna:[\"gate22\",\"metal5\"]",
+      "antenna:[\"gate23\",\"metal1\"]",
+      "antenna:[\"gate23\",\"metal2\"]",
+      "antenna:[\"gate23\",\"metal3\"]",
+      "antenna:[\"gate23\",\"metal4\"]",
+      "antenna:[\"gate23\",\"metal5\"]",
+      "antenna:[\"gate24\",\"metal1\"]",
+      "antenna:[\"gate24\",\"metal2\"]",
+      "antenna:[\"gate24\",\"metal3\"]",
+      "antenna:[\"gate24\",\"metal4\"]",
+      "antenna:[\"gate24\",\"metal5\"]",
+      "antenna:[\"gate25\",\"metal1\"]",
+      "antenna:[\"gate25\",\"metal2\"]",
+      "antenna:[\"gate25\",\"metal3\"]",
+      "antenna:[\"gate25\",\"metal4\"]",
+      "antenna:[\"gate25\",\"metal5\"]",
+      "antenna:[\"gate26\",\"metal1\"]",
+      "antenna:[\"gate26\",\"metal2\"]",
+      "antenna:[\"gate26\",\"metal3\"]",
+      "antenna:[\"gate26\",\"metal4\"]",
+      "antenna:[\"gate26\",\"metal5\"]",
+      "antenna:[\"gate27\",\"metal1\"]",
+      "antenna:[\"gate27\",\"metal2\"]",
+      "antenna:[\"gate27\",\"metal3\"]",
+      "antenna:[\"gate27\",\"metal4\"]",
+      "antenna:[\"gate27\",\"metal5\"]",
+      "antenna:[\"gate28\",\"metal1\"]",
+      "antenna:[\"gate28\",\"metal2\"]",
+      "antenna:[\"gate28\",\"metal3\"]",
+      "antenna:[\"gate28\",\"metal4\"]",
+      "antenna:[\"gate28\",\"metal5\"]",
+      "antenna:[\"gate29\",\"metal1\"]",
+      "antenna:[\"gate29\",\"metal2\"]",
+      "antenna:[\"gate29\",\"metal3\"]",
+      "antenna:[\"gate29\",\"metal4\"]",
+      "antenna:[\"gate29\",\"metal5\"]",
+      "antenna:[\"gate3\",\"metal1\"]",
+      "antenna:[\"gate3\",\"metal2\"]",
+      "antenna:[\"gate3\",\"metal3\"]",
+      "antenna:[\"gate3\",\"metal4\"]",
+      "antenna:[\"gate3\",\"metal5\"]",
+      "antenna:[\"gate30\",\"metal1\"]",
+      "antenna:[\"gate30\",\"metal2\"]",
+      "antenna:[\"gate30\",\"metal3\"]",
+      "antenna:[\"gate30\",\"metal4\"]",
+      "antenna:[\"gate30\",\"metal5\"]",
+      "antenna:[\"gate31\",\"metal1\"]",
+      "antenna:[\"gate31\",\"metal2\"]",
+      "antenna:[\"gate31\",\"metal3\"]",
+      "antenna:[\"gate31\",\"metal4\"]",
+      "antenna:[\"gate31\",\"metal5\"]",
+      "antenna:[\"gate32\",\"metal1\"]",
+      "antenna:[\"gate32\",\"metal2\"]",
+      "antenna:[\"gate32\",\"metal3\"]",
+      "antenna:[\"gate32\",\"metal4\"]",
+      "antenna:[\"gate32\",\"metal5\"]",
+      "antenna:[\"gate33\",\"metal1\"]",
+      "antenna:[\"gate33\",\"metal2\"]",
+      "antenna:[\"gate33\",\"metal3\"]",
+      "antenna:[\"gate33\",\"metal4\"]",
+      "antenna:[\"gate33\",\"metal5\"]",
+      "antenna:[\"gate34\",\"metal1\"]",
+      "antenna:[\"gate34\",\"metal2\"]",
+      "antenna:[\"gate34\",\"metal3\"]",
+      "antenna:[\"gate34\",\"metal4\"]",
+      "antenna:[\"gate34\",\"metal5\"]",
+      "antenna:[\"gate4\",\"metal1\"]",
+      "antenna:[\"gate4\",\"metal2\"]",
+      "antenna:[\"gate4\",\"metal3\"]",
+      "antenna:[\"gate4\",\"metal4\"]",
+      "antenna:[\"gate4\",\"metal5\"]",
+      "antenna:[\"gate5\",\"metal1\"]",
+      "antenna:[\"gate5\",\"metal2\"]",
+      "antenna:[\"gate5\",\"metal3\"]",
+      "antenna:[\"gate5\",\"metal4\"]",
+      "antenna:[\"gate5\",\"metal5\"]",
+      "antenna:[\"gate6\",\"metal1\"]",
+      "antenna:[\"gate6\",\"metal2\"]",
+      "antenna:[\"gate6\",\"metal3\"]",
+      "antenna:[\"gate6\",\"metal4\"]",
+      "antenna:[\"gate6\",\"metal5\"]",
+      "antenna:[\"gate7\",\"metal1\"]",
+      "antenna:[\"gate7\",\"metal2\"]",
+      "antenna:[\"gate7\",\"metal3\"]",
+      "antenna:[\"gate7\",\"metal4\"]",
+      "antenna:[\"gate7\",\"metal5\"]",
+      "antenna:[\"gate8\",\"metal1\"]",
+      "antenna:[\"gate8\",\"metal2\"]",
+      "antenna:[\"gate8\",\"metal3\"]",
+      "antenna:[\"gate8\",\"metal4\"]",
+      "antenna:[\"gate8\",\"metal5\"]",
+      "antenna:[\"gate9\",\"metal1\"]",
+      "antenna:[\"gate9\",\"metal2\"]",
+      "antenna:[\"gate9\",\"metal3\"]",
+      "antenna:[\"gate9\",\"metal4\"]",
+      "antenna:[\"gate9\",\"metal5\"]"
     ],
+    "skipped": [],
     "inapplicable": [
       {
-        "id": "antenna:[\"gate0\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate10\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate11\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate12\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate13\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate14\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate15\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate16\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate17\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate18\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate19\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate20\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate21\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate22\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate23\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate24\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate25\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate26\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate27\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate28\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate29\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate30\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate31\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate32\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate33\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate34\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate5\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate6\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate7\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate8\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate9\",\"poly\"]",
-        "reason": "gate_reference_level"
+        "id": "antenna:[\"gate_reference_levels\"]",
+        "reason": "gate_reference_level",
+        "count": 35
       }
     ],
     "unknown": [],
-    "nothing_checked": true,
-    "nothing_checked_reasons": [
-      "gate_reference_level",
-      "missing_antenna_limit"
-    ]
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
   },
   "erc_coverage": {
     "scope": "connectivity",
@@ -3336,18 +2707,18 @@
       {
         "id": "erc.missing_tie:[\"vss_psub_left_column\"]",
         "tap_layer": "22/0",
-        "drawn_tap_area_um2": 544.0692,
-        "uncovered_tap_area_um2": 165.762,
-        "uncovered_tap_fraction": 0.304671,
+        "drawn_tap_area_um2": 517.5252,
+        "uncovered_tap_area_um2": 139.218,
+        "uncovered_tap_fraction": 0.269007,
         "extent_uncovered_fraction": 0.995086
       }
     ]
   },
   "ties_disclosure": null,
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": {
       "name": "gf180mcu",
@@ -3356,11 +2727,11 @@
     },
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true
     },
     "input": {
-      "content_hash": "sha256:2ff9138f63a8497075a9b8edf2833ac6504de0929820af074969750e5e41c7bd",
+      "content_hash": "sha256:52e97f01ef570c1351f5fba57f00d1af8ce140c6c26c9a1891ca3e1e4a374118",
       "role": "layout"
     },
     "spec": {
@@ -3405,140 +2776,140 @@
       },
       {
         "kind": "well",
-        "id": "1995980,1155260,2007120,1166980",
+        "id": "1003580,1003420,1007300,1009280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,1325260,2007120,1336980",
+        "id": "1003580,1088420,1007300,1094280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,1495260,2007120,1506980",
+        "id": "1003580,1173420,1007300,1179280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,1665260,2007120,1676980",
+        "id": "1003580,408420,1007300,413280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,1835260,2007120,1846980",
+        "id": "1003580,493420,1007300,498280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,2005260,2007120,2016980",
+        "id": "1003580,578420,1007300,583280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,2175260,2007120,2186980",
+        "id": "1003580,663420,1007300,668280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,2345260,2007120,2356980",
+        "id": "1003580,748420,1007300,753280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,815260,2007120,826980",
+        "id": "1003580,833420,1007300,839280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "1995980,985260,2007120,996980",
+        "id": "1003580,918420,1007300,924280",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,1156840,2016180,1166560",
+        "id": "998770,1003410,1002780,1007710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,1326840,2016180,1336560",
+        "id": "998770,1088410,1002780,1092710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,1496840,2016180,1506560",
+        "id": "998770,1173410,1002780,1177710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,1666840,2016180,1678560",
+        "id": "998770,408410,1002780,412710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,1836840,2016180,1848560",
+        "id": "998770,493410,1002780,497710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,2006840,2016180,2018560",
+        "id": "998770,578410,1002780,582710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,2176840,2016180,2188560",
+        "id": "998770,663410,1002780,667710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,2346840,2016180,2358560",
+        "id": "998770,748410,1002780,752710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,816840,2016180,826560",
+        "id": "998770,833410,1002780,837710",
         "ties": [
           "vbw_nwell_right_column"
         ]
       },
       {
         "kind": "well",
-        "id": "2008740,986840,2016180,996560",
+        "id": "998770,918410,1002780,922710",
         "ties": [
           "vbw_nwell_right_column"
         ]
