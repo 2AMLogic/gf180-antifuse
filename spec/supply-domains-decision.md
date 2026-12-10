@@ -344,11 +344,17 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   thinner would take `XMSW` from 0.00279 s to about 0.00067 s under the same
   model, so a tox Monte Carlo is needed before any column is called a bound.
   The assumed E-model caveat above applies to both columns. Its
-  `bd_ebd` anchor is assumed and has no specified uncertainty interval; with
-  the committed field-acceleration coefficient `bd_gam` = 6.9e-8 m/V, raising
-  it by 1 MV/cm multiplies every lifetime by `exp(6.9)` ≈ 992 (about 3
-  decades). That sensitivity is reported on its own and is not ranked against
-  the shape or thickness terms. The assumed reference area `A0` is a second uncalibrated term: every
+  `bd_ebd` anchor is assumed, not measured. The breakdown model note
+  ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §2)
+  attaches an *assumed* range of ±2 MV/cm to it, an assumption and not a
+  measured or sourced interval. With the committed field-acceleration
+  coefficient `bd_gam` = 6.9e-8 m/V, raising it by 1 MV/cm multiplies every
+  lifetime by `exp(6.9)` ≈ 992 (about 3 decades), so at fixed oxide field and
+  fixed `bd_gam` the assumed ±2 MV/cm moves every lifetime in this section by
+  a factor of about 10⁶ (`exp(13.8)` ≈ 9.8e5) in either direction, six
+  decades up or down. Every ceiling quoted here is therefore known only to
+  within that assumed range. That sensitivity is reported on its own and is
+  not ranked against the shape or thickness terms. The assumed reference area `A0` is a second uncalibrated term: every
   table entry already includes its device area, so with the model anchor and
   device areas fixed, changing the reference area multiplies each existing
   entry by `(A0_new/A0_old)^(2/3)`. Raising `A0` from 1 to 2 µm² takes
@@ -363,10 +369,17 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   Both the quantile factor and the area term scale as `1/bd_beta`; at the same
   `t50` of 926 s, `XMSW`'s ceiling is 0.118 s at `A0` and 0.0204 s at 14 µm²
   for `bd_beta` 1.5, and 101 s and 65.7 s for 6.08, 2.9 and 3.5 decades higher.
-  Taking 1.5 is a deliberate choice, the conservative one: it is the
-  defect-limited bound, it gives the shortest ceilings, and it is the shape
-  the repo's model already carries as `bd_beta`. It is not a measured shape,
-  and no column here is a bound until it is calibrated. **The model is isothermal.** It has no temperature term
+  Taking 1.5 is a deliberate choice between the two tabulated shapes: it
+  gives the shorter ceilings of the two evaluated here (1.5 and 6.08), and it
+  is the shape the repo's model already carries as `bd_beta`. It is not the
+  shortest the model allows: the breakdown model note gives the defect-limited
+  shape an assumed range of 1 to 2 (§2), and a lower shape shortens the
+  ceilings further. At `bd_beta` 1 the same `XMSW` 14 µm² common-thickness
+  ceiling is 0.0954 ms against 20.4 ms at 1.5 (about 213 times shorter), and
+  the per-corner `high_cold` figure of 0.00279 s becomes 0.0131 ms; the factor
+  depends on device area, because the area term scales as `(A0/A)^(1/bd_beta)`.
+  The range 1 to 2 is an assumption, not a measured interval. It is not a
+  measured shape, and no column here is a bound until it is calibrated. **The model is isothermal.** It has no temperature term
   (§1 of the breakdown model note), so the "corner" column ranks the PDK's
   corners by each corner's own peak voltage and effective oxide thickness
   and is **not a worst-corner claim**:
