@@ -49,5 +49,9 @@ python3 -I rtl/scrub_report_paths.py "$REPORT"
 # stops the run here instead of letting it into the append-only committed
 # report (issue #316). Exit 3 on findings, 0 clean.
 $KLT env-provenance lint-envelope "$REPORT"
+# The macro's LEF abstract (issue #820): pins from the report's `pins` block,
+# PORT geometry from the routed GDS. Committed beside the GDS, DEF and Verilog.
+# Its own klt pin (>= 0.9.0, for lef-abstract --obs-mode), not the P&R one.
+python3 -I rtl/pnr/macro_lef.py "$D"
 # The T1 item 2 attestation binds the N = 32 route only (signoff/manifest.json).
 [ "$D" = rtl/pnr/n3 ] || python3 -I rtl/pnr/attest.py
