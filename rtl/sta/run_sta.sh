@@ -65,6 +65,8 @@ assert 50 in periods, "no 50 ns STA request"
 # netlist/SPEF-invariant relation: with the same routed inputs, worst setup
 # slack moves one-for-one with the clock period at every corner. A report
 # copied from another period's run breaks the delta and fails here.
+# This relies on worst_slack_ns being setup slack for these
+# reports, whose hold slack is reported separately as worst_hold_slack_ns.
 base = min(periods)
 for period in periods:
     for corner, slack in slacks[period].items():

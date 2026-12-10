@@ -183,13 +183,15 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   `PROG_EN` with a 1.5 µs flat top. The cell does not break down (`st_end` 0.00).
   Across the five sentinel corners of **both** cases, the worst peaks are 10.4367 V
   gate-to-source on the 6 V read switch (`release`, `vdd`; its `ride` worst is
-  10.3591 V at `low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL`
-  clamp (`high_hot`, `ride`). The program switch and two of the four level
+  10.3591 V at `low_line`) and 4.0267 V drain-to-bulk on the `XMCL`
+  clamp (`high_hot`, `ride`). The clamp exceeds the campaign's 3.3 V
+  comparison limit. Its reverse drain-junction rating still needs
+  qualification. The program switch and two of the four level
   shifters (`XMLSP1`, `XMLSP2`) exceed the same 6.0 V limit by more than the
   read switch does; the other two shifters exceed their rating but have lower
   peaks than the read switch, `XMLSN1` by 1.5 mV and `XMLSN2` by 0.4 V (peaks
-  in the table below). These are simulated device-limit violations. Qualification still requires the
-  sense-input waveform and lifetime evidence.
+  in the table below). Qualification still requires the sense-input
+  waveform and lifetime evidence.
 
   *Model provenance.* The archived batch record names `gf180mcuD`. The
   revision used by those jobs is unverified. The
@@ -198,9 +200,9 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   netlist hashes match the inputs. A
   [separate pinned ngspice 47 replay](../verification/oi-11-ext-vpp-replay.md) of both 9.60 V
   cases at all five sentinel corners matches all 1,800 signed leg terminal
-  extrema at the recorded precision. The replay checks the installed
-  `gf180mcuD` revision against the [repository pin](pdk-pin-decision.md) and
-  records the comparison for each device.
+  extrema and the three selected access-device maxima used below at the
+  recorded precision. The replay checks the installed `gf180mcuD`
+  revision against the [repository pin](pdk-pin-decision.md).
 
   This item is the single source for those leg-stress figures: the 6.0 V
   pad read-switch voltages above, the 9.60 V per-device peaks and the
@@ -384,12 +386,18 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   drain-to-bulk peak is +4.02673 V (`ride/high_hot`). The −10.229 V
   `XMLSP2` minimum belongs to the separate pump-driven
   `pump_vdd_b1m_vbd9/high_cold` case.
-  The two shifter pull-ups also forward-bias their drain junctions: the p+
-  drains rise above their n-wells by +0.791784 V for `XMLSP1` (`ride/release`)
-  and +0.408345 V for `XMLSP2` (`ride/low_line`). Qualification must check
-  the applicable reverse-voltage limits and separately measure the
-  forward-injection current and duration against the applicable junction
-  limits.
+  The forward drain-to-bulk peaks are +0.791784 V for `XMLSP1`
+  (`ride/release`), +0.408345 V for `XMLSP2` (`ride/low_line`) and
+  +0.131386 V for the program switch (`vdd/high_cold`). The forward polarity
+  is negative for NFETs: −0.247106 V drain-to-bulk for `XMLSN1`
+  (`vdd/low_line`), −0.0730768 V drain-to-bulk for `XMLSN2`
+  (`ride/low_line`) and −0.177569 V source-to-bulk for the read switch
+  (`ride/high_cold`). The program switch and the four shifters also have
+  forward source-to-bulk excursions of at most 1.31 mV in magnitude.
+  The replay lists each signed peak. Voltage extrema establish neither
+  injection current nor damage. Qualification requires the applicable
+  reverse-voltage limits and separate evidence of forward-injection current
+  and duration against the applicable junction limits.
 
   *Drain stress during conduction.* Across the same two cases and all five
   corners, the largest absolute drain-to-source extrema are 10.0102 V for the
@@ -408,9 +416,9 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
 
   *Access device, outside the leg table.* The table covers the two legs. The
   selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage
-  than any leg device: 13.23 V at the 9.60 V pad
-  (`spec/run3-bench-plan.md` §12; recorded `ride/high_cold` maxima 13.2316 V
-  WL-to-bulk, 7.23235 V WL-to-BL and 8.97469 V WL-to-CN). **The 2.19 µs below is
+  than any leg device. At the 9.60 V pad in `ride/high_cold` the archived
+  and pinned replay maxima agree at 13.2316 V WL-to-bulk, 7.23235 V WL-to-BL
+  and 8.97469 V WL-to-CN. **The 2.19 µs below is
   a full-area, full-gate-to-bulk-voltage scenario**: it applies the model to
   13.23 V across 15.2 nm (8.70 MV/cm, `t50` 7.65 ms) over the whole 0.294 µm²
   extracted access area (nine instances with `L=0.7U W=0.42U` in
@@ -434,7 +442,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.253 s | 0.0202 s (`high_cold`) |
   | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.54 s | 0.180 s (`high_cold`, `vdd`) |
   | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.4367 V (`vdd`) | `release` | 6.866 MV/cm | 2.46e3 s | 0.0858 s | 0.00343 s (`high_cold`, `vdd`) |
-  | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
+  | Read clamp `XMCL` (`nfet_03v3`, 3.3 V-class device) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Program-leg netlist](../design/netlists/program_leg.spice)
   · [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
@@ -458,8 +466,8 @@ Ratify rows 1 to 17 and the domain-crossing rule as the single supply and
 return net inventory for this block. The SPI and logic domain must remain
 electrically isolated from the programming rail. Rule 3 requires both the
 digital read inhibit and protection of the sense amplifier from program-voltage
-transients. The simulated read-leg and program-leg limit violations and the
-remaining qualification at the proposed 9.60 V pad bias, including the
-oxide-stress acceptance bound, are recorded in [OI-11](#oi-11).
+transients. The simulated leg overstress, campaign-limit comparisons and
+remaining qualification at the proposed 9.60 V pad bias are recorded in
+[OI-11](#oi-11).
 OI-1 through OI-11 are the named unresolved items. The `klt erc` supply
 spec follows this inventory once layout exists.

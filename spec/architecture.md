@@ -137,19 +137,20 @@ each of the five read-switch fingers, and a source-to-bulk stress over 6 V
 on all five (a junction rather than oxide stress). At a 9.60 V pad bias,
 the extracted `ext_vpp9p6_ride_b1m_vbd9` and `ext_vpp9p6_vdd_b1m_vbd9`
 simulations include both legs.
-Across five sentinel corners of each the read switch exceeds its 6.0 V limit
-gate-to-source and its `XMCL` clamp exceeds its 3.3 V limit drain-to-bulk;
-the program switch and all four level shifters exceed the 6.0 V limit in those
-cases as well. Taking each device's maximum over both 9.60 V benches and all
+Across five sentinel corners of each, the read switch exceeds its 6.0 V
+gate-to-source limit. The `XMCL` clamp exceeds the campaign's 3.3 V
+drain-to-bulk comparison limit. Its reverse drain-junction rating remains
+open. The program switch and all four level shifters also exceed the 6.0 V
+limit. Taking each device's maximum over both 9.60 V benches and all
 five corners (the pooled peaks in OI-11's table), the program switch and two
 shifters (`XMLSP1`, `XMLSP2`) exceed the limit by more than the read switch
 does, the other two (`XMLSN1`, `XMLSN2`) by less. That ordering is pooled, not a
 ranking within each bench: in `ride` alone `XMLSN1` is above the read switch,
 and in `vdd` the program switch is below the read switch (the per-bench peaks
 are in OI-11). The
-program switch and all four level shifters also carry reverse drain-to-bulk
-excursions, and the two PFET shifters additionally forward-bias their
-drain junctions. The per-device voltages and the full-area oxide lifetime
+program switch and all four level shifters carry reverse drain-to-bulk
+excursions. Forward bias occurs on both switches and all four shifters.
+The per-device voltages and the full-area oxide lifetime
 scenarios, with their common-thickness and thickness-only corner forms,
 are stated once in
 [OI-11](supply-domains-decision.md#oi-11), which also records that the

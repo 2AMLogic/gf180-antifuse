@@ -397,24 +397,23 @@ BL-to-bulk rating even with their word lines low.
 [Pad-path hold results](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md#result)
 
 The separate extracted `ext_vpp9p6_ride_b1m_vbd9` and
-`ext_vpp9p6_vdd_b1m_vbd9` cases include both legs at a 9.60 V pad bias. Across five sentinel corners, worst transient
-terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
-all four level shifters and the read switch; the 3.3 V read-leg clamp
-exceeds its rating drain-to-bulk. The program switch and all four level
-shifters also show reverse drain-to-bulk excursions, and the two PFET
-shifters forward-bias their drain junctions. OI-11 gives the per-device
-peaks and the junction qualification still needed.
+`ext_vpp9p6_vdd_b1m_vbd9` cases include both legs at a 9.60 V pad bias.
+Across five sentinel corners, peak terminal-pair magnitudes exceed the
+6.0 V limit on the program switch, all four level shifters and the read
+switch. The read-leg clamp exceeds the campaign's 3.3 V drain-to-bulk
+comparison limit. Its reverse drain-junction rating remains open. The
+program switch and all four level shifters show reverse drain-to-bulk
+excursions. Forward bias occurs on both switches and all four shifters.
+[OI-11](supply-domains-decision.md#oi-11) gives the per-device peaks and
+the junction qualification still needed.
 In OI-11's full-area oxide scenarios, the program switch has the shortest
 modeled lifetime in both columns. The read-switch lifetime is 4.2 times
 the program switch's at common thickness and 1.23 times it in the
 thickness-only corner sweep. The smaller margin is within the stated model
-uncertainty, so qualification carries both devices. The selected-row access
-device sees 13.23 V gate-to-bulk (recorded above), and applying the model to that voltage
-over its full extracted 0.294 µm² (0.42 × 0.70 µm) gives 2.19 µs (the historical 0.30 µm schematic width, 0.21 µm², is a separate assumption giving 2.75 µs), a full-area, full-gate-to-bulk-voltage
-scenario; the WL-to-BL and WL-to-CN maxima (7.23235 V, 8.97469 V) leave the
-field along the channel undetermined, so the physical lifetime ranking is open. The per-device voltages and the leg ceiling, and the
-access-device figure, are stated once in
-[OI-11](supply-domains-decision.md#oi-11). OI-11 gives a
+uncertainty, so qualification carries both devices. OI-11 also models
+the selected-row access device at full area and full gate-to-bulk voltage,
+using maxima that match the pinned replay. The field along its channel
+and the physical lifetime ranking remain open. OI-11 gives a
 common-thickness reference ceiling and a shorter thickness-only corner figure
 (about 7x shorter for the program switch). That column is isothermal and
 corner-only, not a worst-corner claim and not a bound: the model has no
