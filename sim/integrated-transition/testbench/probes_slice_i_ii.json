@@ -2317,7 +2317,7 @@
   "model": "pfet_06v0",
   "pair": "gd",
   "a": "xpg_i.pg",
-  "b": "xpg_i.rb_top",
+  "b": "rbt_i",
   "region": "I",
   "role": "progleg"
  },
@@ -2325,7 +2325,7 @@
   "device": "xpg_i.xmsw",
   "model": "pfet_06v0",
   "pair": "ds",
-  "a": "xpg_i.rb_top",
+  "a": "rbt_i",
   "b": "vpp",
   "region": "I",
   "role": "progleg"
@@ -2335,7 +2335,7 @@
   "model": "ppolyf_u_2k_6p0",
   "pair": "t12",
   "a": "blp_i",
-  "b": "xpg_i.rb_top",
+  "b": "rbt_i",
   "region": "I",
   "role": "progleg"
  },
@@ -2623,7 +2623,7 @@
   "model": "pfet_06v0",
   "pair": "gd",
   "a": "xpg_ii.pg",
-  "b": "xpg_ii.rb_top",
+  "b": "rbt_ii",
   "region": "II",
   "role": "progleg"
  },
@@ -2631,7 +2631,7 @@
   "device": "xpg_ii.xmsw",
   "model": "pfet_06v0",
   "pair": "ds",
-  "a": "xpg_ii.rb_top",
+  "a": "rbt_ii",
   "b": "vpp",
   "region": "II",
   "role": "progleg"
@@ -2641,7 +2641,7 @@
   "model": "ppolyf_u_2k_6p0",
   "pair": "t12",
   "a": "blp_ii",
-  "b": "xpg_ii.rb_top",
+  "b": "rbt_ii",
   "region": "II",
   "role": "progleg"
  },

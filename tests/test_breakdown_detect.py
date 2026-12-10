@@ -375,6 +375,19 @@ class Decks(unittest.TestCase):
     def body(self, name):
         return self.built[name][1]["body.spice"]
 
+    def test_every_fe_deck_resolves_and_builds(self):
+        """The `fe` decks are outside plan(); fe_deck() must still reach and build each one."""
+        for name in M.FE_DECKS:
+            deck = M.fe_deck(name)
+            self.assertEqual((deck.kind, deck.name), ("fe", name))
+            with tempfile.TemporaryDirectory(prefix="bd-fe-") as tmp:
+                files, meas, supply = DECKS.build(deck, self.pdk, Path(tmp))
+            self.assertTrue(files["body.spice"].strip(), name)
+            self.assertTrue(meas, name)
+            self.assertTrue(supply, name)
+        with self.assertRaises(KeyError):
+            M.fe_deck("fe_typo")
+
     def test_swept_supply_keys_name_top_level_elements(self):
         """klt refuses a key that names no element; the source is the card's first token."""
         for name, (_bdir, files, _meas, supply) in self.built.items():
@@ -458,7 +471,7 @@ class Decks(unittest.TestCase):
                 for i in range(3):
                     self.assertIn(f"XPC_{u}_{i} {blg} cg_{tag}_{i} bl_{tag}_{i} 0 pg_n06", body)   # the column pass gate
                     self.assertIn(f"XPR_{u}_{i} pl_{tag}_{i} wl_{tag}_{i} {plg} 0 pg_n06", body)   # the row pass gate
-                self.assertIn(f"XLEG_{u} prog_en read_en vdd 0 blg_{tag} vpp_{tag} program_leg", body)
+                self.assertIn(f"XLEG_{u} prog_en read_en vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg", body)
                 self.assertIn(f"CBLG_{u} line_{tag} 0 1.000000e-13", body)
                 for i in range(3):                       # the committed selector subcircuits, shared selects
                     self.assertIn(f"XLC_{u}_{i} csel{i} vddl 0 cg_{tag}_{i} cgb_{tag}_{i} vddh ls_hv06", body)
@@ -494,13 +507,15 @@ class Decks(unittest.TestCase):
 
     def test_a_top_level_expression_never_reaches_a_port_node_through_the_instance(self):
         """`xleg_in.bl` outside the expanded subcircuit is a new, isolated node: the run fails with a singular
-        matrix. A port is named where it lives; only the internal net RB_TOP goes through `xleg_`."""
+        matrix. A port is named where it lives, on the wire the deck gives it. Since issue #815 the leg's
+        RB_TOP is its seventh port, so the tap is `rbt_<copy>`, not an internal net through `xleg_`."""
         for name in DECK_NAMES:
             body = self.body(name)
-            self.assertNotRegex(body, r"xleg_\w+\.(bl|vpp|prog_en|read_en|vdd|vss)\b")
+            self.assertNotRegex(body, r"xleg_\w+\.(bl|vpp|rb_top|prog_en|read_en|vdd|vss)\b")
             for tag, _formed, _z in M.copies():
-                self.assertIn(f"BDSW_{tag.upper()} dsw_{tag} 0 V = 'v(vpp_{tag})-v(xleg_{tag}.rb_top)'", body)
-                self.assertIn(f"BDBAL_{tag.upper()} dbal_{tag} 0 V = 'v(xleg_{tag}.rb_top)-v(blg_{tag})'", body)
+                self.assertIn(f"XLEG_{tag.upper()} prog_en read_en vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg", body)
+                self.assertIn(f"BDSW_{tag.upper()} dsw_{tag} 0 V = 'v(vpp_{tag})-v(rbt_{tag})'", body)
+                self.assertIn(f"BDBAL_{tag.upper()} dbal_{tag} 0 V = 'v(rbt_{tag})-v(blg_{tag})'", body)
                 self.assertIn(f"VAMM_{tag.upper()} vpp_pad vpp_{tag} 0 DC 0", body)      # the leg's VPP feed
                 self.assertIn(f"VLEG_{tag.upper()} blg_{tag} line_{tag} 0 DC 0", body)   # the leg's BL branch
             self.assertEqual(body.count("vpp_pad"), 2 + len(M.copies()))    # the pad source, the ride drive, each copy's feed

@@ -120,9 +120,9 @@
       "matched": 24
     },
     "pins": {
-      "layout": 6,
-      "reference": 6,
-      "matched": 6
+      "layout": 7,
+      "reference": 7,
+      "matched": 7
     }
   },
   "device_classes": [
@@ -150,8 +150,8 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
-    "reference_sha256": "06cb16c9393ac1c7db33209ea669008591b684e56bc4b1b782138f26febd8c74",
+    "layout_sha256": "fe11f30d555eea5faab24e8e41f6b1d4dd9f2287725972e87d3f278084a955b2",
+    "reference_sha256": "dfb855158df76d45ae7a32629c967476f6a36928256c4f11588c8ce4daa9d151",
     "extracted_netlist": null
   },
   "provenance": {
@@ -177,7 +177,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
+      "content_hash": "sha256:fe11f30d555eea5faab24e8e41f6b1d4dd9f2287725972e87d3f278084a955b2",
       "role": "layout"
     },
     "klayout_version_mismatch": true
@@ -306,9 +306,9 @@
       "pin": true
     },
     {
-      "layout": "\\$16",
+      "layout": "RB_TOP",
       "reference": "RB_TOP",
-      "pin": false
+      "pin": true
     },
     {
       "layout": "READ_EN",

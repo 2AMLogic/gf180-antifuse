@@ -54,7 +54,7 @@ import standalone_routing as routing  # noqa: E402
 
 PADRING_OAS = HERE / "padring/padring_0p5x0p5.oas"
 PADRING_META = HERE / "padring/padring_meta.json"
-LEGS_GDS = ROOT / "layout/demo_legs/demo_legs.gds"
+LEGS_GDS = ROOT / "layout/demo_legs/nine_port/demo_legs.gds"
 DIGITAL_N32_GDS = ROOT / "rtl/pnr/antifuse_digital_top.gds"
 DIGITAL_N3_GDS = ROOT / "rtl/pnr/n3/antifuse_digital_top.gds"
 ARRAY_32_GDS = ROOT / "layout/array_32x32/array_32x32.gds"

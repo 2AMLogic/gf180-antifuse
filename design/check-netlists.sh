@@ -257,8 +257,11 @@ for nl in leg_interlock program_leg read_leg; do
   cp "${DESIGN_DIR}/netlists/${nl}.spice" "${SCRATCH}/"
 done
 cp "${DESIGN_DIR}/tb/tb_legs.spice" "${SCRATCH}/"
-# The ballast needs the poly-resistor sheet-resistance parameters.
+# The ballast needs the poly-resistor sheet-resistance parameters; the front
+# end's delay capacitors the MIM ones (its nfet_10v0_asym devices read
+# smbb000149, already in models.spice).
 echo ".lib ${MODELS}/sm141064.ngspice res_typical" >> "${SCRATCH}/models.spice"
+echo ".lib ${MODELS}/sm141064.ngspice mimcap_typical" >> "${SCRATCH}/models.spice"
 LEGS_LOG="${SCRATCH}/legs.log"
 if ! ( cd "${SCRATCH}" && ngspice -b tb_legs.spice ) > "${LEGS_LOG}" 2>&1 \
    || grep -qiE '^[[:space:]]*(error|fatal)' "${LEGS_LOG}"; then
@@ -289,6 +292,13 @@ pg="$(val "v(xpg.pg)")"
 awk -v v="${pg}" 'BEGIN { exit !(v < 0.5) }' || {
   echo "FAIL: program leg enabled but switch gate xpg.pg = ${pg} (expected ~0 V)" >&2; exit 1; }
 echo "ok: program leg elaborates; switch gate at ${pg} V when enabled"
+# The leg's RB_TOP tap (issue #815): the node between the switch and the
+# ballast. XPG is enabled at VPP 5 V, so RB_TOP sits a switch drop under VPP.
+rt="$(val "v(rbt)")"
+awk -v rt="${rt}" 'BEGIN { exit !(rt > 4.5 && rt < 5.0) }' || {
+  echo "FAIL: program leg RB_TOP tap reads ${rt} V with the leg enabled at VPP 5 V (expected a switch drop under VPP)" >&2
+  exit 1; }
+echo "ok: program leg RB_TOP tap at ${rt} V with the leg enabled (VPP 5 V)"
 
 # The bit-line test path (issue #781): its netlist elaborates (incl. the three
 # ppolyf_u_2k_6p0 calibration resistors), every control gate is EN & ~PROG_EN,
@@ -336,6 +346,26 @@ check_rung() {
 check_rung rc1 "vbla" 4000
 check_rung rc2 "vblb" 10000
 check_rung rc3 "vblc" 100000
+
+# The breakdown-detect front end (issue #815): elaboration, the trip window and the currents.
+FE_LOG="${SCRATCH}/bd_detect.log"
+cp "${DESIGN_DIR}/netlists/bd_detect.spice" "${DESIGN_DIR}/tb/tb_bd_detect.spice" "${SCRATCH}/"
+if ! ( cd "${SCRATCH}" && ngspice -b tb_bd_detect.spice ) > "${FE_LOG}" 2>&1 \
+   || grep -qiE '^[[:space:]]*(error|fatal)' "${FE_LOG}"; then
+  echo "ERROR: bd_detect netlist failed to elaborate:" >&2
+  sed 's/^/    /' "${FE_LOG}" >&2
+  exit 1
+fi
+feval() { awk -v n="$1" '$1 == n { v = $3 } END { if (v == "") exit 1; print v }' "${FE_LOG}"; }
+for n in "v(det0)" "v(det1)" "v(det2)" "v(det3)" "v(det4)" "i(vvdd0)" "i(vvdd1)"; do
+  feval "${n}" >/dev/null || { echo "ERROR: no ${n} in the bd_detect log" >&2; exit 1; }
+done
+awk -v d0="$(feval 'v(det0)')" -v d1="$(feval 'v(det1)')" -v d2="$(feval 'v(det2)')" -v d3="$(feval 'v(det3)')" \
+    -v d4="$(feval 'v(det4)')" -v i0="$(feval 'i(vvdd0)')" -v i1="$(feval 'i(vvdd1)')" 'BEGIN {
+      if (d0 > 0.3 || d1 > 0.3 || d2 > 0.3) { printf "FAIL: bd_detect: BD_DET low expected, read %s %s %s V (PROG_EN low; S 0.15 V; S 0.29 V)\n", d0, d1, d2 > "/dev/stderr"; exit 1 }
+      if (d3 < 2.64 || d4 < 2.64) { printf "FAIL: bd_detect: BD_DET high expected, read %s %s V (S 0.33 V; S 0.45 V)\n", d3, d4 > "/dev/stderr"; exit 1 }
+      if (i0 > 1e-6 || i1 > 4 * 50e-6) { printf "FAIL: bd_detect: VDD current %s A (PROG_EN low) and %s A over four enabled copies, over the 1 uA / 50 uA targets\n", i0, i1 > "/dev/stderr"; exit 1 }
+      printf "ok: bd_detect elaborates; BD_DET %s %s %s %s %s V at S 0.6 (PROG_EN low), 0.15, 0.29, 0.33, 0.45 V; VDD %s A off, %s A over four enabled copies\n", d0, d1, d2, d3, d4, i0, i1 }' || exit 1
 
 echo
 echo "== 7. drawn vs simulated geometry basis (issue #292) =="

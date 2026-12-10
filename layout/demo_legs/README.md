@@ -4,8 +4,8 @@ The Run 3 nine-bit demo needs one shared program leg and one shared read leg
 for its 3 x 3 Region I sites (issue #634). `generate.py` draws both from the
 committed schematics -- `design/netlists/program_leg.spice` and
 `read_leg.spice`, each with `leg_interlock.spice` instantiated flat -- and
-composes them into one block, `demo_legs`, that exposes the nine-port local
-interface PR #599 budgets: `PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA`.
+composes them into one block, `demo_legs`. Its tenth port, `RB_TOP`, exposes
+the node between the program switch and the ballast for the breakdown detector.
 `BLG_I` is the Region I global bit/plate bus the legs connect to; the plate
 return through the selected row is the selector's job (#633).
 
@@ -13,9 +13,14 @@ return through the selected row is the selector's job (#633).
 
 | Stream | Cell | Pins | Size (um) |
 |---|---|---|---:|
-| `program_leg/program_leg.gds` | `program_leg` | `PROG_EN READ_EN VDD VSS BL VPP` | 140.78 x 31.46 |
+| `program_leg/program_leg.gds` | `program_leg` | `PROG_EN READ_EN VDD VSS BL VPP RB_TOP` | 140.78 x 31.46 |
 | `read_leg/read_leg.gds` | `read_leg` | `PROG_EN READ_EN VCLAMP IREF VDD VSS BL SENSE RDATA` | 143.92 x 31.34 |
-| `demo_legs.gds` | `demo_legs` | `PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA` | 143.92 x 68.80 |
+| `demo_legs.gds` | `demo_legs` | `PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA RB_TOP` | 143.92 x 68.80 |
+
+The verified Run 3 assemblies and their sizing model take the nine-port
+GDS and SPICE reference from [`nine_port/`](nine_port/). These are the
+inputs recorded at commit `6ff41258` in `demo_analog/outline.json`.
+The footprint there describes the composed nine-port stream.
 
 Each leg is one row of real PDK devices in netlist order: the twelve
 interlock transistors, then the leg's own devices. Every drawn size equals
@@ -36,7 +41,7 @@ run here passes `2k`.
 Every interface net has its pin on a fixed x lane shared by both legs, so
 `demo_legs` stacks the legs (program below, read above, 6 um apart) and
 joins `PROG_EN`, `READ_EN`, `VDD`, `VSS` and both `BL` pins with straight
-Metal4 runs. `VPP`, `VCLAMP`, `IREF` and `RDATA` are single-leg pins promoted
+Metal4 runs. `VPP`, `VCLAMP`, `IREF`, `RDATA` and `RB_TOP` are single-leg pins promoted
 to the block; `SENSE` stays internal (`RDATA` is what the digital macro's
 `sense_in` reads). Each leg keeps its own enable interlock.
 
@@ -67,7 +72,7 @@ column's height under the digital macro, so the measured block charges
 reserve does; that is inside the 35 um (+10,768 um^2) the 3 x 3 plan holds
 against 0.25 mm^2, and the 143.92 um width stays under the 234 um digital
 macro, so it adds no core width. [`demo_top`](../demo_top/README.md) places
-this block as drawn in place of the reserve. `scripts/size_demo_variant.py`
+the nine-port revision, which has the same dimensions. `scripts/size_demo_variant.py`
 and `spec/run3-demo-sizing.json` live on PR #599 and are not changed here;
 the measured numbers above are applied there at `0c7bc7e1`. The 6 um between
 the legs and the block's own outline are counted once, as the bounding box
@@ -82,7 +87,7 @@ they are three Metal5 runs in [`demo_analog`](../demo_analog/README.md)'s
 | Curated deck (`klt drc --deck gf180mcu`) | `clean`, 0 violations on `program_leg`, `read_leg` and `demo_legs` (`drc_report.json` in each directory). |
 | Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers on each stream, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`). A standalone block cannot meet whole-die density; the top-level fill answers these (#636). No geometry rule fires. No waiver is applied. |
 | KLT 0.9.2 LVS | `match` on every cell with 0 errors. `program_leg`'s request maps `ppolyf_u_2k_6p0` to the deck's `ppolyf_u_2k` class and sets `poly_res = 2k`; the deck reads the ballast at 7500 ohm. Its warnings say the resistor geometry is compared by the native deck, not this one. |
-| Native GF180D LVS | Strict match for all three cells: `demo_legs` 42 devices, 29 nets, 9 pins; `program_leg` 20/16/6; `read_leg` 22/18/9 (`native_results.json`, cross-reference databases under `native/`). Devices by class: `nfet_03v3` 18, `pfet_03v3` 17, `nfet_06v0` 3, `pfet_06v0` 3, `ppolyf_u_2k_6p0` 1 at L = 7.5 um, W = 2 um, R = 7500 ohm, A = 15 um^2, P = 19 um. |
+| Native GF180D LVS | Strict match for all three cells. In device/net/pin order, `demo_legs` matched 42/29/10, `program_leg` 20/16/7 and `read_leg` 22/18/9 (`native_results.json`, cross-reference databases under `native/`). Devices by class: `nfet_03v3` 18, `pfet_03v3` 17, `nfet_06v0` 3, `pfet_06v0` 3, `ppolyf_u_2k_6p0` 1 at L = 7.5 um, W = 2 um, R = 7500 ohm, A = 15 um^2, P = 19 um. |
 | Control: one ballast end opened | Every contact under the west end pad removed. The native comparer rejects it (1 device, 5 nets). |
 | Control: enable labels swapped | `PROG_EN` and `READ_EN` pin texts exchanged on `demo_legs`. The circuit summary still reads Match -- the interlock is symmetric to a swap -- and the same-name pin check rejects it. |
 
@@ -111,7 +116,7 @@ is [`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md).
 ## Not in this directory
 
 The legs are routed to the 3 x 3 array and its selectors in
-[`demo_analog`](../demo_analog/README.md), which composes this block with
+[`demo_analog`](../demo_analog/README.md), which composes the nine-port block with
 `array_3x3` and joins `BLG_I`, `VSS` and the `PLG_I` plate return on
 Metal5; the pin lanes above are the interface it routes to. Die-level
 density, the pad ring and the assembled top are #635 and #636.

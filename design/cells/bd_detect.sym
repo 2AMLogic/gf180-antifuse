@@ -1,0 +1,37 @@
+v {xschem version=3.4.7 file_version=1.2
+
+* gf180-antifuse: symbol for the breakdown-detect front end.
+}
+G {}
+K {type=subcircuit
+format="@name @pinlist @symname rw=@rw rt_l=@rt_l rbp_l=@rbp_l rbn_l=@rbn_l wsw=@wsw lsw=@lsw wi=@wi li=@li wt=@wt lt=@lt wm=@wm lm=@lm wg=@wg lgp=@lgp wnl=@wnl lnl=@lnl wnb=@wnb lnb=@lnb rbl_l=@rbl_l rhl_l=@rhl_l rbias_l=@rbias_l cbl_w=@cbl_w cbl_l=@cbl_l chl_w=@chl_w chl_l=@chl_l lg=@lg wn=@wn wp=@wp whs=@whs m=@m"
+template="name=x1 rw=1u rt_l=429.88u rbp_l=215.03u rbn_l=223.63u wsw=20u lsw=0.6u wi=4u li=0.6u wt=6u lt=5u wm=5u lm=1u wg=5u lgp=1u wnl=1u lnl=2u wnb=1u lnb=2u rbl_l=234.43u rhl_l=248.21u rbias_l=176.84u cbl_w=5u cbl_l=5u chl_w=25u chl_l=10u lg=0.28u wn=1u wp=2u whs=4u m=1"
+}
+V {}
+S {}
+E {}
+L 4 -60 -95 60 -95 {}
+L 4 -60 95 60 95 {}
+L 4 -60 -95 -60 95 {}
+L 4 60 -95 60 95 {}
+L 4 -80 -60 -60 -60 {}
+B 5 -82.5 -62.5 -77.5 -57.5 {name=PROG_EN dir=in}
+T {PROG_EN} -76 -66 0 0 0.2 0.2 {}
+L 4 -80 -30 -60 -30 {}
+B 5 -82.5 -32.5 -77.5 -27.5 {name=RB_TOP dir=in}
+T {RB_TOP} -76 -36 0 0 0.2 0.2 {}
+L 4 -80 0 -60 0 {}
+B 5 -82.5 -2.5 -77.5 2.5 {name=BL dir=in}
+T {BL} -76 -6 0 0 0.2 0.2 {}
+L 4 -80 30 -60 30 {}
+B 5 -82.5 27.5 -77.5 32.5 {name=VDD dir=inout}
+T {VDD} -76 24 0 0 0.2 0.2 {}
+L 4 -80 60 -60 60 {}
+B 5 -82.5 57.5 -77.5 62.5 {name=VSS dir=inout}
+T {VSS} -76 54 0 0 0.2 0.2 {}
+L 4 80 0 60 0 {}
+B 5 77.5 -2.5 82.5 2.5 {name=BD_DET dir=out}
+T {BD_DET} 34 -6 0 0 0.2 0.2 {}
+T {@symname} -52 -91 0 0 0.3 0.3 {}
+T {@name} -60 -109 0 0 0.25 0.25 {}
+T {ballast-drop comparator, blank + hold} -52 81 0 0 0.2 0.2 {}

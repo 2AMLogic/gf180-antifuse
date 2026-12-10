@@ -39,7 +39,7 @@ GDS_MASTERS = {
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
     "digital": "rtl/pnr/antifuse_digital_top.gds",
     "digital_n3": "rtl/pnr/n3/antifuse_digital_top.gds",
-    "demo_legs": "layout/demo_legs/demo_legs.gds",
+    "demo_legs": "layout/demo_legs/nine_port/demo_legs.gds",
     "pl_driver": "layout/array_addressing/ls_hv10/ls_hv10.gds",
     "column_inhibit": "layout/array_addressing/pg_n10/pg_n10.gds",
 }

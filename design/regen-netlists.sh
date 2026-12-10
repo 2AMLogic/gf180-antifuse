@@ -36,8 +36,10 @@
 # are what the generator produces) - see that file's header. The program / read
 # leg schematics in design/cells/ come from design/tools/gen_leg_schematics.py,
 # which is run (or --check'd) the same way, and the bit-line test path
-# (issue #781) from design/tools/gen_test_path_schematic.py; all three
-# generators share design/tools/xschem_emit.py.
+# (issue #781) from design/tools/gen_test_path_schematic.py, and the
+# breakdown-detect front end (issue #815) from
+# design/tools/gen_bd_detect_schematic.py; all four generators share
+# design/tools/xschem_emit.py.
 #
 # The only transformations applied to xschem's output are path normalization
 # and continuation-line unwrapping (see below):
@@ -56,7 +58,7 @@ NETLIST_DIR="${DESIGN_DIR}/netlists"
 DRIVERS=("${CELLS_DIR}/cell_library.sch" "${CELLS_DIR}/leg_library.sch")
 ARRAY_DRIVER="${DESIGN_DIR}/array/array_library.sch"
 
-CELLS=(cell_candidate1 cell_candidate2 cell_candidate3 leg_interlock program_leg read_leg test_path)
+CELLS=(cell_candidate1 cell_candidate2 cell_candidate3 leg_interlock program_leg read_leg test_path bd_detect)
 # Netlists exported from ARRAY_DRIVER. array_32x32, the slices and array_3x3
 # are generated schematics; the ls_/pg_ cells are the addressing-stage building
 # blocks.
@@ -109,6 +111,11 @@ if [[ "${CHECK_ONLY}" -eq 1 ]]; then
     exit 1
   }
   echo "ok: generated test-path schematic reproduces exactly"
+  python3 -I "${DESIGN_DIR}/tools/gen_bd_detect_schematic.py" --check >/dev/null || {
+    python3 -I "${DESIGN_DIR}/tools/gen_bd_detect_schematic.py" --check >&2 || true
+    exit 1
+  }
+  echo "ok: generated breakdown-detect schematic reproduces exactly"
 else
   python3 -I "${DESIGN_DIR}/gen_array.py" >/dev/null
   echo "regenerated array/mux schematics (design/gen_array.py)"
@@ -116,6 +123,8 @@ else
   echo "regenerated leg schematics (design/tools/gen_leg_schematics.py)"
   python3 -I "${DESIGN_DIR}/tools/gen_test_path_schematic.py" >/dev/null
   echo "regenerated test-path schematic (design/tools/gen_test_path_schematic.py)"
+  python3 -I "${DESIGN_DIR}/tools/gen_bd_detect_schematic.py" >/dev/null
+  echo "regenerated breakdown-detect schematic (design/tools/gen_bd_detect_schematic.py)"
 fi
 
 SCRATCH="$(mktemp -d)"

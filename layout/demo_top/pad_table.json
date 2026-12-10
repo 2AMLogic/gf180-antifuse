@@ -255,8 +255,8 @@
       143.92,
       68.8
     ],
-    "footprint": "layout/demo_legs/footprint.json",
-    "path": "layout/demo_legs/demo_legs.gds",
+    "footprint": "layout/demo_legs/nine_port/footprint.json",
+    "path": "layout/demo_legs/nine_port/demo_legs.gds",
     "pins": [
       "PROG_EN",
       "READ_EN",

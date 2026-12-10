@@ -63,8 +63,8 @@ RING_PITCH = 104  # larger edge pitch of the quarter-slot CoB mask (um)
 PAD_WIDTH, PAD_DEPTH = 75, 350  # asig_5p0 5LM LEF cell footprint (um)
 # The measured legs block in place of the allowance PR #599 reserved for it.
 LEGS = {
-    "path": "layout/demo_legs/demo_legs.gds",
-    "footprint": "layout/demo_legs/footprint.json",
+    "path": "layout/demo_legs/nine_port/demo_legs.gds",
+    "footprint": "layout/demo_legs/nine_port/footprint.json",
     "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; "
               "routed to the array's selectors in layout/demo_analog (#634)",
     "pins": ["PROG_EN", "READ_EN", "VDD", "VSS", "BLG_I", "VPP", "VCLAMP", "IREF", "RDATA"],

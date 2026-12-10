@@ -1,13 +1,14 @@
-* expanding   symbol:  program_leg.sym # of pins=6
+* expanding   symbol:  program_leg.sym # of pins=7
 ** sym_path: design/cells/program_leg.sym
 ** sch_path: design/cells/program_leg.sch
-.subckt program_leg PROG_EN READ_EN VDD VSS BL VPP  rb_w=2u rb_l=7.5u wsw=20u lsw=0.7u wlsp=0.5u llsp=0.7u wlsn=2u llsn=0.7u lg=0.28u wnl=1u wpl=2u
+.subckt program_leg PROG_EN READ_EN VDD VSS BL VPP RB_TOP  rb_w=2u rb_l=7.5u wsw=20u lsw=0.7u wlsp=0.5u llsp=0.7u wlsn=2u llsn=0.7u lg=0.28u wnl=1u wpl=2u
 *.ipin PROG_EN
 *.ipin READ_EN
 *.iopin VDD
 *.iopin VSS
 *.iopin BL
 *.iopin VPP
+*.opin RB_TOP
 Xil PROG_EN READ_EN VDD VSS PON RON_nc leg_interlock lg=lg wn=wnl wp=wpl m=1
 XMN5 PONB PON VSS VSS nfet_03v3 L=lg W=wnl nf=1 ad='int((nf+1)/2) * wnl/nf * 0.18u' as='int((nf+2)/2) * wnl/nf * 0.18u' pd='2*int((nf+1)/2) * (wnl/nf + 0.18u)' ps='2*int((nf+2)/2) * (wnl/nf + 0.18u)' nrd='0.18u / wnl' nrs='0.18u / wnl' sa=0 sb=0 sd=0 m=1
 XMP5 PONB PON VDD VDD pfet_03v3 L=lg W=wpl nf=1 ad='int((nf+1)/2) * wpl/nf * 0.18u' as='int((nf+2)/2) * wpl/nf * 0.18u' pd='2*int((nf+1)/2) * (wpl/nf + 0.18u)' ps='2*int((nf+2)/2) * (wpl/nf + 0.18u)' nrd='0.18u / wpl' nrs='0.18u / wpl' sa=0 sb=0 sd=0 m=1

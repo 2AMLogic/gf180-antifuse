@@ -235,7 +235,7 @@ def default_legs_1k_spice() -> str:
         "XRB BL RB_TOP VSS ppolyf_u_1k_6p0 r_width=2u r_length=15u m=1",
     )
     if "ppolyf_u_1k_6p0 r_width=2u r_length=15u" not in replaced:
-        raise ValueError("Expected XRB ppolyf_u_2k_6p0 card in layout/demo_legs/reference.spice")
+        raise ValueError(f"Expected XRB ppolyf_u_2k_6p0 card in {refcdl.LEGS_SPICE}")
     return replaced + "\n"
 
 

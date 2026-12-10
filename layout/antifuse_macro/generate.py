@@ -48,7 +48,6 @@ import macro_views as mviews  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 import region_i_macro  # noqa: E402
 
-LEGS_GDS = ROOT / "layout/demo_legs/demo_legs.gds"
 DIGITAL_N32_GDS = ROOT / "rtl/pnr/antifuse_digital_top.gds"
 DIGITAL_N3_GDS = ROOT / "rtl/pnr/n3/antifuse_digital_top.gds"
 ARRAY_32_GDS = ROOT / "layout/array_32x32/array_32x32.gds"
@@ -218,7 +217,7 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
         "pad_openings_37_0_count": 0,
         "array_macro": array_name,
         "digital_macro": str(dig_gds.relative_to(ROOT)),
-        "legs_macro": str(LEGS_GDS.relative_to(ROOT)),
+        "legs_macro": "layout/antifuse_macro/legs_1k_macro.py",
         "total_measurement_cells": sum(cell_counts.values()),
         "measurement_cells_by_master": dict(sorted(cell_counts.items())),
         "blocks_bbox_um": bboxes,

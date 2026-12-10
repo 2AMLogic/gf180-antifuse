@@ -65,6 +65,10 @@ WRAPPERS = BM.M.WRAPPERS
 #: instantiates `leg_interlock`) and the two selector subcircuits.
 LEG_NETLISTS = RPSM.PAD_NETLISTS
 SCHEMATIC_CELL = RPSM.SCHEMATIC_CELL
+#: The breakdown-detect front end of spec/breakdown-detect-decision.md (issue #815):
+#: the committed netlist its `fe` decks attach to the path.
+FE_NETLIST = NETLISTS / "bd_detect.spice"
+FE_DECKS = ("fe_det", "fe_lat", "fe_stress")
 #: The LVS reference of the committed 3 x 3 GDS: the drawn geometry of both
 #: leaves, read at run time (sim/run3-pad-source-cell's `drawn_geometry`).
 LAYOUT_REFERENCE = RPSM.LAYOUT_REFERENCE
@@ -132,6 +136,88 @@ CP_PAD = RPSM.CP_PAD
 #: gmin, the reference `pad` decks' value: the intact floor is the devices' own
 #: leakage above 1 pA per node, far below every formed reading.
 GMIN = 1e-13
+
+
+#: ---- the front end's decks (issue #815) ----
+#: The `fe_det` deck's sample instants after PROG_EN [ns]: the blind interval's end and the
+#: decision through two clocks of pulse.
+FE_SAMPLES_NS = (10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0,
+                 110.0, 120.0)
+FE_DEADLINE_NS = 50.0               # one clock: the decision deadline of the capture
+FE_T_STOP_NS = 120.0                # the pulse's length in fe_det: the decision held through 120 ns
+#: The seven step levels (tag, S in V) of the latency instance, by the comment above.
+STEP_LEVELS = (("zm3", 4.3693), ("zm2", 4.0713), ("zm1", 3.5914), ("zp0", 2.9159), ("zp1", 2.1200),
+               ("zp2", 1.3641), ("zp3", 0.5232))
+#: The front end's output: a logic high at or above this fraction of VDD, a low at or below 0.3 V
+#: (spec/breakdown-detect-decision.md section 6).
+BD_HIGH_FRAC = 0.8
+BD_LOW_V = 0.3
+#: The targets of the decision record, section 6.
+TRIP_TARGET_V = (0.15, 0.45)        # the trip point's window at every PVT point
+TRIP_NOMINAL_V = 0.30
+LATENCY_TARGET_NS = 20.0            # from the crossing to BD_DET rising, a crossing after the blind interval
+BLIND_TARGET_NS = 30.0              # BD_DET low for at least this long... at most this long after PROG_EN
+ASSERT_MIN_NS = 100.0               # BD_DET high at least this long once risen, or until PROG_EN falls
+IQ_VPP_OFF_MAX = 0.1e-6             # PROG_EN low
+IQ_VDD_OFF_MAX = 1.0e-6
+IQ_VPP_ON_MAX = 15e-6               # PROG_EN high, intact cell
+IQ_VDD_ON_MAX = 50e-6
+OFFSET_MAX_V = 0.015                # comparator offset, input-referred
+DIVIDER_I_MAX = 6.5e-6              # per chain at the 9.85 V pin
+RES_RATING_V = 6.0                  # `ppolyf_u_2k_6p0` area designation, across the body
+FET10_RATING_V = 10.0               # `nfet_10v0_asym`
+FET6_RATING_V = 6.0                 # `nfet_06v0`
+#: The `fe_lat` deck: the front end on ideal sources.
+#: The seven step levels of the latency instance
+#: are the signature record's formed ballast drops at the 9.85 V pad, typical / 27 C
+#: (`20261206-200123-88ec26f`, section 4), the +3-sigma level replaced by the record's
+#: binding minimum (fs / 125 C, VDD 2.97 V, VPP 9.5 V), the hardest detection.
+FE_T0 = 1e-6                        # PROG_EN rises: the chains have settled from the uic start
+FE_SETTLE_NS = 200.0                # after PROG_EN, before the first S step: the taps are at rest
+FE_RAMP_K = 0.2e-3                  # V/ns: S ramps 0 .. 0.4 V over 2 us on the ramp instance
+FE_STEP_SPACING_NS = 300.0          # one draw every 300 ns on the step instance, S back to 0 after 250 ns
+FE_STEP_BACK_NS = 250.0
+FE_LAT_SAMPLE_NS = tuple(0.5 * i for i in range(1, 41)) + tuple(float(i) for i in range(21, 61))   # to 60 ns
+FE_S_HI = 0.6                       # V: the hold and formed-at-t0 instances, two times the nominal trip point
+FE_HOLD_GAP_NS = 20.0               # S back below the trip point 20 ns after the rise: shorter than the hold
+FE_HOLD_OFF_NS = 400.0              # the hold instance: S up again, PROG_EN down 50 ns later
+FE_T_STOP_NS = FE_SETTLE_NS + FE_STEP_SPACING_NS * len(STEP_LEVELS) + FE_STEP_BACK_NS + 100.0   # after PROG_EN
+FE_LAT_SAMPLE_NS = tuple(0.5 * i for i in range(1, 41)) + tuple(float(i) for i in range(21, 61))   # to 60 ns
+FE_RAMP_DT_NS = 10.0
+FE_RAMP_SAMPLES_NS = tuple(FE_RAMP_DT_NS * i for i in range(1, 201))      # 10 .. 2000 ns after the ramp's start
+FE_HOLD_SAMPLES_NS = (tuple(float(i) for i in range(0, 21)) + tuple(5.0 * i for i in range(5, 51))
+                      + tuple(FE_HOLD_OFF_NS + 2.0 * i for i in range(0, 36)))
+FE_B_SAMPLES_NS = tuple(float(i) for i in range(0, 61)) + tuple(5.0 * i for i in range(13, 41))
+#: The `fe_stress` deck: the committed intact path with the front end, two pulses.
+FS_T0 = 1e-7                        # first enable
+FS_P1_NS = 200.0                    # PROG_EN high
+FS_GAP_NS = 1100.0                  # PROG_EN low: the chains charge to the pad (5 x 170 ns)
+FS_P2_NS = 200.0                    # re-enable
+FS_SAMPLE_NS = tuple(float(i) for i in range(0, 41))   # 1 ns grid after each enable: the stress duration
+FS_VPP = ("vdd", 9.5, 9.85)         # the idle pad: VDD (the leg's own idle floor), the pad's low end, the pin bound
+#: Every terminal pair of the front end's devices the stress deck reads: (key, the two nodes
+#: inside `xfe`, its rating in V). A pair is `a - b` of internal nets; `0` is VSS, `vddf` the
+#: front end's VDD pin and `pen` PROG_EN.
+TERMINALS = (
+    ("rtp1", "rbt", "xfe.mp", RES_RATING_V), ("rtp2", "xfe.mp", "xfe.sdp", RES_RATING_V),
+    ("rbp", "xfe.sdp", "xfe.swp", RES_RATING_V),
+    ("rtn1", "line", "xfe.mn", RES_RATING_V), ("rtn2", "xfe.mn", "xfe.sdn", RES_RATING_V),
+    ("rbn", "xfe.sdn", "xfe.swn", RES_RATING_V),
+    ("xswp_ds", "xfe.swp", "0", FET10_RATING_V), ("xswp_dg", "xfe.swp", "pen", FET10_RATING_V),
+    ("xswp_gs", "pen", "0", FET10_RATING_V),
+    ("xswn_ds", "xfe.swn", "0", FET10_RATING_V), ("xswn_dg", "xfe.swn", "pen", FET10_RATING_V),
+    ("xswn_gs", "pen", "0", FET10_RATING_V),
+    ("minp_gs", "xfe.sdp", "xfe.tail", FET10_RATING_V), ("minp_gd", "xfe.sdp", "xfe.s1", FET10_RATING_V),
+    ("minp_ds", "xfe.s1", "xfe.tail", FET10_RATING_V), ("minp_gb", "xfe.sdp", "0", FET10_RATING_V),
+    ("minn_gs", "xfe.sdn", "xfe.tail", FET10_RATING_V), ("minn_gd", "xfe.sdn", "xfe.s2", FET10_RATING_V),
+    ("minn_ds", "xfe.s2", "xfe.tail", FET10_RATING_V), ("minn_gb", "xfe.sdn", "0", FET10_RATING_V),
+    ("mtail_ds", "xfe.tail", "0", FET6_RATING_V), ("mtail_gs", "xfe.vb", "0", FET6_RATING_V),
+    ("mtail_dg", "xfe.tail", "xfe.vb", FET6_RATING_V),
+    ("rbias", "vddf", "xfe.vb", RES_RATING_V), ("rbl", "pen", "xfe.blkc", RES_RATING_V),
+    ("rhl", "xfe.hld", "0", RES_RATING_V),
+)
+#: The resistor elements' stress is sampled through the first 40 ns of each enable.
+RES_ELEMENTS = tuple(k for k, _a, _b, _r in TERMINALS if _r == RES_RATING_V and k.startswith("r") and k not in ("rbias", "rbl", "rhl"))
 
 
 class Obs(NamedTuple):
@@ -202,27 +288,60 @@ DEADLINE_TAG = SAMPLE_TAGS[-1]
 
 @dataclass(frozen=True)
 class Deck:
-    """One circuit body and its `klt sim` request."""
+    """One circuit body and its `klt sim` request: a `sig` deck (an orientation) or an `fe` deck."""
 
-    orient: str                  # bl | pl
+    orient: str = ""             # bl | pl for a sig deck
+    fe: str = ""                 # fe_det | fe_lat | fe_stress for a front-end deck
 
     @property
     def kind(self) -> str:
-        return "sig"
+        return "fe" if self.fe else "sig"
 
     @property
     def name(self) -> str:
-        return f"sig_{self.orient}"
+        return self.fe if self.fe else f"sig_{self.orient}"
 
 
 def plan() -> tuple[Deck, ...]:
-    """Every deck of one record, in submission order: the as-wired orientation, then the comparison."""
+    """Every deck of one record, in submission order: the as-wired orientation, then the comparison.
+
+    The front end's `fe` decks (issue #815) are built by benches.py and named by `FE_DECKS`
+    but are not in the plan yet: they enter it with the record section that reads them, the
+    next increment of part 3. `fe_deck()` reaches one for the tests.
+    """
     return tuple(Deck(o) for o in ORIENTS)
 
 
+def fe_deck(name: str) -> Deck:
+    """The deck called `name`: a planned `sig` deck or any `FE_DECKS` front-end deck.
+
+    The `fe` decks are not in `plan()`, so they are resolved by name here; an unknown
+    name raises `KeyError` rather than yielding a deck that builds nothing.
+    """
+    if name in FE_DECKS:
+        return Deck(fe=name)
+    for d in plan():
+        if d.name == name:
+            return d
+    raise KeyError(f"unknown deck {name!r}; choose from {', '.join(FE_DECKS + tuple(d.name for d in plan()))}")
+
+
 def points(deck: Deck | None = None) -> list[dict[str, float]]:
-    """The supply settings of one unit list, in submission order."""
+    """The supply settings of one unit list, in submission order.
+
+    The `sig` decks and `fe_det` / `fe_lat` cross VDD with the pad ladder. `fe_stress`
+    idles the pad at three voltages: VDD (the leg's own idle floor, the lowest legal pad
+    with the leg off), the ladder's low end and the pin bound.
+    """
+    if deck is not None and deck.name == "fe_stress":
+        return [{"vdd": vdd, "vpp": (vdd if vpp == "vdd" else vpp)} for vdd in VDD_V for vpp in FS_VPP]
     return [{"vdd": vdd, "vpp": vpp} for vdd in VDD_V for vpp in PAD_V]
+
+
+def unit_keys(deck: str | Deck) -> frozenset:
+    """The (process, temperature, VDD, VPP) coordinates one deck is expected to report."""
+    deck = deck.name if isinstance(deck, Deck) else deck
+    return frozenset((p[0], temp, s["vdd"], s["vpp"]) for p in PROCESS for temp in TEMPS for s in points(fe_deck(deck)))
 
 
 # ---------------------------------------------------------------------------
@@ -417,12 +536,35 @@ def earliest_sustained(rows, o: str, tags: tuple[str, ...] = Z_TAGS) -> tuple[fl
 # ---------------------------------------------------------------------------
 
 # One expected coordinate per unit. Corner IDs are display labels in some reports.
-UNIT_KEYS = frozenset((p[0], temp, vdd, vpp) for p in PROCESS for temp in TEMPS for vdd in VDD_V for vpp in PAD_V)
+UNIT_KEYS = unit_keys("sig_bl")
 MEASUREMENT_NAMES = frozenset(
     f"{tag}_{o.key}_{suffix}"
     for tag, _, _ in copies() for o in OBS
     for suffix in ("pre", *SAMPLE_TAGS, "emn", "emx", "smn", "smx", *(("sav",) if o.unit == "A" else ()))
 ) | {f"{tag}_{node}" for tag, _, _ in copies() for node in ("vcn", "vcell")}
+#: The measurements each front-end deck expects of every unit (benches.py writes them).
+FE_DET_NAMES = frozenset(
+    f"{tag}_{n}" for tag, _, _ in copies()
+    for n in ("bd_pre", *(f"bd_{ttag(s)}" for s in FE_SAMPLES_NS), "bd_mn30", "bd_mx30", "bd_mn100", "bd_mx100",
+             "dbal_50", "ivpp_pre", "ivpp_sav", "ivdd_pre", "ivdd_sav"))
+FE_LAT_NAMES = frozenset(
+    {"r_vdd", "r_bd_0", "r_d_0", *(f"r_{q}_{ttag(s)}" for s in FE_RAMP_SAMPLES_NS for q in ("bd", "d"))}
+    | {f"l_{z}_bd_{ttag(s)}" for z, _ in STEP_LEVELS for s in FE_LAT_SAMPLE_NS}
+    | {f"h_bd_{ttag(s)}" for s in FE_HOLD_SAMPLES_NS}
+    | {f"b_bd_{ttag(s)}" for s in FE_B_SAMPLES_NS}
+    | {"b_bd_off"})
+FE_STRESS_NAMES = frozenset(
+    ("iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd", "bd_pre_mx", "bd_p1_mx", "bd_p2_mx", "bd_off_mx", "vdd_mx",
+     *(f"{k}_p{w}" for k, *_ in TERMINALS for w in (1, 2, 3)),
+     *(f"{k}_s{w}_{ttag(s)}" for k in RES_ELEMENTS for w in (1, 2) for s in FS_SAMPLE_NS),
+     *(f"{k}_idle" for k in RES_ELEMENTS), "vddf_max", "pen_max"))
+EXPECTED_NAMES = {"sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
+
+
+def expected_names(deck: str | Deck) -> frozenset:
+    """The measurement names every unit of a deck must carry."""
+    deck = deck.name if isinstance(deck, Deck) else deck
+    return EXPECTED_NAMES["sig"] if deck.startswith("sig_") else EXPECTED_NAMES[deck]
 
 
 @dataclass
@@ -452,7 +594,7 @@ class Row:
 
     @property
     def has_readings(self) -> bool:
-        return all(self.get(name) is not None for name in MEASUREMENT_NAMES)
+        return all(self.get(name) is not None for name in expected_names(self.deck))
 
 
 @dataclass
@@ -481,13 +623,14 @@ class DeckResult:
 
     def matrix_problem(self) -> str | None:
         """Identify a missing, repeated, unexpected or unsuccessful unit before pooling rows."""
+        keys = unit_keys(self.name)
         counts = Counter(row.unit_key for row in self.rows)
-        missing = UNIT_KEYS.difference(counts)
-        unexpected = counts.keys() - UNIT_KEYS
+        missing = keys.difference(counts)
+        unexpected = counts.keys() - keys
         repeated = sum(n - 1 for n in counts.values())
         failed = sum(row.status != "pass" for row in self.rows)
         if missing or unexpected or repeated or failed or not self.ok:
-            return (f"{self.name}: {len(self.rows)} reported units of {len(UNIT_KEYS)} expected, "
+            return (f"{self.name}: {len(self.rows)} reported units of {len(keys)} expected, "
                     f"{len(missing)} missing, {len(unexpected)} unexpected, {repeated} repeated, "
                     f"{failed} non-passing (deck status {self.status})")
         return None

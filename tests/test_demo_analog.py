@@ -22,7 +22,7 @@ from harness.modload import load_module  # noqa: E402
 DENSITY = {"DCF.1b", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT.3"}
 INTERFACE = {"PROG_EN", "READ_EN", "RSEL_0", "RSEL_1", "RSEL_2", "CSEL_0", "CSEL_1", "CSEL_2", "BLG_I", "VDD", "VPP",
              "VCLAMP", "IREF", "RDATA", "VDDH_I", "VDDL", "VSS"}
-INPUTS = {"demo_legs": ROOT / "layout/demo_legs", "array_3x3": ROOT / "layout/array_3x3"}
+INPUTS = {"demo_legs": ROOT / "layout/demo_legs/nine_port", "array_3x3": ROOT / "layout/array_3x3"}
 
 
 def load_without_klayout(path, name):
@@ -49,7 +49,7 @@ class Generator(unittest.TestCase):
         self.assertEqual(set(GEN.ARRAY_INTERFACE), {"RSEL_0", "RSEL_1", "RSEL_2", "CSEL_0", "CSEL_1", "CSEL_2", "BLG_I", "PLG_I",
                                                      "VDDH_I", "VDDL", "VSS"})
         self.assertNotIn("PLG_I", GEN.INTERFACE)
-        self.assertEqual(GEN.BLOCKS["demo_legs"], ROOT / "layout/demo_legs/demo_legs.gds")
+        self.assertEqual(GEN.BLOCKS["demo_legs"], INPUTS["demo_legs"] / "demo_legs.gds")
         self.assertEqual(GEN.BLOCKS["array_3x3"], ROOT / "layout/array_3x3/array_3x3.gds")
 
     def test_block_references_are_kept_verbatim_and_the_assembly_adds_its_own_subcircuit(self):
@@ -75,11 +75,12 @@ class Outline(unittest.TestCase):
         for block, item in self.outline["inputs"].items():
             self.assertEqual(digest(ROOT / item["gds"]), item["sha256"], block)
             self.assertEqual(digest(ROOT / item["reference"]), item["reference_sha256"], block)
-            self.assertEqual(item["gds"], f"layout/{block}/{block}.gds")
+            self.assertEqual(ROOT / item["gds"], INPUTS[block] / f"{block}.gds")
+            self.assertEqual(ROOT / item["reference"], INPUTS[block] / "reference.spice")
 
     def test_blocks_placements_and_box_are_consistent(self):
         o, legs, array = self.outline, self.outline["blocks"]["demo_legs"], self.outline["blocks"]["array_3x3"]
-        legs_fp = json.loads((ROOT / "layout/demo_legs/footprint.json").read_text())["block"]
+        legs_fp = json.loads((INPUTS["demo_legs"] / "footprint.json").read_text())["block"]
         array_o = json.loads((ROOT / "layout/array_3x3/outline.json").read_text())
         self.assertEqual((legs["width_um"], legs["height_um"]), (legs_fp["width_um"], legs_fp["height_um"]))
         self.assertEqual((array["width_um"], array["height_um"]), (array_o["width_um"], array_o["height_um"]))

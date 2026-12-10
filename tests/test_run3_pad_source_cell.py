@@ -304,7 +304,7 @@ class Decks(unittest.TestCase):
             body, _meas, supply = self.built[name]
             for net in M.PAD_NETLISTS:
                 self.assertRegex(body, rf"(?m)^\.include \S*design/netlists/{net}\.spice$")
-            self.assertIn("XLEGS prog_en read_en vdd 0 blg vpp program_leg", body)
+            self.assertIn("XLEGS prog_en read_en vdd 0 blg vpp rbt program_leg", body)
             self.assertIn("BVDDH vddh 0 V = 'v(vdd) + v(vpp)'", body)            # `ride`: the drive that reaches the cell
             self.assertIn("BPEN prog_en 0 V = 'v(vdd)*v(ramp)'", body)           # the sequencer's step, not a pin edge
             for i in range(3):

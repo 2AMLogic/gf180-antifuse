@@ -30,7 +30,7 @@ LEGS = ("program_leg", "read_leg")
 TOP = "demo_legs"
 # Interface of the composed block in schematic order; BLG_I is the Region I
 # global bit/plate bus name the legs connect to.
-INTERFACE = ("PROG_EN", "READ_EN", "VDD", "VSS", "BLG_I", "VPP", "VCLAMP", "IREF", "RDATA")
+INTERFACE = ("PROG_EN", "READ_EN", "VDD", "VSS", "BLG_I", "VPP", "VCLAMP", "IREF", "RDATA", "RB_TOP")
 PIN_PITCH = 3.0
 LEG_GAP = 6.0
 # Leaf name -> (model, drawn L, drawn W, fingers). Every size is a committed
@@ -74,8 +74,9 @@ def devices(leg):
     return out
 
 
-def draw_leg(leg, work, destination, *, resistors=RES, rows=None):
-    ports, _, _ = subckt(leg)
+def draw_leg(leg, work, destination, *, resistors=RES, rows=None, ports=None, interface=INTERFACE):
+    if ports is None:
+        ports = subckt(leg)[0]
     rows = devices(leg) if rows is None else rows
     layout = db.Layout()
     layout.dbu = 0.0005
@@ -113,11 +114,11 @@ def draw_leg(leg, work, destination, *, resistors=RES, rows=None):
         via(layout, top, 42, 38, x, buses[net])
     for net, y in buses.items():
         # Interface channels span the whole row so the pin lanes line up.
-        public = net in ports and pin_of.get(net, net) in INTERFACE
+        public = net in ports and pin_of.get(net, net) in interface
         left = 1.0 if public else min(x for n, x, _ in endpoints if n == net)
         wire(layout, top, 42, left, y, right + 1, y)
         if net in ports:
-            x = first_x + PIN_PITCH * (1 + INTERFACE.index(pin_of.get(net, net))) if public else right + 1
+            x = first_x + PIN_PITCH * (1 + interface.index(pin_of.get(net, net))) if public else right + 1
             pins[net] = (x, y)
             top.shapes(layout.layer(42, 10)).insert(db.DText(net, x, y))
     reference.append(".ends")
@@ -161,20 +162,22 @@ def import_master(layout, name, directory):
     return dest, pins
 
 
-def compose(destination):
+def compose(destination, *, interface=INTERFACE):
     layout = db.Layout()
     layout.dbu = 0.001
     top = layout.create_cell(TOP)
     masters, terminals, references = {}, {}, []
+    interfaces = {}
     for leg in LEGS:
         masters[leg], terminals[leg] = import_master(layout, leg, destination)
-        references.append((destination / leg / "reference.spice").read_text().strip())
-    interfaces = {leg: subckt(leg)[0] for leg in LEGS}
+        reference = (destination / leg / "reference.spice").read_text().strip()
+        references.append(reference)
+        interfaces[leg] = reference.splitlines()[0].split()[2:]
     renamed = {"BL": "BLG_I"}
     for leg in LEGS:
         if set(interfaces[leg]) != set(terminals[leg]):
             raise ValueError(f"{leg} terminals differ from its SPICE interface")
-    references.append(".subckt " + TOP + " " + " ".join(INTERFACE))
+    references.append(".subckt " + TOP + " " + " ".join(interface))
     order = {leg: "PG" if leg == "program_leg" else "RD" for leg in LEGS}
     placed = {}
     bottom = 0.
@@ -189,9 +192,9 @@ def compose(destination):
     for leg in LEGS:
         for pin, (metal, x, y) in terminals[leg].items():
             name = renamed.get(pin, pin)
-            if name in INTERFACE:
+            if name in interface:
                 lanes.setdefault(name, []).append((leg, x, y + placed[leg]))
-    for name in INTERFACE:
+    for name in interface:
         sites = lanes[name]
         xs = {round(x, 3) for _, x, _ in sites}
         if len(xs) != 1:

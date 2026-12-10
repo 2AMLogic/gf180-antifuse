@@ -1,7 +1,7 @@
 {
   "block": {
     "gds": "demo_legs.gds",
-    "sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+    "sha256": "087ff44e95b89a6e2e89a1ca6b03bcf20ddfae8ad81819f9dc496f0dfa63ea03",
     "width_um": 143.92,
     "height_um": 68.8,
     "area_um2": 9901.696
@@ -9,7 +9,7 @@
   "legs": {
     "program_leg": {
       "gds": "program_leg/program_leg.gds",
-      "sha256": "1effd806228236017944293393ed8f883004e90074413066cb5f4f5d9ec612fc",
+      "sha256": "fe11f30d555eea5faab24e8e41f6b1d4dd9f2287725972e87d3f278084a955b2",
       "width_um": 140.78,
       "height_um": 31.46,
       "area_um2": 4428.939

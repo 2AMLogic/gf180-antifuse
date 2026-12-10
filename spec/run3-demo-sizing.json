@@ -94,7 +94,7 @@
   ],
   "digital_die_area_um2": 54333.3,
   "legs_block": {
-    "gds": "layout/demo_legs/demo_legs.gds",
+    "gds": "layout/demo_legs/nine_port/demo_legs.gds",
     "gds_sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
     "measured_bbox_wh_um": [
       143.92,
@@ -649,15 +649,15 @@
   "standalone_bits_in_budget": 0,
   "provenance": {
     "schema_version": 1,
-    "host_id": "host-cda2ea1e",
+    "host_id": "host-e8b77691",
     "os": {
       "system": "Linux",
       "release": "7.0.0-1018-aws",
       "machine": "x86_64"
     },
     "python_version": "3.12.3",
-    "klt_version": "0.10.0",
-    "klayout_version": "0.30.13",
+    "klt_version": "0.9.2.dev111+g978f7464fae1",
+    "klayout_version": "0.30.14",
     "paths": {
       "Gmin": {
         "path": "layout/array_core/pinned_cells/cell_candidate1.gds",
@@ -692,7 +692,7 @@
         "scope": "repo"
       },
       "demo_legs": {
-        "path": "layout/demo_legs/demo_legs.gds",
+        "path": "layout/demo_legs/nine_port/demo_legs.gds",
         "scope": "repo"
       },
       "pl_driver": {
@@ -749,7 +749,7 @@
       "pnr_report": "sha256:3ecb11f062da5d1545c76898b57bf33fa9abee06824b2b375c52cd9e6d0dfa18",
       "economy_report": "sha256:2aacbb5a886a3853636101bd6a2642ec542c4aab30c337fa0cb2e6fd9c4fc762",
       "pad_table": "sha256:2d3aa00f1f69dc21567d7ccac0f348eae6f5f7f195782017237af6b5915f16b9",
-      "placed_pad_table": "sha256:6f0189716db8919e1d4c5a50f296f390975487dba1615db2f303707da161a589",
+      "placed_pad_table": "sha256:af890e87a394181814cb1c5bc654fc2ea4a7cf13c132898d3986d2fd234e82f4",
       "regions": "sha256:e0ef71bb5ee552202340854d684d89330cc1d11c8c9e411d7cea237c8176cb7c"
     }
   }

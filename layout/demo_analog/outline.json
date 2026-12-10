@@ -243,9 +243,9 @@
   "pin_layer": "81/10",
   "inputs": {
     "demo_legs": {
-      "gds": "layout/demo_legs/demo_legs.gds",
+      "gds": "layout/demo_legs/nine_port/demo_legs.gds",
       "sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
-      "reference": "layout/demo_legs/reference.spice",
+      "reference": "layout/demo_legs/nine_port/reference.spice",
       "reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a"
     },
     "array_3x3": {

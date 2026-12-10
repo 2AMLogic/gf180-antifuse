@@ -28,7 +28,7 @@
   },
   "dbu_um": 0.001,
   "digital_macro": "rtl/pnr/antifuse_digital_top.gds",
-  "legs_macro": "layout/demo_legs/demo_legs.gds",
+  "legs_macro": "layout/antifuse_macro/legs_1k_macro.py",
   "macro_name": "antifuse_macro",
   "measurement_cells_by_master": {
     "cell_candidate1": 88,

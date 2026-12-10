@@ -55,10 +55,18 @@ def build_legs_1k_macro(out_dir: Path) -> tuple[Path, Path]:
     """Build ``demo_legs.gds`` and ``reference.spice`` (``poly_res=1k``, ``7.5 kohm``) in ``out_dir``."""
     out_dir.mkdir(parents=True, exist_ok=True)
     klt = Path(sys.executable).with_name("klt")
+    # Use the ports and pin lanes of the nine-port shuttle assembly.
+    reference = (DEMO_LEGS_DIR / "nine_port/reference.spice").read_text()
+    ports = {}
+    for line in reference.splitlines():
+        if line.startswith(".subckt "):
+            _, name, *pins = line.split()
+            ports[name] = pins
     with tempfile.TemporaryDirectory() as tmp_str:
         work = Path(tmp_str)
         generate_devices(klt, work, MOS, RES_1K)
         for leg in LEGS:
-            _legs_gen.draw_leg(leg, work, out_dir, resistors=RES_1K, rows=_devices_1k(leg))
-        _legs_gen.compose(out_dir)
+            _legs_gen.draw_leg(leg, work, out_dir, resistors=RES_1K, rows=_devices_1k(leg),
+                               ports=ports[leg], interface=ports[TOP])
+        _legs_gen.compose(out_dir, interface=ports[TOP])
     return out_dir / f"{TOP}.gds", out_dir / "reference.spice"

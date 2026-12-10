@@ -233,7 +233,7 @@ def roster(sl):
     leaves = N.flatten(subs, sl, "x_dut", slice_nets(subs, sl))
     for b in bands:
         bl = b.lower()
-        leaves += N.flatten(subs, "program_leg", f"xpg_{bl}", [f"pen_{bl}", f"ren_{bl}", "vdd", "0", f"blp_{bl}", "vpp"])
+        leaves += N.flatten(subs, "program_leg", f"xpg_{bl}", [f"pen_{bl}", f"ren_{bl}", "vdd", "0", f"blp_{bl}", "vpp", f"rbt_{bl}"])
         leaves += N.flatten(subs, "read_leg", f"xrd_{bl}", [f"pen_{bl}", f"ren_{bl}", "vclamp", f"iref_{bl}", "vdd",
                                                           "0", f"blr_{bl}", f"sense_{bl}", f"rdata_{bl}"])
     out = []
@@ -327,7 +327,7 @@ def netlist(sl: str, proc: str) -> str:
         bl = b.lower()
         L += [f"Vamp_{bl} blp_{bl} BLG_{b} DC 0",
               f"Vamr_{bl} blr_{bl} BLG_{b} DC 0",
-              f"Xpg_{bl} pen_{bl} ren_{bl} vdd 0 blp_{bl} vpp program_leg",
+              f"Xpg_{bl} pen_{bl} ren_{bl} vdd 0 blp_{bl} vpp rbt_{bl} program_leg",
               f"Xrd_{bl} pen_{bl} ren_{bl} vclamp iref_{bl} vdd 0 blr_{bl} sense_{bl} rdata_{bl} read_leg",
               f"Iref_{bl} 0 iref_{bl} DC {I_REF:g}",
               f"Rbleed_{bl} BLG_{b} 0 {R_BLEED:g}",

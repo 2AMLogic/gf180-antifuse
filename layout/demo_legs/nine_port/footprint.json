@@ -1,0 +1,9 @@
+{
+  "block": {
+    "gds": "demo_legs.gds",
+    "sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+    "width_um": 143.92,
+    "height_um": 68.8,
+    "area_um2": 9901.696
+  }
+}

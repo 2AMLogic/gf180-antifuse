@@ -102,7 +102,7 @@ def generate():
     lines, pins = digital_reference()
     blocks = {}
     for block, subckt in (("legs", "demo_legs"), ("array_3x3", "array_3x3")):
-        text = (HERE.parent / subckt / "reference.spice").read_text().rstrip()
+        text = (HERE.parents[1] / PLACED_GDS[block]).with_name("reference.spice").read_text().rstrip()
         blocks[block] = re.search(rf"^\.subckt {subckt} (.+)$", text, re.MULTILINE)[1]
         lines.append(text)
 
