@@ -396,8 +396,8 @@ that bit line and have grounded bulks, so this bias exceeds their 6 V
 BL-to-bulk rating even with their word lines low.
 [Pad-path hold results](../sim/run3-pad-source-cell/records/20261205-053841-8b5a268.md#result)
 
-The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both legs
-at a 9.60 V pad bias. Across five sentinel corners, worst transient
+The separate extracted `ext_vpp9p6_ride_b1m_vbd9` and
+`ext_vpp9p6_vdd_b1m_vbd9` cases include both legs at a 9.60 V pad bias. Across five sentinel corners, worst transient
 terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
 all four level shifters and the read switch, and the 3.3 V read-leg clamp
 exceeds its rating drain-to-bulk. These are simulated limit violations.

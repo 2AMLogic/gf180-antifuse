@@ -176,15 +176,18 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   (`rsw_gs_f0` through `rsw_gs_f4`), above the campaign's 6.0 V design limit,
   and 6.414 V source-to-bulk on each finger (`rsw_sb_f0` through `rsw_sb_f4`,
   a junction stress rather than an oxide stress), also over 6 V.
-  The separate extracted `ext_vpp9p6_ride_b1m_vbd9` case includes both
-  legs at 9.60 V. Across its five sentinel corners the worst transient
-  peak magnitudes are 10.3591 V gate-to-source on the 6 V read switch
-  (`low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL` clamp
-  (`high_hot`); the program switch and three of the four level shifters (`XMLSP1`,
-  `XMLSP2`, `XMLSN1`) exceed the same 6.0 V limit by more than the read
-  switch does, while the fourth shifter `XMLSN2` exceeds its rating but has a
-  lower peak than the read switch (peaks in the table below). These
-  are simulated device-limit violations. Qualification still requires the
+  The two extracted 9.60 V cases, `ext_vpp9p6_ride_b1m_vbd9` (`ride`) and
+  `ext_vpp9p6_vdd_b1m_vbd9` (`vdd`, the `VDDH_I = VDD` hold in which the cell
+  does not break down, `st_end` 0.00), both include both legs. Every peak
+  below, and every figure derived from it, is the worst over the five
+  sentinel corners of **both** cases. The worst peaks are 10.4367 V
+  gate-to-source on the 6 V read switch (`release`, `vdd`; its `ride` worst is
+  10.3591 V at `low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL`
+  clamp (`high_hot`, `ride`). The program switch and two of the four level
+  shifters (`XMLSP1`, `XMLSP2`) exceed the same 6.0 V limit by more than the
+  read switch does; the other two shifters exceed their rating but have lower
+  peaks than the read switch, `XMLSN1` by 1.5 mV and `XMLSN2` by 0.4 V (peaks
+  in the table below). These are simulated device-limit violations. Qualification still requires the
   sense-input waveform and lifetime evidence.
 
   This item is the single source for those leg-stress figures: the 6.0 V
@@ -198,9 +201,16 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   hold qualifies until, for each 6 V device of the two legs, the cumulative
   time it spends above its 6.0 V rating, summed over every program pulse,
   retry and pump wait on one die, is shown to stay below that device's
-  ceiling in the table below. The binding device is the program switch
+  ceiling in the table below. The bound holds in **both** 9.60 V cases
+  (`ride` and `vdd`), each device against the worst of the two; the `vdd`
+  hold is a sustained-bias pump-wait case and is inside it. The binding device
+  is the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
-  in the thickness-only corner sweep, below). The
+  in the thickness-only corner sweep, below); the read switch is next, at
+  0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s. Each ceiling is a
+  per-instance 1e-6 quantile; the roll-up of that quantile to a die-level
+  probability over the number of instances of each device is not computed
+  here, and the bound is not a die-level yield claim. The
   E-model these ceilings come from is **assumed** until gf180-specific TDDB
   data exists (`design/breakdown/breakdown_params.spice`: `bd_ebd` 10 MV/cm
   at `bd_tref` 1 µs, `bd_gam` 6.9e-8 m/V, about 3 decades per MV/cm, Weibull
@@ -224,15 +234,15 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   For `XMSW`, 10.6518 V across 15.2 nm is 7.008 MV/cm, so
   `t50 = 1 µs × exp(20.65) = 926 s`; the per-instance 1e-6 ceiling at `A0`
   is `1.277e-4 × 926 s = 0.118 s` and at its 14 µm² it is
-  `0.118 s × 0.172 = 0.0204 s`. The field is 0.193 MV/cm above the read
-  switch's 6.815 MV/cm (10.3591 V), 0.58 decades and a factor of 3.8 in
-  `t50` under the model (read switch `t50` 3.50e3 s); with each device's own
-  area the read switch's ceiling is 0.122 s (0.446 s at `A0`), a factor of 6.0
-  above `XMSW`'s. The three most stressed shifters (`XMLSP2`, `XMLSP1`,
-  `XMLSN1`) lie between the two in field and `t50`; with their areas the
-  two small PFET shifters (0.588 s and 0.604 s) fall above the read switch's
-  ceiling and `XMLSN1` (0.253 s) between the two. The fourth, `XMLSN2`, is
-  less stressed than the read switch and has the longest ceiling (1.54 s).
+  `0.118 s × 0.172 = 0.0204 s`. The field is 0.142 MV/cm above the read
+  switch's 6.866 MV/cm (10.4367 V), 0.42 decades and a factor of 2.7 in
+  `t50` under the model (read switch `t50` 2.46e3 s); with each device's own
+  area the read switch's ceiling is 0.0858 s (0.314 s at `A0`), a factor of 4.2
+  above `XMSW`'s. The two most stressed shifters (`XMLSP2`, `XMLSP1`) lie
+  between the two in field and `t50`; with their areas they (0.588 s and
+  0.604 s) fall above the read switch's ceiling, as do `XMLSN1` (0.253 s, a
+  field 1.5 mV below the read switch's) and `XMLSN2`, which is the least
+  stressed and has the longest ceiling (1.54 s).
   One full-width A2 pulse is about 1/6.2 of the binding reference ceiling at
   20 MHz (3.28 ms) and about 1/6.0 at the 52 ns clock of
   `spec/time-to-breakdown-decision.md` §7.4 (3.41 ms). Against the
@@ -269,18 +279,27 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   Recomputing every device at each of the five sentinel corners with that
   corner's own effective thickness and its own area (same peaks, same
   E-model, still an estimate) gives the shortest ceilings in the last column
-  of the table, in table order 0.00279, 0.201, 0.207, 0.0202 and 0.452 s for
-  the five gate-to-drain rows, and 0.127 s for the read switch's
-  gate-to-source pair: six values. The read
-  switch's figure comes from the `high_cold` `leg_mn_rsw_gs_f0` to `_f4`
-  peak of 9.66862 V over the 14.2 nm `ff` thickness (15.2 nm less 1.0 nm,
-  `nfet_06v0_tox = -1e-9`), a field of 6.809 MV/cm and a `t50` of 3652 s. It
-  is the one row whose thickness-only corner ceiling is longer than its
-  common-thickness reference (0.122 s), because its peak falls from 10.3591 V
-  at `low_line` to 9.66862 V at `high_cold` while the oxide thins by only
-  1 nm. The `rsw_sb` junction peak at `high_cold` (9.66899 V) is within
-  0.4 mV of the gate-to-source peak, a coincidence and not the source of this
-  figure. The common-thickness 0.0204 s
+  of the table, in table order 0.00279, 0.201, 0.207, 0.0202 and 0.180 s for
+  the five gate-to-drain rows, and 0.00343 s for the read switch's
+  gate-to-source pair: six values. Each is the minimum over both 9.60 V cases
+  and the five corners. The read
+  switch's figure comes from the `vdd` case's `high_cold`
+  `leg_mn_rsw_gs_f0` to `_f4` peak of 10.4123 V over the 14.2 nm `ff`
+  thickness (15.2 nm less 1.0 nm, `nfet_06v0_tox = -1e-9`), a field of
+  7.333 MV/cm and a `t50` of 98.4 s. In the `ride` case the same corner peaks
+  at only 9.66862 V (ceiling 0.127 s), because the pad there rides the supply;
+  in the `vdd` case the pump is held flat and the read switch sits at 10.38 V
+  to 10.44 V gate-to-source at all five corners, a sustained bias rather than a
+  transient peak, which is the harder case for a cumulative-exposure bound.
+  `XMLSN2`'s figure (0.180 s) likewise comes from the `vdd` case's `high_cold`
+  peak of 9.8187 V (the `ride` case gives 9.6286 V and 0.453 s). The
+  read switch's thickness-only ceiling is therefore 1.23 times `XMSW`'s
+  (0.00343 s against 0.00279 s): **the program switch still binds, but only
+  just, and which device binds is within the stated uncertainty of the
+  model** (below), so a qualification must carry both rows. The `rsw_sb`
+  junction peak at `high_cold` in the `ride` case (9.66899 V) is within
+  0.4 mV of that case's gate-to-source peak, a coincidence and not the source
+  of any figure here. The common-thickness 0.0204 s
   (0.118 s at `A0` before the area term) stays as the reference arithmetic of
   issue #857. **The campaign
   above-rating-time limit is left open:** it needs a corner-aware model
@@ -341,14 +360,14 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   not part of this item's acceptance bound; the leg bound above does not say
   the program switch is the most-stressed oxide on the die.
 
-  | 9.60 V leg device | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest thickness-only corner ceiling (device area, isothermal) |
+  | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest thickness-only corner ceiling (device area, isothermal) |
   |---|---|---|---|---|---|---|---|
   | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (binding)** | 0.00279 s (`high_cold`) |
   | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.588 s | 0.201 s (`high_cold`) |
   | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.604 s | 0.207 s (`high_cold`) |
   | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.253 s | 0.0202 s (`high_cold`) |
-  | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.54 s | 0.452 s (`high_cold`) |
-  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.3591 V | `low_line` | 6.815 MV/cm | 3.50e3 s | 0.122 s | 0.127 s (`high_cold`) |
+  | NMOS shifter `XMLSN2` (`nfet_06v0`) | gate-to-drain | 10.0373 V | `low_line` | 6.603 MV/cm | 1.51e4 s | 1.54 s | 0.180 s (`high_cold`, `vdd`) |
+  | Read switch `XMSW` (`nfet_06v0`) | gate-to-source | 10.4367 V (`vdd`) | `release` | 6.866 MV/cm | 2.46e3 s | 0.0858 s | 0.00343 s (`high_cold`, `vdd`) |
   | Read clamp `XMCL` (`nfet_03v3`, 3.3 V rating) | drain-to-bulk | 4.0267 V | `high_hot` | junction stress | n/a | n/a | n/a |
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Program-leg netlist](../design/netlists/program_leg.spice)

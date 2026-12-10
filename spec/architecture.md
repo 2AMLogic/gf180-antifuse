@@ -135,13 +135,13 @@ is off. With a 6.0 V pad, the extracted simulation gives a peak
 gate-to-source voltage magnitude above the campaign's 6.0 V design limit on
 each of the five read-switch fingers, and a source-to-bulk stress over 6 V
 on all five (a junction rather than oxide stress). At a 9.60 V pad bias,
-the extracted `ext_vpp9p6_ride_b1m_vbd9` simulation includes both legs.
-Across five sentinel corners the read switch exceeds its 6.0 V limit
+the extracted `ext_vpp9p6_ride_b1m_vbd9` and `ext_vpp9p6_vdd_b1m_vbd9`
+simulations include both legs.
+Across five sentinel corners of each the read switch exceeds its 6.0 V limit
 gate-to-source and its `XMCL` clamp exceeds its 3.3 V limit drain-to-bulk;
-the program switch and three of the four level shifters (`XMLSP1`, `XMLSP2`,
-`XMLSN1`) exceed the 6.0 V limit in that case as well, by more than the read
-switch does, while the fourth shifter `XMLSN2` exceeds its rating but has a
-lower peak than the read switch. The voltages, the device that
+the program switch and all four level shifters exceed the 6.0 V limit in those
+cases as well; the program switch and two shifters (`XMLSP1`, `XMLSP2`) by more
+than the read switch does, the other two (`XMLSN1`, `XMLSN2`) by less. The voltages, the device that
 binds the oxide-stress ceiling and the ceiling itself, with its
 common-thickness and thickness-only corner forms, are stated once in
 [OI-11](supply-domains-decision.md#oi-11), which also records that the
