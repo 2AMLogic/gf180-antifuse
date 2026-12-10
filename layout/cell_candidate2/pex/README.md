@@ -1,6 +1,6 @@
 # cell_candidate2 signed post-layout extraction
 
-Both outer LDMOS source fingers reach the capacitor gate on CN. The centre drain reaches BL, and PL reaches capacitor diffusion. The PEX model-count difference records the two extracted fingers of the schematic access device. The PEX report records a biased body and no floating devices. The GDS SHA-256 is `f2bb06eea53f3288cf4ef584465d2bcf84cbbb315a71e2a2e5be6fdd7e987620`. The extracted SPICE SHA-256 is `4172800506d200f0d2fa2e5157196d7d59c8be495c99f53669e47dedf6a9755e`.
+Both outer LDMOS source fingers reach the capacitor gate on CN. The centre drain reaches BL, and PL reaches capacitor diffusion. The PEX model-count difference records the two extracted fingers of the schematic access device. The PEX report records a biased body and no floating devices. The GDS SHA-256 is `eee4f6b49032b87c11310766fae8f301e014fe2ed05c0e11de0d0fffa00be76b`. The extracted SPICE SHA-256 is `e613a46193ed0e7374a86197f2ddba1041edc3a5fb4832b33b42cbfbc65e0c5d`.
 
 The signed regression, extractor revision, reproduction instructions and three-cell ±1 V controls are in [the layout verification record](../../README.md#signed-mos-capacitors-in-the-drawn-cells).
 

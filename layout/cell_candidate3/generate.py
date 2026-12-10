@@ -19,9 +19,7 @@ see README).
   cap    : thin-oxide PMOS gate over COMP, W = 1.0 um, L = 0.28 um,
            gate on CN, source and drain shorted on PL
   The access block's tap ring is drawn at the raised generator padding
-  RING_PAD_ACC (1.29 um, acc block only) -- the generator default misses two
-  native-deck well/Dualgate rules; candidate3_points.py's RING_PAD_ACC
-  comment has the story.
+  RING_PAD_ACC = 0.5 um (standalone access ring, all four splits).
 
 Terminal assignment (matches design/cells/cell_candidate3.sch): BL is the
 access SOURCE, CN is the access DRAIN. Well connection: each device sits in

@@ -10,7 +10,7 @@ split-axis grid (spec/cell-candidates.md, spec/split-axis-plan.md sections
 every shared constant, derivation and strap shape. The klt flow (`klt gen`
 mos_array + tap ring, `klt draw` straps and marker, `klt gen-compose` explicit
 placement, gf180mcu) and the `--check` byte-compare run in `bitcell_gen.py`,
-unchanged; pin klt with `uvx --from klayout-tools==0.8.0`.
+unchanged; pin klt with `uvx --from klayout-tools==0.10.0 --with klayout==0.30.13`.
 
 Capacitor widths are the levels ratified in
 `spec/capacitor-geometry-decision.md`: Minimum W = 1.0 um (the PDK runset's

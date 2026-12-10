@@ -18,7 +18,7 @@ layout/candidate1_points.py. This file names only this point.
 Usage:  generate.py            write the GDS next to this script
         generate.py --check    regenerate to a temp dir and compare with the
                                committed GDS (exit 1 on drift)
-Requires `klt` on PATH. Run with `uvx --from klayout-tools==0.8.0` to pin.
+Requires `klt` on PATH. Run with `uvx --from klayout-tools==0.10.0 --with klayout==0.30.13` to pin.
 """
 import os
 import sys

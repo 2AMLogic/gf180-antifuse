@@ -4,12 +4,417 @@
     "path": "layout/run3_top/run3_top.gds",
     "scope": "repo"
   },
-  "deck": "~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+  "deck": "$PDK_ROOT/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
   "engine": "klayout",
+  "top": "run3_top",
   "environment": {
-    "klayout_binary": "/Applications/KLayout/klayout.app/Contents/MacOS/klayout"
+    "klayout_binary": "/workspace/work/2amlogic-gf180-antifuse-db62add3/.loom/worktrees/2amlogic-gf180-antifuse-db62add3/issue-448/.loom/scratch/448/native/usr/bin/klayout",
+    "klayout_binary_sha256": "288ed7a513436fac79255686914ff71b1d351fd79bd98f2eb6f9fecd14e149f7"
   },
-  "dbu_um": 0.0005,
+  "deck_output": {
+    "stdout": "2026-12-10 08:13:46 +0000: Memory Usage (426976K) : Starting running GF180MCU Klayout DRC runset on run3_top.gds\n2026-12-10 08:13:46 +0000: Memory Usage (426976K) : Ruby Version for klayout: 3.2.3\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : Input file: /workspace/work/2amlogic-gf180-antifuse-db62add3/.loom/worktrees/2amlogic-gf180-antifuse-db62add3/issue-448/layout/run3_top/run3_top.gds\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : DRC Run Report: <klt-drc-klayout-workdir>/report.lyrdb\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : MIM Option selected: B\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : Verbose enabled: false\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : Number of parallel workers: 1\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : Number of threads for DRC functions: 16\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : Run mode: deep\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : metal_top selected: 11K\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : metal_level selected: 5LM\n2026-12-10 08:13:46 +0000: Memory Usage (427360K) : Selected decks: antenna_contact, antenna_metal1, antenna_metal2, antenna_metal3, antenna_metal4, antenna_metal5, antenna_metaltop, antenna_poly2, antenna_via1, antenna_via2, antenna_via3, antenna_via4, antenna_via5\n2026-12-10 08:13:46 +0000: Memory Usage (432552K) : Total area of the design is 4900016.0 um^2.\n2026-12-10 08:13:46 +0000: Memory Usage (432552K) : Read in polygons from layers\n2026-12-10 08:13:46 +0000: Memory Usage (433064K) : comp has 150 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433192K) : dnwell has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433192K) : nwell has 40 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433320K) : lvpwell has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433320K) : dualgate has 36 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433832K) : poly2_drawn has 11341 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433960K) : nplus has 62 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433960K) : pplus has 63 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (433960K) : sab has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434088K) : esd has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434088K) : resistor has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434088K) : fhres has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434088K) : fusetop has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434216K) : fusewindow_d has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434216K) : polyfuse has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434344K) : mvsd has 5 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434344K) : mvpsd has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434344K) : nat has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434472K) : comp_dummy has 2790 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434600K) : poly2_dummy has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434600K) : schottky_diode has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434728K) : zener has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434728K) : res_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434728K) : opc_drc has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434856K) : v5_xtor has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434856K) : cap_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434856K) : mos_cap_mk has 31 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434984K) : ind_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (434984K) : diode_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435112K) : drc_bjt has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435112K) : lvs_bjt has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435112K) : mim_l_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435240K) : latchup_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435240K) : guard_ring_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435240K) : otp_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435368K) : mtpmark has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435368K) : neo_ee_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435368K) : sramcore has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435496K) : lvs_rf has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435496K) : lvs_drain has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435496K) : hvpolyrs has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435624K) : lvs_io has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435624K) : probe_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435752K) : esd_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435752K) : lvs_source has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435752K) : well_diode_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435880K) : ldmos_xtor has 5 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (435880K) : plfuse has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436008K) : efuse_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436008K) : mcell_feol_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436008K) : ymtp_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436136K) : dev_wf_mk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436136K) : comp_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436136K) : poly2_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436264K) : mdiode has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436264K) : ndmy has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436392K) : pmndmy has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436392K) : pad has 64 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436392K) : ubmpperi has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436520K) : ubmparray has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436520K) : ubmeplate has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436520K) : pr_bndry has 4 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436648K) : border has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436648K) : contact has 961 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436776K) : metal1_drawn has 502 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (436904K) : metal1_slot has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437032K) : metal1_dummy has 6228 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437032K) : metal1_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437160K) : metal1_blk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437160K) : metal1_res has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437160K) : via1 has 275 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437288K) : metal2_drawn has 376 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437416K) : metal2_slot has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437544K) : metal2_dummy has 5976 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437544K) : metal2_blk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437672K) : metal2_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437672K) : metal2_res has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437672K) : via2 has 148 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437800K) : metal3_drawn has 190 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437800K) : metal3_slot has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (437928K) : metal3_dummy has 6091 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438056K) : metal3_blk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438056K) : metal3_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438184K) : metal3_res has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438184K) : via3 has 94 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438184K) : metal4_drawn has 163 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438312K) : metal4_slot has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438440K) : metal4_dummy has 6015 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438440K) : metal4_blk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438568K) : metal4_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438568K) : metal4_res has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438568K) : via4 has 40 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438696K) : metal5_drawn has 175 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438824K) : metal5_slot has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438952K) : metal5_dummy has 5387 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438952K) : metal5_blk has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (438952K) : metal5_label has 0 polygons\n2026-12-10 08:13:46 +0000: Memory Usage (439080K) : metal5_res has 0 polygons\n2026-12-10 08:13:47 +0000: Memory Usage (449500K) : No rules requiring connectivity, skipping connectivity generation.\n2026-12-10 08:13:47 +0000: Memory Usage (449500K) : # Setup took 0.285539853 seconds\n2026-12-10 08:13:47 +0000: Memory Usage (449500K) : Starting GF180MCU DRC rules.\n2026-12-10 08:13:47 +0000: Memory Usage (449640K) : Starting DRC: executing 13 deck(s).\n2026-12-10 08:13:47 +0000: Memory Usage (449640K) : Executing deck antenna_contact from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (449768K) : Executing rule ANT.8\n2026-12-10 08:13:47 +0000: Memory Usage (459056K) : Executing deck antenna_metal1 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (457152K) : Executing rule ANT.16_i_ANT.2\n2026-12-10 08:13:47 +0000: Memory Usage (459712K) : Executing rule ANT.16_ii_ANT.2\n2026-12-10 08:13:47 +0000: Memory Usage (459840K) : Executing deck antenna_metal2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (459840K) : Executing rule ANT.16_i_ANT.3\n2026-12-10 08:13:47 +0000: Memory Usage (461888K) : Executing rule ANT.16_ii_ANT.3\n2026-12-10 08:13:47 +0000: Memory Usage (461888K) : Executing deck antenna_metal3 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (461888K) : Executing rule ANT.16_i_ANT.4\n2026-12-10 08:13:47 +0000: Memory Usage (461888K) : Executing rule ANT.16_ii_ANT.4\n2026-12-10 08:13:47 +0000: Memory Usage (461888K) : Executing deck antenna_metal4 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (461888K) : Executing rule ANT.16_i_ANT.5\n2026-12-10 08:13:47 +0000: Memory Usage (462144K) : Executing rule ANT.16_ii_ANT.5\n2026-12-10 08:13:47 +0000: Memory Usage (462144K) : Executing rule ANT.16_iii_ANT.15_M4_MIMB\n2026-12-10 08:13:47 +0000: Memory Usage (462144K) : Executing deck antenna_metal5 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462144K) : Executing rule ANT.16_i_ANT.6\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_ii_ANT.6\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_iii_ANT.15_M5_MIMB\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_metaltop from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_poly2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.1\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_via1 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_i_ANT.9\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_ii_ANT.9\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_via2 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_i_ANT.10\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_ii_ANT.10\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_via3 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_i_ANT.11\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_ii_ANT.11\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_iii_ANT.15_V3_MIMB\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_via4 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_i_ANT.12\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_ii_ANT.12\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing rule ANT.16_iii_ANT.15_V4_MIMB\n2026-12-10 08:13:47 +0000: Memory Usage (462400K) : Executing deck antenna_via5 from /home/loom/.ciel/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/rule_decks/antenna.rb\n2026-12-10 08:13:47 +0000: Memory Usage (463080K) : \n2026-12-10 08:13:47 +0000: Memory Usage (463080K) : DRC RESULT: FAILURE (29 violation(s))\n2026-12-10 08:13:47 +0000: Memory Usage (463080K) : Violated Rules:\n2026-12-10 08:13:47 +0000: Memory Usage (463080K) :   'ANT.16_ii_ANT.4'    :    29 violation(s)\n2026-12-10 08:13:47 +0000: Memory Usage (463080K) : # DRC Total Run time 0.860011364 seconds\n",
+    "truncated": false,
+    "line_count": 158
+  },
+  "native_deck": {
+    "kind": "pdk_main_script",
+    "variant": "gf180mcuD",
+    "deck_file": "$PDK_ROOT/ciel/gf180mcu/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+    "deck_vars_defaulted": {
+      "variant": "gf180mcuD"
+    },
+    "min_klayout_version": "0.30.9",
+    "min_klayout_version_defaulted": true,
+    "deck_selection": {
+      "requested": "antenna",
+      "selected": [
+        "antenna_contact",
+        "antenna_metal1",
+        "antenna_metal2",
+        "antenna_metal3",
+        "antenna_metal4",
+        "antenna_metal5",
+        "antenna_metaltop",
+        "antenna_poly2",
+        "antenna_via1",
+        "antenna_via2",
+        "antenna_via3",
+        "antenna_via4",
+        "antenna_via5"
+      ],
+      "omitted": [
+        "CO.10_no_contact_on_poly_gate",
+        "CO.11_no_contact_on_field_oxide",
+        "CO.1_min_max_contact_size",
+        "CO.2a_min_contact_spacing",
+        "CO.2b_contact_array_spacing",
+        "CO.3_poly2_overlap",
+        "CO.4_comp_overlap",
+        "CO.5a_nplus_overlap_butted",
+        "CO.5b_pplus_overlap_butted",
+        "CO.6_metal1_overlap",
+        "CO.6a_metal1_eol_overlap",
+        "CO.6b_adjacent_edge_overlap",
+        "CO.7_comp_to_poly_spacing",
+        "CO.8_poly_to_comp_spacing",
+        "CO.9_no_contact_on_butting_edge",
+        "V1.1",
+        "V1.2a",
+        "V1.2b",
+        "V1.3a",
+        "V1.3c",
+        "V1.3d",
+        "V1.4a",
+        "V1.4b",
+        "V1.4c",
+        "V2.1",
+        "V2.2a",
+        "V2.2b",
+        "V2.3b",
+        "V2.3c",
+        "V2.3d",
+        "V2.4a",
+        "V2.4b",
+        "V2.4c",
+        "V3.1",
+        "V3.2a",
+        "V3.2b",
+        "V3.3b",
+        "V3.3c",
+        "V3.3d",
+        "V3.4a",
+        "V3.4b",
+        "V3.4c",
+        "V4.1",
+        "V4.2a",
+        "V4.2b",
+        "V4.3b",
+        "V4.3c",
+        "V4.3d",
+        "V4.4a",
+        "V4.4b",
+        "V4.4c",
+        "V5.1",
+        "V5.2a",
+        "V5.2b",
+        "V5.3b",
+        "V5.3c",
+        "V5.3d",
+        "V5.4a",
+        "V5.4b",
+        "V5.4c",
+        "cup",
+        "density",
+        "df_10",
+        "df_11",
+        "df_12",
+        "df_13_lv",
+        "df_13_mv",
+        "df_14_lv",
+        "df_14_mv",
+        "df_16_lv",
+        "df_16_mv",
+        "df_17_lv",
+        "df_17_mv",
+        "df_18",
+        "df_19_lv",
+        "df_19_mv",
+        "df_1a_lv",
+        "df_1a_mv",
+        "df_1c",
+        "df_2a_lv",
+        "df_2a_mv",
+        "df_2b",
+        "df_3a_lv",
+        "df_3a_mv",
+        "df_3b",
+        "df_3c_lv",
+        "df_3c_mv",
+        "df_4a_lv",
+        "df_4a_mv",
+        "df_4b_lv",
+        "df_4b_mv",
+        "df_4c_lv",
+        "df_4c_mv",
+        "df_4d_lv",
+        "df_4d_mv",
+        "df_4e_lv",
+        "df_4e_mv",
+        "df_5_lv",
+        "df_5_mv",
+        "df_6_lv",
+        "df_6_mv",
+        "df_7_lv",
+        "df_7_mv",
+        "df_8_lv",
+        "df_8_mv",
+        "df_9",
+        "dnwell",
+        "drc_bjt",
+        "dualgate",
+        "dummy_comp",
+        "dummy_exclude",
+        "dummy_metal1",
+        "dummy_metal2",
+        "dummy_metal3",
+        "dummy_metal4",
+        "dummy_metal5",
+        "dummy_metal6",
+        "dummy_poly2",
+        "efuse",
+        "esd",
+        "geom_base_1",
+        "geom_base_2",
+        "geom_dbu",
+        "geom_m1m2",
+        "geom_m3",
+        "geom_m4",
+        "geom_m5",
+        "geom_metaltop",
+        "geom_topmarkers",
+        "guard_ring",
+        "guard_ring_wedge",
+        "hres",
+        "ldnmos",
+        "ldpmos",
+        "lres",
+        "lvpwell",
+        "lvs_bjt",
+        "mcell",
+        "metal1",
+        "metal2",
+        "metal3",
+        "metal4",
+        "metal5",
+        "metaltop",
+        "metaltop_30k",
+        "mim_a",
+        "mim_b",
+        "mslot1",
+        "mslot2",
+        "mslot3",
+        "mslot4",
+        "mslot5",
+        "mslot6",
+        "nat",
+        "nplus",
+        "nwell",
+        "otp_mk",
+        "poly2",
+        "pplus",
+        "pres",
+        "sab",
+        "sram_3p3",
+        "sram_5p0",
+        "ymtp_mk"
+      ],
+      "narrowed": true,
+      "started": [
+        "antenna_contact",
+        "antenna_metal1",
+        "antenna_metal2",
+        "antenna_metal3",
+        "antenna_metal4",
+        "antenna_metal5",
+        "antenna_metaltop",
+        "antenna_poly2",
+        "antenna_via1",
+        "antenna_via2",
+        "antenna_via3",
+        "antenna_via4",
+        "antenna_via5"
+      ],
+      "not_reached": []
+    }
+  },
+  "rule_selection": {
+    "selectors": [
+      "antenna"
+    ],
+    "subset": true,
+    "omitted": [
+      "CO.10_no_contact_on_poly_gate",
+      "CO.11_no_contact_on_field_oxide",
+      "CO.1_min_max_contact_size",
+      "CO.2a_min_contact_spacing",
+      "CO.2b_contact_array_spacing",
+      "CO.3_poly2_overlap",
+      "CO.4_comp_overlap",
+      "CO.5a_nplus_overlap_butted",
+      "CO.5b_pplus_overlap_butted",
+      "CO.6_metal1_overlap",
+      "CO.6a_metal1_eol_overlap",
+      "CO.6b_adjacent_edge_overlap",
+      "CO.7_comp_to_poly_spacing",
+      "CO.8_poly_to_comp_spacing",
+      "CO.9_no_contact_on_butting_edge",
+      "V1.1",
+      "V1.2a",
+      "V1.2b",
+      "V1.3a",
+      "V1.3c",
+      "V1.3d",
+      "V1.4a",
+      "V1.4b",
+      "V1.4c",
+      "V2.1",
+      "V2.2a",
+      "V2.2b",
+      "V2.3b",
+      "V2.3c",
+      "V2.3d",
+      "V2.4a",
+      "V2.4b",
+      "V2.4c",
+      "V3.1",
+      "V3.2a",
+      "V3.2b",
+      "V3.3b",
+      "V3.3c",
+      "V3.3d",
+      "V3.4a",
+      "V3.4b",
+      "V3.4c",
+      "V4.1",
+      "V4.2a",
+      "V4.2b",
+      "V4.3b",
+      "V4.3c",
+      "V4.3d",
+      "V4.4a",
+      "V4.4b",
+      "V4.4c",
+      "V5.1",
+      "V5.2a",
+      "V5.2b",
+      "V5.3b",
+      "V5.3c",
+      "V5.3d",
+      "V5.4a",
+      "V5.4b",
+      "V5.4c",
+      "cup",
+      "density",
+      "df_10",
+      "df_11",
+      "df_12",
+      "df_13_lv",
+      "df_13_mv",
+      "df_14_lv",
+      "df_14_mv",
+      "df_16_lv",
+      "df_16_mv",
+      "df_17_lv",
+      "df_17_mv",
+      "df_18",
+      "df_19_lv",
+      "df_19_mv",
+      "df_1a_lv",
+      "df_1a_mv",
+      "df_1c",
+      "df_2a_lv",
+      "df_2a_mv",
+      "df_2b",
+      "df_3a_lv",
+      "df_3a_mv",
+      "df_3b",
+      "df_3c_lv",
+      "df_3c_mv",
+      "df_4a_lv",
+      "df_4a_mv",
+      "df_4b_lv",
+      "df_4b_mv",
+      "df_4c_lv",
+      "df_4c_mv",
+      "df_4d_lv",
+      "df_4d_mv",
+      "df_4e_lv",
+      "df_4e_mv",
+      "df_5_lv",
+      "df_5_mv",
+      "df_6_lv",
+      "df_6_mv",
+      "df_7_lv",
+      "df_7_mv",
+      "df_8_lv",
+      "df_8_mv",
+      "df_9",
+      "dnwell",
+      "drc_bjt",
+      "dualgate",
+      "dummy_comp",
+      "dummy_exclude",
+      "dummy_metal1",
+      "dummy_metal2",
+      "dummy_metal3",
+      "dummy_metal4",
+      "dummy_metal5",
+      "dummy_metal6",
+      "dummy_poly2",
+      "efuse",
+      "esd",
+      "geom_base_1",
+      "geom_base_2",
+      "geom_dbu",
+      "geom_m1m2",
+      "geom_m3",
+      "geom_m4",
+      "geom_m5",
+      "geom_metaltop",
+      "geom_topmarkers",
+      "guard_ring",
+      "guard_ring_wedge",
+      "hres",
+      "ldnmos",
+      "ldpmos",
+      "lres",
+      "lvpwell",
+      "lvs_bjt",
+      "mcell",
+      "metal1",
+      "metal2",
+      "metal3",
+      "metal4",
+      "metal5",
+      "metaltop",
+      "metaltop_30k",
+      "mim_a",
+      "mim_b",
+      "mslot1",
+      "mslot2",
+      "mslot3",
+      "mslot4",
+      "mslot5",
+      "mslot6",
+      "nat",
+      "nplus",
+      "nwell",
+      "otp_mk",
+      "poly2",
+      "pplus",
+      "pres",
+      "sab",
+      "sram_3p3",
+      "sram_5p0",
+      "ymtp_mk"
+    ],
+    "selected": [
+      "antenna_contact",
+      "antenna_metal1",
+      "antenna_metal2",
+      "antenna_metal3",
+      "antenna_metal4",
+      "antenna_metal5",
+      "antenna_metaltop",
+      "antenna_poly2",
+      "antenna_via1",
+      "antenna_via2",
+      "antenna_via3",
+      "antenna_via4",
+      "antenna_via5"
+    ]
+  },
+  "dbu_um": 0.001,
   "status": "violations",
   "violation_count": 29,
   "rule_counts": {
@@ -59,7 +464,664 @@
     "checked": [
       "ANT.16_ii_ANT.4"
     ],
-    "skipped": [],
+    "skipped": [
+      {
+        "id": "native_deck:[\"CO.10_no_contact_on_poly_gate\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.11_no_contact_on_field_oxide\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.1_min_max_contact_size\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.2a_min_contact_spacing\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.2b_contact_array_spacing\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.3_poly2_overlap\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.4_comp_overlap\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.5a_nplus_overlap_butted\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.5b_pplus_overlap_butted\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.6_metal1_overlap\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.6a_metal1_eol_overlap\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.6b_adjacent_edge_overlap\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.7_comp_to_poly_spacing\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.8_poly_to_comp_spacing\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"CO.9_no_contact_on_butting_edge\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.2a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.2b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.3a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.3c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.3d\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.4a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.4b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V1.4c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.2a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.2b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.3b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.3c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.3d\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.4a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.4b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V2.4c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.2a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.2b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.3b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.3c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.3d\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.4a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.4b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V3.4c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.2a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.2b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.3b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.3c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.3d\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.4a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.4b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V4.4c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.2a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.2b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.3b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.3c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.3d\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.4a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.4b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"V5.4c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"cup\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"density\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_10\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_11\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_12\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_13_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_13_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_14_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_14_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_16_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_16_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_17_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_17_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_18\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_19_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_19_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_1a_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_1a_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_1c\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_2a_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_2a_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_2b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_3a_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_3a_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_3b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_3c_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_3c_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4a_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4a_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4b_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4b_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4c_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4c_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4d_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4d_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4e_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_4e_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_5_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_5_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_6_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_6_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_7_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_7_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_8_lv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_8_mv\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"df_9\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dnwell\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"drc_bjt\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dualgate\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_comp\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_exclude\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_metal1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_metal2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_metal3\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_metal4\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_metal5\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_metal6\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"dummy_poly2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"efuse\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"esd\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_base_1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_base_2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_dbu\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_m1m2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_m3\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_m4\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_m5\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_metaltop\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"geom_topmarkers\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"guard_ring\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"guard_ring_wedge\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"hres\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"ldnmos\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"ldpmos\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"lres\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"lvpwell\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"lvs_bjt\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mcell\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metal1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metal2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metal3\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metal4\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metal5\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metaltop\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"metaltop_30k\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mim_a\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mim_b\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mslot1\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mslot2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mslot3\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mslot4\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mslot5\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"mslot6\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"nat\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"nplus\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"nwell\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"otp_mk\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"poly2\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"pplus\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"pres\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"sab\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"sram_3p3\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"sram_5p0\"]",
+        "reason": "not_selected"
+      },
+      {
+        "id": "native_deck:[\"ymtp_mk\"]",
+        "reason": "not_selected"
+      }
+    ],
     "inapplicable": [],
     "unknown": [
       {
@@ -77,183 +1139,1072 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "pads_left__pads_left",
+      "source_path": [
+        "pads_left__pads_left"
+      ],
       "bbox": {
-        "left": 359580,
-        "bottom": 339580,
-        "right": 1234420,
-        "top": 3033300
+        "left": 179790,
+        "bottom": 169790,
+        "right": 617210,
+        "top": 1516650
       },
       "polygon": [
         [
-          359580,
-          339580
+          179790,
+          169790
         ],
         [
-          359580,
-          1836700
+          179790,
+          918350
         ],
         [
-          1208180,
-          1836700
+          604090,
+          918350
         ],
         [
-          1208180,
-          1842460
+          604090,
+          921230
         ],
         [
-          1209680,
-          1842460
+          604840,
+          921230
         ],
         [
-          1209680,
-          1843300
+          604840,
+          921650
         ],
         [
-          1210520,
-          1843300
+          605260,
+          921650
         ],
         [
-          1210520,
-          1842460
+          605260,
+          921230
         ],
         [
-          1233580,
-          1842460
+          616790,
+          921230
         ],
         [
-          1233580,
-          2012460
+          616790,
+          1006230
         ],
         [
-          1209680,
-          2012460
+          604840,
+          1006230
         ],
         [
-          1209680,
-          2013300
+          604840,
+          1006650
         ],
         [
-          1233580,
-          2013300
+          616790,
+          1006650
         ],
         [
-          1233580,
-          2182460
+          616790,
+          1091230
         ],
         [
-          1209680,
-          2182460
+          604840,
+          1091230
         ],
         [
-          1209680,
-          2183300
+          604840,
+          1091650
         ],
         [
-          1233580,
-          2183300
+          616790,
+          1091650
         ],
         [
-          1233580,
-          2352460
+          616790,
+          1176230
         ],
         [
-          1209680,
-          2352460
+          604840,
+          1176230
         ],
         [
-          1209680,
-          2353300
+          604840,
+          1176650
         ],
         [
-          1233580,
-          2353300
+          616790,
+          1176650
         ],
         [
-          1233580,
-          2522460
+          616790,
+          1261230
         ],
         [
-          1209680,
-          2522460
+          604840,
+          1261230
         ],
         [
-          1209680,
-          2523300
+          604840,
+          1261650
         ],
         [
-          1233580,
-          2523300
+          616790,
+          1261650
         ],
         [
-          1233580,
-          2692460
+          616790,
+          1346230
         ],
         [
-          1209680,
-          2692460
+          604840,
+          1346230
         ],
         [
-          1209680,
-          2693300
+          604840,
+          1346650
         ],
         [
-          1233580,
-          2693300
+          616790,
+          1346650
         ],
         [
-          1233580,
-          2862460
+          616790,
+          1431230
         ],
         [
-          1209680,
-          2862460
+          604840,
+          1431230
         ],
         [
-          1209680,
-          2863300
+          604840,
+          1431650
         ],
         [
-          1233580,
-          2863300
+          616790,
+          1431650
         ],
         [
-          1233580,
-          3032460
+          616790,
+          1516230
         ],
         [
-          1209680,
-          3032460
+          604840,
+          1516230
         ],
         [
-          1209680,
-          3033300
+          604840,
+          1516650
         ],
         [
-          1234420,
-          3033300
+          617210,
+          1516650
         ],
         [
-          1234420,
-          1841620
+          617210,
+          920810
         ],
         [
-          1209020,
-          1841620
+          604510,
+          920810
         ],
         [
-          1209020,
-          1835860
+          604510,
+          917930
         ],
         [
-          360420,
-          1835860
+          180210,
+          917930
         ],
         [
-          360420,
-          339580
+          180210,
+          169790
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "pads_left__pads_left",
+      "source_path": [
+        "pads_left__pads_left"
+      ],
+      "bbox": {
+        "left": 269790,
+        "bottom": 169790,
+        "right": 617210,
+        "top": 836230
+      },
+      "polygon": [
+        [
+          269790,
+          169790
+        ],
+        [
+          269790,
+          237930
+        ],
+        [
+          604090,
+          237930
+        ],
+        [
+          604090,
+          240810
+        ],
+        [
+          604840,
+          240810
+        ],
+        [
+          604840,
+          241230
+        ],
+        [
+          605260,
+          241230
+        ],
+        [
+          605260,
+          240810
+        ],
+        [
+          616790,
+          240810
+        ],
+        [
+          616790,
+          325810
+        ],
+        [
+          604840,
+          325810
+        ],
+        [
+          604840,
+          326230
+        ],
+        [
+          616790,
+          326230
+        ],
+        [
+          616790,
+          410810
+        ],
+        [
+          604840,
+          410810
+        ],
+        [
+          604840,
+          411230
+        ],
+        [
+          616790,
+          411230
+        ],
+        [
+          616790,
+          495810
+        ],
+        [
+          604840,
+          495810
+        ],
+        [
+          604840,
+          496230
+        ],
+        [
+          616790,
+          496230
+        ],
+        [
+          616790,
+          580810
+        ],
+        [
+          604840,
+          580810
+        ],
+        [
+          604840,
+          581230
+        ],
+        [
+          616790,
+          581230
+        ],
+        [
+          616790,
+          665810
+        ],
+        [
+          604840,
+          665810
+        ],
+        [
+          604840,
+          666230
+        ],
+        [
+          616790,
+          666230
+        ],
+        [
+          616790,
+          750810
+        ],
+        [
+          604840,
+          750810
+        ],
+        [
+          604840,
+          751230
+        ],
+        [
+          616790,
+          751230
+        ],
+        [
+          616790,
+          835810
+        ],
+        [
+          604840,
+          835810
+        ],
+        [
+          604840,
+          836230
+        ],
+        [
+          617210,
+          836230
+        ],
+        [
+          617210,
+          240390
+        ],
+        [
+          604510,
+          240390
+        ],
+        [
+          604510,
+          237510
+        ],
+        [
+          270210,
+          237510
+        ],
+        [
+          270210,
+          169790
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core",
+      "source_path": [
+        "Xinst_C1_Amin_Gmin_1__cell_candidate1",
+        "acc__acc",
+        "acc__core"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 239640,
+        "right": 605400,
+        "top": 240060
+      },
+      "polygon": [
+        [
+          604700,
+          239640
+        ],
+        [
+          604700,
+          240060
+        ],
+        [
+          605400,
+          240060
+        ],
+        [
+          605400,
+          239640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$1",
+      "source_path": [
+        "Xinst_C1_Amin_Gmin_2__cell_candidate1",
+        "acc__acc$1",
+        "acc__core$1"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 324640,
+        "right": 605400,
+        "top": 325060
+      },
+      "polygon": [
+        [
+          604700,
+          324640
+        ],
+        [
+          604700,
+          325060
+        ],
+        [
+          605400,
+          325060
+        ],
+        [
+          605400,
+          324640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$2",
+      "source_path": [
+        "Xinst_C1_Amin_Gmin_3__cell_candidate1",
+        "acc__acc$2",
+        "acc__core$2"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 409640,
+        "right": 605400,
+        "top": 410060
+      },
+      "polygon": [
+        [
+          604700,
+          409640
+        ],
+        [
+          604700,
+          410060
+        ],
+        [
+          605400,
+          410060
+        ],
+        [
+          605400,
+          409640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$3",
+      "source_path": [
+        "Xinst_C1_Amin_Gmin_4__cell_candidate1",
+        "acc__acc$3",
+        "acc__core$3"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 494640,
+        "right": 605400,
+        "top": 495060
+      },
+      "polygon": [
+        [
+          604700,
+          494640
+        ],
+        [
+          604700,
+          495060
+        ],
+        [
+          605400,
+          495060
+        ],
+        [
+          605400,
+          494640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$4",
+      "source_path": [
+        "Xinst_C1_Amin_G2x_1__cell_candidate1_Amin_G2x",
+        "acc__acc$4",
+        "acc__core$4"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 579640,
+        "right": 605400,
+        "top": 580060
+      },
+      "polygon": [
+        [
+          604700,
+          579640
+        ],
+        [
+          604700,
+          580060
+        ],
+        [
+          605400,
+          580060
+        ],
+        [
+          605400,
+          579640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$5",
+      "source_path": [
+        "Xinst_C1_Amin_G2x_2__cell_candidate1_Amin_G2x",
+        "acc__acc$5",
+        "acc__core$5"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 664640,
+        "right": 605400,
+        "top": 665060
+      },
+      "polygon": [
+        [
+          604700,
+          664640
+        ],
+        [
+          604700,
+          665060
+        ],
+        [
+          605400,
+          665060
+        ],
+        [
+          605400,
+          664640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$6",
+      "source_path": [
+        "Xinst_C1_Amin_G2x_3__cell_candidate1_Amin_G2x",
+        "acc__acc$6",
+        "acc__core$6"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 749640,
+        "right": 605400,
+        "top": 750060
+      },
+      "polygon": [
+        [
+          604700,
+          749640
+        ],
+        [
+          604700,
+          750060
+        ],
+        [
+          605400,
+          750060
+        ],
+        [
+          605400,
+          749640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$7",
+      "source_path": [
+        "Xinst_C1_Amin_G2x_4__cell_candidate1_Amin_G2x",
+        "acc__acc$7",
+        "acc__core$7"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 834640,
+        "right": 605400,
+        "top": 835060
+      },
+      "polygon": [
+        [
+          604700,
+          834640
+        ],
+        [
+          604700,
+          835060
+        ],
+        [
+          605400,
+          835060
+        ],
+        [
+          605400,
+          834640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 504.151530612",
+        "[#ANT_PERIMETER] float: 1185.7644",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.352"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$8",
+      "source_path": [
+        "Xinst_C1_A2x_Gmin_1__cell_candidate1_A2x_Gmin",
+        "acc__acc$8",
+        "acc__core$8"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 919640,
+        "right": 605400,
+        "top": 920480
+      },
+      "polygon": [
+        [
+          604700,
+          919640
+        ],
+        [
+          604700,
+          920480
+        ],
+        [
+          605400,
+          920480
+        ],
+        [
+          605400,
+          919640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$9",
+      "source_path": [
+        "Xinst_C1_A2x_Gmin_2__cell_candidate1_A2x_Gmin",
+        "acc__acc$9",
+        "acc__core$9"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1004640,
+        "right": 605400,
+        "top": 1005480
+      },
+      "polygon": [
+        [
+          604700,
+          1004640
+        ],
+        [
+          604700,
+          1005480
+        ],
+        [
+          605400,
+          1005480
+        ],
+        [
+          605400,
+          1004640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$10",
+      "source_path": [
+        "Xinst_C1_A2x_Gmin_3__cell_candidate1_A2x_Gmin",
+        "acc__acc$10",
+        "acc__core$10"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1089640,
+        "right": 605400,
+        "top": 1090480
+      },
+      "polygon": [
+        [
+          604700,
+          1089640
+        ],
+        [
+          604700,
+          1090480
+        ],
+        [
+          605400,
+          1090480
+        ],
+        [
+          605400,
+          1089640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$11",
+      "source_path": [
+        "Xinst_C1_A2x_Gmin_4__cell_candidate1_A2x_Gmin",
+        "acc__acc$11",
+        "acc__core$11"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1174640,
+        "right": 605400,
+        "top": 1175480
+      },
+      "polygon": [
+        [
+          604700,
+          1174640
+        ],
+        [
+          604700,
+          1175480
+        ],
+        [
+          605400,
+          1175480
+        ],
+        [
+          605400,
+          1174640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$12",
+      "source_path": [
+        "Xinst_C1_A2x_G2x_1__cell_candidate1_A2x_G2x",
+        "acc__acc$12",
+        "acc__core$12"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1259640,
+        "right": 605400,
+        "top": 1260480
+      },
+      "polygon": [
+        [
+          604700,
+          1259640
+        ],
+        [
+          604700,
+          1260480
+        ],
+        [
+          605400,
+          1260480
+        ],
+        [
+          605400,
+          1259640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$13",
+      "source_path": [
+        "Xinst_C1_A2x_G2x_2__cell_candidate1_A2x_G2x",
+        "acc__acc$13",
+        "acc__core$13"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1344640,
+        "right": 605400,
+        "top": 1345480
+      },
+      "polygon": [
+        [
+          604700,
+          1344640
+        ],
+        [
+          604700,
+          1345480
+        ],
+        [
+          605400,
+          1345480
+        ],
+        [
+          605400,
+          1344640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$14",
+      "source_path": [
+        "Xinst_C1_A2x_G2x_3__cell_candidate1_A2x_G2x",
+        "acc__acc$14",
+        "acc__core$14"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1429640,
+        "right": 605400,
+        "top": 1430480
+      },
+      "polygon": [
+        [
+          604700,
+          1429640
+        ],
+        [
+          604700,
+          1430480
+        ],
+        [
+          605400,
+          1430480
+        ],
+        [
+          605400,
+          1429640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
+      ]
+    },
+    {
+      "rule": "ANT.16_ii_ANT.4",
+      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
+      "check": "external",
+      "layer": "ANT.16_ii_ANT.4",
+      "cell": "run3_top",
+      "source_cell": "acc__core$15",
+      "source_path": [
+        "Xinst_C1_A2x_G2x_4__cell_candidate1_A2x_G2x",
+        "acc__acc$15",
+        "acc__core$15"
+      ],
+      "bbox": {
+        "left": 604700,
+        "bottom": 1514640,
+        "right": 605400,
+        "top": 1515480
+      },
+      "polygon": [
+        [
+          604700,
+          1514640
+        ],
+        [
+          604700,
+          1515480
+        ],
+        [
+          605400,
+          1515480
+        ],
+        [
+          605400,
+          1514640
+        ]
+      ],
+      "values": [
+        "[#RATIO] float: 428.957908163",
+        "[#ANT_PERIMETER] float: 2017.818",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 4.704"
       ]
     },
     {
@@ -265,180 +2216,186 @@
       "source_cell": null,
       "source_path": null,
       "bbox": {
-        "left": 539580,
-        "bottom": 339580,
-        "right": 1234420,
-        "top": 1672460
+        "left": 879790,
+        "bottom": 169790,
+        "right": 1000985,
+        "top": 1176230
       },
       "polygon": [
         [
-          539580,
-          339580
+          879790,
+          169790
         ],
         [
-          539580,
-          475860
+          879790,
+          1176230
         ],
         [
-          1208180,
-          475860
+          1000985,
+          1176230
         ],
         [
-          1208180,
-          481620
+          1000985,
+          1175810
         ],
         [
-          1209680,
-          481620
+          880210,
+          1175810
         ],
         [
-          1209680,
-          482460
+          880210,
+          1091230
         ],
         [
-          1210520,
-          482460
+          1000985,
+          1091230
         ],
         [
-          1210520,
-          481620
+          1000985,
+          1090810
         ],
         [
-          1233580,
-          481620
+          880210,
+          1090810
         ],
         [
-          1233580,
-          651620
+          880210,
+          1006230
         ],
         [
-          1209680,
-          651620
+          1000985,
+          1006230
         ],
         [
-          1209680,
-          652460
+          1000985,
+          1005810
         ],
         [
-          1233580,
-          652460
+          880210,
+          1005810
         ],
         [
-          1233580,
-          821620
+          880210,
+          921230
         ],
         [
-          1209680,
-          821620
+          1000985,
+          921230
         ],
         [
-          1209680,
-          822460
+          1000985,
+          920810
         ],
         [
-          1233580,
-          822460
+          880210,
+          920810
         ],
         [
-          1233580,
-          991620
+          880210,
+          836230
         ],
         [
-          1209680,
-          991620
+          1000985,
+          836230
         ],
         [
-          1209680,
-          992460
+          1000985,
+          835810
         ],
         [
-          1233580,
-          992460
+          880210,
+          835810
         ],
         [
-          1233580,
-          1161620
+          880210,
+          751230
         ],
         [
-          1209680,
-          1161620
+          1000985,
+          751230
         ],
         [
-          1209680,
-          1162460
+          1000985,
+          750810
         ],
         [
-          1233580,
-          1162460
+          880210,
+          750810
         ],
         [
-          1233580,
-          1331620
+          880210,
+          666230
         ],
         [
-          1209680,
-          1331620
+          1000985,
+          666230
         ],
         [
-          1209680,
-          1332460
+          1000985,
+          665810
         ],
         [
-          1233580,
-          1332460
+          880210,
+          665810
         ],
         [
-          1233580,
-          1501620
+          880210,
+          581230
         ],
         [
-          1209680,
-          1501620
+          1000985,
+          581230
         ],
         [
-          1209680,
-          1502460
+          1000985,
+          580810
         ],
         [
-          1233580,
-          1502460
+          880210,
+          580810
         ],
         [
-          1233580,
-          1671620
+          880210,
+          496230
         ],
         [
-          1209680,
-          1671620
+          1000985,
+          496230
         ],
         [
-          1209680,
-          1672460
+          1000985,
+          495810
         ],
         [
-          1234420,
-          1672460
+          880210,
+          495810
         ],
         [
-          1234420,
-          480780
+          880210,
+          411230
         ],
         [
-          1209020,
-          480780
+          1000985,
+          411230
         ],
         [
-          1209020,
-          475020
+          1000985,
+          410810
         ],
         [
-          540420,
-          475020
+          880210,
+          410810
         ],
         [
-          540420,
-          339580
+          880210,
+          169790
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -447,31 +2404,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$16",
+      "source_path": [
+        "Xinst_C3_Amin_Gmin_1__cell_candidate3",
+        "acc__acc$21",
+        "acc__core$16"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 479280,
-        "right": 1210800,
-        "top": 480120
+        "left": 1000500,
+        "bottom": 409640,
+        "right": 1001050,
+        "top": 410060
       },
       "polygon": [
         [
-          1209400,
-          479280
+          1000500,
+          409640
         ],
         [
-          1209400,
-          480120
+          1000500,
+          410060
         ],
         [
-          1210800,
-          480120
+          1001050,
+          410060
         ],
         [
-          1210800,
-          479280
+          1001050,
+          409640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -480,31 +2447,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$17",
+      "source_path": [
+        "Xinst_C3_Amin_Gmin_2__cell_candidate3",
+        "acc__acc$22",
+        "acc__core$17"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 649280,
-        "right": 1210800,
-        "top": 650120
+        "left": 1000500,
+        "bottom": 494640,
+        "right": 1001050,
+        "top": 495060
       },
       "polygon": [
         [
-          1209400,
-          649280
+          1000500,
+          494640
         ],
         [
-          1209400,
-          650120
+          1000500,
+          495060
         ],
         [
-          1210800,
-          650120
+          1001050,
+          495060
         ],
         [
-          1210800,
-          649280
+          1001050,
+          494640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -513,31 +2490,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$18",
+      "source_path": [
+        "Xinst_C3_Amin_Gmin_3__cell_candidate3",
+        "acc__acc$23",
+        "acc__core$18"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 819280,
-        "right": 1210800,
-        "top": 820120
+        "left": 1000500,
+        "bottom": 579640,
+        "right": 1001050,
+        "top": 580060
       },
       "polygon": [
         [
-          1209400,
-          819280
+          1000500,
+          579640
         ],
         [
-          1209400,
-          820120
+          1000500,
+          580060
         ],
         [
-          1210800,
-          820120
+          1001050,
+          580060
         ],
         [
-          1210800,
-          819280
+          1001050,
+          579640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -546,31 +2533,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$19",
+      "source_path": [
+        "Xinst_C3_Amin_Gmin_4__cell_candidate3",
+        "acc__acc$24",
+        "acc__core$19"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 989280,
-        "right": 1210800,
-        "top": 990120
+        "left": 1000500,
+        "bottom": 664640,
+        "right": 1001050,
+        "top": 665060
       },
       "polygon": [
         [
-          1209400,
-          989280
+          1000500,
+          664640
         ],
         [
-          1209400,
-          990120
+          1000500,
+          665060
         ],
         [
-          1210800,
-          990120
+          1001050,
+          665060
         ],
         [
-          1210800,
-          989280
+          1001050,
+          664640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -579,31 +2576,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$20",
+      "source_path": [
+        "Xinst_C3_Amin_Gmin_5__cell_candidate3",
+        "acc__acc$25",
+        "acc__core$20"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 1159280,
-        "right": 1210800,
-        "top": 1160120
+        "left": 1000500,
+        "bottom": 749640,
+        "right": 1001050,
+        "top": 750060
       },
       "polygon": [
         [
-          1209400,
-          1159280
+          1000500,
+          749640
         ],
         [
-          1209400,
-          1160120
+          1000500,
+          750060
         ],
         [
-          1210800,
-          1160120
+          1001050,
+          750060
         ],
         [
-          1210800,
-          1159280
+          1001050,
+          749640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -612,31 +2619,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$21",
+      "source_path": [
+        "Xinst_C3_Amin_G2x_1__cell_candidate3_Amin_G2x",
+        "acc__acc$26",
+        "acc__core$21"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 1329280,
-        "right": 1210800,
-        "top": 1330120
+        "left": 1000500,
+        "bottom": 834640,
+        "right": 1001050,
+        "top": 835060
       },
       "polygon": [
         [
-          1209400,
-          1329280
+          1000500,
+          834640
         ],
         [
-          1209400,
-          1330120
+          1000500,
+          835060
         ],
         [
-          1210800,
-          1330120
+          1001050,
+          835060
         ],
         [
-          1210800,
-          1329280
+          1001050,
+          834640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -645,31 +2662,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$22",
+      "source_path": [
+        "Xinst_C3_Amin_G2x_2__cell_candidate3_Amin_G2x",
+        "acc__acc$27",
+        "acc__core$22"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 1499280,
-        "right": 1210800,
-        "top": 1500120
+        "left": 1000500,
+        "bottom": 919640,
+        "right": 1001050,
+        "top": 920060
       },
       "polygon": [
         [
-          1209400,
-          1499280
+          1000500,
+          919640
         ],
         [
-          1209400,
-          1500120
+          1000500,
+          920060
         ],
         [
-          1210800,
-          1500120
+          1001050,
+          920060
         ],
         [
-          1210800,
-          1499280
+          1001050,
+          919640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -678,31 +2705,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$23",
+      "source_path": [
+        "Xinst_C3_Amin_G2x_3__cell_candidate3_Amin_G2x",
+        "acc__acc$28",
+        "acc__core$23"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 1669280,
-        "right": 1210800,
-        "top": 1670120
+        "left": 1000500,
+        "bottom": 1004640,
+        "right": 1001050,
+        "top": 1005060
       },
       "polygon": [
         [
-          1209400,
-          1669280
+          1000500,
+          1004640
         ],
         [
-          1209400,
-          1670120
+          1000500,
+          1005060
         ],
         [
-          1210800,
-          1670120
+          1001050,
+          1005060
         ],
         [
-          1210800,
-          1669280
+          1001050,
+          1004640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -711,31 +2748,41 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$24",
+      "source_path": [
+        "Xinst_C3_Amin_G2x_4__cell_candidate3_Amin_G2x",
+        "acc__acc$29",
+        "acc__core$24"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 1839280,
-        "right": 1210800,
-        "top": 1840960
+        "left": 1000500,
+        "bottom": 1089640,
+        "right": 1001050,
+        "top": 1090060
       },
       "polygon": [
         [
-          1209400,
-          1839280
+          1000500,
+          1089640
         ],
         [
-          1209400,
-          1840960
+          1000500,
+          1090060
         ],
         [
-          1210800,
-          1840960
+          1001050,
+          1090060
         ],
         [
-          1210800,
-          1839280
+          1001050,
+          1089640
         ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     },
     {
@@ -744,759 +2791,60 @@
       "check": "external",
       "layer": "ANT.16_ii_ANT.4",
       "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
+      "source_cell": "acc__core$25",
+      "source_path": [
+        "Xinst_C3_Amin_G2x_5__cell_candidate3_Amin_G2x",
+        "acc__acc$30",
+        "acc__core$25"
+      ],
       "bbox": {
-        "left": 1209400,
-        "bottom": 2009280,
-        "right": 1210800,
-        "top": 2010960
+        "left": 1000500,
+        "bottom": 1174640,
+        "right": 1001050,
+        "top": 1175060
       },
       "polygon": [
         [
-          1209400,
-          2009280
+          1000500,
+          1174640
         ],
         [
-          1209400,
-          2010960
+          1000500,
+          1175060
         ],
         [
-          1210800,
-          2010960
+          1001050,
+          1175060
         ],
         [
-          1210800,
-          2009280
+          1001050,
+          1174640
         ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1209400,
-        "bottom": 2179280,
-        "right": 1210800,
-        "top": 2180960
-      },
-      "polygon": [
-        [
-          1209400,
-          2179280
-        ],
-        [
-          1209400,
-          2180960
-        ],
-        [
-          1210800,
-          2180960
-        ],
-        [
-          1210800,
-          2179280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1209400,
-        "bottom": 2349280,
-        "right": 1210800,
-        "top": 2350960
-      },
-      "polygon": [
-        [
-          1209400,
-          2349280
-        ],
-        [
-          1209400,
-          2350960
-        ],
-        [
-          1210800,
-          2350960
-        ],
-        [
-          1210800,
-          2349280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1209400,
-        "bottom": 2519280,
-        "right": 1210800,
-        "top": 2520960
-      },
-      "polygon": [
-        [
-          1209400,
-          2519280
-        ],
-        [
-          1209400,
-          2520960
-        ],
-        [
-          1210800,
-          2520960
-        ],
-        [
-          1210800,
-          2519280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1209400,
-        "bottom": 2689280,
-        "right": 1210800,
-        "top": 2690960
-      },
-      "polygon": [
-        [
-          1209400,
-          2689280
-        ],
-        [
-          1209400,
-          2690960
-        ],
-        [
-          1210800,
-          2690960
-        ],
-        [
-          1210800,
-          2689280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1209400,
-        "bottom": 2859280,
-        "right": 1210800,
-        "top": 2860960
-      },
-      "polygon": [
-        [
-          1209400,
-          2859280
-        ],
-        [
-          1209400,
-          2860960
-        ],
-        [
-          1210800,
-          2860960
-        ],
-        [
-          1210800,
-          2859280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1209400,
-        "bottom": 3029280,
-        "right": 1210800,
-        "top": 3030960
-      },
-      "polygon": [
-        [
-          1209400,
-          3029280
-        ],
-        [
-          1209400,
-          3030960
-        ],
-        [
-          1210800,
-          3030960
-        ],
-        [
-          1210800,
-          3029280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1759580,
-        "bottom": 339580,
-        "right": 2001970,
-        "top": 2352460
-      },
-      "polygon": [
-        [
-          1759580,
-          339580
-        ],
-        [
-          1759580,
-          2352460
-        ],
-        [
-          2001970,
-          2352460
-        ],
-        [
-          2001970,
-          2351620
-        ],
-        [
-          1760420,
-          2351620
-        ],
-        [
-          1760420,
-          2182460
-        ],
-        [
-          2001970,
-          2182460
-        ],
-        [
-          2001970,
-          2181620
-        ],
-        [
-          1760420,
-          2181620
-        ],
-        [
-          1760420,
-          2012460
-        ],
-        [
-          2001970,
-          2012460
-        ],
-        [
-          2001970,
-          2011620
-        ],
-        [
-          1760420,
-          2011620
-        ],
-        [
-          1760420,
-          1842460
-        ],
-        [
-          2001970,
-          1842460
-        ],
-        [
-          2001970,
-          1841620
-        ],
-        [
-          1760420,
-          1841620
-        ],
-        [
-          1760420,
-          1672460
-        ],
-        [
-          2001970,
-          1672460
-        ],
-        [
-          2001970,
-          1671620
-        ],
-        [
-          1760420,
-          1671620
-        ],
-        [
-          1760420,
-          1502460
-        ],
-        [
-          2001970,
-          1502460
-        ],
-        [
-          2001970,
-          1501620
-        ],
-        [
-          1760420,
-          1501620
-        ],
-        [
-          1760420,
-          1332460
-        ],
-        [
-          2001970,
-          1332460
-        ],
-        [
-          2001970,
-          1331620
-        ],
-        [
-          1760420,
-          1331620
-        ],
-        [
-          1760420,
-          1162460
-        ],
-        [
-          2001970,
-          1162460
-        ],
-        [
-          2001970,
-          1161620
-        ],
-        [
-          1760420,
-          1161620
-        ],
-        [
-          1760420,
-          992460
-        ],
-        [
-          2001970,
-          992460
-        ],
-        [
-          2001970,
-          991620
-        ],
-        [
-          1760420,
-          991620
-        ],
-        [
-          1760420,
-          822460
-        ],
-        [
-          2001970,
-          822460
-        ],
-        [
-          2001970,
-          821620
-        ],
-        [
-          1760420,
-          821620
-        ],
-        [
-          1760420,
-          339580
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 819280,
-        "right": 2002100,
-        "top": 820120
-      },
-      "polygon": [
-        [
-          2001000,
-          819280
-        ],
-        [
-          2001000,
-          820120
-        ],
-        [
-          2002100,
-          820120
-        ],
-        [
-          2002100,
-          819280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 989280,
-        "right": 2002100,
-        "top": 990120
-      },
-      "polygon": [
-        [
-          2001000,
-          989280
-        ],
-        [
-          2001000,
-          990120
-        ],
-        [
-          2002100,
-          990120
-        ],
-        [
-          2002100,
-          989280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 1159280,
-        "right": 2002100,
-        "top": 1160120
-      },
-      "polygon": [
-        [
-          2001000,
-          1159280
-        ],
-        [
-          2001000,
-          1160120
-        ],
-        [
-          2002100,
-          1160120
-        ],
-        [
-          2002100,
-          1159280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 1329280,
-        "right": 2002100,
-        "top": 1330120
-      },
-      "polygon": [
-        [
-          2001000,
-          1329280
-        ],
-        [
-          2001000,
-          1330120
-        ],
-        [
-          2002100,
-          1330120
-        ],
-        [
-          2002100,
-          1329280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 1499280,
-        "right": 2002100,
-        "top": 1500120
-      },
-      "polygon": [
-        [
-          2001000,
-          1499280
-        ],
-        [
-          2001000,
-          1500120
-        ],
-        [
-          2002100,
-          1500120
-        ],
-        [
-          2002100,
-          1499280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 1669280,
-        "right": 2002100,
-        "top": 1670120
-      },
-      "polygon": [
-        [
-          2001000,
-          1669280
-        ],
-        [
-          2001000,
-          1670120
-        ],
-        [
-          2002100,
-          1670120
-        ],
-        [
-          2002100,
-          1669280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 1839280,
-        "right": 2002100,
-        "top": 1840120
-      },
-      "polygon": [
-        [
-          2001000,
-          1839280
-        ],
-        [
-          2001000,
-          1840120
-        ],
-        [
-          2002100,
-          1840120
-        ],
-        [
-          2002100,
-          1839280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 2009280,
-        "right": 2002100,
-        "top": 2010120
-      },
-      "polygon": [
-        [
-          2001000,
-          2009280
-        ],
-        [
-          2001000,
-          2010120
-        ],
-        [
-          2002100,
-          2010120
-        ],
-        [
-          2002100,
-          2009280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 2179280,
-        "right": 2002100,
-        "top": 2180120
-      },
-      "polygon": [
-        [
-          2001000,
-          2179280
-        ],
-        [
-          2001000,
-          2180120
-        ],
-        [
-          2002100,
-          2180120
-        ],
-        [
-          2002100,
-          2179280
-        ]
-      ]
-    },
-    {
-      "rule": "ANT.16_ii_ANT.4",
-      "description": "ANT.16_ii_ANT.4: Maximum ratio of Metal3 perimeter area to related thick gate oxide area: 400",
-      "check": "external",
-      "layer": "ANT.16_ii_ANT.4",
-      "cell": "run3_top",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 2001000,
-        "bottom": 2349280,
-        "right": 2002100,
-        "top": 2350120
-      },
-      "polygon": [
-        [
-          2001000,
-          2349280
-        ],
-        [
-          2001000,
-          2350120
-        ],
-        [
-          2002100,
-          2350120
-        ],
-        [
-          2002100,
-          2349280
-        ]
+      ],
+      "values": [
+        "[#RATIO] float: 1035.40207792",
+        "[#ANT_PERIMETER] float: 2391.7788",
+        "[#DIODES_AREA] float: 0",
+        "[#GATE_AREA] float: 2.31"
       ]
     }
   ],
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
       "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "install": {
+        "sha256": "307fa030469edc6d1f7b3b8fa42d10dc41d19525bad49cb26a8572bf45fa4918",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:25Z"
+      },
+      "store_layout": "manager_family"
     },
     "deck": {
       "name": "gf180mcu.drc",
@@ -1513,19 +2861,27 @@
       }
     },
     "input": {
-      "content_hash": "sha256:2ff9138f63a8497075a9b8edf2833ac6504de0929820af074969750e5e41c7bd",
+      "content_hash": "sha256:52e97f01ef570c1351f5fba57f00d1af8ce140c6c26c9a1891ca3e1e4a374118",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false,
+    "klayout_module_version": "0.30.13"
   },
-  "native_deck": {
-    "kind": "pdk_main_script",
-    "variant": "gf180mcuD",
-    "deck_file": "~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
-    "deck_vars_defaulted": {
-      "variant": "gf180mcuD"
-    },
-    "min_klayout_version": "0.30.9",
-    "min_klayout_version_defaulted": true
+  "deck_artifacts": {
+    "dir": "/workspace/work/2amlogic-gf180-antifuse-db62add3/.loom/worktrees/2amlogic-gf180-antifuse-db62add3/issue-448/.loom/scratch/448/antenna",
+    "files": {
+      "deck-stdout.log": {
+        "sha256": "sha256:15c7652f5b38148fca4b6a9634a41fb0bd3a6345ebe957907ea9162d6f4968e7",
+        "bytes": 14766
+      },
+      "report.lyrdb": {
+        "sha256": "sha256:118e675fe14b0369575fc0f9e7c605c0ba422aacfb9bc5a05ce2159d33f20330",
+        "bytes": 21484
+      },
+      "deck-stderr.log": {
+        "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    }
   }
 }

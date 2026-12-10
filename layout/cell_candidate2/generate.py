@@ -35,7 +35,7 @@ diffusion), VB (both tap rings strapped). The PCell tap ring is closed, so it ha
 Usage:  generate.py            write cell_candidate2.gds next to this script
         generate.py --check    regenerate to a temp dir and compare with the
                                committed GDS (exit 1 on drift)
-Requires `klt` on PATH. Run with `uvx --from klayout-tools==X.Y.Z klt` to pin.
+Requires `klt` on PATH. Run with `uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 klt` to pin.
 """
 import sys
 from pathlib import Path

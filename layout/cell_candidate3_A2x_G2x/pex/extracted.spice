@@ -13,17 +13,17 @@
 * pin VB
 * pin WL
 .SUBCKT cell_candidate3_A2x_G2x BL PL VB WL
-* device instance $1 r0 *1 6.23,1 cap_pmos_03v3
+* device instance $1 r0 *1 5.44,1 cap_pmos_03v3
 X$1 \$1__t0 PL__t0 cap_pmos_03v3 c_length=2U c_width=0.28U
 * device instance $2 r0 *1 0.775,0.42 pfet
 X$2 \$1__t1 WL__t0 BL__t0 VB__t0 pfet_06v0 L=0.55U W=0.84U AS=0.42P AD=0.42P
 + PS=2.68U PD=2.68U
 * device instance _1_t0 r0 *1 0,0 
-R_1_t0 \$1__t0 \$1 43.93085
+R_1_t0 \$1__t0 \$1 43.72715
 * device instance _1_t1 r0 *1 0,0 
-R_1_t1 \$1__t1 \$1 43.93085
+R_1_t1 \$1__t1 \$1 43.72715
 * device instance _1 r0 *1 0,0 
-C_1 \$1 vsubs 1.553603e-15
+C_1 \$1 vsubs 1.419649e-15
 * device instance BL_t0 r0 *1 0,0 
 RBL_t0 BL__t0 BL 0.18
 * device instance BL r0 *1 0,0 
@@ -33,15 +33,15 @@ RPL_t0 PL__t0 PL 1.287
 * device instance PL r0 *1 0,0 
 CPL PL vsubs 6.21e-16
 * device instance VB_t0 r0 *1 0,0 
-RVB_t0 VB__t0 VB 7.2381
+RVB_t0 VB__t0 VB 7.2207
 * device instance VB r0 *1 0,0 
-CVB VB vsubs 3.403498e-15
+CVB VB vsubs 3.083198e-15
 * device instance WL_t0 r0 *1 0,0 
 RWL_t0 WL__t0 WL 39.491
 * device instance WL r0 *1 0,0 
 CWL WL vsubs 3.98172e-16
 * device instance cc__1_VB r0 *1 0,0 
-Ccc__1_VB \$1 VB 2.4791e-17
+Ccc__1_VB \$1 VB 5.1176e-17
 * device instance vsubs_dctie r0 *1 0,0 
 Rvsubs_dctie vsubs 0 1e+12
 .ENDS cell_candidate3_A2x_G2x

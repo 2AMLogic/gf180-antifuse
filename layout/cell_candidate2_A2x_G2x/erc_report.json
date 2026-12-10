@@ -4,6 +4,7 @@
     "path": "layout/cell_candidate2_A2x_G2x/cell_candidate2_A2x_G2x.gds",
     "scope": "repo"
   },
+  "top": "cell_candidate2_A2x_G2x",
   "spec": "supplies.json",
   "pdk": null,
   "findings_only": false,
@@ -262,20 +263,20 @@
         "drawn_tap_area_um2": 46.7352,
         "uncovered_tap_area_um2": 0.0,
         "uncovered_tap_fraction": 0.0,
-        "extent_uncovered_fraction": 0.372376
+        "extent_uncovered_fraction": 0.376675
       }
     ]
   },
   "ties_disclosure": null,
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
-      "content_hash": "sha256:3259a715f489ab00a53d8192d66140cf242a464b66d6ed837ee9312fd72c7ac3",
+      "content_hash": "sha256:148cca764595e56a236a5041d68d9b05a995fa4cc8e62f93d0e3e0fe3a0fa86f",
       "role": "layout"
     },
     "spec": {

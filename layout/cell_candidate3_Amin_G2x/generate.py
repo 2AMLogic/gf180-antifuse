@@ -33,10 +33,8 @@ Terminal assignment (matches design/cells/cell_candidate3.sch): BL is the
 access SOURCE, CN is the access DRAIN (mirror of the NMOS candidates). Well
 connection: each device sits in its own N-well with an N+ tap ring; the two
 tap rings are strapped (VB) so the access well and the capacitor well are one
-net. The access block's tap ring is drawn at the raised generator padding
-RING_PAD_ACC (acc block only) -- the generator default misses two native-deck
-well/Dualgate rules on this pfet + medium-voltage pairing;
-candidate3_points.py's RING_PAD_ACC comment has the story. Ports (Metal1
+net. The standalone access ring uses 0.5 um
+padding. Ports (Metal1
 labels): BL, WL, PL (cap diffusion), VB.
 
 Point table, shared constants, strap derivation and flow call:

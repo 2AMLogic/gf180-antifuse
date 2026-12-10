@@ -39,7 +39,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -53,6 +54,8 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -61,8 +64,13 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 1,
     "findings": [],
     "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
   },
   "device_parameter_coverage": [
     {
@@ -85,12 +93,40 @@
           "reason": "secondary"
         }
       ]
+    },
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
     }
   ],
-  "mismatch_count": 5,
+  "mismatches_omitted": false,
+  "mismatch_count": 4,
   "error_count": 0,
   "category_counts": {
-    "device.combine_incomplete": 1,
     "device.geometry_not_compared": 1,
     "device.placeholder_value": 1,
     "topology": 2
@@ -103,9 +139,9 @@
       "matched": 5
     },
     "devices": {
-      "layout": 3,
-      "reference": 3,
-      "matched": 3
+      "layout": 2,
+      "reference": 2,
+      "matched": 2
     },
     "pins": {
       "layout": 4,
@@ -113,6 +149,17 @@
       "matched": 4
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -138,19 +185,19 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "3259a715f489ab00a53d8192d66140cf242a464b66d6ed837ee9312fd72c7ac3",
+    "layout_sha256": "148cca764595e56a236a5041d68d9b05a995fa4cc8e62f93d0e3e0fe3a0fa86f",
     "reference_sha256": "443bee4e13c222de40f9c7922e6b68871cd1d3ed67ce396dfc812b623d7023dd",
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true,
       "options": {
         "metal_top": "9K",
@@ -165,35 +212,12 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:3259a715f489ab00a53d8192d66140cf242a464b66d6ed837ee9312fd72c7ac3",
+      "content_hash": "sha256:148cca764595e56a236a5041d68d9b05a995fa4cc8e62f93d0e3e0fe3a0fa86f",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   },
   "mismatches": [
-    {
-      "category": "device.combine_incomplete",
-      "severity": "warning",
-      "description": "options.combine_devices could not fully combine devices on the layout netlist after 5 attempts against independent netlist copies (issue #1185): KLayout's Netlist.combine_devices() hit an internal-consistency error on a partial-match device group (instances sharing only some, not all, of their matching terminals) and stopped -- devices it had already combined before the error remain combined, but the rest of this netlist's devices were left uncombined (Internal error: Terminal still connected after removing device in device combination: name=, circuit=cell_candidate2_A2x_G2x, terminal=D in Netlist.combine_devices)",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": null,
-        "reference": null,
-        "class": "nfet"
-      },
-      "property": null,
-      "details": {
-        "terminal": "D",
-        "klayout_error": "Internal error: Terminal still connected after removing device in device combination: name=, circuit=cell_candidate2_A2x_G2x, terminal=D in Netlist.combine_devices"
-      },
-      "circuit": {
-        "layout": "cell_candidate2_A2x_G2x",
-        "reference": null
-      },
-      "instance": null,
-      "subcircuit": null
-    },
     {
       "category": "device.geometry_not_compared",
       "severity": "warning",
@@ -283,27 +307,37 @@
   "net_correspondence": [
     {
       "layout": "BL",
+      "layout_id": 1,
       "reference": "BL",
+      "reference_id": 0,
       "pin": true
     },
     {
-      "layout": "\\$3",
+      "layout": "\\$4",
+      "layout_id": 2,
       "reference": "CN",
+      "reference_id": 4,
       "pin": false
     },
     {
       "layout": "PL",
+      "layout_id": 3,
       "reference": "PL",
+      "reference_id": 2,
       "pin": true
     },
     {
       "layout": "VB",
+      "layout_id": 4,
       "reference": "VB",
+      "reference_id": 3,
       "pin": true
     },
     {
       "layout": "WL",
+      "layout_id": 0,
       "reference": "WL",
+      "reference_id": 1,
       "pin": true
     }
   ]

@@ -39,7 +39,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -53,6 +54,8 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -61,8 +64,13 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 1,
     "findings": [],
     "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
   },
   "device_parameter_coverage": [
     {
@@ -85,8 +93,37 @@
           "reason": "secondary"
         }
       ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
     }
   ],
+  "mismatches_omitted": false,
   "mismatch_count": 4,
   "error_count": 0,
   "category_counts": {
@@ -112,6 +149,17 @@
       "matched": 4
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -137,19 +185,19 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "c12100b878a9e99d893b1ee6d3d2d1873f1fc69f3596728ff0bb7c77f8f0927f",
+    "layout_sha256": "824ebe5ecf20ab9375a017f6326c804b12edff1f21cd644349f158efa449fc2a",
     "reference_sha256": "3c78d7af81c54e07552d130c14f941e83b2998065e28e5c84c2ed299224d2bf3",
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": {
       "name": "gf180mcu",
-      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
       "released": true,
       "options": {
         "metal_top": "9K",
@@ -164,10 +212,10 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:c12100b878a9e99d893b1ee6d3d2d1873f1fc69f3596728ff0bb7c77f8f0927f",
+      "content_hash": "sha256:824ebe5ecf20ab9375a017f6326c804b12edff1f21cd644349f158efa449fc2a",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   },
   "mismatches": [
     {
@@ -259,27 +307,37 @@
   "net_correspondence": [
     {
       "layout": "BL",
+      "layout_id": 3,
       "reference": "BL",
+      "reference_id": 0,
       "pin": true
     },
     {
       "layout": "\\$1",
+      "layout_id": 0,
       "reference": "CN",
+      "reference_id": 4,
       "pin": false
     },
     {
       "layout": "PL",
+      "layout_id": 2,
       "reference": "PL",
+      "reference_id": 2,
       "pin": true
     },
     {
       "layout": "VB",
+      "layout_id": 4,
       "reference": "VB",
+      "reference_id": 3,
       "pin": true
     },
     {
       "layout": "WL",
+      "layout_id": 1,
       "reference": "WL",
+      "reference_id": 1,
       "pin": true
     }
   ]

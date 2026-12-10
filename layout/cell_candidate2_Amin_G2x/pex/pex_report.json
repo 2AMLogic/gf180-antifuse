@@ -19,7 +19,7 @@
     "netlist_adaptation": null,
     "device_count": 3,
     "net_count": 5,
-    "netlist_sha256": "99eb8e0ddbd3ba172bc0f61ebfaeef1c8ce9530a1fb5aa8d2489cb1870601e69",
+    "netlist_sha256": "509effacf6a128c81048d94d741d56d9e3a1644359a87f2f4f58b2e47d4e591c",
     "model": {
       "capacitance": "net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net",
       "coupling": "vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled",
@@ -92,8 +92,8 @@
       "capacitance_mismatches": 0,
       "nets": [
         {
-          "net": "\\$4",
-          "net_id": 4,
+          "net": "\\$3",
+          "net_id": 3,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -142,7 +142,7 @@
         },
         {
           "net": "BL",
-          "net_id": 3,
+          "net_id": 2,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -191,7 +191,7 @@
         },
         {
           "net": "PL",
-          "net_id": 5,
+          "net_id": 4,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -289,7 +289,7 @@
         },
         {
           "net": "WL",
-          "net_id": 2,
+          "net_id": 5,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -397,17 +397,14 @@
   "flatten_schematic": false,
   "schematic_flatten": null,
   "provenance": {
-    "klt_version": "0.10.0.dev1+g9d2780c5e1c8",
+    "klt_version": "0.10.0.dev5704+g9d2780c5e1c8",
     "klt_git_commit": "9d2780c5e1c842777519330943a5435b118c4437",
     "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@9d2780c5e1c842777519330943a5435b118c4437",
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu",
@@ -426,9 +423,9 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:9842cb2a918106915e40c7760451e4f51770857df86f7f8f2959171ba230b806",
+      "content_hash": "sha256:e3af510f5a355e38af04f2e5673e019e97dc4704e8767e4ae1b84e0e203386fd",
       "role": "layout"
     },
-    "klayout_version_mismatch": false
+    "klayout_version_mismatch": true
   }
 }

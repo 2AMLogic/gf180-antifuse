@@ -4,6 +4,7 @@
     "path": "layout/cell_candidate3_A2x_Gmin/cell_candidate3_A2x_Gmin.gds",
     "scope": "repo"
   },
+  "top": "cell_candidate3_A2x_Gmin",
   "spec": "../erc/supplies_region_iii.json",
   "pdk": null,
   "findings_only": false,
@@ -39,9 +40,9 @@
         },
         {
           "layer": "metal2",
-          "step_area_um2": 3.465,
-          "cumulative_area_um2": 4.7866,
-          "antenna_ratio": 17.095,
+          "step_area_um2": 3.07,
+          "cumulative_area_um2": 4.3916,
+          "antenna_ratio": 15.684286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -50,8 +51,8 @@
         {
           "layer": "metal3",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7866,
-          "antenna_ratio": 17.095,
+          "cumulative_area_um2": 4.3916,
+          "antenna_ratio": 15.684286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -60,8 +61,8 @@
         {
           "layer": "metal4",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7866,
-          "antenna_ratio": 17.095,
+          "cumulative_area_um2": 4.3916,
+          "antenna_ratio": 15.684286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -70,8 +71,8 @@
         {
           "layer": "metal5",
           "step_area_um2": 0.0,
-          "cumulative_area_um2": 4.7866,
-          "antenna_ratio": 17.095,
+          "cumulative_area_um2": 4.3916,
+          "antenna_ratio": 15.684286,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -248,14 +249,14 @@
   },
   "ties_disclosure": null,
   "provenance": {
-    "klt_version": "0.9.2",
-    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
     "klayout_version": "0.30.13",
     "pdk": null,
     "deck": null,
     "input": {
-      "content_hash": "sha256:1084a3a60a1519dd068444b7aa511cd3b0b4f1e8aa13a5affc24e6227a1457b2",
+      "content_hash": "sha256:1b76477cb1124d0e31a4dbce7ac798f2949179a7cee726d5a647af0fc375cef6",
       "role": "layout"
     },
     "spec": {
