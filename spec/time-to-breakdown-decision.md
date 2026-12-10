@@ -418,9 +418,13 @@ ideal-clock STA support and 52 ns is not the binding figure.
 **In-class figure is the normative one (the sibling's precedent).** The
 sibling controller's ratified clock decision
 ([DR-0006](https://github.com/2AMLogic/gf180-efuse-otp/blob/eb2febe58f1ee195a11d2b238af5c996cc71c8c5/spec/decisions/0006-controller-clock-rate.md))
-holds its corner set to its own 3.00 V to 3.60 V class and keeps an
-out-of-class failure as headroom information, not as the clock. This record
-follows it: for the ratified 3.3 V class the ideal-clock figure is the 50 ns
+holds its corner set to its own 3.00 V to 3.60 V class and keeps a failing
+out-of-spec period (its 10 ns, which fails at `ss_125C_3v00`, a corner inside
+that class) on record as headroom, not as the clock. That sibling case is not a
+corner outside the voltage class, so it is not precedent for setting a failing
+corner aside. The argument here rests on this record's own reasoning: the
+corner set of a ratified supply class is the normative one, and the
+`ss_125C_1v62` corner lies outside the class the ratified rows name. For the ratified 3.3 V class the ideal-clock figure is the 50 ns
 (20 MHz) closure at `ss_125C_3v00`, and the `ss_125C_1v62` failure and the 52 ns
 re-quote are disclosed out-of-class evidence that sets no clock for any
 downstream row. Rows that need a figure for a 1.8 V-class domain (not ratified)
@@ -533,7 +537,7 @@ record taken with one is never pooled with one taken with the other
   eligible edge, `bd_detect` must meet the first synchronizer flop's setup and
   hold times (`t_su`, `t_h`) around that edge; for an asynchronous assertion to
   guarantee spanning an eligible edge with margin, hold it high for at least
-  2 `clk` cycles (100 ns at 20 MHz, and at least 104 ns at the slowest supported period, 2 x 52 ns, for an analog front end that has no clock; section 7.4)
+  2 `clk` cycles (100 ns at 20 MHz, or 106 ns at the 53 ns planning period of a 1.8 V-class domain, for an analog front end that has no clock; section 7.4)
   while eligible edges remain. Holding
   `bd_detect` only until `prog_en` falls provides no setup margin if it rises
   just before the final eligible edge, and holding it high after `prog_en`

@@ -180,8 +180,10 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   legs at 9.60 V. Across its five sentinel corners the worst transient
   peak magnitudes are 10.3591 V gate-to-source on the 6 V read switch
   (`low_line`) and 4.0267 V drain-to-bulk on the 3.3 V `XMCL` clamp
-  (`high_hot`); the program switch and both level shifters exceed the same
-  6.0 V limit in that case, at the larger peaks in the table below. These
+  (`high_hot`); the program switch and three of the four level shifters (`XMLSP1`,
+  `XMLSP2`, `XMLSN1`) exceed the same 6.0 V limit by more than the read
+  switch does, while the fourth shifter `XMLSN2` exceeds its rating but has a
+  lower peak than the read switch (peaks in the table below). These
   are simulated device-limit violations. Qualification still requires the
   sense-input waveform and lifetime evidence.
 
@@ -297,7 +299,18 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   here. The assumed reference area `A0` is a second uncalibrated term: it
   carries a factor of 5.8 of `XMSW`'s ceiling (0.118 s at `A0` against
   0.0204 s at 14 µm²), and any other `A0` rescales every row of the table by
-  `(A0/A)^(2/3)`. **The model is isothermal.** It has no temperature term
+  `(A0/A)^(2/3)`. **The Weibull shape `bd_beta` is a third uncalibrated term,
+  and its documented alternative is larger than either.** The breakdown model
+  note carries two shapes for this oxide: the defect-limited `bd_beta` 1.5 used
+  here, and an intrinsic `beta_i = 0.4/nm × tox` = 6.08 at 15.2 nm
+  ([`docs/breakdown-oxide-model.md`](../docs/breakdown-oxide-model.md) §2).
+  Both the quantile factor and the area term scale as `1/bd_beta`; at the same
+  `t50` of 926 s, `XMSW`'s ceiling is 0.118 s at `A0` and 0.0204 s at 14 µm²
+  for `bd_beta` 1.5, and 101 s and 65.7 s for 6.08, 2.9 and 3.5 decades higher.
+  Taking 1.5 is a deliberate choice, the conservative one: it is the
+  defect-limited bound, it gives the shortest ceilings, and it is the shape
+  the repo's model already carries as `bd_beta`. It is not a measured shape,
+  and no column here is a bound until it is calibrated. **The model is isothermal.** It has no temperature term
   (§1 of the breakdown model note), so the "corner" column ranks the PDK's
   corners by oxide thickness alone and is **not a worst-corner claim**:
   `high_cold` is the thinnest-oxide corner, not shown to be the shortest
