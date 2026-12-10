@@ -3,7 +3,7 @@
 import klayout.db as db
 from gds_helpers import METALS, VIAS, via, wire, write_gds
 from route_matrix import cell_calls, LANDINGS
-from regions import LAYOUT
+from regions import pinned_cell_gds
 from compact.taps import share
 
 
@@ -16,7 +16,7 @@ def build(region, dest):
         if name in cells:
             continue
         src = db.Layout()
-        src.read(str(LAYOUT / name / (name + ".gds")))
+        src.read(str(pinned_cell_gds(name)))
         leaf = layout.create_cell(name)
         leaf.copy_tree(src.top_cell())
         leaf.flatten(-1, True)

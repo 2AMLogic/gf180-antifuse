@@ -132,6 +132,12 @@ here.
 
 ## Chip assembly (#211)
 
+The direct-pad top reads masters from the `layout/cell_candidate*/`
+directories. The arrays and the demo use pre-regeneration cell streams
+from `layout/array_core/pinned_cells/` through the December 13 freeze.
+Their migration is tracked in
+[#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+
 `assemble_run3_top.py` builds the chip layout, `run3_top.gds` (top cell
 `run3_top`, die 1936 x 2531 um), from two inputs: `pad_table.json` (the 48
 logical slots) and the shared instance table in `generate_run3_top.py`
