@@ -191,6 +191,16 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   in the table below). These are simulated device-limit violations. Qualification still requires the
   sense-input waveform and lifetime evidence.
 
+  *Model provenance.* The archived batch record names `gf180mcuD`. The
+  revision used by those jobs is unverified. A local ngspice 47 replay of
+  seven bench/corner combinations reproduced the cited junction extrema,
+  the read-switch gate-to-source and gate-to-bulk peaks, and the program
+  switch gate-to-drain peak at the recorded precision. Both the extracted
+  analog and the pump netlist hashes matched the archive. The replay used
+  `gf180mcuD` with `open_pdks` revision
+  `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, verified from the installed
+  `SOURCES` file against the [repository pin](pdk-pin-decision.md).
+
   This item is the single source for those leg-stress figures: the 6.0 V
   pad read-switch voltages above, the 9.60 V per-device peaks and the
   oxide-stress ceilings derived from them. `spec/architecture.md` §1.2 and
@@ -198,16 +208,16 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   numbers (tightened 2026-12-07 from a read-switch-only bound on the
   operator's ratification of PR #796; #857).
 
-  *Acceptance bound (6 V gate oxide; the program switch binds).* No 9.60 V
+  *6 V gate oxide: full-area field scenarios.* No 9.60 V
   hold qualifies until, for each 6 V device of the two legs, the cumulative
   time it spends above its 6.0 V rating, summed over every program pulse,
-  retry and pump wait on one die, is shown to stay below that device's
-  ceiling in the table below. For each device, the table uses the worst of
-  the two 9.60 V cases. During the controller's pump wait, `prog_en` and
-  the row and column selects stay low (bench plan §12). The bench records
-  terminal-voltage extrema over the whole transient. Both the time above
-  rating during programming and the exposure during pump wait remain open
-  for qualification. The binding device is the program switch
+  retry and pump wait on one die, is shown to stay below a calibrated
+  per-device limit. The table models each device's worst peak from the
+  two 9.60 V cases over its full drawn gate area. During the controller's
+  pump wait, `prog_en` and the row and column selects stay low (bench plan §12).
+  The bench records terminal-voltage extrema over the whole transient.
+  Both the time above rating during programming and the exposure during pump wait remain open
+  for qualification. The shortest scenario lifetime is for the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
   in the thickness-only corner sweep, below); the read switch is next, at
   0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s. Each ceiling is a
@@ -300,9 +310,14 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   `XMLSN2`'s figure (0.180 s) likewise comes from the `vdd` case's `high_cold`
   peak of 9.8187 V (the `ride` case gives 9.6286 V and 0.453 s). The
   read switch's thickness-only ceiling is therefore 1.23 times `XMSW`'s
-  (0.00343 s against 0.00279 s): **the program switch still binds, but only
-  just, and which device binds is within the stated uncertainty of the
-  model** (below), so a qualification must carry both rows. The `rsw_sb`
+  (0.00343 s against 0.00279 s): **the program switch has the shorter modeled
+  lifetime in this scenario, and the margin is within the stated model
+  uncertainty** (below), so qualification must carry both rows.
+  In the same external-pad sweeps the
+  read-switch gate-to-bulk magnitude peaks at 3.765 V (`ride/high_hot`),
+  while its gate-to-source magnitude peaks at 10.4367 V (`vdd/release`).
+  A physical lifetime ranking requires the oxide area exposed to each field
+  and the field history over that area. The `rsw_sb`
   junction peak at `high_cold` in the `ride` case (9.66899 V) is within
   0.4 mV of that case's gate-to-source peak, a coincidence and not the source
   of any figure here. The common-thickness 0.0204 s
@@ -357,15 +372,23 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   sibling gate-driver block's decisions, which decline the duty-cycle
   allowance and bound overstress by a voltage margin; here the intended
   peak is +77 % of the 6 V-class rating, where no millivolt margin exists,
-  so a time-at-stress bound is the only available form. It does not cover the
-  junction stresses, which are not bounded here and must be qualified against
-  their applicable junction limits: `rsw_sb` and the `XMCL` drain-to-bulk, and
-  also the program switch's drain-to-bulk (`leg_mn_sw_db`, about 10.0 V
-  reverse bias at `high_cold` in the `ext_vpp9p6_ride` case) and the four level
-  shifters' drain-to-bulk (`leg_mx_lsn1_db` +10.3978 V, `leg_mn_lsp2_db`
-  -10.2290 V, `leg_mx_lsn2_db` +10.0087 V, `leg_mn_lsp1_db` -9.8498 V;
-  worst-magnitude per device across the `ext_vpp9p6` cases in
-  `sim/demo-pump-integration/records/pump-integration.json`).
+  so a time-at-stress bound is the only available form.
+
+  *Junction qualification.* Across the two external-pad cases, the largest reverse
+  drain-to-bulk excursions are −10.0102 V for the program switch
+  (`ride/high_cold`), +10.3978 V for `XMLSN1` (`ride/release`), +10.0087 V for
+  `XMLSN2` (`ride/low_line`), −9.8498 V for `XMLSP1` (`vdd/low_line`) and
+  −9.67396 V for `XMLSP2` (`ride/low_line`). The read switch's reverse
+  source-to-bulk peak is +10.4354 V (`vdd/release`), and the clamp's reverse
+  drain-to-bulk peak is +4.02673 V (`ride/high_hot`). The −10.229 V
+  `XMLSP2` minimum belongs to the separate pump-driven
+  `pump_vdd_b1m_vbd9/high_cold` case.
+  The two shifter pull-ups also forward-bias their drain junctions: the p+
+  drains rise above their n-wells by +0.791784 V for `XMLSP1` (`ride/release`)
+  and +0.408345 V for `XMLSP2` (`ride/low_line`). Qualification must check
+  the applicable reverse-voltage limits and separately measure the
+  forward-injection current and duration against the applicable junction
+  limits.
 
   *Access device, outside the leg table.* The table covers the two legs. The
   selected-row `nfet_06v0` access device sees a higher gate-to-bulk voltage
@@ -383,9 +406,9 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   this item's acceptance bound, and the leg bound above does not say the
   program switch is the most-stressed oxide on the die.
 
-  | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Field | `t50` | 1e-6 ceiling (15.2 nm, device area) | Shortest thickness-only corner ceiling (device area, isothermal) |
+  | 9.60 V leg device (worst over both 9.60 V cases; `ride` unless marked `vdd`) | Terminal pair | Worst peak | Sentinel corner | Modeled field | `t50` | 1e-6 scenario ceiling (15.2 nm, full gate area) | Shortest thickness-only scenario ceiling (full gate area, isothermal) |
   |---|---|---|---|---|---|---|---|
-  | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (binding)** | 0.00279 s (`high_cold`) |
+  | Program switch `XMSW` (`pfet_06v0`) | gate-to-drain | 10.6518 V | `high_cold` | 7.008 MV/cm | 926 s | **0.0204 s (shortest)** | 0.00279 s (`high_cold`) |
   | PFET shifter `XMLSP2` (`pfet_06v0`) | gate-to-drain | 10.4526 V | `release` | 6.877 MV/cm | 2.29e3 s | 0.588 s | 0.201 s (`high_cold`) |
   | PFET shifter `XMLSP1` (`pfet_06v0`) | gate-to-drain | 10.4468 V | `release` | 6.873 MV/cm | 2.35e3 s | 0.604 s | 0.207 s (`high_cold`) |
   | NMOS shifter `XMLSN1` (`nfet_06v0`) | gate-to-drain | 10.4352 V | `release` | 6.865 MV/cm | 2.48e3 s | 0.253 s | 0.0202 s (`high_cold`) |

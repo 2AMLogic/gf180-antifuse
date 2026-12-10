@@ -318,9 +318,11 @@ characterization.
 **Evidence tier of the range.** The 1..65,535-cycle pulse width and the
 17-bit counter behind it are RTL and ideal-clock routed-STA evidence: the testbenches
 exercise the widened datapath functionally, and the post-A2 route meets
-setup and hold at 52 ns with an ideal clock at all 15 corners; it also meets 50 ns at every
-3.3 V-class corner (+33.165 ns at `ss_125C_3v00`, 14 of 15 corners) and fails 50 ns only at the
-out-of-class `ss_125C_1v62` (below and section 7.9); no gate-level result exists for the A2 RTL at any clock.
+setup and hold at 52 ns with an ideal clock at all 15 corners. At 50 ns,
+all five assumed 3.3 V-class corners pass (+33.165 ns at `ss_125C_3v00`),
+and 14 of 15 corners pass across the full matrix. The sole 50 ns failure
+is at the out-of-class `ss_125C_1v62` (below and section 7.9).
+Gate-level results for the A2 RTL are still open.
 
 **Range and clock choice.** A 17-bit internal counter spans the two drain
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.

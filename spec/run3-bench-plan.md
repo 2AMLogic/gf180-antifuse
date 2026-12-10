@@ -400,15 +400,16 @@ The separate extracted `ext_vpp9p6_ride_b1m_vbd9` and
 `ext_vpp9p6_vdd_b1m_vbd9` cases include both legs at a 9.60 V pad bias. Across five sentinel corners, worst transient
 terminal-pair magnitudes exceed the 6.0 V limit on the program switch,
 all four level shifters and the read switch; the 3.3 V read-leg clamp
-exceeds its rating drain-to-bulk, and the program switch and all four level
-shifters also carry drain-to-bulk junction excursions near or above 10 V
-(per-device peaks in OI-11). These are simulated limit violations.
-Of the two legs' devices, the program switch binds the oxide lifetime in the
-common-thickness column, only just: which of the program switch and the read
-switch binds is within the model's stated uncertainty, and OI-11 carries both
-rows. Whether it is the
-most-stressed oxide on the die is open: the selected-row access device sees
-13.23 V gate-to-bulk (recorded above), and applying the model to that voltage
+exceeds its rating drain-to-bulk. The program switch and all four level
+shifters also show reverse drain-to-bulk excursions, and the two PFET
+shifters forward-bias their drain junctions. OI-11 gives the per-device
+peaks and the junction qualification still needed.
+In OI-11's full-area oxide scenarios, the program switch has the shortest
+modeled lifetime in both columns. The read-switch lifetime is 4.2 times
+the program switch's at common thickness and 1.23 times it in the
+thickness-only corner sweep. The smaller margin is within the stated model
+uncertainty, so qualification carries both devices. The selected-row access
+device sees 13.23 V gate-to-bulk (recorded above), and applying the model to that voltage
 over its full 0.21 µm² gives 2.8 µs, a full-area, full-gate-to-bulk-voltage
 scenario; the WL-to-BL and WL-to-CN maxima (7.23235 V, 8.97469 V) leave the
 field along the channel undetermined, so the physical lifetime ranking is open. The per-device voltages and the leg ceiling, and the
