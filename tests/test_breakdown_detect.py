@@ -375,6 +375,19 @@ class Decks(unittest.TestCase):
     def body(self, name):
         return self.built[name][1]["body.spice"]
 
+    def test_every_fe_deck_resolves_and_builds(self):
+        """The `fe` decks are outside plan(); fe_deck() must still reach and build each one."""
+        for name in M.FE_DECKS:
+            deck = M.fe_deck(name)
+            self.assertEqual((deck.kind, deck.name), ("fe", name))
+            with tempfile.TemporaryDirectory(prefix="bd-fe-") as tmp:
+                files, meas, supply = DECKS.build(deck, self.pdk, Path(tmp))
+            self.assertTrue(files["body.spice"].strip(), name)
+            self.assertTrue(meas, name)
+            self.assertTrue(supply, name)
+        with self.assertRaises(KeyError):
+            M.fe_deck("fe_typo")
+
     def test_swept_supply_keys_name_top_level_elements(self):
         """klt refuses a key that names no element; the source is the card's first token."""
         for name, (_bdir, files, _meas, supply) in self.built.items():

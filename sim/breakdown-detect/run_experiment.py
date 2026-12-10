@@ -152,10 +152,10 @@ def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
 
     ``point`` selects the supply setting (0 = the first, -1 = the last).
     """
-    deck = next((d for d in M.plan() if d.name == name), None)
-    if deck is None:
-        print(f"ERROR: unknown deck {name!r}; choose from {', '.join(d.name for d in M.plan())}",
-              file=sys.stderr)
+    try:
+        deck = M.fe_deck(name)
+    except KeyError as e:
+        print(f"ERROR: {e.args[0]}", file=sys.stderr)
         return 2
     work = THIS_DIR / ".work" / f"probe-{time.strftime('%Y%m%d-%H%M%S')}-{name}"
     work.mkdir(parents=True)

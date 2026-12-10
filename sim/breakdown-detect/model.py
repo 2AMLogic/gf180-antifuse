@@ -313,7 +313,17 @@ def plan() -> tuple[Deck, ...]:
 
 
 def fe_deck(name: str) -> Deck:
-    return next(d for d in plan() if d.name == name)
+    """The deck called `name`: a planned `sig` deck or any `FE_DECKS` front-end deck.
+
+    The `fe` decks are not in `plan()`, so they are resolved by name here; an unknown
+    name raises `KeyError` rather than yielding a deck that builds nothing.
+    """
+    if name in FE_DECKS:
+        return Deck(fe=name)
+    for d in plan():
+        if d.name == name:
+            return d
+    raise KeyError(f"unknown deck {name!r}; choose from {', '.join(FE_DECKS + tuple(d.name for d in plan()))}")
 
 
 def points(deck: Deck | None = None) -> list[dict[str, float]]:
