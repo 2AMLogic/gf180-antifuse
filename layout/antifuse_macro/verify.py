@@ -461,17 +461,8 @@ def check_routing_drc_and_antenna(vdir: Path, variant: str) -> dict:
     drc_doc = json.loads(drc.stdout)
     violations = drc_doc.get("violations", [])
     n_viol = drc_doc.get("violation_count", len(violations))
-    unexpected = [
-        v
-        for v in violations
-        if not (
-            variant == "array_32x32"
-            and v.get("rule") == "nwell.enclosing.comp.1"
-            and v.get("source_cell") == "ldp8"
-        )
-    ]
-    if unexpected or (variant != "array_32x32" and drc_doc.get("status") != "clean"):
-        raise ValueError(f"klt drc failed on {variant}: {json.dumps(unexpected[:10], indent=2)}")
+    if drc_doc.get("status") != "clean" or n_viol != 0:
+        raise ValueError(f"klt drc failed on {variant}: {json.dumps(violations[:10], indent=2)}")
 
     return {
         "klt_precheck": "pass",
@@ -499,7 +490,7 @@ def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
         ("X_" + line[2:] if line.startswith("M_") and (" nfet_05v0 " in line or " pfet_05v0 " in line) else line)
         for line in "\n".join(dig_lines).splitlines()
     ]
-    lines.append(refcdl.LEGS_SPICE.read_text().strip())
+    lines.append(mviews.default_legs_1k_spice().strip())
     arr_spice = array_ref_text.strip()
     if variant in ("region_i", "array_32x32"):
         # Compact pg_n06 folds its 20 um switch into two 10 um fingers (compact_selectors.folded_pass_gate);
@@ -632,7 +623,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
                         "file": str(gds_path),
                         "deck": "gf180mcu",
                         "top": mcfg.MACRO_NAME,
-                        "deck_options": {"poly_res": "2k"},
+                        "deck_options": {"poly_res": "1k"},
                         "abstract_cells": ["array_32x32"],
                         "pin_source_cells": [mcfg.MACRO_NAME],
                         "declared_pins": active_pins,
@@ -651,7 +642,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
                         "form": "subckt-call",
                         "deck": "gf180mcu",
                         "device_map": {
-                            "ppolyf_u_2k_6p0": {"kind": "resistor", "class": "ppolyf_u_2k"},
+                            "ppolyf_u_1k_6p0": {"kind": "resistor", "class": "ppolyf_u_1k"},
                             "nfet_05v0": "nfet",
                             "pfet_05v0": "pfet",
                         },
@@ -688,7 +679,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
                     "file": str(gds_path),
                     "deck": "gf180mcu",
                     "top": mcfg.MACRO_NAME,
-                    "deck_options": {"poly_res": "2k"},
+                    "deck_options": {"poly_res": "1k"},
                     "pin_source_cells": [mcfg.MACRO_NAME],
                     "declared_pins": active_pins,
                     "rename_declared_pins": True,
@@ -706,7 +697,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
                     "form": "subckt-call",
                     "deck": "gf180mcu",
                     "device_map": {
-                        "ppolyf_u_2k_6p0": {"kind": "resistor", "class": "ppolyf_u_2k"},
+                        "ppolyf_u_1k_6p0": {"kind": "resistor", "class": "ppolyf_u_1k"},
                         "nfet_05v0": "nfet",
                         "pfet_05v0": "pfet",
                     },
@@ -733,8 +724,13 @@ def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
         tmp = Path(tmp_str)
         if variant == mcfg.DEFAULT_VARIANT and (HERE / f"{mcfg.MACRO_NAME}.gds").exists():
             vdir = HERE
-            _, ref_path = region_i_macro.build_region_i_macro(tmp / "reg_i")
-            array_ref_text = ref_path.read_text()
+            if variant == "array_32x32":
+                array_ref_text = mviews.default_array_32x32_spice()
+            elif variant == "demo_top":
+                array_ref_text = gen.ARRAY_3X3_REF.read_text()
+            else:
+                _, ref_path = region_i_macro.build_region_i_macro(tmp / "reg_i")
+                array_ref_text = ref_path.read_text()
         else:
             vdir = tmp / variant
             gen.generate_macro(variant, vdir)
