@@ -465,8 +465,10 @@ different clock-tree branches. Qualifying 52 ns needs setup and hold at all
 15 corners from the routed DEF/SPEF with the pinned tool's
 `constraints.propagated_clock` option; that run has not been made. At 50 ns
 (20 MHz) 5 of 5 3.3 V-class corners and 14 of 15 corners overall pass; the one
-failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns). Closing
-20 MHz at that corner would need a timing-driven re-route of the A2
+failing corner is `ss_125C_1v62` (seven setup violations, -1.79781 ns). Whether
+closing 20 MHz at that corner needs a timing-driven re-route is conditional on
+the propagated-clock setup and hold check of the existing route, which has not
+been run; if that check fails, the re-route would target the A2
 datapath, including the `arm_cnt` carry chain (the worst path at 50 ns) and
 the `ttb_cnt`/`ttb_time` paths, which has not been done.
 
@@ -640,7 +642,7 @@ skew, so neither is qualified under a propagated clock.
   +0.336 ns worst hold is too), so ns figures stay provisional, hold is as
   unqualified as setup, and cycles are normative. Still open: setup and hold
   at 52 ns with a propagated clock on the routed DEF/SPEF, the measured bench clock,
-  the A2 RTL routed at N = 3, and a timing-driven re-route if 20 MHz is
+  the A2 RTL routed at N = 3, and a timing-driven re-route only if the propagated-clock check of the existing route fails and 20 MHz is
   wanted at the sole failing corner, `ss_125C_1v62`; revisit the resolution choice with those results and the latency
   under OPEN-D1.
 - **OPEN-D4: a bench-side alternative, not evaluated here.** The leg current

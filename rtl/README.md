@@ -823,4 +823,4 @@ spec value, and the corner set is unchanged.
 
 Not claimed: gate-level, SDF or functional simulation of the A2 route; DRC
 and LVS; the A2 RTL at N = 3 or with `PUMP_WAIT_EN = 1`; and a
-timing-driven re-route, which might recover 20 MHz at `ss_125C_1v62`, the only failing corner.
+timing-driven re-route, which is conditional on a propagated-clock setup and hold check of the existing route (not run) and might recover 20 MHz at `ss_125C_1v62`, the only failing corner.
