@@ -128,6 +128,14 @@ def read_at(meas: list[dict], name: str, quantity: str, at: float, unit: str) ->
 # The deck family
 # ---------------------------------------------------------------------------
 
+def wrapped_cell(formed: bool, z: float | None) -> str:
+    """The breakdown wrapper at site (1,1), using the drawn gmin geometry."""
+    geo = M.RPSM.drawn_geometry()["gmin"]
+    width = M.RPSM.access_widths()["drawn"]
+    dims = M.RPS.DECKS.geometry_line(geo, width)
+    return f"cell_candidate1_bd {dims} {M.state(formed, z)}"
+
+
 def path(L: list[str], orient: str, tag: str, cell11: str | None) -> None:
     """One copy of the committed path, as wired: the pad ammeter, the program leg (its RB_TOP
     tap on `rbt_<tag>`), the `ls_hv06` / `pg_n06` selectors and the nine cells at the drawn
@@ -209,9 +217,7 @@ def fe_det_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     t0 = M.T0
     deadline = t0 + M.DEADLINE_NS * 1e-9
     for tag, formed, z in M.copies():
-        cell11 = "cell_candidate1_bd " + M.RPS.DECKS.geometry_line(M.RPSM.drawn_geometry()["gmin"],
-                                                                    M.RPSM.access_widths()["drawn"]) + " " + M.state(formed, z)
-        path(L, "bl", tag, cell11)
+        path(L, "bl", tag, wrapped_cell(formed, z))
         front_end(L, tag)
         bd_read(meas, f"{tag}_bd_pre", f"det_{tag}", t0 - 1e-9)
         for s in M.FE_SAMPLES_NS:
@@ -400,31 +406,10 @@ def sig_body(pdk, body_dir: Path, deck) -> tuple[str, list[dict], dict]:
           "VREAD read_en 0 DC 0",
           "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VRSEL2 rsel2 0 DC 0",
           "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1", "VCSEL2 csel2 0 DC 0"]
-    geo = M.RPSM.drawn_geometry()
-    width = M.RPSM.access_widths()["drawn"]
     meas: list[dict] = []
     t0, deadline = M.T0, M.T0 + M.DEADLINE_NS * 1e-9
     for tag, formed, z in M.copies():
-        u = tag.upper()
-        blg, plg = (f"line_{tag}", "0") if orient == "bl" else ("0", f"line_{tag}")   # where the leg drives, and 0 V
-        L += [f"VAMM_{u} vpp_pad vpp_{tag} 0 DC 0",
-              f"XLEG_{u} prog_en read_en vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg",
-              f"VLEG_{u} blg_{tag} line_{tag} 0 DC 0"]
-        for i in range(3):
-            L += [f"XLC_{u}_{i} csel{i} vddl 0 cg_{tag}_{i} cgb_{tag}_{i} vddh ls_hv06",
-                  f"XPC_{u}_{i} {blg} cg_{tag}_{i} bl_{tag}_{i} 0 pg_n06",
-                  f"XLR_{u}_{i} rsel{i} vddl 0 wl_{tag}_{i} rgb_{tag}_{i} vddh ls_hv06",
-                  f"XPR_{u}_{i} pl_{tag}_{i} wl_{tag}_{i} {plg} 0 pg_n06"]
-        for r in range(3):
-            for c in range(3):
-                leaf = "gmin" if (r + c) % 2 == 0 else "g2x"
-                dims = M.RPS.DECKS.geometry_line(geo[leaf], width)
-                cell = "cell_candidate1_bd " + dims + " " + M.state(formed, z) if (r, c) == (1, 1) \
-                    else "cell_candidate1 " + dims
-                L.append(f"Xc_{u}_{r}_{c} bl_{tag}_{c} wl_{tag}_{r} pl_{tag}_{r} 0 {cell}")
-        L += [f"CBLG_{u} line_{tag} 0 {fmt(M.CP_PAD)}",
-              f"BDSW_{u} dsw_{tag} 0 V = 'v(vpp_{tag})-v(rbt_{tag})'",
-              f"BDBAL_{u} dbal_{tag} 0 V = 'v(rbt_{tag})-v(blg_{tag})'"]
+        path(L, orient, tag, wrapped_cell(formed, z))
         for o in M.OBS:
             quantity = QUANTITY[o.key].format(t=tag)
             read_at(meas, f"{tag}_{o.key}_pre", quantity, t0 - 1e-9, o.unit)
