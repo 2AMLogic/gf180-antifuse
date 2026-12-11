@@ -148,7 +148,7 @@ def path(L: list[str], orient: str, tag: str, cell11: str | None) -> None:
     for r in range(3):
         for c in range(3):
             leaf = "gmin" if (r + c) % 2 == 0 else "g2x"
-            cell = cell11 if (r, c) == (1, 1) else "cell_candidate1 " + M.RPS.DECKS.geometry_line(geo[leaf], width)
+            cell = cell11 if (r, c) == (1, 1) and cell11 else "cell_candidate1 " + M.RPS.DECKS.geometry_line(geo[leaf], width)
             L.append(f"Xc_{u}_{r}_{c} bl_{tag}_{c} wl_{tag}_{r} pl_{tag}_{r} 0 {cell}")
     L += [f"CBLG_{u} line_{tag} 0 {fmt(M.CP_PAD)}",
           f"BDSW_{u} dsw_{tag} 0 V = 'v(vpp_{tag})-v(rbt_{tag})'",
