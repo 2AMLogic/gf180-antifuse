@@ -9,6 +9,35 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-11
+
+- **PR #874**: fix(ci): bound KLayout apt install with timeouts and retries
+- **PR #872**: refactor(sim): reuse the program-leg path in breakdown signature decks
+- **PR #870**: fix(sim): shard detector decks and verify stress solver settings
+- **PR #869**: feat: measure schematic breakdown detector performance across PVT
+- **PR #868**: fix(sim): build the fe_stress intact path with the stock cell at site (1,1)
+- **Issue #873** (closed): ci: harden KLayout apt install step with Acquire timeouts, retries, and step timeout-minutes
+- **Issue #871** (closed): Reuse the program-leg path builder in the breakdown signature decks
+
+### 2026-12-10
+
+- **PR #867**: fix(layout): regenerate standalone streams on the 1 nm grid
+- **PR #864**: feat(design): add the bd_detect front end netlist and the program_leg RB_TOP tap
+- **PR #863**: feat(pnr): digital macro LEF, --n3 DRC/LVS runners, A2 port check and fleet regeneration path
+- **PR #862**: feat(rtl): route the post-A2 digital top, time it at 15 corners and re-quote A2 at 52 ns
+- **PR #859**: fix(layout): pin array builds and probes to their attested cell streams
+- **Issue #857** (closed): Follow-up (A2 / #796): tighten OI-11 TDDB ceiling to binding XMSW (~0.12 s) and close OPEN-D3 post-A2 STA
+- **Issue #448** (closed): T1 item 3 (analog): regenerate the generated GDS at dbu 0.001 and re-run the native DRC reports once klayout-tools#5721 lands
+
+### 2026-12-08
+
+- **PR #866**: feat(layout): promote 1024-cell array_32x32 antifuse_macro default with 1k poly and deep LVS
+- **PR #865**: fix(signoff): re-attest T1 item 10 over the current pins and restore its citations
+- **PR #861**: feat(layout): clear DRC and antenna violations on array_32x32 antifuse_macro
+- **PR #860**: docs(spec): record Amendment A3 for the §1.2 read-enable correction
+- **Issue #850** (closed): spec/architecture.md §1.2 was amended without an amendment record (A2 side effect)
+- **Issue #807** (closed): signoff item-10 attestation asserts pass over stale content hashes, and nothing re-checks them
+
 ### 2026-12-07
 
 - **PR #841**: refactor: share the device helpers of the demo_legs and test_path generators
@@ -29,6 +58,27 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #809** (closed): Reuse the selected row and column counts when emitting XARRAY in the Run 3 CDL
 - **Issue #797** (closed): Check a dw2ps diode on the shared-die VPP pad does not disturb programming (before 12-16)
 - **Issue #177** (closed): T1 item 11 (Power delivery, digital partition): digital klt erc supply spec, PDN response and LVS power match
+- **PR #856**: feat(layout): export pad-free antifuse_macro for shared Run 3 die
+- **PR #854**: docs(spec): breakdown-detect decision record: sense the ballast drop
+- **PR #853**: refactor(sim): hoist the deck-runner lifecycle into the harness
+- **PR #852**: refactor(sim): move read_report/report_paths into harness/report.py
+- **PR #851**: feat: sweep the Candidate 3 ring padding on klt 0.10.0 and record it
+- **PR #848**: refactor: share Icarus setup and compilation between the decoder and SPI runners
+- **PR #847**: refactor: share the pin-label exchange of the three LVS controls
+- **PR #843**: refactor: remove unreferenced path_revision and tie_point_to_ring
+- **PR #834**: refactor(layout): share the native-deck switches, invocation and summary between the block LVS runners
+- **PR #829**: spec: record the klt 0.10.0 mos_array marker decision (option B) with the pre-sweep baseline evidence
+- **PR #796**: feat(spi): add time-to-breakdown capture (register-map amendment A2)
+- **Issue #849** (closed): Dedupe read_report/report_paths into sim/harness/report.py
+- **Issue #846** (closed): Share Icarus bench setup and compilation between the decoder and SPI runners
+- **Issue #844** (closed): Share one swap-two-pin-labels helper across the test_path, demo_analog and demo_legs LVS controls
+- **Issue #842** (closed): Remove two unreferenced definitions: PDKPaths.path_revision with _resolve_revision, and tie_point_to_ring
+- **Issue #839** (closed): Share device generation helpers between demo_legs and test_path
+- **Issue #831** (closed): Share the native-deck switches, invocation and summary tail between demo_legs/native_lvs.py and test_path/native_lvs.py before #817 copies them a third time
+- **Issue #827** (closed): Remove the per-bench copies of the deck-runner lifecycle in run3-pad-source-cell, run3-test-path and breakdown-detect: the evidence checks of 88ec26f6 landed in one copy only
+- **Issue #814** (closed): Breakdown detect 2/7: decision record for the sensed quantity, the circuit and its targets
+- **Issue #780** (closed): Time-to-breakdown capture: latch a cycle count at breakdown detect during the program pulse
+- **Issue #341** (closed): Re-verify foreign-host run_pnr.sh --rerun with klayout-tools 0.10.0 (#316 AC5 remainder)
 
 ### 2026-12-06
 
@@ -714,6 +764,3 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #72** (closed): sim: reproducible per-split characterization report for T1 item 8
 - **Issue #62** (closed): design: behavioral breakdown-augmented model for the three antifuse cell candidates
 
-### 2026-10-09
-
-- **Issue #71** (closed): Auditor Capability Request: Python 3 unavailable for simulation runner smoke checks
