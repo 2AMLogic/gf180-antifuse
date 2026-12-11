@@ -387,8 +387,8 @@ class Decks(unittest.TestCase):
         for name in ("fe_det", "fe_lat", "fe_stress"):
             body = self.body(name)
             self.assertIn(f".options gmin={M.fmt(M.FE_GMIN)}", body)
-            self.assertEqual("cshunt" in body, name == "fe_stress", name)     # shunt and tolerance: the stress deck's alone
-            self.assertEqual("reltol" in body, name == "fe_stress", name)
+            self.assertNotIn("cshunt", body, name)
+            self.assertNotIn("reltol", body, name)
             deck = M.fe_deck(name)
             req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3])
             self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
@@ -658,11 +658,52 @@ class Record(unittest.TestCase):
             row.values.update(l_zm3_bd_p5=0, r_vdd=3.3, r_vpp=9.85, r_bl=9.50)
             self.assertIn("r_bl differs from requested vpp", RE.evidence_problem(res))
 
+    def test_record_reports_solver_conditions_from_each_saved_front_end_deck(self):
+        # A deferred run can predate the renderer. Use different gmin values to
+        # catch a record that substitutes today's settings for the saved deck.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, cards in {
+                "fe_det": [".options gmin=1e-13"],
+                "fe_lat": [".options gmin=1e-12"],
+                "fe_stress": [".options gmin=1e-12", ".options rshunt=1e13 itl4=100 cshunt=1e-15 reltol=0.003"],
+            }.items():
+                (root / name).mkdir()
+                body = "\n".join(cards).encode()
+                (root / name / "body.spice").write_bytes(body)
+                report = {"status": "pass", "environment": {"netlist_sha256": hashlib.sha256(body).hexdigest()}}
+                (root / name / "report.json").write_text(json.dumps(report))
+            for names in (M.FE_DECKS, ("sig_bl", *M.FE_DECKS)):
+                record = RENDER.render(RECORD_ID, RE.saved_results(root, names), {**PROV, "decks": names}, None)
+                self.assertIn("| `fe_det` | `gmin=1e-13` |", record)
+                self.assertIn("| `fe_lat` | `gmin=1e-12` |", record)
+                self.assertIn("| `fe_stress` | `gmin=1e-12 rshunt=1e13 itl4=100 cshunt=1e-15 reltol=0.003` |", record)
+                self.assertIn("cshunt defaults to 0 F and reltol to 1e-3", record)
+                if "sig_bl" in names:
+                    self.assertIn("signature decks (`sig_bl`, `sig_pl`) use gmin = 1e-13 S", record)
+
+            (root / "fe_stress" / "body.spice").write_text(".options gmin=1e-13")
+            with self.assertRaisesRegex(ValueError, "differs from the simulated netlist"):
+                RE.saved_results(root, ["fe_stress"])
+
+    def test_correction_fetches_the_front_end_body_with_its_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "run-provenance.json").write_text(json.dumps({**PROV, "decks": ["fe_stress"]}))
+            manifest = root / "manifest.json"
+            names = ("run-provenance.json", "fe_stress/body.spice", "fe_stress/report.json", "fe_stress/request.json")
+            manifest.write_text(json.dumps({"entries": [{"name": n} for n in names]}))
+            with mock.patch.object(ES, "manifest_path", return_value=manifest), \
+                    mock.patch.object(ES, "fetch_run", return_value=root) as fetch:
+                RE.run_dir_for_rendering(RECORD_ID, store_dest=root)
+            self.assertEqual([call.kwargs["names"] for call in fetch.call_args_list],
+                             [{"run-provenance.json"}, {"fe_stress/report.json", "fe_stress/body.spice"}])
+
     def test_stress_record_compares_absolute_peaks_and_identifies_unknown_ratings(self):
         row = M.Row("fe_stress", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_STRESS_NAMES, 0.0))
         row.values["min_sdp_swp"] = -7.5
-        res = M.DeckResult("fe_stress", "pass", [], [row])
+        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100")
         record = RENDER.render(RECORD_ID, {"fe_stress": res}, {**PROV, "decks": ["fe_stress"]}, None)
         self.assertIn("pn 7.5 **MISS** / 6 V", record)
         self.assertIn("rating unknown", record)

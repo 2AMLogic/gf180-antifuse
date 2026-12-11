@@ -311,9 +311,8 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     One copy of the path as wired, site (1,1) the stock cell (no breakdown
     element: the stress deck reads the front end, not the cell). PROG_EN rises
     at `FS_T0` (the first enable after 100 ns of disabled transient),
-    falls after `FS_P1_NS`, stays low for `FS_GAP_NS` (the switched line stays
-    charged near the pad and the open chains charge with it) and rises again
-    for `FS_P2_NS`: the charged re-enable. Every terminal pair of
+    falls after `FS_P1_NS`, stays low for `FS_GAP_NS` with the divider
+    switches open, and rises again for `FS_P2_NS`. Every terminal pair of
     the netlist is observed with a linear voltage probe. Both polarities are
     read over the full transient. The six divider bodies are also sampled
     throughout each pulse and at the end of the idle gap. The idle currents are
@@ -323,8 +322,8 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     gap.
     """
     L = [header(pdk, body_dir, "fe_stress: the committed intact path with the front end, two pulses; the "
-                                "terminal-pair stress on first enable and charged re-enable, and the idle currents", fe=True).rstrip()]
-    L.append(f".options rshunt=1e13 itl4=100 cshunt={fmt(M.FS_CSHUNT)} reltol={M.FS_RELTOL:g}")
+                                "terminal-pair stress on first enable and re-enable, and the idle currents", fe=True).rstrip()]
+    L.append(".options rshunt=1e13 itl4=100")
     supplies(L)
     t0 = M.FS_T0
     t1 = t0 + M.FS_P1_NS * 1e-9
