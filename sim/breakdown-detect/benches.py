@@ -25,7 +25,7 @@ Source conventions shared by every deck:
   VPP pin on its - node, so a leg drawing current reads positive; ``VLEG_<copy>``
   has the leg's BL pin on its + node and the switched line on its - node, so
   current delivered to the line reads positive.
-* Two-node differences are top-level B-sources (ngspice's `.meas` does not
+* Two-node differences are read through top-level voltage probes (ngspice's `.meas` does not
   take the two-node ``v(a,b)`` form on hierarchical names); they load nothing.
 * A port node has no life inside the expanded subcircuit (it IS the outside
   node), so a top-level expression names it there; only a true internal net is
@@ -161,13 +161,12 @@ def step(at: float) -> str:
 
 
 def pen_source(L: list[str], rises: tuple[float, ...], falls: tuple[float, ...] = (), node: str = "prog_en") -> None:
-    """PROG_EN: `v(vdd)` times the sum of its rises minus its falls, each an ideal 10 ps step.
-    The first rise also fixes `t0` and the step width source `trps` every step term reads."""
-    L += [f".param t0={fmt(rises[0])}", f"VTRPS trps 0 DC {M.TRP_PS:g}"]
-    expr = "+".join(step(t) for t in rises)
-    if falls:
-        expr += " - " + " - ".join(step(t) for t in falls)
-    L.append(f"BPEN_{node.upper()} {node} 0 V = 'v(vdd)*({expr})'")
+    """A normalized PWL sets explicit breakpoints at both ends of every 10 ps edge."""
+    edges = sorted([(t, 1) for t in rises] + [(t, 0) for t in falls])
+    points = ["0 0"]
+    for t, level in edges:
+        points.extend([f"{fmt(t)} {1 - level}", f"{fmt(t + M.TRP_PS * 1e-12)} {level}"])
+    L += [f"VEN en 0 PWL({' '.join(points)})", f"BPEN {node} 0 V = 'v(vdd)*v(en)'"]
 
 
 def front_end(L: list[str], tag: str, pen: str = "prog_en", vdd: str = "vdd") -> None:
@@ -175,7 +174,9 @@ def front_end(L: list[str], tag: str, pen: str = "prog_en", vdd: str = "vdd") ->
     (`i(vfe_<tag>)`, positive into the front end) and its output on `det_<tag>`."""
     u = tag.upper()
     L += [f"VFE_{u} {vdd} vddf_{tag} 0 DC 0",
-          f"XFE_{u} {pen} rbt_{tag} blg_{tag} vddf_{tag} 0 det_{tag} bd_detect"]
+          f"VCHP_{u} rbt_{tag} top_{tag} 0", f"VCHN_{u} blg_{tag} bot_{tag} 0",
+          f"XFE_{u} {pen} top_{tag} bot_{tag} vddf_{tag} 0 det_{tag} bd_detect",
+          f"CLOAD_{u} det_{tag} 0 {fmt(M.FE_LOAD)}"]
 
 
 def bd_read(meas: list[dict], name: str, node: str, at: float) -> None:
@@ -192,7 +193,7 @@ def fe_det_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     Eight copies of the path as the `sig_bl` deck builds them (the intact copy
     and one formed copy per filament draw), each with its own `bd_detect` on
     the leg's `RB_TOP` tap and `BL`. PROG_EN is one step at `T0` and stays
-    high for `FE_T_STOP_NS`: the decision is read through two clocks of pulse,
+    high for `FE_DET_STOP_NS`: the decision is read through two clocks of pulse,
     so the record sees the release, the decision and its hold. Per copy:
     `BD_DET` before the pulse, at the sample instants, and its extremes over
     the two windows 30 .. 50 ns (after the latest allowed release through the
@@ -203,7 +204,7 @@ def fe_det_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     L = [header(pdk, body_dir, "fe_det: the committed path with the breakdown-detect front end on every copy; "
                                 "the intact copy and one formed copy per filament draw, z = -3 .. +3", fe=True).rstrip()]
     supplies(L)
-    pen_source(L, (M.T0,))
+    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en 0 V = 'v(vdd)*({step(M.T0)})'"]
     meas: list[dict] = []
     t0 = M.T0
     deadline = t0 + M.DEADLINE_NS * 1e-9
@@ -224,12 +225,20 @@ def fe_det_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
         mean(meas, f"{tag}_ivpp_sav", f"i(vamm_{tag.upper()})", deadline, M.T_OBS - M.T_SET)
         mean(meas, f"{tag}_ivdd_pre", f"i(vfe_{tag.upper()})", t0 - 1e-9, 10e-9)
         mean(meas, f"{tag}_ivdd_sav", f"i(vfe_{tag.upper()})", deadline, M.T_OBS - M.T_SET)
+    for t in M.FE_EDGE_NS:
+        find(meas, f"in_edge_{M.ttag(t)}", "v(det_in)", t0 + t * 1e-9)
+    for node in ("cmp", "blk"):
+        for t in M.FE_EDGE_NS:
+            find(meas, f"in_{node}_{M.ttag(t)}", f"v(xfe_in.{node})", t0 + t * 1e-9)
+    for chain in ("chp", "chn"):
+        mean(meas, f"in_{chain}", f"i(v{chain}_in)", t0 + M.FE_DET_STOP_NS * 1e-9, 10e-9)
+        mean(meas, f"in_{chain}_off", f"i(v{chain}_in)", t0 - 1e-9, 10e-9)
     points = M.points(M.fe_deck("fe_det"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
 
 def fe_lat_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
-    """The front end on ideal sources: four instances, one transient.
+    """The front end on ideal sources: independent stimuli in one transient.
 
     A formed copy of part 1 is formed from t = 0, so on the committed path the
     sensed quantity crosses the trip point inside the blind interval and the
@@ -239,16 +248,13 @@ def fe_lat_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     chains either way, and the leg's own output impedance is ohms against
     Mohm. PROG_EN rises at `FE_T0` on every instance.
 
-    ``r`` (ramp): the trip point and the offset. `S` ramps 0 .. 0.4 V at
-    `FE_RAMP_K` from `FE_SETTLE_NS` after the rise; `BD_DET` and the tap
+    ``r`` (ramp): the trip point and the offset. `S` ramps 0 .. 0.52 V at
+    `FE_RAMP_K` from `FE_SETTLE_NS` after the rise; the comparator and tap
     difference are sampled every `FE_RAMP_DT_NS`.
-    ``l`` (latency): the seven draws. `S` steps from 0 to each level of
-    `STEP_LEVELS` in turn, `FE_STEP_SPACING_NS` apart, and back 250 ns later;
-    `BD_DET` is sampled on the latency grid after each step.
-    ``h`` (hold): the minimum assertion time and the release by PROG_EN. `S`
-    steps to `FE_S_HI`, back to 0 after `FE_HOLD_GAP_NS` (before any hold can
-    have run out), up again at `FE_HOLD_OFF_NS`; PROG_EN falls 50 ns after
-    that second rise.
+    Each latency instance steps to one of the seven recorded drop levels after
+    the same idle history. A preceding draw cannot leave its hold timer high.
+    ``h`` (hold): an ideal switch remembers the first valid output high and
+    withdraws the input step. PROG_EN remains high until FE_HOLD_OFF_NS.
     ``b`` (blind): the formed-at-`PROG_EN` case. `S = FE_S_HI` from t = 0, so
     the decision has to be made behind the blind interval: `BD_DET` is sampled
     through the release and after.
@@ -260,36 +266,41 @@ def fe_lat_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     # Every instance's RB_TOP is the swept pad source and its BL is the pad less S(t): as on
     # the path, RB_TOP sits at the top of the ballast and the switched line drops by S.
     L += [f".param t0={fmt(t0)}", f"VTRPS trps 0 DC {M.TRP_PS:g}"]
-    L.append(f"BRB_R bl_r 0 V = 'v(vpp_pad) - min({fmt(M.FE_RAMP_K * 1e9)}*max(time-{fmt(t1)},0), 0.4)'")
-    terms = " + ".join(f"{fmt(S)}*({step(t1 + j * M.FE_STEP_SPACING_NS * 1e-9)} - {step(t1 + (j * M.FE_STEP_SPACING_NS + M.FE_STEP_BACK_NS) * 1e-9)})"
-                       for j, (_z, S) in enumerate(M.STEP_LEVELS))
-    L.append(f"BRB_L bl_l 0 V = 'v(vpp_pad) - ({terms})'")
-    th1, th2 = t1 + M.FE_HOLD_GAP_NS * 1e-9, t1 + M.FE_HOLD_OFF_NS * 1e-9
-    L.append(f"BRB_H bl_h 0 V = 'v(vpp_pad) - {M.FE_S_HI:g}*({step(t1)} - {step(th1)} + {step(th2)})'")
-    L.append(f"BRB_B bl_b 0 V = 'v(vpp_pad) - {M.FE_S_HI:g}'")
-    for inst in "rlb":
-        L.append(f"BPEN_{inst.upper()} pen_{inst} 0 V = 'v(vdd)*({step(t0)})'")
-    L.append(f"BPEN_H pen_h 0 V = 'v(vdd)*({step(t0)} - {step(th2 + 50e-9)})'")
-    for inst in "rlhb":
-        L += [f"VFE_{inst.upper()} vdd vddf_{inst} 0 DC 0",
-              f"XFE_{inst.upper()} pen_{inst} vpp_pad bl_{inst} vddf_{inst} 0 det_{inst} bd_detect"]
+    L.append(f"BRB_R bl_r 0 V = 'v(vpp_pad) - min({fmt(M.FE_RAMP_K * 1e9)}*max(time-{fmt(t1)},0), 0.52)'")
+    for tag, level in M.STEP_LEVELS:
+        L.append(f"BRB_{tag} bl_{tag} 0 V = 'v(vpp_pad) - {fmt(level)}*({step(t1)})'")
+    # Independent testbench memory clears S when BD_DET actually asserts, even
+    # for a slow decision. The high-impedance control only observes the DUT.
+    L += ["BHDIG hfrac 0 V = 'v(det_h)/max(v(vdd),1)'",
+          ".model high_seen SW(Ron=100 Roff=1e15 Vt=0.80 Vh=0.001)",
+          "SSEEN vdd seen hfrac 0 high_seen", "CSEEN seen 0 10f IC=0",
+          f"BRB_H bl_h 0 V = 'v(vpp_pad) - {M.FE_S_HI:g}*({step(t1)})*max(1-v(seen)/max(v(vdd),1),0)'",
+          f"BRB_B bl_b 0 V = 'v(vpp_pad) - {M.FE_S_HI:g}'",
+          f"BPEN pen 0 V = 'v(vdd)*({step(t0)})'",
+          f"BPEN_H pen_h 0 V = 'v(vdd)*({step(t0)} - {step(t1 + M.FE_HOLD_OFF_NS * 1e-9)})'"]
+    for inst in ("r", "h", "b", *(tag for tag, _ in M.STEP_LEVELS)):
+        pen = "pen_h" if inst == "h" else "pen"
+        L += [f"XFE_{inst} {pen} vpp_pad bl_{inst} vdd 0 det_{inst} bd_detect",
+              f"CLOAD_{inst} det_{inst} 0 {fmt(M.FE_LOAD)}"]
     L.append("BD_R d_r 0 V = 'v(xfe_r.sdp)-v(xfe_r.sdn)'")
     meas: list[dict] = []
     find(meas, "r_vdd", "v(vdd)", t1)
-    bd_read(meas, "r_bd_0", "det_r", t1 - 1e-9)
-    find(meas, "r_d_0", "v(d_r)", t1 - 1e-9)
-    for s in M.FE_RAMP_SAMPLES_NS:
-        bd_read(meas, f"r_bd_{M.ttag(s)}", "det_r", t1 + s * 1e-9)
+    find(meas, "r_vpp", "v(vpp_pad)", t1)
+    find(meas, "r_bl", "v(bl_r)", t1)
+    for s in (0, *M.FE_RAMP_SAMPLES_NS):
+        find(meas, f"r_cmp_{M.ttag(s)}", "v(xfe_r.cmp)", t1 + s * 1e-9)
         find(meas, f"r_d_{M.ttag(s)}", "v(d_r)", t1 + s * 1e-9)
-    for j, (z, _S) in enumerate(M.STEP_LEVELS):
-        tz = t1 + j * M.FE_STEP_SPACING_NS * 1e-9
-        for s in M.FE_LAT_SAMPLE_NS:
-            bd_read(meas, f"l_{z}_bd_{M.ttag(s)}", "det_l", tz + s * 1e-9)
+    for tag, _level in M.STEP_LEVELS:
+        for s in (0, *M.FE_LAT_SAMPLE_NS):
+            bd_read(meas, f"l_{tag}_bd_{M.ttag(s)}", f"det_{tag}", t1 + s * 1e-9)
     for s in M.FE_HOLD_SAMPLES_NS:
         bd_read(meas, f"h_bd_{M.ttag(s)}", "det_h", t1 + s * 1e-9)
+    find(meas, "h_seen_pre", "v(seen)", t1)
+    find(meas, "h_seen_end", "v(seen)", t1 + M.FE_HOLD_OFF_NS * 1e-9)
     bd_read(meas, "b_bd_off", "det_b", t0 - 10e-9)
     for s in M.FE_B_SAMPLES_NS:
         bd_read(meas, f"b_bd_{M.ttag(s)}", "det_b", t0 + s * 1e-9)
+        find(meas, f"b_blk_{M.ttag(s)}", "v(xfe_b.blk)", t0 + s * 1e-9)
     points = M.points(M.fe_deck("fe_lat"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -299,14 +310,13 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
 
     One copy of the path as wired, site (1,1) the stock cell (no breakdown
     element: the stress deck reads the front end, not the cell). PROG_EN rises
-    at `FS_T0` (the first enable: the chains start where leakage leaves them),
+    at `FS_T0` (the first enable after 100 ns of disabled transient),
     falls after `FS_P1_NS`, stays low for `FS_GAP_NS` (the switched line stays
     charged near the pad and the open chains charge with it) and rises again
     for `FS_P2_NS`: the charged re-enable. Every terminal pair of
-    `TERMINALS` is a top-level B-source and its maximum is read over each
-    pulse (p1, p2) and the idle gap between them (p3); the resistor elements
-    are also sampled through the first 40 ns of each pulse (their duration
-    above the designation) and read settled in the gap. The idle currents are
+    the netlist is observed with a linear voltage probe. Both polarities are
+    read over the full transient. The six divider bodies are also sampled
+    throughout each pulse and at the end of the idle gap. The idle currents are
     read before the first pulse (PROG_EN low, the chains open) and the on
     currents at the end of the first pulse (intact cell). `BD_DET` is read for
     its low level before the pulse, on both pulses (an intact cell) and in the
@@ -314,6 +324,7 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_stress: the committed intact path with the front end, two pulses; the "
                                 "terminal-pair stress on first enable and charged re-enable, and the idle currents", fe=True).rstrip()]
+    L.append(".options rshunt=1e13 itl4=100")
     supplies(L)
     t0 = M.FS_T0
     t1 = t0 + M.FS_P1_NS * 1e-9
@@ -334,15 +345,25 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     window(meas, "vdd_mx", "v(vdd)", 0, t3, "V", "MAX")
     window(meas, "vddf_max", "v(vddf_in)", 0, t3, "V", "MAX")
     window(meas, "pen_max", "v(prog_en)", 0, t3, "V", "MAX")
-    for key, a, b, _rating in M.TERMINALS:
-        L.append(f"BTP_{key.upper()} tp_{key} 0 V = 'v({a})-v({b})'")
-        for w, (wa, wb) in enumerate(((t0, t1), (t2, t3 + 1e-9), (t1, t2)), start=1):
-            window(meas, f"{key}_p{w}", f"v(tp_{key})", wa, wb, "V", "MAX")
-    for key in M.RES_ELEMENTS:
-        for w, tw in ((1, t0), (2, t2)):
-            for s in M.FS_SAMPLE_NS:
-                find(meas, f"{key}_s{w}_{M.ttag(s)}", f"v(tp_{key})", tw + s * 1e-9)
-        find(meas, f"{key}_idle", f"v(tp_{key})", t2 - 1e-9)
+    ports = {"rb_top": "top_in", "bl": "bot_in", "vdd": "vddf_in", "vss": "0",
+             "bd_det": "det_in", "prog_en": "prog_en"}
+    # Multiple terminal pairs can share a net pair. A single observer suffices.
+    probes = {p.probe: p.nodes for p in M.TERMINALS}
+    for key, nodes in probes.items():
+        a, b = (ports.get(node, f"xfe_in.{node}") for node in nodes)
+        L.append(f"ETP_{key} tp_{key} 0 {a} {b} 1")
+        for op in ("MIN", "MAX"):
+            window(meas, f"{op.lower()}_{key}", f"v(tp_{key})", 0, t3 + 1e-9, "V", op)
+    for pair in M.TERMINALS:
+        if pair.device not in M.RES_ELEMENTS or pair.pins != "pn":
+            continue
+        key, tp = pair.device, f"tp_{pair.probe}"
+        for w, start, end in ((1, t0, t1), (2, t2, t3)):
+            for op in ("MIN", "MAX"):
+                window(meas, f"{key}_p{w}_{op.lower()}", f"v({tp})", start, end, "V", op)
+            for ns in M.FS_SAMPLE_NS:
+                find(meas, f"{key}_s{w}_{M.ttag(ns)}", f"v({tp})", start + ns * 1e-9)
+        find(meas, f"{key}_idle", f"v({tp})", t2 - 1e-9)
     points = M.points(M.fe_deck("fe_stress"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -448,7 +469,7 @@ def request(pdk, deck, meas: list[dict], supply: dict) -> dict:
         "netlist": "body.spice",
         "engine": "ngspice",
         "backend": M.BM.M.KLT_BACKEND,
-        "batch": dict(M.BM.M.BATCH_OPTS),
+        "batch": {**M.BM.M.BATCH_OPTS, "capacity_wait_s": 600} if deck.fe else dict(M.BM.M.BATCH_OPTS),
         "measurements": meas,
         "options": {"timeout_s": 900 if deck.kind == "sig" else 1500, "keep_artifacts": True},   # eight copies of the path a unit; ~4 CPU-minutes each
         "models": {"pdk": pdk.variant, "lib": "libs.tech/ngspice/sm141064.ngspice"},
@@ -462,8 +483,8 @@ def stop_of(deck) -> float:
     """The transient's end: the signature window for a `sig` deck, the front end's own for an `fe` deck."""
     if deck.kind == "sig":
         return M.T_STOP
-    return {"fe_det": M.T0 + M.FE_T_STOP_NS * 1e-9 + 1e-9,
-            "fe_lat": M.FE_T0 + M.FE_T_STOP_NS * 1e-9,
+    return {"fe_det": M.T0 + M.FE_DET_STOP_NS * 1e-9 + 1e-9,
+            "fe_lat": M.FE_T0 + M.FE_LAT_STOP_NS * 1e-9,
             "fe_stress": M.FS_T0 + (M.FS_P1_NS + M.FS_GAP_NS + M.FS_P2_NS) * 1e-9 + 2e-9}[deck.name]
 
 

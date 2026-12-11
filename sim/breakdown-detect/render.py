@@ -554,8 +554,340 @@ def cell_table(results: dict, ohms: dict) -> list[str]:
 # The record
 # ---------------------------------------------------------------------------
 
+def samples(row, prefix, times):
+    """Return the complete trace or None. A missing sample cannot establish a bound."""
+    values = [row.get(f"{prefix}_{M.ttag(t)}") for t in times]
+    return None if None in values else list(zip(times, values))
+
+
+def crossing(trace, threshold, rising=True):
+    """First bracketed threshold crossing, interpolated between adjacent samples."""
+    for (t0, v0), (t1, v1) in zip(trace, trace[1:]):
+        if (rising and v0 < threshold <= v1) or (not rising and v0 >= threshold > v1):
+            return t0 + (t1 - t0) * (threshold - v0) / (v1 - v0)
+    return None
+
+
+def at_time(trace, t):
+    for (t0, v0), (t1, v1) in zip(trace, trace[1:]):
+        if t0 <= t <= t1:
+            return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+    raise ValueError("time outside trace")
+
+
+def checked(value, low=None, high=None, digits=4):
+    if value is None:
+        return "missing"
+    miss = (low is not None and value < low) or (high is not None and value > high)
+    return f"{value:.{digits}g}" + (" **MISS**" if miss else "")
+
+
+def timing_rows(row):
+    """Trip and offset at the comparator, latency and hold at the digital high threshold."""
+    vdd = row.supply["vdd"]
+    high = M.BD_HIGH_FRAC * vdd
+    ramp_times = (0, *M.FE_RAMP_SAMPLES_NS)
+    cmp = samples(row, "r_cmp", ramp_times)
+    taps = samples(row, "r_d", ramp_times)
+    trip = None
+    trip_text = offset = "missing"
+    if cmp is not None:
+        t = crossing(cmp, vdd / 2)
+        if cmp[0][1] >= vdd / 2:
+            trip_text = "asserted at zero **MISS**"
+            offset = "no trip edge"
+        elif t is None:
+            trip_text = "no trip through 0.52 V **MISS**"
+            offset = "no trip edge"
+        else:
+            trip = t * M.FE_RAMP_K
+            trip_text = checked(trip, *M.TRIP_TARGET_V)
+            if taps is not None:
+                offset = checked(abs(at_time(taps, t)) * 1000, high=M.OFFSET_MAX_V * 1000)
+
+    delays = []
+    for tag, level in M.STEP_LEVELS:
+        trace = samples(row, f"l_{tag}_bd", (0, *M.FE_LAT_SAMPLE_NS))
+        if trace is None:
+            delay = "missing"
+        elif trace[0][1] > M.BD_LOW_V:
+            delay = "not low before step"
+        elif trip is None or trip >= level:
+            delay = "no measured input crossing"
+        else:
+            rise = crossing(trace, high)
+            if rise is None:
+                window = M.FE_LAT_SAMPLE_NS[-1]
+                delay = f"no rise by {window:g} ns ({window * 1e-9 / M.CLK:g} cycles) **MISS**"
+            else:
+                ns = rise - M.TRP_PS * 1e-3 * trip / level
+                delay = f"{checked(ns, low=0, high=M.LATENCY_TARGET_NS)} / {ns * 1e-9 / M.CLK:.3f}"
+        delays.append(delay)
+
+    hold = samples(row, "h_bd", [t for t in M.FE_HOLD_SAMPLES_NS if t <= M.FE_HOLD_OFF_NS])
+    width = "missing"
+    pre, end = row.get("h_seen_pre"), row.get("h_seen_end")
+    if hold is not None and pre is not None and end is not None:
+        rise = crossing(hold, high)
+        if pre > M.BD_LOW_V:
+            width = "hold stimulus already withdrawn"
+        elif hold[0][1] >= high or rise is None:
+            width = "already high" if hold[0][1] >= high else "no assertion"
+        elif end < high:
+            width = "withdrawal unconfirmed"
+        else:
+            after = [(rise, high), *((t, v) for t, v in hold if t > rise)]
+            fall = crossing(after, high, rising=False)
+            if fall is None:
+                lower = hold[-1][0] - rise
+                width = f"≥{lower:.4g} (until PROG_EN falls)"
+            else:
+                width = checked(fall - rise, low=M.ASSERT_MIN_NS)
+    rising_times = []
+    for node, threshold, limit in (("blk", vdd / 2, M.BLIND_TARGET_NS), ("bd", high, None)):
+        trace = samples(row, f"b_{node}", M.FE_B_SAMPLES_NS)
+        if trace is None:
+            value = "missing"
+        elif trace[0][1] >= threshold:
+            value = "already high"
+        else:
+            rise = crossing(trace, threshold)
+            value = "no rise **MISS**" if rise is None else checked(rise, high=limit)
+        rising_times.append(value)
+    return [M.setting(row), trip_text, offset, width, *rising_times], [M.setting(row), *delays]
+
+
+def detect_row(row):
+    cmp = samples(row, "in_cmp", M.FE_EDGE_NS)
+    blk = samples(row, "in_blk", M.FE_EDGE_NS)
+    edge = samples(row, "in_edge", M.FE_EDGE_NS)
+    release = None
+    margin = "missing"
+    if cmp is not None and blk is not None:
+        half = row.supply["vdd"] / 2
+        release = crossing(blk, half)
+        falls = [crossing([a, b], half, rising=False) for a, b in zip(cmp, cmp[1:])
+                 if a[1] >= half > b[1]]
+        if release is None:
+            margin = "no blank release"
+        elif cmp[-1][1] >= half:
+            margin = "comparator still high"
+        else:
+            margin = checked(release - falls[-1], low=0, digits=3) if falls else "no excursion"
+    high = row.supply["vdd"] * M.BD_HIGH_FRAC
+    after_blank = None
+    if release is not None and edge is not None:
+        after_blank = max(v for t, v in edge if t >= release)
+    draws = []
+    for tag in M.Z_TAGS:
+        deadline = checked(row.get(f"{tag}_bd_p50"))
+        settled = checked(row.get(f"{tag}_bd_mn100"), low=high)
+        draws.append(f"{deadline} / {settled}")
+    return [M.setting(row), checked(row.get("in_bd_pre"), high=M.BD_LOW_V), margin, checked(after_blank, high=M.BD_LOW_V),
+            checked(row.get("in_bd_mx100"), high=M.BD_LOW_V), *draws]
+
+
+def absolute_peak(row, low, high):
+    vmin, vmax = row.get(low), row.get(high)
+    if vmin is None or vmax is None:
+        return None
+    return max(abs(vmin), abs(vmax))
+
+
+def time_over(trace, limit):
+    """Nanoseconds outside ±limit on the piecewise-linear sampled waveform."""
+    if trace is None:
+        return None
+    duration = 0.0
+    for (t0, v0), (t1, v1) in zip(trace, trace[1:]):
+        for sign in (1, -1):
+            a, b = sorted((sign * v0, sign * v1))
+            if a > limit:
+                duration += t1 - t0
+            elif b > limit:
+                duration += (t1 - t0) * (b - limit) / (b - a)
+    return duration
+
+
+def worst_pair(entries, rated):
+    if not entries:
+        return "—"
+    value, pair, row = max(entries, key=lambda x: x[0] / x[1].limit if rated else x[0])
+    limit = f" / {pair.limit:g} V" if rated else " V (rating unknown)"
+    text = f"{pair.pins} {checked(value, high=pair.limit)}{limit} at {M.setting(row)}"
+    if not rated:
+        text += " (unstated: " + ", ".join(sorted({p.pins for _, p, _ in entries})) + ")"
+    return text
+
+
+def stress_tables(res):
+    rows = select(res.rows, vpp=M.PAD_BOUND_V)
+    by_device = {}
+    for p in M.TERMINALS:
+        by_device.setdefault(p.device, []).append(p)
+    devices = []
+    for name, pairs in by_device.items():
+        peaks = []
+        for pair in pairs:
+            for r in rows:
+                value = absolute_peak(r, f"min_{pair.probe}", f"max_{pair.probe}")
+                if value is not None:
+                    peaks.append((value, pair, r))
+        if len(peaks) != len(pairs) * len(rows) or not peaks:
+            devices.append([name, pairs[0].model, "missing", "missing", "missing", "missing"])
+            continue
+        value, pair, r = max(peaks, key=lambda x: x[0])
+        rated = [p for p in peaks if p[1].limit is not None]
+        unknown = [p for p in peaks if p[1].limit is None]
+        devices.append([name, pair.model, f"{pair.pins} {value:.4g}", M.setting(r),
+                        worst_pair(rated, True), worst_pair(unknown, False)])
+    phases = []
+    for r in rows:
+        for name in M.RES_ELEMENTS:
+            cells = []
+            for w in (1, 2):
+                peak = absolute_peak(r, f"{name}_p{w}_min", f"{name}_p{w}_max")
+                trace = samples(r, f"{name}_s{w}", M.FS_SAMPLE_NS)
+                cells += [checked(peak, high=M.RES_RATING_V), checked(time_over(trace, M.RES_RATING_V))]
+            idle = r.get(f"{name}_idle")
+            phases.append([M.setting(r), name, *cells[:2],
+                           checked(None if idle is None else abs(idle), high=M.RES_RATING_V), *cells[2:]])
+    return [table(["Device", "Model", "Largest pair [V]", "Corner", "Worst rated pair / limit",
+                   "Largest pair with unstated rating"], devices), "",
+            table(["Corner", "Element", "First peak [V]", "Time >6 V [ns]", "End of idle [V]",
+                   "Re-enable peak [V]", "Time >6 V [ns]"], phases)]
+
+
+def render_front_end(rid, results, prov, note, supersedes):
+    source = supersedes or rid
+    out = [f"# Schematic breakdown detector — record `{rid}`", "",
+           f"- **Record ID**: `{rid}`",
+           f"- **Timestamp / author**: {rid[:15]} / {'Doctor' if supersedes else 'Builder'}.",
+           "- **Claim**: issue #815, part 3 of #783. Targets are from section 6 of "
+           "`spec/breakdown-detect-decision.md`.",
+           f"- **Netlist provenance**: schematic at `{prov['git_sha']}` "
+           f"({'dirty' if prov['dirty'] else 'clean'} tree). Frozen DUTs in "
+           f"`sim/breakdown-detect/netlist-snapshots/{source}.spice`.",
+           "- **Links**: decks in `sim/breakdown-detect/benches.py`; raw fleet evidence in "
+           f"`manifests/artifacts/breakdown-detect-{source}.manifest.json`.",
+           "- **Statistical convention**: seven fixed draws of the assumed log-normal filament "
+           "distribution, no Monte Carlo.",
+           "- **Corner matrix run**: " + ", ".join(f"{name} {len(results[name].rows)} units" for name in prov["decks"]
+                                                   if name in results and name in M.FE_DECKS) + ".",
+           "- **Result**: each row below gives its target and marks measured misses at the corresponding corner.",
+           f"- **Supersedes**: {supersedes or '(none)'}.", ""]
+    if note:
+        out += [note, ""]
+    out += ["> Every number is conditional on the assumed breakdown model in "
+            "`design/breakdown/breakdown_params.spice`. The seven fixed filament draws span "
+            "−3σ through +3σ. These are schematic simulations.", ""]
+    for name in M.FE_DECKS:
+        out += [deck_status(name, results), ""]
+    out += front_end_sections(results)
+    return "\n".join(out) + "\n"
+
+
+def front_end_sections(results):
+    out = [f"BD_DET drives {M.FE_LOAD * 1e15:g} fF, the fixed nominal Liberty pin capacitance of "
+           "bi_24t/A plus dffq_1/D. The sweep crosses five process bundles, three temperatures and three VDD settings. "
+           "Timing and detection use all five pad voltages. Stress uses VDD, 9.50 and 9.85 V. "
+           "The asymmetric 10 V FETs and MIM delay capacitors use their typical model sections. "
+           "The stress deck uses a 10 TΩ numerical shunt to reference floating nodes (about 1 pA "
+           "per node at the pad bound).", ""]
+    lat = results.get("fe_lat")
+    if lat:
+        timing, delays = [], []
+        for row in lat.rows:
+            t, d = timing_rows(row)
+            timing.append(t)
+            delays.append(d)
+        out += ["## Trip point and timing", "",
+                "The ramp trips at the comparator's half-VDD crossing. Offset is the absolute tap "
+                "difference at that instant. Formed path copies cross during blanking, so the "
+                "post-blank latency uses ideal sources on RB_TOP and BL. Each drop step takes 10 ps. "
+                "The delay starts at the measured trip voltage and ends at 0.8 VDD. Times are "
+                "interpolated between samples. A complete trace without a qualifying edge is "
+                "labeled separately from missing measurements.", "",
+                "In the assertion test, a testbench switch remembers the first 0.8 VDD rise and "
+                "withdraws the 0.6 V input. The width ends at the falling high threshold or is "
+                "bounded below by PROG_EN falling at 450 ns. "
+                "The formed-at-enable rise includes the release gate's propagation time. "
+                "Nominal trip is 0.30 V at the 9.50 V pad.", "",
+                table(["Corner", "Trip [V], 0.15–0.45", "Offset [mV], ≤15", "Assertion [ns], ≥100",
+                       "Blank release [ns], ≤30", "Formed-at-enable rise [ns]"], timing), "",
+                "Delay by step amplitude, in ns / cycles at 20 MHz (≤20 ns per draw).", "",
+                table(["Corner", *(f"{tag} ({v:g} V)" for tag, v in M.STEP_LEVELS)], delays), ""]
+    det = results.get("fe_det")
+    if det:
+        out += ["## Detection on the committed path", "",
+                "The intact margin is blank release minus the last comparator recovery "
+                "(half VDD, 1 ns grid). A negative margin indicates overlap. The next column "
+                "is the largest sampled intact output after release. Settled levels span 100–120 ns, "
+                "using the maximum for intact (≤0.3 V). Each formed entry gives the level at "
+                "the first 50 ns clock edge and the settled minimum (target ≥0.8 VDD).", "",
+                table(["Corner", "Before enable [V]", "Margin [ns]", "After blank [V]", "Intact [V]", *M.Z_TAGS],
+                      [detect_row(row) for row in det.rows]), ""]
+    stress = results.get("fe_stress")
+    if stress:
+        out += ["## Quiescent current", "",
+                "Positive into the intact path's VPP feed and the detector's VDD pin. Values "
+                "are means over 10 ns before first enable and at the end of the intact pulse. "
+                "The stress deck starts at the leg's idle floor of VDD.", ""]
+        currents = []
+        for row in stress.rows:
+            cells = []
+            for key, limit in (("iq_vpp", M.IQ_VPP_OFF_MAX), ("iq_vdd", M.IQ_VDD_OFF_MAX),
+                               ("ion_vpp", M.IQ_VPP_ON_MAX), ("ion_vdd", M.IQ_VDD_ON_MAX)):
+                v = row.get(key)
+                cells.append(checked(None if v is None else v * 1e6, high=limit * 1e6))
+            currents.append([M.setting(row), *cells])
+        out += [table(["Corner", "VPP off ≤0.1 µA", "VDD off ≤1 µA", "VPP on ≤15 µA", "VDD on ≤50 µA"],
+                      currents), ""]
+    if det:
+        intact = []
+        for row in det.rows:
+            cells = []
+            for phase, suffix in (("off", "pre"), ("on", "sav")):
+                ext = "_off" if phase == "off" else ""
+                chain = [row.get(f"in_{k}{ext}") for k in ("chp", "chn")]
+                vdd = row.get(f"in_ivdd_{suffix}")
+                limits = ((M.IQ_VPP_OFF_MAX, M.IQ_VDD_OFF_MAX) if phase == "off"
+                          else (M.IQ_VPP_ON_MAX, M.IQ_VDD_ON_MAX))
+                cells += [checked(None if None in chain else sum(chain) * 1e6, high=limits[0] * 1e6),
+                          checked(None if vdd is None else vdd * 1e6, high=limits[1] * 1e6)]
+            intact.append([M.setting(row), *cells])
+        out += ["### Intact detector across the programming pad ladder", "",
+                "VPP contribution is the sum of both chain input currents. VDD is measured at "
+                "the front-end pin. On-state windows are 110–120 ns for the chains and "
+                "40–50 ns for VDD.", "",
+                table(["Corner", "VPP off ≤0.1 µA", "VDD off ≤1 µA", "VPP on ≤15 µA", "VDD on ≤50 µA"],
+                      intact), ""]
+        chains = []
+        for row in select(det.rows, vpp=M.PAD_BOUND_V):
+            values = [row.get(f"in_{k}") for k in ("chp", "chn")]
+            chains.append([M.setting(row), *(checked(None if v is None else v * 1e6,
+                                                     high=M.DIVIDER_I_MAX * 1e6) for v in values)])
+        out += ["### Intact divider current at 9.85 V", "",
+                table(["Corner", "RB_TOP chain ≤6.5 µA", "BL chain ≤6.5 µA"], chains), ""]
+    if stress:
+        out += ["## Device stress at the 9.85 V pin", "",
+                "Peaks use absolute terminal differences over the entire two-pulse transient, "
+                "including pre-enable and the idle gap. Shorted pins have zero difference. "
+                "The 3.3 V devices use the decision record's +10% rail allowance. The asymmetric "
+                "device's gate oxide (OI-A) and poly-to-substrate ratings (OI-5) remain open. "
+                "The delay capacitors are MIM devices in the schematic, a deviation from the "
+                "decision's device table. Their plate rating is unstated there. The six chain "
+                "elements also show estimated time above their 6 V body designation on each pulse, "
+                "interpolated on a 2 ns grid. The peaks are simulator extrema.", "",
+                *stress_tables(stress), ""]
+    return out
+
+
 def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool = True,
            supersedes: str | None = None) -> str:
+    has_fe = bool(set(prov["decks"]).intersection(M.FE_DECKS))
+    if has_fe and not set(prov["decks"]).intersection(DECKS):
+        return render_front_end(rid, results, prov, note, supersedes)
     params = params_of(prov)
     ohms = M.formed_ohms(params)
     dirty = "dirty" if prov.get("dirty") else "clean"
@@ -602,7 +934,8 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     out += ["", f"**{len(results)} deck(s), {units} simulated units, "
              + ("none carrying an engine diagnostic.**" if not flagged else
                 f"{flagged} carrying an engine diagnostic, each listed above.**")]
-    if not complete or set(results) != set(DECKS) or any(r.matrix_problem() for r in results.values()):
+    expected = set(DECKS + M.FE_DECKS) if has_fe else set(DECKS)
+    if not complete or set(results) != expected or any(r.matrix_problem() for r in results.values()):
         out += ["", "This record covers the decks named above only; it is not a complete run of `plan()`."]
     out += measured(prov, params)
     out += ["## 2. Verdicts", "", "Per drive orientation: the intact and the formed settled ranges over every "
@@ -652,11 +985,18 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
             "- The pad ladder is a stimulus range over PR #640's proposed envelope inside the 9.85 V pin "
             "bound (`spec/run3-bench-plan.md` section 12); nothing here selects a pad voltage, a sensed "
             "quantity or a threshold, and nothing relaxes a limit.", ""]
+    if has_fe:
+        out += ["## Schematic front end (#815)", "",
+                "The preceding sections characterize the leg signature. The following decks attach the "
+                "schematic detector selected in #814 and use the targets in section 6 of "
+                "`spec/breakdown-detect-decision.md`.", "", *front_end_sections(results)]
     return "\n".join(out) + "\n"
 
 
 def corner_matrix(prov: dict) -> str:
     units = {"sig_bl": f"5 MOS sections x 3 temperatures x {len(M.VDD_V)} VDD x {len(M.PAD_V)} pad voltages",
              "sig_pl": f"5 MOS sections x 3 temperatures x {len(M.VDD_V)} VDD x {len(M.PAD_V)} pad voltages"}
+    for name in M.FE_DECKS:
+        units[name] = f"{len(M.unit_keys(name))} front-end process/temperature/supply settings"
     return "; ".join(f"`{d}`: {units[d]}" for d in prov["decks"] if d in units) + f"; temperatures {M.TEMPS[0]:g} / " \
         f"{M.TEMPS[1]:g} / {M.TEMPS[2]:g} C (the full CLAUDE.md matrix)."

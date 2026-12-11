@@ -5,8 +5,7 @@ Part 1 of 7 of the breakdown-detect front end (#783). Measures what a
 detector on the program leg would see at breakdown, on the committed path,
 over the assumed filament distribution and PVT. This part chooses no sensed
 quantity and no circuit (parts 2 and 3); it records the intact-cell and the
-post-breakdown value of each observable of the leg. The decks, in the order
-`plan()` submits them:
+post-breakdown value of each observable of the leg. The signature decks are submitted first:
 
   sig_bl     the committed path as wired: the pad (a DC source) -> program
              leg -> the selectors of the 3 x 3 -> site (1,1), `VDDH_I` riding
@@ -16,12 +15,16 @@ post-breakdown value of each observable of the leg. The decks, in the order
   sig_pl     the same with the bench putting the leg's output on `PLG_I` and
              `BLG_I` at 0 V: the PL-driven comparison, labeled apart.
 
+Part 3 (#815) adds fe_det (detector attached to each path), fe_lat (ideal
+post-blank stimuli) and fe_stress (intact path at first enable and re-enable).
+Run just these three with --only fe_det,fe_lat,fe_stress.
+
 Each copy reads V(RB_TOP), V(BL), the switch drop, the ballast drop and the
 leg current in its two branches (the VPP feed, the BL branch) before the
 pulse, at 16 instants through the 50 ns after PROG_EN, and over the edge
 window (the first 10 ns) and the settled window (40 .. 50 ns). A voltage is
 read at the instant; a current is a window mean, never a point reading (the
-trapezoidal ring). Every deck is a `klt sim` request submitted to the batch
+trapezoidal ring). Each signature deck is a `klt sim` request submitted to the batch
 fleet over 5 MOS sections x 3 temperatures x 3 VDD x 5 pad voltages.
 
 Single-corner local probe (records nothing):
@@ -90,6 +93,13 @@ def inputs(pdk=None) -> dict[str, Path]:
     return {p.relative_to(REPO_ROOT).as_posix(): p for p in M.INPUTS}
 
 
+def inputs_for_decks(pdk, deck_names) -> dict[str, Path]:
+    sources = inputs(pdk)
+    if set(deck_names).intersection(M.FE_DECKS):
+        sources[M.FE_NETLIST.relative_to(REPO_ROOT).as_posix()] = M.FE_NETLIST
+    return sources
+
+
 def input_hashes(pdk=None) -> dict[str, str]:
     return DR.input_hashes(RUNNER, pdk)
 
@@ -105,7 +115,8 @@ def provenance_extras(pdk, params: dict) -> dict:
 
 def provenance(pdk, params: dict, decks) -> str:
     """The run's `run-provenance.json`."""
-    return DR.provenance(RUNNER, pdk, params, decks=decks)
+    issue = 815 if all(d.kind == "fe" for d in decks) else M.ISSUE
+    return DR.provenance(RUNNER, pdk, params, decks=decks, issue=issue)
 
 
 def evidence_problem(res) -> str | None:
@@ -117,8 +128,12 @@ def evidence_problem(res) -> str | None:
         return problem
     for row in res.rows:
         if not row.has_readings:
-            missing = sorted(n for n in M.MEASUREMENT_NAMES if row.get(n) is None)
+            missing = sorted(n for n in M.expected_names(res.name) if row.get(n) is None)
             return f"{res.name} {M.setting(row)}: {len(missing)} missing measurement(s): " + ", ".join(missing[:5])
+        if res.name == "fe_lat":
+            for node, axis in (("r_vdd", "vdd"), ("r_vpp", "vpp"), ("r_bl", "vpp")):
+                if abs(row.get(node) - row.supply[axis]) > 1e-5:
+                    return f"{res.name} {M.setting(row)}: measured {node} differs from requested {axis}"
     return None
 
 
@@ -182,6 +197,14 @@ def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
         print(f"   without a value: {bad[:12]}{' ...' if len(bad) > 12 else ''}")
     v = {m["name"].lower(): m["value"] for m in c["measurements"]}
     show = lambda x: "n/a" if x is None else NF.sci(x)  # noqa: E731
+    for diag in c.get("diagnostics") or []:
+        print("   DIAG", json.dumps(diag)[:400])
+    if deck.kind == "fe":
+        for key in ("r_vdd", "r_vpp", "r_bl", "in_bd_mx100", "vdd_mx", "iq_vpp", "ion_vdd"):
+            if key in v:
+                print(f"   {key}: {show(v[key])}")
+        res = M.DeckResult(name, c["status"], rows=M.rows_of(name, report))
+        return 0 if res.ok and not bad else 1
     print("   copy  observable  pre | edge min .. max | 0.5, 1, 2, 5, 10, 20 ns | settled min .. max | 50 ns | settled avg (currents)")
     for tag, _formed, z in M.copies():
         for o in M.OBS:
@@ -190,8 +213,6 @@ def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
                   + ", ".join(show(g(M.ttag(s))) for s in (0.5, 1.0, 2.0, 5.0, 10.0, 20.0))
                   + f" | {show(g('smn'))} .. {show(g('smx'))} | {show(g(M.DEADLINE_TAG))} | {show(g('sav'))}")
         print(f"        CN {show(v.get(f'{tag}_vcn'))}  driven-side terminal {show(v.get(f'{tag}_vcell'))}")
-    for d in c.get("diagnostics") or []:
-        print("   DIAG", json.dumps(d)[:400])
     return 0 if c["status"] == "pass" else 1
 
 
