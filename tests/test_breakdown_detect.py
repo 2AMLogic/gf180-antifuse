@@ -388,6 +388,15 @@ class Decks(unittest.TestCase):
         with self.assertRaises(KeyError):
             M.fe_deck("fe_typo")
 
+    def test_fe_stress_intact_path_uses_the_stock_cell_at_site_11(self):
+        """`path(..., cell11=None)` must build the stock cell; it once emitted the subckt name `none`."""
+        with tempfile.TemporaryDirectory(prefix="bd-fe-") as tmp:
+            files, _meas, _supply = DECKS.build(M.fe_deck("fe_stress"), self.pdk, Path(tmp))
+        cards = [l.split() for l in files["body.spice"].splitlines() if l.lower().startswith("xc_in_1_1 ")]
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0][5], "cell_candidate1")
+        self.assertNotIn("none", [t.lower() for t in cards[0]])
+
     def test_swept_supply_keys_name_top_level_elements(self):
         """klt refuses a key that names no element; the source is the card's first token."""
         for name, (_bdir, files, _meas, supply) in self.built.items():
