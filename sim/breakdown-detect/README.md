@@ -31,6 +31,50 @@ re-enable on the intact path at 135 settings. The record compares the
 9.85 V pin results with the device limits in the decision record.
 Single-corner `--probe` runs are diagnostics and produce no record.
 
+### Solver conditions and the re-enable control
+
+Both signature decks (`sig_bl`, `sig_pl`) use gmin = 1e-13 S. The three
+front-end decks (`fe_det`, `fe_lat`, `fe_stress`) use gmin = 1e-12 S.
+All use the ngspice defaults of cshunt = 0 F and reltol = 1e-3.
+`fe_stress` also uses rshunt = 1e13 Ω and itl4 = 100. The record reports
+the options from each saved front-end circuit body so a deferred run keeps
+the settings with which it was simulated.
+
+A single-corner control used ngspice 47, the typical bundle, 27 °C,
+VDD = 3.30 V and VPP = 9.85 V. To reproduce it, run
+`python3 sim/breakdown-detect/run_experiment.py --probe fe_stress --corner typical:27 --point 5`.
+Rerun that local request with only `cshunt=1e-15 reltol=0.003` appended to
+the stress deck's second `.options` card. Both configurations converged
+with all 1,451 deck measurements. The table shows the largest absolute
+change in each group. The resistor readings retain their probe polarity.
+
+| Measurement group | Reading with largest change | Default cshunt and reltol | 1 fF and 0.003 |
+|---|---|---:|---:|
+| 99 terminal minima | `min_s2_vss` | 1.27938 V | 1.17705 V |
+| 99 terminal maxima | `max_swp_vss` | 7.13523 V | 6.97777 V |
+| 24 resistor extrema over the two pulses | `rbp_p2_max` | 2.10331 V | 1.95610 V |
+| Six end-of-idle body drops | `rtp1_idle` | −2.93827 mV | −3.66999 mV |
+
+Three of 216 rated terminal pairs exceeded their limits in both runs.
+With the deck settings, RTP1 and RTN1 reached 8.024 V and 7.250 V across
+their 6.0 V bodies. MND1A reached 3.863 V drain-to-source against 3.63 V.
+The 157 mV change in switch-drain peak rules out using the added shunt
+and looser tolerance for rating evidence. A third run varied only gmin,
+from 1e-12 S to 1e-13 S with default cshunt and reltol. The largest change
+among the 198 terminal extrema was 6.26 mV, and all rating verdicts agreed at
+this corner.
+
+The six small `_idle` readings show that the resistors in each chain had
+nearly equal terminal voltages before re-enable. To check the absolute
+charge, the control also sampled `top_in`, `bot_in` and the six divider
+nodes (`mp`, `sdp`, `swp`, `mn`, `sdn` and `swn` inside `xfe_in`) at 1.399 µs,
+1 ns before the second enable. With the deck settings, the two inputs
+were both 5.0374 V and the six nodes spanned 5.0311–5.0375 V. With the
+added shunt and looser tolerance the nodes spanned 5.0207–5.0293 V.
+At this corner the second pulse therefore tests re-enable near 5 V.
+The decision record's OI-B case with both chains charged to 9.85 V
+remains open.
+
 ## Results so far
 
 The corrected record covers both decks and all 450 simulated units. Each unit has
@@ -130,8 +174,8 @@ maximum over the settled window are kept too: they show the ring.
   the same WL as the access device, so a static 3.3 V WL cannot pass the
   leg's voltage through it.
 - A 100 fF qualification shunt stands on each copy's switched line, a
-  place-holder and not an extraction. gmin is 1e-13 S, the reference `pad`
-  decks' value.
+  place-holder and not an extraction. The signature decks use the reference
+  `pad` decks' gmin of 1e-13 S. The front-end solver settings are listed above.
 - Process corners only, the five MOS/moscap/resistor bundles of the
   reference `pad` decks, at -40 / 27 / 125 C on every deck.
 - The pad ladder is a stimulus range inside the 9.85 V pin bound

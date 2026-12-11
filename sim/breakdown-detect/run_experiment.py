@@ -51,6 +51,7 @@ finds (sim/harness/pdk.py).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -139,7 +140,20 @@ def evidence_problem(res) -> str | None:
 
 def saved_results(root: Path, names) -> dict:
     """Every recorded deck's saved reports: one that was never staged has no unit and fails the matrix check."""
-    return {name: M.load_deck(name, root / name) for name in names}
+    results = {name: M.load_deck(name, root / name) for name in names}
+    for name, result in results.items():
+        if name not in M.FE_DECKS:
+            continue
+        body = (root / name / "body.spice").read_bytes()
+        digest = hashlib.sha256(body).hexdigest()
+        if any(job.get("netlist_sha256") not in (None, digest) for job in result.jobs):
+            raise ValueError(f"{name}: saved body.spice differs from the simulated netlist")
+        options = [option for line in body.decode().splitlines() if line.lower().startswith(".options ")
+                   for option in line.split()[1:]]
+        if not any(option.lower().startswith("gmin=") for option in options):
+            raise ValueError(f"{name}: missing gmin in saved body.spice")
+        result.solver_options = " ".join(options)
+    return results
 
 
 def request_units(deck, pdk, _params: dict, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
@@ -234,7 +248,8 @@ def publish(rid: str) -> int:
 
 def run_dir_for_rendering(rid: str, *, store_dest: Path | None = None) -> Path:
     """Read an unpublished run from its directory and a published run from its manifest."""
-    return DR.run_dir_for_rendering(RUNNER, rid, store_dest=store_dest)
+    return DR.run_dir_for_rendering(RUNNER, rid, store_dest=store_dest,
+                                    extra_names={f"{name}/body.spice" for name in M.FE_DECKS})
 
 
 def render_only(rid: str, note: str | None, complete: bool = True, *, correction: bool = False,

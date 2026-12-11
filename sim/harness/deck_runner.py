@@ -334,11 +334,11 @@ def publish(runner, rid: str) -> int:
     return ES.publish_for_runner(runner.M.EXPERIMENT, rid, runner.THIS_DIR / "corners" / rid, runner.REPO_ROOT)
 
 
-def run_dir_for_rendering(runner, rid: str, *, store_dest: Path | None = None) -> Path:
+def run_dir_for_rendering(runner, rid: str, *, store_dest: Path | None = None, extra_names=()) -> Path:
     """Read an unpublished run from its directory and a published run from its manifest.
 
     A published run is fetched back selectively -- its provenance and each
-    deck's report, the files a render reads -- because the whole run is
+    deck's report and any named experiment-specific inputs -- because the whole run is
     thousands of objects, one `klt artifact get` each. For a correction, the
     caller supplies a fresh ``store_dest`` so every file the loader sees
     comes from this fetch of the published manifest.
@@ -348,12 +348,12 @@ def run_dir_for_rendering(runner, rid: str, *, store_dest: Path | None = None) -
     if store_dest is None and not manifest.is_file():
         return root
     stored = {e["name"] for e in json.loads(manifest.read_text())["entries"]}
+    names = stored.intersection(extra_names)
     provenance_name = "run-provenance.json"
     plan = {deck.name: deck for deck in runner.M.plan()}
     if store_dest is not None:
         root = ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, dest=store_dest, names={provenance_name})
         recorded = recorded_decks(runner, json.loads((root / provenance_name).read_text()))
-        names = set()
         for name in recorded:
             suffixes = request_suffixes(plan[name])
             reports = R.select_report_names(stored, suffixes, prefix=f"{name}/")
@@ -361,7 +361,7 @@ def run_dir_for_rendering(runner, rid: str, *, store_dest: Path | None = None) -
                 raise ValueError(f"{name}: missing request report in the published manifest")
             names.update(reports)
         return ES.fetch_run(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, dest=root, names=names)
-    names = {provenance_name}
+    names.add(provenance_name)
     for deck in plan.values():
         names.update(R.select_report_names(stored, request_suffixes(deck), prefix=f"{deck.name}/"))
     return ES.run_dir_for_reading(runner.M.EXPERIMENT, rid, runner.REPO_ROOT, root, names=names)

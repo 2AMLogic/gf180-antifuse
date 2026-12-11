@@ -137,6 +137,18 @@ CP_PAD = RPSM.CP_PAD
 #: gmin, the reference `pad` decks' value: the intact floor is the devices' own
 #: leakage above 1 pA per node, far below every formed reading.
 GMIN = 1e-13
+#: At the 9.85 V pin bound this junction conductance contributes at most 9.85 pA
+#: per junction across that voltage. The tightest off-current target is 100 nA.
+#: One such leakage through a nominal 2 Mohm divider gives about 20 µV against
+#: the 150 mV lower trip limit (decision record, sections 5.1 and 6).
+FE_GMIN = 1e-12
+#: Empirical budgets from the first sharded run: 75 units/job for fe_det (eight
+#: full paths/unit), about 110,000 simulated ns/job for latency and stress.
+#: Round up 225/75, 225*3810/110000 and 135*1602/110000 to get 3, 8 and 2.
+#: At most 75/29/68 units share a job. With 120 s of overhead, fitting the
+#: 3600 s ceiling requires average serial unit times below 46/120/51 s.
+#: The per-unit timeout does not guarantee these rates on the Spot fleet.
+FE_HOSTS = {"fe_det": 3, "fe_lat": 8, "fe_stress": 2}
 
 
 #: ---- the front end's decks (issue #815) ----
@@ -191,7 +203,7 @@ FE_B_SAMPLES_NS = tuple(float(i) for i in range(0, 61)) + tuple(5.0 * i for i in
 #: The `fe_stress` deck: the committed intact path with the front end, two pulses.
 FS_T0 = 1e-7                        # first enable
 FS_P1_NS = 200.0                    # PROG_EN high
-FS_GAP_NS = 1100.0                  # PROG_EN low: the chains charge to the pad (5 x 170 ns)
+FS_GAP_NS = 1100.0                  # PROG_EN low: the open dividers follow the floating line
 FS_P2_NS = 200.0                    # re-enable
 FS_SAMPLE_NS = tuple(range(0, 201, 2))  # both 200 ns pulses, for time over the poly designation
 FS_VPP = ("vdd", 9.5, 9.85)
@@ -629,6 +641,7 @@ class DeckResult:
     status: str = "missing"
     jobs: list[dict] = field(default_factory=list)     # [{status, remote, error, file, engine, diagnostics}]
     rows: list[Row] = field(default_factory=list)
+    solver_options: str = ""            # .options from the saved front-end body at render time
 
     @property
     def flagged(self) -> list[Row]:
@@ -694,7 +707,7 @@ def load_deck(deck: str, bdir: Path) -> DeckResult:
             continue
         env = report.get("environment") or {}
         res.jobs.append({"status": report.get("status", "?"), "remote": env.get("remote"), "error": None,
-                         "file": path.name, "engine": env.get("engine_version"),
+                         "file": path.name, "engine": env.get("engine_version"), "netlist_sha256": env.get("netlist_sha256"),
                          "diagnostics": sorted(f"{d.get('severity')}:{d.get('code')}" for d in report.get("diagnostics") or []
                                                if d.get("code"))})
         res.rows.extend(rows_of(deck, report))
