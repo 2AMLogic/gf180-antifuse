@@ -25,9 +25,12 @@ jobs:
           python-version: '3.12'
 
       - name: Install runtime libraries and KLayout
+        timeout-minutes: 10
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends klayout libcairo2 libx11-6 \
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            update -qq
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            install -y --no-install-recommends klayout libcairo2 libx11-6 \
             libxcb1 libxpm4 libxrender1 libxft2 libxss1 libtcl8.6 libtk8.6
 
       - name: Restore schematic and simulation tools
