@@ -163,9 +163,9 @@ def overlapping_rows(deck: str) -> list:
 # ---------------------------------------------------------------------------
 
 class Model(unittest.TestCase):
-    def test_plan_names_the_two_decks_once_each(self):
-        self.assertEqual([d.name for d in M.plan()], list(DECK_NAMES))
-        self.assertEqual([d.orient for d in M.plan()], ["bl", "pl"])
+    def test_plan_names_the_two_signature_and_three_front_end_decks(self):
+        self.assertEqual([d.name for d in M.plan()], [*DECK_NAMES, "fe_det", "fe_lat", "fe_stress"])
+        self.assertEqual([d.orient for d in M.plan() if d.kind == "sig"], ["bl", "pl"])
         self.assertEqual(RENDER.DECKS, DECK_NAMES)
 
     def test_the_bench_is_the_reference_pad_decks_matrix_inside_the_pin_bound(self):
@@ -375,18 +375,49 @@ class Decks(unittest.TestCase):
     def body(self, name):
         return self.built[name][1]["body.spice"]
 
-    def test_every_fe_deck_resolves_and_builds(self):
-        """The `fe` decks are outside plan(); fe_deck() must still reach and build each one."""
-        for name in M.FE_DECKS:
-            deck = M.fe_deck(name)
-            self.assertEqual((deck.kind, deck.name), ("fe", name))
-            with tempfile.TemporaryDirectory(prefix="bd-fe-") as tmp:
-                files, meas, supply = DECKS.build(deck, self.pdk, Path(tmp))
-            self.assertTrue(files["body.spice"].strip(), name)
-            self.assertTrue(meas, name)
-            self.assertTrue(supply, name)
+    def test_front_end_requests_match_the_record_columns(self):
+        for name in ("fe_det", "fe_lat", "fe_stress"):
+            _, files, measurements, _ = self.built[name]
+            self.assertIn("bd_detect.spice", files["body.spice"])
+            self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
         with self.assertRaises(KeyError):
             M.fe_deck("fe_typo")
+
+    def test_stress_uses_actual_instance_and_ports(self):
+        body = self.body("fe_stress").lower()
+        self.assertIn("xfe_in.mp", body)
+        self.assertNotIn("xfe.", body)
+        self.assertNotIn("v(pen)", body)
+        self.assertNotIn("v(rbt)", body)
+        cards = [line.split() for line in M.FE_NETLIST.read_text().lower().splitlines() if line.startswith("x")]
+        self.assertEqual({p.device for p in M.TERMINALS}, {card[0][1:] for card in cards})
+        limits = {(p.device, p.pins): p.limit for p in M.TERMINALS}
+        self.assertEqual(limits["mxswp", "dg"], 10.0)
+        self.assertIsNone(limits["minp", "dg"])
+        self.assertIsNone(limits["minp", "sb"])
+        self.assertIn("etp_mp_rb_top tp_mp_rb_top 0 xfe_in.mp top_in 1", body)
+        names = {m["name"] for m in self.built["fe_stress"][2]}
+        self.assertTrue({"max_mp_rb_top", "min_mp_rb_top", "rbp_p2_max", "rbp_s2_p200", "rbp_idle"} <= names)
+        self.assertTrue({"iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd"} <= names)
+
+    def test_front_end_stimuli_and_provenance(self):
+        self.assertNotIn(M.FE_NETLIST, RE.inputs_for_decks(self.pdk, DECK_NAMES).values())
+        for name in M.FE_DECKS:
+            self.assertIn(M.FE_NETLIST, RE.inputs_for_decks(self.pdk, [name]).values())
+        det = self.body("fe_det").lower()
+        lat = self.body("fe_lat").lower()
+        self.assertEqual(len(M.unit_keys("fe_det")), 225)
+        self.assertEqual(len(M.unit_keys("fe_lat")), 225)
+        self.assertEqual(len(M.unit_keys("fe_stress")), 135)
+        self.assertAlmostEqual(DECKS.stop_of(M.fe_deck("fe_det")) * 1e9, 221)
+        self.assertEqual(det.count(" bd_detect\n"), 8)
+        self.assertEqual(det.count("3.933300e-14"), 8)
+        for tag in M.Z_TAGS:
+            self.assertIn(f"xfe_{tag} pen vpp_pad bl_{tag} vdd 0 det_{tag} bd_detect", lat)
+        self.assertIn("sseen vdd seen hfrac 0 high_seen", lat)
+        names = {m["name"]: m["spice"] for m in self.built["fe_lat"][2]}
+        for name, node in (("r_vdd", "vdd"), ("r_vpp", "vpp_pad"), ("r_bl", "bl_r")):
+            self.assertIn(f"FIND v({node})", names[name])
 
     def test_fe_stress_intact_path_uses_the_stock_cell_at_site_11(self):
         """`path(..., cell11=None)` must build the stock cell; it once emitted the subckt name `none`."""
@@ -405,6 +436,9 @@ class Decks(unittest.TestCase):
             for key in supply:
                 self.assertIn(key, elements, f"{name}: {key}")
             self.assertEqual(len({len(v) for v in supply.values()}), 1, name)     # index-zipped: equal lengths
+            if name == "fe_stress":
+                self.assertEqual(supply["vpp"], [v for vdd in M.VDD_V for v in (vdd, 9.50, 9.85)])
+                continue
             self.assertEqual(len(supply["vpp"]), len(M.VDD_V) * len(M.PAD_V))
             self.assertEqual((supply["vdd"][:5], supply["vpp"][:6]),
                              ([2.97] * 5, [9.5, 9.6, 9.65, 9.75, 9.85, 9.5]))    # the pad ladder is the inner axis
@@ -444,7 +478,7 @@ class Decks(unittest.TestCase):
             self.assertEqual(req["corners"]["supply_v"], supply)
             self.assertTrue(all(set(m) == {"name", "spice", "unit"} and m["spice"].startswith(".meas tran ") for m in meas))
             self.assertEqual(len({m["name"] for m in meas}), len(meas), deck.name)    # names are unique
-            self.assertEqual(req["analysis"], {"kind": "tran", "args": f"{M.fmt(M.TSTEP)} {M.fmt(M.T_STOP)} uic"})
+            self.assertEqual(req["analysis"], {"kind": "tran", "args": f"{M.fmt(M.TSTEP)} {M.fmt(DECKS.stop_of(deck))} uic"})
             procs = req["corners"]["process"]
             self.assertEqual(len(procs), 5)
             for p in procs:
@@ -593,6 +627,38 @@ class Decks(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class Record(unittest.TestCase):
+    def test_front_end_timing_distinguishes_target_misses_from_absent_readings(self):
+        row = M.Row("fe_lat", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
+                    dict.fromkeys(M.FE_LAT_NAMES, 0.0))
+        for ns in M.FE_RAMP_SAMPLES_NS:
+            row.values[f"r_cmp_{M.ttag(ns)}"] = 3.3 if ns >= 1500 else 0.0
+        for ns in M.FE_HOLD_SAMPLES_NS:
+            row.values[f"h_bd_{M.ttag(ns)}"] = 3.3 if 10 <= ns < 90 else 0.0
+        row.values["h_seen_end"] = 3.3
+        del row.values["l_zm3_bd_p5"]
+        timing, delays = RENDER.timing_rows(row)
+        self.assertAlmostEqual(float(timing[1]), 0.299)
+        self.assertIn("MISS", timing[3])
+        self.assertEqual(delays[1], "missing")
+        self.assertIn("no rise", delays[2])
+        self.assertIn("MISS", delays[2])
+        with mock.patch.object(M.DeckResult, "matrix_problem", return_value=None):
+            res = M.DeckResult("fe_lat", "pass", [], [row])
+            self.assertIn("l_zm3_bd_p5", RE.evidence_problem(res))
+            row.values.update(l_zm3_bd_p5=0, r_vdd=3.3, r_vpp=9.85, r_bl=9.50)
+            self.assertIn("r_bl differs from requested vpp", RE.evidence_problem(res))
+
+    def test_stress_record_compares_absolute_peaks_and_identifies_unknown_ratings(self):
+        row = M.Row("fe_stress", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
+                    dict.fromkeys(M.FE_STRESS_NAMES, 0.0))
+        row.values["min_sdp_swp"] = -7.5
+        res = M.DeckResult("fe_stress", "pass", [], [row])
+        record = RENDER.render(RECORD_ID, {"fe_stress": res}, {**PROV, "decks": ["fe_stress"]}, None)
+        self.assertIn("pn 7.5 **MISS** / 6 V", record)
+        self.assertIn("rating unknown", record)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+        self.assertAlmostEqual(RENDER.time_over([(0, -8), (8, 8)], 6), 2)
+
     def test_partial_reports_cannot_publish_full_matrix_verdicts(self):
         with tempfile.TemporaryDirectory() as tmp:
             exp = Path(tmp)

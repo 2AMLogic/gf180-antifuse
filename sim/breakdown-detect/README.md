@@ -14,6 +14,23 @@ are parts 2 and 3 (#814, #815).
 > of gf180 silicon**. They show what the committed leg, selectors and cell do
 > under that stated model.
 
+## Schematic front end (#815)
+
+Run the three front-end decks together on a batch worker with access to the
+artifact store. The runner writes a new record ID for each campaign.
+
+```sh
+python3 sim/breakdown-detect/run_experiment.py --only fe_det,fe_lat,fe_stress
+```
+
+`fe_det` attaches the generated `bd_detect` to all eight committed path
+copies. `fe_lat` applies the ramp, seven independent post-blank steps and a
+self-clearing hold stimulus to ideal RB_TOP and BL sources. Both decks
+cover 225 settings. `fe_stress` runs a first enable, an idle gap and a
+re-enable on the intact path at 135 settings. The record compares the
+9.85 V pin results with the device limits in the decision record.
+Single-corner `--probe` runs are diagnostics and produce no record.
+
 ## Results so far
 
 The corrected record covers both decks and all 450 simulated units. Each unit has
@@ -137,7 +154,7 @@ maximum over the settled window are kept too: they show the ring.
 ```
 python3 sim/breakdown-detect/run_experiment.py --check-env
 python3 sim/breakdown-detect/run_experiment.py --probe DECK [--corner PROCESS:TEMP] [--point N]   # ONE unit locally, records nothing
-python3 sim/breakdown-detect/run_experiment.py [--only DECK,...] [--note TEXT]        # batch fleet, both decks
+python3 sim/breakdown-detect/run_experiment.py [--only DECK,...] [--note TEXT]        # batch fleet, all five decks by default
 python3 sim/breakdown-detect/run_experiment.py --resume RECORD_ID
 python3 sim/breakdown-detect/run_experiment.py --render RECORD_ID   # then --publish RECORD_ID
 python3 sim/breakdown-detect/run_experiment.py --correct PUBLISHED_RECORD_ID

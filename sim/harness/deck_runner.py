@@ -106,9 +106,16 @@ def has_report(bdir: Path, suffix: str, gz: bool = False) -> bool:
 # Provenance
 # ---------------------------------------------------------------------------
 
-def input_hashes(runner, pdk=None) -> dict[str, str]:
+def run_inputs(runner, pdk, deck_names):
+    """Include optional DUTs only for the decks named in this run's provenance."""
+    if hasattr(runner, "inputs_for_decks"):
+        return runner.inputs_for_decks(pdk, deck_names)
+    return runner.inputs(pdk)
+
+
+def input_hashes(runner, pdk=None, deck_names=()) -> dict[str, str]:
     """``{recorded key: sha256}`` of the files a record's evidence is hashed on."""
-    return {key: sha256(path) for key, path in runner.inputs(pdk).items()}
+    return {key: sha256(path) for key, path in run_inputs(runner, pdk, deck_names).items()}
 
 
 def recorded_decks(runner, prov: dict) -> list[str]:
@@ -122,7 +129,7 @@ def recorded_decks(runner, prov: dict) -> list[str]:
 
 def checked_snapshot(runner, prov: dict, pdk=None) -> str:
     """Hash the very bytes used in the snapshot, including when finishing a deferred run."""
-    sources = runner.inputs(pdk)
+    sources = run_inputs(runner, pdk, prov.get("decks", ()))
     inputs = {path: path.read_bytes() for path in sources.values()}
     current = {key: hashlib.sha256(inputs[path]).hexdigest() for key, path in sources.items()}
     recorded = prov.get("inputs")
@@ -134,17 +141,18 @@ def checked_snapshot(runner, prov: dict, pdk=None) -> str:
     return runner.DECKS.snapshot(inputs)
 
 
-def provenance(runner, pdk, *extra, decks) -> str:
+def provenance(runner, pdk, *extra, decks, issue=None) -> str:
     """``run-provenance.json``: the fields every deck experiment records, then the experiment's own.
 
     The experiment's extras name what the common fields do not; one of the
     common names would replace the recorded value, so none may be reused.
     """
+    names = [d.name for d in decks]
     return json.dumps({
         "git_sha": R.git_short_sha(runner.REPO_ROOT), "dirty": R.git_is_dirty(runner.REPO_ROOT),
-        "issue": runner.M.ISSUE, "klt_version": klt_version(runner),
+        "issue": runner.M.ISSUE if issue is None else issue, "klt_version": klt_version(runner),
         "pdk": {"variant": pdk.variant, "revision": pdk.revision},
-        "inputs": input_hashes(runner, pdk), "decks": [d.name for d in decks],
+        "inputs": input_hashes(runner, pdk, names), "decks": names,
         **runner.provenance_extras(pdk, *extra),
     }, indent=2, sort_keys=True) + "\n"
 

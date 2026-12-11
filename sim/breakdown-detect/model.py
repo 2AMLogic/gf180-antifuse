@@ -25,6 +25,7 @@ import math
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import combinations, takewhile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -144,7 +145,7 @@ GMIN = 1e-13
 FE_SAMPLES_NS = (10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0,
                  110.0, 120.0)
 FE_DEADLINE_NS = 50.0               # one clock: the decision deadline of the capture
-FE_T_STOP_NS = 120.0                # the pulse's length in fe_det: the decision held through 120 ns
+FE_DET_STOP_NS = 120.0                # the pulse's length in fe_det: the decision held through 120 ns
 #: The seven step levels (tag, S in V) of the latency instance, by the comment above.
 STEP_LEVELS = (("zm3", 4.3693), ("zm2", 4.0713), ("zm1", 3.5914), ("zp0", 2.9159), ("zp1", 2.1200),
                ("zp2", 1.3641), ("zp3", 0.5232))
@@ -152,11 +153,14 @@ STEP_LEVELS = (("zm3", 4.3693), ("zm2", 4.0713), ("zm1", 3.5914), ("zp0", 2.9159
 #: (spec/breakdown-detect-decision.md section 6).
 BD_HIGH_FRAC = 0.8
 BD_LOW_V = 0.3
+# Fixed nominal input load from the pinned TT/25 C/3.30 V Liberty pin capacitances:
+# gf180mcu_fd_io__bi_24t/A (0.036972 pF) and gf180mcu_fd_sc_mcu7t5v0__dffq_1/D (0.002361 pF).
+FE_LOAD = (0.036972 + 0.002361) * 1e-12
 #: The targets of the decision record, section 6.
 TRIP_TARGET_V = (0.15, 0.45)        # the trip point's window at every PVT point
 TRIP_NOMINAL_V = 0.30
 LATENCY_TARGET_NS = 20.0            # from the crossing to BD_DET rising, a crossing after the blind interval
-BLIND_TARGET_NS = 30.0              # BD_DET low for at least this long... at most this long after PROG_EN
+BLIND_TARGET_NS = 30.0              # BD_DET stays low until release, at most 30 ns after PROG_EN
 ASSERT_MIN_NS = 100.0               # BD_DET high at least this long once risen, or until PROG_EN falls
 IQ_VPP_OFF_MAX = 0.1e-6             # PROG_EN low
 IQ_VDD_OFF_MAX = 1.0e-6
@@ -174,50 +178,76 @@ FET6_RATING_V = 6.0                 # `nfet_06v0`
 #: binding minimum (fs / 125 C, VDD 2.97 V, VPP 9.5 V), the hardest detection.
 FE_T0 = 1e-6                        # PROG_EN rises: the chains have settled from the uic start
 FE_SETTLE_NS = 200.0                # after PROG_EN, before the first S step: the taps are at rest
-FE_RAMP_K = 0.2e-3                  # V/ns: S ramps 0 .. 0.4 V over 2 us on the ramp instance
-FE_STEP_SPACING_NS = 300.0          # one draw every 300 ns on the step instance, S back to 0 after 250 ns
-FE_STEP_BACK_NS = 250.0
-FE_LAT_SAMPLE_NS = tuple(0.5 * i for i in range(1, 41)) + tuple(float(i) for i in range(21, 61))   # to 60 ns
-FE_S_HI = 0.6                       # V: the hold and formed-at-t0 instances, two times the nominal trip point
-FE_HOLD_GAP_NS = 20.0               # S back below the trip point 20 ns after the rise: shorter than the hold
-FE_HOLD_OFF_NS = 400.0              # the hold instance: S up again, PROG_EN down 50 ns later
-FE_T_STOP_NS = FE_SETTLE_NS + FE_STEP_SPACING_NS * len(STEP_LEVELS) + FE_STEP_BACK_NS + 100.0   # after PROG_EN
-FE_LAT_SAMPLE_NS = tuple(0.5 * i for i in range(1, 41)) + tuple(float(i) for i in range(21, 61))   # to 60 ns
+FE_RAMP_K = 0.2e-3                  # V/ns: S ramps 0 .. 0.52 V over 2.6 us on the ramp instance
+FE_S_HI = 0.6                       # V: hold and formed-at-enable stimuli
+FE_HOLD_OFF_NS = 450.0              # end the hold test by deasserting PROG_EN
+FE_LAT_SAMPLE_NS = (tuple(0.5 * i for i in range(1, 41)) + tuple(range(21, 61))
+                    + tuple(range(65, 451, 5)))
 FE_RAMP_DT_NS = 10.0
-FE_RAMP_SAMPLES_NS = tuple(FE_RAMP_DT_NS * i for i in range(1, 201))      # 10 .. 2000 ns after the ramp's start
-FE_HOLD_SAMPLES_NS = (tuple(float(i) for i in range(0, 21)) + tuple(5.0 * i for i in range(5, 51))
-                      + tuple(FE_HOLD_OFF_NS + 2.0 * i for i in range(0, 36)))
+FE_RAMP_SAMPLES_NS = tuple(FE_RAMP_DT_NS * i for i in range(1, 261))
+FE_LAT_STOP_NS = FE_SETTLE_NS + FE_RAMP_SAMPLES_NS[-1] + 10.0
+FE_HOLD_SAMPLES_NS = tuple(range(471))
 FE_B_SAMPLES_NS = tuple(float(i) for i in range(0, 61)) + tuple(5.0 * i for i in range(13, 41))
 #: The `fe_stress` deck: the committed intact path with the front end, two pulses.
 FS_T0 = 1e-7                        # first enable
 FS_P1_NS = 200.0                    # PROG_EN high
 FS_GAP_NS = 1100.0                  # PROG_EN low: the chains charge to the pad (5 x 170 ns)
 FS_P2_NS = 200.0                    # re-enable
-FS_SAMPLE_NS = tuple(float(i) for i in range(0, 41))   # 1 ns grid after each enable: the stress duration
-FS_VPP = ("vdd", 9.5, 9.85)         # the idle pad: VDD (the leg's own idle floor), the pad's low end, the pin bound
-#: Every terminal pair of the front end's devices the stress deck reads: (key, the two nodes
-#: inside `xfe`, its rating in V). A pair is `a - b` of internal nets; `0` is VSS, `vddf` the
-#: front end's VDD pin and `pen` PROG_EN.
-TERMINALS = (
-    ("rtp1", "rbt", "xfe.mp", RES_RATING_V), ("rtp2", "xfe.mp", "xfe.sdp", RES_RATING_V),
-    ("rbp", "xfe.sdp", "xfe.swp", RES_RATING_V),
-    ("rtn1", "line", "xfe.mn", RES_RATING_V), ("rtn2", "xfe.mn", "xfe.sdn", RES_RATING_V),
-    ("rbn", "xfe.sdn", "xfe.swn", RES_RATING_V),
-    ("xswp_ds", "xfe.swp", "0", FET10_RATING_V), ("xswp_dg", "xfe.swp", "pen", FET10_RATING_V),
-    ("xswp_gs", "pen", "0", FET10_RATING_V),
-    ("xswn_ds", "xfe.swn", "0", FET10_RATING_V), ("xswn_dg", "xfe.swn", "pen", FET10_RATING_V),
-    ("xswn_gs", "pen", "0", FET10_RATING_V),
-    ("minp_gs", "xfe.sdp", "xfe.tail", FET10_RATING_V), ("minp_gd", "xfe.sdp", "xfe.s1", FET10_RATING_V),
-    ("minp_ds", "xfe.s1", "xfe.tail", FET10_RATING_V), ("minp_gb", "xfe.sdp", "0", FET10_RATING_V),
-    ("minn_gs", "xfe.sdn", "xfe.tail", FET10_RATING_V), ("minn_gd", "xfe.sdn", "xfe.s2", FET10_RATING_V),
-    ("minn_ds", "xfe.s2", "xfe.tail", FET10_RATING_V), ("minn_gb", "xfe.sdn", "0", FET10_RATING_V),
-    ("mtail_ds", "xfe.tail", "0", FET6_RATING_V), ("mtail_gs", "xfe.vb", "0", FET6_RATING_V),
-    ("mtail_dg", "xfe.tail", "xfe.vb", FET6_RATING_V),
-    ("rbias", "vddf", "xfe.vb", RES_RATING_V), ("rbl", "pen", "xfe.blkc", RES_RATING_V),
-    ("rhl", "xfe.hld", "0", RES_RATING_V),
-)
-#: The resistor elements' stress is sampled through the first 40 ns of each enable.
-RES_ELEMENTS = tuple(k for k, _a, _b, _r in TERMINALS if _r == RES_RATING_V and k.startswith("r") and k not in ("rbias", "rbl", "rhl"))
+FS_SAMPLE_NS = tuple(range(0, 201, 2))  # both 200 ns pulses, for time over the poly designation
+FS_VPP = ("vdd", 9.5, 9.85)
+RES_ELEMENTS = ("rtp1", "rtp2", "rbp", "rtn1", "rtn2", "rbn")
+FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus blank release
+
+
+class TerminalPair(NamedTuple):
+    device: str
+    model: str
+    pins: str
+    nodes: tuple[str, str]
+    limit: float | None
+
+    @property
+    def probe(self) -> str:
+        return "_".join(sorted(self.nodes))
+
+
+def terminal_pairs() -> tuple[TerminalPair, ...]:
+    """Read each primitive's pin order from the generated bd_detect subcircuit.
+    A None limit marks an unstated rating in the decision record, section 5.4.
+    """
+    pinouts = {"nfet_10v0_asym": "dgsb", "nfet_06v0": "dgsb", "nfet_03v3": "dgsb",
+               "pfet_03v3": "dgsb", "ppolyf_u_2k_6p0": "pns", "cap_mim_2f0_m2m3_noshield": "pn"}
+    pairs = []
+    for card in FE_NETLIST.read_text().lower().splitlines():
+        if not card.startswith("x"):
+            continue
+        instance, *fields = card.split()
+        *nodes, model = takewhile(lambda field: "=" not in field, fields)
+        if model not in pinouts:
+            raise ValueError(f"{instance}: unknown device model {model}")
+        pins = pinouts[model]
+        if len(nodes) != len(pins):
+            raise ValueError(f"{instance}: unexpected {model} pin count")
+        for a, b in combinations(range(len(nodes)), 2):
+            if nodes[a] == nodes[b]:  # shorted pins have zero stress
+                continue
+            pair = pins[a] + pins[b]
+            if model == "nfet_10v0_asym":
+                # Section 5.4 gives the drain blocking rating. A comparator gate
+                # can sit above its drain, outside the switch's blocking case.
+                drain_blocking = pair in ("ds", "db") or (pair == "dg" and instance in ("xmxswp", "xmxswn"))
+                limit = FET10_RATING_V if drain_blocking else None
+            elif model == "ppolyf_u_2k_6p0":
+                limit = RES_RATING_V if pair == "pn" else None
+            elif model.startswith("cap_mim"):
+                limit = None
+            else:
+                limit = FET6_RATING_V if model == "nfet_06v0" else max(VDD_V)
+            pairs.append(TerminalPair(instance[1:], model, pair, (nodes[a], nodes[b]), limit))
+    return tuple(pairs)
+
+
+TERMINALS = terminal_pairs()
 
 
 class Obs(NamedTuple):
@@ -303,27 +333,16 @@ class Deck:
 
 
 def plan() -> tuple[Deck, ...]:
-    """Every deck of one record, in submission order: the as-wired orientation, then the comparison.
-
-    The front end's `fe` decks (issue #815) are built by benches.py and named by `FE_DECKS`
-    but are not in the plan yet: they enter it with the record section that reads them, the
-    next increment of part 3. `fe_deck()` reaches one for the tests.
-    """
-    return tuple(Deck(o) for o in ORIENTS)
+    """The two signature decks followed by the three schematic front-end decks."""
+    return tuple(Deck(o) for o in ORIENTS) + tuple(Deck(fe=name) for name in FE_DECKS)
 
 
 def fe_deck(name: str) -> Deck:
-    """The deck called `name`: a planned `sig` deck or any `FE_DECKS` front-end deck.
-
-    The `fe` decks are not in `plan()`, so they are resolved by name here; an unknown
-    name raises `KeyError` rather than yielding a deck that builds nothing.
-    """
-    if name in FE_DECKS:
-        return Deck(fe=name)
+    """Look up a planned deck by name."""
     for d in plan():
         if d.name == name:
             return d
-    raise KeyError(f"unknown deck {name!r}; choose from {', '.join(FE_DECKS + tuple(d.name for d in plan()))}")
+    raise KeyError(f"unknown deck {name!r}; choose from {', '.join(d.name for d in plan())}")
 
 
 def points(deck: Deck | None = None) -> list[dict[str, float]]:
@@ -547,17 +566,22 @@ FE_DET_NAMES = frozenset(
     f"{tag}_{n}" for tag, _, _ in copies()
     for n in ("bd_pre", *(f"bd_{ttag(s)}" for s in FE_SAMPLES_NS), "bd_mn30", "bd_mx30", "bd_mn100", "bd_mx100",
              "dbal_50", "ivpp_pre", "ivpp_sav", "ivdd_pre", "ivdd_sav"))
+FE_DET_NAMES |= frozenset(f"in_{node}_{ttag(t)}" for node in ("cmp", "blk", "edge") for t in FE_EDGE_NS)
+FE_DET_NAMES |= {"in_chp", "in_chn", "in_chp_off", "in_chn_off"}
 FE_LAT_NAMES = frozenset(
-    {"r_vdd", "r_bd_0", "r_d_0", *(f"r_{q}_{ttag(s)}" for s in FE_RAMP_SAMPLES_NS for q in ("bd", "d"))}
-    | {f"l_{z}_bd_{ttag(s)}" for z, _ in STEP_LEVELS for s in FE_LAT_SAMPLE_NS}
+    {"r_vdd", "r_vpp", "r_bl", "h_seen_pre", "h_seen_end",
+     *(f"r_{q}_{ttag(s)}" for s in (0, *FE_RAMP_SAMPLES_NS) for q in ("cmp", "d"))}
+    | {f"l_{z}_bd_{ttag(s)}" for z, _ in STEP_LEVELS for s in (0, *FE_LAT_SAMPLE_NS)}
     | {f"h_bd_{ttag(s)}" for s in FE_HOLD_SAMPLES_NS}
-    | {f"b_bd_{ttag(s)}" for s in FE_B_SAMPLES_NS}
+    | {f"b_{q}_{ttag(s)}" for q in ("bd", "blk") for s in FE_B_SAMPLES_NS}
     | {"b_bd_off"})
 FE_STRESS_NAMES = frozenset(
     ("iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd", "bd_pre_mx", "bd_p1_mx", "bd_p2_mx", "bd_off_mx", "vdd_mx",
-     *(f"{k}_p{w}" for k, *_ in TERMINALS for w in (1, 2, 3)),
-     *(f"{k}_s{w}_{ttag(s)}" for k in RES_ELEMENTS for w in (1, 2) for s in FS_SAMPLE_NS),
-     *(f"{k}_idle" for k in RES_ELEMENTS), "vddf_max", "pen_max"))
+     *(f"{op}_{p.probe}" for p in TERMINALS for op in ("min", "max")),
+     *(f"{k}_p{w}_{op}" for k in RES_ELEMENTS for w in (1, 2) for op in ("min", "max")),
+     *(f"{k}_s{w}_{ttag(t)}" for k in RES_ELEMENTS for w in (1, 2) for t in FS_SAMPLE_NS),
+     *(f"{k}_idle" for k in RES_ELEMENTS),
+     "vddf_max", "pen_max"))
 EXPECTED_NAMES = {"sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
 
 
