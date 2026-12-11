@@ -791,9 +791,12 @@ def front_end_sections(results):
     out = [f"BD_DET drives {M.FE_LOAD * 1e15:g} fF, the fixed nominal Liberty pin capacitance of "
            "bi_24t/A plus dffq_1/D. The sweep crosses five process bundles, three temperatures and three VDD settings. "
            "Timing and detection use all five pad voltages. Stress uses VDD, 9.50 and 9.85 V. "
-           "The asymmetric 10 V FETs and MIM delay capacitors use their typical model sections. "
-           "The stress deck uses a 10 TΩ numerical shunt to reference floating nodes (about 1 pA "
-           "per node at the pad bound).", ""]
+           "The asymmetric 10 V FETs and MIM delay capacitors use their typical model sections.", "",
+           "Solver options from the saved front-end decks. gmin is the junction conductance in S. "
+           "rshunt references floating nodes to ground (1e13 Ω draws about 1 pA per node at the pad bound). "
+           "When omitted, cshunt defaults to 0 F and reltol to 1e-3.", "",
+           table(["Deck", "ngspice options"], [[f"`{name}`", f"`{results[name].solver_options}`"]
+                                              for name in M.FE_DECKS if name in results]), ""]
     lat = results.get("fe_lat")
     if lat:
         timing, delays = [], []
@@ -878,7 +881,10 @@ def front_end_sections(results):
                 "The delay capacitors are MIM devices in the schematic, a deviation from the "
                 "decision's device table. Their plate rating is unstated there. The six chain "
                 "elements also show estimated time above their 6 V body designation on each pulse, "
-                "interpolated on a 2 ns grid. The peaks are simulator extrema.", "",
+                "interpolated on a 2 ns grid. The peaks are simulator extrema. The end-of-idle "
+                "readings are voltage drops across resistor bodies. Establishing the OI-B condition "
+                "requires both chains to be charged to 9.85 V before re-enable. These differential "
+                "readings alone cannot establish their absolute voltage.", "",
                 *stress_tables(stress), ""]
     return out
 
@@ -972,8 +978,8 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
             f"ideal {M.TRP_PS:g} ps step and stays high through the observation window; the pad is a DC "
             "level. Under `uic` the intact line sits a few volts high before the pulse (leakage leaves it "
             "where it does); the formed copies' lines sit near 0 V through their filament.",
-            "- gmin is " + f"{M.GMIN:.0e}" + " S (the reference `pad` decks' value); an intact current at "
-            "or below a few pA is at that floor and the devices' own leakage alike.",
+            f"- The signature decks (`sig_bl`, `sig_pl`) use gmin = {M.GMIN:.0e} S, the reference "
+            "`pad` decks' value. An intact current of a few pA includes both this floor and device leakage.",
             "- A current is a window mean, never a point reading (section 1); a voltage is a point reading. "
             "The sample grid, not the simulator's step, bounds every time quoted.",
             "- The unselected cells carry no breakdown element: same-row neighbour disturb is not measured "
