@@ -59,7 +59,7 @@ import check_markdown_tables as CMT  # noqa: E402
 EXP = ROOT / "sim" / "breakdown-detect"
 RE = load_module(EXP / "run_experiment.py", "bd_run_experiment")
 M, DECKS, RENDER = RE.M, RE.DECKS, RE.RENDER
-REQUEST_KEYS = {"netlist", "engine", "backend", "batch", "measurements", "options", "models", "corners", "analysis"}
+REQUEST_KEYS = {"netlist", "engine", "backend", "batch", "measurements", "options", "models", "corners", "analysis", "remote"}
 DECK_NAMES = ("sig_bl", "sig_pl")
 RECORD_ID = "20261205-000000-abcdef0"
 WRAPPED = ("design/breakdown/cell_candidates_bd.spice", "design/netlists/leg_interlock.spice",
@@ -382,6 +382,16 @@ class Decks(unittest.TestCase):
             self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
         with self.assertRaises(KeyError):
             M.fe_deck("fe_typo")
+
+    def test_front_end_solver_options_and_shards(self):
+        for name in ("fe_det", "fe_lat", "fe_stress"):
+            body = self.body(name)
+            self.assertIn(f".options gmin={M.fmt(M.FE_GMIN)}", body)
+            self.assertEqual("cshunt" in body, name == "fe_stress", name)     # shunt and tolerance: the stress deck's alone
+            self.assertEqual("reltol" in body, name == "fe_stress", name)
+            deck = M.fe_deck(name)
+            req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3])
+            self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
 
     def test_stress_uses_actual_instance_and_ports(self):
         body = self.body("fe_stress").lower()

@@ -137,6 +137,17 @@ CP_PAD = RPSM.CP_PAD
 #: gmin, the reference `pad` decks' value: the intact floor is the devices' own
 #: leakage above 1 pA per node, far below every formed reading.
 GMIN = 1e-13
+#: The `fe` decks' gmin: ten times the signature decks' (10 pA at 10 V). At 1e-13 the timestep collapsed
+#: in `fe_stress`'s idle gap in the first fleet run of these decks.
+FE_GMIN = 1e-12
+#: `fe_stress` alone adds this capacitance to ground on every node and runs this reltol (default 1e-3):
+#: 36 of its 135 units lost the timestep in an array cell's capacitor branch without them. The deck reads
+#: levels, currents and peaks, never a delay.
+FS_CSHUNT = 1e-15
+FS_RELTOL = 3e-3
+#: Fleet hosts a front-end deck's units are sharded over: the first fleet run of `fe_lat` (225 units)
+#: hit the whole-job ceiling and `fe_det` was interrupted as one job.
+FE_HOSTS = {"fe_det": 3, "fe_lat": 8, "fe_stress": 2}
 
 
 #: ---- the front end's decks (issue #815) ----
