@@ -392,6 +392,8 @@ class Decks(unittest.TestCase):
             deck = M.fe_deck(name)
             req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3])
             self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
+        self.assertIn(".options rshunt=1e13", self.body("fe_det"))
+        self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-9", self.body("fe_stress"))
 
     def test_stress_uses_actual_instance_and_ports(self):
         body = self.body("fe_stress").lower()
@@ -406,8 +408,13 @@ class Decks(unittest.TestCase):
         self.assertIsNone(limits["minp", "dg"])
         self.assertIsNone(limits["minp", "sb"])
         self.assertIn("etp_mp_rb_top tp_mp_rb_top 0 xfe_in.mp top_in 1", body)
+        self.assertIn("xfe_oib pen_oib vpp_pad vpp_pad vdd 0 det_oib bd_detect", body)
+        self.assertIn("soib_swp vpp_pad xfe_oib.swp oib_chg 0 oib_sw", body)
+        self.assertIn("etp_oib_mp_rb_top tp_oib_mp_rb_top 0 xfe_oib.mp vpp_pad 1", body)
         names = {m["name"] for m in self.built["fe_stress"][2]}
         self.assertTrue({"max_mp_rb_top", "min_mp_rb_top", "rbp_p2_max", "rbp_s2_p200", "rbp_idle"} <= names)
+        self.assertTrue({"in_pre_rb_top", "in_pre_swp", "oib_pre_vpp", "oib_pre_swp",
+                         "oib_min_sdp_swp", "oib_rbp_min", "oib_rbp_s_p200"} <= names)
         self.assertTrue({"iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd"} <= names)
 
     def test_front_end_stimuli_and_provenance(self):
@@ -703,9 +710,17 @@ class Record(unittest.TestCase):
         row = M.Row("fe_stress", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_STRESS_NAMES, 0.0))
         row.values["min_sdp_swp"] = -7.5
-        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100")
+        row.values["oib_pre_vpp"] = 9.85
+        row.values["oib_pre_sdp"] = 9.848
+        row.values["oib_rbp_min"] = -9.78
+        row.values["oib_min_sdp_swp"] = -9.78
+        row.values["oib_max_swp_vss"] = 11.58
+        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100 abstol=1e-9")
         record = RENDER.render(RECORD_ID, {"fe_stress": res}, {**PROV, "decks": ["fe_stress"]}, None)
         self.assertIn("pn 7.5 **MISS** / 6 V", record)
+        self.assertIn("pn 9.78 **MISS** / 6 V", record)
+        self.assertIn("ds 11.58 **MISS** / 10 V", record)
+        self.assertIn("OI-B charged-chain re-enable at 9.85 V", record)
         self.assertIn("rating unknown", record)
         self.assertEqual(list(CMT.mismatches(record)), [])
         self.assertAlmostEqual(RENDER.time_over([(0, -8), (8, 8)], 6), 2)

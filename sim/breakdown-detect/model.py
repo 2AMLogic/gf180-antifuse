@@ -148,7 +148,7 @@ FE_GMIN = 1e-12
 #: At most 75/29/68 units share a job. With 120 s of overhead, fitting the
 #: 3600 s ceiling requires average serial unit times below 46/120/51 s.
 #: The per-unit timeout does not guarantee these rates on the Spot fleet.
-FE_HOSTS = {"fe_det": 3, "fe_lat": 8, "fe_stress": 2}
+FE_HOSTS = {"fe_det": 4, "fe_lat": 8, "fe_stress": 4}
 
 
 #: ---- the front end's decks (issue #815) ----
@@ -205,9 +205,12 @@ FS_T0 = 1e-7                        # first enable
 FS_P1_NS = 200.0                    # PROG_EN high
 FS_GAP_NS = 1100.0                  # PROG_EN low: the open dividers follow the floating line
 FS_P2_NS = 200.0                    # re-enable
+FS_OIB_CHG_NS = 1000.0              # end of OI-B precharge (400 ns before re-enable)
+FS_OIB_WIN_NS = 1100.0              # start of OI-B stress window (free 9.85 V idle + re-enable)
 FS_SAMPLE_NS = tuple(range(0, 201, 2))  # both 200 ns pulses, for time over the poly designation
 FS_VPP = ("vdd", 9.5, 9.85)
 RES_ELEMENTS = ("rtp1", "rtp2", "rbp", "rtn1", "rtn2", "rbn")
+CHAIN_NODES = ("mp", "sdp", "swp", "mn", "sdn", "swn")
 FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus blank release
 
 
@@ -593,6 +596,11 @@ FE_STRESS_NAMES = frozenset(
      *(f"{k}_p{w}_{op}" for k in RES_ELEMENTS for w in (1, 2) for op in ("min", "max")),
      *(f"{k}_s{w}_{ttag(t)}" for k in RES_ELEMENTS for w in (1, 2) for t in FS_SAMPLE_NS),
      *(f"{k}_idle" for k in RES_ELEMENTS),
+     *(f"in_pre_{n}" for n in ("rb_top", "bl", *CHAIN_NODES)),
+     "oib_pre_vpp", *(f"oib_pre_{n}" for n in CHAIN_NODES),
+     *(f"oib_{op}_{p.probe}" for p in TERMINALS for op in ("min", "max")),
+     *(f"oib_{k}_{op}" for k in RES_ELEMENTS for op in ("min", "max")),
+     *(f"oib_{k}_s_{ttag(t)}" for k in RES_ELEMENTS for t in FS_SAMPLE_NS),
      "vddf_max", "pen_max"))
 EXPECTED_NAMES = {"sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
 
