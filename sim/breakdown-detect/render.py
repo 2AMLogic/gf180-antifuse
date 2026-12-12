@@ -586,7 +586,7 @@ def timing_rows(row):
     """Trip and offset at the comparator, latency and hold at the digital high threshold."""
     vdd = row.supply["vdd"]
     high = M.BD_HIGH_FRAC * vdd
-    ramp_times = (0, *M.FE_RAMP_SAMPLES_NS)
+    ramp_times = (0, *row.ramp_samples_ns)
     cmp = samples(row, "r_cmp", ramp_times)
     taps = samples(row, "r_d", ramp_times)
     trip = None
@@ -597,7 +597,7 @@ def timing_rows(row):
             trip_text = "asserted at zero **MISS**"
             offset = "no trip edge"
         elif t is None:
-            trip_text = "no trip through 0.52 V **MISS**"
+            trip_text = f"no trip through {ramp_times[-1] * M.FE_RAMP_K:g} V **MISS**"
             offset = "no trip edge"
         else:
             trip = t * M.FE_RAMP_K
@@ -612,8 +612,10 @@ def timing_rows(row):
             delay = "missing"
         elif trace[0][1] > M.BD_LOW_V:
             delay = "not low before step"
-        elif trip is None or trip >= level:
-            delay = "no measured input crossing"
+        elif trip is None:
+            delay = "trip threshold unavailable"
+        elif level < trip:
+            delay = "step below measured threshold"
         else:
             rise = crossing(trace, high)
             if rise is None:
@@ -720,8 +722,7 @@ def worst_pair(entries, rated):
     return text
 
 
-def stress_tables(res):
-    rows = select(res.rows, vpp=M.PAD_BOUND_V)
+def device_stress_table(rows, prefix=""):
     by_device = {}
     for p in M.TERMINALS:
         by_device.setdefault(p.device, []).append(p)
@@ -730,7 +731,7 @@ def stress_tables(res):
         peaks = []
         for pair in pairs:
             for r in rows:
-                value = absolute_peak(r, f"min_{pair.probe}", f"max_{pair.probe}")
+                value = absolute_peak(r, f"{prefix}min_{pair.probe}", f"{prefix}max_{pair.probe}")
                 if value is not None:
                     peaks.append((value, pair, r))
         if len(peaks) != len(pairs) * len(rows) or not peaks:
@@ -741,6 +742,12 @@ def stress_tables(res):
         unknown = [p for p in peaks if p[1].limit is None]
         devices.append([name, pair.model, f"{pair.pins} {value:.4g}", M.setting(r),
                         worst_pair(rated, True), worst_pair(unknown, False)])
+    return table(["Device", "Model", "Largest pair [V]", "Corner", "Worst rated pair / limit",
+                  "Largest pair with unstated rating"], devices)
+
+
+def stress_tables(res):
+    rows = select(res.rows, vpp=M.PAD_BOUND_V)
     phases = []
     for r in rows:
         for name in M.RES_ELEMENTS:
@@ -752,10 +759,38 @@ def stress_tables(res):
             idle = r.get(f"{name}_idle")
             phases.append([M.setting(r), name, *cells[:2],
                            checked(None if idle is None else abs(idle), high=M.RES_RATING_V), *cells[2:]])
-    return [table(["Device", "Model", "Largest pair [V]", "Corner", "Worst rated pair / limit",
-                   "Largest pair with unstated rating"], devices), "",
+    pre_rows = []
+    for r in rows:
+        in_nodes = [r.get(f"in_pre_{n}") for n in ("rb_top", "bl", *M.CHAIN_NODES)]
+        oib_nodes = [r.get("oib_pre_vpp"), *(r.get(f"oib_pre_{n}") for n in M.CHAIN_NODES)]
+        in_span = "missing" if None in in_nodes else f"{min(in_nodes):.4g}..{max(in_nodes):.4g}"
+        pre_rows.append([M.setting(r), checked(r.get("in_pre_rb_top")), checked(r.get("in_pre_bl")), in_span,
+                         *(checked(v) for v in oib_nodes)])
+    oib_phases = []
+    for r in rows:
+        for name in M.RES_ELEMENTS:
+            peak = absolute_peak(r, f"oib_{name}_min", f"oib_{name}_max")
+            trace = samples(r, f"oib_{name}_s", M.FS_SAMPLE_NS)
+            oib_phases.append([M.setting(r), name, checked(peak, high=M.RES_RATING_V),
+                               checked(time_over(trace, M.RES_RATING_V))])
+    return [device_stress_table(rows), "",
             table(["Corner", "Element", "First peak [V]", "Time >6 V [ns]", "End of idle [V]",
-                   "Re-enable peak [V]", "Time >6 V [ns]"], phases)]
+                   "Re-enable peak [V]", "Time >6 V [ns]"], phases), "",
+            "### OI-B charged-chain re-enable at 9.85 V", "",
+            "Pre-re-enable node voltages sampled at 1399 ns (1 ns before re-enable). "
+            "On the committed 3x3 path (`xfe_in`), charge sharing between the floating line and the open "
+            "divider capacitances equalizes both chains near 5 V. The dedicated OI-B instance (`xfe_oib`) "
+            "precharges both divider chains to 9.85 V (`vpp_pad`) through 1000 ns, then releases the "
+            "precharge switches (Roff = 1e15 Ω) for 390 ns of free settling before re-enable at 1400 ns.", "",
+            table(["Corner", "Path RB_TOP [V]", "Path BL [V]", "Path chain span [V]",
+                   "OI-B VPP [V]", "OI-B mp [V]", "OI-B sdp [V]", "OI-B swp [V]",
+                   "OI-B mn [V]", "OI-B sdn [V]", "OI-B swn [V]"], pre_rows), "",
+            "Largest terminal-pair voltage per device on `xfe_oib` over the free charged idle and re-enable "
+            "window (1100–1601 ns) at the 9.85 V pin.", "",
+            device_stress_table(rows, prefix="oib_"), "",
+            "Peak and duration above the 6.0 V body designation across each divider resistor element on "
+            "`xfe_oib` during re-enable (1400–1600 ns, 2 ns grid for duration).", "",
+            table(["Corner", "Element", "OI-B peak [V]", "Time >6 V [ns]"], oib_phases)]
 
 
 def render_front_end(rid, results, prov, note, supersedes):
@@ -794,6 +829,8 @@ def front_end_sections(results):
            "The asymmetric 10 V FETs and MIM delay capacitors use their typical model sections.", "",
            "Solver options from the saved front-end decks. gmin is the junction conductance in S. "
            "rshunt references floating nodes to ground (1e13 Ω draws about 1 pA per node at the pad bound). "
+           "abstol defaults to 1e-12 A when omitted; `fe_stress` uses 1e-8 A with C-infinity 10 ps enable "
+           "edges so idle unselected-cell moscap internal branches do not collapse the timestep. "
            "When omitted, cshunt defaults to 0 F and reltol to 1e-3.", "",
            table(["Deck", "ngspice options"], [[f"`{name}`", f"`{results[name].solver_options}`"]
                                               for name in M.FE_DECKS if name in results]), ""]
@@ -874,17 +911,16 @@ def front_end_sections(results):
                 table(["Corner", "RB_TOP chain ≤6.5 µA", "BL chain ≤6.5 µA"], chains), ""]
     if stress:
         out += ["## Device stress at the 9.85 V pin", "",
-                "Peaks use absolute terminal differences over the entire two-pulse transient, "
-                "including pre-enable and the idle gap. Shorted pins have zero difference. "
-                "The 3.3 V devices use the decision record's +10% rail allowance. The asymmetric "
-                "device's gate oxide (OI-A) and poly-to-substrate ratings (OI-5) remain open. "
+                "Peaks use absolute terminal differences over the entire two-pulse transient on the "
+                "committed intact path (`xfe_in`), including pre-enable and the idle gap. Shorted pins "
+                "have zero difference. The 3.3 V devices use the decision record's +10% rail allowance. "
+                "The asymmetric device's gate oxide (OI-A) and poly-to-substrate ratings (OI-5) remain open. "
                 "The delay capacitors are MIM devices in the schematic, a deviation from the "
                 "decision's device table. Their plate rating is unstated there. The six chain "
                 "elements also show estimated time above their 6 V body designation on each pulse, "
                 "interpolated on a 2 ns grid. The peaks are simulator extrema. The end-of-idle "
-                "readings are voltage drops across resistor bodies. Establishing the OI-B condition "
-                "requires both chains to be charged to 9.85 V before re-enable. These differential "
-                "readings alone cannot establish their absolute voltage.", "",
+                "readings are voltage drops across resistor bodies; absolute pre-enable node voltages "
+                "and the fully charged 9.85 V OI-B verification (`xfe_oib`) follow in the subsection below.", "",
                 *stress_tables(stress), ""]
     return out
 
