@@ -31,22 +31,62 @@ re-enable on the intact path at 135 settings. The record compares the
 9.85 V pin results with the device limits in the decision record.
 Single-corner `--probe` runs are diagnostics and produce no record.
 
-### Solver conditions and the re-enable control
+### Solver conditions, OI-B verification, and schematic front-end record
 
 Both signature decks (`sig_bl`, `sig_pl`) use gmin = 1e-13 S. The three
-front-end decks (`fe_det`, `fe_lat`, `fe_stress`) use gmin = 1e-12 S.
-All use the ngspice defaults of cshunt = 0 F and reltol = 1e-3.
-`fe_stress` also uses rshunt = 1e13 Ω and itl4 = 100. The record reports
-the options from each saved front-end circuit body so a deferred run keeps
-the settings with which it was simulated.
+front-end decks (`fe_det`, `fe_lat`, `fe_stress`) use gmin = 1e-12 S and keep
+the ngspice defaults of cshunt = 0 F and reltol = 1e-3. `fe_det` adds
+rshunt = 1e13 Ω and a 1 Ω source impedance on `BPEN` to eliminate floating-node
+and zero-impedance B-source branch collapses at 125 °C. `fe_stress` adds
+rshunt = 1e13 Ω, itl4 = 100, abstol = 1e-8 A, C-infinity 10 ps enable edges,
+and a 1 Ω source impedance on `BPEN` / `BPEN_OIB` so idle unselected-cell
+`cap_nmos_03v3` internal branches (`vcurrmeasc_moscap#branch`) do not collapse
+the timestep at −40 °C (`VPP = VDD`). The record reports the options from each
+saved front-end circuit body so a deferred run keeps the settings with which it
+was simulated.
+
+The published schematic front-end record
+[`20261212-044106-664e2b0`](records/20261212-044106-664e2b0.md) covers all 585
+units (`fe_det` 225/225, `fe_lat` 225/225, `fe_stress` 135/135), every unit
+carrying all expected readings and zero engine diagnostics. Key findings against
+`spec/breakdown-detect-decision.md` section 6 (no target relaxed):
+
+- **Trip point & timing (`fe_lat`, ideal sources)**: 186/225 units trip within
+  0–0.52 V (0.4252–0.5192 V; 39/225 do not trip by 0.52 V; 204/225 miss
+  0.15–0.45 V). Comparator offset passes 186/186 (2.892–4.686 mV vs ≤15 mV).
+  Assertion width passes 225/225 (held through `PROG_EN` fall at 450 ns,
+  ≥184 ns). Blank release spans 14.49–34.30 ns (45/225 miss ≤30 ns). Post-blank
+  latency misses ≤20 ns on all 186 tripping units (34.63–48.83 ns at `zm3`,
+  279–384 ns at `zp3`), confirming the section 5.1 tap-lag feasibility gap.
+- **Detection on the committed path (`fe_det`)**: pre-enable output passes
+  225/225 (≤1.51 µV vs ≤0.3 V). All 7/7 post-breakdown filament draws
+  (`zm3..zp3`) read ≥0.8 VDD at 50 ns and settled 100–120 ns across all 225/225
+  units. The intact cell false-detects on 225/225 units because blanking
+  releases 45–49 ns before the intact comparator recovers from the line-charging
+  transient. Divider chain currents at 9.85 V pass 45/45 (`RB_TOP` ≤6.316 µA,
+  `BL` ≤6.283 µA vs ≤6.5 µA).
+- **Quiescent current (`fe_stress`)**: `VPP` off (≤0.0416 µA vs ≤0.1 µA),
+  `VDD` off (≤0.0885 µA vs ≤1.0 µA), and `VPP` on (≤12.52 µA vs ≤15 µA) pass
+  135/135; `VDD` on reaches 284.1 µA (52/135 miss ≤50 µA).
+- **Device stress & OI-B at 9.85 V (`fe_stress`)**: on the committed intact 3x3
+  path (`xfe_in`), first-enable transients (OI-C) drive `RTP1` to 8.163 V and
+  `RTN1` to 7.352 V across their 6.0 V bodies, and 3.3 V stages see capacitive
+  overshoots above 3.63 V at `VDD = 3.63 V` (worst `MND1A` ds 4.300 V). Charge
+  sharing during the idle gap leaves `xfe_in` inputs and divider nodes near 5 V
+  before re-enable. The dedicated OI-B instance (`xfe_oib`) precharges all six
+  divider nodes to 9.8471–9.8494 V before re-enable (`VPP = 9.8500 V`): at
+  re-enable `RBP` peaks at 9.840 V (>6 V for up to 22.65 ns) and `RBN` peaks at
+  9.841 V (>6 V for up to 23.96 ns), `XMXSWP`/`XMXSWN` drains bootstrap to
+  11.892 V / 11.873 V (>10.0 V rating), and `XMINP`/`XMINN` reach 9.851 V
+  gate-to-bulk (OI-A unstated gate-oxide rating).
 
 A single-corner control used ngspice 47, the typical bundle, 27 °C,
 VDD = 3.30 V and VPP = 9.85 V. To reproduce it, run
 `python3 sim/breakdown-detect/run_experiment.py --probe fe_stress --corner typical:27 --point 5`.
 Rerun that local request with only `cshunt=1e-15 reltol=0.003` appended to
 the stress deck's second `.options` card. Both configurations converged
-with all 1,451 deck measurements. The table shows the largest absolute
-change in each group. The resistor readings retain their probe polarity.
+with all deck measurements. The table shows the largest absolute
+change in each group on the earlier PWL stress deck. The resistor readings retain their probe polarity.
 
 | Measurement group | Reading with largest change | Default cshunt and reltol | 1 fF and 0.003 |
 |---|---|---:|---:|
@@ -55,25 +95,11 @@ change in each group. The resistor readings retain their probe polarity.
 | 24 resistor extrema over the two pulses | `rbp_p2_max` | 2.10331 V | 1.95610 V |
 | Six end-of-idle body drops | `rtp1_idle` | −2.93827 mV | −3.66999 mV |
 
-Three of 216 rated terminal pairs exceeded their limits in both runs.
-With the deck settings, RTP1 and RTN1 reached 8.024 V and 7.250 V across
-their 6.0 V bodies. MND1A reached 3.863 V drain-to-source against 3.63 V.
 The 157 mV change in switch-drain peak rules out using the added shunt
 and looser tolerance for rating evidence. A third run varied only gmin,
 from 1e-12 S to 1e-13 S with default cshunt and reltol. The largest change
 among the 198 terminal extrema was 6.26 mV, and all rating verdicts agreed at
 this corner.
-
-The six small `_idle` readings show that the resistors in each chain had
-nearly equal terminal voltages before re-enable. To check the absolute
-charge, the control also sampled `top_in`, `bot_in` and the six divider
-nodes (`mp`, `sdp`, `swp`, `mn`, `sdn` and `swn` inside `xfe_in`) at 1.399 µs,
-1 ns before the second enable. With the deck settings, the two inputs
-were both 5.0374 V and the six nodes spanned 5.0311–5.0375 V. With the
-added shunt and looser tolerance the nodes spanned 5.0207–5.0293 V.
-At this corner the second pulse therefore tests re-enable near 5 V.
-The decision record's OI-B case with both chains charged to 9.85 V
-remains open.
 
 ## Results so far
 
