@@ -220,7 +220,8 @@ def fe_det_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
                                 "the intact copy and one formed copy per filament draw, z = -3 .. +3", fe=True).rstrip()]
     L.append(".options rshunt=1e13")
     supplies(L)
-    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en 0 V = 'v(vdd)*({step(M.T0)})'"]
+    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en_s 0 V = 'v(vdd)*({step(M.T0)})'",
+          "RPEN prog_en_s prog_en 1"]
     meas: list[dict] = []
     t0 = M.T0
     deadline = t0 + M.DEADLINE_NS * 1e-9
@@ -344,13 +345,15 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     t2 = t1 + M.FS_GAP_NS * 1e-9
     t3 = t2 + M.FS_P2_NS * 1e-9
     w_edge = M.TRP_PS * 1e-12
-    L.append(f"BPEN prog_en 0 V = 'v(vdd)*({smooth_step(t0, w_edge)} - {smooth_step(t1, w_edge)} "
-             f"+ {smooth_step(t2, w_edge)} - {smooth_step(t3, w_edge)})'")
+    L += [f"BPEN prog_en_s 0 V = 'v(vdd)*({smooth_step(t0, w_edge)} - {smooth_step(t1, w_edge)} "
+          f"+ {smooth_step(t2, w_edge)} - {smooth_step(t3, w_edge)})'",
+          "RPEN prog_en_s prog_en 1"]
     path(L, "bl", "in", None)
     front_end(L, "in")
     t_chg = M.FS_OIB_CHG_NS * 1e-9
     t_win = M.FS_OIB_WIN_NS * 1e-9
-    L += [f"BPEN_OIB pen_oib 0 V = 'v(vdd)*({smooth_step(t2, w_edge)} - {smooth_step(t3, w_edge)})'",
+    L += [f"BPEN_OIB pen_oib_s 0 V = 'v(vdd)*({smooth_step(t2, w_edge)} - {smooth_step(t3, w_edge)})'",
+          "RPEN_OIB pen_oib_s pen_oib 1",
           f"BOIB_CHG oib_chg 0 V = '1 - {smooth_step(t_chg, 10e-9)}'",
           ".model oib_sw SW(Ron=1k Roff=1e15 Vt=0.5 Vh=0.05)",
           "XFE_OIB pen_oib vpp_pad vpp_pad vdd 0 det_oib bd_detect",

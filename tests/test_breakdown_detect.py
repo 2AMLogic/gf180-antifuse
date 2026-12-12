@@ -393,7 +393,10 @@ class Decks(unittest.TestCase):
             req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3])
             self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
         self.assertIn(".options rshunt=1e13", self.body("fe_det"))
+        self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_det"))
         self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-9", self.body("fe_stress"))
+        self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_stress"))
+        self.assertIn("RPEN_OIB pen_oib_s pen_oib 1", self.body("fe_stress"))
 
     def test_stress_uses_actual_instance_and_ports(self):
         body = self.body("fe_stress").lower()
