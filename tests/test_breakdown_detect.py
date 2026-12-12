@@ -436,6 +436,10 @@ class Decks(unittest.TestCase):
             self.assertIn(f"xfe_{tag} pen vpp_pad bl_{tag} vdd 0 det_{tag} bd_detect", lat)
         self.assertIn("sseen vdd seen hfrac 0 high_seen", lat)
         names = {m["name"]: m["spice"] for m in self.built["fe_lat"][2]}
+        self.assertIn("min(2.000000e+05*max(time-1.200000e-06,0), 0.65)", lat)
+        for probe in ("r_cmp_p3250", "r_d_p3250"):
+            self.assertIn("AT=4.450000e-06", names[probe])
+        self.assertGreater(DECKS.stop_of(M.fe_deck("fe_lat")), 4.45e-6)
         for name, node in (("r_vdd", "vdd"), ("r_vpp", "vpp_pad"), ("r_bl", "bl_r")):
             self.assertIn(f"FIND v({node})", names[name])
 
@@ -647,6 +651,40 @@ class Decks(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class Record(unittest.TestCase):
+    def test_extended_ramp_resolves_large_step_delays_above_the_old_ceiling(self):
+        row = M.Row("fe_lat", "sf", "sf", -40, {"vdd": 3.63, "vpp": 9.85}, "pass",
+                    dict.fromkeys(M.FE_LAT_NAMES, 0.0))
+        for ns in M.FE_RAMP_SAMPLES_NS:
+            row.values[f"r_cmp_{M.ttag(ns)}"] = 3.63 if ns >= 2800 else 0.0
+        for ns in M.FE_LAT_SAMPLE_NS:
+            row.values[f"l_zm3_bd_{M.ttag(ns)}"] = 3.63 if ns >= 51 else 0.0
+        timing, delays = RENDER.timing_rows(row)
+        self.assertAlmostEqual(float(timing[1].split()[0]), 0.559)
+        self.assertEqual(delays[1], "50.8 **MISS** / 1.016")
+        self.assertEqual(delays[-1], "step below measured threshold")
+
+        del row.values["r_cmp_p2800"]
+        self.assertFalse(row.has_readings)
+        timing, delays = RENDER.timing_rows(row)
+        self.assertEqual(timing[1], "missing")
+        self.assertEqual(delays[1:], ["trip threshold unavailable"] * 7)
+
+    def test_original_saved_ramp_uses_its_own_sample_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bdir = root / "fe_lat"
+            bdir.mkdir()
+            body = ".options gmin=1e-12\nBRB_R bl_r 0 V = 'v(vpp_pad) - min(2e5*max(time-1.2e-6,0), 0.52)'\n"
+            (bdir / "body.spice").write_text(body)
+            report = {"status": "pass", "corners": [{"supply_v": {"vdd": 3.63, "vpp": 9.85},
+                      "measurements": [{"name": key, "value": 0.0} for key in M.FE_LAT_052_NAMES]}]}
+            (bdir / "report.json").write_text(json.dumps(report))
+            row, = RE.saved_results(root, ["fe_lat"])["fe_lat"].rows
+            self.assertTrue(row.has_readings)
+            timing, delays = RENDER.timing_rows(row)
+            self.assertEqual(timing[1], "no trip through 0.52 V **MISS**")
+            self.assertEqual(delays[1:], ["trip threshold unavailable"] * 7)
+
     def test_front_end_timing_distinguishes_target_misses_from_absent_readings(self):
         row = M.Row("fe_lat", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_LAT_NAMES, 0.0))

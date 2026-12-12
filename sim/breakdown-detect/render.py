@@ -586,7 +586,7 @@ def timing_rows(row):
     """Trip and offset at the comparator, latency and hold at the digital high threshold."""
     vdd = row.supply["vdd"]
     high = M.BD_HIGH_FRAC * vdd
-    ramp_times = (0, *M.FE_RAMP_SAMPLES_NS)
+    ramp_times = (0, *row.ramp_samples_ns)
     cmp = samples(row, "r_cmp", ramp_times)
     taps = samples(row, "r_d", ramp_times)
     trip = None
@@ -597,7 +597,7 @@ def timing_rows(row):
             trip_text = "asserted at zero **MISS**"
             offset = "no trip edge"
         elif t is None:
-            trip_text = "no trip through 0.52 V **MISS**"
+            trip_text = f"no trip through {ramp_times[-1] * M.FE_RAMP_K:g} V **MISS**"
             offset = "no trip edge"
         else:
             trip = t * M.FE_RAMP_K
@@ -612,8 +612,10 @@ def timing_rows(row):
             delay = "missing"
         elif trace[0][1] > M.BD_LOW_V:
             delay = "not low before step"
-        elif trip is None or trip >= level:
-            delay = "no measured input crossing"
+        elif trip is None:
+            delay = "trip threshold unavailable"
+        elif level < trip:
+            delay = "step below measured threshold"
         else:
             rise = crossing(trace, high)
             if rise is None:

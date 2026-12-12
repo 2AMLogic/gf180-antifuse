@@ -263,7 +263,7 @@ def fe_lat_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     chains either way, and the leg's own output impedance is ohms against
     Mohm. PROG_EN rises at `FE_T0` on every instance.
 
-    ``r`` (ramp): the trip point and the offset. `S` ramps 0 .. 0.52 V at
+    ``r`` (ramp): the trip point and the offset. `S` ramps from 0 to FE_RAMP_MAX_V at
     `FE_RAMP_K` from `FE_SETTLE_NS` after the rise; the comparator and tap
     difference are sampled every `FE_RAMP_DT_NS`.
     Each latency instance steps to one of the seven recorded drop levels after
@@ -281,7 +281,7 @@ def fe_lat_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     # Every instance's RB_TOP is the swept pad source and its BL is the pad less S(t): as on
     # the path, RB_TOP sits at the top of the ballast and the switched line drops by S.
     L += [f".param t0={fmt(t0)}", f"VTRPS trps 0 DC {M.TRP_PS:g}"]
-    L.append(f"BRB_R bl_r 0 V = 'v(vpp_pad) - min({fmt(M.FE_RAMP_K * 1e9)}*max(time-{fmt(t1)},0), 0.52)'")
+    L.append(f"BRB_R bl_r 0 V = 'v(vpp_pad) - min({fmt(M.FE_RAMP_K * 1e9)}*max(time-{fmt(t1)},0), {M.FE_RAMP_MAX_V:g})'")
     for tag, level in M.STEP_LEVELS:
         L.append(f"BRB_{tag} bl_{tag} 0 V = 'v(vpp_pad) - {fmt(level)}*({step(t1)})'")
     # Independent testbench memory clears S when BD_DET actually asserts, even

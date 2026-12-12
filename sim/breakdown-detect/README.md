@@ -54,15 +54,17 @@ carrying all expected readings and zero engine diagnostics. Key findings against
 - **Trip point & timing (`fe_lat`, ideal sources)**: 186/225 units trip within
   0–0.52 V (0.4252–0.5192 V; 39/225 do not trip by 0.52 V; 204/225 miss
   0.15–0.45 V). Comparator offset passes 186/186 (2.892–4.686 mV vs ≤15 mV).
-  Assertion width passes 225/225 (held through `PROG_EN` fall at 450 ns,
-  ≥184 ns). Blank release spans 14.49–34.30 ns (45/225 miss ≤30 ns). Post-blank
+  All 225 assertion widths satisfy 100 ns. In 204 rows the output stayed high
+  through the `PROG_EN` fall at 450 ns, giving lower bounds of 122.2–217.2 ns.
+  The 21 measured falling edges give widths of 194.3–219.5 ns.
+  Blank release spans 14.49–34.30 ns (45/225 miss ≤30 ns). Post-blank
   latency misses ≤20 ns on all 186 tripping units (34.63–48.83 ns at `zm3`,
   279–384 ns at `zp3`), confirming the section 5.1 tap-lag feasibility gap.
 - **Detection on the committed path (`fe_det`)**: pre-enable output passes
   225/225 (≤1.51 µV vs ≤0.3 V). All 7/7 post-breakdown filament draws
   (`zm3..zp3`) read ≥0.8 VDD at 50 ns and settled 100–120 ns across all 225/225
   units. The intact cell false-detects on 225/225 units because blanking
-  releases 45–49 ns before the intact comparator recovers from the line-charging
+  releases 35.2–62.8 ns before the intact comparator recovers from the line-charging
   transient. Divider chain currents at 9.85 V pass 45/45 (`RB_TOP` ≤6.316 µA,
   `BL` ≤6.283 µA vs ≤6.5 µA).
 - **Quiescent current (`fe_stress`)**: `VPP` off (≤0.0416 µA vs ≤0.1 µA),
@@ -81,7 +83,7 @@ carrying all expected readings and zero engine diagnostics. Key findings against
   gate-to-bulk (OI-A unstated gate-oxide rating).
 
 A single-corner control used ngspice 47, the typical bundle, 27 °C,
-VDD = 3.30 V and VPP = 9.85 V. To reproduce it, run
+VDD = 3.30 V and VPP = 9.85 V. From revision `fb9a3a345` (the PWL stress deck), run
 `python3 sim/breakdown-detect/run_experiment.py --probe fe_stress --corner typical:27 --point 5`.
 Rerun that local request with only `cshunt=1e-15 reltol=0.003` appended to
 the stress deck's second `.options` card. Both configurations converged

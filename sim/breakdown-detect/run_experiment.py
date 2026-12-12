@@ -129,7 +129,7 @@ def evidence_problem(res) -> str | None:
         return problem
     for row in res.rows:
         if not row.has_readings:
-            missing = sorted(n for n in M.expected_names(res.name) if row.get(n) is None)
+            missing = sorted(n for n in row.required_names if row.get(n) is None)
             return f"{res.name} {M.setting(row)}: {len(missing)} missing measurement(s): " + ", ".join(missing[:5])
         if res.name == "fe_lat":
             for node, axis in (("r_vdd", "vdd"), ("r_vpp", "vpp"), ("r_bl", "vpp")):
@@ -148,7 +148,11 @@ def saved_results(root: Path, names) -> dict:
         digest = hashlib.sha256(body).hexdigest()
         if any(job.get("netlist_sha256") not in (None, digest) for job in result.jobs):
             raise ValueError(f"{name}: saved body.spice differs from the simulated netlist")
-        options = [option for line in body.decode().splitlines() if line.lower().startswith(".options ")
+        lines = body.decode().splitlines()
+        if name == "fe_lat" and any(line.startswith("BRB_R ") and line.endswith(", 0.52)'") for line in lines):
+            for row in result.rows:
+                row.ramp_samples_ns = M.FE_RAMP_052_NS
+        options = [option for line in lines if line.lower().startswith(".options ")
                    for option in line.split()[1:]]
         if not any(option.lower().startswith("gmin=") for option in options):
             raise ValueError(f"{name}: missing gmin in saved body.spice")
