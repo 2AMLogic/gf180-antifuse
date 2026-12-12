@@ -827,7 +827,7 @@ def front_end_sections(results):
            "The asymmetric 10 V FETs and MIM delay capacitors use their typical model sections.", "",
            "Solver options from the saved front-end decks. gmin is the junction conductance in S. "
            "rshunt references floating nodes to ground (1e13 Ω draws about 1 pA per node at the pad bound). "
-           "abstol defaults to 1e-12 A when omitted; `fe_stress` uses 1e-9 A with C-infinity 10 ps enable "
+           "abstol defaults to 1e-12 A when omitted; `fe_stress` uses 1e-8 A with C-infinity 10 ps enable "
            "edges so idle unselected-cell moscap internal branches do not collapse the timestep. "
            "When omitted, cshunt defaults to 0 F and reltol to 1e-3.", "",
            table(["Deck", "ngspice options"], [[f"`{name}`", f"`{results[name].solver_options}`"]

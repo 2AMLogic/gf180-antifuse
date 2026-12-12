@@ -394,7 +394,7 @@ class Decks(unittest.TestCase):
             self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
         self.assertIn(".options rshunt=1e13", self.body("fe_det"))
         self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_det"))
-        self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-9", self.body("fe_stress"))
+        self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8", self.body("fe_stress"))
         self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_stress"))
         self.assertIn("RPEN_OIB pen_oib_s pen_oib 1", self.body("fe_stress"))
 
@@ -718,7 +718,7 @@ class Record(unittest.TestCase):
         row.values["oib_rbp_min"] = -9.78
         row.values["oib_min_sdp_swp"] = -9.78
         row.values["oib_max_swp_vss"] = 11.58
-        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100 abstol=1e-9")
+        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100 abstol=1e-8")
         record = RENDER.render(RECORD_ID, {"fe_stress": res}, {**PROV, "decks": ["fe_stress"]}, None)
         self.assertIn("pn 7.5 **MISS** / 6 V", record)
         self.assertIn("pn 9.78 **MISS** / 6 V", record)

@@ -338,7 +338,7 @@ def fe_stress_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_stress: the committed intact path with the front end, two pulses; the "
                                 "terminal-pair stress on first enable and re-enable, and the idle currents", fe=True).rstrip()]
-    L.append(".options rshunt=1e13 itl4=100 abstol=1e-9")
+    L.append(".options rshunt=1e13 itl4=100 abstol=1e-8")
     supplies(L)
     t0 = M.FS_T0
     t1 = t0 + M.FS_P1_NS * 1e-9
