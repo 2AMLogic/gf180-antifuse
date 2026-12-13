@@ -106,7 +106,12 @@ the proposed light-load `VPP` envelope at this block's single `VPP` Metal5 pin
 That interval does **not** overlap the implemented 6.0 V switch and shifter
 rating (gap ≥ 3.50 V). Driving this routed assembly above 6.0 V from **either**
 an on-die pump or an external F1 supply over-stresses `XMSW`, `XMLSP1/2`,
-`XMLSN1/2`, and `read_leg` `XMSW` beyond 6.0 V and `XMCL` beyond 3.3 V; a
+`XMLSN1/2`, and `read_leg` `XMSW` beyond 6.0 V. `XMCL` drain-to-body
+(`leg_mx_cl_db`) exceeds the 3.3 V comparison threshold only at some biases and
+corners: with `ride` drive it does so at nominal (3.48 V at external 9.60 V),
+`high_cold` and `high_hot` (up to 4.03 V) but not at `low_line` or `release`; with
+`VDDH_I = VDD` drive it does so only at `high_hot` (3.50 V external; 3.51 V pump),
+and nominal reaches 2.89 V. The reverse-junction rating of `XMCL` remains open. A
 10 V clamp on `VPP` does not establish device compliance. Additionally, with
 the selector gate bias at `VDDH_I = VDD`, `pg_n06` threshold-drops `BL_1` below
 3 V so the cell does not break down, but the column selectors still see `VPP` on
