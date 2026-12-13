@@ -64,7 +64,7 @@ import_master = _arr32_gen.import_master
 master_path = _arr32_gen.master_path
 selectors = _arr32_gen.selectors
 spice_interface = _arr32_gen.spice_interface
-from regions import I, II, III, pinned_cell_gds  # noqa: E402
+from regions import I, II, III  # noqa: E402
 from route_matrix import cell_calls  # noqa: E402
 from compact.channels import ChannelSpace  # noqa: E402
 from compact.compact_selectors import draw as draw_selector, folded_pass_gate  # noqa: E402
@@ -482,7 +482,7 @@ def _build_clean_hv10_source(name: str, orig_dir: Path, out_dir: Path) -> None:
 def build_region_ii_r0(region, dest: Path) -> None:
     """Build Region II with all 352 10 V access devices at 0° (R0) and 0 CO.4."""
     dest.mkdir(parents=True, exist_ok=True)
-    pitch_x, pitch_y = 12.25, 13.25
+    pitch_x, pitch_y = 12.35, 13.25
     word_y, body_y, spine_x = 5.45, 5.85, -4.00
 
     layout = db.Layout()
@@ -493,7 +493,9 @@ def build_region_ii_r0(region, dest: Path) -> None:
     leaves: dict[str, db.Cell] = {}
     for name in sorted({n for n, _ in calls.values()}):
         src = db.Layout()
-        src.read(str(pinned_cell_gds(name)))
+        src.read(str(LAYOUT / name / f"{name}.gds"))
+        if abs(src.dbu - layout.dbu) > 1e-12:
+            raise ValueError(f"Expected {layout.dbu} um DBU for {name}, got {src.dbu}")
         leaves[name] = clean_10v_cell(
             src.top_cell(), layout, name, is_pmos=False, keep_texts=False
         )
@@ -706,7 +708,7 @@ def build_array_32x32_macro(out_dir: Path) -> tuple[Path, Path]:
     regions_cfg = (
         replace(I, pitch=(7.62, 5.7), body_y=4.55),
         II,
-        replace(III, pitch=(9.38, 5.7), body_y=4.55),
+        replace(III, pitch=(7.80, 5.7), body_y=4.55),
     )
 
     with tempfile.TemporaryDirectory() as tmp_str:

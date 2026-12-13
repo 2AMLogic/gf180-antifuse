@@ -750,7 +750,7 @@
       "economy_report": "sha256:2aacbb5a886a3853636101bd6a2642ec542c4aab30c337fa0cb2e6fd9c4fc762",
       "pad_table": "sha256:2d3aa00f1f69dc21567d7ccac0f348eae6f5f7f195782017237af6b5915f16b9",
       "placed_pad_table": "sha256:367e8953cb76386e50d94632a49587480f50737a9d3a11b7e69c4d2da0b5aae6",
-      "regions": "sha256:e0ef71bb5ee552202340854d684d89330cc1d11c8c9e411d7cea237c8176cb7c"
+      "regions": "sha256:f8167600e3deca405169180d8b9dec3604928805264439e2a0ec1459ee2661fa"
     }
   }
 }

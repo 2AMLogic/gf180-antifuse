@@ -37,13 +37,12 @@ implements 320 Candidate 3 cells in columns 22–31, including the two
 0.84 µm access variants. [Region II](array_region_ii/README.md) implements the
 remaining 352 cells with all four asymmetric-access geometry splits.
 
-The December 13 freeze pins the 12 array cell masters to the copies in
-`array_core/pinned_cells/`. Each is the byte stream from
-`layout/<cell>/<cell>.gds` at commit `d8a254a3`. Regions I–III, the two
-addressed arrays, the MDN.10d orientation control and the demo's cell area
-model use this generation. Its Candidate 3 access-ring padding is 1.29 µm.
-The post-freeze array migration and the new `2.analog` attestation are
-tracked in [#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+The 12 array cell masters come directly from the 1 nm streams in
+`layout/<cell>/<cell>.gds` (with 0.5 µm Candidate 3 access-ring padding).
+Regions I–III, the compact 32 × 32 array, the 3 × 3 array, the demo tops, the
+downstream macros, the MDN.10d orientation control and the demo sizing model all
+build on this 1 nm generation (#858). The pre-migration `array_core/pinned_cells/`
+copies have been removed.
 
 ## Standalone streams on the 1 nm grid
 
@@ -714,8 +713,7 @@ generator's raised `ring_padding_um` 1.29 (see the ring-padding bullet below).
     `DCF.1b` from 1.31 um; at 0.5 um it is down to the four rules every
     standalone cell has.
 
-  The standalone streams use 0.5 µm. The array generators read the
-  pre-regeneration masters in `array_core/pinned_cells/` until #858.
+  The standalone streams and array generators all use 0.5 µm (#858).
 - **Pitch.** The first placement at 4.2 um (candidate 1's pitch) violated
   `nwell.space.1` and `nplus.space.1`; the committed cell used 4.8 um. With
   the raised acc-ring padding the access ring moves out on all four sides by

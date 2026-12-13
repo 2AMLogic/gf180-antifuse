@@ -25,7 +25,7 @@ allowance adds 19 µm to the compact model's core height at N = 3.
 
 **Host request for the placed BL-driven baseline.** The nine-site core measures
 **423 × 521 µm (220,383 µm²)** with the routed N=3 digital macro, the routed
-legs and the 190.63 × 510.36 µm array with its selectors. The top places
+legs and the 190.71 × 510.44 µm array with its selectors. The top places
 these blocks and reserves four pad sites. Chip-level routing and signoff are open.
 Issue #595 supplied **about 0.25 mm²** as a starting figure for comparing
 design content on a shared host. The host allocation, charging convention

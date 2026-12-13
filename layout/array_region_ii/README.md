@@ -9,7 +9,7 @@ cap diffusion stripes reach the shared plate. The original schematic uses
 25/50 µm total access width and a 1.0 µm capacitor length.
 [Geometry basis](../../design/geometry-basis.json)
 
-The 292.68 × 1,006.11 µm macro uses a 28 × 32 µm pitch. All 76 public terminals and each of the
+The 292.76 × 1,006.11 µm macro uses a 28 × 32 µm pitch. All 76 public terminals and each of the
 1,408 cell terminals are probed from physical metal, vias and CONTACT.
 The probe verifies the two physical LDNMOS fingers using active, poly and
 the MVSD drain-extension marker. A second independent comparison of every
@@ -66,7 +66,7 @@ the second command's report is [`drc_report.json.gz`](drc_report.json.gz)
 floating-gate checks, the `VSS` missing-tie and net-connectivity checks
 pass; every antenna check is skipped for a missing PDK antenna table, so
 `status` is `not_checked`). Both pin the committed GDS in
-`provenance.input.content_hash` (SHA-256 `149b171e…`). `check.py` reads the
+`provenance.input.content_hash` (SHA-256 `36c587bf…`). `check.py` reads the
 two compressed reports through `../array_core/check_matrix.py` and fails if
 either was produced from a different GDS.
 

@@ -41,9 +41,9 @@ openings**, so a full-die chip-on-board pad-mask check (`KLayout.CheckPadMask
 
 | Variant | Array macro | Digital macro | Measurement cells | Distinct cell masters | Placed array bbox (µm) |
 |---|---|---|---:|---:|---|
-| `array_32x32` (default) | `array_32x32` (`734.08 × 423.56 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 688.000)–(810.080, 1111.560)` |
-| `region_i` | `array_region_i_addressed` (`193.06 × 199.72 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.060, 1059.720)` |
-| `demo_top` | `array_3x3` (`190.63 × 510.36 µm`) | `rtl/pnr/n3/antifuse_digital_top.gds` (`N = 3`) | 9 | 2 | `(76.000, 576.000)–(266.630, 1086.360)` |
+| `array_32x32` (default) | `array_32x32` (`721.42 × 423.56 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 688.000)–(797.420, 1111.560)` |
+| `region_i` | `array_region_i_addressed` (`193.14 × 199.72 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.140, 1059.720)` |
+| `demo_top` | `array_3x3` (`190.71 × 510.44 µm`) | `rtl/pnr/n3/antifuse_digital_top.gds` (`N = 3`) | 9 | 2 | `(76.000, 576.000)–(266.710, 1086.440)` |
 
 Without modifying the standalone characterization artifacts under
 `layout/demo_legs/`, `layout/array_32x32/`, or `layout/cell_candidate*/`, the
