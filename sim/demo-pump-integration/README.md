@@ -1,7 +1,7 @@
 # sim/demo-pump-integration/
 
-Integration and verification benches connecting one high-voltage supply at a
-time to the nine-bit Run 3 demo's routed analog assembly
+Forced-transaction benches connecting one high-voltage supply at a time to
+the nine-bit Run 3 demo's routed analog assembly
 ([`layout/demo_analog`](../../layout/demo_analog/README.md), single `VPP`
 Metal5 pin at `(19.64, 472.65)` µm) under issue #639.
 
@@ -39,9 +39,17 @@ Metal5 pin at `(19.64, 472.65)` µm) under issue #639.
 | On-die pump (`PUMP_WAIT_EN=1`) | `charge_pump_hv.en` | `charge_pump_hv.pgood` | `charge_pump_hv.vout` (isolated from external pad when `EN=0` via 10 V isolation switch if F1/F2 is shared) | Only if F1 bonded pad + isolation switch are present |
 | External F1 fallback (`PUMP_WAIT_EN=0`, **selected for #636**) | unconnected (pump omitted) | tied high / ignored | Bare bonded `VPP` pad (F1) | **Yes** (and wafer probe) |
 
+The table describes the intended controller wiring. The hookup decks drive
+`EN`, `PROG_EN` and `READ_EN` independently and hold the selected row and
+column active. They monitor `PGOOD`. A controller-coupled bench is still
+needed to verify ready-gated programming.
+
 Both 9.60 V fallback transients omit the pump. The separate
 `backfeed_en_low` bench connects the disabled pump to the external source
-and exceeds the 50 µA limit at 10 V in every sentinel corner.
+and exceeds the 50 µA limit at 10 V in every sentinel corner. Its open-output
+case measures the disconnected pump alone. A shared-rail design still needs
+to establish the leg-side idle bias (`VPP ≥ VDD`) with the pump isolated and
+F1 undriven.
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
@@ -61,6 +69,12 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
 | `pump_load_1p8m` | `charge_pump_hv` standalone | **PROVISIONAL** 1.80 mA, 12.75 µs on / 6.4 µs off | Ballast-only hard-short switched load (255 cycles at 20 MHz) |
 | `pump_load_pl113u` | `charge_pump_hv` standalone | **45-corner PL-driven C1** 112.7 µA, 12.75 µs on / 6.4 µs off | Access-device-saturated post-breakdown load from `sim/program-bias-scheme` |
 
+The successful external F1 bench uses an ideal source for `ride` drive.
+It forces `VDDH_I = VDD + VPP` during the program plateau (13.23 V at
+`high_cold`), with a modeled 13.2315 V selected-cell gate-to-bulk peak.
+A realizable fallback still needs a driver that provides the selector bias
+within device limits.
+
 ## Committed evidence
 
 - [`records/pump-integration.md`](records/pump-integration.md) — full per-corner
@@ -70,7 +84,7 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
 - The 40 local measurements on the 1 nm extraction (`23cfc2f2…`) are archived
   in [JSON](records/local-1nm-23cfc2f2.json) and
-  [Markdown](records/local-1nm-23cfc2f2.md). These are also the current
+  [Markdown](records/local-1nm-23cfc2f2.md). The current report uses those
   measurements pending a completed Spot fleet run on this extraction.
 - The pre-migration batch on extraction `91e923af…` is archived byte-for-byte
   in [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).

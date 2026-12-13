@@ -103,10 +103,12 @@ is open (OI-5).
 Under the working contract (PR #640 @ `cf2ff73d`, 2026-12-02 operator ruling),
 the proposed light-load `VPP` envelope at this block's single `VPP` Metal5 pin
 (`(19.64, 472.65)` µm) is **9.50–9.70 V** (9.60 V nominal, clamp ≤ 10.0 V).
-That interval does **not** overlap the implemented 6.0 V switch and shifter
-rating (gap ≥ 3.50 V). Driving this routed assembly above 6.0 V from **either**
-an on-die pump or an external F1 supply over-stresses `XMSW`, `XMLSP1/2`,
-`XMLSN1/2`, and `read_leg` `XMSW` beyond 6.0 V. `XMCL` drain-to-body
+Across all five sentinel corners, the forced hookup runs at external
+9.60 V and with the candidate pump each recorded terminal-pair peaks above
+6.0 V on `XMSW`, `XMLSP1/2`, `XMLSN1/2` and `read_leg.XMSW`. The six
+devices' worst-pair peaks span 9.63–10.65 V in the external runs and
+8.35–10.22 V in the pump runs. The onset voltage for each device remains
+unmeasured. `XMCL` drain-to-body
 (`leg_mx_cl_db`) exceeds the 3.3 V comparison threshold only at some biases and
 corners: with `ride` drive it does so at nominal (3.48 V at external 9.60 V),
 `high_cold` and `high_hot` (up to 4.03 V) but not at `low_line` or `release`; with

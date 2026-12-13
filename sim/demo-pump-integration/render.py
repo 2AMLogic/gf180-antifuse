@@ -48,9 +48,12 @@ def render_markdown(rec: dict) -> str:
         f"- **Extracted #634 analog assembly**: `layout/demo_analog/pex/extracted.spice` "
         f"(sha256 `{rec['extracted_analog_sha256']}`). Topology: **BL-driven** (`VPP -> XMSW (pfet_06v0) -> XRB -> BLG_I -> pg_n06 -> BL_1 -> M_acc (nfet_06v0) -> CN -> XC1 -> PL_1 -> pg_n06 -> PLG_I = VSS`). "
         "The **driven array node** in this routed topology is `BLG_I` / `BL_1` / `CN` (not `PL_r`).",
-        "- **Pin mapping (one supply connected at a time to #634's single `VPP` terminal)**:",
+        "- **Intended pin mapping** (one supply connected at a time to #634's single `VPP` terminal).",
         "  - Pump mode: `antifuse_digital_top.pump_en -> charge_pump_hv.en`, `charge_pump_hv.pgood -> antifuse_digital_top.pump_ready`, `charge_pump_hv.vout -> demo_analog.VPP` ([Metal5 pin](../../../layout/demo_analog/README.md#interface)).",
         "  - External F1 fallback transient: bare bonded `VPP` pad -> `demo_analog.VPP`, with the pump omitted as in the #636 assembly. The separate backfeed bench connects the disabled pump to the fixture and fails the 50 µA limit.",
+        "- **Forced transactions**. The hookup decks drive `EN`, `PROG_EN` and `READ_EN` independently "
+        "and hold the selected row and column active. They monitor `PGOOD`. "
+        "Ready-gated programming still needs verification with the controller in the bench.",
         f"- **Execution**: {ex['passed_count']}/{ex['unit_count']} units passed across 5 PVT sentinel corners "
         f"(backend `{ex['backend']}`, engine `{ex['engine']}` {ex['engine_version']}, klt `{ex['klt_version']}`{job}{models}).",
         "",
@@ -123,6 +126,9 @@ def render_markdown(rec: dict) -> str:
     ext_leg = [res[b][c]["leg_roles"][r]["max_v"] for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9")
                for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
     p8_rec = [res["pump_ride_b1m_vbd8"][c]["measurements"]["vpp_rec_6p4"] for c in M.SENTINELS]
+    ext_ride_high_cold = res["ext_vpp9p6_ride_b1m_vbd9"]["high_cold"]["measurements"]
+    ext_ride_selector_v = rec["sentinels"]["high_cold"]["vdd_v"] + ext_ride_high_cold["vpp_mid"]
+    ext_ride_cell_gb = M.cell_pair_peak(ext_ride_high_cold, "gb")
     _ew = []
     for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9"):
         mv, role, c = max((res[b][c]["leg_roles"][r]["max_v"], r, c) for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl")
@@ -162,7 +168,21 @@ def render_markdown(rec: dict) -> str:
         f"and the cell remained intact under `ride` drive. The largest absolute `RDATA` readback was "
         f"{max(abs(m['vrdata_read']) for m in miss_meas.values()) * 1e6:.1f} µV.",
         f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), reads `|BL_1|` below 2 mV at the single +400 ns sample (an endpoint; no in-band entry or stay time is measured, so no settling time is claimed), and its single `VPP` sample at +6.4 µs reads {min(p8_rec):.3f}–{max(p8_rec):.3f} V, below the 9.50 V contract floor (one endpoint, no timed crossing, so recovery time is not established); however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
-        f"- **External F1 fallback at working contract (`ext_vpp9p6_ride_b1m_vbd9` vs `ext_vpp9p6_vdd_b1m_vbd9`)**: external 9.60 V breaks down the 9.0 V typ cell under `ride` drive (`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA), whereas with the selector gate bias at `VDDH_I = VDD` the `pg_n06` pass gate threshold-drops `BL_1` to 2.16–2.88 V (`st_end = 0.00`). Both cases exceed the 6.0 V limit; the worst device, terminal pair and corner differ per bench: {ext_worst} **The proposed 10 V clamp alone cannot establish device compliance.** In the `VDDH_I = VDD` case the low `BL_1` does not establish selector compliance: the extracted column selectors (`X$68`, `X$71`, `X$74`) see the programming voltage on their common drain (`BLG_I` at 9.60 V; drain-to-body 9.60 V, drain-to-gate about 9.60 V / 6.30 V / 9.60 V at 2.15 µs, nominal corner; these three gate differences are estimates from nominal gate levels, because the deck samples `BLG_I` but not the selector gates simultaneously), exceeding 6 V on the drain-to-body pair. The 9.60 V is the applied bias: an ideal source drives the leg through a zero-volt ammeter, so the pre-pulse, hold and +6.4 µs `VPP` are fixed by construction and say nothing about supply delivery; these two benches support only the downstream (leg and cell) response.",
+        "- **External F1 fallback at 9.60 V**. The forced `ride` bench "
+        "(`ext_vpp9p6_ride_b1m_vbd9`) breaks down the modeled 9.0 V cell "
+        "(`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA). "
+        f"An ideal source forces `VDDH_I = VDD + VPP` during the program plateau "
+        f"({ext_ride_selector_v:.2f} V at `high_cold`), where selected-cell gate-to-bulk peaks at "
+        f"{ext_ride_cell_gb:.4f} V. A realizable fallback still needs a driver that delivers the selector "
+        "bias within device limits. With `VDDH_I = VDD` (`ext_vpp9p6_vdd_b1m_vbd9`), "
+        "the `pg_n06` pass gate drops `BL_1` to 2.16–2.88 V and the cell stays intact (`st_end = 0.00`). "
+        f"Both benches exceed the 6.0 V device limit. {ext_worst} "
+        "In the `VDDH_I = VDD` bench, all three column-selector drains (`X$68`, `X$71`, `X$74`) "
+        "are at 9.60 V on `BLG_I` and exceed the 6 V drain-to-body limit. "
+        "At 2.15 µs in the nominal corner, the estimated drain-to-gate differences are 9.60 V, 6.30 V "
+        "and 9.60 V respectively, using the sampled `BLG_I` and nominal gate levels. "
+        "The ideal external source fixes the pre-pulse, hold and +6.4 µs `VPP` at 9.60 V by construction. "
+        "These benches characterize the downstream leg and cell response at that applied bias.",
         "- **Driven array node at +400 ns**. The routed `BLG_I` and `BL_1` have no active pull-down between "
         "`PROG_EN` falling and `READ_EN` rising. " + " ".join(settle_notes),
         "",
@@ -193,13 +213,13 @@ def render_markdown(rec: dict) -> str:
         "account for about 85 µA at 6 V by Ohm's law. The biased output shunt (`xsh2`) may also "
         "contribute. The bench does not measure individual branch currents.",
         "",
-        "With `EN = 0` and the output open, the separate 9.5 µs samples give "
-        f"`I_DD` of {min(idd_open):.2f}–{max(idd_open):.2f} mA and "
-        f"`VOUT` of **{min(vout_idle):.4f}–{max(vout_idle):.4f} V**, "
-        "below the idle requirement `VPP ≥ VDD` in `spec/leg-design-record.md` §1 item 1. "
-        "Sharing the `VPP` rail between the pump and F1 therefore requires either an on-die 10 V "
-        "series isolation switch (`pg_n10` + `ls_hv10`) or an upstream pump revision with "
-        "high-Z EN-low output that settles ≥ VDD.",
+        "At 9.5 µs, the pump alone with `EN = 0` and an open output draws "
+        f"`I_DD` of {min(idd_open):.2f}–{max(idd_open):.2f} mA. "
+        f"Its `VOUT` is **{min(vout_idle):.4f}–{max(vout_idle):.4f} V**, below `VDD` in every corner. "
+        "A 10 V series isolation switch could block backfeed. "
+        "The leg-side `VPP` would then depend on its idle bias path while F1 is undriven. "
+        "Compliance with `VPP ≥ VDD` (`spec/leg-design-record.md` §1 item 1) remains open "
+        "for an assembled shared-rail circuit.",
         "",
         "## 3. Switched-Load Comparison: PROVISIONAL 1.8 mA Hard-Short Bound vs. 45-Corner PL-Driven C1 Evidence",
         "",
