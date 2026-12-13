@@ -3,7 +3,7 @@
 import klayout.db as db
 from gds_helpers import METALS, VIAS, via, wire, write_gds
 from route_matrix import cell_calls
-from regions import pinned_cell_gds
+from regions import LAYOUT
 from compact.taps import close_spacing
 
 
@@ -17,7 +17,9 @@ def build(region, dest):
         if name in cells:
             continue
         source = db.Layout()
-        source.read(str(pinned_cell_gds(name)))
+        source.read(str(LAYOUT / name / (name + ".gds")))
+        if abs(source.dbu - layout.dbu) > 1e-12:
+            raise ValueError(f"Expected {layout.dbu} um DBU for {name}, got {source.dbu}")
         inst = {i.cell.name: i.cell for i in source.top_cell().each_inst()}
         parts = []
         for part in ("acc", "cap"):
@@ -42,8 +44,8 @@ def build(region, dest):
 
     def row_center(row):
         # The access widths repeat in pairs of rows. Give the boundary where
-        # widths change an extra 0.25 µm for the neighboring 6 V cap oxide.
-        return row * pitch - (0.25 if row % 2 else 0)
+        # widths change an extra 0.27 µm for the neighboring 6 V cap oxide.
+        return row * pitch - (0.27 if row % 2 else 0)
 
     for row in region.rows:
         y = row_center(row)
@@ -58,7 +60,10 @@ def build(region, dest):
                 db.DCellInstArray(access.cell_index(), db.DTrans(1, False, ax, y))
             )
             top.insert(db.DCellInstArray(cap.cell_index(), db.DTrans(cx, cy)))
-            cap_width = round(cap.dbbox().height() - 3.88, 2)
+            cap_gate = db.Region(cap.shapes(layout.layer(22, 0))) & db.Region(
+                cap.shapes(layout.layer(30, 0))
+            )
+            cap_width = round(cap_gate.bbox().height() * layout.dbu, 2)
             top.shapes(layout.layer(166, 5)).insert(
                 db.DBox(cx - 0.1, cy - 0.1, cx + 1.66, cy + cap_width + 0.1)
             )

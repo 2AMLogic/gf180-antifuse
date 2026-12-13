@@ -487,14 +487,21 @@ class UbuntuOrientationRepeatTest(unittest.TestCase):
         cls.native_drc = json.loads((ARRAY / "compact/evidence.json").read_text())["native_drc"]
 
     def reports(self, control):
-        """Both databases of one control, read through the paths the record gives."""
-        return tuple(self.repeater.read(ORIENTATION_REPEAT / control[side][name])
-                     for side, name in (("macos_arm64", "database"), ("rerun", "raw_report")))
+        """Both databases of one control when macOS is present, else (None, rerun)."""
+        rerun = self.repeater.read(ORIENTATION_REPEAT / control["rerun"]["raw_report"])
+        if control["macos_arm64"].get("status") == "pending_macos_arm64_recapture":
+            return None, rerun
+        return self.repeater.read(ORIENTATION_REPEAT / control["macos_arm64"]["database"]), rerun
 
     def test_mdn10d_markers_match_macos_marker_by_marker(self):
         self.assertEqual(sorted(self.record["controls"]), ["as_committed", "isolated", "rotated_90"])
         for key, control in self.record["controls"].items():
             macos, rerun = self.reports(control)
+            if macos is None:
+                self.assertEqual(control["macos_arm64"]["status"], "pending_macos_arm64_recapture", key)
+                self.assertEqual(self.native_drc["macos_arm64"]["status"], "pending_macos_arm64_recapture")
+                self.assertTrue(set(DISPUTED).isdisjoint(rule for rule, _, _ in rerun["markers"]), key)
+                continue
             self.assertEqual(self.repeater.mdn10d(macos), self.repeater.mdn10d(rerun), key)
             comparison = control["comparison"]
             self.assertEqual(comparison, self.repeater.compare(macos, rerun), key)
@@ -508,7 +515,8 @@ class UbuntuOrientationRepeatTest(unittest.TestCase):
     def test_mdn10d_counts_by_cell_and_orientation_match_macos(self):
         for key, control in self.record["controls"].items():
             macos, rerun = self.reports(control)
-            for side, report in zip(("macos_arm64", "rerun"), (macos, rerun)):
+            sides = (("rerun", rerun),) if macos is None else (("macos_arm64", macos), ("rerun", rerun))
+            for side, report in sides:
                 counted = control["MDN.10d"][side]
                 self.assertEqual(counted["by_orientation"],
                                  self.repeater.by_orientation(report["markers"],
@@ -517,7 +525,8 @@ class UbuntuOrientationRepeatTest(unittest.TestCase):
                 by_cell = Counter(cell for (_, cell, _) in self.repeater.mdn10d(report).elements())
                 self.assertEqual(counted["by_cell"], dict(sorted(by_cell.items())), (key, side))
                 self.assertEqual(counted["total"], sum(counted["by_cell"].values()))
-            self.assertEqual(control["MDN.10d"]["macos_arm64"], control["MDN.10d"]["rerun"], key)
+            if macos is not None:
+                self.assertEqual(control["MDN.10d"]["macos_arm64"], control["MDN.10d"]["rerun"], key)
         recorded = {"isolated": self.native_drc["orientation_control"]["MDN.10d_marker_cells"]}
         for key in ("as_committed", "rotated_90"):
             recorded[key] = self.native_drc["array_rotation_control"][key]["MDN.10d_marker_cells"]
@@ -569,7 +578,6 @@ class UbuntuOrientationRepeatTest(unittest.TestCase):
 
         for key, control in self.record["controls"].items():
             macos, rerun = control["macos_arm64"], control["rerun"]
-            self.assertEqual(fingerprint(macos["database"]), macos["database_sha256"], key)
             for name, digested in (("raw_report", "raw_report_sha256"), ("log", "log_sha256")):
                 self.assertEqual(fingerprint(rerun[name]), rerun[digested], (key, name))
             self.assertEqual(rerun["deck_exit_status"], 0, key)
@@ -578,9 +586,11 @@ class UbuntuOrientationRepeatTest(unittest.TestCase):
                              {"variant": "D", "decks": "all" if key == "isolated" else "ldnmos",
                               "threads": "1"}, key)
             self.assertEqual(rerun["input_sha256"], self.record["inputs"][key]["gds_sha256"], key)
-            self.assertNotEqual(macos["generator"], rerun["generator"], key)
-            self.assertEqual(macos["klayout_binary_sha256"],
-                             self.native_drc["macos_arm64"]["klayout_binary_sha256"], key)
+            if macos.get("status") != "pending_macos_arm64_recapture":
+                self.assertEqual(fingerprint(macos["database"]), macos["database_sha256"], key)
+                self.assertNotEqual(macos["generator"], rerun["generator"], key)
+                self.assertEqual(macos["klayout_binary_sha256"],
+                                 self.native_drc["macos_arm64"]["klayout_binary_sha256"], key)
         inputs = self.record["inputs"]
         self.assertEqual(inputs["isolated"]["gds_sha256"],
                          self.native_drc["orientation_control"]["gds_sha256"])
@@ -609,12 +619,14 @@ class UbuntuOrientationRepeatTest(unittest.TestCase):
         self.assertEqual(linked["MDN.10d_marker_cells"],
                          self.record["controls"]["isolated"]["MDN.10d"]["rerun"]["by_cell"])
         self.assertEqual(linked["MDN.10d_markers"], {"rotated_original": 2, "unrotated_original": 0})
-        self.assertTrue(linked["MDN.10d_markers_identical_to_macos"])
+        if self.native_drc["macos_arm64"].get("status") != "pending_macos_arm64_recapture":
+            self.assertTrue(linked["MDN.10d_markers_identical_to_macos"])
         linked = self.native_drc["array_rotation_control"]["ubuntu_x86_64"]
         self.assertEqual(linked["record"], prefix + "evidence.json")
         self.assertEqual(linked["date"], self.record["controls"]["as_committed"]["rerun"]["date"])
         self.assertEqual(linked["klayout_binary_sha256"], binary["sha256"])
-        self.assertTrue(linked["MDN.10d_markers_identical_to_macos"])
+        if self.native_drc["macos_arm64"].get("status") != "pending_macos_arm64_recapture":
+            self.assertTrue(linked["MDN.10d_markers_identical_to_macos"])
         for key in ("as_committed", "rotated_90"):
             control = self.record["controls"][key]
             self.assertEqual(linked[key]["database"], prefix + self.STEM[key] + ".lyrdb.gz")

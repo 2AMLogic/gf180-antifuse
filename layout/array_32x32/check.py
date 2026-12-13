@@ -41,7 +41,7 @@ class Target:
 
 
 TARGET = Target()
-COMPACT_SHORT = ("RSEL_1", "RSEL_2")
+COMPACT_SHORT = ("RSEL_2", "RSEL_3")
 
 
 def source_wiring(target):

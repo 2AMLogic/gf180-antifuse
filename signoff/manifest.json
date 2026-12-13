@@ -4,7 +4,7 @@
   "evidence": {
     "2.analog": {
       "file": "layout/array_32x32/layout.attest.json",
-      "content_hash": "sha256:9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236"
+      "content_hash": "sha256:c6e832b3ca0b3476dcd2c379971d7e07624cc9fcbbc8be4b8ff75f07c4f14c67"
     },
     "3.analog": {
       "file": "layout/cell_candidate1/drc_native_report.json",

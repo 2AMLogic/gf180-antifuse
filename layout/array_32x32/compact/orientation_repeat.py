@@ -221,38 +221,50 @@ def main():
         }
         for made in runs.values():
             key, stem, again = made["key"], made["stem"], made["report"]
-            macos_file = HERE / f"{stem}.lyrdb.gz"
-            macos = read(macos_file)
             for name in (f"{stem}.lyrdb", f"{stem}.log"):
                 raw = (made["directory"] / name).read_bytes()
                 (out / f"{name}.gz").write_bytes(gzip.compress(raw, mtime=0))
-            record["controls"][key] = {
-                "macos_arm64": described(
-                    macos, database=os.path.relpath(macos_file, out), database_sha256=digest(macos_file),
-                    klayout_cli=native_drc[MACOS_RUN]["klayout_cli"],
-                    klayout_binary_sha256=native_drc[MACOS_RUN]["klayout_binary_sha256"],
-                    generator=macos["generator"]),
-                "rerun": described(
-                    again, date=time.strftime("%Y-%m-%d", time.gmtime()),
-                    raw_report=f"{stem}.lyrdb.gz", log=f"{stem}.log.gz",
-                    raw_report_sha256=digest(out / f"{stem}.lyrdb.gz"),
-                    log_sha256=digest(out / f"{stem}.log.gz"),
-                    klayout_cli=version.removeprefix("KLayout "),
-                    klayout_binary_sha256=binary_sha256, deck_exit_status=made["deck_exit_status"],
-                    elapsed_deck_s=made["elapsed_deck_s"], ruby_version=made["ruby_version"],
-                    generator=again["generator"], input_sha256=recorded[key],
-                    deck_sha256=native_drc["deck_sha256"],
-                    deck={"variant": "D", "decks": made["decks"], "threads": "1"}),
-                "comparison": compare(macos, again),
-                "rules_only_in_macos": rules_of(macos["markers"] - again["markers"]),
-                "rules_only_on_this_host": rules_of(again["markers"] - macos["markers"]),
-                "MDN.10d": {
-                    "macos_arm64": mdn10d_summary(macos),
-                    "rerun": mdn10d_summary(again),
-                    "markers_identical": mdn10d(macos) == mdn10d(again),
-                    "counts_identical": mdn10d_summary(macos) == mdn10d_summary(again),
-                },
-            }
+            rerun_desc = described(
+                again, date=time.strftime("%Y-%m-%d", time.gmtime()),
+                raw_report=f"{stem}.lyrdb.gz", log=f"{stem}.log.gz",
+                raw_report_sha256=digest(out / f"{stem}.lyrdb.gz"),
+                log_sha256=digest(out / f"{stem}.log.gz"),
+                klayout_cli=version.removeprefix("KLayout "),
+                klayout_binary_sha256=binary_sha256, deck_exit_status=made["deck_exit_status"],
+                elapsed_deck_s=made["elapsed_deck_s"], ruby_version=made["ruby_version"],
+                generator=again["generator"], input_sha256=recorded[key],
+                deck_sha256=native_drc["deck_sha256"],
+                deck={"variant": "D", "decks": made["decks"], "threads": "1"})
+            macos_pending = native_drc.get(MACOS_RUN, {}).get("status") == "pending_macos_arm64_recapture"
+            if macos_pending:
+                record["controls"][key] = {
+                    "macos_arm64": {"status": "pending_macos_arm64_recapture"},
+                    "rerun": rerun_desc,
+                    "MDN.10d": {
+                        "macos_arm64": None,
+                        "rerun": mdn10d_summary(again),
+                    },
+                }
+            else:
+                macos_file = HERE / f"{stem}.lyrdb.gz"
+                macos = read(macos_file)
+                record["controls"][key] = {
+                    "macos_arm64": described(
+                        macos, database=os.path.relpath(macos_file, out), database_sha256=digest(macos_file),
+                        klayout_cli=native_drc[MACOS_RUN]["klayout_cli"],
+                        klayout_binary_sha256=native_drc[MACOS_RUN]["klayout_binary_sha256"],
+                        generator=macos["generator"]),
+                    "rerun": rerun_desc,
+                    "comparison": compare(macos, again),
+                    "rules_only_in_macos": rules_of(macos["markers"] - again["markers"]),
+                    "rules_only_on_this_host": rules_of(again["markers"] - macos["markers"]),
+                    "MDN.10d": {
+                        "macos_arm64": mdn10d_summary(macos),
+                        "rerun": mdn10d_summary(again),
+                        "markers_identical": mdn10d(macos) == mdn10d(again),
+                        "counts_identical": mdn10d_summary(macos) == mdn10d_summary(again),
+                    },
+                }
         per_cell = {key: {cell: sum(turns.values())
                          for cell, turns in control["MDN.10d"]["rerun"]["by_orientation"].items()}
                     for key, control in record["controls"].items()}
@@ -266,11 +278,16 @@ def main():
             shutil.rmtree(temporary, ignore_errors=True)
     for key, control in record["controls"].items():
         rule = control["MDN.10d"]
-        print(f"{key}: macOS {control['macos_arm64']['total']} markers, "
-              f"this host {control['rerun']['total']}; MDN.10d {rule['macos_arm64']['total']} and "
-              f"{rule['rerun']['total']}, identical {rule['markers_identical']}; only in macOS "
-              f"{control['rules_only_in_macos']}, only here {control['rules_only_on_this_host']} "
-              f"({control['rerun']['elapsed_deck_s']} s deck)")
+        if control["macos_arm64"].get("status") == "pending_macos_arm64_recapture":
+            print(f"{key}: macOS pending recapture, "
+                  f"this host {control['rerun']['total']} markers; MDN.10d {rule['rerun']['total']} "
+                  f"({control['rerun']['elapsed_deck_s']} s deck)")
+        else:
+            print(f"{key}: macOS {control['macos_arm64']['total']} markers, "
+                  f"this host {control['rerun']['total']}; MDN.10d {rule['macos_arm64']['total']} and "
+                  f"{rule['rerun']['total']}, identical {rule['markers_identical']}; only in macOS "
+                  f"{control['rules_only_in_macos']}, only here {control['rules_only_on_this_host']} "
+                  f"({control['rerun']['elapsed_deck_s']} s deck)")
     print(f"rotation control holds: {record['exception_limits']['rotation_control_holds']}")
 
 
