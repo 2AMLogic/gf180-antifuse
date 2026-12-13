@@ -458,7 +458,7 @@ expected rather than a mistake: growing a device width moves that block's
 1.0, 4.65 at 2.0), and the cell top is set by the taller of the two blocks. So
 the x pitch `DX = 4.2` carries over unchanged from `cell_candidate1/` at every
 point -- and is **proved** by each cell's own DRC report, not inferred from the
-block extents. 40.80 / 49.16 um2 sit under the floorplan's 72 um2 estimate row
+block extents. 41.86 / 50.30 um2 sit under the floorplan's 72 um2 estimate row
 for these instances; re-budgeting that row from the measured numbers is the
 floorplan record's follow-up, not this pass.
 
