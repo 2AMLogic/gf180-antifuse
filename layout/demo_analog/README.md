@@ -112,11 +112,14 @@ corners: with `ride` drive it does so at nominal (3.48 V at external 9.60 V),
 `high_cold` and `high_hot` (up to 4.03 V) but not at `low_line` or `release`; with
 `VDDH_I = VDD` drive it does so only at `high_hot` (3.50 V external; 3.51 V pump),
 and nominal reaches 2.89 V. The reverse-junction rating of `XMCL` remains open. A
-10 V clamp on `VPP` does not establish device compliance. Additionally, with
-the selector gate bias at `VDDH_I = VDD`, `pg_n06` threshold-drops `BL_1` below
-3 V so the cell does not break down, but the column selectors still see `VPP` on
-their common drain (above 6 V drain-to-body and drain-to-gate), so that bias does
-not establish selector compliance. Device-compliant programming at the working
+10 V clamp on `VPP` does not establish device compliance. With external
+`VPP = 9.60 V` and `VDDH_I = VDD`, the selected `pg_n06` passes less than 3 V
+to `BL_1` in all five corners. At 2.15 µs in `high_cold`, its common drain
+node `BLG_I` measures 9.60 V relative to `VSS`, above the 6 V drain-to-body
+limit. Using nominal gate levels at this corner gives an estimated 5.97 V
+drain-to-gate on selected column 1 (`X$71`, gate at 3.63 V) and 9.60 V on
+unselected columns 0 and 2 (`X$68` and `X$74`, gates at 0 V). The bench
+samples only `BLG_I` for these estimates. Device-compliant programming at the working
 contract voltage requires a 10 V-tier leg/selector redesign (out of scope for
 #639); per-corner terminal-pair evidence for both supplies is recorded in
 [`sim/demo-pump-integration/`](../../sim/demo-pump-integration/README.md).

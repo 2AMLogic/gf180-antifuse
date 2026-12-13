@@ -127,7 +127,11 @@ def batch_unit_jobs(report: dict, units: list[dict]) -> dict[str, str]:
     else:
         job_id = remote.get("job_id") or remote.get("batch_job_id") or report.get("job_id")
         jobs = {unit["id"]: job_id for unit in units}
+    resumed_ids = (env.get("resume") or {}).get("resumed_ids", [])
     for unit in units:
+        # KLT merges cached completions into the report after submitting the pending units.
+        if unit.get("resumed") or unit["id"] in resumed_ids:
+            raise ValueError(f"{unit['id']}: resumed unit needs its original fleet report")
         if not jobs.get(unit["id"]):
             raise ValueError(f"{unit['id']}: missing batch job ID in report")
     return jobs

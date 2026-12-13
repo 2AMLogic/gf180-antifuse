@@ -73,9 +73,16 @@ def render_markdown(rec: dict) -> str:
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|",
     ]
 
+    clamp_limit = rec["working_contract"]["vpp_clamp_max_v"]
+    clamp_violations = []
     for bench in M.HOOKUP_BENCHES:
         for corner in M.SENTINELS:
             m = res[bench][corner]["measurements"]
+            if m["vpp_peak"] > clamp_limit:
+                clamp_violations.append(
+                    f"  - `{bench}` at `{corner}` peaked at **{m['vpp_peak']:.4f} V**. "
+                    f"The 1.2 µs sample was {m['vpp_pre']:.5f} V."
+                )
             roles = res[bench][corner]["leg_roles"]
             six_v_roles = {r: v for r, v in roles.items() if r != "cl"}
             wr = max(six_v_roles, key=lambda r: six_v_roles[r]["max_v"])
@@ -129,6 +136,7 @@ def render_markdown(rec: dict) -> str:
     bf10 = [res["backfeed_en_low"][c]["measurements"]["i_backfeed_10v_ss"] * 1e3 for c in M.SENTINELS]
     bf6 = [res["backfeed_en_low"][c]["measurements"]["i_backfeed_6v_ss"] * 1e6 for c in M.SENTINELS]
     vout_idle = [res["backfeed_en_low"][c]["measurements"]["vout_en_low_idle"] for c in M.SENTINELS]
+    idd_open = [res["backfeed_en_low"][c]["measurements"]["idd_en_low"] * 1e3 for c in M.SENTINELS]
     l18 = [res["pump_load_1p8m"][c]["measurements"]["vout_hold_min"] for c in M.SENTINELS]
     lpl = [res["pump_load_pl113u"][c]["measurements"]["vout_hold_min"] for c in M.SENTINELS]
     lpl_pg = [res["pump_load_pl113u"][c]["measurements"]["pgood_min"] for c in M.SENTINELS]
@@ -137,6 +145,9 @@ def render_markdown(rec: dict) -> str:
     L += [
         "",
         "Key findings from the loaded transients:",
+        f"- **Leg-input `VPP` transient maximum**. Transient peaks exceeded the {clamp_limit:.1f} V clamp "
+        f"in {len(clamp_violations)} of {len(M.HOOKUP_BENCHES) * len(M.SENTINELS)} hookup cases.",
+        *clamp_violations,
         f"- **Voltage-miss case (`pump_ride_b1m_vbd9`)**: across all 5 sentinel corners the candidate pump delivers light-load `VPP` of **{min(miss_pre):.3f}–{max(miss_pre):.3f} V** (below the working contract's 9.50–9.70 V band), so against sourced typ `V_bd = 9.0 V` breakdown never occurs (`st_end = 0.00`, `RDATA = 0`) even under `ride` selector drive.",
         f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), reads `|BL_1|` below 2 mV at the single +400 ns sample (an endpoint; no in-band entry or stay time is measured, so no settling time is claimed), and its single `VPP` sample at +6.4 µs reads {min(p8_rec):.3f}–{max(p8_rec):.3f} V, below the 9.50 V contract floor (one endpoint, no timed crossing, so recovery time is not established); however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
         f"- **External F1 fallback at working contract (`ext_vpp9p6_ride_b1m_vbd9` vs `ext_vpp9p6_vdd_b1m_vbd9`)**: external 9.60 V breaks down the 9.0 V typ cell under `ride` drive (`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA), whereas with the selector gate bias at `VDDH_I = VDD` the `pg_n06` pass gate threshold-drops `BL_1` to 2.16–2.88 V (`st_end = 0.00`). Both cases exceed the 6.0 V limit; the worst device, terminal pair and corner differ per bench: {ext_worst} **The proposed 10 V clamp alone cannot establish device compliance.** In the `VDDH_I = VDD` case the low `BL_1` does not establish selector compliance: the extracted column selectors (`X$68`, `X$71`, `X$74`) see the programming voltage on their common drain (`BLG_I` at 9.60 V; drain-to-body 9.60 V, drain-to-gate about 9.60 V / 6.30 V / 9.60 V at 2.15 µs, nominal corner; these three gate differences are estimates from nominal gate levels, because the deck samples `BLG_I` but not the selector gates simultaneously), exceeding 6 V on the drain-to-body pair. The 9.60 V is the applied bias: an ideal source drives the leg through a zero-volt ammeter, so the pre-pulse, hold and +6.4 µs `VPP` are fixed by construction and say nothing about supply delivery; these two benches support only the downstream (leg and cell) response.",
@@ -147,7 +158,7 @@ def render_markdown(rec: dict) -> str:
         "",
         "Working contract §6 requires backfeed **≤ 50 µA at 10.0 V** with `EN = 0`, and `spec/leg-design-record.md` §1 item 1 requires idle `VPP ≥ VDD` whenever the program leg is OFF.",
         "",
-        "| Corner | `I_backfeed` @ 10.0 V (SS) | `I_backfeed` @ 10.0 V (peak) | vs. 50 µA limit | `I_backfeed` @ 6.0 V (SS) | Open `VOUT` (`EN=0`) | `I_DD` (`EN=0`) |",
+        "| Corner | `I_backfeed` @ 10.0 V (9.5 µs) | `I_backfeed` @ 10.0 V (peak, 1–10 µs) | 9.5 µs sample vs. 50 µA | `I_backfeed` @ 6.0 V (9.5 µs) | Open `VOUT` (9.5 µs) | Open-output `I_DD` (9.5 µs) |",
         "|---|---:|---:|---|---:|---:|---:|",
     ]
     for corner in M.SENTINELS:
@@ -163,7 +174,20 @@ def render_markdown(rec: dict) -> str:
 
     L += [
         "",
-        f"Direct connection of `charge_pump_hv` (`dfb683c7`) to the F1 external `VPP` pad **fails** the 50 µA @ 10 V backfeed limit at every sentinel corner: the total current into the disabled pump port (`VAM10`, all output branches summed; branch currents are not measured) is **{min(bf10):.2f}–{max(bf10):.2f} mA** at 10.0 V (290×–753× the 50 µA limit). The bandgap and output shunt (`xsh2`) remain biased when `EN = 0` (`I_DD` = 0.40–0.86 mA, measured separately with the output open), so the shunt is a possible contributor; its share of the 10 V current was not measured. At 6.0 V (`VAM6`, also total port current) it is **{min(bf6):.1f}–{max(bf6):.1f} µA**; that is not attributed to individual branches (the nominal 80 kΩ and 620 kΩ dividers account for only about 85 µA at 6 V by Ohm's law), and the 50 µA criterion is applied at its specified 10 V bias. Its open-circuit `EN = 0` idle `VOUT` (**{min(vout_idle):.4f}–{max(vout_idle):.4f} V**) also violates `spec/leg-design-record.md` §1 item 1 (`VPP ≥ VDD`). Sharing the `VPP` rail between the pump and F1 therefore requires either an on-die 10 V series isolation switch (`pg_n10` + `ls_hv10`) or an upstream pump revision with high-Z EN-low output that settles ≥ VDD.",
+        f"At 9.5 µs the 10.0 V F1 pad supplied **{min(bf10):.2f}–{max(bf10):.2f} mA** "
+        "to the disabled pump, exceeding the 50 µA limit at every sentinel corner. "
+        f"At 6.0 V the same sample gives **{min(bf6):.1f}–{max(bf6):.1f} µA**. "
+        "`VAM10` and `VAM6` measure total port current. The nominal 80 kΩ and 620 kΩ dividers "
+        "account for about 85 µA at 6 V by Ohm's law. The biased output shunt (`xsh2`) may also "
+        "contribute. The bench does not measure individual branch currents.",
+        "",
+        "With `EN = 0` and the output open, the separate 9.5 µs samples give "
+        f"`I_DD` of {min(idd_open):.2f}–{max(idd_open):.2f} mA and "
+        f"`VOUT` of **{min(vout_idle):.4f}–{max(vout_idle):.4f} V**, "
+        "below the idle requirement `VPP ≥ VDD` in `spec/leg-design-record.md` §1 item 1. "
+        "Sharing the `VPP` rail between the pump and F1 therefore requires either an on-die 10 V "
+        "series isolation switch (`pg_n10` + `ls_hv10`) or an upstream pump revision with "
+        "high-Z EN-low output that settles ≥ VDD.",
         "",
         "## 3. Switched-Load Comparison: PROVISIONAL 1.8 mA Hard-Short Bound vs. 45-Corner PL-Driven C1 Evidence",
         "",

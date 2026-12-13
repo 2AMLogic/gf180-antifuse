@@ -168,6 +168,16 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires a batch fleet report"):
             pi.batch_unit_jobs({"backend": "local-parallel"}, units)
 
+    def test_collection_rejects_cached_unit_in_mixed_batch_report(self):
+        resume = {"resumed_units": 1, "resumed_ids": ["cached"]}
+        for cached_fields, resume_info in [({"resumed": True}, resume), ({"resumed": True}, {}), ({}, resume)]:
+            with self.subTest(cached_fields=cached_fields, resume_info=resume_info):
+                units = [{"id": "fresh", "resumed": False}, {"id": "cached", **cached_fields}]
+                env = {"remote": {"job_id": "new-job"}, "resume": resume_info}
+                report = {"backend": "batch", "environment": env, "units": units}
+                with self.assertRaisesRegex(ValueError, "cached: resumed"):
+                    pi.batch_unit_jobs(report, report["units"])
+
     def test_cli_help_advertises_the_rendered_deck_count(self):
         runner = ROOT / "sim/demo-pump-integration" / "run_experiment.py"
         expected = f"render all {len(pi.BENCHES) * len(pi.SENTINELS)} sentinel decks"
@@ -201,6 +211,20 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         self.assertTrue(roles["sw"]["over_limit"])
         self.assertEqual(roles["cl"]["worst_pair"], "db")
         self.assertTrue(roles["cl"]["over_limit"])
+
+    def test_clamp_findings_compare_transient_maximum_to_inclusive_limit(self):
+        rec = json.loads(pi.RECORD_JSON.read_text())
+        bench = "pump_ride_b1m_vbd9"
+        corner = "nominal"
+        meas = rec["results"][bench][corner]["measurements"]
+        limit = rec["working_contract"]["vpp_clamp_max_v"]
+        meas["vpp_pre"] = 8.5
+        meas["vpp_peak"] = limit + 0.1
+        case = f"`{bench}` at `{corner}` peaked"
+        self.assertIn(f"{case} at **{meas['vpp_peak']:.4f} V**. The 1.2 µs sample was 8.50000 V.",
+                      pi.render_markdown(rec))
+        meas["vpp_peak"] = limit
+        self.assertNotIn(case, pi.render_markdown(rec))
 
     def test_committed_record_matches_renderer_and_provenance(self):
         self.assertTrue(pi.RECORD_JSON.is_file(), "committed pump-integration.json missing")

@@ -116,4 +116,6 @@ Rendering checks the installed `SOURCES` revision and stages the model files.
 Keep the fleet's `report.json`, per-unit completion records and logs with the
 render's `inputs.json`. Collection checks the deck and input hashes for each
 completed unit and records the fleet job IDs. If the render directory is
-elsewhere, pass its path to `collect --render-dir`.
+elsewhere, pass its path to `collect --render-dir`. Use a fresh output
+directory for the matrix. Collection rejects reports containing resumed units
+because the new job ID only covers the cases submitted in that run.
