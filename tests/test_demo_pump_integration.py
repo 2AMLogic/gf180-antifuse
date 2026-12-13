@@ -150,6 +150,24 @@ class DemoPumpIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "executed inputs"):
                 pi.verify_unit_inputs(run, unit, rendered)
 
+    def test_collection_associates_each_unit_with_its_fleet_job(self):
+        units = [{"id": "first"}, {"id": "second"}]
+        remote = {"job_id": "single-job"}
+        report = {"backend": "batch", "environment": {"remote": remote}}
+        self.assertEqual(pi.batch_unit_jobs(report, units), {"first": "single-job", "second": "single-job"})
+
+        remote.clear()
+        with self.assertRaisesRegex(ValueError, "first: missing batch job ID"):
+            pi.batch_unit_jobs(report, units)
+        remote["shards"] = [{"job_id": "job-a", "unit_ids": ["first"]}]
+        with self.assertRaisesRegex(ValueError, "second: missing batch job ID"):
+            pi.batch_unit_jobs(report, units)
+        remote["shards"].append({"job_id": "job-b", "unit_ids": ["second"]})
+        self.assertEqual(pi.batch_unit_jobs(report, units), {"first": "job-a", "second": "job-b"})
+
+        with self.assertRaisesRegex(ValueError, "requires a batch fleet report"):
+            pi.batch_unit_jobs({"backend": "local-parallel"}, units)
+
     def test_cli_help_advertises_the_rendered_deck_count(self):
         runner = ROOT / "sim/demo-pump-integration" / "run_experiment.py"
         expected = f"render all {len(pi.BENCHES) * len(pi.SENTINELS)} sentinel decks"

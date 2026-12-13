@@ -117,9 +117,24 @@ def verify_unit_inputs(run_dir: Path, unit: dict, provenance: dict) -> None:
         raise ValueError(f"{uid}: executed inputs differ from the render or depend on host models")
 
 
+def batch_unit_jobs(report: dict, units: list[dict]) -> dict[str, str]:
+    env = report.get("environment") or {}
+    if (report.get("backend") or env.get("backend")) != "batch":
+        raise ValueError("Publishing the pump matrix requires a batch fleet report")
+    remote = env.get("remote") or {}
+    if "shards" in remote:
+        jobs = {uid: shard["job_id"] for shard in remote["shards"] for uid in shard["unit_ids"]}
+    else:
+        job_id = remote.get("job_id") or remote.get("batch_job_id") or report.get("job_id")
+        jobs = {unit["id"]: job_id for unit in units}
+    for unit in units:
+        if not jobs.get(unit["id"]):
+            raise ValueError(f"{unit['id']}: missing batch job ID in report")
+    return jobs
+
+
 def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict:
-    by_id: dict[str, tuple[dict, Path]] = {}
-    job_ids: list[str] = []
+    by_id: dict[str, tuple[dict, Path, str]] = {}
     first_report = None
     provenance = None
     for run_dir in [Path(d) for d in run_dirs]:
@@ -130,15 +145,13 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
         report = json.loads((run_dir / "report.json").read_text())
         if first_report is None:
             first_report = report
-        env = report.get("environment") or {}
-        remote = env.get("remote") or {}
-        jid = remote.get("job_id") or remote.get("batch_job_id") or report.get("job_id")
-        if jid and jid not in job_ids:
-            job_ids.append(jid)
-        for u in (report.get("units") or report.get("decks") or []):
-            by_id[u["id"]] = (u, run_dir)
+        units = report.get("units") or report.get("decks") or []
+        jobs = batch_unit_jobs(report, units)
+        for u in units:
+            by_id[u["id"]] = (u, run_dir, jobs[u["id"]])
     report = first_report or {}
     results: dict[str, dict[str, dict]] = {b: {} for b in M.BENCHES}
+    job_ids: list[str] = []
     missing = []
     failed = []
     for bench in M.BENCHES:
@@ -148,7 +161,7 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
             if hit is None:
                 missing.append(uid)
                 continue
-            u, run_dir = hit
+            u, run_dir, job_id = hit
             status = u.get("status")
             if status not in ("pass", "passed", "ok"):
                 failed.append((uid, status))
@@ -163,6 +176,8 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
             if bench in M.HOOKUP_BENCHES:
                 entry["leg_roles"] = M.summarize_roles(meas)
             results[bench][corner] = entry
+            if job_id not in job_ids:
+                job_ids.append(job_id)
     if missing or failed:
         sys.exit(f"incomplete batch run: missing={missing}, failed={failed}")
 
@@ -184,7 +199,7 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
             "engine": report.get("engine") or env.get("engine"),
             "engine_version": env.get("engine_version") or env.get("ngspice_version"),
             "klt_version": (report.get("provenance") or {}).get("klt_version") or env.get("klt_version"),
-            "remote_job_id": ", ".join(job_ids) if job_ids else None,
+            "remote_job_id": ", ".join(job_ids),
             "unit_count": len(M.BENCHES) * len(M.SENTINELS),
             "passed_count": sum(1 for b in results.values() for c in b.values() if c["status"] in ("pass", "passed", "ok")),
         },

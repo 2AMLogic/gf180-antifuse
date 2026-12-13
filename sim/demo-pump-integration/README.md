@@ -68,6 +68,10 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
   modeled cell behavior.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
+- The 40 local measurements on the 1 nm extraction (`23cfc2f2…`) are archived
+  in [JSON](records/local-1nm-23cfc2f2.json) and
+  [Markdown](records/local-1nm-23cfc2f2.md). These are also the current
+  measurements pending a completed Spot fleet run on this extraction.
 - The pre-migration batch on extraction `91e923af…` is archived byte-for-byte
   in [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
   OI-11 uses that batch and the netlist from commit `d1ed1105`.
@@ -92,6 +96,11 @@ attribute unchanged; tests load it under `sim_dpi_runner`.
 
 ## Reproduction
 
+Run from the repository root with the pinned `gf180mcuD` PDK installed
+(open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). The full matrix
+requires a Spot submit host with the AWS CLI, the fleet submit profile, and
+`KLT_BATCH_PROVISION_SCRIPT` pointing to the fleet provisioner.
+
 ```sh
 # Single-corner local probe (records nothing):
 python3 sim/demo-pump-integration/run_experiment.py --probe backfeed_en_low
@@ -103,20 +112,8 @@ klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 ```
 
-The 1 nm record used the same rendered request with the local-parallel backend,
-ngspice 47 and the repository's pinned `gf180mcuD` models (open_pdks
-`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). Rendering checks the installed
-`SOURCES` revision and stages those model files for both backends. Collection
-checks each KLT completion record against the render's `inputs.json` before
-publishing measurements. Keep the render directory with the run, or pass it
-to `collect --render-dir` when collecting an output written elsewhere.
-To reproduce it from the repository root with the PDK installed under
-`~/.ciel`, run:
-
-```sh
-python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
-OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 \
-  klt sim /tmp/pump-int/request.json --backend local-parallel --max-workers 8 \
-  -o /tmp/pump-int/local --report-out /tmp/pump-int/local/report.json
-python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/local
-```
+Rendering checks the installed `SOURCES` revision and stages the model files.
+Keep the fleet's `report.json`, per-unit completion records and logs with the
+render's `inputs.json`. Collection checks the deck and input hashes for each
+completed unit and records the fleet job IDs. If the render directory is
+elsewhere, pass its path to `collect --render-dir`.
