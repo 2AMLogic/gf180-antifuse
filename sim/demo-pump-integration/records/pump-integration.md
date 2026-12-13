@@ -7,8 +7,8 @@
 - **Extracted #634 analog assembly**: `layout/demo_analog/pex/extracted.spice` (sha256 `23cfc2f278e56955dc5ef64c1c85dbfd9bb37b9f76c2c713c17f70f917b559d0`). Topology: **BL-driven** (`VPP -> XMSW (pfet_06v0) -> XRB -> BLG_I -> pg_n06 -> BL_1 -> M_acc (nfet_06v0) -> CN -> XC1 -> PL_1 -> pg_n06 -> PLG_I = VSS`). The **driven array node** in this routed topology is `BLG_I` / `BL_1` / `CN` (not `PL_r`).
 - **Pin mapping (one supply connected at a time to #634's single `VPP` terminal)**:
   - Pump mode: `antifuse_digital_top.pump_en -> charge_pump_hv.en`, `charge_pump_hv.pgood -> antifuse_digital_top.pump_ready`, `charge_pump_hv.vout -> demo_analog.VPP` ([Metal5 pin](../../../layout/demo_analog/README.md#interface)).
-  - External F1 fallback mode: `charge_pump_hv.en = 0` (or pump omitted in the #636 handoff assembly), bare bonded `VPP` pad -> `demo_analog.VPP`.
-- **Execution**: 40/40 units passed across 5 PVT sentinel corners (backend `local-parallel`, engine `ngspice` 47, klt `0.9.2.dev111+g978f7464fae1`).
+  - External F1 fallback transient: bare bonded `VPP` pad -> `demo_analog.VPP`, with the pump omitted as in the #636 assembly. The separate backfeed bench connects the disabled pump to the fixture and fails the 50 µA limit.
+- **Execution**: 40/40 units passed across 5 PVT sentinel corners (backend `local-parallel`, engine `ngspice` 47, klt `0.9.2.dev111+g978f7464fae1`, `gf180mcuD` open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`).
 
 ## Separation of Evidence Classes
 

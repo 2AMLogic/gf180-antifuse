@@ -86,8 +86,9 @@ fifty cards and the array's sixty, fingers separate), 70 nets, 422 series-R
 and 753 C cards (lumped series R per net terminal, net-to-substrate and
 vertical-overlap coupling C), `body_bias: biased`. The nine MOS capacitors
 come out as linear `C` cards (4.4 fF/um^2 x W x L); the post-layout decks
-re-bind them to the PDK model. The post-layout record is
-[`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md).
+re-bind them to the PDK model. The 45-corner, 6 V program and read study used
+the pre-1 nm extraction (`91e923af…`).
+[`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md)
 
 ## VPP device-limit gap against the #640 working contract (#639)
 

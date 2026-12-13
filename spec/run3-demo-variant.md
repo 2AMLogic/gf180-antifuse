@@ -42,8 +42,8 @@ and permission to share pins remain open under #203.
 Full pitch reserves the bond position. LEF charging assumes the host absorbs
 the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
 eight host power pads and shared WL bias. **Defer the area commitment for a
-working program/read path.** The extracted BL-driven baseline failed to
-program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
+working program/read path.** The pre-1 nm extracted BL-driven baseline failed
+to program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
 full-pitch pads is 0.262849 mm² using the routed N=32 digital macro and
 0.248241 mm² using the routed N=3 macro. The latter leaves 1,759 µm² for
 omitted circuitry and routing. A commitment requires a verified operating
@@ -135,7 +135,7 @@ and three column `ls_hv06` / `pg_n06` selector pairs, one `program_leg`
 (`pfet_06v0` high-side switch, VPP-referenced cross-coupled `pfet_06v0` shifter
 and `2 × 7.5 µm` `ppolyf_u_2k_6p0` ballast) and one interlocked `read_leg`
 feeding `sense_in`. The **BL-driven** slice switches `VPP` onto `BL` and
-returns `PL` to `VSS`. With the extracted legs, array and selectors, seven
+returns `PL` to `VSS`. On the pre-1 nm extraction (`91e923af…`), seven
 decks covered 45 PVT corners each at `VPP = 6.0 V` and assumed `V_bd = 8.0 V`.
 
 - With `VDDH_I = VDD` (3.3 V nominal), the NMOS pass gates deliver only

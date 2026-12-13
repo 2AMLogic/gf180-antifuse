@@ -34,10 +34,14 @@ Metal5 pin at `(19.64, 472.65)` µm) under issue #639.
 
 ## Pin mapping (one supply at a time on `demo_analog.VPP`)
 
-| Mode | `antifuse_digital_top.pump_en` | `antifuse_digital_top.pump_ready` | `demo_analog.VPP` source | Packaged external programming? |
+| Mode | `antifuse_digital_top.pump_en` | `antifuse_digital_top.pump_ready` | `demo_analog.VPP` source | External VPP connection |
 |---|---|---|---|---|
 | On-die pump (`PUMP_WAIT_EN=1`) | `charge_pump_hv.en` | `charge_pump_hv.pgood` | `charge_pump_hv.vout` (isolated from external pad when `EN=0` via 10 V isolation switch if F1/F2 is shared) | Only if F1 bonded pad + isolation switch are present |
-| External F1 fallback (`PUMP_WAIT_EN=0`, **selected for #636**) | unconnected / `charge_pump_hv.en = 0` (pump omitted in #636 assembly) | tied high / ignored | Bare bonded `VPP` pad (F1) | **Yes** (and wafer probe) |
+| External F1 fallback (`PUMP_WAIT_EN=0`, **selected for #636**) | unconnected (pump omitted) | tied high / ignored | Bare bonded `VPP` pad (F1) | **Yes** (and wafer probe) |
+
+Both 9.60 V fallback transients omit the pump. The separate
+`backfeed_en_low` bench connects the disabled pump to the external source
+and exceeds the 50 µA limit at 10 V in every sentinel corner.
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
@@ -101,12 +105,17 @@ python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 
 The 1 nm record used the same rendered request with the local-parallel backend,
 ngspice 47 and the repository's pinned `gf180mcuD` models (open_pdks
-`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). To reproduce it from the
-repository root with the PDK installed under `~/.ciel`, run:
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). Rendering checks the installed
+`SOURCES` revision and stages those model files for both backends. Collection
+checks each KLT completion record against the render's `inputs.json` before
+publishing measurements. Keep the render directory with the run, or pass it
+to `collect --render-dir` when collecting an output written elsewhere.
+To reproduce it from the repository root with the PDK installed under
+`~/.ciel`, run:
 
 ```sh
 python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
-PDK_ROOT="$HOME/.ciel" OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 \
+OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 \
   klt sim /tmp/pump-int/request.json --backend local-parallel --max-workers 8 \
   -o /tmp/pump-int/local --report-out /tmp/pump-int/local/report.json
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/local

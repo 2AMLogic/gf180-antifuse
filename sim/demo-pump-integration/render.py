@@ -30,6 +30,8 @@ def render_markdown(rec: dict) -> str:
     ex = rec["execution"]
     res = rec["results"]
     job = f", job `{ex['remote_job_id']}`" if ex.get("remote_job_id") else ""
+    revision = rec.get("open_pdks_revision")
+    models = f", `{rec['pdk_variant']}` open_pdks `{revision}`" if revision else ""
     L = [
         "# Record: HV Pump and External-Fallback Integration on Extracted `demo_analog` (#639)",
         "",
@@ -48,9 +50,9 @@ def render_markdown(rec: dict) -> str:
         "The **driven array node** in this routed topology is `BLG_I` / `BL_1` / `CN` (not `PL_r`).",
         "- **Pin mapping (one supply connected at a time to #634's single `VPP` terminal)**:",
         "  - Pump mode: `antifuse_digital_top.pump_en -> charge_pump_hv.en`, `charge_pump_hv.pgood -> antifuse_digital_top.pump_ready`, `charge_pump_hv.vout -> demo_analog.VPP` ([Metal5 pin](../../../layout/demo_analog/README.md#interface)).",
-        "  - External F1 fallback mode: `charge_pump_hv.en = 0` (or pump omitted in the #636 handoff assembly), bare bonded `VPP` pad -> `demo_analog.VPP`.",
+        "  - External F1 fallback transient: bare bonded `VPP` pad -> `demo_analog.VPP`, with the pump omitted as in the #636 assembly. The separate backfeed bench connects the disabled pump to the fixture and fails the 50 µA limit.",
         f"- **Execution**: {ex['passed_count']}/{ex['unit_count']} units passed across 5 PVT sentinel corners "
-        f"(backend `{ex['backend']}`, engine `{ex['engine']}` {ex['engine_version']}, klt `{ex['klt_version']}`{job}).",
+        f"(backend `{ex['backend']}`, engine `{ex['engine']}` {ex['engine_version']}, klt `{ex['klt_version']}`{job}{models}).",
         "",
         "## Separation of Evidence Classes",
         "",

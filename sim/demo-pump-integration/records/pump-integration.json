@@ -10,6 +10,7 @@
   },
   "extracted_analog_sha256": "23cfc2f278e56955dc5ef64c1c85dbfd9bb37b9f76c2c713c17f70f917b559d0",
   "issue": 639,
+  "open_pdks_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
   "pdk_variant": "gf180mcuD",
   "pump_candidate": {
     "commit": "dfb683c7f5c4a82b87b9f593fb4a76e45887e0fa",
@@ -7825,6 +7826,19 @@
       "vclamp_v": 1.62,
       "vdd_v": 2.97
     }
+  },
+  "staged_input_sha256": {
+    "decks/af_breakdown.spice": "25fd7893964727ea67dfa0e0832dc3908f652c9998a666dbaf98b6ed9f8f4486",
+    "decks/breakdown_params.spice": "33dfcdf713cd1fcb6413f8ee79d3ea2b0667ae9ebebc0cb57123d676e873e87a",
+    "decks/charge_pump_hv.spice": "c320153119bfa88c7d512f51d904fcfa216375b89018f7c050e0ba03f2cfa6d8",
+    "decks/extracted.spice": "7c8f7f3cdf407fe55058011e781a812210733ccf4aebb56f5353fbb3426160af",
+    "decks/models/SOURCES": "4bce2141f3d03d3d84e2ea53fa295a4c05a975546e843503fb6ffcebcb908e19",
+    "decks/models/design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "decks/models/sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "decks/models/sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "decks/models/sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "decks/models/smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363",
+    "decks/models/smbb000149.spice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
   },
   "vendored_pump_sha256": "c320153119bfa88c7d512f51d904fcfa216375b89018f7c050e0ba03f2cfa6d8",
   "working_contract": {

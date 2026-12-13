@@ -193,7 +193,14 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   in the table below). Qualification still requires the sense-input
   waveform and lifetime evidence.
 
-  *Model provenance.* The archived batch record names `gf180mcuD`. The
+  *Model provenance.* The 6.0 V result above and the 9.60 V peaks and
+  derived oxide ceilings below use the pre-1 nm extraction (`91e923af…`).
+  The [1 nm replay](../sim/demo-pump-integration/records/pump-integration.json)
+  on extraction `23cfc2f2…` measured 10.6472 V gate-to-drain on the
+  program switch (`high_cold`, `ride`), above the 6.0 V limit. The
+  scenario ceilings below apply to the pre-migration layout.
+
+  The archived batch record names `gf180mcuD`. The
   revision used by those jobs is unverified. The
   [40-unit ngspice 47 archive](../sim/demo-pump-integration/records/pre-1nm-91e923af.json)
   supplies the numerical claims in this item. Its extracted analog and pump

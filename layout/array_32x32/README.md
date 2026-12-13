@@ -10,7 +10,7 @@ The compact array packs 1,024 antifuse cells and all 128 row and column selector
 | Empty fraction | 79.4558% | **9.3648%** |
 | Full macro area, including external routing | 5.131226 mm² | 0.170215 mm² |
 
-The measurement uses the tight bounding box of recursive COMP (22/0). Inside it, the union of all original functional mask layers covers each point once, including regions occupied by metal over field oxide. Dummy-fill layers are excluded. The compact stream contains no dummy fill. Independent macOS and Linux rebuilds produced byte-identical GDS and SPICE files. [Measurement code](compact/area.py) · [Original GDS](baseline/array_32x32.gds)
+The measurement uses the tight bounding box of recursive COMP (22/0). Inside it, the union of all original functional mask layers covers each point once, including regions occupied by metal over field oxide. Dummy-fill layers are excluded. The compact stream contains no dummy fill. Independent macOS and Linux rebuilds produced byte-identical GDS and SPICE files for the pre-migration compact stream (`9be00727…`). The 1 nm stream has an Ubuntu rebuild record, and macOS arm64 recapture is pending under #858. [Measurement code](compact/area.py) · [Original GDS](baseline/array_32x32.gds)
 
 The conventional memory banks share like body taps between adjacent cells. In Region II, horizontal 10 V access transistors sit beside their capacitors. Alternating row spacing preserves their full guard enclosures. The selectors sit beside the array and above the shorter memory banks. Their 6 V pass gates use two parallel 10 µm fingers for the original 20 µm total width. M4 and M5 carry routes across the devices. Supply trunks and the global programming and return buses use 1.6 µm metal.
 

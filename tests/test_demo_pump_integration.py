@@ -7,10 +7,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
 from harness.modload import load_module  # noqa: E402
+from harness.pdk import PINNED_OPEN_PDKS, PDKRevisionMismatchError  # noqa: E402
 
 # The CLI facade over model.py/benches.py/render.py, loaded under a fixed unique
 # name (never a bare `import run_experiment`, which collides in sys.modules with
@@ -20,6 +22,17 @@ pi = load_module(ROOT / "sim/demo-pump-integration/run_experiment.py", "sim_dpi_
 
 def includes(deck_text):
     return [line.split('"')[1] for line in deck_text.splitlines() if line.startswith(".include ")]
+
+
+def fake_pdk(root, revision=PINNED_OPEN_PDKS):
+    variant = root / "gf180mcuD"
+    models = variant / "libs.tech/ngspice"
+    models.mkdir(parents=True)
+    (variant / "SOURCES").write_text(f"open_pdks {revision}\n")
+    for name in ("design.ngspice", "sm141064.ngspice", "sm141064.spice",
+                 "sm141064_mim.spice", "smbb000149.ngspice", "smbb000149.spice"):
+        (models / name).write_text(f"* fixture {name}\n")
+    return variant
 
 
 class DemoPumpIntegrationTests(unittest.TestCase):
@@ -33,7 +46,9 @@ class DemoPumpIntegrationTests(unittest.TestCase):
     def test_render_matrix_produces_40_decks_and_valid_request(self):
         with tempfile.TemporaryDirectory() as tmp:
             td = Path(tmp)
-            req = pi.render_matrix(td)
+            variant = fake_pdk(td / "pdk")
+            with patch.dict("os.environ", {"GF180_PDK_PATH": str(variant), "PDK": "gf180mcuD"}):
+                req = pi.render_matrix(td)
             self.assertEqual(len(req["decks"]), len(pi.BENCHES) * len(pi.SENTINELS))
             self.assertEqual(len(req["decks"]), 40)
             self.assertEqual(req["backend"], "batch")
@@ -46,6 +61,26 @@ class DemoPumpIntegrationTests(unittest.TestCase):
                 self.assertNotIn("../", deck_text, "klt sim forbids parent-dir includes")
                 for inc in d["inputs"]:
                     self.assertTrue((td / inc).is_file(), (d["id"], inc))
+            inputs = json.loads((td / "inputs.json").read_text())
+            self.assertEqual(inputs["open_pdks_revision"], PINNED_OPEN_PDKS)
+            self.assertEqual(inputs["extracted_analog_sha256"], pi.sha256_file(pi.DL.EXTRACTED))
+            self.assertEqual(inputs["declared_inputs"], ["decks/models/SOURCES"])
+            expected_paths = set(inputs["declared_inputs"])
+            for deck in inputs["decks"].values():
+                expected_paths.update(deck["includes"])
+            self.assertEqual(inputs["staged_input_sha256"], {
+                name: pi.sha256_file(td / name) for name in expected_paths
+            })
+            self.assertIn(inputs["extracted_analog_sha256"], (td / "decks/extracted.spice").read_text())
+
+    def test_render_refuses_unpinned_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            variant = fake_pdk(td / "pdk", "wrong-revision")
+            with patch.dict("os.environ", {"GF180_PDK_PATH": str(variant), "PDK": "gf180mcuD"}):
+                with self.assertRaises(PDKRevisionMismatchError):
+                    pi.render_matrix(td)
+            self.assertFalse((td / "request.json").exists())
 
     def test_bench_lists_are_defined_once_and_exposed_through_the_facade(self):
         self.assertEqual(pi.BENCHES, (*pi.HOOKUP_BENCHES, "backfeed_en_low", *pi.LOAD_BENCHES))
@@ -78,11 +113,42 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         _extraction, nodes = pi.DL.extracted_text((1, 1))
         with tempfile.TemporaryDirectory() as tmp:
             td = Path(tmp)
-            req = pi.render_matrix(td)
+            variant = fake_pdk(td / "pdk")
+            with patch.dict("os.environ", {"GF180_PDK_PATH": str(variant), "PDK": "gf180mcuD"}):
+                req = pi.render_matrix(td)
             for d in req["decks"]:
                 bench, corner = d["id"].split("__")
                 self.assertEqual((td / d["deck"]).read_text(),
-                                 pi.build_deck(bench, corner, pi.FLEET_MODELS, nodes), d["id"])
+                                 pi.build_deck(bench, corner, "models", nodes), d["id"])
+
+    def test_collect_checks_executed_inputs_against_render(self):
+        uid = "ext_vpp9p6_ride_b1m_vbd9__nominal"
+        unit = {"id": uid, "deck_sha256": "rendered-deck"}
+        rendered = {
+            "decks": {uid: {"sha256": "rendered-deck", "includes": ["decks/extracted.spice"]}},
+            "declared_inputs": ["decks/models/SOURCES"],
+            "staged_input_sha256": {
+                "decks/extracted.spice": "rendered-input",
+                "decks/models/SOURCES": "rendered-stamp",
+            },
+        }
+        key = {
+            "deck_sha256": "rendered-deck",
+            "inputs": {"SOURCES": "rendered-stamp"},
+            "includes": {"extracted.spice": "rendered-input"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / uid).mkdir()
+            completion = run / uid / "unit.json"
+            completion.write_text(json.dumps({"key": key}))
+            pi.verify_unit_inputs(run, unit, rendered)
+            with self.assertRaisesRegex(ValueError, "executed deck"):
+                pi.verify_unit_inputs(run, {**unit, "deck_sha256": "old-deck"}, rendered)
+            key["includes"]["extracted.spice"] = "old-input"
+            completion.write_text(json.dumps({"key": key}))
+            with self.assertRaisesRegex(ValueError, "executed inputs"):
+                pi.verify_unit_inputs(run, unit, rendered)
 
     def test_cli_help_advertises_the_rendered_deck_count(self):
         runner = ROOT / "sim/demo-pump-integration" / "run_experiment.py"
@@ -125,6 +191,9 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         self.assertEqual(rec["schema"], "demo-pump-integration/1")
         self.assertEqual(rec["vendored_pump_sha256"], pi.PUMP_PROVENANCE["sha256"])
         self.assertEqual(rec["extracted_analog_sha256"], pi.sha256_file(pi.DL.EXTRACTED))
+        self.assertEqual(rec["open_pdks_revision"], PINNED_OPEN_PDKS)
+        self.assertEqual(rec["staged_input_sha256"]["decks/charge_pump_hv.spice"],
+                         rec["vendored_pump_sha256"])
         self.assertEqual(rec["execution"]["unit_count"], 40)
         self.assertEqual(rec["execution"]["passed_count"], 40)
         self.assertEqual(pi.RECORD_MD.read_text(), pi.render_markdown(rec))
