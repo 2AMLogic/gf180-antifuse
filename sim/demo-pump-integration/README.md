@@ -3,7 +3,7 @@
 Integration and verification benches connecting one high-voltage supply at a
 time to the nine-bit Run 3 demo's routed analog assembly
 ([`layout/demo_analog`](../../layout/demo_analog/README.md), single `VPP`
-Metal5 pin at `(19.64, 472.57)` µm) under issue #639.
+Metal5 pin at `(19.64, 472.65)` µm) under issue #639.
 
 ## Working contract and pinned inputs
 
@@ -64,6 +64,9 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
   modeled cell behavior.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
+- The pre-migration batch on extraction `91e923af…` is archived byte-for-byte
+  in [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
+  OI-11 uses that batch and the netlist from commit `d1ed1105`.
 
 ## Layout
 
@@ -94,4 +97,17 @@ python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
 klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
   -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
+```
+
+The 1 nm record used the same rendered request with the local-parallel backend,
+ngspice 47 and the repository's pinned `gf180mcuD` models (open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). To reproduce it from the
+repository root with the PDK installed under `~/.ciel`, run:
+
+```sh
+python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
+PDK_ROOT="$HOME/.ciel" OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 \
+  klt sim /tmp/pump-int/request.json --backend local-parallel --max-workers 8 \
+  -o /tmp/pump-int/local --report-out /tmp/pump-int/local/report.json
+python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/local
 ```

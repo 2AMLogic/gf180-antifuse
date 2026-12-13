@@ -29,6 +29,7 @@ M = sys.modules.get("sim_dpi_model") or load_module(THIS_DIR / "model.py", "sim_
 def render_markdown(rec: dict) -> str:
     ex = rec["execution"]
     res = rec["results"]
+    job = f", job `{ex['remote_job_id']}`" if ex.get("remote_job_id") else ""
     L = [
         "# Record: HV Pump and External-Fallback Integration on Extracted `demo_analog` (#639)",
         "",
@@ -46,10 +47,10 @@ def render_markdown(rec: dict) -> str:
         f"(sha256 `{rec['extracted_analog_sha256']}`). Topology: **BL-driven** (`VPP -> XMSW (pfet_06v0) -> XRB -> BLG_I -> pg_n06 -> BL_1 -> M_acc (nfet_06v0) -> CN -> XC1 -> PL_1 -> pg_n06 -> PLG_I = VSS`). "
         "The **driven array node** in this routed topology is `BLG_I` / `BL_1` / `CN` (not `PL_r`).",
         "- **Pin mapping (one supply connected at a time to #634's single `VPP` terminal)**:",
-        "  - Pump mode: `antifuse_digital_top.pump_en -> charge_pump_hv.en`, `charge_pump_hv.pgood -> antifuse_digital_top.pump_ready`, `charge_pump_hv.vout -> demo_analog.VPP` (Metal5 pin at `(19.64, 472.57)` µm).",
+        "  - Pump mode: `antifuse_digital_top.pump_en -> charge_pump_hv.en`, `charge_pump_hv.pgood -> antifuse_digital_top.pump_ready`, `charge_pump_hv.vout -> demo_analog.VPP` ([Metal5 pin](../../../layout/demo_analog/README.md#interface)).",
         "  - External F1 fallback mode: `charge_pump_hv.en = 0` (or pump omitted in the #636 handoff assembly), bare bonded `VPP` pad -> `demo_analog.VPP`.",
         f"- **Execution**: {ex['passed_count']}/{ex['unit_count']} units passed across 5 PVT sentinel corners "
-        f"(backend `{ex['backend']}`, engine `{ex['engine']}` {ex['engine_version']}, klt `{ex['klt_version']}`, job `{ex['remote_job_id']}`).",
+        f"(backend `{ex['backend']}`, engine `{ex['engine']}` {ex['engine_version']}, klt `{ex['klt_version']}`{job}).",
         "",
         "## Separation of Evidence Classes",
         "",
@@ -107,6 +108,15 @@ def render_markdown(rec: dict) -> str:
     p8_leg = [res["pump_ride_b1m_vbd8"][c]["leg_roles"][r]["max_v"] for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
     ext_leg = [res[b][c]["leg_roles"][r]["max_v"] for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9")
                for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
+    # Read the residual voltages at the sequencer's 400 ns sample, in each cell state.
+    hookup_meas = [entry["measurements"] for b in M.HOOKUP_BENCHES for entry in res[b].values()]
+    intact_bl = [m["vbl_settle_400n"] for m in hookup_meas if m["st_end"] < 0.1]
+    programmed_bl = [abs(m["vbl_settle_400n"]) * 1e3 for m in hookup_meas if m["st_end"] > 0.9]
+    settle_notes = []
+    if programmed_bl:
+        settle_notes.append(f"Programmed cells had a maximum `|BL_1|` of {max(programmed_bl):.2f} mV.")
+    if intact_bl:
+        settle_notes.append(f"Intact cells retained {min(intact_bl):.2f}–{max(intact_bl):.2f} V on `BL_1`.")
     bf10 = [res["backfeed_en_low"][c]["measurements"]["i_backfeed_10v_ss"] * 1e3 for c in M.SENTINELS]
     bf6 = [res["backfeed_en_low"][c]["measurements"]["i_backfeed_6v_ss"] * 1e6 for c in M.SENTINELS]
     vout_idle = [res["backfeed_en_low"][c]["measurements"]["vout_en_low_idle"] for c in M.SENTINELS]
@@ -121,7 +131,8 @@ def render_markdown(rec: dict) -> str:
         f"- **Voltage-miss case (`pump_ride_b1m_vbd9`)**: across all 5 sentinel corners the candidate pump delivers light-load `VPP` of **{min(miss_pre):.3f}–{max(miss_pre):.3f} V** (below the working contract's 9.50–9.70 V band), so against sourced typ `V_bd = 9.0 V` breakdown never occurs (`st_end = 0.00`, `RDATA = 0`) even under `ride` selector drive.",
         f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), settles `BL_1` below 2 mV within 400 ns, and recovers within 6.4 µs; however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
         f"- **External F1 fallback at working contract (`ext_vpp9p6_ride_b1m_vbd9` vs `ext_vpp9p6_vdd_b1m_vbd9`)**: external 9.60 V breaks down the 9.0 V typ cell under `ride` drive (`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA), whereas under 6 V-safe `VDDH_I = VDD` the `pg_n06` pass gate threshold-drops `BL_1` to 2.16–2.88 V (`st_end = 0.00`). In **both** cases the 6 V switch, shifter, and read switch experience up to **{max(ext_leg):.2f} V** (> 6.0 V limit by > 4.6 V): **the proposed 10 V clamp alone cannot establish device compliance**.",
-        "- **Driven array node (`BLG_I`/`BL_1`/`CN`) settling inside `READ_SETTLE` (400 ns)**: in the routed BL-driven topology, `BLG_I` and `BL_1` have no active pull-down between `PROG_EN` falling and `READ_EN` rising — when the cell breaks down (`st_end = 1`), the filament discharges `BL_1` to ≤ 3 mV inside 400 ns; when the cell remains intact (`st_end = 0`), `BL_1` remains charged at 2.06–7.03 V at +400 ns until `READ_EN` closes `read_leg` `XMSW`.",
+        "- **Driven array node at +400 ns**. The routed `BLG_I` and `BL_1` have no active pull-down between "
+        "`PROG_EN` falling and `READ_EN` rising. " + " ".join(settle_notes),
         "",
         "## 2. Disabled-Pump Backfeed (`EN = 0`) and Idle Constraint",
         "",

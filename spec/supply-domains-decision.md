@@ -195,7 +195,7 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
 
   *Model provenance.* The archived batch record names `gf180mcuD`. The
   revision used by those jobs is unverified. The
-  [40-unit ngspice 47 archive](../sim/demo-pump-integration/records/pump-integration.json)
+  [40-unit ngspice 47 archive](../sim/demo-pump-integration/records/pre-1nm-91e923af.json)
   supplies the numerical claims in this item. Its extracted analog and pump
   netlist hashes match the inputs. A
   [separate pinned ngspice 47 replay](../verification/oi-11-ext-vpp-replay.md) of both 9.60 V
@@ -480,8 +480,8 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   [Read-leg netlist](../design/netlists/read_leg.spice)
   · [Program-leg netlist](../design/netlists/program_leg.spice)
   · [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
-  · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
-  · [Per-corner voltages](../sim/demo-pump-integration/records/pump-integration.json).
+  · [Extracted 9.60 V results](../sim/demo-pump-integration/records/pre-1nm-91e923af.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+  · [Per-corner voltages](../sim/demo-pump-integration/records/pre-1nm-91e923af.json).
 
 ## References
 

@@ -423,7 +423,7 @@ pulses, retries and pump waits using field-dependent oxide damage over the
 full bias history or a justified conservative damage bound covering that
 history. Record time above rating for the device-rating check. The
 sense-amplifier input waveform and silicon lifetime still need qualification.
-[Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+[Extracted 9.60 V results](../sim/demo-pump-integration/records/pre-1nm-91e923af.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 For each site, including controls, record both bias histories and their
 durations, including pulses before its first addressed pulse. Mark any
