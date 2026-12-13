@@ -110,6 +110,13 @@ def render_markdown(rec: dict) -> str:
     p8_leg = [res["pump_ride_b1m_vbd8"][c]["leg_roles"][r]["max_v"] for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
     ext_leg = [res[b][c]["leg_roles"][r]["max_v"] for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9")
                for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
+    p8_rec = [res["pump_ride_b1m_vbd8"][c]["measurements"]["vpp_rec_6p4"] for c in M.SENTINELS]
+    _ew = []
+    for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9"):
+        mv, role, c = max((res[b][c]["leg_roles"][r]["max_v"], r, c) for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl")
+        pair = res[b][c]["leg_roles"][role]["worst_pair"]
+        _ew.append(f"`{b}` peaks at **{mv:.4f} V** on `{role}` ({pair}) at `{c}`, {mv - 6.0:.4f} V over the limit.")
+    ext_worst = " ".join(_ew)
     # Read the residual voltages at the sequencer's 400 ns sample, in each cell state.
     hookup_meas = [entry["measurements"] for b in M.HOOKUP_BENCHES for entry in res[b].values()]
     intact_bl = [m["vbl_settle_400n"] for m in hookup_meas if m["st_end"] < 0.1]
@@ -131,8 +138,8 @@ def render_markdown(rec: dict) -> str:
         "",
         "Key findings from the loaded transients:",
         f"- **Voltage-miss case (`pump_ride_b1m_vbd9`)**: across all 5 sentinel corners the candidate pump delivers light-load `VPP` of **{min(miss_pre):.3f}–{max(miss_pre):.3f} V** (below the working contract's 9.50–9.70 V band), so against sourced typ `V_bd = 9.0 V` breakdown never occurs (`st_end = 0.00`, `RDATA = 0`) even under `ride` selector drive.",
-        f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), settles `BL_1` below 2 mV within 400 ns, and recovers within 6.4 µs; however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
-        f"- **External F1 fallback at working contract (`ext_vpp9p6_ride_b1m_vbd9` vs `ext_vpp9p6_vdd_b1m_vbd9`)**: external 9.60 V breaks down the 9.0 V typ cell under `ride` drive (`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA), whereas under 6 V-safe `VDDH_I = VDD` the `pg_n06` pass gate threshold-drops `BL_1` to 2.16–2.88 V (`st_end = 0.00`). In **both** cases the 6 V switch, shifter, and read switch experience up to **{max(ext_leg):.2f} V** (> 6.0 V limit by > 4.6 V): **the proposed 10 V clamp alone cannot establish device compliance**.",
+        f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), settles `BL_1` below 2 mV within 400 ns, and its single `VPP` sample at +6.4 µs reads {min(p8_rec):.3f}–{max(p8_rec):.3f} V, below the 9.50 V contract floor (one endpoint, no timed crossing, so recovery time is not established); however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
+        f"- **External F1 fallback at working contract (`ext_vpp9p6_ride_b1m_vbd9` vs `ext_vpp9p6_vdd_b1m_vbd9`)**: external 9.60 V breaks down the 9.0 V typ cell under `ride` drive (`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA), whereas under 6 V-safe `VDDH_I = VDD` the `pg_n06` pass gate threshold-drops `BL_1` to 2.16–2.88 V (`st_end = 0.00`). Both cases exceed the 6.0 V limit; the worst device, terminal pair and corner differ per bench: {ext_worst} **The proposed 10 V clamp alone cannot establish device compliance.** The 9.60 V is the applied bias: an ideal source drives the leg through a zero-volt ammeter, so the pre-pulse, hold and +6.4 µs `VPP` are fixed by construction and say nothing about supply delivery; these two benches support only the downstream (leg and cell) response.",
         "- **Driven array node at +400 ns**. The routed `BLG_I` and `BL_1` have no active pull-down between "
         "`PROG_EN` falling and `READ_EN` rising. " + " ".join(settle_notes),
         "",
@@ -176,7 +183,7 @@ def render_markdown(rec: dict) -> str:
 
     L += [
         "",
-        f"At the **PROVISIONAL** 1.8 mA ballast-only hard-short load, the candidate pump collapses well below its 8 V floor (`vout_hold_min` = **{min(l18):.3f}–{max(l18):.3f} V**, `PGOOD` drops to ≈ 0 V across every sentinel), whereas at the 45-corner PL-driven C1 access-limited current (112.7 µA) `vout_hold_min` holds **{min(lpl):.3f}–{max(lpl):.3f} V** with `PGOOD ≥ {min(lpl_pg):.3f} V` and recovers to **{min(lpl_rec):.3f}–{max(lpl_rec):.3f} V** well inside 6.4 µs. Rerun these switched-load checks when #638 ratifies the final load current.",
+        f"At the **PROVISIONAL** 1.8 mA ballast-only hard-short load, the candidate pump collapses well below its 8 V floor (`vout_hold_min` = **{min(l18):.3f}–{max(l18):.3f} V**, `PGOOD` drops to ≈ 0 V across every sentinel), whereas at the 45-corner PL-driven C1 access-limited current (112.7 µA) `vout_hold_min` holds **{min(lpl):.3f}–{max(lpl):.3f} V** with `PGOOD ≥ {min(lpl_pg):.3f} V` and its single `VPP` sample at +6.4 µs reads **{min(lpl_rec):.3f}–{max(lpl_rec):.3f} V**, below the 9.50 V contract floor at every sentinel. One endpoint sample does not establish a recovery time; an earlier-recovery claim needs a defined voltage band and a timed crossing. Rerun these switched-load checks when #638 ratifies the final load current.",
         "",
     ]
     return "\n".join(L)

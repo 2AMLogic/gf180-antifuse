@@ -230,7 +230,8 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
   qualification. The shortest scenario lifetime is for the program switch
   `XMSW`, at 10.6518 V gate-to-drain, with a common-thickness reference ceiling of about 0.020 s (0.0028 s
   in the per-corner sweep, below); the read switch is next, at
-  0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s. Each ceiling is a
+  0.086 s and 0.0034 s, 4.2 and 1.23 times `XMSW`'s (pre-migration
+  extraction: the ratios and this device ranking are not recomputed on the 1 nm extraction). Each ceiling is a
   per-instance 1e-6 quantile; the roll-up of that quantile to a die-level
   probability over the number of instances of each device is not computed
   here, and the bound is not a die-level yield claim. The
@@ -318,7 +319,7 @@ which is the `high_hot` sentinel, sets `pfet_06v0_dtox` -0.67 nm and
   from −10.4367 V to −0.585672 V over the run.
   `XMLSN2`'s figure (0.180 s) likewise comes from the `vdd` case's `high_cold`
   peak of 9.8187 V (the `ride` case gives 9.6286 V and 0.453 s). The
-  read switch's per-corner ceiling is therefore 1.23 times `XMSW`'s
+  read switch's per-corner ceiling is therefore (pre-migration extraction) 1.23 times `XMSW`'s
   (0.00343 s against 0.00279 s): **the program switch has the shorter modeled
   lifetime in this scenario, and the margin is within the stated model
   uncertainty** (below), so qualification must carry both rows.
