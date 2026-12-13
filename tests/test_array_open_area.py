@@ -160,7 +160,10 @@ class CuratedLvsTest(unittest.TestCase):
         )
         self.assertEqual(self.fix["options"]["combine_devices"], True)
         self.assertEqual(self.fix["status"], "match")
-        self.assertEqual(self.fix["body_verification"]["status"], "verified")
+        bodies = self.fix["body_verification"]
+        self.assertEqual(bodies["status"], "verified")
+        self.assertEqual(recorded["body_verification"], bodies["status"])
+        self.assertEqual(recorded["inspected_bodies"], bodies["inspected_count"])
         for key in ("counts", "category_counts", "category_error_counts"):
             self.assertEqual(self.fix[key], recorded[key])
         for key in ("layout_sha256", "reference_sha256"):

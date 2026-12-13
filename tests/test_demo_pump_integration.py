@@ -226,6 +226,22 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         meas["vpp_peak"] = limit
         self.assertNotIn(case, pi.render_markdown(rec))
 
+    def test_breakdown_finding_uses_selected_oxide_extrema(self):
+        rec = json.loads(pi.RECORD_JSON.read_text())
+        corners = rec["results"]["pump_ride_b1m_vbd9"]
+        for case in corners.values():
+            case["measurements"].update(sel_mx_ox=8.75, sel_mn_ox=-0.2)
+        meas = corners["high_cold"]["measurements"]
+        meas.update(vpp_peak=10.12, sel_mx_ox=8.25, sel_mn_ox=-8.30)
+        finding = next(line for line in pi.render_markdown(rec).splitlines() if "**Voltage-miss case" in line)
+        self.assertIn("rail peaked at 10.1200 V", finding)
+        self.assertIn("oxide peaked at 8.3000 V", finding)
+        self.assertIn("oxide peaks were **8.300–8.750 V**", finding)
+        self.assertIn("5 of 5 corners", finding)
+        del meas["sel_mx_ox"]
+        with self.assertRaisesRegex(KeyError, "sel_mx_ox"):
+            pi.render_markdown(rec)
+
     def test_committed_record_matches_renderer_and_provenance(self):
         self.assertTrue(pi.RECORD_JSON.is_file(), "committed pump-integration.json missing")
         self.assertTrue(pi.RECORD_MD.is_file(), "committed pump-integration.md missing")
@@ -253,6 +269,7 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         for corner in pi.SENTINELS:
             miss = rec["results"]["pump_ride_b1m_vbd9"][corner]
             self.assertLess(miss["measurements"]["vpp_pre"], pi.WORKING_CONTRACT["vpp_light_load_min_v"], corner)
+            self.assertLess(pi.cell_pair_peak(miss["measurements"], "ox"), 9.0, corner)
             self.assertLess(miss["measurements"]["st_end"], 0.1, corner)
 
 

@@ -144,7 +144,10 @@ def supply_integration(pl: dict, masters: dict, dedicated_count: int, shared_cou
             ],
             "electrical_limits_on_programming": [
                 "Committed demo_analog/demo_legs uses 6 V-tier switch (pfet_06v0) and shifter (pfet_06v0/nfet_06v0): non-overlap with the 9.50-9.70 V working contract (gap >= 3.50 V; simulated 6 V leg peaks up to 10.65 V at 9.60 V external VPP and 10.22 V even with the 8.3-8.8 V candidate pump). A 10 V-tier leg redesign (out of scope for #639) is required before claiming device-compliant programming above 6.0 V.",
-                "With the selector gate bias at VDDH_I = VDD, the pg_n06 column pass gate threshold-drops the bit line below 3 V so C1 does not break down at VPP = 9.60 V, but the column selectors still see VPP on their common drain (above 6 V drain-to-body and drain-to-gate), so this does not establish selector compliance; riding VDDH_I = VDD + VPP reaches the cell but over-stresses the 6 V row/column access and selector gates.",
+                "At external VPP = 9.60 V with VDDH_I = VDD, the selected pg_n06 passes less than 3 V to the bit line and C1 remains intact. "
+                "At 2.15 µs in high_cold, the common drain BLG_I measures 9.60 V relative to VSS, above the 6 V drain-to-body limit on all three column selectors. "
+                "Using nominal gate levels gives an estimated drain-to-gate voltage of 5.97 V on selected X$71 (gate at 3.63 V) and 9.60 V on unselected X$68 and X$74 (gates at 0 V). "
+                "Riding VDDH_I = VDD + VPP reaches the cell and overstresses the 6 V row/column access and selector gates.",
                 "Ballast resistor ppolyf_u_2k_6p0 voltage rating above 6.0 V remains OPEN (OI-5).",
                 "External F1 bare VPP pad has no on-die ESD clamp and inherits spec/hv-pad-protection-decision.md and spec/run3-bench-fixture-requirements.md (series resistor, compliance-limited source, HV-rated package/probe setup).",
             ],

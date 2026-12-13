@@ -675,7 +675,7 @@
       },
       "category_error_counts": {},
       "body_verification": "verified",
-      "inspected_bodies": 0
+      "inspected_bodies": 1920
     },
     "release_0_10_0": {
       "combined": {
@@ -776,12 +776,19 @@
           "anonymous": 843
         }
       },
-      "retry": {
-        "combine_devices_max_attempts": 25,
-        "runs": 6,
-        "combined": 6
-      },
-      "runs_writing_json_gz": 25
+      "archived_pre_migration": {
+        "gds_sha256": "9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236",
+        "plain_json_runs": {
+          "combine_incomplete": 6,
+          "combined": 3
+        },
+        "retry": {
+          "combine_devices_max_attempts": 25,
+          "runs": 6,
+          "combined": 6
+        },
+        "runs_writing_json_gz": 25
+      }
     }
   },
   "linux_regeneration_sha256": "c6e832b3ca0b3476dcd2c379971d7e07624cc9fcbbc8be4b8ff75f07c4f14c67"

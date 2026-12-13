@@ -168,4 +168,4 @@ def summarize_roles(meas: dict[str, float]) -> dict[str, dict]:
 
 
 def cell_pair_peak(meas: dict[str, float], key: str) -> float:
-    return max(abs(meas.get(f"sel_mx_{key}", 0.0)), abs(meas.get(f"sel_mn_{key}", 0.0)))
+    return max(abs(meas[f"sel_mx_{key}"]), abs(meas[f"sel_mn_{key}"]))

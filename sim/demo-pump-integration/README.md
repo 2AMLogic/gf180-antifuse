@@ -53,7 +53,7 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
 | Bench | Supply | Bias / `V_bd` | Purpose |
 |---|---|---|---|
 | `pump_vdd_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | `VDDH_I = VDD` selector gate bias with candidate pump; demonstrates `pg_n06` threshold drop + 6 V leg overstress |
-| `pump_ride_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = ride`, `V_bd = 9.0 V` typ | **Voltage-miss case**: candidate pump (~8.2–8.9 V) falls short of 9.50–9.70 V contract and misses breakdown |
+| `pump_ride_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = ride`, `V_bd = 9.0 V` typ | Compare the 1.2 µs rail sample with the 9.50–9.70 V supply band and the selected-cell oxide peak with the 9.0 V breakdown threshold. |
 | `pump_ride_b1m_vbd8` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = ride`, `V_bd = 8.0 V` assumed | Full transient through startup, switch-on, breakdown, hold, +400 ns `BL_1` settle, +6.4 µs recovery, and read |
 | `ext_vpp9p6_ride_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = ride`, `V_bd = 9.0 V` typ | Working-contract nominal VPP on #634 legs: demonstrates breakdown + read alongside 6 V switch/shifter exceedances |
 | `ext_vpp9p6_vdd_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | Working-contract VPP with `VDDH_I = VDD` selector gate bias (selector drains still see VPP): no breakdown yet 6 V program leg still exceeded |

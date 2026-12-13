@@ -113,7 +113,12 @@ def render_markdown(rec: dict) -> str:
             f"{_wmeas('ox'):.2f} V | {max(_wmeas('bc'), _wmeas('cj')):.2f} V | {_wmeas('gb'):.2f} V |"
         )
 
-    miss_pre = [res["pump_ride_b1m_vbd9"][c]["measurements"]["vpp_pre"] for c in M.SENTINELS]
+    miss_meas = {c: res["pump_ride_b1m_vbd9"][c]["measurements"] for c in M.SENTINELS}
+    miss_pre = [m["vpp_pre"] for m in miss_meas.values()]
+    oxide_peaks = {c: M.cell_pair_peak(m, "ox") for c, m in miss_meas.items()}
+    intact_below_threshold = sum(
+        oxide_peaks[c] < 9.0 and m["st_end"] < 0.1 for c, m in miss_meas.items()
+    )
     p8_leg = [res["pump_ride_b1m_vbd8"][c]["leg_roles"][r]["max_v"] for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
     ext_leg = [res[b][c]["leg_roles"][r]["max_v"] for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9")
                for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
@@ -148,7 +153,14 @@ def render_markdown(rec: dict) -> str:
         f"- **Leg-input `VPP` transient maximum**. Transient peaks exceeded the {clamp_limit:.1f} V clamp "
         f"in {len(clamp_violations)} of {len(M.HOOKUP_BENCHES) * len(M.SENTINELS)} hookup cases.",
         *clamp_violations,
-        f"- **Voltage-miss case (`pump_ride_b1m_vbd9`)**: across all 5 sentinel corners the candidate pump delivers light-load `VPP` of **{min(miss_pre):.3f}–{max(miss_pre):.3f} V** (below the working contract's 9.50–9.70 V band), so against sourced typ `V_bd = 9.0 V` breakdown never occurs (`st_end = 0.00`, `RDATA = 0`) even under `ride` selector drive.",
+        f"- **Voltage-miss case (`pump_ride_b1m_vbd9`)**. The 1.2 µs light-load `VPP` samples "
+        f"measured **{min(miss_pre):.3f}–{max(miss_pre):.3f} V** against the 9.50–9.70 V supply band. "
+        f"At `high_cold`, the rail peaked at {miss_meas['high_cold']['vpp_peak']:.4f} V "
+        f"and the selected-cell oxide peaked at {oxide_peaks['high_cold']:.4f} V. "
+        f"Across the five corners the oxide peaks were **{min(oxide_peaks.values()):.3f}–{max(oxide_peaks.values()):.3f} V**. "
+        f"In {intact_below_threshold} of {len(miss_meas)} corners the oxide stayed below the modeled 9.0 V breakdown threshold "
+        f"and the cell remained intact under `ride` drive. The largest absolute `RDATA` readback was "
+        f"{max(abs(m['vrdata_read']) for m in miss_meas.values()) * 1e6:.1f} µV.",
         f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), reads `|BL_1|` below 2 mV at the single +400 ns sample (an endpoint; no in-band entry or stay time is measured, so no settling time is claimed), and its single `VPP` sample at +6.4 µs reads {min(p8_rec):.3f}–{max(p8_rec):.3f} V, below the 9.50 V contract floor (one endpoint, no timed crossing, so recovery time is not established); however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
         f"- **External F1 fallback at working contract (`ext_vpp9p6_ride_b1m_vbd9` vs `ext_vpp9p6_vdd_b1m_vbd9`)**: external 9.60 V breaks down the 9.0 V typ cell under `ride` drive (`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA), whereas with the selector gate bias at `VDDH_I = VDD` the `pg_n06` pass gate threshold-drops `BL_1` to 2.16–2.88 V (`st_end = 0.00`). Both cases exceed the 6.0 V limit; the worst device, terminal pair and corner differ per bench: {ext_worst} **The proposed 10 V clamp alone cannot establish device compliance.** In the `VDDH_I = VDD` case the low `BL_1` does not establish selector compliance: the extracted column selectors (`X$68`, `X$71`, `X$74`) see the programming voltage on their common drain (`BLG_I` at 9.60 V; drain-to-body 9.60 V, drain-to-gate about 9.60 V / 6.30 V / 9.60 V at 2.15 µs, nominal corner; these three gate differences are estimates from nominal gate levels, because the deck samples `BLG_I` but not the selector gates simultaneously), exceeding 6 V on the drain-to-body pair. The 9.60 V is the applied bias: an ideal source drives the leg through a zero-volt ammeter, so the pre-pulse, hold and +6.4 µs `VPP` are fixed by construction and say nothing about supply delivery; these two benches support only the downstream (leg and cell) response.",
         "- **Driven array node at +400 ns**. The routed `BLG_I` and `BL_1` have no active pull-down between "
