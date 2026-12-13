@@ -108,8 +108,10 @@ rating (gap ≥ 3.50 V). Driving this routed assembly above 6.0 V from **either*
 an on-die pump or an external F1 supply over-stresses `XMSW`, `XMLSP1/2`,
 `XMLSN1/2`, and `read_leg` `XMSW` beyond 6.0 V and `XMCL` beyond 3.3 V; a
 10 V clamp on `VPP` does not establish device compliance. Additionally, with
-6 V-safe selector bias (`VDDH_I = VDD`), `pg_n06` threshold-drops `BL_1` below
-3 V so the cell cannot break down. Device-compliant programming at the working
+the selector gate bias at `VDDH_I = VDD`, `pg_n06` threshold-drops `BL_1` below
+3 V so the cell does not break down, but the column selectors still see `VPP` on
+their common drain (above 6 V drain-to-body and drain-to-gate), so that bias does
+not establish selector compliance. Device-compliant programming at the working
 contract voltage requires a 10 V-tier leg/selector redesign (out of scope for
 #639); per-corner terminal-pair evidence for both supplies is recorded in
 [`sim/demo-pump-integration/`](../../sim/demo-pump-integration/README.md).

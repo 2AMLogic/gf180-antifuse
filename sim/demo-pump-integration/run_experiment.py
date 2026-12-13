@@ -6,7 +6,7 @@ BL-driven 6 V-tier legs + 3 x 3 array) with one supply connected at a time:
 
   1. ``pump_vdd_b1m_vbd9``      -- pinned supplier candidate (2AMLogic/gf180-charge-pump
                                     PR #173 @ dfb683c7) -> demo_analog VPP, VDDH_I = VDD
-                                    (6 V-safe selector bias), V_bd = 9.0 V typ sensitivity.
+                                    (`VDDH_I = VDD` selector gate bias), V_bd = 9.0 V typ sensitivity.
   2. ``pump_ride_b1m_vbd9``     -- candidate pump -> demo_analog VPP, VDDH_I = ride,
                                     V_bd = 9.0 V typ sensitivity (exercises the voltage-miss case).
   3. ``pump_ride_b1m_vbd8``     -- candidate pump -> demo_analog VPP, VDDH_I = ride,
