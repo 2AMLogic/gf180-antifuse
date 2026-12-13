@@ -19,7 +19,7 @@
     "netlist_adaptation": null,
     "device_count": 110,
     "net_count": 70,
-    "netlist_sha256": "91e923aff4d9cbd0cbc23e3b8184d55eeb1d9959d653afe07abd271239bae872",
+    "netlist_sha256": "23cfc2f278e56955dc5ef64c1c85dbfd9bb37b9f76c2c713c17f70f917b559d0",
     "model": {
       "capacitance": "net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net",
       "coupling": "vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled",
@@ -117,8 +117,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 91.610699,
-              "computed_ff": 91.610699,
+              "declared_ff": 91.615906,
+              "computed_ff": 91.615906,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -313,8 +313,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 61.828074,
-              "computed_ff": 61.828074,
+              "declared_ff": 61.833168,
+              "computed_ff": 61.833168,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -558,8 +558,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 83.888074,
-              "computed_ff": 83.888074,
+              "declared_ff": 83.893281,
+              "computed_ff": 83.893281,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -656,8 +656,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 57.969805,
-              "computed_ff": 57.969805,
+              "declared_ff": 0.9715,
+              "computed_ff": 0.9715,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -705,8 +705,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 76.154755,
-              "computed_ff": 76.154755,
+              "declared_ff": 57.974899,
+              "computed_ff": 57.974899,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -754,8 +754,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 0.9715,
-              "computed_ff": 0.9715,
+              "declared_ff": 76.159962,
+              "computed_ff": 76.159962,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -999,8 +999,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 70.323005,
-              "computed_ff": 70.323005,
+              "declared_ff": 1.180853,
+              "computed_ff": 1.180853,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -1391,8 +1391,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 1.180853,
-              "computed_ff": 1.180853,
+              "declared_ff": 0.9715,
+              "computed_ff": 0.9715,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -1783,8 +1783,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 66.169983,
-              "computed_ff": 66.169983,
+              "declared_ff": 62.035359,
+              "computed_ff": 62.035359,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -2175,8 +2175,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 0.9715,
-              "computed_ff": 0.9715,
+              "declared_ff": 65.328939,
+              "computed_ff": 65.328939,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -2616,8 +2616,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 62.030265,
-              "computed_ff": 62.030265,
+              "declared_ff": 70.328098,
+              "computed_ff": 70.328098,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -2665,8 +2665,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 65.323845,
-              "computed_ff": 65.323845,
+              "declared_ff": 66.175077,
+              "computed_ff": 66.175077,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -2714,8 +2714,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 131.485464,
-              "computed_ff": 131.485464,
+              "declared_ff": 131.490557,
+              "computed_ff": 131.490557,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -3498,8 +3498,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 645.620365,
-              "computed_ff": 645.620365,
+              "declared_ff": 645.625458,
+              "computed_ff": 645.625458,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -3626,7 +3626,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:c980f39fdea7684efa1db2a6c1e65968f90e3157f566bac362a8d00b762cf9dc",
+      "content_hash": "sha256:0499c7a62b11a3c0c70336d8e7a493465dd65a3beb679c407cb170847ce9aafd",
       "role": "layout"
     }
   }

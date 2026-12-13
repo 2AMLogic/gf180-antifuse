@@ -1,7 +1,7 @@
 {
   "schema": "demo-top-erc-controls/1",
-  "source_gds_sha256": "9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10",
-  "spec_sha256": "d77bbff954c586282e9e2ecf26328a7df749ce6a07bd536a04cdc5f450246c16",
+  "source_gds_sha256": "3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
+  "spec_sha256": "bd380db16f176311d3975d4db3705bd3bdda16bec39a0242703f205c36eef095",
   "command": [
     "erc",
     "demo_top.gds",
@@ -18,7 +18,7 @@
   "controls": {
     "cut_guard_strap": {
       "fault": "top-cell shapes on 35/0, 36/0, 38/0, 40/0, 41/0, 42/0, 46/0, 81/0 inside [104.5, 81.5, 105.5, 89.0] um",
-      "scratch_gds_sha256": "eb2a8f58dc20b5e5a60997ef33603cefc35107f34a590b93165026d78d7ad28a",
+      "scratch_gds_sha256": "71445bd89c325cdebae07306c4d622386103fe120e96c98ec0b8a72c69c27bb5",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -130,7 +130,7 @@
     },
     "open_vpp_taps": {
       "fault": "22 Contact 33/0 cuts opened inside the three legs_nwell_vpp wells; the surviving cuts moved to the top cell",
-      "scratch_gds_sha256": "cffa37bd2c2021f6a70a8346ec84b058cf7685a717d99cb9edcb0abc1c24cf7d",
+      "scratch_gds_sha256": "36ad964df82cf4fe9897be9c7aacde1ec911a4ca215d97acb32482315bbd0a54",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -161,10 +161,10 @@
           "net": "VPP",
           "layer": "legs_nwell_vpp",
           "bbox": {
-            "left": 309560,
+            "left": 267040,
             "bottom": 10020,
-            "right": 331240,
-            "top": 30980
+            "right": 278480,
+            "top": 21900
           },
           "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
         },
@@ -173,10 +173,10 @@
           "net": "VPP",
           "layer": "legs_nwell_vpp",
           "bbox": {
-            "left": 267040,
+            "left": 309560,
             "bottom": 10020,
-            "right": 278480,
-            "top": 21900
+            "right": 331240,
+            "top": 30980
           },
           "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
         }
@@ -219,7 +219,7 @@
     },
     "open_vdd_row_taps": {
       "fault": "45 Contact 33/0 cuts opened inside the topmost digital N-well row; the surviving cuts moved to the top cell",
-      "scratch_gds_sha256": "62ddd32ee3a6c464b6796362da61e201fccb80a6fe0849bcdb711d51eb7eca7e",
+      "scratch_gds_sha256": "b30537c6cb5a59122eb93a60fc7bb1e9ec5b0923962988ad7a3e8ef84d06f7c6",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {

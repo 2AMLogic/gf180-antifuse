@@ -172,7 +172,7 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "c980f39fdea7684efa1db2a6c1e65968f90e3157f566bac362a8d00b762cf9dc",
+    "layout_sha256": "0499c7a62b11a3c0c70336d8e7a493465dd65a3beb679c407cb170847ce9aafd",
     "reference_sha256": "e1fb0acbfee3d7a5ea78ae9c4e8fa7be7669d29f23121c80d9fbe711684907b5",
     "extracted_netlist": null
   },
@@ -199,7 +199,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:c980f39fdea7684efa1db2a6c1e65968f90e3157f566bac362a8d00b762cf9dc",
+      "content_hash": "sha256:0499c7a62b11a3c0c70336d8e7a493465dd65a3beb679c407cb170847ce9aafd",
       "role": "layout"
     },
     "klayout_version_mismatch": true
@@ -343,17 +343,17 @@
   ],
   "net_correspondence": [
     {
-      "layout": "\\$3",
+      "layout": "\\$7",
       "reference": "ARRAY_BL_0",
       "pin": false
     },
     {
-      "layout": "\\$5",
+      "layout": "\\$8",
       "reference": "ARRAY_BL_1",
       "pin": false
     },
     {
-      "layout": "\\$7",
+      "layout": "\\$5",
       "reference": "ARRAY_BL_2",
       "pin": false
     },
@@ -418,7 +418,7 @@
       "pin": false
     },
     {
-      "layout": "\\$8",
+      "layout": "\\$6",
       "reference": "ARRAY_PL_0_I",
       "pin": false
     },
@@ -428,7 +428,7 @@
       "pin": false
     },
     {
-      "layout": "\\$22",
+      "layout": "\\$23",
       "reference": "ARRAY_PL_2_I",
       "pin": false
     },
@@ -438,12 +438,12 @@
       "pin": false
     },
     {
-      "layout": "\\$4",
+      "layout": "\\$3",
       "reference": "ARRAY_REGION_I_C_0_1_CN",
       "pin": false
     },
     {
-      "layout": "\\$6",
+      "layout": "\\$4",
       "reference": "ARRAY_REGION_I_C_0_2_CN",
       "pin": false
     },
@@ -463,7 +463,7 @@
       "pin": false
     },
     {
-      "layout": "\\$24",
+      "layout": "\\$25",
       "reference": "ARRAY_REGION_I_C_2_0_CN",
       "pin": false
     },
@@ -473,7 +473,7 @@
       "pin": false
     },
     {
-      "layout": "\\$25",
+      "layout": "\\$22",
       "reference": "ARRAY_REGION_I_C_2_2_CN",
       "pin": false
     },
@@ -503,7 +503,7 @@
       "pin": false
     },
     {
-      "layout": "\\$23",
+      "layout": "\\$24",
       "reference": "ARRAY_WL_2_I",
       "pin": false
     },

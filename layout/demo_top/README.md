@@ -76,7 +76,7 @@ Coordinates are µm in the top cell, origin at the core's lower-left corner.
 |---|---|---|
 | `antifuse_digital_top` at N = 3 | x 5, y 84 → 211.19 µm square | The routed nine-bit macro, `rtl/pnr/n3/antifuse_digital_top.gds`; measured and characterized in [`rtl/characterization/REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md). |
 | `demo_legs` | x 39, y 5 → 143.92 × 68.80 µm | The program and read legs with their interlocks and join, **placed as drawn** ([`layout/demo_legs`](../demo_legs/README.md), issue #634): the measured block in place of PR #599's 200 × 50 µm allowance. Connected to `digital_n3`, `array_3x3` and its three dedicated pads (`VPP`, `VCLAMP`, `IREF`) on top-level Metal3–Metal5 (#722). |
-| `array_3x3` | x 232, y 5 → 190.63 × 510.36 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
+| `array_3x3` | x 232, y 5 → 190.71 × 510.44 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
 | Dedicated pad sites | y −360 → −10, x 0–416 | Four bare pads (Metal5, 60 µm opening, label) at the template footprint, one per 104 × 350 µm ring position, routed to `legs.VPP`, `array_3x3.VDDH_I`, `legs.VCLAMP` and `legs.IREF` (#722). |
 
 The composed stream is verified after every run by reading it back with
@@ -122,7 +122,7 @@ digital route's optimization corner, `ss_125C_1v62`.
 
 The second row is what the sizing model predicts if the six selector pairs
 pack into a 54 × 242 µm column at their cell footprints; `array_3x3` as drawn
-is 190.63 × 510.36 µm (its selectors sit in six 80 µm strips inherited from
+is 190.71 × 510.44 µm (its selectors sit in six 80 µm strips inherited from
 the 32 × 32 generator), so that core cannot be built from the committed macro.
 The same model reproduces PR #599's 308 × 304 µm core when fed the N = 32
 footprint (`tests/test_demo_top.py`). Closing the 115,983 / 75,383 µm² gap to
@@ -186,8 +186,10 @@ pad). Electrical evidence lives in
 
 **Not ready for pre-GDS disclosure review.** Checked routed cell `demo_top`,
 standalone GDS SHA-256
-`9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10` (issue #723,
-adding `boundary__boundary` labels, digital DNWELL isolation, and an outer P+
+`3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6` (1 nm cell
+migration, #858; previous pre-migration routed stream on issue #723 was
+`9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10`, adding
+`boundary__boundary` labels, digital DNWELL isolation, and an outer P+
 substrate guard ring tied through Metal1–Metal5 to `VSS_ANALOG` on metal
 island 14; the historical routed baseline of issue #722 was
 `d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4`, without
