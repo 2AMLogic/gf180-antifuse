@@ -440,10 +440,10 @@ axis is measured rather than asserted. Bounding boxes are `klt stats`.
 
 | Cell | Access W x L (drawn) | Access W (extracted) | Capacitor W x L (drawn) | Capacitor area (extracted) | `klt stats` bbox |
 |---|---|---|---|---|---|
-| `cell_candidate1/` (`C1_Amin_Gmin`) | 0.42 x 0.70 um | 0.42 um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.23)-(7.13,3.65), 8.36 x 4.88 um = 40.80 um2 |
-| `cell_candidate1_Amin_G2x/` | 0.42 x 0.70 um | 0.42 um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.23)-(7.13,4.65), 8.36 x 5.88 um = 49.16 um2 |
-| `cell_candidate1_A2x_Gmin/` | **0.84** x 0.70 um | **0.84** um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.23)-(7.13,3.65), 8.36 x 4.88 um = 40.80 um2 |
-| `cell_candidate1_A2x_G2x/` | **0.84** x 0.70 um | **0.84** um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.23)-(7.13,4.65), 8.36 x 5.88 um = 49.16 um2 |
+| `cell_candidate1/` (`C1_Amin_Gmin`) | 0.42 x 0.70 um | 0.42 um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.31)-(7.21,3.65), 8.44 x 4.96 um = 41.86 um2 |
+| `cell_candidate1_Amin_G2x/` | 0.42 x 0.70 um | 0.42 um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.31)-(7.21,4.65), 8.44 x 5.96 um = 50.30 um2 |
+| `cell_candidate1_A2x_Gmin/` | **0.84** x 0.70 um | **0.84** um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.31)-(7.21,3.65), 8.44 x 4.96 um = 41.86 um2 |
+| `cell_candidate1_A2x_G2x/` | **0.84** x 0.70 um | **0.84** um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.31)-(7.21,4.65), 8.44 x 5.96 um = 50.30 um2 |
 
 The two split axes move independently and each by exactly 2, which is the point
 of the grid: extracted capacitor area is 0.56 / 0.28 = **2.000** across the

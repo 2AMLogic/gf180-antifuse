@@ -86,7 +86,7 @@ separate **native CLI 0.30.12** to run the GF180D deck.
 
 | Macro run | Total items | MDN.10c | MDN.5c | Evidence |
 | --- | ---: | ---: | ---: | --- |
-| Original macOS report at `dcf5b370` | 129 | 4 | 1 | [KLT JSON](drc_native_report.json) |
+| Original macOS report at `dcf5b370` | 129 | 4 | 1 | [KLT JSON](https://github.com/2AMLogic/gf180-antifuse/blob/dcf5b370222b88e54c6dd4604a3acbc934e6c566/layout/array_region_ii/drc_native_report.json) |
 | Ubuntu 24.04.5, x86-64, `klayout 0.30.12-1 amd64` | 124 | 0 | 0 | [Build and hashes](replays/linux/package.txt) · [Raw RDB](replays/linux/native.lyrdb.gz) · [Native log](replays/linux/native.log.gz) · [KLT JSON](replays/linux/klt.json.gz) |
 | macOS 26.7.2, arm64, KLayout 0.30.12 Tahoe C32 Qt5/MacPorts build | 124 | 0 | 0 | [Build and hashes](replays/macos/package.txt) · [Raw RDB](replays/macos/native.lyrdb.gz) · [Native log](replays/macos/native.log.gz) · [KLT JSON](replays/macos/klt.json.gz) |
 

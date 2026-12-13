@@ -92,8 +92,8 @@ controls. Per-geometry yield curves require more replicates.
 
 Dropping the `Amin`
 vs `A2x` access-width split is a replication choice, not a cell-footprint
-saving: the committed `A2x` leaves (`cell_candidate1_A2x_Gmin` `8.36 ×
-4.88 µm`, `cell_candidate1_A2x_G2x` `8.36 × 5.88 µm`) have the exact outer GDS
+saving: the committed `A2x` leaves (`cell_candidate1_A2x_Gmin` `8.44 ×
+4.96 µm`, `cell_candidate1_A2x_G2x` `8.44 × 5.96 µm`) have the exact outer GDS
 bboxes of `Amin` and fit the same `12 × 9 µm` Region I pitch, whereas dividing
 9 sites across four `{Amin, A2x} × {Gmin, G2x}` groups with one intact control
 each (`4` controls) would leave only `5` programmable sites (`1–2` per group)
@@ -385,17 +385,17 @@ committed stream. The largest empty region below is the area returned by
 
 | GDS | Utilization | Bbox tightness | Dead margins (µm) | Largest empty region (µm²) |
 | --- | ---: | ---: | --- | ---: |
-| `layout/array_3x3/array_3x3.gds` | 17.18% | 1.0 | 119.144 / 23.829 / 340.240 / 0 | 47,767.92 |
+| `layout/array_3x3/array_3x3.gds` | 17.18% | 1.0 | 119.194 / 23.839 / 340.293 / 0 | 47,816.1654 |
 | `layout/demo_top/demo_top.gds` | 100% | 1.0 | 0 / 0 / 0 / 0 | none |
 
 The array contains whitespace, but a 54 × 242 µm column offers only
-13,068 µm² against 16,717.73 µm² of drawn union area in the existing stream.
+13,068 µm² against 16,727.20 µm² of drawn union area in the existing stream.
 Fitting it requires geometry changes. The top measurement includes reservation
 geometry and the pad strip (423 × 881 µm extent), so its utilization cannot
 establish routing density. [Placement generator](../layout/demo_top/generate_demo_top.py)
 
 - **Measured compact-model inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
-  measure 8.36 × 4.88 µm (`Gmin` / `A2x_Gmin`) and 8.36 × 5.88 µm (`G2x` /
+  measure 8.44 × 4.96 µm (`Gmin` / `A2x_Gmin`) and 8.44 × 5.96 µm (`G2x` /
   `A2x_G2x`). Use the routed Region I pitch of 12 × 9 µm per bit. The shifter
   measures 41.78 × 23.59 µm and the pass gate 6.96 × 29.84 µm. The N=32 SPI and
   decoder GDS measures 233.095 µm square. The BL-driven capacity sweep budgets
