@@ -7,7 +7,7 @@ from pathlib import Path
 
 import klayout.db as db
 
-from regions import II, LAYOUT, pinned_cell_gds
+from regions import II, LAYOUT
 
 sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(LAYOUT / "run3_top"))
@@ -27,15 +27,10 @@ LANDINGS = {
     "cell_candidate2_Amin_G2x": C2_LANDINGS,
     "cell_candidate2_A2x_Gmin": {**C2_LANDINGS, "WL": (0.0, 4.91)},
     "cell_candidate2_A2x_G2x": {**C2_LANDINGS, "WL": (0.0, 4.91)},
-    # PL and VB landings belong to the pinned 1.29 um access-ring geometry.
-    "cell_candidate3": {"BL": (0.21, 0.21), "WL": (0.775, 1.38),
-                        "PL": (5.8, 0.36), "VB": (2.655, 3.595)},
-    "cell_candidate3_Amin_G2x": {"BL": (0.21, 0.21), "WL": (0.775, 1.38),
-                                 "PL": (5.8, 0.36), "VB": (3.50, 4.385)},
     "cell_candidate3_A2x_Gmin": {"BL": (0.21, 0.42), "WL": (0.775, 1.80),
-                                "PL": (5.8, 0.36), "VB": (2.655, 3.595)},
+                                "PL": (5.01, 0.36), "VB": (2.655, 3.20)},
     "cell_candidate3_A2x_G2x": {"BL": (0.21, 0.42), "WL": (0.775, 1.80),
-                               "PL": (5.8, 0.36), "VB": (3.50, 4.385)},
+                               "PL": (5.01, 0.36), "VB": (3.50, 4.28)},
 }
 # Translate each band's simulated width levels to its split names. The
 # separate geometry-basis record tracks the corresponding drawn widths.
@@ -73,7 +68,7 @@ def cell_calls(region):
 def draw(region, dest):
     pitch_x, pitch_y = region.pitch
     layout = db.Layout()
-    layout.dbu = 0.0005
+    layout.dbu = 0.001
     top = layout.create_cell(region.top)
     calls = cell_calls(region)
     leaves = {}
@@ -81,7 +76,9 @@ def draw(region, dest):
     for name in sorted({name for name, _ in calls.values()}):
         cell_dir = LAYOUT / name
         source = db.Layout()
-        source.read(str(pinned_cell_gds(name)))
+        source.read(str(cell_dir / (name + ".gds")))
+        if abs(source.dbu - layout.dbu) > 1e-12:
+            raise ValueError(f"Expected {layout.dbu} um DBU for {name}, got {source.dbu}")
         leaf = layout.create_cell(name)
         # Four streams can reuse subcell names for distinct geometry. Flatten
         # each isolated leaf before import, keeping the four variants separate.
@@ -161,7 +158,7 @@ def draw(region, dest):
     label(region.body, 46, region.spine_x, region.body_y)
     reference.append(".ends")
     (dest / "reference.spice").write_text("\n".join(reference) + "\n")
-    write_gds(layout, dest / (region.top + ".gds"), dbu=0.001)  # Native GF180 runset grid; source GDS uses 0.0005.
+    write_gds(layout, dest / (region.top + ".gds"), dbu=0.001)
 
 
 def main(region):

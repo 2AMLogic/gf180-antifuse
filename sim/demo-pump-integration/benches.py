@@ -26,6 +26,7 @@ SIM_DIR = THIS_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR))
 from harness.modload import load_module  # noqa: E402
+from harness.pdk import read_sources_revision, resolve_pdk  # noqa: E402
 
 M = sys.modules.get("sim_dpi_model") or load_module(THIS_DIR / "model.py", "sim_dpi_model")
 DL_BENCHES = sys.modules.get("sim_dl_benches") or load_module(SIM_DIR / "demo-legs-post-layout" / "benches.py", "sim_dl_benches")
@@ -281,34 +282,64 @@ def build_deck(bench: str, corner_name: str, models_dir: str, nodes: dict, *, in
 
 def render_matrix(dest: Path) -> dict:
     dest = Path(dest)
+    pdk = resolve_pdk()
+    if pdk.variant != M.PDK_VARIANT:
+        raise ValueError(f"Pump integration requires {M.PDK_VARIANT}, got {pdk.variant}")
     decks_dir = dest / "decks"
     decks_dir.mkdir(parents=True, exist_ok=True)
 
-    extraction, nodes = M.DL.extracted_text((1, 1))
+    source = dest / "source-extracted.spice"
+    shutil.copyfile(M.DL.EXTRACTED, source)
+    source_hash = M.sha256_file(source)
+    extraction, nodes = M.DL.extracted_text((1, 1), source=source)
+    extraction = f"* Source extraction SHA-256: {source_hash}\n{extraction}"
     stage_inputs(decks_dir, extraction)
 
+    models_dir = decks_dir / "models"
+    models_dir.mkdir(exist_ok=True)
+    # The corner libraries load their device sections via relative .lib paths.
+    core_models = (
+        pdk.design_ngspice, pdk.sm141064,
+        pdk.sm141064.with_suffix(".spice"), pdk.sm141064.with_name("sm141064_mim.spice"),
+    )
+    hv_models = (pdk.smbb000149, pdk.smbb000149.with_suffix(".spice"))
+    sources = pdk.variant_dir / "SOURCES"
+    for model_file in (*core_models, *hv_models, sources):
+        shutil.copyfile(model_file, models_dir / model_file.name)
+    if read_sources_revision(models_dir) != pdk.revision:
+        raise ValueError("The PDK SOURCES revision changed while staging models")
+
     manifest = []
+    deck_provenance = {}
+    declared_inputs = ["decks/models/SOURCES"]
     for bench in M.BENCHES:
         for corner in M.SENTINELS:
             uid = f"{bench}__{corner}"
-            text = build_deck(bench, corner, M.FLEET_MODELS, nodes)
-            if bench == "backfeed_en_low":
-                inputs = ["decks/charge_pump_hv.spice"]
-                timeout_s = 180
-            elif bench in M.LOAD_BENCHES:
-                inputs = ["decks/charge_pump_hv.spice"]
-                timeout_s = 900
+            text = build_deck(bench, corner, "models", nodes)
+            hookup = bench in M.HOOKUP_BENCHES
+            use_hv_models = not hookup or bench.startswith("pump_")
+            if hookup:
+                includes = ["decks/extracted.spice", "decks/breakdown_params.spice", "decks/af_breakdown.spice"]
+                if use_hv_models:
+                    includes.append("decks/charge_pump_hv.spice")
+                timeout_s = 900 if use_hv_models else 300
             else:
-                use_pump = bench.startswith("pump_")
-                inputs = ["decks/extracted.spice", "decks/breakdown_params.spice", "decks/af_breakdown.spice"]
-                if use_pump:
-                    inputs.append("decks/charge_pump_hv.spice")
-                timeout_s = 900 if use_pump else 300
-            (decks_dir / f"{uid}.cir").write_text(text)
+                includes = ["decks/charge_pump_hv.spice"]
+                timeout_s = 180 if bench == "backfeed_en_low" else 900
+            deck_path = f"decks/{uid}.cir"
+            (dest / deck_path).write_text(text)
+            models = core_models + hv_models if use_hv_models else core_models
+            includes.extend(f"decks/models/{model_file.name}" for model_file in models)
+            deck_provenance[uid] = {
+                "sha256": M.sha256_file(dest / deck_path),
+                "includes": includes,
+            }
             manifest.append({
                 "id": uid,
-                "deck": f"decks/{uid}.cir",
-                "inputs": inputs,
+                "deck": deck_path,
+                # KLT stages the deck's include closure itself. Declaring
+                # those same files here would collide on the batch worker.
+                "inputs": declared_inputs,
                 "outputs": [],
                 "timeout_s": timeout_s,
             })
@@ -326,5 +357,20 @@ def render_matrix(dest: Path) -> dict:
             "max_concurrent_jobs": 10,
         },
     }
+    input_paths = set(declared_inputs)
+    for deck in deck_provenance.values():
+        input_paths.update(deck["includes"])
+    provenance = {
+        "extracted_analog_sha256": source_hash,
+        "pdk_variant": pdk.variant,
+        "open_pdks_revision": pdk.revision,
+        "staged_input_sha256": {
+            name: M.sha256_file(dest / name)
+            for name in sorted(input_paths)
+        },
+        "declared_inputs": declared_inputs,
+        "decks": deck_provenance,
+    }
+    (dest / "inputs.json").write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n")
     (dest / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     return request

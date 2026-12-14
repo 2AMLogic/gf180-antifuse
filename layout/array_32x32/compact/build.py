@@ -29,8 +29,8 @@ from gds_helpers import wire, write_gds
 
 REGIONS = (
     replace(I, pitch=(7.62, 5.7), body_y=4.55),
-    replace(II, pitch=(0, 6.35)),
-    replace(III, pitch=(9.38, 5.7), body_y=4.55),
+    replace(II, pitch=(0, 6.37)),
+    replace(III, pitch=(7.80, 5.7), body_y=4.55),
 )
 
 

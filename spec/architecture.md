@@ -157,7 +157,7 @@ are stated once in
 transient at the sense amplifier and silicon lifetime remain open to
 qualification.
 [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
-· [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+· [Extracted 9.60 V results](../sim/demo-pump-integration/records/pre-1nm-91e923af.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 ### 1.3 Row and column dimensions are symmetric
 

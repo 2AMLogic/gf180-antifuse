@@ -254,7 +254,7 @@ class PostLayoutDeck(unittest.TestCase):
         self.assertEqual(len(sites), 9)
         for (r, c), site in sites.items():
             self.assertEqual(site["geom"], "Gmin" if (r + c) % 2 == 0 else "G2x")
-            self.assertEqual(site["position_um"], [172.22 + 12 * c, 1.44 + 9 * r])
+            self.assertEqual(site["position_um"], [172.22 + 12 * c, 1.52 + 9 * r])
         # the nine extracted linear capacitors re-bound to the PDK model at the drawn width
         bound = [line for line in text.splitlines() if " cap_nmos_03v3 " in line]
         self.assertEqual(len(bound), 9)
@@ -267,9 +267,9 @@ class PostLayoutDeck(unittest.TestCase):
         text, nodes = self.DL.extracted_text((1, 1))
         sel = nodes["CELLS"][1, 1]
         self.assertEqual(sel["geom"], "Gmin")
-        self.assertIn(f"R_5_t2 N_AMC N5 {nodes['AMMETER_OHMS']}", text)
+        self.assertIn(f"R_8_t2 N_AMC N8 {nodes['AMMETER_OHMS']}", text)
         self.assertIn(f"VAMC N_AMC {sel['bl']} DC 0", text)
-        self.assertEqual((sel["bl"], nodes["SEL_CN"], nodes["SEL_PL"]), ("N5__t2", "N_SEL_CN", "N_SEL_PL"))
+        self.assertEqual((sel["bl"], nodes["SEL_CN"], nodes["SEL_PL"]), ("N8__t2", "N_SEL_CN", "N_SEL_PL"))
         self.assertEqual(nodes["AMMETER"], "vamc")
         self.assertEqual(self.DL.ammeter("xmda"), "i(v.xmda.vamc)")
         text10, nodes10 = self.DL.extracted_text((1, 0))
@@ -287,7 +287,7 @@ class PostLayoutDeck(unittest.TestCase):
 
     def test_leg_currents_are_summed_over_their_star_branches(self):
         text, nodes = self.DL.extracted_text((1, 1))
-        self.assertEqual(nodes["PROG_CURRENT"], [("BLG_I__t1", 18.7759721714)])
+        self.assertEqual(nodes["PROG_CURRENT"], [("BLG_I__t1", 18.7740083435)])
         self.assertEqual(len(nodes["READ_CURRENT"]), 5)              # one branch per read-switch finger
         self.assertEqual(sorted(t for t, _ in nodes["READ_CURRENT"]), [f"BLG_I__t{k}" for k in (2, 5, 6, 7, 8)])
         self.assertAlmostEqual(nodes["AMMETER_OHMS"], 30.2117, delta=1e-3)

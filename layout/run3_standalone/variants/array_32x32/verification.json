@@ -7,17 +7,17 @@
     "suites": {
       "antenna": {
         "by_cell": {
-          "run3_standalone_array_32x32": 64
+          "run3_standalone_array_32x32": 50
         },
         "by_rule": {
-          "ANT.16_i_ANT.6": 64
+          "ANT.16_i_ANT.6": 50
         },
         "by_rule_cell": {
-          "ANT.16_i_ANT.6::run3_standalone_array_32x32": 64
+          "ANT.16_i_ANT.6::run3_standalone_array_32x32": 50
         },
         "categories_total": 24,
         "decks": "antenna",
-        "total_markers": 64,
+        "total_markers": 50,
         "verdict": "violations"
       },
       "density": {
@@ -511,7 +511,7 @@
     "top_status": "Match",
     "verdict": "match"
   },
-  "oas_sha256": "493d54c270a7f791c78230afd501bdc994cf7514aa964f2c1c7167726db882b0",
+  "oas_sha256": "68e37e3fe0d899f55b10a2ddabe0fefd79a29ac84f18bbfd513a68f56582138a",
   "physical_probe": {
     "checked_nets": 103,
     "cob_pad_openings_matched": 56,

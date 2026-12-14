@@ -115,11 +115,9 @@ changes either, this paragraph moves with it.
 | 11.digital Power delivery (structural) | unmet, `no_evidence` | The compound ERC, P&R and LVS check (#177) covers the pre-A2 routed GDS and synthesized netlist (retained under `historical_evidence`). A2 awaits its own place-and-route, ERC and LVS. See "Item 11" below. |
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
-The layout citation for `2.analog` covers the addressed 32 × 32 array.
-Its rebuild uses the pre-regeneration cell streams in
-`layout/array_core/pinned_cells/`. The integration of newer cell geometry
-and the next array attestation are tracked in
-[#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+The layout citation for `2.analog` covers the addressed 32 × 32 array rebuilt
+from the 1 nm candidate cell streams (`layout/array_32x32/array_32x32.gds`,
+SHA-256 `c6e832b3…`, #858).
 
 The cited DRC (`3.analog`), LVS (`4.analog`) and structural power
 (`11.analog`) checks each cover one Candidate 1 bitcell. The manifest lists
