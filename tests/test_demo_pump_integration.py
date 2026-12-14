@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +40,32 @@ class DemoPumpIntegrationTests(unittest.TestCase):
             self.assertEqual(req["backend"], "batch")
             self.assertEqual(req["models"]["pdk"], "gf180mcuD")
             self.assertGreaterEqual(req["batch"]["capacity_wait_s"], 600)
+            self.assertEqual(req["batch"]["image_profile"], "simlong")
+            self.assertEqual(req["batch"]["job_timeout_s"], 6600)
+            self.assertLess(req["batch"]["job_timeout_s"], 7200)
+            self.assertEqual(req["batch"]["max_units_per_job"], 4)
+            self.assertEqual(req["batch"]["max_concurrent_jobs"], 4)
+            self.assertEqual(req["options"]["max_workers"], 4)
+            cap = req["batch"]["max_units_per_job"]
+            shards = [req["decks"][i:i + cap] for i in range(0, len(req["decks"]), cap)]
+            self.assertEqual(len(shards), 10)
+            self.assertEqual({len(s) for s in shards}, {4})
+            for d in req["decks"]:
+                bench = d["id"].split("__")[0]
+                if bench == "backfeed_en_low":
+                    tier = 180
+                elif bench in pi.LOAD_BENCHES:
+                    tier = 900
+                elif bench.startswith("pump_"):
+                    tier = 5400
+                else:
+                    tier = 300
+                self.assertEqual(d["timeout_s"], tier, d["id"])
+                self.assertLessEqual(d["timeout_s"], req["batch"]["job_timeout_s"], d["id"])
+            self.assertEqual(Counter(d["timeout_s"] for d in req["decks"]),
+                             {5400: 15, 900: 10, 300: 10, 180: 5})
+            self.assertEqual([max(d["timeout_s"] for d in s) for s in shards],
+                             [5400] * 4 + [300] * 3 + [900] * 3)
             for d in req["decks"]:
                 deck_path = td / d["deck"]
                 self.assertTrue(deck_path.is_file(), d["id"])

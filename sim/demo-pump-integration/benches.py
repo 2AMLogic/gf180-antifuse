@@ -303,7 +303,7 @@ def render_matrix(dest: Path) -> dict:
                 inputs = ["decks/extracted.spice", "decks/breakdown_params.spice", "decks/af_breakdown.spice"]
                 if use_pump:
                     inputs.append("decks/charge_pump_hv.spice")
-                timeout_s = 900 if use_pump else 300
+                timeout_s = 5400 if use_pump else 300
             (decks_dir / f"{uid}.cir").write_text(text)
             manifest.append({
                 "id": uid,
@@ -318,12 +318,13 @@ def render_matrix(dest: Path) -> dict:
         "engine": "ngspice",
         "models": {"pdk": M.PDK_VARIANT},
         "decks": manifest,
-        "options": {"max_workers": 4, "timeout_s": 900},
+        "options": {"max_workers": 4, "timeout_s": 5400},
         "batch": {
-            "job_timeout_s": 2400,
+            "image_profile": "simlong",
+            "job_timeout_s": 6600,
             "capacity_wait_s": 600,
             "max_units_per_job": 4,
-            "max_concurrent_jobs": 10,
+            "max_concurrent_jobs": 4,
         },
     }
     (dest / "request.json").write_text(json.dumps(request, indent=2) + "\n")
