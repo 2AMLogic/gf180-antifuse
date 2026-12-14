@@ -9,6 +9,11 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-14
+
+- **PR #883**: fix: size demo pump fleet request for the simlong slice
+- **Issue #880** (closed): Demo pump fleet replay outruns its request budgets and the simlong slice
+
 ### 2026-12-11
 
 - **PR #874**: fix(ci): bound KLayout apt install with timeouts and retries
