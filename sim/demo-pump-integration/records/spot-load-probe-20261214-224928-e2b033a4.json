@@ -1,0 +1,928 @@
+{
+  "evidence": {
+    "manifest": "manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json",
+    "plan": "plan.json"
+  },
+  "issue": 881,
+  "jobs": [
+    {
+      "collected_at": "2026-12-14T23:01:12.977857+00:00",
+      "detail": null,
+      "elapsed_seconds": 156,
+      "instance_type": "m7i.4xlarge",
+      "job_id": "klt-sim-94aad2c8a954",
+      "launched_at": "2026-12-14T22:58:06.475040+00:00",
+      "lifecycle": "spot",
+      "pdk_stamp_comparison": {
+        "status": "match"
+      },
+      "region": "us-east-1",
+      "run": "pinned_1800s",
+      "state": "done",
+      "submitted_at": "2026-12-14T22:57:41.971711+00:00",
+      "unit_count": 4,
+      "updated_at": "2026-12-14T23:00:53Z",
+      "wall_s": 211.006,
+      "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    {
+      "collected_at": "2026-12-14T23:01:12.978831+00:00",
+      "detail": null,
+      "elapsed_seconds": 157,
+      "instance_type": "m7i.4xlarge",
+      "job_id": "klt-sim-23d0bd50baea",
+      "launched_at": "2026-12-14T22:58:06.455127+00:00",
+      "lifecycle": "spot",
+      "pdk_stamp_comparison": {
+        "status": "match"
+      },
+      "region": "us-east-1",
+      "run": "pinned_1800s",
+      "state": "done",
+      "submitted_at": "2026-12-14T22:57:41.997469+00:00",
+      "unit_count": 4,
+      "updated_at": "2026-12-14T23:00:55Z",
+      "wall_s": 210.981,
+      "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    {
+      "collected_at": "2026-12-14T23:19:51.611726+00:00",
+      "detail": null,
+      "elapsed_seconds": 160,
+      "instance_type": "m7i.4xlarge",
+      "job_id": "klt-sim-7ccc5f3c29f8",
+      "launched_at": "2026-12-14T23:16:44.986434+00:00",
+      "lifecycle": "spot",
+      "pdk_stamp_comparison": {
+        "status": "match"
+      },
+      "region": "us-east-1",
+      "run": "default_900s",
+      "state": "done",
+      "submitted_at": "2026-12-14T23:16:22.899632+00:00",
+      "unit_count": 4,
+      "updated_at": "2026-12-14T23:19:35Z",
+      "wall_s": 208.712,
+      "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    {
+      "collected_at": "2026-12-14T23:19:51.850312+00:00",
+      "detail": null,
+      "elapsed_seconds": 157,
+      "instance_type": "m7i.4xlarge",
+      "job_id": "klt-sim-52cc2510c263",
+      "launched_at": "2026-12-14T23:16:44.959266+00:00",
+      "lifecycle": "spot",
+      "pdk_stamp_comparison": {
+        "status": "match"
+      },
+      "region": "us-east-1",
+      "run": "default_900s",
+      "state": "done",
+      "submitted_at": "2026-12-14T23:16:22.986904+00:00",
+      "unit_count": 4,
+      "updated_at": "2026-12-14T23:19:33Z",
+      "wall_s": 208.863,
+      "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    {
+      "detail": "job command exited 4",
+      "elapsed_seconds": 332,
+      "instance_type": "m7i.4xlarge",
+      "job_id": "klt-sim-cdb525605de8",
+      "lifecycle": "spot",
+      "region": "us-east-1",
+      "run": "control-unpinned",
+      "state": "failed",
+      "unit_count": 4,
+      "updated_at": "2026-12-14T23:08:54Z"
+    },
+    {
+      "detail": null,
+      "elapsed_seconds": 17,
+      "instance_type": "m7i.4xlarge",
+      "job_id": "klt-sim-6e2208c77516",
+      "lifecycle": "spot",
+      "region": "us-east-1",
+      "run": "canary",
+      "state": "done",
+      "unit_count": 1,
+      "updated_at": "2026-12-14T23:14:52Z"
+    }
+  ],
+  "qualified": {
+    "job_timeout_s": 6600,
+    "load_default_timeout_s": 900,
+    "load_only_override": null,
+    "load_timeout_s": 900,
+    "margin": 6.1,
+    "max_duration_s": 146.976,
+    "profile_ceiling_s": 7200.0,
+    "profile_ceiling_source": "fleet_config",
+    "runner": {
+      "image_profile": "simlong",
+      "max_concurrent_jobs": 4,
+      "max_units_per_job": 4,
+      "max_workers": 4,
+      "ngspice_init": [
+        "set num_threads=1"
+      ],
+      "requested_max_workers": 4
+    }
+  },
+  "reference": {
+    "equal_count": 8,
+    "execution": {
+      "backend": "local-parallel",
+      "engine": "ngspice",
+      "engine_version": "47",
+      "klt_version": "0.9.2.dev111+g978f7464fae1",
+      "passed_count": 40,
+      "remote_job_id": null,
+      "unit_count": 40
+    },
+    "extracted_analog_sha256": "23cfc2f278e56955dc5ef64c1c85dbfd9bb37b9f76c2c713c17f70f917b559d0",
+    "record": "local-1nm-23cfc2f2.json",
+    "sha256": "ada67520803ad958e01578e6f764d79b4e4c8ef54c6114e5ea5a1b5a1f83d5d7",
+    "units": {
+      "pump_load_1p8m__high_cold": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_1p8m__high_hot": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_1p8m__release": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_pl113u__high_cold": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_pl113u__high_hot": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_pl113u__low_line": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_pl113u__nominal": {
+        "differing": [],
+        "equal": true
+      },
+      "pump_load_pl113u__release": {
+        "differing": [],
+        "equal": true
+      }
+    }
+  },
+  "render": {
+    "commit": "e2b033a462c6c8d3f93cbe317dc517d8ff4689bf",
+    "decks": {
+      "pump_load_1p8m__high_cold": "c07dbcef2acf6ff2c2fc0c93bebfd7ff0f67b92a1c40dfcb63cd1ee559dcf494",
+      "pump_load_1p8m__high_hot": "9e158706828daa39ac3f2c34ebc6fef3afc676b4249b2bfdf993d2bb0b178e44",
+      "pump_load_1p8m__release": "e2b268dbaaa8d967a1a34470c9e340bc60ff64bd07c704bdd5a86bfaa06190b5",
+      "pump_load_pl113u__high_cold": "27488ab4783259989ae4ec847cfd557ca4f46de54f89a56ba148f7e729553953",
+      "pump_load_pl113u__high_hot": "93547f1f1dfd9f9d354c5bae1836760dd073d84308048c7214625a64c9d28b9e",
+      "pump_load_pl113u__low_line": "a64b09877e9b9ea6466d69a06696c4678b51d38943a45a99772894e574eb62c2",
+      "pump_load_pl113u__nominal": "a8cc1e23820390f854cbcf6cd0cb365c95d1c95200cceebf11e0ae6dd4f52735",
+      "pump_load_pl113u__release": "a905e86194bf9c09f518deb8efadc0c65dc582f91d0e8a56f7b1dce86a66f0ce"
+    },
+    "extracted_analog_sha256": "23cfc2f278e56955dc5ef64c1c85dbfd9bb37b9f76c2c713c17f70f917b559d0",
+    "open_pdks_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "pdk_variant": "gf180mcuD"
+  },
+  "run_id": "20261214-224928-e2b033a4",
+  "runner_identity": {
+    "ami_id": null,
+    "client_klt_version": "0.10.5.dev9+g39cdcede8b27",
+    "client_ngspice_banner": [
+      "** ngspice-47 : Circuit level simulation program",
+      "** Compiled with KLU Direct Linear Solver",
+      "** Creation Date: Fri Nov 13 23:19:32 UTC 2026"
+    ],
+    "client_ngspice_binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+    "engine_build_comparison": {
+      "digest": "mismatch",
+      "status": "match"
+    },
+    "image_manifest": null,
+    "image_profile": "sim",
+    "instance_type": "m7i.4xlarge",
+    "job_ceiling": {
+      "basis": "caller_job_timeout",
+      "check": "warn",
+      "exceeds_ceiling": false,
+      "image_profile": "sim",
+      "job_bound_s": 300.0,
+      "max_job_seconds": 3600.0,
+      "max_job_seconds_source": "fleet_config",
+      "max_units_per_job": 1,
+      "overhead_s": 0.0,
+      "per_unit_timeout_s": 120,
+      "recommended_hosts": 1,
+      "unit_count": 1
+    },
+    "job_id": "klt-sim-6e2208c77516",
+    "lifecycle": "spot",
+    "ngspice_banner": [
+      "** ngspice-47 : Circuit level simulation program",
+      "** Compiled with KLU Direct Linear Solver",
+      "** Creation Date: Fri Nov 13 23:19:32 UTC 2026"
+    ],
+    "ngspice_binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314",
+    "ngspice_init": {
+      "lines": [
+        "set numdgt=12"
+      ],
+      "sha256": "sha256:c670816bc4cde32cf3d5d367b540be2b5a88086fa4f001f9738bcbc6308740ba",
+      "source": "request"
+    },
+    "ngspice_path": "/usr/local/bin/ngspice",
+    "omp_num_threads": null,
+    "physical_cores": "8",
+    "region": "us-east-1",
+    "runner_klt_version": "0.10.0",
+    "threads_per_worker": null,
+    "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "runs": {
+    "default_900s": {
+      "execution": {
+        "backend": "batch",
+        "client_klt_version": null,
+        "engine": "ngspice",
+        "engine_build": null,
+        "engine_version": "47",
+        "job_ids": [
+          "klt-sim-7ccc5f3c29f8",
+          "klt-sim-52cc2510c263"
+        ],
+        "max_duration_s": 146.976,
+        "max_workers": 4,
+        "ngspice_init": null,
+        "passed_count": 8,
+        "pool_diagnostic": null,
+        "threads_per_worker": null,
+        "unit_count": 8,
+        "worker_klt_version": "0.10.0"
+      },
+      "jobs": [
+        {
+          "job_id": "klt-sim-7ccc5f3c29f8",
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "state": "collected",
+          "unit_ids": [
+            "pump_load_1p8m__release",
+            "pump_load_1p8m__high_cold",
+            "pump_load_1p8m__high_hot",
+            "pump_load_pl113u__nominal"
+          ],
+          "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        {
+          "job_id": "klt-sim-52cc2510c263",
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "state": "collected",
+          "unit_ids": [
+            "pump_load_pl113u__low_line",
+            "pump_load_pl113u__release",
+            "pump_load_pl113u__high_cold",
+            "pump_load_pl113u__high_hot"
+          ],
+          "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        }
+      ],
+      "launch_spread_s": 0.027,
+      "request": {
+        "batch": {
+          "capacity_wait_s": 600,
+          "image_profile": "simlong",
+          "job_timeout_s": 6600,
+          "max_concurrent_jobs": 4,
+          "max_units_per_job": 4
+        },
+        "job_timeout_s": 6600,
+        "ngspice_init": [
+          "set num_threads=1"
+        ],
+        "options": {
+          "max_workers": 4,
+          "ngspice_init": [
+            "set num_threads=1"
+          ],
+          "timeout_s": 900
+        },
+        "sha256": "9ab897fb08f3a3997d8f47637e813b5bea272c6081f96a278e8d2f649095d715",
+        "timeout_s": [
+          900
+        ]
+      },
+      "shard_count": 2,
+      "units": {
+        "pump_load_1p8m__high_cold": {
+          "deck_sha256": "c07dbcef2acf6ff2c2fc0c93bebfd7ff0f67b92a1c40dfcb63cd1ee559dcf494",
+          "duration_s": 146.976,
+          "engine_version": "47",
+          "job_id": "klt-sim-7ccc5f3c29f8",
+          "log": {
+            "analysis_s": 146.694,
+            "data_rows": 221723,
+            "reference_values": 584,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": -0.00182088,
+            "vout_hold_end": 7.19207,
+            "vout_hold_min": 7.05084,
+            "vout_pre": 8.30349,
+            "vout_rec_6p4": 8.32481
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_1p8m__high_hot": {
+          "deck_sha256": "9e158706828daa39ac3f2c34ebc6fef3afc676b4249b2bfdf993d2bb0b178e44",
+          "duration_s": 85.539,
+          "engine_version": "47",
+          "job_id": "klt-sim-7ccc5f3c29f8",
+          "log": {
+            "analysis_s": 85.2566,
+            "data_rows": 104850,
+            "reference_values": 339,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": -0.00206057,
+            "vout_hold_end": 6.32331,
+            "vout_hold_min": 6.23757,
+            "vout_pre": 8.44271,
+            "vout_rec_6p4": 8.48379
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_1p8m__release": {
+          "deck_sha256": "e2b268dbaaa8d967a1a34470c9e340bc60ff64bd07c704bdd5a86bfaa06190b5",
+          "duration_s": 76.591,
+          "engine_version": "47",
+          "job_id": "klt-sim-7ccc5f3c29f8",
+          "log": {
+            "analysis_s": 76.3091,
+            "data_rows": 109592,
+            "reference_values": 303,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": -0.00109438,
+            "vout_hold_end": 5.82592,
+            "vout_hold_min": 5.63552,
+            "vout_pre": 8.7633,
+            "vout_rec_6p4": 8.82317
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__high_cold": {
+          "deck_sha256": "27488ab4783259989ae4ec847cfd557ca4f46de54f89a56ba148f7e729553953",
+          "duration_s": 144.182,
+          "engine_version": "47",
+          "job_id": "klt-sim-52cc2510c263",
+          "log": {
+            "analysis_s": 144.014,
+            "data_rows": 222776,
+            "reference_values": 575,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.72239,
+            "vout_hold_end": 8.26344,
+            "vout_hold_min": 8.11535,
+            "vout_pre": 8.30349,
+            "vout_rec_6p4": 8.28165
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__high_hot": {
+          "deck_sha256": "93547f1f1dfd9f9d354c5bae1836760dd073d84308048c7214625a64c9d28b9e",
+          "duration_s": 77.057,
+          "engine_version": "47",
+          "job_id": "klt-sim-52cc2510c263",
+          "log": {
+            "analysis_s": 76.891,
+            "data_rows": 102164,
+            "reference_values": 307,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.79631,
+            "vout_hold_end": 8.31535,
+            "vout_hold_min": 8.29521,
+            "vout_pre": 8.44271,
+            "vout_rec_6p4": 8.52062
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__low_line": {
+          "deck_sha256": "a64b09877e9b9ea6466d69a06696c4678b51d38943a45a99772894e574eb62c2",
+          "duration_s": 64.076,
+          "engine_version": "47",
+          "job_id": "klt-sim-52cc2510c263",
+          "log": {
+            "analysis_s": 63.9044,
+            "data_rows": 95352,
+            "reference_values": 255,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.85472,
+            "vout_hold_end": 8.564,
+            "vout_hold_min": 8.40359,
+            "vout_pre": 8.67986,
+            "vout_rec_6p4": 8.66507
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__nominal": {
+          "deck_sha256": "a8cc1e23820390f854cbcf6cd0cb365c95d1c95200cceebf11e0ae6dd4f52735",
+          "duration_s": 95.083,
+          "engine_version": "47",
+          "job_id": "klt-sim-7ccc5f3c29f8",
+          "log": {
+            "analysis_s": 94.7988,
+            "data_rows": 144037,
+            "reference_values": 377,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.77884,
+            "vout_hold_end": 8.4625,
+            "vout_hold_min": 8.39702,
+            "vout_pre": 8.66916,
+            "vout_rec_6p4": 8.58706
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__release": {
+          "deck_sha256": "a905e86194bf9c09f518deb8efadc0c65dc582f91d0e8a56f7b1dce86a66f0ce",
+          "duration_s": 75.171,
+          "engine_version": "47",
+          "job_id": "klt-sim-52cc2510c263",
+          "log": {
+            "analysis_s": 75.0049,
+            "data_rows": 108390,
+            "reference_values": 299,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.84002,
+            "vout_hold_end": 8.74465,
+            "vout_hold_min": 8.6129,
+            "vout_pre": 8.7633,
+            "vout_rec_6p4": 8.86028
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        }
+      }
+    },
+    "pinned_1800s": {
+      "execution": {
+        "backend": "batch",
+        "client_klt_version": null,
+        "engine": "ngspice",
+        "engine_build": null,
+        "engine_version": "47",
+        "job_ids": [
+          "klt-sim-94aad2c8a954",
+          "klt-sim-23d0bd50baea"
+        ],
+        "max_duration_s": 146.909,
+        "max_workers": 4,
+        "ngspice_init": null,
+        "passed_count": 8,
+        "pool_diagnostic": null,
+        "threads_per_worker": null,
+        "unit_count": 8,
+        "worker_klt_version": "0.10.0"
+      },
+      "jobs": [
+        {
+          "job_id": "klt-sim-94aad2c8a954",
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "state": "collected",
+          "unit_ids": [
+            "pump_load_1p8m__release",
+            "pump_load_1p8m__high_cold",
+            "pump_load_1p8m__high_hot",
+            "pump_load_pl113u__nominal"
+          ],
+          "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        {
+          "job_id": "klt-sim-23d0bd50baea",
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "state": "collected",
+          "unit_ids": [
+            "pump_load_pl113u__low_line",
+            "pump_load_pl113u__release",
+            "pump_load_pl113u__high_cold",
+            "pump_load_pl113u__high_hot"
+          ],
+          "worker_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        }
+      ],
+      "launch_spread_s": 0.02,
+      "request": {
+        "batch": {
+          "capacity_wait_s": 600,
+          "image_profile": "simlong",
+          "job_timeout_s": 2400,
+          "max_concurrent_jobs": 4,
+          "max_units_per_job": 4
+        },
+        "job_timeout_s": 2400,
+        "ngspice_init": [
+          "set num_threads=1"
+        ],
+        "options": {
+          "max_workers": 4,
+          "ngspice_init": [
+            "set num_threads=1"
+          ],
+          "timeout_s": 1800
+        },
+        "sha256": "9ce15fab9f736afcce0f99bf7b2bd70763a2eb655fd107c4fd42d7b344a50ee9",
+        "timeout_s": [
+          1800
+        ]
+      },
+      "shard_count": 2,
+      "units": {
+        "pump_load_1p8m__high_cold": {
+          "deck_sha256": "c07dbcef2acf6ff2c2fc0c93bebfd7ff0f67b92a1c40dfcb63cd1ee559dcf494",
+          "duration_s": 145.677,
+          "engine_version": "47",
+          "job_id": "klt-sim-94aad2c8a954",
+          "log": {
+            "analysis_s": 145.501,
+            "data_rows": 221723,
+            "reference_values": 581,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": -0.00182088,
+            "vout_hold_end": 7.19207,
+            "vout_hold_min": 7.05084,
+            "vout_pre": 8.30349,
+            "vout_rec_6p4": 8.32481
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_1p8m__high_hot": {
+          "deck_sha256": "9e158706828daa39ac3f2c34ebc6fef3afc676b4249b2bfdf993d2bb0b178e44",
+          "duration_s": 83.95,
+          "engine_version": "47",
+          "job_id": "klt-sim-94aad2c8a954",
+          "log": {
+            "analysis_s": 83.764,
+            "data_rows": 104850,
+            "reference_values": 334,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": -0.00206057,
+            "vout_hold_end": 6.32331,
+            "vout_hold_min": 6.23757,
+            "vout_pre": 8.44271,
+            "vout_rec_6p4": 8.48379
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_1p8m__release": {
+          "deck_sha256": "e2b268dbaaa8d967a1a34470c9e340bc60ff64bd07c704bdd5a86bfaa06190b5",
+          "duration_s": 75.644,
+          "engine_version": "47",
+          "job_id": "klt-sim-94aad2c8a954",
+          "log": {
+            "analysis_s": 75.4566,
+            "data_rows": 109592,
+            "reference_values": 301,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": -0.00109438,
+            "vout_hold_end": 5.82592,
+            "vout_hold_min": 5.63552,
+            "vout_pre": 8.7633,
+            "vout_rec_6p4": 8.82317
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__high_cold": {
+          "deck_sha256": "27488ab4783259989ae4ec847cfd557ca4f46de54f89a56ba148f7e729553953",
+          "duration_s": 146.909,
+          "engine_version": "47",
+          "job_id": "klt-sim-23d0bd50baea",
+          "log": {
+            "analysis_s": 146.735,
+            "data_rows": 222776,
+            "reference_values": 586,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.72239,
+            "vout_hold_end": 8.26344,
+            "vout_hold_min": 8.11535,
+            "vout_pre": 8.30349,
+            "vout_rec_6p4": 8.28165
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__high_hot": {
+          "deck_sha256": "93547f1f1dfd9f9d354c5bae1836760dd073d84308048c7214625a64c9d28b9e",
+          "duration_s": 76.306,
+          "engine_version": "47",
+          "job_id": "klt-sim-23d0bd50baea",
+          "log": {
+            "analysis_s": 76.1325,
+            "data_rows": 102164,
+            "reference_values": 304,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.79631,
+            "vout_hold_end": 8.31535,
+            "vout_hold_min": 8.29521,
+            "vout_pre": 8.44271,
+            "vout_rec_6p4": 8.52062
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__low_line": {
+          "deck_sha256": "a64b09877e9b9ea6466d69a06696c4678b51d38943a45a99772894e574eb62c2",
+          "duration_s": 63.925,
+          "engine_version": "47",
+          "job_id": "klt-sim-23d0bd50baea",
+          "log": {
+            "analysis_s": 63.7515,
+            "data_rows": 95352,
+            "reference_values": 254,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.85472,
+            "vout_hold_end": 8.564,
+            "vout_hold_min": 8.40359,
+            "vout_pre": 8.67986,
+            "vout_rec_6p4": 8.66507
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__nominal": {
+          "deck_sha256": "a8cc1e23820390f854cbcf6cd0cb365c95d1c95200cceebf11e0ae6dd4f52735",
+          "duration_s": 94.464,
+          "engine_version": "47",
+          "job_id": "klt-sim-94aad2c8a954",
+          "log": {
+            "analysis_s": 94.2883,
+            "data_rows": 144037,
+            "reference_values": 376,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.77884,
+            "vout_hold_end": 8.4625,
+            "vout_hold_min": 8.39702,
+            "vout_pre": 8.66916,
+            "vout_rec_6p4": 8.58706
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        },
+        "pump_load_pl113u__release": {
+          "deck_sha256": "a905e86194bf9c09f518deb8efadc0c65dc582f91d0e8a56f7b1dce86a66f0ce",
+          "duration_s": 74.939,
+          "engine_version": "47",
+          "job_id": "klt-sim-23d0bd50baea",
+          "log": {
+            "analysis_s": 74.7639,
+            "data_rows": 108390,
+            "reference_values": 298,
+            "solver": "SPARSE 1.3"
+          },
+          "measurements": {
+            "pgood_min": 2.84002,
+            "vout_hold_end": 8.74465,
+            "vout_hold_min": 8.6129,
+            "vout_pre": 8.7633,
+            "vout_rec_6p4": 8.86028
+          },
+          "spiceinit": [
+            "set num_threads=1"
+          ]
+        }
+      }
+    }
+  },
+  "schema": "demo-pump-integration/load-probe-1",
+  "unpinned_control": {
+    "instance_type": "m7i.4xlarge",
+    "job_ceiling": {
+      "basis": "caller_job_timeout",
+      "check": "warn",
+      "effective_hosts": 1,
+      "exceeds_ceiling": false,
+      "image_profile": "simlong",
+      "job_bound_s": 600.0,
+      "max_job_seconds": 7200.0,
+      "max_job_seconds_source": "fleet_config",
+      "max_units_per_job": 1,
+      "overhead_s": 0.0,
+      "per_unit_timeout_s": 1200.0,
+      "recommended_hosts": 1,
+      "split": false,
+      "unit_count": 1
+    },
+    "job_id": "klt-sim-cdb525605de8",
+    "max_workers": 4,
+    "request": {
+      "batch": {
+        "capacity_wait_s": 600,
+        "image_profile": "simlong",
+        "job_timeout_s": 600,
+        "max_concurrent_jobs": 4,
+        "max_units_per_job": 4
+      },
+      "job_timeout_s": 600,
+      "ngspice_init": null,
+      "options": {
+        "max_workers": 4,
+        "timeout_s": 300
+      },
+      "sha256": "9d531b150a8b9eb1e88d2607d6148012f1309b533e2febd4f072b2740704f2d1",
+      "timeout_s": [
+        300
+      ]
+    },
+    "units": {
+      "pump_load_1p8m__high_cold": {
+        "deck_sha256": "c07dbcef2acf6ff2c2fc0c93bebfd7ff0f67b92a1c40dfcb63cd1ee559dcf494",
+        "duration_s": 300.005,
+        "log": {
+          "analysis_s": null,
+          "data_rows": null,
+          "reference_values": 2757,
+          "solver": "SPARSE 1.3"
+        },
+        "spiceinit": null,
+        "status": "timeout",
+        "timed_out": true
+      },
+      "pump_load_1p8m__high_hot": {
+        "deck_sha256": "9e158706828daa39ac3f2c34ebc6fef3afc676b4249b2bfdf993d2bb0b178e44",
+        "duration_s": 300.005,
+        "log": {
+          "analysis_s": null,
+          "data_rows": null,
+          "reference_values": 2631,
+          "solver": "SPARSE 1.3"
+        },
+        "spiceinit": null,
+        "status": "timeout",
+        "timed_out": true
+      },
+      "pump_load_1p8m__release": {
+        "deck_sha256": "e2b268dbaaa8d967a1a34470c9e340bc60ff64bd07c704bdd5a86bfaa06190b5",
+        "duration_s": 300.004,
+        "log": {
+          "analysis_s": null,
+          "data_rows": null,
+          "reference_values": 2678,
+          "solver": "SPARSE 1.3"
+        },
+        "spiceinit": null,
+        "status": "timeout",
+        "timed_out": true
+      },
+      "pump_load_pl113u__nominal": {
+        "deck_sha256": "a8cc1e23820390f854cbcf6cd0cb365c95d1c95200cceebf11e0ae6dd4f52735",
+        "duration_s": 300.006,
+        "log": {
+          "analysis_s": null,
+          "data_rows": null,
+          "reference_values": 2902,
+          "solver": "SPARSE 1.3"
+        },
+        "spiceinit": null,
+        "status": "timeout",
+        "timed_out": true
+      }
+    },
+    "worker_omp_num_threads": null
+  },
+  "workstation_control": {
+    "client_ngspice_binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+    "execution": {
+      "backend": "local",
+      "client_klt_version": null,
+      "engine": "ngspice",
+      "engine_build": null,
+      "engine_version": "47",
+      "job_ids": [],
+      "max_duration_s": 176.522,
+      "max_workers": 1,
+      "ngspice_init": null,
+      "passed_count": 1,
+      "pool_diagnostic": null,
+      "threads_per_worker": null,
+      "unit_count": 1,
+      "worker_klt_version": "0.10.5.dev9+g39cdcede8b27"
+    },
+    "request": {
+      "batch": {
+        "capacity_wait_s": 600,
+        "image_profile": "simlong",
+        "job_timeout_s": 1800,
+        "max_concurrent_jobs": 4,
+        "max_units_per_job": 4
+      },
+      "job_timeout_s": 1800,
+      "ngspice_init": [
+        "set num_threads=1"
+      ],
+      "options": {
+        "max_workers": 4,
+        "ngspice_init": [
+          "set num_threads=1"
+        ],
+        "timeout_s": 1800
+      },
+      "sha256": "bc5c81456bc84af7472707edcd950711746f45e20c58ee9f6cc5f42fe89e82dd",
+      "timeout_s": [
+        1800
+      ]
+    },
+    "units": {
+      "pump_load_1p8m__high_cold": {
+        "deck_sha256": "c07dbcef2acf6ff2c2fc0c93bebfd7ff0f67b92a1c40dfcb63cd1ee559dcf494",
+        "duration_s": 176.522,
+        "engine_version": "47",
+        "job_id": null,
+        "log": {
+          "analysis_s": 176.419,
+          "data_rows": 221723,
+          "reference_values": 702,
+          "solver": "SPARSE 1.3"
+        },
+        "measurements": {
+          "pgood_min": -0.00182088,
+          "vout_hold_end": 7.19207,
+          "vout_hold_min": 7.05084,
+          "vout_pre": 8.30349,
+          "vout_rec_6p4": 8.32481
+        },
+        "spiceinit": [
+          "set num_threads=1"
+        ]
+      }
+    }
+  }
+}
