@@ -140,13 +140,18 @@ measured pump-deck times and within about two and a half hours at the bounds,
 plus any capacity wait. A job this long can be Spot-reclaimed and relaunched
 by the fleet, which lengthens the run further.
 
-To fit less than the whole slice, add `--max-concurrent-jobs N` with `N` at
-most the number of free 16-vCPU jobs; for example `2` runs the same ten jobs
-in five waves. The per-unit budgets are unchanged, so only the number of waves
-grows. `klt sim --list-jobs` lists the running instances with their
-`image_profile`; each `simlong` instance holds one of the four slots. Keep
-`--wait-for-capacity 600` so a launch refused for capacity waits instead of
-failing.
+Count the occupied `simlong` slots before submitting on a shared fleet.
+
+```sh
+klt sim --list-jobs --format json \
+  | jq -e '[.jobs[].instances[] | select(.image_profile == "simlong")] | length'
+```
+
+Each counted instance holds one of the four slots. If all four slots are
+occupied, wait for one to open. Otherwise, set `--max-concurrent-jobs N` at
+or below the number of free slots. With two slots free, `--max-concurrent-jobs 2`
+runs the same ten jobs in about five waves. Keep `--wait-for-capacity 600` so
+a launch refused for capacity waits instead of failing.
 
 The 900 s load budget is the one the committed local record was collected
 with. In the replay eight of the ten `pump_load_*` decks exceeded 5400 s; the
