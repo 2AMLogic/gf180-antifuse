@@ -34,7 +34,8 @@ class DemoPumpIntegrationTests(unittest.TestCase):
     def test_render_matrix_produces_40_decks_and_valid_request(self):
         with tempfile.TemporaryDirectory() as tmp:
             td = Path(tmp)
-            req = pi.render_matrix(td)
+            pi.render_matrix(td)
+            req = json.loads((td / "request.json").read_text())
             self.assertEqual(len(req["decks"]), len(pi.BENCHES) * len(pi.SENTINELS))
             self.assertEqual(len(req["decks"]), 40)
             self.assertEqual(req["backend"], "batch")
@@ -46,6 +47,7 @@ class DemoPumpIntegrationTests(unittest.TestCase):
             self.assertEqual(req["batch"]["max_units_per_job"], 4)
             self.assertEqual(req["batch"]["max_concurrent_jobs"], 4)
             self.assertEqual(req["options"]["max_workers"], 4)
+            self.assertEqual(req["options"]["ngspice_init"], ["set num_threads=1"])
             cap = req["batch"]["max_units_per_job"]
             shards = [req["decks"][i:i + cap] for i in range(0, len(req["decks"]), cap)]
             self.assertEqual(len(shards), 10)
