@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-11T20:57:57Z (snapshot; compare against live labels)_
+_Generated: 2026-12-14T22:46:06Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -29,6 +29,8 @@ _None._
 
 - **#203**: Antifuse breakdown test chip for the confirmed shared wafer.space Run 3 full slot (GDS 2026-12-16)
 - **#754**: MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question *(held)*
+- **#879**: Publish the 1 nm demo pump Spot replay for PR 878 *(held)*
+- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay
 
 ## Ready
 
@@ -47,6 +49,9 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
+- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze
+- **#880**: Demo pump fleet replay outruns its request budgets and the simlong slice
+- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay
 
 ## PRs Awaiting Review
 
@@ -74,7 +79,10 @@ Issues carrying `loom:curated`.
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(curated)* *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)* *(held)*
-- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
+- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)*
+- **#879**: Publish the 1 nm demo pump Spot replay for PR 878 *(curated)* *(held)*
+- **#880**: Demo pump fleet replay outruns its request budgets and the simlong slice *(curated)*
+- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -92,13 +100,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 7 |
-| Important | 2 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 6 |
+| In Progress (`loom:building`) | 4 |
+| Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 11 |
+| Curated | 14 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 3 |
 <!-- guide:plan-body:end -->
