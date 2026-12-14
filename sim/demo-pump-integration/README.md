@@ -95,3 +95,59 @@ klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
   -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 ```
+
+### Fleet request sizing
+
+`render` sizes the request for the Spot fleet as measured on 2026-12-14
+(#880). With the earlier 900 s budget, 23 of the 40 units timed out, and
+`pump_vdd_b1m_vbd9__nominal` needed 3107 s on the fleet against 157 s on one
+workstation core.
+
+| Field | Value | Applies to |
+|---|---|---|
+| `batch.image_profile` | `simlong` | Whole-job ceiling of 7200 s instead of 3600 s |
+| `batch.job_timeout_s` | 6600 | Every job: the age it is killed at |
+| `decks[].timeout_s` | 5400 | 15 pump-driven hookup decks: `pump_vdd_b1m_vbd9`, `pump_ride_b1m_vbd9`, `pump_ride_b1m_vbd8` |
+| `decks[].timeout_s` | 900 | 10 `pump_load_*` decks |
+| `decks[].timeout_s` | 300 | 10 external-`VPP` hookup decks |
+| `decks[].timeout_s` | 180 | 5 `backfeed_en_low` decks |
+| `options.max_workers` | 4 | Units run concurrently inside one job |
+| `batch.max_units_per_job` | 4 | Units per job, so 40 units are ten jobs |
+| `batch.max_concurrent_jobs` | 4 | Jobs in flight at once |
+| `batch.capacity_wait_s` | 600 | Wait for fleet capacity before a refused launch fails |
+
+Each job is one 16-vCPU instance and the `simlong` slice is 64 vCPUs, so four
+jobs in flight take the whole slice. `klt sim` splits the deck list into
+contiguous four-unit jobs in request order and starts the next job each time
+one is collected, which gives roughly three waves:
+
+| Wave | Jobs | Units | Longest unit budget |
+|---|---|---|---|
+| 1 | 1–4 | the 15 pump-driven hookup decks and `ext_vpp9p6_ride_b1m_vbd9__nominal` | 5400 s |
+| 2 | 5–8 | the other 9 external-`VPP` decks, the 5 `backfeed_en_low` decks and 2 `pump_load_1p8m` decks | 900 s |
+| 3 | 9–10 | the other 8 `pump_load_*` decks | 900 s |
+
+Wave 1 is the long one: 2006–3152 s measured for the pump decks that
+finished, against the 5400 s budget. The external-`VPP` and `backfeed_en_low`
+decks finished in 31–41 s.
+
+Keep the blocking `klt sim` command running until it prints its report: it
+submits each job as a slot opens, polls it and collects it. `--submit-only` is
+rejected for a split deck list, and a job still waiting for capacity prints
+nothing ([2AMLogic/klayout-tools#9904](https://github.com/2AMLogic/klayout-tools/issues/9904)).
+From the request's own budgets, the run ends about 75 minutes in at the
+measured pump-deck times and within about two and a half hours at the bounds,
+plus any capacity wait. A job this long can be Spot-reclaimed and relaunched
+by the fleet, which lengthens the run further.
+
+To fit less than the whole slice, add `--max-concurrent-jobs N` with `N` at
+most the number of free 16-vCPU jobs; for example `2` runs the same ten jobs
+in five waves. The per-unit budgets are unchanged, so only the number of waves
+grows. `klt sim --list-jobs` lists the running instances with their
+`image_profile`; each `simlong` instance holds one of the four slots. Keep
+`--wait-for-capacity 600` so a launch refused for capacity waits instead of
+failing.
+
+The 900 s load budget is the one the committed local record was collected
+with. In the replay eight of the ten `pump_load_*` decks exceeded 5400 s; the
+fleet load budget is tracked in #881.
