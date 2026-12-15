@@ -537,6 +537,8 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
                      **{key: job.get(key) for key in ("job_id", "state", "worker_pdk", "pdk_stamp_comparison")}}
             entry.update(times.get(job["job_id"], {}))
             entry.update(statuses.get(job["job_id"], {}))
+            if entry.get("elapsed_seconds") is None and job.get("elapsed_seconds") is not None:
+                entry["elapsed_seconds"] = job["elapsed_seconds"]
             jobs.append(entry)
 
     def listed(run: str, job_id: str | None, unit_count: int) -> None:
@@ -611,7 +613,7 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
             "profile_ceiling_s": ceiling.get("max_job_seconds"),
             "profile_ceiling_source": ceiling.get("max_job_seconds_source"),
             "profile_ceiling_job_id": ceiling_job,
-            "load_only_override": None if timeouts[0] == default else timeouts[0],
+            "load_only_override": timeouts[0] if timeouts[0] > default else None,
             "max_duration_s": max_duration,
             "margin": round(timeouts[0] / max_duration, 1),
         },
@@ -649,11 +651,14 @@ def render_markdown(record: dict) -> str:
     selected = runs[qualified["run"]]
     ceiling = qualified.get("profile_ceiling_s")
     spread = selected.get("launch_spread_s")
-    timeout_line = (
-        f"- Per-unit load timeout: {override} s (load-only override of the "
-        f"{qualified['load_default_timeout_s']} s default)." if override is not None else
-        f"- Per-unit load timeout: {qualified['load_timeout_s']} s (the request's default; "
-        "no load-only override).")
+    timeout, default = qualified["load_timeout_s"], qualified["load_default_timeout_s"]
+    if override is not None:
+        timeout_line = f"- Per-unit load timeout: {override} s (load-only override of the {default} s default)."
+    elif timeout == default:
+        timeout_line = f"- Per-unit load timeout: {timeout} s (the request's default; no load-only override)."
+    else:
+        timeout_line = (f"- Per-unit load timeout: {timeout} s (qualification budget; "
+                        f"the request's {default} s default needs no load-only override).")
     lines = [
         f"# Spot load-deck probe `{record['run_id']}` (#881)",
         "",
