@@ -117,6 +117,11 @@ pad-mask check passed. Pins: precheck commit
 and `open_pdks 90e033ba34bd5ee3091c8ea0d61c04c5f038fd74`, PDK `gf180mcuD`,
 with KLayout 0.30.13 and Magic 8.3.706.
 
+KLayout ran MDN.10d and reported zero findings on this pinned host build
+with its Region II access devices at 0°.
+[KLayout rule log](https://github.com/2AMLogic/gf180-ws-run3/blob/c0bba987deebc170b634a51930f03a93d72af67b/layout/precheck/records/20261209-060940-75081fb-a4-r6c-signoff/flow/15-klayout-drc/klayout-drc.log#L816) ·
+[KLayout per-rule report](https://github.com/2AMLogic/gf180-ws-run3/blob/c0bba987deebc170b634a51930f03a93d72af67b/layout/precheck/records/20261209-060940-75081fb-a4-r6c-signoff/flow/15-klayout-drc/reports/drc.klayout.json#L424)
+
 **Reading.** The pass supports the 32×32 choice for this pinned host build.
 It is not a disposition of the eight markers, because the submitted
 geometry does not carry them. The host macro is not the compact stream named
@@ -127,9 +132,8 @@ over the exported macro GDS with KLayout 0.30.12 agrees. The four
 `cell_candidate2*` leaf cells appear 88 times each, all at 0°, with no
 rotated placement and no `_acc` master. 0° is the orientation at which the
 pinned deck reports no MDN.10d on the unmodified transistor (Evidence 3).
-Two more things the pass does not say. The precheck ran on the host's deck
-pin, `90e033ba…`, not on the deck this record's controls used, `f6eeac7…`.
-And its record holds whole-die counts, not per-rule results.
+The precheck used the host's deck pin, `90e033ba…`. The compact-stream
+controls used `f6eeac7…`.
 
 **What follows.** The eight markers and the limits above still apply to
 this record's own stream and deck: the compact array with its Region II
