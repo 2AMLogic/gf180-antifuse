@@ -29,11 +29,8 @@ BL-driven 6 V-tier legs + 3 x 3 array) with one supply connected at a time:
 Single-corner probe (local ngspice, records nothing):
     python3 sim/demo-pump-integration/run_experiment.py --probe backfeed_en_low
 
-Full 5-sentinel batch matrix (Spot batch fleet via klt sim):
-    python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
-    klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \\
-        --max-units-per-job 4 -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
-    python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
+Full 5-sentinel Spot replay: see the Reproduction section in
+sim/demo-pump-integration/README.md for the archived request and commands.
 
 The library itself lives in the siblings model.py (constants, log parsing and
 analysis), benches.py (deck and request builders) and render.py (the record
