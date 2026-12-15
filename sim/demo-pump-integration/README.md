@@ -116,8 +116,9 @@ attribute unchanged; tests load it under `sim_dpi_runner`.
 
 Run from the repository root with the pinned `gf180mcuD` PDK installed
 (open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). The full matrix
-requires a Spot submit host with the AWS CLI, the fleet submit profile, and
-`KLT_BATCH_PROVISION_SCRIPT` pointing to the fleet provisioner.
+requires a Spot submit host with the AWS CLI, the fleet submit profile,
+`KLT_BATCH_PROVISION_SCRIPT` pointing to the fleet provisioner, and
+`KLT_ARTIFACT_BROKER` set to the broker that serves the published replay request.
 
 ```sh
 # Single-corner local probe (records nothing):
@@ -125,7 +126,9 @@ python3 sim/demo-pump-integration/run_experiment.py --probe backfeed_en_low
 
 # Full 40-unit matrix on the Spot batch fleet:
 python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
-klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
+manifest=manifests/artifacts/demo-pump-integration-20261215-010341-e2b033a4.manifest.json
+klt artifact get "${manifest}#render/replay.request.json" -o /tmp/pump-int/replay.request.json
+klt sim /tmp/pump-int/replay.request.json --backend batch --wait-for-capacity 600 \
   -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 ```
@@ -138,10 +141,15 @@ elsewhere, pass its path to `collect --render-dir`. Use a fresh output
 directory for the matrix. Collection rejects reports containing resumed units
 because the new job ID only covers the cases submitted in that run.
 
-The published record was rendered at `e2b033a4` and submitted with a request
-that differs from what `render` writes here: `batch.image_profile` `simlong`,
-`batch.job_timeout_s` 6600 s, `batch.max_concurrent_jobs` 4,
-`options.ngspice_init` `["set num_threads=1"]`, and a 5400 s `timeout_s` on the
-15 `pump_*` hookup decks. The pin is what makes the pump decks finish on the
-fleet (80–200 s each); unpinned, they outran a 5400 s budget. The sizing (#883)
-and the pin (#886) are on `main`; this branch's `render` predates both.
+The published record uses the archived replay request from the `e2b033a4`
+render. Fetch it into the fresh render directory alongside `request.json` so
+its relative `decks/` paths resolve. The replay request uses the `simlong`
+image, a 6600 s job limit, four concurrent jobs, and
+`options.ngspice_init` set to `["set num_threads=1"]`. It gives the 15
+pump-driven hookup decks 5400 s each and the ten pump-load decks 900 s each.
+
+In the unpinned runs, eight pump-load cases timed out at 5400 s. Seven
+pump-driven hookup cases finished in 2006–3152 s, and the other eight timed out
+in a second wave with a 3300 s limit. The request sizing landed in #883 and the
+thread pin in #887. This branch's renderer predates both changes.
+[Unpinned run breakdown](https://github.com/2AMLogic/gf180-antifuse/issues/880)
