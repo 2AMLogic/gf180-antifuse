@@ -57,7 +57,7 @@ def shard(job_id, unit_ids):
             "pdk_stamp_comparison": {"status": "match"}}
 
 
-def write_run(td, render):
+def write_run(td, render, timeout_s=1800):
     """A stand-in for a collected klt sim run of the probe: two four-unit shards, all passing."""
     provenance = json.loads((render / "inputs.json").read_text())
     staged = provenance["staged_input_sha256"]
@@ -69,6 +69,7 @@ def write_run(td, render):
         (unit_dir / ".spiceinit").write_text("set num_threads=1\n")
         (unit_dir / "unit.json").write_text(json.dumps({"key": {
             "deck_sha256": provenance["decks"][uid]["sha256"],
+            "timeout_s": timeout_s,
             "inputs": {"SOURCES": staged["decks/models/SOURCES"]},
             "includes": {name.removeprefix("decks/"): staged[name]
                          for name in provenance["decks"][uid]["includes"]}}}))
@@ -86,10 +87,14 @@ def write_run(td, render):
                                               shard("klt-sim-bbbb2222", lp.LOAD_PROBE_UNITS[4:])]}}}))
 
 
+def rewrite_json(path, edit):
+    data = json.loads(path.read_text())
+    edit(data)
+    path.write_text(json.dumps(data))
+
+
 def rewrite_report(run, edit):
-    report = json.loads((run / "report.json").read_text())
-    edit(report)
-    (run / "report.json").write_text(json.dumps(report))
+    rewrite_json(run / "report.json", edit)
 
 
 def unit(index=0):
@@ -243,11 +248,11 @@ class LoadProbeVerifyTests(unittest.TestCase):
             "host models": lambda: rewrite_report(
                 self.run, lambda r: r["units"][0].update(host_resolved=["$PDK_ROOT/gf180mcuD/libs.tech/ngspice/x"])),
             "resumed": lambda: rewrite_report(self.run, lambda r: r["units"][5].update(resumed=True)),
-            "no fleet job id": lambda: rewrite_report(
+            "missing or duplicate fleet job id": lambda: rewrite_report(
                 self.run, lambda r: r["environment"]["remote"]["shards"][1].update(job_id=None)),
             "unit ids": lambda: rewrite_report(
                 self.run, lambda r: r["units"].pop(3)),
-            "not a batch fleet report": lambda: rewrite_report(
+            "report backend": lambda: rewrite_report(
                 self.run, lambda r: r.update(backend="local")),
         }
         for message, mutate in cases.items():
@@ -262,17 +267,20 @@ class LoadProbeVerifyTests(unittest.TestCase):
             remote = report["environment"]["remote"]
             remote.pop("shards")
             remote.update(job_id="klt-sim-cccc3333", image_profile="simlong")
+            report["units"] = report["units"][:1]
         rewrite_report(self.run, single)
+        self.request["decks"] = self.request["decks"][:1]
         record = lp.verify_run(self.render, self.request, self.run)
         self.assertEqual(record["execution"]["job_ids"], ["klt-sim-cccc3333"])
-        self.assertEqual(record["jobs"], [{"job_id": "klt-sim-cccc3333", "unit_ids": list(lp.LOAD_PROBE_UNITS),
+        self.assertEqual(record["jobs"], [{"job_id": "klt-sim-cccc3333", "unit_ids": [unit()],
                                            "image_profile": "simlong", "worker_pdk": None}])
         self.assertEqual({row["job_id"] for row in record["units"].values()}, {"klt-sim-cccc3333"})
 
     def test_verify_records_a_local_control_without_fleet_jobs(self):
-        request = lp.build_request(self.render, timeout_s=900, job_timeout_s=900, backend="local",
+        request = lp.build_request(self.render, timeout_s=1800, job_timeout_s=900, backend="local",
                                    thread_pin=None, units=("pump_load_1p8m__high_cold",), write=False)
         keep = unit(1)
+        (self.run / keep / ".spiceinit").unlink()
         rewrite_report(self.run, lambda r: r.update(backend="local"))
         (self.run / "report.json").write_text(json.dumps({
             "mode": "decks", "backend": "local", "status": "pass", "provenance": {"klt_version": "0.10.5.dev9"},
@@ -310,7 +318,8 @@ def write_unpinned_control(td, render, job_id="klt-sim-cccc3333"):
         (unit_dir / "stdout.bin").write_text("Using SPARSE 1.3 as Direct Linear Solver\n"
                                              + " Reference value :  1.0e-07" * (2600 + index) + "\n")
         (unit_dir / "unit.json").write_text(json.dumps({"key": {
-            "deck_sha256": provenance["decks"][uid]["sha256"], "inputs": {"SOURCES": staged["decks/models/SOURCES"]},
+            "deck_sha256": provenance["decks"][uid]["sha256"], "timeout_s": 300,
+            "inputs": {"SOURCES": staged["decks/models/SOURCES"]},
             "includes": {name.removeprefix("decks/"): staged[name]
                          for name in provenance["decks"][uid]["includes"]}}}))
         units.append({"id": uid, "status": "timeout", "exit_code": None, "timed_out": True,
@@ -370,31 +379,35 @@ def write_evidence(root):
     for name, (timeout_s, job_timeout_s) in {"pinned_1800s": (1800, 2400), "default_900s": (900, 6600)}.items():
         base = plan["runs"][name][0].split("/")[0]
         run = root / base
-        write_run(run, render)
+        write_run(run, render, timeout_s=timeout_s)
         write_shard_map(run)
+        if name == "default_900s":
+            rewrite_json(run / "batch-shards.json",
+                         lambda doc: doc["shards"][0].update(launched_at="2026-12-14T22:58:06.482127+00:00"))
         (root / plan["runs"][name][0]).write_text(lp.request_text(
             lp.build_request(render, timeout_s=timeout_s, job_timeout_s=job_timeout_s, write=False)))
     control = root / "control-unpinned"
     write_unpinned_control(control, render)
     (control / "control.request.json").write_text(lp.request_text(lp.build_request(
-        render, timeout_s=300, job_timeout_s=600, thread_pin=None, write=False)))
+        render, timeout_s=300, job_timeout_s=600, thread_pin=None, units=lp.LOAD_PROBE_UNITS[:4], write=False)))
     local = root / "control-local"
     local.mkdir()
     write_run(local, render)
     report = json.loads((local / "report.json").read_text())
     report["backend"] = "local"
+    report["units"] = [report["units"][1]]
     report["environment"] = {"backend": "local", "engine": "ngspice", "engine_version": "47",
                              "klt_version": "0.10.5.dev9", "max_workers": 1,
                              "ngspice_binary": "/home/someone/.local/bin/ngspice"}
-    for unit in report["units"]:
-        unit["duration_s"] = unit["duration_s"] + 70.0
-        (local / unit["id"] / "stdout.bin").write_text(
-            (local / unit["id"] / "stdout.bin").read_text()
+    for row in report["units"]:
+        row["duration_s"] += 70.0
+        (local / row["id"] / "stdout.bin").write_text(
+            (local / row["id"] / "stdout.bin").read_text()
             + "Using SPARSE 1.3 as Direct Linear Solver\nNo. of Data Rows : 221723\n"
               "Total analysis time (seconds) = 176.419\n")
     (local / "report.json").write_text(json.dumps(report))
     (local / "control.request.json").write_text(lp.request_text(lp.build_request(
-        render, timeout_s=1800, job_timeout_s=1800, backend="local", write=False)))
+        render, timeout_s=1800, job_timeout_s=1800, backend="local", units=(unit(1),), write=False)))
     canary = root / "canary"
     canary.mkdir()
     write_canary(canary)
@@ -446,12 +459,14 @@ class LoadProbeRecordTests(unittest.TestCase):
         self.assertEqual(record["render"]["extracted_analog_sha256"], "e" * 64)
         self.assertEqual(sorted(record["runs"]), ["default_900s", "pinned_1800s"])
         qualified = record["qualified"]
+        self.assertEqual(qualified["run"], "default_900s")
         self.assertEqual((qualified["load_timeout_s"], qualified["load_default_timeout_s"],
                           qualified["job_timeout_s"], qualified["load_only_override"]), (900, 900, 6600, None))
         self.assertEqual(qualified["max_duration_s"], 107.5)
         self.assertEqual(qualified["margin"], round(900 / 107.5, 1))
         self.assertEqual((qualified["profile_ceiling_s"], qualified["profile_ceiling_source"]),
                          (7200.0, "fleet_config"))
+        self.assertEqual(qualified["profile_ceiling_job_id"], "klt-sim-cccc3333")
         self.assertEqual((record["runs"]["pinned_1800s"]["shard_count"],
                           record["runs"]["pinned_1800s"]["launch_spread_s"]), (2, 0.02))
         self.assertEqual(qualified["runner"], {"ngspice_init": ["set num_threads=1"],
@@ -471,7 +486,7 @@ class LoadProbeRecordTests(unittest.TestCase):
 
     def test_record_compares_the_runner_with_the_workstation_control_and_the_unpinned_run(self):
         record = lp.build_record(self.root, self.plan)
-        runner = record["runner_identity"]
+        runner = record["canary_identity"]
         self.assertEqual(runner["ngspice_binary_sha256"], "b" * 64)
         self.assertEqual(runner["ngspice_banner"], ["** ngspice-47 : Circuit level simulation program",
                                                     "** Compiled with KLU Direct Linear Solver",
@@ -484,10 +499,10 @@ class LoadProbeRecordTests(unittest.TestCase):
         self.assertEqual(runner["client_ngspice_binary_sha256"], "a" * 64)
         self.assertIsNone(runner["ami_id"])
         control = record["workstation_control"]
-        self.assertEqual(list(control["units"]), list(lp.LOAD_PROBE_UNITS))
+        self.assertEqual(list(control["units"]), [unit(1)])
         self.assertEqual(control["units"][unit(1)]["duration_s"], 171.5)
         self.assertEqual(control["units"][unit(1)]["log"]["data_rows"], 221723)
-        self.assertEqual(control["client_ngspice_binary_sha256"], "a" * 64)
+        self.assertNotIn("client_ngspice_binary_sha256", control)
         self.assertNotIn("ngspice_binary", control["execution"])
         unpinned = record["unpinned_control"]
         self.assertEqual(unpinned["job_id"], "klt-sim-cccc3333")
@@ -503,20 +518,121 @@ class LoadProbeRecordTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lp.build_record(self.root, self.plan)
 
+    def test_record_refuses_a_matching_one_unit_request_and_report(self):
+        for request, run in self.plan["runs"].values():
+            rewrite_json(self.root / request, lambda doc: doc.update(decks=doc["decks"][:1]))
+            rewrite_report(self.root / run, lambda doc: doc.update(units=doc["units"][:1]))
+        with self.assertRaisesRegex(ValueError, "all eight load-probe units exactly once"):
+            lp.build_record(self.root, self.plan)
+
+    def test_record_rejects_duplicate_and_oversized_shard_membership(self):
+        run = self.root / "pinned-default-900s"
+        with (run / "report.json").open() as handle:
+            original = json.load(handle)
+        for duplicate, message in ((True, "memberships"), (False, "shard exceeds")):
+            with self.subTest(message=message):
+                (run / "report.json").write_text(json.dumps(original))
+
+                def change(report):
+                    first, second = report["environment"]["remote"]["shards"]
+                    first["unit_ids"].append(second["unit_ids"][0] if duplicate else second["unit_ids"].pop(0))
+
+                rewrite_report(run, change)
+                with self.assertRaisesRegex(ValueError, message):
+                    lp.build_record(self.root, self.plan)
+
+    def test_record_checks_unit_budget_from_completion_and_elapsed_time(self):
+        request_path, run_dir = self.plan["runs"]["default_900s"]
+        request = self.root / request_path
+        run = self.root / run_dir
+        rewrite_json(request, lambda doc: doc["decks"][0].update(timeout_s=1))
+        with self.assertRaisesRegex(ValueError, "completion record timeout differs"):
+            lp.build_record(self.root, self.plan)
+        rewrite_json(run / unit() / "unit.json", lambda doc: doc["key"].update(timeout_s=1))
+        with self.assertRaisesRegex(ValueError, "elapsed time 100.5 does not fit the 1 s limit"):
+            lp.build_record(self.root, self.plan)
+
+    def test_record_checks_job_budget_and_observed_worker_count(self):
+        request_path, run_dir = self.plan["runs"]["default_900s"]
+        request = self.root / request_path
+        rewrite_json(request, lambda doc: doc["batch"].update(job_timeout_s=2))
+        with self.assertRaisesRegex(ValueError, "elapsed time 156 does not fit the 2 s limit"):
+            lp.build_record(self.root, self.plan)
+        rewrite_json(request, lambda doc: doc["batch"].update(job_timeout_s=6600))
+        rewrite_report(self.root / run_dir, lambda report: report["environment"].update(max_workers=5))
+        with self.assertRaisesRegex(ValueError, "observed worker count 5"):
+            lp.build_record(self.root, self.plan)
+
+    def test_record_checks_the_shard_map_request_digest(self):
+        request_path, run_dir = self.plan["runs"]["default_900s"]
+        request = self.root / request_path
+        shard_map = self.root / run_dir / "batch-shards.json"
+        submitted = json.loads(request.read_text())
+        submitted["batch"].pop("max_concurrent_jobs")
+        submitted["batch"].pop("capacity_wait_s")
+        digest = sha(json.dumps(submitted, sort_keys=True, separators=(",", ":")))
+        rewrite_json(shard_map, lambda doc: doc.update(request_sha256=digest))
+        lp.build_record(self.root, self.plan)
+        rewrite_json(request, lambda doc: doc["batch"].update(job_timeout_s=6700))
+        with self.assertRaisesRegex(ValueError, "shard map request_sha256 differs"):
+            lp.build_record(self.root, self.plan)
+
+    def test_record_checks_each_init_file_and_both_deck_controls(self):
+        run = self.root / "pinned-default-900s"
+        pin = run / unit(5) / ".spiceinit"
+        for contents in (None, "set num_threads=2\n"):
+            with self.subTest(contents=contents):
+                if contents is None:
+                    pin.unlink()
+                else:
+                    pin.write_text(contents)
+                with self.assertRaisesRegex(ValueError, f"{unit(5)}: observed .spiceinit differs"):
+                    lp.build_record(self.root, self.plan)
+        pin.write_text(lp.THREAD_PIN + "\n")
+        for name in ("control-unpinned", "control-local"):
+            with self.subTest(control=name):
+                report = (self.root / name / "report.json").read_text()
+                rewrite_report(self.root / name, lambda doc: doc["units"][0].update(deck_sha256="other"))
+                with self.assertRaisesRegex(ValueError, "the executed deck differs"):
+                    lp.build_record(self.root, self.plan)
+                (self.root / name / "report.json").write_text(report)
+
+    def test_record_keeps_reference_and_timing_with_each_run(self):
+        reference = {"execution": {"backend": "local"}, "results": {}}
+        for index, uid in enumerate(lp.LOAD_PROBE_UNITS):
+            bench, corner = uid.split("__")
+            reference["results"].setdefault(bench, {})[corner] = {
+                "measurements": {"vout_pre": 8.3, "pgood_min": index + 0.5}}
+        archive = self.root / "archive.json"
+        archive.write_text(json.dumps(reference))
+        first = self.root / "pinned-1800s"
+        (first / unit() / "stdout.bin").write_text("vout_pre = 9.1\npgood_min = 0.5\n")
+        rewrite_report(first, lambda doc: doc["units"][1].update(duration_s=140))
+        record = lp.build_record(self.root, self.plan, reference=archive)
+        self.assertEqual(record["runs"]["pinned_1800s"]["reference"]["equal_count"], 7)
+        self.assertEqual(record["runs"]["default_900s"]["reference"]["equal_count"], 8)
+        self.assertEqual(record["workstation_control"]["reference"]["equal_count"], 1)
+        self.assertEqual(record["qualified"]["max_duration_s"], 107.5)
+        text = lp.render_markdown(record)
+        self.assertIn("`pinned_1800s`: 7 of 8", text)
+        self.assertIn("`default_900s`: 8 of 8", text)
+        self.assertIn(f"| `{unit(1)}` | 101.5 | 171.5 |", text)
+
     def test_markdown_carries_the_qualified_request_the_units_and_the_runner(self):
         text = lp.render_markdown(lp.build_record(self.root, self.plan))
         self.assertIn("Per-unit load timeout: 900 s (the request's default; no load-only override).", text)
-        self.assertIn("Job bound: 6600 s on the `simlong` profile, whose fleet ceiling is 7200 s "
-                      "(`fleet_config`).", text)
-        self.assertIn("- Shard layout: 2 jobs of at most 4 units, launched within 0.02 s of each other; "
-                      "a worker pool of 4 per job, 4 jobs allowed in flight.", text)
+        self.assertIn("Job bound: 6600 s on the `simlong` profile. Job `klt-sim-cccc3333` "
+                      "reports a 7200 s ceiling from `fleet_config`.", text)
+        self.assertIn("2 jobs of at most 4 units launched within 0.027 s of each other.", text)
         self.assertIn("`options.ngspice_init = [\"set num_threads=1\"]`", text)
         self.assertIn("| Unit | Deck SHA-256 | `pinned_1800s` job | s | `default_900s` job | s |", text)
         self.assertIn(f"| `{unit(0)}` | `{sha('* deck ' + unit(0) + chr(10))[:12]}` | `klt-sim-aaaa1111` | 100.5 |"
                       " `klt-sim-aaaa1111` | 100.5 |", text)
         self.assertIn("| `klt-sim-cccc3333` | control-unpinned | 4 | m7i.4xlarge spot | failed | 332 |", text)
-        self.assertIn("| Thread pin read by ngspice | `[\"set num_threads=1\"]` | `[\"set num_threads=1\"]` |", text)
+        self.assertIn("| Collected `.spiceinit` | `[\"set num_threads=1\"]` | `[\"set num_threads=1\"]` |", text)
+        self.assertIn("Job `klt-sim-ffff6666` used the `sim` profile.", text)
         self.assertIn(f"| ngspice binary SHA-256 | `{'b' * 64}` | `{'a' * 64}` |", text)
+        self.assertIn("| ngspice binary SHA-256 | - | - |", text)
         self.assertIn("no fleet job carries an AMI ID", text)
 
 

@@ -67,8 +67,8 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
 - [`records/spot-load-probe-20261214-224928-e2b033a4.md`](records/spot-load-probe-20261214-224928-e2b033a4.md)
   (and [JSON](records/spot-load-probe-20261214-224928-e2b033a4.json)) — the 2026-12-14
   Spot probe of the eight load decks behind the fleet timeouts (#881): the
-  qualified runner configuration, load timeout and job bound, with the fleet
-  jobs, runner identity and controls. Raw evidence:
+  qualified runner configuration, load timeout and job bound, with per-run
+  results, fleet jobs, and the workstation, unpinned, and one-corner controls. Raw evidence:
   [`demo-pump-integration-20261214-224928-e2b033a4.manifest.json`](../../manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json).
 
 ## Layout
@@ -167,10 +167,10 @@ to an instance; that is what made eight of the ten `pump_load_*` decks exceed
 5400 s in the replay. With `options.ngspice_init: ["set num_threads=1"]` the
 eight decks that had timed out finished in 64–147 s on two four-unit jobs,
 against 176 s for the slowest one on a single workstation core, so the 900 s
-load budget needs no override. The pin ran twice on the `simlong` profile,
-whose fleet ceiling is 7200 s: once with a 1800 s per-unit and 2400 s job
-bound, once with the 900 s load budget and the 6600 s job bound. No unit took
-longer than 148 s in either run
+load budget needs no override. The two pinned `simlong` runs used an 1800 s
+per-unit and 2400 s job bound, and the default 900 s load budget with a 6600 s
+job bound. Both finished every deck within 148 s. The unpinned control job
+reported the profile's 7200 s ceiling
 ([probe record](records/spot-load-probe-20261214-224928-e2b033a4.md)).
 
 `render` does not write that option yet (#884), so add

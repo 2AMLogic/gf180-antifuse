@@ -28,8 +28,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -59,7 +61,8 @@ AMI_NOTE = ("no fleet job carries an AMI ID in this record: klt strips `ami_id` 
             "the image pointer is a cloud-CLI call this submit host's session guard denies")
 JOB_FIELDS = ("job_id", "unit_ids", "state", "instance_type", "lifecycle", "region", "elapsed_seconds",
               "runner_klt_version", "client_klt_version", "image_profile", "job_ceiling", "pool_diagnostic",
-              "runner_compatibility", "worker_environment", "worker_pdk", "pdk_stamp_comparison")
+              "runner_compatibility", "worker_environment", "worker_pdk", "pdk_stamp_comparison",
+              "max_workers")
 
 
 def read_json(path: Path) -> dict:
@@ -81,6 +84,8 @@ def build_request(render_dir: Path, *, timeout_s: int, job_timeout_s: int, backe
     request-level ``options`` / ``batch`` blocks are the probe's.
     """
     render_dir = Path(render_dir)
+    if not units or len(set(units)) != len(units):
+        raise ValueError("request must name distinct load-probe units")
     for uid in units:
         if uid not in LOAD_PROBE_UNITS:
             raise ValueError(f"{uid}: not a load-probe unit")
@@ -127,27 +132,23 @@ def fleet_jobs(report: dict, units: list[dict]) -> list[dict]:
     return [{**remote, "job_id": job_id, "unit_ids": [unit["id"] for unit in units]}]
 
 
-def unit_job_ids(report: dict, units: list[dict]) -> dict[str, str]:
-    """The fleet job that ran each unit; refuses a resumed unit or a missing job id."""
-    env = report.get("environment") or {}
-    backend = report.get("backend") or env.get("backend")
-    if backend != "batch":
-        raise ValueError(f"not a batch fleet report: backend {backend!r}")
-    jobs = {uid: job.get("job_id") for job in fleet_jobs(report, units) for uid in job.get("unit_ids", [])}
-    resumed = (env.get("resume") or {}).get("resumed_ids", [])
-    for unit in units:
-        if unit.get("resumed") or unit["id"] in resumed:
-            raise ValueError(f"{unit['id']}: a resumed unit needs its original fleet report")
-        if not jobs.get(unit["id"]):
-            raise ValueError(f"{unit['id']}: no fleet job id in the report")
-    return jobs
+def unit_job_ids(units: list[dict], fleet: list[dict]) -> dict[str, str]:
+    """Map each unit to the unique fleet job that ran it."""
+    job_ids = [job.get("job_id") for job in fleet]
+    if not all(job_ids) or len(set(job_ids)) != len(job_ids):
+        raise ValueError("missing or duplicate fleet job id in the report")
+    members = [uid for job in fleet for uid in job["unit_ids"]]
+    if any(not job["unit_ids"] for job in fleet) or Counter(members) != Counter(unit["id"] for unit in units):
+        raise ValueError("fleet shard memberships must cover each reported unit exactly once")
+    return {uid: job["job_id"] for job in fleet for uid in job["unit_ids"]}
 
 
-def check_unit(run_dir: Path, unit: dict, provenance: dict) -> None:
+def check_unit(run_dir: Path, unit: dict, provenance: dict, timeout: int) -> None:
     """The unit ran the rendered deck on the rendered inputs, never host models."""
     uid = unit["id"]
     try:
-        key = read_json(run_dir / uid / "unit.json")["key"]
+        completion = read_json(run_dir / uid / "unit.json")
+        key = completion["key"]
     except (OSError, KeyError) as exc:
         raise ValueError(f"{uid}: no readable completion record ({exc})") from exc
     deck = provenance["decks"][uid]
@@ -159,6 +160,92 @@ def check_unit(run_dir: Path, unit: dict, provenance: dict) -> None:
     if (key.get("inputs") != expected_inputs or key.get("includes") != expected_includes
             or unit.get("host_resolved")):
         raise ValueError(f"{uid}: the executed inputs differ from the render or depend on host models")
+    if key.get("timeout_s") != timeout:
+        raise ValueError(f"{uid}: completion record timeout differs from the request")
+    result = completion.get("result") or {}
+    if any(result[field] != unit.get(field) for field in ("status", "timed_out", "duration_s") if field in result):
+        raise ValueError(f"{uid}: completion result differs from the collected report")
+
+
+def check_elapsed(label: str, elapsed, limit) -> None:
+    if (type(limit) not in (int, float) or not math.isfinite(limit) or limit <= 0
+            or type(elapsed) not in (int, float) or not math.isfinite(elapsed) or not 0 < elapsed <= limit):
+        raise ValueError(f"{label}: elapsed time {elapsed!r} does not fit the {limit!r} s limit")
+
+
+def check_request_binding(run_dir: Path, request: dict, fleet: list[dict]) -> None:
+    """Cross-check klt's submit artifacts when the run retained them."""
+    batch = request["batch"]
+    submitted = {**request, "batch": {key: value for key, value in batch.items()
+                                     if key not in ("capacity_wait_s", "max_concurrent_jobs")}}
+    shard_hashes = {hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                    for value in (request, submitted)}
+    shard_path = run_dir / "batch-shards.json"
+    shard_map = read_json(shard_path) if shard_path.is_file() else {}
+    if shard_map:
+        if "request_sha256" in shard_map and shard_map["request_sha256"] not in shard_hashes:
+            raise ValueError("shard map request_sha256 differs from the request")
+        shards = shard_map["shards"]
+        if Counter(shard["job_id"] for shard in shards) != Counter(job["job_id"] for job in fleet):
+            raise ValueError("shard map job ids differ from the report")
+        if "deck_slices" in shard_map:
+            by_job = {job["job_id"]: job["unit_ids"] for job in fleet}
+            indexed = sorted(shards, key=lambda shard: shard["index"])
+            indices = [shard["index"] for shard in indexed]
+            if (indices != list(range(len(fleet)))
+                    or shard_map["deck_slices"] != [by_job[shard["job_id"]] for shard in indexed]):
+                raise ValueError("shard map unit membership differs from the report")
+    receipt_path = run_dir / "batch-receipt.json"
+    if receipt_path.is_file():
+        receipt = read_json(receipt_path)
+        whole_hash = hashlib.sha256(json.dumps(request, sort_keys=True, default=str).encode()).hexdigest()
+        if len(fleet) != 1 or receipt["job_id"] != fleet[0]["job_id"]:
+            raise ValueError("submit receipt job id differs from the report")
+        if "request_sha256" in receipt and receipt["request_sha256"] not in (shard_hashes | {whole_hash}):
+            raise ValueError("submit receipt request_sha256 differs from the request")
+
+
+def check_fleet(request: dict, fleet: list[dict], env: dict, statuses: dict, *, qualification: bool) -> None:
+    batch = request["batch"]
+    max_workers = request["options"]["max_workers"]
+    max_units = batch["max_units_per_job"]
+    if type(max_workers) is not int or type(max_units) is not int or min(max_workers, max_units) < 1:
+        raise ValueError("invalid requested worker or shard limit")
+    if qualification and max(max_workers, max_units) > 4:
+        raise ValueError("qualification allows at most four workers and four units per job")
+    remote = env.get("remote") or {}
+    for job in fleet:
+        job_id = job["job_id"]
+        if len(job["unit_ids"]) > max_units:
+            raise ValueError(f"{job_id}: shard exceeds the requested limit of {max_units} units")
+        workers = job.get("max_workers", env.get("max_workers"))
+        if type(workers) is not int or not 0 < workers <= max_workers:
+            raise ValueError(f"{job_id}: observed worker count {workers!r} exceeds or cannot verify "
+                             f"the requested limit of {max_workers}")
+        if qualification and (job.get("pool_diagnostic") or remote.get("pool_diagnostic")):
+            raise ValueError(f"{job_id}: worker pool diagnostic prevents qualification")
+        ceiling = job.get("job_ceiling") or remote.get("job_ceiling") or {}
+        profile = job.get("image_profile") or remote.get("image_profile") or ceiling.get("image_profile")
+        if profile is not None and profile != batch["image_profile"]:
+            raise ValueError(f"{job_id}: fleet image profile differs from the request")
+        bound = batch["job_timeout_s"]
+        if "job_bound_s" in ceiling and ceiling["job_bound_s"] != bound:
+            raise ValueError(f"{job_id}: fleet job bound differs from the request")
+        if ceiling.get("max_job_seconds") is not None and bound > ceiling["max_job_seconds"]:
+            raise ValueError(f"{job_id}: requested job bound exceeds the profile ceiling")
+        listing = statuses.get(job_id, {})
+        if qualification:
+            lifecycle = [value for value in (job.get("lifecycle"), listing.get("lifecycle"),
+                                             (job.get("instance") or {}).get("lifecycle")) if value is not None]
+            if not lifecycle or any(value != "spot" for value in lifecycle):
+                raise ValueError(f"{job_id}: qualification requires a Spot fleet job")
+        elapsed = [row["elapsed_seconds"] for row in (job, listing) if row.get("elapsed_seconds") is not None]
+        if qualification and not elapsed:
+            raise ValueError(f"{job_id}: missing fleet job elapsed time")
+        for duration in elapsed:
+            check_elapsed(job_id, duration, bound)
+        if qualification and any(row.get("state") not in (None, "done", "collected") for row in (job, listing)):
+            raise ValueError(f"{job_id}: fleet job did not complete")
 
 
 def log_progress(text: str) -> dict:
@@ -218,25 +305,64 @@ def compare_reference(units: dict, source: Path) -> dict:
 
 
 def verify_run(render_dir: Path, request: dict, run_dir: Path, *, run_id: str | None = None,
-               reference: Path | None = None) -> dict:
+               reference: Path | None = None, statuses: dict | None = None,
+               qualification: bool = False, allow_timeouts: bool = False) -> dict:
     """The record of one collected run of ``request``, or ``ValueError``.
 
-    Every unit must have passed, not resumed, on the rendered deck and the
-    rendered inputs; a batch run must name the fleet job behind each unit.
+    Qualification checks the complete fleet matrix. The unpinned control
+    may contain timed-out units, with the same deck and input checks.
     """
     render_dir, run_dir = Path(render_dir), Path(run_dir)
     provenance = read_json(render_dir / "inputs.json")
     report = read_json(run_dir / "report.json")
     units = report.get("units") or []
-    if [unit["id"] for unit in units] != [deck["id"] for deck in request["decks"]]:
+    ids = [deck["id"] for deck in request["decks"]]
+    if qualification and Counter(ids) != Counter(LOAD_PROBE_UNITS):
+        raise ValueError("qualification requires all eight load-probe units exactly once")
+    if not ids or len(set(ids)) != len(ids) or set(ids) - set(LOAD_PROBE_UNITS):
+        raise ValueError("request must name distinct load-probe units")
+    if [unit["id"] for unit in units] != ids:
         raise ValueError(f"unit ids differ from the request: {[unit['id'] for unit in units]}")
-    jobs = unit_job_ids(report, units) if request["backend"] == "batch" else {}
+    pins = request["options"].get("ngspice_init")
+    if qualification and (request["backend"] != "batch" or pins != [THREAD_PIN]):
+        raise ValueError("qualification requires a batch request with the one-thread pin")
+    if qualification and report.get("status") != "pass":
+        raise ValueError("the fleet report did not pass qualification")
+    if allow_timeouts and (request["backend"] != "batch" or pins):
+        raise ValueError("the unpinned control requires a batch request without ngspice_init")
+    rendered = read_json(render_dir / "request.json")
+    rendered_decks = {deck["id"]: deck for deck in rendered["decks"]}
+    if any(request[key] != rendered[key] for key in ("engine", "models")):
+        raise ValueError("request engine or models differ from the render")
+    env = report.get("environment") or {}
+    remote = env.get("remote") or {}
+    backend = report.get("backend") or env.get("backend")
+    if backend != request["backend"] or env.get("backend", backend) != backend:
+        raise ValueError(f"report backend {backend!r} differs from the requested {request['backend']!r} backend")
+    fleet = fleet_jobs(report, units) if backend == "batch" else []
+    jobs = unit_job_ids(units, fleet) if backend == "batch" else {}
+    if backend == "batch":
+        check_fleet(request, fleet, env, statuses or {}, qualification=qualification)
+        check_request_binding(run_dir, request, fleet)
     rows = {}
-    for unit in units:
+    resumed = (env.get("resume") or {}).get("resumed_ids", [])
+    for deck, unit in zip(request["decks"], units):
         uid = unit["id"]
-        if unit.get("status") != "pass" or unit.get("timed_out"):
+        timeout = deck["timeout_s"]
+        if deck != {**rendered_decks[uid], "timeout_s": timeout}:
+            raise ValueError(f"{uid}: request deck entry differs from the render")
+        passed = unit.get("status") == "pass" and not unit.get("timed_out")
+        timed_out = unit.get("status") == "timeout" and unit.get("timed_out")
+        if not (passed or (allow_timeouts and timed_out)):
             raise ValueError(f"{uid}: status {unit.get('status')!r}, the unit did not complete")
-        check_unit(run_dir, unit, provenance)
+        if unit.get("resumed") or uid in resumed:
+            raise ValueError(f"{uid}: a resumed unit needs its original report")
+        check_unit(run_dir, unit, provenance, timeout)
+        if passed:
+            check_elapsed(uid, unit.get("duration_s"), timeout)
+        spiceinit = unit_spiceinit(run_dir, unit)
+        if (spiceinit or []) != (pins or []):
+            raise ValueError(f"{uid}: observed .spiceinit differs from the request")
         text = unit_log(run_dir, unit)
         rows[uid] = {
             "job_id": jobs.get(uid),
@@ -245,14 +371,10 @@ def verify_run(render_dir: Path, request: dict, run_dir: Path, *, run_id: str | 
             "engine_version": unit.get("engine_version"),
             "measurements": M.parse_log(text),
             "log": log_progress(text),
-            "spiceinit": unit_spiceinit(run_dir, unit),
+            "spiceinit": spiceinit,
         }
-    env = report.get("environment") or {}
-    remote = env.get("remote") or {}
-    job_ids = []
-    for job_id in jobs.values():
-        if job_id not in job_ids:
-            job_ids.append(job_id)
+        if allow_timeouts:
+            rows[uid].update(status=unit["status"], timed_out=bool(unit.get("timed_out")))
     durations = [row["duration_s"] for row in rows.values() if row["duration_s"] is not None]
     record = {
         "schema": RECORD_SCHEMA,
@@ -269,19 +391,20 @@ def verify_run(render_dir: Path, request: dict, run_dir: Path, *, run_id: str | 
             "engine_version": env.get("engine_version"),
             "client_klt_version": (report.get("provenance") or {}).get("klt_version"),
             "worker_klt_version": env.get("klt_version"),
-            "max_workers": env.get("max_workers"),
+            "max_workers": max(job.get("max_workers", env.get("max_workers")) for job in fleet)
+            if fleet else env.get("max_workers"),
             "ngspice_init": env.get("ngspice_init"),
             "threads_per_worker": env.get("threads_per_worker"),
             "engine_build": env.get("engine_build"),
             "pool_diagnostic": remote.get("pool_diagnostic"),
-            "job_ids": job_ids,
+            "job_ids": list(dict.fromkeys(jobs.values())),
             "unit_count": len(rows),
-            "passed_count": len(rows),
+            "passed_count": sum(unit.get("status") == "pass" for unit in units),
             "max_duration_s": max(durations) if durations else None,
         },
         "jobs": [{**{field: job[field] for field in JOB_FIELDS if field in job},
                   "worker_pdk": (job.get("worker_pdk") or {}).get("stamp_text")}
-                 for job in (fleet_jobs(report, units) if request["backend"] == "batch" else [])],
+                 for job in fleet],
         "units": rows,
     }
     if reference is not None:
@@ -359,30 +482,21 @@ def runner_identity(remote: dict) -> dict:
     }
 
 
-def control_summary(request: dict, run_dir: Path) -> dict:
-    """A run that is evidence without passing: how far each deck got before its budget ran out."""
-    run_dir = Path(run_dir)
-    report = read_json(run_dir / "report.json")
-    env = report.get("environment") or {}
-    remote = env.get("remote") or {}
-    units = {}
-    for unit in report.get("units", []):
-        units[unit["id"]] = {
-            "status": unit.get("status"),
-            "timed_out": bool(unit.get("timed_out")),
-            "duration_s": unit.get("duration_s"),
-            "deck_sha256": unit.get("deck_sha256"),
-            "spiceinit": unit_spiceinit(run_dir, unit),
-            "log": log_progress(unit_log(run_dir, unit)),
-        }
+def control_summary(render_dir: Path, request: dict, run_dir: Path, statuses: dict) -> dict:
+    """Validate the unpinned comparison and report how far its decks got."""
+    run = verify_run(render_dir, request, run_dir, statuses=statuses, allow_timeouts=True)
+    job, = run["jobs"]
     return {
-        "job_id": remote.get("job_id"),
-        "instance_type": remote.get("instance_type"),
-        "max_workers": env.get("max_workers"),
-        "worker_omp_num_threads": (remote.get("worker_environment") or {}).get("omp_num_threads"),
-        "job_ceiling": remote.get("job_ceiling"),
-        "request": request_summary(request),
-        "units": units,
+        "job_id": job["job_id"],
+        "image_profile": job.get("image_profile") or (job.get("job_ceiling") or {}).get("image_profile"),
+        "instance_type": job.get("instance_type"),
+        "max_workers": run["execution"]["max_workers"],
+        "worker_omp_num_threads": (job.get("worker_environment") or {}).get("omp_num_threads"),
+        "job_ceiling": job.get("job_ceiling"),
+        "request": run["request"],
+        "units": {uid: {key: unit[key] for key in
+                       ("status", "timed_out", "duration_s", "deck_sha256", "spiceinit", "log")}
+                  for uid, unit in run["units"].items()},
     }
 
 
@@ -395,21 +509,18 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
     root = Path(root)
     render_dir = root / plan["render"]
     provenance = read_json(render_dir / "inputs.json")
-    runs = {}
-    compared = None
-    for name, (request_path, run_dir) in plan["runs"].items():
-        run = verify_run(render_dir, read_json(root / request_path), root / run_dir,
-                         run_id=plan["run_id"], reference=reference)
-        compared = run.get("reference")
-        runs[name] = {key: run[key] for key in ("request", "execution", "jobs", "units")}
-    qualified = runs[plan["qualified"]]
-
     statuses = {}
     if plan.get("job_status_dir"):
         for path in sorted((root / plan["job_status_dir"]).glob("*.txt")):
             listing = job_status(path.read_text())
             if listing["job_id"]:
                 statuses[listing["job_id"]] = listing
+    runs = {}
+    for name, (request_path, run_dir) in plan["runs"].items():
+        run = verify_run(render_dir, read_json(root / request_path), root / run_dir,
+                         run_id=plan["run_id"], reference=reference, statuses=statuses, qualification=True)
+        runs[name] = {key: run[key] for key in ("request", "execution", "jobs", "units", "reference") if key in run}
+    qualified = runs[plan["qualified"]]
     jobs = []
     for name, run in runs.items():
         times = shard_times(root / plan["runs"][name][1])
@@ -433,13 +544,15 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
     unpinned = local = identity = None
     if plan.get("unpinned_control"):
         request_path, run_dir = plan["unpinned_control"]
-        unpinned = control_summary(read_json(root / request_path), root / run_dir)
+        unpinned = control_summary(render_dir, read_json(root / request_path), root / run_dir, statuses)
         listed("control-unpinned", unpinned["job_id"], len(unpinned["units"]))
     if plan.get("local_control"):
         request_path, run_dir = plan["local_control"]
         control = verify_run(render_dir, read_json(root / request_path), root / run_dir,
                              run_id=plan["run_id"], reference=reference)
-        local = {key: control[key] for key in ("request", "execution", "units")}
+        if control["backend"] != "local":
+            raise ValueError("the workstation control must be a local run")
+        local = {key: control[key] for key in ("request", "execution", "units", "reference") if key in control}
     if plan.get("canary"):
         canary = read_json(root / plan["canary"][1] / "report.json")
         identity = runner_identity(canary["environment"]["remote"])
@@ -448,16 +561,20 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
         identity["client_ngspice_binary_sha256"] = client.get("binary_sha256")
         identity["ami_id"] = plan.get("ami_id")
         listed("canary", identity["job_id"], len(canary.get("corners", [])))
-    if local is not None and identity is not None:
-        local["client_ngspice_binary_sha256"] = identity["client_ngspice_binary_sha256"]
-
     timeouts = qualified["request"]["timeout_s"]
     if len(timeouts) != 1:
         raise ValueError(f"the qualified run must state one per-unit timeout, not {timeouts}")
     default = plan["load_default_timeout_s"]
-    max_duration = max(row["duration_s"] for run in runs.values() for row in run["units"].values())
+    max_duration = qualified["execution"]["max_duration_s"]
     batch = qualified["request"]["batch"]
-    ceiling = (unpinned or {}).get("job_ceiling") or {}
+    ceilings = [(job["job_ceiling"], job["job_id"]) for job in qualified["jobs"]
+                if (job.get("job_ceiling") or {}).get("max_job_seconds") is not None]
+    if not ceilings and unpinned and unpinned["image_profile"] == batch["image_profile"]:
+        if (unpinned.get("job_ceiling") or {}).get("max_job_seconds") is not None:
+            ceilings = [(unpinned["job_ceiling"], unpinned["job_id"])]
+    ceiling, ceiling_job = min(ceilings, key=lambda entry: entry[0]["max_job_seconds"]) if ceilings else ({}, None)
+    if ceiling and batch["job_timeout_s"] > ceiling["max_job_seconds"]:
+        raise ValueError("qualified job bound exceeds the observed profile ceiling")
     return {
         "schema": RECORD_SCHEMA,
         "issue": 881,
@@ -470,6 +587,7 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
             "decks": {uid: provenance["decks"][uid]["sha256"] for uid in LOAD_PROBE_UNITS},
         },
         "qualified": {
+            "run": plan["qualified"],
             "runner": {
                 "ngspice_init": qualified["request"]["ngspice_init"],
                 "requested_max_workers": qualified["request"]["options"].get("max_workers"),
@@ -483,16 +601,16 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
             "job_timeout_s": qualified["request"]["job_timeout_s"],
             "profile_ceiling_s": ceiling.get("max_job_seconds"),
             "profile_ceiling_source": ceiling.get("max_job_seconds_source"),
+            "profile_ceiling_job_id": ceiling_job,
             "load_only_override": None if timeouts[0] == default else timeouts[0],
             "max_duration_s": max_duration,
             "margin": round(timeouts[0] / max_duration, 1),
         },
         "runs": runs,
         "jobs": jobs,
-        "runner_identity": identity,
+        "canary_identity": identity,
         "workstation_control": local,
         "unpinned_control": unpinned,
-        "reference": compared,
         "evidence": {
             "manifest": f"manifests/artifacts/demo-pump-integration-{plan['run_id']}.manifest.json",
             "plan": "plan.json",
@@ -517,10 +635,11 @@ def render_markdown(record: dict) -> str:
     qualified = record["qualified"]
     runner = qualified["runner"]
     runs = record["runs"]
-    names = list(runs)
+    names = list(dict.fromkeys(job["run"] for job in record["jobs"] if job["run"] in runs))
     override = qualified["load_only_override"]
-    first = runs[names[0]]
+    selected = runs[qualified["run"]]
     ceiling = qualified.get("profile_ceiling_s")
+    spread = selected.get("launch_spread_s")
     timeout_line = (
         f"- Per-unit load timeout: {override} s (load-only override of the "
         f"{qualified['load_default_timeout_s']} s default)." if override is not None else
@@ -536,32 +655,36 @@ def render_markdown(record: dict) -> str:
         "",
         "## Qualified configuration",
         "",
+        f"- Qualification run: `{qualified['run']}`.",
         timeout_line,
         f"- Job bound: {qualified['job_timeout_s']} s on the `{runner['image_profile']}` profile"
-        + (f", whose fleet ceiling is {ceiling:g} s (`{qualified['profile_ceiling_source']}`)."
-           if ceiling else "."),
-        f"- Shard layout: {first['shard_count']} jobs of at most {runner['max_units_per_job']} units, "
-        f"launched within {first.get('launch_spread_s', 0)} s of each other; a worker pool of "
-        f"{runner['max_workers']} per job, {runner['max_concurrent_jobs']} jobs allowed in flight.",
+        + (f". Job `{qualified['profile_ceiling_job_id']}` reports a {ceiling:g} s ceiling "
+           f"from `{qualified['profile_ceiling_source']}`." if ceiling is not None else "."),
+        f"- Shard layout: {selected['shard_count']} jobs of at most "
+        f"{max(len(job['unit_ids']) for job in selected['jobs'])} units"
+        + (f" launched within {spread} s of each other." if spread is not None else ".")
+        + f" The collected run reports a worker pool of {runner['max_workers']}. "
+        f"The request allows {runner['max_concurrent_jobs']} jobs in flight.",
         f"- Runner option `options.ngspice_init = {json.dumps(runner['ngspice_init'])}`.",
-        f"- Slowest probe unit: {qualified['max_duration_s']} s, a {qualified['margin']}x margin "
+        f"- Slowest unit in this run: {qualified['max_duration_s']} s, a {qualified['margin']}x margin "
         "under the load timeout.",
         "",
         "## Units",
         "",
         *_table(["Unit", "Deck SHA-256", *[cell for name in names for cell in (f"`{name}` job", "s")]],
-                [[f"`{uid}`", f"`{row['deck_sha256'][:12]}`",
+                [[f"`{uid}`", f"`{selected['units'][uid]['deck_sha256'][:12]}`",
                   *[piece for name in names
                     for piece in (f"`{runs[name]['units'][uid]['job_id']}`",
                                   str(runs[name]['units'][uid]['duration_s']))]]
-                 for uid, row in first["units"].items()]),
+                 for uid in LOAD_PROBE_UNITS]),
         "",
     ]
-    reference = record.get("reference")
-    if reference:
-        lines += [f"{reference['equal_count']} of {len(reference['units'])} units equal the archived "
-                  f"`{reference['execution']['backend']}` measurements of `{reference['record']}` "
-                  f"(sha256 `{reference['sha256'][:12]}`) at the logs' printed precision.", ""]
+    for name in names:
+        reference = runs[name].get("reference")
+        if reference:
+            lines += [f"`{name}`: {reference['equal_count']} of {len(reference['units'])} units match the "
+                      f"measurements in `{reference['record']}` (sha256 `{reference['sha256'][:12]}`) "
+                      "at the logs' printed precision.", ""]
     lines += [
         "## Fleet jobs",
         "",
@@ -571,42 +694,64 @@ def render_markdown(record: dict) -> str:
                   str(job.get("elapsed_seconds"))] for job in record["jobs"]]),
         "",
     ]
-    identity = record.get("runner_identity")
+    if len(selected["jobs"]) > 1 and any("max_workers" not in job for job in selected["jobs"]):
+        lines += ["The split report supplies a run-level worker count and per-job deck membership.", ""]
+    identity = record.get("canary_identity")
     control = record.get("workstation_control")
-    shared = [uid for uid in control["units"] if uid in first["units"]] if control else []
+    execution = selected["execution"]
+    local_execution = control["execution"] if control else {}
+    fleet_build = (execution.get("engine_build") or {}).get("binary_sha256")
+    local_build = (local_execution.get("engine_build") or {}).get("binary_sha256")
+    lines += [
+        "## Load-run and workstation observations",
+        "",
+        *_table(["Fact", f"`{qualified['run']}` deck run", "Workstation deck run"],
+                [["ngspice version", _code(execution["engine_version"]),
+                  _code(local_execution.get("engine_version"))],
+                 ["ngspice binary SHA-256", _code(fleet_build), _code(local_build)],
+                 ["klt version", _code(execution["worker_klt_version"]),
+                  _code(local_execution.get("worker_klt_version"))],
+                 ["Reported worker pool", _code(runner["max_workers"]),
+                  _code(local_execution.get("max_workers"))],
+                 ["Collected `.spiceinit`", _code(runner["ngspice_init"]),
+                  _code(next(iter(control["units"].values()))["spiceinit"])
+                  if control and len(control["units"]) == 1 else "-"]]),
+        "",
+    ]
+    if not fleet_build:
+        lines += [f"The report for `{qualified['run']}` did not capture its ngspice binary digest.", ""]
+    if control and not local_build:
+        lines += ["The workstation control did not capture its ngspice binary digest.", ""]
     if identity:
         comparison = identity["engine_build_comparison"] or {}
-        fleet_banner = identity["ngspice_banner"] + ["-"]
-        client_banner = identity["client_ngspice_banner"] + ["-", "-"]
         lines += [
-            "## Runner identity",
+            "## One-corner canary",
             "",
-            *_table(["Fact", "Fleet runner", "Workstation control"],
+            f"Job `{identity['job_id']}` used the `{identity['image_profile']}` profile. "
+            "Its report captured the worker and submit client binaries.",
+            "",
+            *_table(["Fact", "Canary worker", "Canary submit client"],
                     [["ngspice binary SHA-256", _code(identity["ngspice_binary_sha256"]),
                       _code(identity["client_ngspice_binary_sha256"])],
-                     ["ngspice banner", fleet_banner[0], client_banner[0]],
-                     ["Solver build in the banner", fleet_banner[1], client_banner[1]],
-                     ["Runner klt", _code(identity["runner_klt_version"]),
-                      _code(control["execution"]["worker_klt_version"]) if control else "-"],
-                     ["Worker pool", _code(runner["max_workers"]),
-                      _code(control["execution"]["max_workers"]) if control else "-"],
-                     ["Thread pin read by ngspice",
-                      _code(next(iter(first["units"].values()))["spiceinit"]),
-                      _code(next(iter(control["units"].values()))["spiceinit"]) if control else "-"],
+                     ["ngspice banner", "<br>".join(identity["ngspice_banner"]) or "-",
+                      "<br>".join(identity["client_ngspice_banner"]) or "-"],
+                     ["klt version", _code(identity["runner_klt_version"]), _code(identity["client_klt_version"])],
                      ["CPU", identity["cpu_model"] or "-", "-"]]),
             "",
-            f"Banner comparison: `{comparison.get('status')}`; binary digest: `{comparison.get('digest')}`.",
+            f"The canary reports banner comparison `{comparison.get('status')}` "
+            f"and binary digest comparison `{comparison.get('digest')}`.",
             "",
         ]
+    shared = [uid for uid in LOAD_PROBE_UNITS if uid in control["units"]] if control else []
     if control and shared:
-        ratios = [first["units"][uid]["duration_s"] / control["units"][uid]["duration_s"] for uid in shared]
+        ratios = [selected["units"][uid]["duration_s"] / control["units"][uid]["duration_s"] for uid in shared]
         span = f"{min(ratios):.2f}" if max(ratios) == min(ratios) else f"{min(ratios):.2f} to {max(ratios):.2f}"
         lines += [
             "## Workstation control",
             "",
-            *_table(["Unit", "Fleet (s)", "Workstation (s)", "Timesteps, fleet and workstation"],
-                    [[f"`{uid}`", str(first["units"][uid]["duration_s"]), str(control["units"][uid]["duration_s"]),
-                      f"{first['units'][uid]['log']['data_rows']} / {control['units'][uid]['log']['data_rows']}"]
+            *_table(["Unit", f"`{qualified['run']}` (s)", "Workstation (s)", "Timesteps, fleet and workstation"],
+                    [[f"`{uid}`", str(selected["units"][uid]["duration_s"]), str(control["units"][uid]["duration_s"]),
+                      f"{selected['units'][uid]['log']['data_rows']} / {control['units'][uid]['log']['data_rows']}"]
                      for uid in shared]),
             "",
             f"Fleet time per shared unit: {span} of the workstation's.",
@@ -617,14 +762,16 @@ def render_markdown(record: dict) -> str:
         lines += [
             "## Unpinned control",
             "",
-            f"The same decks without `options.ngspice_init`, one job of {len(unpinned['units'])} on "
-            f"{unpinned['instance_type']}:",
+            f"Job `{unpinned['job_id']}` ran {len(unpinned['units'])} of the same rendered decks "
+            f"on {unpinned['instance_type']} without `options.ngspice_init`.",
             "",
-            *_table(["Unit", "Pinned complete (s)", "Unpinned status", "Unpinned budget (s)",
+            *_table(["Unit", f"`{qualified['run']}` (s)", "Unpinned status", "Unpinned elapsed (s)",
                      "LTE prints, unpinned and pinned"],
-                    [[f"`{uid}`", str(first["units"][uid]["duration_s"]), row["status"], str(row["duration_s"]),
-                      f"{row['log']['reference_values']} / {first['units'][uid]['log']['reference_values']}"]
-                     for uid, row in unpinned["units"].items() if uid in first["units"]]),
+                    [[f"`{uid}`", str(selected["units"][uid]["duration_s"]),
+                      unpinned["units"][uid]["status"], str(unpinned["units"][uid]["duration_s"]),
+                      f"{unpinned['units'][uid]['log']['reference_values']} / "
+                      f"{selected['units'][uid]['log']['reference_values']}"]
+                     for uid in LOAD_PROBE_UNITS if uid in unpinned["units"]]),
             "",
         ]
     lines += [
