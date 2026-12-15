@@ -1,10 +1,12 @@
 """Offline unit tests for sim/demo-pump-integration/load_probe.py (#881)."""
 
 import hashlib
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -512,6 +514,45 @@ class LoadProbeRecordTests(unittest.TestCase):
         self.assertEqual((row["status"], row["timed_out"], row["spiceinit"]), ("timeout", True, None))
         self.assertEqual(row["log"]["reference_values"], 2601)
         self.assertEqual(unpinned["worker_omp_num_threads"], None)
+
+    def test_record_uses_rendered_defaults_for_the_load_only_override(self):
+        self.plan.update(qualified="pinned_1800s", load_default_timeout_s=1800)
+        rendered = self.root / "render" / "request.json"
+        rewrite_json(rendered, lambda doc: doc["decks"][-1].update(timeout_s=180))
+        record = lp.build_record(self.root, self.plan)
+        qualified = record["qualified"]
+        self.assertEqual(qualified["load_default_timeout_s"], 900)
+        self.assertEqual(qualified["load_only_override"], 1800)
+        self.assertIn("1800 s (load-only override of the 900 s default).", lp.render_markdown(record))
+
+    def test_record_rejects_mixed_rendered_load_defaults(self):
+        rendered = self.root / "render" / "request.json"
+        rewrite_json(rendered, lambda doc: doc["decks"][0].update(timeout_s=1800))
+        with self.assertRaisesRegex(ValueError, "rendered load-probe decks must share one default timeout"):
+            lp.build_record(self.root, self.plan)
+
+    def test_record_cli_requires_stdout_for_qualification_and_controls(self):
+        plan_path = self.root / "plan.json"
+        plan_path.write_text(json.dumps(self.plan))
+        json_out = self.root / "record.json"
+        md_out = self.root / "record.md"
+        for run, uid in (("pinned-default-900s", unit()), ("control-unpinned", unit()),
+                         ("control-local", unit(1))):
+            with self.subTest(run=run):
+                log = self.root / run / uid / "stdout.bin"
+                original = log.read_bytes()
+                log.unlink()
+                try:
+                    stderr = io.StringIO()
+                    with redirect_stderr(stderr), self.assertRaises(SystemExit) as exit_status:
+                        lp.main(["record", str(plan_path), "--json-out", str(json_out), "--md-out", str(md_out)])
+                    self.assertEqual(exit_status.exception.code, 1)
+                    self.assertIn(run, stderr.getvalue())
+                    self.assertIn(f"{uid}/stdout.bin", stderr.getvalue())
+                    self.assertFalse(json_out.exists())
+                    self.assertFalse(md_out.exists())
+                finally:
+                    log.write_bytes(original)
 
     def test_record_refuses_a_run_that_did_not_complete(self):
         (self.root / "pinned-1800s" / unit(3) / "unit.json").unlink()

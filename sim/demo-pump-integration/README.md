@@ -103,6 +103,21 @@ klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 ```
 
+### Eight-deck Spot probe
+
+Render the probe inputs with PR #878 at `e2b033a4` using `gf180mcuD` at open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. That renderer writes both
+`request.json` and `inputs.json`. From the checkout containing `load_probe.py`,
+build the probe request against that render directory.
+
+```sh
+probe_dir=$(mktemp -d)
+git worktree add --detach "$probe_dir/source" e2b033a462c6c8d3f93cbe317dc517d8ff4689bf
+python3 "$probe_dir/source/sim/demo-pump-integration/run_experiment.py" render "$probe_dir/render"
+python3 sim/demo-pump-integration/load_probe.py build "$probe_dir/render" \
+  --timeout-s 900 --job-timeout-s 6600 --name load-probe-default.request.json
+```
+
 ### Fleet request sizing
 
 The 5400 s pump-hookup budget and 6600 s job timeout come from Spot runs

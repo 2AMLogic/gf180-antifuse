@@ -263,7 +263,10 @@ def log_progress(text: str) -> dict:
 
 def unit_log(run_dir: Path, unit: dict) -> str:
     log = Path(run_dir) / unit["id"] / "stdout.bin"
-    return log.read_text(errors="replace") if log.is_file() else ""
+    try:
+        return log.read_text(errors="replace")
+    except OSError as exc:
+        raise ValueError(f"{log}: cannot read execution log ({exc.strerror})") from exc
 
 
 def unit_spiceinit(run_dir: Path, unit: dict) -> list[str] | None:
@@ -564,7 +567,13 @@ def build_record(root: Path, plan: dict, *, reference: Path | None = None) -> di
     timeouts = qualified["request"]["timeout_s"]
     if len(timeouts) != 1:
         raise ValueError(f"the qualified run must state one per-unit timeout, not {timeouts}")
-    default = plan["load_default_timeout_s"]
+    rendered = read_json(render_dir / "request.json")
+    defaults = {deck["timeout_s"] for deck in rendered["decks"] if deck["id"] in LOAD_PROBE_UNITS}
+    if len(defaults) != 1:
+        raise ValueError("the rendered load-probe decks must share one default timeout")
+    default, = defaults
+    if type(default) is not int or default <= 0:
+        raise ValueError("the rendered load-probe default timeout must be a positive integer")
     max_duration = qualified["execution"]["max_duration_s"]
     batch = qualified["request"]["batch"]
     ceilings = [(job["job_ceiling"], job["job_id"]) for job in qualified["jobs"]
