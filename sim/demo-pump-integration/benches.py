@@ -318,7 +318,11 @@ def render_matrix(dest: Path) -> dict:
         "engine": "ngspice",
         "models": {"pdk": M.PDK_VARIANT},
         "decks": manifest,
-        "options": {"max_workers": 4, "timeout_s": 5400},
+        "options": {
+            "max_workers": 4,
+            "ngspice_init": ["set num_threads=1"],
+            "timeout_s": 5400,
+        },
         "batch": {
             "image_profile": "simlong",
             "job_timeout_s": 6600,
