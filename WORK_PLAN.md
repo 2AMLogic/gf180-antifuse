@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-14T22:46:06Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T06:50:34Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,9 +28,8 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#203**: Antifuse breakdown test chip for the confirmed shared wafer.space Run 3 full slot (GDS 2026-12-16)
-- **#754**: MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question *(held)*
-- **#879**: Publish the 1 nm demo pump Spot replay for PR 878 *(held)*
-- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay
+- **#879**: Publish the 1 nm demo pump Spot replay for PR 878
+- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay *(held)*
 
 ## Ready
 
@@ -50,8 +49,7 @@ Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze
-- **#880**: Demo pump fleet replay outruns its request budgets and the simlong slice
-- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay
+- **#879**: Publish the 1 nm demo pump Spot replay for PR 878
 
 ## PRs Awaiting Review
 
@@ -63,7 +61,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#891**: docs(sim): publish the 40-unit Spot replay of the 1 nm demo pump record
 
 ## Proposed
 
@@ -72,7 +70,6 @@ Issues carrying `loom:curated`.
 - **#12**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
 - **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)* *(held)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)* *(held)*
-- **#754**: MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question *(curated)* *(held)*
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT *(curated)*
 - **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level *(curated)* *(held)*
 - **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS *(curated)* *(held)*
@@ -80,9 +77,8 @@ Issues carrying `loom:curated`.
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)* *(held)*
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)*
-- **#879**: Publish the 1 nm demo pump Spot replay for PR 878 *(curated)* *(held)*
-- **#880**: Demo pump fleet replay outruns its request budgets and the simlong slice *(curated)*
-- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay *(curated)*
+- **#879**: Publish the 1 nm demo pump Spot replay for PR 878 *(curated)*
+- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -100,13 +96,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 7 |
-| Important | 4 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 14 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 12 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 3 |
 <!-- guide:plan-body:end -->
