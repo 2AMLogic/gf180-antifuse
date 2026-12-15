@@ -425,6 +425,13 @@ def write_evidence(root):
     return plan
 
 
+def report_shard_elapsed(root, plan, elapsed):
+    """Give every pinned run's shard report an ``elapsed_seconds``."""
+    for _, run_dir in plan["runs"].values():
+        rewrite_report(root / run_dir, lambda doc: [shard.update(elapsed_seconds=elapsed)
+                                                     for shard in doc["environment"]["remote"]["shards"]])
+
+
 class LoadProbeRecordTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -486,6 +493,23 @@ class LoadProbeRecordTests(unittest.TestCase):
         self.assertEqual(first["pdk_stamp_comparison"], {"status": "match"})
         self.assertEqual(record["jobs"][4]["detail"], "job command exited 4")
 
+    def test_record_keeps_the_reported_shard_elapsed_time_without_job_listings(self):
+        report_shard_elapsed(self.root, self.plan, 154)
+        del self.plan["job_status_dir"]
+        record = lp.build_record(self.root, self.plan)
+        pinned = record["jobs"][:4]
+        self.assertEqual([job["elapsed_seconds"] for job in pinned], [154] * 4)
+        self.assertAlmostEqual(pinned[0]["wall_s"], 211.006)
+        self.assertNotIn("updated_at", pinned[0])
+        self.assertEqual(lp.render_markdown(record).count("| done | 154 |"), 4)
+
+    def test_record_keeps_a_listing_elapsed_time_over_the_reported_shard_time(self):
+        report_shard_elapsed(self.root, self.plan, 154)
+        record = lp.build_record(self.root, self.plan)
+        self.assertEqual([job["elapsed_seconds"] for job in record["jobs"]], [156, 157, 156, 157, 332, 17])
+        self.assertIn("| `klt-sim-aaaa1111` | pinned_1800s | 4 | m7i.4xlarge spot | done | 156 |",
+                      lp.render_markdown(record))
+
     def test_record_compares_the_runner_with_the_workstation_control_and_the_unpinned_run(self):
         record = lp.build_record(self.root, self.plan)
         runner = record["canary_identity"]
@@ -524,6 +548,23 @@ class LoadProbeRecordTests(unittest.TestCase):
         self.assertEqual(qualified["load_default_timeout_s"], 900)
         self.assertEqual(qualified["load_only_override"], 1800)
         self.assertIn("1800 s (load-only override of the 900 s default).", lp.render_markdown(record))
+
+    def test_record_keeps_the_replay_default_when_the_qualification_runs_under_it(self):
+        def redefault(doc):
+            doc["options"]["timeout_s"] = 1800
+            for deck in doc["decks"]:
+                if deck["id"] in lp.LOAD_PROBE_UNITS:
+                    deck["timeout_s"] = 1800
+        rewrite_json(self.root / "render" / "request.json", redefault)
+        record = lp.build_record(self.root, self.plan)
+        qualified = record["qualified"]
+        self.assertEqual((qualified["run"], qualified["load_timeout_s"], qualified["load_default_timeout_s"],
+                          qualified["load_only_override"]), ("default_900s", 900, 1800, None))
+        self.assertEqual((qualified["margin"], qualified["max_duration_s"]), (round(900 / 107.5, 1), 107.5))
+        text = lp.render_markdown(record)
+        self.assertIn("- Per-unit load timeout: 900 s (qualification budget; the request's 1800 s default "
+                      "needs no load-only override).", text)
+        self.assertNotIn("override of the", text)
 
     def test_record_rejects_mixed_rendered_load_defaults(self):
         rendered = self.root / "render" / "request.json"
