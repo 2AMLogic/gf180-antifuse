@@ -82,10 +82,14 @@ within device limits.
   modeled cell behavior.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
-- The 40 local measurements on the 1 nm extraction (`23cfc2f2…`) are archived
-  in [JSON](records/local-1nm-23cfc2f2.json) and
-  [Markdown](records/local-1nm-23cfc2f2.md). The current report uses those
-  measurements pending a completed Spot fleet run on this extraction.
+- The current report is a 40-unit Spot batch run on the 1 nm extraction
+  (`23cfc2f2…`), ten fleet jobs of four units each. Its render, request, report,
+  completion records and logs are in the evidence store under
+  `manifests/artifacts/demo-pump-integration-20261215-010341-e2b033a4.manifest.json`.
+- The 40 local measurements on the same extraction are archived in
+  [JSON](records/local-1nm-23cfc2f2.json) and
+  [Markdown](records/local-1nm-23cfc2f2.md). Every fleet measurement equals its
+  local value at the logs' printed precision.
 - The pre-migration batch on extraction `91e923af…` is archived byte-for-byte
   in [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
   OI-11 uses that batch and the netlist from commit `d1ed1105`.
@@ -133,3 +137,11 @@ completed unit and records the fleet job IDs. If the render directory is
 elsewhere, pass its path to `collect --render-dir`. Use a fresh output
 directory for the matrix. Collection rejects reports containing resumed units
 because the new job ID only covers the cases submitted in that run.
+
+The published record was rendered at `e2b033a4` and submitted with a request
+that differs from what `render` writes here: `batch.image_profile` `simlong`,
+`batch.job_timeout_s` 6600 s, `batch.max_concurrent_jobs` 4,
+`options.ngspice_init` `["set num_threads=1"]`, and a 5400 s `timeout_s` on the
+15 `pump_*` hookup decks. The pin is what makes the pump decks finish on the
+fleet (80–200 s each); unpinned, they outran a 5400 s budget. The sizing (#883)
+and the pin (#886) are on `main`; this branch's `render` predates both.
