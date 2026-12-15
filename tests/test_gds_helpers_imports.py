@@ -17,6 +17,9 @@ copier ``add_leaf`` itself, the one that draws the resistor's Dualgate
 enclosure, where demo_legs used to keep a wrapper of the same name.
 Issue #844: both native_lvs.py fault writers and demo_analog's check.py bind
 ``swap_texts``, the one exchange of two pin labels behind their LVS controls.
+Issue #894: both composed-top generators (antifuse_macro, run3_standalone) bind
+the cell-tree importer ``import_cell`` and the bounding-box-origin placement
+``place_bbox_origin``, where each kept a private copy.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -43,6 +46,8 @@ SCRIPTS = (
     (LAYOUT / "test_path/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
     (LAYOUT / "demo_legs/native_lvs.py", None, ("swap_texts", "write_gds")),
     (LAYOUT / "test_path/native_lvs.py", None, ("swap_texts", "write_gds")),
+    (LAYOUT / "antifuse_macro/generate.py", None, ("check_stream", "import_cell", "place_bbox_origin", "write_gds")),
+    (LAYOUT / "run3_standalone/generate.py", None, ("import_cell", "place_bbox_origin")),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),

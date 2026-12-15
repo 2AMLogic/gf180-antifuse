@@ -18,7 +18,10 @@ resistor leaf its Dualgate enclosure; the enclosure is ``add_leaf``'s own
 now, drawn only for the leaves a generator names as its resistors.
 Issue #844: the test_path, demo_analog and demo_legs LVS controls each rolled
 the exchange of two pin labels by hand, in two record orders; ``swap_texts``
-is the one copy.
+is the one copy. Issue #894: the antifuse_macro and run3_standalone generators
+each kept a private ``import_cell`` and ``place_bbox_origin``; both are the one
+copy here, and the standalone's ``place_bbox_origin`` took a ``dbu`` it never
+read.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -140,6 +143,37 @@ def add_leaf(layout, path, *, resistors=()):
         enclosure = round(DUALGATE_ENCLOSURE / layout.dbu)
         leaf.shapes(layout.layer(DUALGATE, 0)).insert(poly.enlarged(enclosure, enclosure))
     return leaf
+
+
+def import_cell(dst_layout, src_path, src_top_name, dst_name):
+    """Import ``src_top_name`` from ``src_path`` into ``dst_layout`` (KLayout ``copy_tree`` scales across DBU)."""
+    src_ly = db.Layout()
+    src_ly.read(str(src_path))
+    src_cell = src_ly.cell(src_top_name)
+    if src_cell is None:
+        raise ValueError(f"Cell {src_top_name} not found in {src_path}")
+    src_box = src_cell.dbbox()
+    dst_cell = dst_layout.create_cell(dst_name)
+    dst_cell.copy_tree(src_cell)
+    dst_box = dst_cell.dbbox()
+    if (
+        abs(dst_box.width() - src_box.width()) > 0.005
+        or abs(dst_box.height() - src_box.height()) > 0.005
+    ):
+        raise ValueError(
+            f"DBU scale mismatch importing {src_top_name}: src={src_box} dst={dst_box}"
+        )
+    return dst_cell
+
+
+def place_bbox_origin(top, cell, target_xy):
+    """Place ``cell`` so its bounding-box lower-left lands at ``target_xy`` (um)."""
+    b = cell.dbbox()
+    dx = round(target_xy[0] - b.left, 3)
+    dy = round(target_xy[1] - b.bottom, 3)
+    trans = db.DTrans(dx, dy)
+    top.insert(db.DCellInstArray(cell.cell_index(), trans))
+    return trans
 
 
 def check_stream(expected, generated):
