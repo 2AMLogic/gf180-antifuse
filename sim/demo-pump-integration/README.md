@@ -64,6 +64,12 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
   modeled cell behavior.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
+- [`records/spot-load-probe-20261214-224928-e2b033a4.md`](records/spot-load-probe-20261214-224928-e2b033a4.md)
+  (and [JSON](records/spot-load-probe-20261214-224928-e2b033a4.json)) — the 2026-12-14
+  Spot probe of the eight load decks behind the fleet timeouts (#881): the
+  qualified runner configuration, load timeout and job bound, with per-run
+  results, fleet jobs, and the workstation, unpinned, and one-corner controls. Raw evidence:
+  [`demo-pump-integration-20261214-224928-e2b033a4.manifest.json`](../../manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json).
 
 ## Layout
 
@@ -73,6 +79,7 @@ sim/demo-pump-integration/
   benches.py            library: SPICE deck and `klt sim` request builders (staging, dispatch, batch matrix)
   render.py             library: Markdown record renderer
   run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
+  load_probe.py         CLI (build / verify / record): the load-deck probe and its qualification record
   vendor/               pinned supplier candidate `charge_pump_hv.spice`
   records/              committed evidence (append-only)
 ```
@@ -94,6 +101,21 @@ python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
 klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
   -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
+```
+
+### Eight-deck Spot probe
+
+Render the probe inputs with PR #878 at `e2b033a4` using `gf180mcuD` at open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. That renderer writes both
+`request.json` and `inputs.json`. From the checkout containing `load_probe.py`,
+build the probe request against that render directory.
+
+```sh
+probe_dir=$(mktemp -d)
+git worktree add --detach "$probe_dir/source" e2b033a462c6c8d3f93cbe317dc517d8ff4689bf
+python3 "$probe_dir/source/sim/demo-pump-integration/run_experiment.py" render "$probe_dir/render"
+python3 sim/demo-pump-integration/load_probe.py build "$probe_dir/render" \
+  --timeout-s 900 --job-timeout-s 6600 --name load-probe-default.request.json
 ```
 
 ### Fleet request sizing
@@ -155,7 +177,11 @@ or below the number of free slots. With two slots free, `--max-concurrent-jobs 2
 runs the same ten jobs in about five waves. Keep `--wait-for-capacity 600` so
 a launch refused for capacity waits instead of failing.
 
-The pinned Spot probe covered only the eight `pump_load_*` decks that timed
-out at 5400 s in the unpinned replay. All eight finished in 64–147 s with
-one ngspice thread per deck, within the 900 s load budget used for the
-committed local record (#881).
+The pinned Spot probe covered the eight `pump_load_*` decks that timed out
+at 5400 s in the unpinned replay. The two `simlong` runs both finished every
+deck within 148 s with one ngspice thread per deck. One run used an 1800 s
+per-unit timeout and a 2400 s job bound. The qualification run used the 900 s
+load timeout from the committed local record and a 6600 s job bound. The
+unpinned control job reported the profile's 7200 s ceiling. The 5400 s
+pump-hookup budget still comes from measurements on the unpinned fleet.
+See the [probe record](records/spot-load-probe-20261214-224928-e2b033a4.md).
