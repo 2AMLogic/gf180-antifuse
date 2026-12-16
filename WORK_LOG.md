@@ -11,6 +11,12 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-15
 
+- **PR #895**: refactor: share cell import and placement helpers in gds_helpers
+- **PR #892**: spec: record the shared-die precheck and upstream fix for MDN.10d
+- **PR #889**: fix: keep shard timings and the replay default in Spot probe records
+- **Issue #894** (closed): Share cell import and placement across the Run 3 layout generators
+- **Issue #754** (closed): MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question
+- **Issue #888** (closed): Preserve shard timings and the replay load default in Spot probe records
 - **PR #885**: feat: add load-deck probe and record the qualified fleet runner config
 - **PR #887**: fix: pin ngspice to one thread per demo pump fleet deck
 - **Issue #881** (closed): Qualify the Spot runner and load timeout for the 1 nm demo pump replay
@@ -735,17 +741,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **PR #112**: refactor(sim): share one klt sim submit helper across run scripts
 - **Issue #111** (closed): Consolidate four divergent run_klt wrappers in sim/ scripts into sim/harness
 - **Issue #110** (closed): Consolidate duplicated xschem emitter code in gen_array.py and gen_leg_schematics.py
-
-### 2026-10-16
-
-- **PR #108**: sim: integrated program-to-read transition and stress bench with first fleet record
-- **Issue #73** (closed): sim: integrated program-to-read transition and voltage-stress bench
-- **PR #105**: sim: full-band addressing-stage leakage per region at read bias
-- **Issue #70** (closed): design: quantify full-band addressing leakage in the sense-margin budget
-- **PR #103**: sim: mismatch Monte Carlo for read-leg sense mirror against I_ref
-- **PR #96**: sim: PVT record for program/read legs from fleet batch run
-- **PR #69**: design: N=32 array, local HV pass-gate stage and level shifters as xschem sources + slice bench (#64)
-- **Issue #102** (closed): sim: mismatch Monte Carlo for read-leg sense mirror vs I_ref
-- **Issue #65** (closed): design: program leg (ballast + current limit) and read leg (sense amp + I_ref) schematics with worst-case margin bench
-- **Issue #64** (closed): design: capture the N=32 array, local HV pass-gate MUX and level shifters as xschem sources (analog partition)
 
