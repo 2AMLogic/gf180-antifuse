@@ -2,6 +2,19 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-16
+
+- **PR #108**: sim: integrated program-to-read transition and stress bench with first fleet record
+- **Issue #73** (closed): sim: integrated program-to-read transition and voltage-stress bench
+- **PR #105**: sim: full-band addressing-stage leakage per region at read bias
+- **Issue #70** (closed): design: quantify full-band addressing leakage in the sense-margin budget
+- **PR #103**: sim: mismatch Monte Carlo for read-leg sense mirror against I_ref
+- **PR #96**: sim: PVT record for program/read legs from fleet batch run
+- **PR #69**: design: N=32 array, local HV pass-gate stage and level shifters as xschem sources + slice bench (#64)
+- **Issue #102** (closed): sim: mismatch Monte Carlo for read-leg sense mirror vs I_ref
+- **Issue #65** (closed): design: program leg (ballast + current limit) and read leg (sense amp + I_ref) schematics with worst-case margin bench
+- **Issue #64** (closed): design: capture the N=32 array, local HV pass-gate MUX and level shifters as xschem sources (analog partition)
+
 ### 2026-10-15
 
 - **PR #100**: feat: pin open_pdks f6eeac7d and fail visibly on PDK revision mismatch
