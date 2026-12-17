@@ -21,7 +21,8 @@ the exchange of two pin labels by hand, in two record orders; ``swap_texts``
 is the one copy. Issue #894: the antifuse_macro and run3_standalone generators
 each kept a private ``import_cell`` and ``place_bbox_origin``; both are the one
 copy here, and the standalone's ``place_bbox_origin`` took a ``dbu`` it never
-read.
+read. Issue #897: the macro_routing and standalone_routing routers each kept a
+private ``read_subcell_pins`` and 5 nm snap; both are the one copy here.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -70,6 +71,29 @@ def read_top_pins(path, name, dbu, *, clear=True):
         if clear:
             shapes.clear()
     return layout, top, pins
+
+
+def snap_grid(v):
+    """Snap a micrometre coordinate to the GF180D 0.005 um (5 nm) manufacturing grid."""
+    return round(round(float(v) / 0.005) * 0.005, 3)
+
+
+def read_subcell_pins(cell, layout, trans, layers):
+    """Return ``{pin_name: (parent_x, parent_y, layer)}`` for a placed sub-block.
+
+    Reads the pin texts drawn directly on ``cell`` (datatype 10) on ``layers``,
+    in the order given. Each text moves by the placement ``trans`` before it
+    snaps to the 5 nm grid. A name labelled on two layers keeps the later
+    layer's position.
+    """
+    dbu = layout.dbu
+    pins = {}
+    for layer in layers:
+        for s in cell.shapes(layout.layer(layer, 10)).each():
+            if s.is_text():
+                pt = trans * db.DPoint(s.text.x * dbu, s.text.y * dbu)
+                pins[s.text.string] = (snap_grid(pt.x), snap_grid(pt.y), layer)
+    return pins
 
 
 def swap_texts(top, layer, a, b, *, reinsert=False):

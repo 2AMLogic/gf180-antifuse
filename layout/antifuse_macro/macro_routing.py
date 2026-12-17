@@ -13,9 +13,16 @@ Composes ``antifuse_digital_top``, ``demo_legs``, and the selected array macro
 """
 from __future__ import annotations
 
+import sys
+
 import klayout.db as db
 
 import macro_config as mcfg
+
+if str(mcfg.LAYOUT_DIR) not in sys.path:
+    sys.path.insert(0, str(mcfg.LAYOUT_DIR))
+
+from gds_helpers import read_subcell_pins, snap_grid as _r  # noqa: E402
 
 M1, VIA1, M2, VIA2, M3, VIA3, M4, VIA4, M5 = 34, 35, 36, 38, 42, 40, 46, 41, 81
 M2_W, M3_W, M4_W, M5_W = 0.28, 0.42, 0.50, 0.50
@@ -24,11 +31,6 @@ SUPPLY_W = 1.60
 VPP_W = 3.20
 VIA_CUT = 0.26
 VIA_PAD = 0.50
-
-
-def _r(v: float) -> float:
-    """Snap to the GF180D 0.005 um (5 nm) manufacturing grid."""
-    return round(round(float(v) / 0.005) * 0.005, 3)
 
 
 class MacroRouter:
@@ -103,23 +105,6 @@ def emit_boundary_frame_and_pins(rt: MacroRouter) -> None:
             rt.rect(gds_l, *rect, datatype=0)
             rt.rect(gds_l, *rect, datatype=10)
         rt.label(pin.gds_layer, pin.name, *pin.label_um)
-
-
-def read_subcell_pins(
-    cell: db.Cell,
-    layout: db.Layout,
-    trans: db.DTrans,
-    layers: tuple[int, ...],
-) -> dict[str, tuple[float, float, int]]:
-    """Return ``{pin_name: (macro_x, macro_y, metal_layer)}`` for all text labels on ``layers``."""
-    dbu = layout.dbu
-    pins: dict[str, tuple[float, float, int]] = {}
-    for layer in layers:
-        for s in cell.shapes(layout.layer(layer, 10)).each():
-            if s.is_text():
-                pt = trans * db.DPoint(s.text.x * dbu, s.text.y * dbu)
-                pins[s.text.string] = (_r(pt.x), _r(pt.y), layer)
-    return pins
 
 
 def escape_array_pins(

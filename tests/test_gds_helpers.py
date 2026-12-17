@@ -19,6 +19,9 @@ digest its evidence records.
 Issue #894: ``import_cell`` and ``place_bbox_origin`` are the one cell-tree
 import and bounding-box-origin placement behind the antifuse_macro and
 run3_standalone generators, which each kept a copy.
+Issue #897: ``read_subcell_pins`` and the 5 nm ``snap_grid`` behind it are the
+one placed-pin lookup of the antifuse_macro and run3_standalone routers, which
+each kept a copy of both.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -165,6 +168,34 @@ class GdsHelpers(unittest.TestCase):
         self.helpers.write_gds(self.layout, path)
         with self.assertRaisesRegex(ValueError, "Duplicate top port A"):
             self.helpers.read_top_pins(path, "top", 0.001)
+
+    def test_snap_grid_rounds_to_the_nearest_5_nm_and_returns_a_float(self):
+        self.assertEqual([self.helpers.snap_grid(v) for v in (1.002, 1.003, 1.007, 1.008, -0.501, 2)],
+                         [1.0, 1.005, 1.005, 1.01, -0.5, 2.0])
+        self.assertIs(type(self.helpers.snap_grid(2)), float)
+
+    def test_read_subcell_pins_moves_each_direct_pin_text_by_the_placement_then_snaps_it(self):
+        """A quarter turn and a 2 nm shift land (x, y) at (10.002 - y, 20 + x): the snap
+        comes after the move. A name labelled on two layers keeps the later layer's
+        position, which is the caller's layer order, not the label's."""
+        block, inner = self.layout.create_cell("block"), self.layout.create_cell("inner")
+        m2, m3, m5 = (self.layout.layer(metal, 10) for metal in (36, 42, 81))
+        block.shapes(m2).insert(db.DText("CLK", 1.003, 2.007))
+        block.shapes(m5).insert(db.DText("VDD", -0.501, 0.253))
+        block.shapes(m5).insert(db.DText("CLK", 0.0, 0.0))
+        block.shapes(m3).insert(db.DText("LEG", 1.0, 1.0))
+        block.shapes(m2).insert(db.DBox(0, 0, 1, 1))
+        block.shapes(self.layout.layer(36, 5)).insert(db.DText("LABEL", 1.0, 1.0))
+        inner.shapes(m2).insert(db.DText("NESTED", 1.0, 1.0))
+        block.insert(db.DCellInstArray(inner.cell_index(), db.DTrans()))
+        placed = db.DTrans(db.DTrans.R90, db.DVector(10.002, 20.0))
+        for layers, pins in (
+            ((42,), {"LEG": (9.0, 21.0, 42)}),
+            ((36, 42, 81), {"CLK": (10.0, 20.0, 81), "LEG": (9.0, 21.0, 42), "VDD": (9.75, 19.5, 81)}),
+            ((81, 42, 36), {"CLK": (7.995, 21.005, 36), "LEG": (9.0, 21.0, 42), "VDD": (9.75, 19.5, 81)}),
+        ):
+            with self.subTest(layers=layers):
+                self.assertEqual(self.helpers.read_subcell_pins(block, self.layout, placed, layers), pins)
 
     def test_swap_texts_renames_each_text_in_place_and_keeps_its_attributes(self):
         texts = self.layout.layer(46, 10)
