@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-17
+
+- **PR #116**: refactor(sim): share number-parsing, formatting and git helpers in sim/harness
+- **Issue #114** (closed): Consolidate duplicated SPICE-number and record-format helpers into sim/harness
+- **PR #113**: refactor(design): share xschem emitter between array and leg generators
+- **PR #112**: refactor(sim): share one klt sim submit helper across run scripts
+- **Issue #111** (closed): Consolidate four divergent run_klt wrappers in sim/ scripts into sim/harness
+- **Issue #110** (closed): Consolidate duplicated xschem emitter code in gen_array.py and gen_leg_schematics.py
+
 ### 2026-10-16
 
 - **PR #108**: sim: integrated program-to-read transition and stress bench with first fleet record

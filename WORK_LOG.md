@@ -9,6 +9,12 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #898**: Bump Repo Skills 0.27.8 -> 0.29.20
+- **PR #899**: refactor: share subcell pin lookup and grid snap in gds_helpers
+- **Issue #897** (closed): Share transformed pin-label lookup between the two layout routers
+
 ### 2026-12-15
 
 - **PR #895**: refactor: share cell import and placement helpers in gds_helpers
@@ -732,13 +738,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #58** (closed): design: SPI slave register file RTL and bench per architecture §5 (T1 items 1 and 9, digital partition)
 - **PR #92**: design+sim: Candidate 3 read bias (n-well tied to read rail) with PVT evidence
 - **Issue #75** (closed): design: Candidate 3 read bias -- placeholder WL=0 V cannot read a programmed cell (I_prog_min undefined)
-
-### 2026-10-17
-
-- **PR #116**: refactor(sim): share number-parsing, formatting and git helpers in sim/harness
-- **Issue #114** (closed): Consolidate duplicated SPICE-number and record-format helpers into sim/harness
-- **PR #113**: refactor(design): share xschem emitter between array and leg generators
-- **PR #112**: refactor(sim): share one klt sim submit helper across run scripts
-- **Issue #111** (closed): Consolidate four divergent run_klt wrappers in sim/ scripts into sim/harness
-- **Issue #110** (closed): Consolidate duplicated xschem emitter code in gen_array.py and gen_leg_schematics.py
 
