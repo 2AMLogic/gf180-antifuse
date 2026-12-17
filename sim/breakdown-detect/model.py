@@ -148,7 +148,7 @@ FE_GMIN = 1e-12
 #: At most 75/29/68 units share a job. With 120 s of overhead, fitting the
 #: 3600 s ceiling requires average serial unit times below 46/120/51 s.
 #: The per-unit timeout does not guarantee these rates on the Spot fleet.
-FE_HOSTS = {"fe_det": 3, "fe_lat": 8, "fe_stress": 2}
+FE_HOSTS = {"fe_det": 4, "fe_lat": 8, "fe_stress": 4}
 
 
 #: ---- the front end's decks (issue #815) ----
@@ -190,13 +190,17 @@ FET6_RATING_V = 6.0                 # `nfet_06v0`
 #: binding minimum (fs / 125 C, VDD 2.97 V, VPP 9.5 V), the hardest detection.
 FE_T0 = 1e-6                        # PROG_EN rises: the chains have settled from the uic start
 FE_SETTLE_NS = 200.0                # after PROG_EN, before the first S step: the taps are at rest
-FE_RAMP_K = 0.2e-3                  # V/ns: S ramps 0 .. 0.52 V over 2.6 us on the ramp instance
+FE_RAMP_K = 0.2e-3                  # V/ns on the trip-point ramp
 FE_S_HI = 0.6                       # V: hold and formed-at-enable stimuli
 FE_HOLD_OFF_NS = 450.0              # end the hold test by deasserting PROG_EN
 FE_LAT_SAMPLE_NS = (tuple(0.5 * i for i in range(1, 41)) + tuple(range(21, 61))
                     + tuple(range(65, 451, 5)))
-FE_RAMP_DT_NS = 10.0
-FE_RAMP_SAMPLES_NS = tuple(FE_RAMP_DT_NS * i for i in range(1, 261))
+FE_RAMP_DT_NS = 10
+FE_RAMP_SAMPLES_NS = tuple(range(FE_RAMP_DT_NS, 3250 + 1, FE_RAMP_DT_NS))
+FE_RAMP_MAX_V = FE_RAMP_K * FE_RAMP_SAMPLES_NS[-1]
+# The original 0.52 V bench sampled through 2600 ns. Its saved body identifies
+# this grid when re-rendering the published campaign.
+FE_RAMP_052_NS = tuple(t for t in FE_RAMP_SAMPLES_NS if t <= 2600)
 FE_LAT_STOP_NS = FE_SETTLE_NS + FE_RAMP_SAMPLES_NS[-1] + 10.0
 FE_HOLD_SAMPLES_NS = tuple(range(471))
 FE_B_SAMPLES_NS = tuple(float(i) for i in range(0, 61)) + tuple(5.0 * i for i in range(13, 41))
@@ -205,9 +209,12 @@ FS_T0 = 1e-7                        # first enable
 FS_P1_NS = 200.0                    # PROG_EN high
 FS_GAP_NS = 1100.0                  # PROG_EN low: the open dividers follow the floating line
 FS_P2_NS = 200.0                    # re-enable
+FS_OIB_CHG_NS = 1000.0              # end of OI-B precharge (400 ns before re-enable)
+FS_OIB_WIN_NS = 1100.0              # start of OI-B stress window (free 9.85 V idle + re-enable)
 FS_SAMPLE_NS = tuple(range(0, 201, 2))  # both 200 ns pulses, for time over the poly designation
 FS_VPP = ("vdd", 9.5, 9.85)
 RES_ELEMENTS = ("rtp1", "rtp2", "rbp", "rtn1", "rtn2", "rbn")
+CHAIN_NODES = ("mp", "sdp", "swp", "mn", "sdn", "swn")
 FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus blank release
 
 
@@ -587,12 +594,19 @@ FE_LAT_NAMES = frozenset(
     | {f"h_bd_{ttag(s)}" for s in FE_HOLD_SAMPLES_NS}
     | {f"b_{q}_{ttag(s)}" for q in ("bd", "blk") for s in FE_B_SAMPLES_NS}
     | {"b_bd_off"})
+FE_LAT_052_NAMES = FE_LAT_NAMES.difference(
+    f"r_{q}_{ttag(t)}" for t in FE_RAMP_SAMPLES_NS if t > FE_RAMP_052_NS[-1] for q in ("cmp", "d"))
 FE_STRESS_NAMES = frozenset(
     ("iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd", "bd_pre_mx", "bd_p1_mx", "bd_p2_mx", "bd_off_mx", "vdd_mx",
      *(f"{op}_{p.probe}" for p in TERMINALS for op in ("min", "max")),
      *(f"{k}_p{w}_{op}" for k in RES_ELEMENTS for w in (1, 2) for op in ("min", "max")),
      *(f"{k}_s{w}_{ttag(t)}" for k in RES_ELEMENTS for w in (1, 2) for t in FS_SAMPLE_NS),
      *(f"{k}_idle" for k in RES_ELEMENTS),
+     *(f"in_pre_{n}" for n in ("rb_top", "bl", *CHAIN_NODES)),
+     "oib_pre_vpp", *(f"oib_pre_{n}" for n in CHAIN_NODES),
+     *(f"oib_{op}_{p.probe}" for p in TERMINALS for op in ("min", "max")),
+     *(f"oib_{k}_{op}" for k in RES_ELEMENTS for op in ("min", "max")),
+     *(f"oib_{k}_s_{ttag(t)}" for k in RES_ELEMENTS for t in FS_SAMPLE_NS),
      "vddf_max", "pen_max"))
 EXPECTED_NAMES = {"sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
 
@@ -615,6 +629,7 @@ class Row:
     status: str
     values: dict[str, float | None]
     flags: tuple[str, ...] = ()      # klt diagnostics of the unit, as `<severity>:<code>`
+    ramp_samples_ns: tuple = FE_RAMP_SAMPLES_NS
 
     @property
     def corner(self) -> str:
@@ -629,8 +644,14 @@ class Row:
         return self.process, self.temp_c, self.supply.get("vdd"), self.supply.get("vpp")
 
     @property
+    def required_names(self) -> frozenset:
+        if self.deck == "fe_lat" and self.ramp_samples_ns == FE_RAMP_052_NS:
+            return FE_LAT_052_NAMES
+        return expected_names(self.deck)
+
+    @property
     def has_readings(self) -> bool:
-        return all(self.get(name) is not None for name in expected_names(self.deck))
+        return all(self.get(name) is not None for name in self.required_names)
 
 
 @dataclass
