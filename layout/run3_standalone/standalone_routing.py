@@ -8,9 +8,18 @@ swappable bay.
 """
 from __future__ import annotations
 
+from pathlib import Path
+import sys
+
 import klayout.db as db
 
 import pad_config as cfg
+
+HERE = Path(__file__).resolve().parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+
+from gds_helpers import read_subcell_pins, snap_grid as _r  # noqa: E402
 
 # GF180D 5LM layers (all widths chosen as multiples of 0.010 um so half-widths stay on the 5 nm grid)
 PR_BNDRY = (0, 0)
@@ -26,11 +35,6 @@ VSS_RING_X = (394.0, 1542.0)  # M4 vertical (392..396, 1540..1544)
 VSS_RING_Y = (394.0, 2137.0)  # M5 horizontal (392..396, 2135..2139)
 VDD_RING_X = (402.0, 1534.0)  # M4 vertical (400..404, 1532..1536)
 VDD_RING_Y = (402.0, 2129.0)  # M5 horizontal (400..404, 2127..2131)
-
-
-def _r(v: float) -> float:
-    """Snap to the GF180D 0.005 um (5 nm) manufacturing grid."""
-    return round(round(float(v) / 0.005) * 0.005, 3)
 
 
 class Router:
@@ -346,18 +350,6 @@ def build_power_ring_and_pad_ties(rt: Router, pad_meta: dict) -> dict[str, dict[
                 entries[p.signal] = {"Y": pad_signal_escape(p.side, yx, yy, 4.0)}
 
     return entries
-
-
-def read_subcell_pins(cell: db.Cell, layout: db.Layout, trans: db.DTrans, layers: tuple[int, ...]) -> dict[str, tuple[float, float, int]]:
-    """Return ``{pin_name: (die_x, die_y, metal_layer)}`` for all text labels on ``layers``."""
-    dbu = layout.dbu
-    pins: dict[str, tuple[float, float, int]] = {}
-    for layer in layers:
-        for s in cell.shapes(layout.layer(layer, 10)).each():
-            if s.is_text():
-                pt = trans * db.DPoint(s.text.x * dbu, s.text.y * dbu)
-                pins[s.text.string] = (_r(pt.x), _r(pt.y), layer)
-    return pins
 
 
 def escape_array_pins(
