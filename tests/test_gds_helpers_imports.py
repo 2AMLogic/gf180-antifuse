@@ -17,6 +17,12 @@ copier ``add_leaf`` itself, the one that draws the resistor's Dualgate
 enclosure, where demo_legs used to keep a wrapper of the same name.
 Issue #844: both native_lvs.py fault writers and demo_analog's check.py bind
 ``swap_texts``, the one exchange of two pin labels behind their LVS controls.
+Issue #894: both composed-top generators (antifuse_macro, run3_standalone) bind
+the cell-tree importer ``import_cell`` and the bounding-box-origin placement
+``place_bbox_origin``, where each kept a private copy.
+Issue #897: both routers behind them (macro_routing, standalone_routing) bind
+the placed-pin lookup ``read_subcell_pins`` and the 5 nm snap ``snap_grid``,
+which each kept a private copy of, the snap under its own ``_r``.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -43,6 +49,12 @@ SCRIPTS = (
     (LAYOUT / "test_path/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
     (LAYOUT / "demo_legs/native_lvs.py", None, ("swap_texts", "write_gds")),
     (LAYOUT / "test_path/native_lvs.py", None, ("swap_texts", "write_gds")),
+    (LAYOUT / "antifuse_macro/generate.py", None, ("check_stream", "import_cell", "place_bbox_origin", "write_gds")),
+    (LAYOUT / "run3_standalone/generate.py", None, ("import_cell", "place_bbox_origin")),
+    (LAYOUT / "antifuse_macro/macro_routing.py", LAYOUT / "antifuse_macro",
+     ("read_subcell_pins", "snap_grid as _r")),
+    (LAYOUT / "run3_standalone/standalone_routing.py", LAYOUT / "run3_standalone",
+     ("read_subcell_pins", "snap_grid as _r")),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),
@@ -75,7 +87,8 @@ class GdsHelpersImports(unittest.TestCase):
         """The second column is the directory a script needs on sys.path before it
         loads: both array_core scripts and array_32x32/native_lvs.py import a
         sibling (regions, check) by bare name before they touch sys.path
-        themselves, and their launchers put that directory there."""
+        themselves, both routers their config module (macro_config, pad_config),
+        and their launchers put that directory there."""
         for script, sibling_dir, names in SCRIPTS:
             with self.subTest(script=script.relative_to(ROOT).as_posix()):
                 result = subprocess.run(

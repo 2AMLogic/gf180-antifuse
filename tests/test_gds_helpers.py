@@ -16,6 +16,12 @@ Issue #844: ``swap_texts`` is the one exchange of two pin labels behind the
 test_path, demo_analog and demo_legs LVS controls, which had rolled it in two
 record orders; tests/test_native_deck.py binds each control's stream to the
 digest its evidence records.
+Issue #894: ``import_cell`` and ``place_bbox_origin`` are the one cell-tree
+import and bounding-box-origin placement behind the antifuse_macro and
+run3_standalone generators, which each kept a copy.
+Issue #897: ``read_subcell_pins`` and the 5 nm ``snap_grid`` behind it are the
+one placed-pin lookup of the antifuse_macro and run3_standalone routers, which
+each kept a copy of both.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -25,6 +31,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = ROOT / "layout"
@@ -162,6 +169,34 @@ class GdsHelpers(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate top port A"):
             self.helpers.read_top_pins(path, "top", 0.001)
 
+    def test_snap_grid_rounds_to_the_nearest_5_nm_and_returns_a_float(self):
+        self.assertEqual([self.helpers.snap_grid(v) for v in (1.002, 1.003, 1.007, 1.008, -0.501, 2)],
+                         [1.0, 1.005, 1.005, 1.01, -0.5, 2.0])
+        self.assertIs(type(self.helpers.snap_grid(2)), float)
+
+    def test_read_subcell_pins_moves_each_direct_pin_text_by_the_placement_then_snaps_it(self):
+        """A quarter turn and a 2 nm shift land (x, y) at (10.002 - y, 20 + x): the snap
+        comes after the move. A name labelled on two layers keeps the later layer's
+        position, which is the caller's layer order, not the label's."""
+        block, inner = self.layout.create_cell("block"), self.layout.create_cell("inner")
+        m2, m3, m5 = (self.layout.layer(metal, 10) for metal in (36, 42, 81))
+        block.shapes(m2).insert(db.DText("CLK", 1.003, 2.007))
+        block.shapes(m5).insert(db.DText("VDD", -0.501, 0.253))
+        block.shapes(m5).insert(db.DText("CLK", 0.0, 0.0))
+        block.shapes(m3).insert(db.DText("LEG", 1.0, 1.0))
+        block.shapes(m2).insert(db.DBox(0, 0, 1, 1))
+        block.shapes(self.layout.layer(36, 5)).insert(db.DText("LABEL", 1.0, 1.0))
+        inner.shapes(m2).insert(db.DText("NESTED", 1.0, 1.0))
+        block.insert(db.DCellInstArray(inner.cell_index(), db.DTrans()))
+        placed = db.DTrans(db.DTrans.R90, db.DVector(10.002, 20.0))
+        for layers, pins in (
+            ((42,), {"LEG": (9.0, 21.0, 42)}),
+            ((36, 42, 81), {"CLK": (10.0, 20.0, 81), "LEG": (9.0, 21.0, 42), "VDD": (9.75, 19.5, 81)}),
+            ((81, 42, 36), {"CLK": (7.995, 21.005, 36), "LEG": (9.0, 21.0, 42), "VDD": (9.75, 19.5, 81)}),
+        ):
+            with self.subTest(layers=layers):
+                self.assertEqual(self.helpers.read_subcell_pins(block, self.layout, placed, layers), pins)
+
     def test_swap_texts_renames_each_text_in_place_and_keeps_its_attributes(self):
         texts = self.layout.layer(46, 10)
         sized = db.Text("A", 1000, 2000)
@@ -266,6 +301,53 @@ class GdsHelpers(unittest.TestCase):
         dualgate = db.Region(res.begin_shapes_rec(layer))
         self.assertEqual((dualgate.count(), dualgate.bbox()), (1, db.Box(-800, -800, 20800, 4800)))
         self.assertEqual([cell.name for cell in target.each_cell()], ["fet", "res"])
+
+    def test_import_cell_copies_the_tree_under_a_new_name_with_its_pin_texts_and_across_grids(self):
+        seed = db.Layout()
+        seed.dbu = 0.001
+        top, inner = seed.create_cell("seed"), seed.create_cell("inner")
+        top.shapes(seed.layer(34, 0)).insert(db.DBox(0, 0, 2, 2))
+        top.shapes(seed.layer(34, 10)).insert(db.DText("A", 0, 0))
+        inner.shapes(seed.layer(34, 0)).insert(db.DBox(0, 0, 1, 1))
+        inner.shapes(seed.layer(34, 10)).insert(db.DText("B", 0.5, 0.5))
+        top.insert(db.DCellInstArray(inner.cell_index(), db.DTrans(2.0, 3.0)))
+        path = self.work / "seed.gds"
+        self.helpers.write_gds(seed, path)
+        target = db.Layout()
+        target.dbu = 0.0005
+        cell = self.helpers.import_cell(target, path, "seed", "block")
+        self.assertIs(cell, target.cell("block"))
+        self.assertEqual([c.name for c in target.each_cell()], ["block", "inner"])
+        self.assertEqual(cell.bbox(), db.Box(0, 0, 6000, 8000))
+        self.assertEqual([(i.cell.name, i.trans.disp.x, i.trans.disp.y) for i in cell.each_inst()],
+                         [("inner", 4000, 6000)])
+        for holder, name in ((cell, "A"), (target.cell("inner"), "B")):
+            self.assertEqual([text.string for text in db.Texts(holder.shapes(target.layer(34, 10))).each()], [name])
+
+    def test_import_cell_names_a_missing_cell_and_a_copy_beyond_the_0_005_um_size_tolerance(self):
+        path = self.stream_of("seed.gds", ((0, 0, 2, 2),))
+        with self.assertRaisesRegex(ValueError, "Cell seed not found in .*seed\\.gds$"):
+            self.helpers.import_cell(db.Layout(), path, "seed", "block")
+        for width, accepted in ((4008, True), (4012, False)):
+            with self.subTest(copied_width_um=width * 0.0005):
+                target = db.Layout()
+                target.dbu = 0.0005
+                box = db.Box(0, 0, width, 4000)
+                with mock.patch.object(db.Cell, "copy_tree", lambda cell, source, box=box: cell.shapes(cell.layout().layer(34, 0)).insert(box)):
+                    if accepted:
+                        self.assertIs(self.helpers.import_cell(target, path, "top", "block"), target.cell("block"))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "DBU scale mismatch importing top: src=\\(0,0;2,2\\) dst=\\(0,0;2.006,2\\)$"):
+                            self.helpers.import_cell(target, path, "top", "block")
+
+    def test_place_bbox_origin_lands_the_bbox_lower_left_on_the_target_and_rounds_to_one_nanometre(self):
+        child = self.layout.create_cell("child")
+        child.shapes(self.layout.layer(34, 0)).insert(db.DBox(0.25, -1.5, 2.25, 0.5))
+        trans = self.helpers.place_bbox_origin(self.top, child, (10.0006, 20.0004))
+        self.assertEqual((trans.disp.x, trans.disp.y), (9.751, 21.5))
+        self.assertEqual([(i.cell.name, i.trans.disp.x, i.trans.disp.y) for i in self.top.each_inst()],
+                         [("child", 9751, 21500)])
+        self.assertEqual(self.top.bbox(), db.Box(10001, 20000, 12001, 22000))
 
     def test_check_stream_accepts_identical_and_reordered_streams(self):
         boxes, text = ((0, 0, 1, 1), (5, 0, 6, 1)), "A"

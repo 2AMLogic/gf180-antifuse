@@ -93,6 +93,12 @@ within device limits.
 - The pre-migration batch on extraction `91e923af…` is archived byte-for-byte
   in [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
   OI-11 uses that batch and the netlist from commit `d1ed1105`.
+- [`records/spot-load-probe-20261214-224928-e2b033a4.md`](records/spot-load-probe-20261214-224928-e2b033a4.md)
+  (and [JSON](records/spot-load-probe-20261214-224928-e2b033a4.json)) — the 2026-12-14
+  Spot probe of the eight load decks behind the fleet timeouts (#881): the
+  qualified runner configuration, load timeout and job bound, with per-run
+  results, fleet jobs, and the workstation, unpinned, and one-corner controls. Raw evidence:
+  [`demo-pump-integration-20261214-224928-e2b033a4.manifest.json`](../../manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json).
 
 ## Layout
 
@@ -102,6 +108,7 @@ sim/demo-pump-integration/
   benches.py            library: SPICE deck and `klt sim` request builders (staging, dispatch, batch matrix)
   render.py             library: Markdown record renderer
   run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
+  load_probe.py         CLI (build / verify / record): the load-deck probe and its qualification record
   vendor/               pinned supplier candidate `charge_pump_hv.spice`
   records/              committed evidence (append-only)
 ```
@@ -151,5 +158,90 @@ pump-driven hookup decks 5400 s each and the ten pump-load decks 900 s each.
 In the unpinned runs, eight pump-load cases timed out at 5400 s. Seven
 pump-driven hookup cases finished in 2006–3152 s, and the other eight timed out
 in a second wave with a 3300 s limit. The request sizing landed in #883 and the
-thread pin in #887. This branch's renderer predates both changes.
+thread pin in #887. The renderer now includes both. The `e2b033a4` render
+behind the published record predates them, so that run used the archived
+replay request.
 [Unpinned run breakdown](https://github.com/2AMLogic/gf180-antifuse/issues/880)
+
+### Eight-deck Spot probe
+
+Render the probe inputs with PR #878 at `e2b033a4` using `gf180mcuD` at open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. That renderer writes both
+`request.json` and `inputs.json`. From the checkout containing `load_probe.py`,
+build the probe request against that render directory.
+
+```sh
+probe_dir=$(mktemp -d)
+git worktree add --detach "$probe_dir/source" e2b033a462c6c8d3f93cbe317dc517d8ff4689bf
+python3 "$probe_dir/source/sim/demo-pump-integration/run_experiment.py" render "$probe_dir/render"
+python3 sim/demo-pump-integration/load_probe.py build "$probe_dir/render" \
+  --timeout-s 900 --job-timeout-s 6600 --name load-probe-default.request.json
+```
+
+### Fleet request sizing
+
+The 5400 s pump-hookup budget and 6600 s job timeout come from Spot runs
+on 2026-12-14 that used ngspice's default thread count (#880).
+With the earlier 900 s budget, 23 of the 40 units timed out, and
+`pump_vdd_b1m_vbd9__nominal` needed 3107 s on the fleet against 157 s on one
+workstation core.
+
+| Field | Value | Applies to |
+|---|---|---|
+| `batch.image_profile` | `simlong` | Whole-job ceiling of 7200 s instead of 3600 s |
+| `batch.job_timeout_s` | 6600 | Every job: the age it is killed at |
+| `decks[].timeout_s` | 5400 | 15 pump-driven hookup decks: `pump_vdd_b1m_vbd9`, `pump_ride_b1m_vbd9`, `pump_ride_b1m_vbd8` |
+| `decks[].timeout_s` | 900 | 10 `pump_load_*` decks |
+| `decks[].timeout_s` | 300 | 10 external-`VPP` hookup decks |
+| `decks[].timeout_s` | 180 | 5 `backfeed_en_low` decks |
+| `options.max_workers` | 4 | Units run concurrently inside one job |
+| `options.ngspice_init` | `["set num_threads=1"]` | Each deck runs ngspice with one thread |
+| `batch.max_units_per_job` | 4 | Units per job, so 40 units are ten jobs |
+| `batch.max_concurrent_jobs` | 4 | Jobs in flight at once |
+| `batch.capacity_wait_s` | 600 | Wait for fleet capacity before a refused launch fails |
+
+Each job is one 16-vCPU instance and the `simlong` slice is 64 vCPUs, so four
+jobs in flight take the whole slice. `klt sim` splits the deck list into
+contiguous four-unit jobs in request order and starts the next job each time
+one is collected, which gives roughly three waves:
+
+| Wave | Jobs | Units | Longest unit budget |
+|---|---|---|---|
+| 1 | 1–4 | the 15 pump-driven hookup decks and `ext_vpp9p6_ride_b1m_vbd9__nominal` | 5400 s |
+| 2 | 5–8 | the other 9 external-`VPP` decks, the 5 `backfeed_en_low` decks and 2 `pump_load_1p8m` decks | 900 s |
+| 3 | 9–10 | the other 8 `pump_load_*` decks | 900 s |
+
+In the unpinned runs, the wave 1 pump decks that finished took 2006–3152 s
+against the 5400 s budget. The external-`VPP` and `backfeed_en_low`
+decks finished in 31–41 s.
+
+Keep the blocking `klt sim` command running until it prints its report: it
+submits each job as a slot opens, polls it and collects it. `--submit-only` is
+rejected for a split deck list, and a job still waiting for capacity prints
+nothing ([2AMLogic/klayout-tools#9904](https://github.com/2AMLogic/klayout-tools/issues/9904)).
+Allow about 75 minutes at the measured unpinned pump-deck times
+and about two and a half hours at the request's timeout bounds,
+plus any capacity wait. A job this long can be Spot-reclaimed and relaunched
+by the fleet, which lengthens the run further.
+
+Count the occupied `simlong` slots before submitting on a shared fleet.
+
+```sh
+klt sim --list-jobs --format json \
+  | jq -e '[.jobs[].instances[] | select(.image_profile == "simlong")] | length'
+```
+
+Each counted instance holds one of the four slots. If all four slots are
+occupied, wait for one to open. Otherwise, set `--max-concurrent-jobs N` at
+or below the number of free slots. With two slots free, `--max-concurrent-jobs 2`
+runs the same ten jobs in about five waves. Keep `--wait-for-capacity 600` so
+a launch refused for capacity waits instead of failing.
+
+The pinned Spot probe covered the eight `pump_load_*` decks that timed out
+at 5400 s in the unpinned replay. The two `simlong` runs both finished every
+deck within 148 s with one ngspice thread per deck. One run used an 1800 s
+per-unit timeout and a 2400 s job bound. The qualification run used the 900 s
+load timeout from the committed local record and a 6600 s job bound. The
+unpinned control job reported the profile's 7200 s ceiling. The 5400 s
+pump-hookup budget still comes from measurements on the unpinned fleet.
+See the [probe record](records/spot-load-probe-20261214-224928-e2b033a4.md).

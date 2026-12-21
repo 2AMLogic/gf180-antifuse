@@ -18,7 +18,11 @@ resistor leaf its Dualgate enclosure; the enclosure is ``add_leaf``'s own
 now, drawn only for the leaves a generator names as its resistors.
 Issue #844: the test_path, demo_analog and demo_legs LVS controls each rolled
 the exchange of two pin labels by hand, in two record orders; ``swap_texts``
-is the one copy.
+is the one copy. Issue #894: the antifuse_macro and run3_standalone generators
+each kept a private ``import_cell`` and ``place_bbox_origin``; both are the one
+copy here, and the standalone's ``place_bbox_origin`` took a ``dbu`` it never
+read. Issue #897: the macro_routing and standalone_routing routers each kept a
+private ``read_subcell_pins`` and 5 nm snap; both are the one copy here.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -67,6 +71,29 @@ def read_top_pins(path, name, dbu, *, clear=True):
         if clear:
             shapes.clear()
     return layout, top, pins
+
+
+def snap_grid(v):
+    """Snap a micrometre coordinate to the GF180D 0.005 um (5 nm) manufacturing grid."""
+    return round(round(float(v) / 0.005) * 0.005, 3)
+
+
+def read_subcell_pins(cell, layout, trans, layers):
+    """Return ``{pin_name: (parent_x, parent_y, layer)}`` for a placed sub-block.
+
+    Reads the pin texts drawn directly on ``cell`` (datatype 10) on ``layers``,
+    in the order given. Each text moves by the placement ``trans`` before it
+    snaps to the 5 nm grid. A name labelled on two layers keeps the later
+    layer's position.
+    """
+    dbu = layout.dbu
+    pins = {}
+    for layer in layers:
+        for s in cell.shapes(layout.layer(layer, 10)).each():
+            if s.is_text():
+                pt = trans * db.DPoint(s.text.x * dbu, s.text.y * dbu)
+                pins[s.text.string] = (snap_grid(pt.x), snap_grid(pt.y), layer)
+    return pins
 
 
 def swap_texts(top, layer, a, b, *, reinsert=False):
@@ -140,6 +167,37 @@ def add_leaf(layout, path, *, resistors=()):
         enclosure = round(DUALGATE_ENCLOSURE / layout.dbu)
         leaf.shapes(layout.layer(DUALGATE, 0)).insert(poly.enlarged(enclosure, enclosure))
     return leaf
+
+
+def import_cell(dst_layout, src_path, src_top_name, dst_name):
+    """Import ``src_top_name`` from ``src_path`` into ``dst_layout`` (KLayout ``copy_tree`` scales across DBU)."""
+    src_ly = db.Layout()
+    src_ly.read(str(src_path))
+    src_cell = src_ly.cell(src_top_name)
+    if src_cell is None:
+        raise ValueError(f"Cell {src_top_name} not found in {src_path}")
+    src_box = src_cell.dbbox()
+    dst_cell = dst_layout.create_cell(dst_name)
+    dst_cell.copy_tree(src_cell)
+    dst_box = dst_cell.dbbox()
+    if (
+        abs(dst_box.width() - src_box.width()) > 0.005
+        or abs(dst_box.height() - src_box.height()) > 0.005
+    ):
+        raise ValueError(
+            f"DBU scale mismatch importing {src_top_name}: src={src_box} dst={dst_box}"
+        )
+    return dst_cell
+
+
+def place_bbox_origin(top, cell, target_xy):
+    """Place ``cell`` so its bounding-box lower-left lands at ``target_xy`` (um)."""
+    b = cell.dbbox()
+    dx = round(target_xy[0] - b.left, 3)
+    dy = round(target_xy[1] - b.bottom, 3)
+    trans = db.DTrans(dx, dy)
+    top.insert(db.DCellInstArray(cell.cell_index(), trans))
+    return trans
 
 
 def check_stream(expected, generated):

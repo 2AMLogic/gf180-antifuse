@@ -322,7 +322,7 @@ def render_matrix(dest: Path) -> dict:
                 includes = ["decks/extracted.spice", "decks/breakdown_params.spice", "decks/af_breakdown.spice"]
                 if use_hv_models:
                     includes.append("decks/charge_pump_hv.spice")
-                timeout_s = 900 if use_hv_models else 300
+                timeout_s = 5400 if use_hv_models else 300
             else:
                 includes = ["decks/charge_pump_hv.spice"]
                 timeout_s = 180 if bench == "backfeed_en_low" else 900
@@ -349,12 +349,17 @@ def render_matrix(dest: Path) -> dict:
         "engine": "ngspice",
         "models": {"pdk": M.PDK_VARIANT},
         "decks": manifest,
-        "options": {"max_workers": 4, "timeout_s": 900},
+        "options": {
+            "max_workers": 4,
+            "ngspice_init": ["set num_threads=1"],
+            "timeout_s": 5400,
+        },
         "batch": {
-            "job_timeout_s": 2400,
+            "image_profile": "simlong",
+            "job_timeout_s": 6600,
             "capacity_wait_s": 600,
             "max_units_per_job": 4,
-            "max_concurrent_jobs": 10,
+            "max_concurrent_jobs": 4,
         },
     }
     input_paths = set(declared_inputs)
