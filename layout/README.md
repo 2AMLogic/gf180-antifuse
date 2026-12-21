@@ -704,11 +704,16 @@ generator's raised `ring_padding_um` 1.29 (see the ring-padding bullet below).
     `cell_candidate3_A2x_G2x` at 1.02-1.23 um.
   - Clean of every cell-level rule (only the die-level density rules
     remain): 0.43-1.40 um on both Amin points, 0.47-1.40 um on `A2x_Gmin`,
-    and 0.40-1.01 plus 1.24-1.40 um on `A2x_G2x`. The committed 1.29 um is
-    clean at every point; so is the generator's **0.5 um default**, the
-    smallest padding clean at every split point and the floor of the range
-    the ruling names -- the value this record proposes for the ruling's
-    step 2.
+    and 0.40-1.01 plus 1.24-1.40 um on `A2x_G2x`. These are the rows the
+    record marks `qualifies`. All four points share 0.47-1.01 and
+    1.24-1.40 um, so the smallest tested padding that qualifies at every
+    split point is **0.47 um**, set by `A2x_Gmin`. The committed 1.29 um
+    qualifies at every point; so does the generator's **0.5 um default**,
+    0.03 um above that minimum. 0.5 um is the adopted default, not the
+    sweep's minimum: the operator's bridge ruling of 2026-12-07 on #448
+    selected `RING_PAD_ACC` = 0.5 um for the standalone regeneration
+    ([ruling](https://github.com/2AMLogic/gf180-antifuse/issues/448#issuecomment-7498925230);
+    follow-up of 2026-12-21 in `spec/klt-0.10.0-mv-marker-decision.md`).
   - The density counts move with the cell size: `cell_candidate3` reports
     `M1.4` from 0.92 um up (metal1 coverage diluted by the grown bbox) and
     `DCF.1b` from 1.31 um; at 0.5 um it is down to the four rules every
