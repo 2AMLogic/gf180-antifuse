@@ -17,6 +17,9 @@ committed marker. The operator accepted that marker geometry on the condition
 that the Candidate 3 access-ring padding is first re-derived on 0.10.0 (option
 B below).
 **Date**: 2026-12-07
+**Updated**: 2026-12-21, with the sweep's measured minimum and the padding
+the operator selected for the standalone regeneration (#904; see "Follow-up"
+at the end). The ruling and its acceptance conditions are unchanged.
 **Scope**: Issue #448 ("regenerate the generated GDS at dbu 0.001 and re-run
 the native DRC reports"), the 13 `layout/cell_candidate*/` streams and
 `layout/run3_top/run3_top.gds`. Downstream: #725 waits on #448. Not in scope:
@@ -262,3 +265,50 @@ uv run --no-project --script scripts/xor_layout_streams.py --new-root <REGEN> \
 The XOR tool exits 1 while any stream differs (the expected state before the
 regenerated streams are committed) and 0 when the committed streams are the
 regenerated ones.
+
+## Follow-up (2026-12-21): the sweep's minimum and the padding selected
+
+The acceptance conditions under "Answer" stand as the operator set them on
+2026-12-07 and are not edited. This follow-up records what the sweep measured
+against condition 2 and which padding the operator then selected. They are
+two different values, and the sweep summary in `layout/README.md` had
+described the selected one as the measured minimum (#904; corrected in the
+same change).
+
+**What the sweep measured.** The sweep that condition 1 requires is
+`layout/cell_candidate3/ring-padding-sweep-klt-0.10.0.json` (PR #851,
+measured 2026-12-07): the four Candidate 3 split points, 0.00 to 1.40 um in
+0.01 um steps, klt 0.10.0, KLayout 0.30.13, `gf180mcuA`, `decks=all,-mslot`.
+Smallest tested padding per split point, in um:
+
+| Split point | Clean on the four rules, LVS `match` with 0 errors | Full `qualifies` predicate |
+|---|---|---|
+| `Amin_Gmin` (`cell_candidate3`) | 0.43 | 0.43 |
+| `Amin_G2x` | 0.43 | 0.43 |
+| `A2x_Gmin` | 0.22 | 0.47 |
+| `A2x_G2x` | 0.22 | 0.40 |
+| All four | 0.43 | **0.47** |
+
+Condition 2 as written names `DF.4d_MV`, `DV.3`, `DV.6`, `DV.7` and LVS.
+Every padding the generator draws meets that (it refuses 0.00-0.42 um at the
+Amin points and 0.00-0.21 um at the A2x points), so read literally it gives
+0.43 um, where `cell_candidate3_A2x_Gmin` still carries one `M1.1` finding
+that persists through 0.46 um. The sweep's `qualifies` flag (`qualifying()`
+in `layout/cell_candidate3/sweep_ring_padding.py`) adds two requirements: no
+other cell-level native finding, and an LVS match over the committed cell's
+categories. Under it the smallest tested padding that qualifies at all four
+split points is **0.47 um**, and the paddings that qualify at all four are
+0.47-1.01 and 1.24-1.40 um. 0.5 um is in that set.
+
+**What the operator selected.** The operator's bridge ruling of 2026-12-07
+on #448
+([comment](https://github.com/2AMLogic/gf180-antifuse/issues/448#issuecomment-7498925230))
+directs the regeneration of the 13 cells and `run3_top` on klt 0.10.0 at dbu
+0.001 "with `RING_PAD_ACC = 0.5 µm`". That is the generator's default ring
+padding, 0.03 um above the sweep's minimum. The standalone streams were
+regenerated at 0.5 um (PR #867), and `tests/test_c3_ring_padding_sweep.py`
+pins each committed Candidate 3 stream to the sweep's 0.5 um row.
+
+The adopted standalone padding is therefore **0.5 um by operator selection**,
+and 0.47 um remains the sweep's measured minimum. This follow-up changes no
+geometry, no generator constant and no report.
