@@ -11,6 +11,10 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-21
 
+- **PR #907**: docs: correct stale C1 cell bbox and re-budget Run 3 core area
+- **PR #906**: docs: record 0.47 um C3 padding minimum beside the adopted 0.5 um
+- **Issue #905** (closed): Stale measured C1 cell bbox in spec/run3-test-chip-floorplan.md and spec/capacitor-geometry-decision.md
+- **Issue #904** (closed): Candidate 3 access-ring padding: the record adopts 0.50 um but its own sweep makes 0.47 um the smallest qualifying value
 - **PR #891**: docs(sim): publish the 40-unit Spot replay of the 1 nm demo pump record
 - **Issue #879** (closed): Publish the 1 nm demo pump Spot replay for PR 878
 
