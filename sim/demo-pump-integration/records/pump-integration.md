@@ -9,7 +9,7 @@
   - Pump mode: `antifuse_digital_top.pump_en -> charge_pump_hv.en`, `charge_pump_hv.pgood -> antifuse_digital_top.pump_ready`, `charge_pump_hv.vout -> demo_analog.VPP` ([Metal5 pin](../../../layout/demo_analog/README.md#interface)).
   - External F1 fallback transient: bare bonded `VPP` pad -> `demo_analog.VPP`, with the pump omitted as in the #636 assembly. The separate backfeed bench connects the disabled pump to the fixture and fails the 50 µA limit.
 - **Forced transactions**. The hookup decks drive `EN`, `PROG_EN` and `READ_EN` independently and hold the selected row and column active. They monitor `PGOOD`. Ready-gated programming still needs verification with the controller in the bench.
-- **Execution**: 40/40 units passed across 5 PVT sentinel corners (backend `local-parallel`, engine `ngspice` 47, klt `0.9.2.dev111+g978f7464fae1`, `gf180mcuD` open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`).
+- **Execution**: 40/40 units passed across 5 PVT sentinel corners (backend `batch`, engine `ngspice` 47, klt `0.10.0`, job `klt-sim-d592c533e58e, klt-sim-e1471d9e6db1, klt-sim-1814ca9a4051, klt-sim-09c4f3ec0cb0, klt-sim-85bc49d8c0a8, klt-sim-21564e1d049e, klt-sim-6210e8df8d8c, klt-sim-3da796025ec3, klt-sim-847c5dffc442, klt-sim-3d8baada3698`, `gf180mcuD` open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`).
 
 ## Separation of Evidence Classes
 
