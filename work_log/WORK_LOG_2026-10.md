@@ -2,6 +2,28 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-21
+
+- **PR #133**: sim: add Candidate 3 gate/well-drive program-bias benches and record
+- **Issue #129** (closed): Candidate 3 gate/well-drive program-bias bench
+- **PR #131**: docs: sourced gate-oxide V_bd per candidate and test-structure plan
+- **Issue #128** (closed): Source V_bd per candidate from primary data and plan a test structure
+- **PR #94**: design: program bias scheme vs access-device ratings; PROPOSED decision record (#90)
+- **Issue #90** (closed): design: program-leg access-device overstress at assumed V_bd; Candidate 2 not programmable via BL-driven leg
+- **PR #88**: sim: Candidate 2 klt campaign via version-matched client; regenerate signoff (#63)
+- **Issue #63** (closed): sim: express the PVT corner campaign as a klt sim request and cite it in the signoff manifest
+
+### 2026-10-20
+
+- **PR #85**: layout: first drawn candidate-1 bitcell with klt drc (T1 2.analog, 3.analog); LVS blocked upstream
+- **Issue #59** (closed): layout: first drawn bitcell (candidate 1) with klt drc and klt lvs (T1 items 2, 3, 4, analog partition)
+- **PR #122**: rtl: synthesize antifuse_spi_regs with klt and record the netlist and report
+- **Issue #60** (closed): rtl: synthesize antifuse_spi_regs against gf180mcu std cells and cite the netlist in the signoff manifest
+- **PR #61**: feat: SPI register file RTL, bench and decision record
+- **Issue #58** (closed): design: SPI slave register file RTL and bench per architecture §5 (T1 items 1 and 9, digital partition)
+- **PR #92**: design+sim: Candidate 3 read bias (n-well tied to read rail) with PVT evidence
+- **Issue #75** (closed): design: Candidate 3 read bias -- placeholder WL=0 V cannot read a programmed cell (I_prog_min undefined)
+
 ### 2026-10-17
 
 - **PR #116**: refactor(sim): share number-parsing, formatting and git helpers in sim/harness

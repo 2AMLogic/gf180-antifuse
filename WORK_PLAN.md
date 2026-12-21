@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-15T06:50:34Z (snapshot; compare against live labels)_
+_Generated: 2026-12-21T16:00:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,14 +22,13 @@ _None._
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(held)*
+- **#877**: Route PR #876 timing verification to a batch-enabled Doctor *(held)*
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#203**: Antifuse breakdown test chip for the confirmed shared wafer.space Run 3 full slot (GDS 2026-12-16)
-- **#879**: Publish the 1 nm demo pump Spot replay for PR 878
-- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay *(held)*
+_None._
 
 ## Ready
 
@@ -49,19 +48,18 @@ Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze
-- **#879**: Publish the 1 nm demo pump Spot replay for PR 878
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#878**: feat(layout): migrate arrays, demos, and 2.analog to 1 nm cells
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#891**: docs(sim): publish the 40-unit Spot replay of the 1 nm demo pump record
+_None._
 
 ## Proposed
 
@@ -77,8 +75,6 @@ Issues carrying `loom:curated`.
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)* *(held)*
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)*
-- **#879**: Publish the 1 nm demo pump Spot replay for PR 878 *(curated)*
-- **#881**: Qualify the Spot runner and load timeout for the 1 nm demo pump replay *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -95,14 +91,14 @@ Issues carrying `loom:curated`.
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 7 |
-| Important | 3 |
+| Very important | 8 |
+| Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 7 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 12 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 6 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 10 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 3 |
 <!-- guide:plan-body:end -->
