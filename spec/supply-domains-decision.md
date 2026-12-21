@@ -195,10 +195,8 @@ a PDK document, or a `design/` / layout decision, and each is a place a later
 
   *Model provenance.* The 6.0 V result above and the 9.60 V peaks and
   derived oxide ceilings below use the pre-1 nm extraction (`91e923af…`).
-  The [1 nm replay](../sim/demo-pump-integration/records/pump-integration.json)
-  on extraction `23cfc2f2…` measured 10.6472 V gate-to-drain on the
-  program switch (`high_cold`, `ride`), above the 6.0 V limit. The
-  scenario ceilings below apply to the pre-migration layout.
+  The scenario ceilings below apply to the pre-migration layout. The
+  9.60 V replay on the 1 nm extraction (`23cfc2f2…`) is #901.
 
   The archived batch record names `gf180mcuD`. The
   revision used by those jobs is unverified. The

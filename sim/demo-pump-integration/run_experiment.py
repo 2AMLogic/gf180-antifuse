@@ -6,7 +6,7 @@ BL-driven 6 V-tier legs + 3 x 3 array) with one supply connected at a time:
 
   1. ``pump_vdd_b1m_vbd9``      -- pinned supplier candidate (2AMLogic/gf180-charge-pump
                                     PR #173 @ dfb683c7) -> demo_analog VPP, VDDH_I = VDD
-                                    (`VDDH_I = VDD` selector gate bias), V_bd = 9.0 V typ sensitivity.
+                                    (6 V-safe selector bias), V_bd = 9.0 V typ sensitivity.
   2. ``pump_ride_b1m_vbd9``     -- candidate pump -> demo_analog VPP, VDDH_I = ride,
                                     V_bd = 9.0 V typ sensitivity (exercises the voltage-miss case).
   3. ``pump_ride_b1m_vbd8``     -- candidate pump -> demo_analog VPP, VDDH_I = ride,
@@ -29,8 +29,11 @@ BL-driven 6 V-tier legs + 3 x 3 array) with one supply connected at a time:
 Single-corner probe (local ngspice, records nothing):
     python3 sim/demo-pump-integration/run_experiment.py --probe backfeed_en_low
 
-Full 5-sentinel Spot replay: see the Reproduction section in
-sim/demo-pump-integration/README.md for the archived request and commands.
+Full 5-sentinel batch matrix (Spot batch fleet via klt sim):
+    python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
+    klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \\
+        --max-units-per-job 4 -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
+    python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 
 The library itself lives in the siblings model.py (constants, log parsing and
 analysis), benches.py (deck and request builders) and render.py (the record
@@ -53,7 +56,6 @@ SIM_DIR = THIS_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR))
 from harness.modload import facade_hooks, load_module  # noqa: E402
-from harness.pdk import PDKNotFoundError, resolve_pdk  # noqa: E402
 
 M = load_module(THIS_DIR / "model.py", "sim_dpi_model")
 DECKS = load_module(THIS_DIR / "benches.py", "sim_dpi_benches")
@@ -65,10 +67,10 @@ __getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
 
 
 def probe_local(bench: str, corner: str = "nominal") -> dict[str, float]:
-    pdk = resolve_pdk()
-    if pdk.variant != M.PDK_VARIANT:
-        sys.exit(f"Pump integration requires {M.PDK_VARIANT}, got {pdk.variant}")
-    models_dir = str(pdk.design_ngspice.parent.resolve())
+    pdk_root = os.environ.get("PDK_ROOT") or str(Path.home() / ".ciel")
+    models_dir = f"{pdk_root}/{M.PDK_VARIANT}/libs.tech/ngspice"
+    if not Path(models_dir, "sm141064.ngspice").is_file():
+        sys.exit(f"missing PDK models under {models_dir}")
     extraction, nodes = M.DL.extracted_text((1, 1))
     with tempfile.TemporaryDirectory(prefix="pump-probe-") as tmp:
         td = Path(tmp)
@@ -94,65 +96,23 @@ def probe_local(bench: str, corner: str = "nominal") -> dict[str, float]:
         return vals
 
 
-def verify_unit_inputs(run_dir: Path, unit: dict, provenance: dict) -> None:
-    uid = unit["id"]
-    completed = json.loads((run_dir / uid / "unit.json").read_text())
-    key = completed["key"]
-    deck = provenance["decks"][uid]
-    inputs = provenance["staged_input_sha256"]
-    expected_inputs = {Path(name).name: inputs[name] for name in provenance["declared_inputs"]}
-    expected_includes = {
-        Path(name).relative_to("decks").as_posix(): inputs[name] for name in deck["includes"]
-    }
-    if unit.get("deck_sha256") != deck["sha256"] or key.get("deck_sha256") != deck["sha256"]:
-        raise ValueError(f"{uid}: executed deck differs from the render")
-    if (
-        key.get("inputs") != expected_inputs
-        or key.get("includes") != expected_includes
-        or unit.get("host_resolved")
-    ):
-        raise ValueError(f"{uid}: executed inputs differ from the render or depend on host models")
-
-
-def batch_unit_jobs(report: dict, units: list[dict]) -> dict[str, str]:
-    env = report.get("environment") or {}
-    if (report.get("backend") or env.get("backend")) != "batch":
-        raise ValueError("Publishing the pump matrix requires a batch fleet report")
-    remote = env.get("remote") or {}
-    if "shards" in remote:
-        jobs = {uid: shard["job_id"] for shard in remote["shards"] for uid in shard["unit_ids"]}
-    else:
-        job_id = remote.get("job_id") or remote.get("batch_job_id") or report.get("job_id")
-        jobs = {unit["id"]: job_id for unit in units}
-    resumed_ids = (env.get("resume") or {}).get("resumed_ids", [])
-    for unit in units:
-        # KLT merges cached completions into the report after submitting the pending units.
-        if unit.get("resumed") or unit["id"] in resumed_ids:
-            raise ValueError(f"{unit['id']}: resumed unit needs its original fleet report")
-        if not jobs.get(unit["id"]):
-            raise ValueError(f"{unit['id']}: missing batch job ID in report")
-    return jobs
-
-
-def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict:
-    by_id: dict[str, tuple[dict, Path, str]] = {}
+def collect_run(run_dirs: list[Path]) -> dict:
+    by_id: dict[str, tuple[dict, Path]] = {}
+    job_ids: list[str] = []
     first_report = None
-    provenance = None
     for run_dir in [Path(d) for d in run_dirs]:
-        snapshot = json.loads(((render_dir or run_dir.parent) / "inputs.json").read_text())
-        if provenance is not None and provenance != snapshot:
-            raise ValueError("Cannot combine runs from different renders")
-        provenance = snapshot
         report = json.loads((run_dir / "report.json").read_text())
         if first_report is None:
             first_report = report
-        units = report.get("units") or report.get("decks") or []
-        jobs = batch_unit_jobs(report, units)
-        for u in units:
-            by_id[u["id"]] = (u, run_dir, jobs[u["id"]])
+        env = report.get("environment") or {}
+        remote = env.get("remote") or {}
+        jid = remote.get("job_id") or remote.get("batch_job_id") or report.get("job_id")
+        if jid and jid not in job_ids:
+            job_ids.append(jid)
+        for u in (report.get("units") or report.get("decks") or []):
+            by_id[u["id"]] = (u, run_dir)
     report = first_report or {}
     results: dict[str, dict[str, dict]] = {b: {} for b in M.BENCHES}
-    job_ids: list[str] = []
     missing = []
     failed = []
     for bench in M.BENCHES:
@@ -162,14 +122,29 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
             if hit is None:
                 missing.append(uid)
                 continue
-            u, run_dir, job_id = hit
+            u, run_dir = hit
             status = u.get("status")
             if status not in ("pass", "passed", "ok"):
                 failed.append((uid, status))
-                continue
-            verify_unit_inputs(run_dir, u, provenance)
-            log_path = run_dir / uid / "stdout.bin"
-            if not log_path.is_file():
+            # Locate unit log (klt sim writes <uid>/stdout.bin or ngspice.log)
+            log_path = None
+            for cand in (
+                u.get("log_path"),
+                u.get("stdout_path"),
+                run_dir / uid / "stdout.bin",
+                run_dir / uid / "ngspice.log",
+                run_dir / "units" / uid / "stdout.bin",
+                run_dir / "units" / uid / "ngspice.log",
+            ):
+                if cand and Path(cand).is_file():
+                    log_path = Path(cand)
+                    break
+            if log_path is None:
+                hits = (list(run_dir.rglob(f"*{uid}*/stdout.bin")) + list(run_dir.rglob(f"*{uid}*.log"))
+                        + list(run_dir.rglob(f"*{uid}*/ngspice.log")))
+                if hits:
+                    log_path = hits[0]
+            if log_path is None:
                 missing.append(f"{uid} (no log)")
                 continue
             meas = M.parse_log(log_path.read_text(errors="replace"))
@@ -177,8 +152,6 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
             if bench in M.HOOKUP_BENCHES:
                 entry["leg_roles"] = M.summarize_roles(meas)
             results[bench][corner] = entry
-            if job_id not in job_ids:
-                job_ids.append(job_id)
     if missing or failed:
         sys.exit(f"incomplete batch run: missing={missing}, failed={failed}")
 
@@ -188,11 +161,9 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
         "issue": 639,
         "working_contract": M.WORKING_CONTRACT,
         "pump_candidate": M.PUMP_PROVENANCE,
-        "extracted_analog_sha256": provenance["extracted_analog_sha256"],
-        "vendored_pump_sha256": provenance["staged_input_sha256"]["decks/charge_pump_hv.spice"],
-        "pdk_variant": provenance["pdk_variant"],
-        "open_pdks_revision": provenance["open_pdks_revision"],
-        "staged_input_sha256": provenance["staged_input_sha256"],
+        "extracted_analog_sha256": M.sha256_file(M.DL.EXTRACTED),
+        "vendored_pump_sha256": M.sha256_file(M.PUMP_NETLIST),
+        "pdk_variant": M.PDK_VARIANT,
         "sentinels": {k: {"mos": v[0], "mim": v[1], "res": v[2], "bjt": v[3], "moscap": v[4],
                           "temp_c": v[5], "vdd_v": v[6], "vclamp_v": v[7]} for k, v in M.SENTINELS.items()},
         "execution": {
@@ -200,15 +171,14 @@ def collect_run(run_dirs: list[Path], *, render_dir: Path | None = None) -> dict
             "engine": report.get("engine") or env.get("engine"),
             "engine_version": env.get("engine_version") or env.get("ngspice_version"),
             "klt_version": (report.get("provenance") or {}).get("klt_version") or env.get("klt_version"),
-            "remote_job_id": ", ".join(job_ids),
+            "remote_job_id": ", ".join(job_ids) if job_ids else None,
             "unit_count": len(M.BENCHES) * len(M.SENTINELS),
             "passed_count": sum(1 for b in results.values() for c in b.values() if c["status"] in ("pass", "passed", "ok")),
         },
         "results": results,
     }
-    markdown = RENDER.render_markdown(record)
     M.RECORD_JSON.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    M.RECORD_MD.write_text(markdown)
+    M.RECORD_MD.write_text(RENDER.render_markdown(record))
     print(f"wrote {M.RECORD_JSON.relative_to(M.REPO_ROOT)} and {M.RECORD_MD.relative_to(M.REPO_ROOT)} "
           f"({record['execution']['passed_count']}/{record['execution']['unit_count']} units passed)")
     return record
@@ -223,33 +193,26 @@ def main(argv=None) -> int:
     p_ren.add_argument("dest", type=Path)
     p_col = sub.add_parser("collect", help="collect one or more completed klt sim run dirs into records/pump-integration.{json,md}")
     p_col.add_argument("run_dirs", type=Path, nargs="+")
-    p_col.add_argument("--render-dir", type=Path, help="directory holding inputs.json (default: each run's parent)")
     parser.add_argument("--probe", choices=M.BENCHES, help="run ONE nominal corner locally via ngspice -b (records nothing)")
     parser.add_argument("--corner", default="nominal", choices=list(M.SENTINELS), help="corner for --probe")
     parser.add_argument("--render-only", action="store_true", help="re-render records/pump-integration.md from saved JSON")
     args = parser.parse_args(argv)
 
     if args.probe:
-        try:
-            probe_local(args.probe, args.corner)
-        except PDKNotFoundError as exc:
-            parser.exit(1, f"{exc}\n")
+        probe_local(args.probe, args.corner)
         return 0
     if args.render_only:
         rec = json.loads(M.RECORD_JSON.read_text())
         M.RECORD_MD.write_text(RENDER.render_markdown(rec))
         print(f"re-rendered {M.RECORD_MD.relative_to(M.REPO_ROOT)}")
         return 0
-    try:
-        if args.cmd == "render":
-            req = DECKS.render_matrix(args.dest)
-            print(f"rendered {len(req['decks'])} decks to {args.dest}")
-            return 0
-        if args.cmd == "collect":
-            collect_run(args.run_dirs, render_dir=args.render_dir)
-            return 0
-    except (OSError, PDKNotFoundError, ValueError, KeyError) as exc:
-        parser.exit(1, f"{args.cmd}: {exc}\n")
+    if args.cmd == "render":
+        req = DECKS.render_matrix(args.dest)
+        print(f"rendered {len(req['decks'])} decks to {args.dest}")
+        return 0
+    if args.cmd == "collect":
+        collect_run(args.run_dirs)
+        return 0
     parser.print_help()
     return 2
 

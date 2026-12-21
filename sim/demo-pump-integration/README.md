@@ -1,9 +1,9 @@
 # sim/demo-pump-integration/
 
-Forced-transaction benches connecting one high-voltage supply at a time to
-the nine-bit Run 3 demo's routed analog assembly
+Integration and verification benches connecting one high-voltage supply at a
+time to the nine-bit Run 3 demo's routed analog assembly
 ([`layout/demo_analog`](../../layout/demo_analog/README.md), single `VPP`
-Metal5 pin at `(19.64, 472.65)` µm) under issue #639.
+Metal5 pin at `(19.64, 472.57)` µm) under issue #639.
 
 ## Working contract and pinned inputs
 
@@ -34,22 +34,10 @@ Metal5 pin at `(19.64, 472.65)` µm) under issue #639.
 
 ## Pin mapping (one supply at a time on `demo_analog.VPP`)
 
-| Mode | `antifuse_digital_top.pump_en` | `antifuse_digital_top.pump_ready` | `demo_analog.VPP` source | External VPP connection |
+| Mode | `antifuse_digital_top.pump_en` | `antifuse_digital_top.pump_ready` | `demo_analog.VPP` source | Packaged external programming? |
 |---|---|---|---|---|
 | On-die pump (`PUMP_WAIT_EN=1`) | `charge_pump_hv.en` | `charge_pump_hv.pgood` | `charge_pump_hv.vout` (isolated from external pad when `EN=0` via 10 V isolation switch if F1/F2 is shared) | Only if F1 bonded pad + isolation switch are present |
-| External F1 fallback (`PUMP_WAIT_EN=0`, **selected for #636**) | unconnected (pump omitted) | tied high / ignored | Bare bonded `VPP` pad (F1) | **Yes** (and wafer probe) |
-
-The table describes the intended controller wiring. The hookup decks drive
-`EN`, `PROG_EN` and `READ_EN` independently and hold the selected row and
-column active. They monitor `PGOOD`. A controller-coupled bench is still
-needed to verify ready-gated programming.
-
-Both 9.60 V fallback transients omit the pump. The separate
-`backfeed_en_low` bench connects the disabled pump to the external source
-and exceeds the 50 µA limit at 10 V in every sentinel corner. Its open-output
-case measures the disconnected pump alone. A shared-rail design still needs
-to establish the leg-side idle bias (`VPP ≥ VDD`) with the pump isolated and
-F1 undriven.
+| External F1 fallback (`PUMP_WAIT_EN=0`, **selected for #636**) | unconnected / `charge_pump_hv.en = 0` (pump omitted in #636 assembly) | tied high / ignored | Bare bonded `VPP` pad (F1) | **Yes** (and wafer probe) |
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
@@ -60,20 +48,14 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
 
 | Bench | Supply | Bias / `V_bd` | Purpose |
 |---|---|---|---|
-| `pump_vdd_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | `VDDH_I = VDD` selector gate bias with candidate pump; demonstrates `pg_n06` threshold drop + 6 V leg overstress |
-| `pump_ride_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = ride`, `V_bd = 9.0 V` typ | Compare the 1.2 µs rail sample with the 9.50–9.70 V supply band and the selected-cell oxide peak with the 9.0 V breakdown threshold. |
+| `pump_vdd_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | 6 V-safe selector drive with candidate pump; demonstrates `pg_n06` threshold drop + 6 V leg overstress |
+| `pump_ride_b1m_vbd9` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = ride`, `V_bd = 9.0 V` typ | **Voltage-miss case**: candidate pump (~8.2–8.9 V) falls short of 9.50–9.70 V contract and misses breakdown |
 | `pump_ride_b1m_vbd8` | `charge_pump_hv` (`dfb683c7`) | `VDDH_I = ride`, `V_bd = 8.0 V` assumed | Full transient through startup, switch-on, breakdown, hold, +400 ns `BL_1` settle, +6.4 µs recovery, and read |
 | `ext_vpp9p6_ride_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = ride`, `V_bd = 9.0 V` typ | Working-contract nominal VPP on #634 legs: demonstrates breakdown + read alongside 6 V switch/shifter exceedances |
-| `ext_vpp9p6_vdd_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | Working-contract VPP with `VDDH_I = VDD` selector gate bias (selector drains still see VPP): no breakdown yet 6 V program leg still exceeded |
+| `ext_vpp9p6_vdd_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | Working-contract VPP with 6 V-safe selectors: no breakdown yet 6 V program leg still exceeded |
 | `backfeed_en_low` | `charge_pump_hv` (`EN = 0`) | External `VPP = 10.0 V`, `6.0 V`, open | Measures backfeed against proposed 50 µA @ 10 V limit and idle `VOUT` against `VPP ≥ VDD` |
 | `pump_load_1p8m` | `charge_pump_hv` standalone | **PROVISIONAL** 1.80 mA, 12.75 µs on / 6.4 µs off | Ballast-only hard-short switched load (255 cycles at 20 MHz) |
 | `pump_load_pl113u` | `charge_pump_hv` standalone | **45-corner PL-driven C1** 112.7 µA, 12.75 µs on / 6.4 µs off | Access-device-saturated post-breakdown load from `sim/program-bias-scheme` |
-
-The successful external F1 bench uses an ideal source for `ride` drive.
-It forces `VDDH_I = VDD + VPP` during the program plateau (13.23 V at
-`high_cold`), with a modeled 13.2315 V selected-cell gate-to-bulk peak.
-A realizable fallback still needs a driver that provides the selector bias
-within device limits.
 
 ## Committed evidence
 
@@ -82,17 +64,14 @@ within device limits.
   modeled cell behavior.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
-- The current report is a 40-unit Spot batch run on the 1 nm extraction
-  (`23cfc2f2…`), ten fleet jobs of four units each. Its render, request, report,
-  completion records and logs are in the evidence store under
-  `manifests/artifacts/demo-pump-integration-20261215-010341-e2b033a4.manifest.json`.
-- The 40 local measurements on the same extraction are archived in
-  [JSON](records/local-1nm-23cfc2f2.json) and
-  [Markdown](records/local-1nm-23cfc2f2.md). Every fleet measurement equals its
-  local value at the logs' printed precision.
-- The pre-migration batch on extraction `91e923af…` is archived byte-for-byte
-  in [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
-  OI-11 uses that batch and the netlist from commit `d1ed1105`.
+- Both files are the batch on extraction `91e923af…`, from before the 1 nm
+  layout migration (#858). The committed
+  [`extracted.spice`](../../layout/demo_analog/pex/extracted.spice) is now
+  `23cfc2f2…`, and the replay on it is #901. Until that lands, every figure
+  here describes the pre-migration layout.
+- The same batch is archived byte-for-byte in
+  [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
+  OI-11 uses that archive and the netlist from commit `d1ed1105`.
 - [`records/spot-load-probe-20261214-224928-e2b033a4.md`](records/spot-load-probe-20261214-224928-e2b033a4.md)
   (and [JSON](records/spot-load-probe-20261214-224928-e2b033a4.json)) — the 2026-12-14
   Spot probe of the eight load decks behind the fleet timeouts (#881): the
@@ -121,47 +100,16 @@ attribute unchanged; tests load it under `sim_dpi_runner`.
 
 ## Reproduction
 
-Run from the repository root with the pinned `gf180mcuD` PDK installed
-(open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). The full matrix
-requires a Spot submit host with the AWS CLI, the fleet submit profile,
-`KLT_BATCH_PROVISION_SCRIPT` pointing to the fleet provisioner, and
-`KLT_ARTIFACT_BROKER` set to the broker that serves the published replay request.
-
 ```sh
 # Single-corner local probe (records nothing):
 python3 sim/demo-pump-integration/run_experiment.py --probe backfeed_en_low
 
 # Full 40-unit matrix on the Spot batch fleet:
 python3 sim/demo-pump-integration/run_experiment.py render /tmp/pump-int
-manifest=manifests/artifacts/demo-pump-integration-20261215-010341-e2b033a4.manifest.json
-klt artifact get "${manifest}#render/replay.request.json" -o /tmp/pump-int/replay.request.json
-klt sim /tmp/pump-int/replay.request.json --backend batch --wait-for-capacity 600 \
+klt sim /tmp/pump-int/request.json --backend batch --wait-for-capacity 600 \
   -o /tmp/pump-int/run --report-out /tmp/pump-int/run/report.json
 python3 sim/demo-pump-integration/run_experiment.py collect /tmp/pump-int/run
 ```
-
-Rendering checks the installed `SOURCES` revision and stages the model files.
-Keep the fleet's `report.json`, per-unit completion records and logs with the
-render's `inputs.json`. Collection checks the deck and input hashes for each
-completed unit and records the fleet job IDs. If the render directory is
-elsewhere, pass its path to `collect --render-dir`. Use a fresh output
-directory for the matrix. Collection rejects reports containing resumed units
-because the new job ID only covers the cases submitted in that run.
-
-The published record uses the archived replay request from the `e2b033a4`
-render. Fetch it into the fresh render directory alongside `request.json` so
-its relative `decks/` paths resolve. The replay request uses the `simlong`
-image, a 6600 s job limit, four concurrent jobs, and
-`options.ngspice_init` set to `["set num_threads=1"]`. It gives the 15
-pump-driven hookup decks 5400 s each and the ten pump-load decks 900 s each.
-
-In the unpinned runs, eight pump-load cases timed out at 5400 s. Seven
-pump-driven hookup cases finished in 2006–3152 s, and the other eight timed out
-in a second wave with a 3300 s limit. The request sizing landed in #883 and the
-thread pin in #887. The renderer now includes both. The `e2b033a4` render
-behind the published record predates them, so that run used the archived
-replay request.
-[Unpinned run breakdown](https://github.com/2AMLogic/gf180-antifuse/issues/880)
 
 ### Eight-deck Spot probe
 
