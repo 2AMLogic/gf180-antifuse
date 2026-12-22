@@ -54,6 +54,7 @@ from harness import evidence_store as ES  # noqa: E402
 from harness import report as R  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 from harness.tests.test_evidence_store import GET_STUB  # noqa: E402
+from harness.tests.test_klt import REPORT_09, remote_block  # noqa: E402
 import check_markdown_tables as CMT  # noqa: E402
 
 EXP = ROOT / "sim" / "breakdown-detect"
@@ -637,6 +638,20 @@ class Decks(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class Record(unittest.TestCase):
+    def test_runner_warning_uses_the_displayed_jobs_across_reports(self):
+        partial = remote_block(REPORT_09)
+        empty = {"fleet": [], "job_id": "unlaunched", "runner_compatibility": "mismatch"}
+        res = M.DeckResult("sig_bl", jobs=[{"remote": partial}, {"remote": empty}])
+        status = RENDER.deck_status("sig_bl", {"sig_bl": res})
+        self.assertIn("fleet job `klt-sim-25aa612ecc7f`, runner klt `0.9.0`.", status)
+        self.assertNotIn("runner_version_check: warn", status)
+
+        res.jobs.append({"remote": {"job_id": "older", "runner_klt_version": "0.7.0",
+                                    "runner_compatibility": "mismatch"}})
+        status = RENDER.deck_status("sig_bl", {"sig_bl": res})
+        self.assertIn("fleet job `klt-sim-25aa612ecc7f, older`, runner klt `0.9.0, 0.7.0` "
+                      "(`runner_version_check: warn`", status)
+
     def test_front_end_timing_distinguishes_target_misses_from_absent_readings(self):
         row = M.Row("fe_lat", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_LAT_NAMES, 0.0))

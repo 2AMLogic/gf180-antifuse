@@ -17,8 +17,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import analyze as A  # noqa: E402
+from harness import klt as K  # noqa: E402
 
 B = A.B
 G = B.G
@@ -239,14 +241,18 @@ def jobs_lines(comps_by_slice):
     out = []
     for sl, comps in comps_by_slice.items():
         for (proc, tier), comp in comps.items():
-            rem = comp.get("remote") or {}
             s = comp.get("summary") or {}
-            jobs = rem.get("fleet") or [rem]
-            ids = ", ".join(f"`{j.get('job_id')}`" for j in jobs)
+            jobs = K.remote_jobs(comp.get("remote"))
+            if jobs:
+                ids = ", ".join(f"`{j.get('job_id')}`" for j in jobs)
+                first = jobs[0]
+                details = (f"{ids} ({first.get('provider')}, {first.get('instance_type')}, {first.get('lifecycle')}, "
+                           f"runner klt {first.get('runner_klt_version')})")
+            else:
+                details = "(details unavailable)"
             out.append(f"- `{sl}` / `{proc}` / tier {tier}: {s.get('corner_count')} units (pass {s.get('passed')}, fail {s.get('failed')}, "
-                       f"error {s.get('errored')}, inconclusive {s.get('inconclusive')}); {len(jobs)} job(s) {ids} "
-                       f"({jobs[0].get('provider')}, {jobs[0].get('instance_type')}, {jobs[0].get('lifecycle')}, runner klt "
-                       f"{jobs[0].get('runner_klt_version')}); engine {comp.get('engine')}")
+                       f"error {s.get('errored')}, inconclusive {s.get('inconclusive')}); {len(jobs)} job(s) {details}; "
+                       f"engine {comp.get('engine')}")
     return out
 
 
