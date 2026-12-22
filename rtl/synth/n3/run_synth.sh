@@ -19,12 +19,6 @@ case "${1:-}" in
   "") ;;
   *) echo "usage: $0 [--check|--rerun]" >&2; exit 2 ;;
 esac
-$KLT synthesize "$REQ" "${PDK_ARGS[@]}" --format json > "$REPORT.tmp"
-mv "$REPORT.tmp" "$REPORT"
-python3 -I - "$REPORT" <<'PY'
-import json, shutil, sys
-r = json.load(open(sys.argv[1]))
-assert r["parameters"] == {"N": 3}, r["parameters"]
-shutil.copyfile(r["netlist_path"]["path"], "rtl/synth/n3/antifuse_digital_top_synth.v")
-PY
-$KLT env-provenance lint-envelope "$REPORT"
+# The new report must be at N = 3 and pass the envelope lint before it and the
+# netlist copy replace the committed pair; a rejected run changes neither.
+KLT_CMD=$KLT exec rtl/synth/staged_synth.sh "$D" --parameters '{"N": 3}'

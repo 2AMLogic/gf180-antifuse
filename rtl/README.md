@@ -396,6 +396,16 @@ it, for both builds, is in place; the artifacts themselves land with #820.
   (44 MB compressed), and prints the `repo-script-submit.py` command (two
   shards, `uv` in the job venv, `--wait-for-capacity 600`). A host with the
   tools and the PDK runs the same script directly.
+- `synth/staged_synth.sh <dir>` is the synthesis step of all three builds:
+  `synth/n3/run_synth.sh`, `synth/a2/run_synth.sh` and the N = 32 branch of
+  `rtl/regen_digital.sh` (issue #913). It stages the new report and a copy of
+  the mapped netlist the report names in a scratch directory under `<dir>`,
+  runs the build's own checks there (N = 3: `parameters` is `{"N": 3}`; A2:
+  default parameters and the three post-A2 ports; all three:
+  `klt env-provenance lint-envelope` on the report), and only then moves both
+  over the previous pair. A rejected run exits non-zero and leaves the
+  previous report and netlist byte for byte, so the P&R request, which reads
+  the netlist by path, never routes half of a rejected run.
 
 ### Foreign-host re-run and the report-path guard (issue #316)
 
@@ -725,7 +735,7 @@ verifies both STA reports. The pre-A2 sets under `synth/`, `pnr/`, `sta/`,
 
 | File | What it is |
 |---|---|
-| `synth/a2/antifuse_digital_top.synth.json`, `synth/a2/antifuse_digital_top.synth.report.json`, `synth/a2/antifuse_digital_top_synth.v` | Synthesis request (the `synth/` one), report and mapped netlist of the post-A2 RTL. `run_synth.sh` asserts that the mapped top carries `bd_detect`, `pump_en` and `pump_ready`. |
+| `synth/a2/antifuse_digital_top.synth.json`, `synth/a2/antifuse_digital_top.synth.report.json`, `synth/a2/antifuse_digital_top_synth.v` | Synthesis request (the `synth/` one), report and mapped netlist of the post-A2 RTL. `run_synth.sh` asserts that the mapped top carries `bd_detect`, `pump_en` and `pump_ready` before the report and netlist replace the committed pair. |
 | `pnr/a2/antifuse_digital_top.pnr.json`, `pnr/a2/antifuse_digital_top.pnr.report.json` | The `pnr/` request with only the netlist path changed, and its response. |
 | `pnr/a2/antifuse_digital_top.gds`, `pnr/a2/antifuse_digital_top.def`, `pnr/a2/antifuse_digital_top_routed.v` | Routed GDS, DEF and as-built netlist. |
 | `sta/a2/antifuse_digital_top.extract.json`, `sta/a2/antifuse_digital_top.spef` | Extraction request (the `sta/` one with the GDS and DEF paths changed) and the extracted parasitics. |
