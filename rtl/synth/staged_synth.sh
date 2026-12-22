@@ -30,6 +30,8 @@ PARAMETERS=
 PORTS=
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
+  # An empty or blank value would drop the check its option asks for (issue #916).
+  case "$2" in *[![:space:]]*) ;; *) usage ;; esac
   case "$1" in
     --parameters) PARAMETERS=$2 ;;
     --port) PORTS="$PORTS $2" ;;

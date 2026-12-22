@@ -186,7 +186,13 @@ class StagedSynthTests(unittest.TestCase):
     def test_the_shared_step_refuses_arguments_it_does_not_know_before_synthesizing(self):
         self.log.write_text("")
         env = dict(os.environ, KLT_CMD=str(self.klt), KLT_LOG=str(self.log))
-        for args in (["rtl/synth/n3", "--ports", "clk"], ["rtl/synth/n3", "--parameters"], []):
+        # An empty or blank value would drop the check its option asks for, so it is
+        # refused too (issue #916). The stub completes a run here, so one that got
+        # past the refusal would replace the pair.
+        env.update(LINTED=str(self.linted), STUB_PARAMETERS='{"N": 17}', STUB_PORTS="clk")
+        for args in (["rtl/synth/n3", "--ports", "clk"], ["rtl/synth/n3", "--parameters"], [],
+                     ["rtl/synth/n3", "--parameters", ""], ["rtl/synth/n3", "--port", ""],
+                     ["rtl/synth/n3", "--port", " "]):
             with self.subTest(args=args):
                 result = subprocess.run([str(self.root / "rtl/synth/staged_synth.sh"), *args],
                                         cwd=self.tmp, env=env, capture_output=True, text=True)
