@@ -11,6 +11,12 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-22
 
+- **PR #918**: fix: run schematic generators once before netlist export
+- **PR #917**: fix(rtl): refuse empty and blank option values in staged_synth.sh
+- **PR #914**: fix(rtl): stage and validate synthesis outputs before installing the pair
+- **Issue #915** (closed): Run each schematic generator once from a single list in regen-netlists.sh
+- **Issue #916** (closed): Reject explicitly empty validation arguments in staged_synth.sh
+- **Issue #913** (closed): Validate N=3 and A2 synthesis outputs before replacing the report and netlist
 - **PR #911**: fix: render klt provenance from launched jobs
 - **Issue #910** (closed): Reuse shared klt job-record reader in breakdown-detect and integrated-transition renderers
 
