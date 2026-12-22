@@ -95,37 +95,26 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo "ERROR: python3 not found on PATH (needed for design/gen_array.py)." >&2
   exit 1
 fi
-if [[ "${CHECK_ONLY}" -eq 1 ]]; then
-  python3 -I "${DESIGN_DIR}/gen_array.py" --check >/dev/null || {
-    python3 -I "${DESIGN_DIR}/gen_array.py" --check >&2 || true
+run_generator() {
+  local script="$1" subject="$2" verb="$3"
+  local command=(python3 -I "${DESIGN_DIR}/${script}")
+  local summary="regenerated ${subject} (design/${script})"
+  local output
+  if [[ "${CHECK_ONLY}" -eq 1 ]]; then
+    command+=(--check)
+    summary="ok: generated ${subject} ${verb} exactly"
+  fi
+  if ! output=$("${command[@]}" 2>&1); then
+    printf '%s\n' "${output}" >&2
     exit 1
-  }
-  echo "ok: generated array/mux schematics reproduce exactly"
-  python3 -I "${DESIGN_DIR}/tools/gen_leg_schematics.py" --check >/dev/null || {
-    python3 -I "${DESIGN_DIR}/tools/gen_leg_schematics.py" --check >&2 || true
-    exit 1
-  }
-  echo "ok: generated leg schematics reproduce exactly"
-  python3 -I "${DESIGN_DIR}/tools/gen_test_path_schematic.py" --check >/dev/null || {
-    python3 -I "${DESIGN_DIR}/tools/gen_test_path_schematic.py" --check >&2 || true
-    exit 1
-  }
-  echo "ok: generated test-path schematic reproduces exactly"
-  python3 -I "${DESIGN_DIR}/tools/gen_bd_detect_schematic.py" --check >/dev/null || {
-    python3 -I "${DESIGN_DIR}/tools/gen_bd_detect_schematic.py" --check >&2 || true
-    exit 1
-  }
-  echo "ok: generated breakdown-detect schematic reproduces exactly"
-else
-  python3 -I "${DESIGN_DIR}/gen_array.py" >/dev/null
-  echo "regenerated array/mux schematics (design/gen_array.py)"
-  python3 -I "${DESIGN_DIR}/tools/gen_leg_schematics.py" >/dev/null
-  echo "regenerated leg schematics (design/tools/gen_leg_schematics.py)"
-  python3 -I "${DESIGN_DIR}/tools/gen_test_path_schematic.py" >/dev/null
-  echo "regenerated test-path schematic (design/tools/gen_test_path_schematic.py)"
-  python3 -I "${DESIGN_DIR}/tools/gen_bd_detect_schematic.py" >/dev/null
-  echo "regenerated breakdown-detect schematic (design/tools/gen_bd_detect_schematic.py)"
-fi
+  fi
+  echo "${summary}"
+}
+
+run_generator gen_array.py "array/mux schematics" reproduce
+run_generator tools/gen_leg_schematics.py "leg schematics" reproduce
+run_generator tools/gen_test_path_schematic.py "test-path schematic" reproduces
+run_generator tools/gen_bd_detect_schematic.py "breakdown-detect schematic" reproduces
 
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "${SCRATCH}"' EXIT
