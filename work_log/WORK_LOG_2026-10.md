@@ -2,6 +2,17 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-22
+
+- **PR #146**: docs: remove stale #84 auditor-worker handoff record
+- **Issue #135** (closed): Remove docs/auditor-worker-handoff.md: stale, unreferenced record for closed #84
+- **PR #142**: fix(layout): add MOS-cap marker so candidate-1 LVS matches; cite 4.analog
+- **Issue #140** (closed): T1 item 4 (analog): klt lvs on candidate 1 now runs but reports mismatch; resolve and cite 4.analog
+- **PR #141**: feat: cite klt erc envelope as 11.analog and record the missing LVS half
+- **Issue #120** (closed): T1 item 11 (analog): run klt erc on first bitcell and cite as 11.analog
+- **PR #138**: docs: add klt erc supply spec and gap table for item 11
+- **Issue #119** (closed): T1 item 11 (analog): klt erc supply spec from the supply-domain decision record, then cite ERC with item 4's LVS
+
 ### 2026-10-21
 
 - **PR #133**: sim: add Candidate 3 gate/well-drive program-bias benches and record

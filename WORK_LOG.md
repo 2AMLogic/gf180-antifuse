@@ -9,6 +9,11 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #911**: fix: render klt provenance from launched jobs
+- **Issue #910** (closed): Reuse shared klt job-record reader in breakdown-detect and integrated-transition renderers
+
 ### 2026-12-21
 
 - **PR #907**: docs: correct stale C1 cell bbox and re-budget Run 3 core area
@@ -714,15 +719,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **PR #152**: feat: store new sim evidence via klt artifact, commit only manifests
 - **PR #155**: rtl: add one-hot row/column decoder, digital top and synth report
 - **Issue #150** (closed): rtl: global row/column one-hot decoders per architecture §1.1, with exhaustive bench and klt synthesize report (T1 item 1, digital partition)
-
-### 2026-10-22
-
-- **PR #146**: docs: remove stale #84 auditor-worker handoff record
-- **Issue #135** (closed): Remove docs/auditor-worker-handoff.md: stale, unreferenced record for closed #84
-- **PR #142**: fix(layout): add MOS-cap marker so candidate-1 LVS matches; cite 4.analog
-- **Issue #140** (closed): T1 item 4 (analog): klt lvs on candidate 1 now runs but reports mismatch; resolve and cite 4.analog
-- **PR #141**: feat: cite klt erc envelope as 11.analog and record the missing LVS half
-- **Issue #120** (closed): T1 item 11 (analog): run klt erc on first bitcell and cite as 11.analog
-- **PR #138**: docs: add klt erc supply spec and gap table for item 11
-- **Issue #119** (closed): T1 item 11 (analog): klt erc supply spec from the supply-domain decision record, then cite ERC with item 4's LVS
 
