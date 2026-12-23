@@ -26,12 +26,68 @@ from harness.modload import load_module  # noqa: E402
 M = sys.modules.get("sim_dpi_model") or load_module(THIS_DIR / "model.py", "sim_dpi_model")
 
 
+def read_clamp_findings(res: dict) -> dict:
+    """The read clamp (``XMCL``) against its 3.3 V threshold over every hookup case.
+
+    A gate-terminal pair over the threshold is a device-limit failure. A junction pair
+    over it is a screening hit only: OI-11 (``spec/supply-domains-decision.md``) leaves the
+    clamp's reverse drain-junction rating open, so no junction limit can be cited.
+    """
+    cases = [(res[b][c]["leg_roles"]["cl"], b, c) for b in M.HOOKUP_BENCHES for c in M.SENTINELS]
+    worst, bench, corner = max(cases, key=lambda case: case[0]["max_v"])
+    over = [set(role["pairs_over_limit"]) for role, _b, _c in cases]
+    return {
+        "max_v": worst["max_v"],
+        "pair": worst["worst_pair"],
+        "bench": bench,
+        "corner": corner,
+        "n_over": sum(1 for pairs in over if pairs - M.GATE_PAIRS),
+        "n_cases": len(cases),
+        "gate_pairs": sorted(set().union(*over) & M.GATE_PAIRS),
+        "junction_pairs": sorted(set().union(*over) - M.GATE_PAIRS),
+    }
+
+
+def _named_pairs(pairs) -> str:
+    return " and ".join(f"`{p}` ({M.PAIR_NAME[p]})" for p in pairs)
+
+
+def _read_clamp_class(findings: dict) -> tuple[str, str]:
+    """The clamp's clause in the device-limit class and its own screening-threshold class."""
+    threshold = M.ROLE_LIMITS["cl"][1]
+    gate_note = (
+        f" and {threshold:g} V gate-terminal exceedances on read clamp (`XMCL`: "
+        + ", ".join(f"`{p}`" for p in findings["gate_pairs"]) + ")"
+        if findings["gate_pairs"] else ""
+    )
+    peak = (f"its worst peak is **{findings['max_v']:.4f} V** {M.PAIR_NAME[findings['pair']]} "
+            f"(`{findings['bench']}`, `{findings['corner']}`)")
+    rating_open = ("OI-11 (`spec/supply-domains-decision.md#oi-11`) leaves the clamp's reverse "
+                   "drain-junction rating open")
+    if findings["junction_pairs"]:
+        screening = (
+            "**Screening-threshold exceedance, not a device-limit failure**: the read clamp "
+            f"(`XMCL`, `nfet_03v3`) exceeds the campaign's {threshold:g} V comparison limit on "
+            f"{_named_pairs(findings['junction_pairs'])} in {findings['n_over']} of {findings['n_cases']} "
+            f"hookup cases; {peak}. For a junction pair that {threshold:g} V figure is a screening "
+            f"threshold: {rating_open}, so this record cites no junction limit and claims no "
+            "device-limit failure for `XMCL`."
+        )
+    else:
+        screening = (
+            "**Screening-threshold check**: the read clamp (`XMCL`, `nfet_03v3`) stays within the "
+            f"campaign's {threshold:g} V comparison limit on every junction pair; {peak}. {rating_open}."
+        )
+    return gate_note, screening
+
+
 def render_markdown(rec: dict) -> str:
     ex = rec["execution"]
     res = rec["results"]
     job = f", job `{ex['remote_job_id']}`" if ex.get("remote_job_id") else ""
     revision = rec.get("open_pdks_revision")
     models = f", `{rec['pdk_variant']}` open_pdks `{revision}`" if revision else ""
+    gate_note, screening = _read_clamp_class(read_clamp_findings(res))
     L = [
         "# Record: HV Pump and External-Fallback Integration on Extracted `demo_analog` (#639)",
         "",
@@ -62,8 +118,9 @@ def render_markdown(rec: dict) -> str:
         "1. **Demonstrated supply delivery**: `VPP` at #634's leg input (`vpp_pre`, `vpp_hold_min`, `vpp_rec_6p4`), "
         "`PGOOD`, backfeed current into disabled `charge_pump_hv`, and switched-load droop/recovery.",
         "2. **Device-limit failures**: 6.0 V terminal-pair exceedances on `demo_legs`'s switch (`XMSW`), shifter (`XMLSP1/2`, `XMLSN1/2`), "
-        "read switch (`rsw`), and 3.3 V exceedances on read clamp (`XMCL`), plus the candidate pump's own reported forward body-junction exceedance.",
-        "3. **Modeled cell behavior (CONDITIONAL on `assumed` / sensitivity breakdown parameters)**: "
+        f"read switch (`rsw`){gate_note}, plus the candidate pump's own reported forward body-junction exceedance.",
+        f"3. {screening}",
+        "4. **Modeled cell behavior (CONDITIONAL on `assumed` / sensitivity breakdown parameters)**: "
         "`af_breakdown` state (`st_end`), selected-cell current `isel`, and readback `RDATA`. Nothing here is measured silicon.",
         "",
         "## 1. Loaded Transient on Extracted `demo_analog` (Startup -> Switch-On -> Breakdown -> Hold -> Recovery -> Settle -> Read)",
@@ -72,7 +129,7 @@ def render_markdown(rec: dict) -> str:
         "(1.5 µs flat = 30 clk at 20 MHz, 100 ns C-infinity edges); driven array node (`BLG_I`, `BL_1`, `CN`) sampled once at +400 ns (`READ_SETTLE`, 3.40 µs; an endpoint voltage, not a settling time); "
         "recovery `VPP` checked at +6.4 µs (9.40 µs); `READ_EN` asserted 9.50–9.90 µs and `RDATA` sampled at 9.80 µs.",
         "",
-        "| Bench | Corner | `VPP` pre (1.2 µs) | `VPP` hold min | `VPP` rec (+6.4 µs) | `BL_1` mid | `BL_1` +400 ns | `I_sel` peak | `st_end` | `RDATA` | Worst 6 V leg pair | `XMCL` peak (3.3 V) |",
+        "| Bench | Corner | `VPP` pre (1.2 µs) | `VPP` hold min | `VPP` rec (+6.4 µs) | `BL_1` mid | `BL_1` +400 ns | `I_sel` peak | `st_end` | `RDATA` | Worst 6 V leg pair | `XMCL` peak (3.3 V screening) |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|",
     ]
 
@@ -102,7 +159,7 @@ def render_markdown(rec: dict) -> str:
         "",
         "### Leg and Cell Terminal-Pair Peaks (Worst Sentinel Corner per Bench)",
         "",
-        "| Bench | `XMSW` (6 V) | `XMLSP1/2` (6 V) | `XMLSN1/2` (6 V) | `rsw` (6 V) | `XMCL` (3.3 V) | Cell `ox` peak | Cell `bc`/`cj` peak | Cell `gb` peak |",
+        "| Bench | `XMSW` (6 V) | `XMLSP1/2` (6 V) | `XMLSN1/2` (6 V) | `rsw` (6 V) | `XMCL` (3.3 V screening) | Cell `ox` peak | Cell `bc`/`cj` peak | Cell `gb` peak |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for bench in M.HOOKUP_BENCHES:
@@ -126,6 +183,8 @@ def render_markdown(rec: dict) -> str:
     ext_leg = [res[b][c]["leg_roles"][r]["max_v"] for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9")
                for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
     p8_rec = [res["pump_ride_b1m_vbd8"][c]["measurements"]["vpp_rec_6p4"] for c in M.SENTINELS]
+    p8_cl = [res["pump_ride_b1m_vbd8"][c]["leg_roles"]["cl"] for c in M.SENTINELS]
+    p8_cl_worst = max(p8_cl, key=lambda role: role["max_v"])
     ext_ride_high_cold = res["ext_vpp9p6_ride_b1m_vbd9"]["high_cold"]["measurements"]
     ext_ride_selector_v = rec["sentinels"]["high_cold"]["vdd_v"] + ext_ride_high_cold["vpp_mid"]
     ext_ride_cell_gb = M.cell_pair_peak(ext_ride_high_cold, "gb")
@@ -167,7 +226,7 @@ def render_markdown(rec: dict) -> str:
         f"In {intact_below_threshold} of {len(miss_meas)} corners the oxide stayed below the modeled 9.0 V breakdown threshold "
         f"and the cell remained intact under `ride` drive. The largest absolute `RDATA` readback was "
         f"{max(abs(m['vrdata_read']) for m in miss_meas.values()) * 1e6:.1f} µV.",
-        f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), reads `|BL_1|` below 2 mV at the single +400 ns sample (an endpoint; no in-band entry or stay time is measured, so no settling time is claimed), and its single `VPP` sample at +6.4 µs reads {min(p8_rec):.3f}–{max(p8_rec):.3f} V, below the 9.50 V contract floor (one endpoint, no timed crossing, so recovery time is not established); however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and `XMCL` reaches 4.03 V (> 3.3 V).",
+        f"- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**: against the assumed 8.0 V model (`bd_ebd = 1.0e9 V/m`), the candidate pump breaks down the cell (`st_end = 1.00`, `RDATA = VDD`), reads `|BL_1|` below 2 mV at the single +400 ns sample (an endpoint; no in-band entry or stay time is measured, so no settling time is claimed), and its single `VPP` sample at +6.4 µs reads {min(p8_rec):.3f}–{max(p8_rec):.3f} V, below the 9.50 V contract floor (one endpoint, no timed crossing, so recovery time is not established); however, 6 V leg devices (`XMSW`, `XMLSP1/2`, `XMLSN1/2`, `rsw`) reach **{min(p8_leg):.2f}–{max(p8_leg):.2f} V** (well over 6.0 V, with transient shifter peaks over 10 V at `high_cold`) and the read clamp `XMCL` reaches {p8_cl_worst['max_v']:.2f} V on {M.PAIR_NAME[p8_cl_worst['worst_pair']]}, over the {M.ROLE_LIMITS['cl'][1]:g} V screening threshold in {sum(1 for role in p8_cl if role['over_limit'])} of {len(p8_cl)} corners, a screening hit and not a device-limit failure.",
         "- **External F1 fallback at 9.60 V**. The forced `ride` bench "
         "(`ext_vpp9p6_ride_b1m_vbd9`) breaks down the modeled 9.0 V cell "
         "(`st_end = 1.00`, `RDATA = VDD`, `I_sel` peak 276–455 µA). "
@@ -224,6 +283,18 @@ def render_markdown(rec: dict) -> str:
         "## 3. Switched-Load Comparison: PROVISIONAL 1.8 mA Hard-Short Bound vs. 45-Corner PL-Driven C1 Evidence",
         "",
         "Per the 2026-12-02 operator ruling, every figure derived from the **1.8 mA** ballast-only hard-short bound (`9.85 V / 5476 Ω`, ff/125 °C) is **PROVISIONAL** and carried alongside the repo's 45-corner PL-driven C1 evidence (`sim/program-bias-scheme/records/20261028-024025-84a7179.md`, 112.7 µA max at 1.1× typ 9.9 V; `20261015-100043-ff07fee.md`, 102.0 µA max at 1.1× 8.8 V; `20261028-024305-84a7179.md`, 105.8 µA max at 1.1× 7.7 V — limited by minimum-geometry `nfet_06v0` access-device saturation at `WL = 3.3 V` in series with the ideal ballast, post-breakdown hold phase).",
+        "",
+        f"Load waveform (both load benches): the current rises from {M.T_LOAD_START * 1e6:.3f} µs to full current at "
+        f"{(M.T_LOAD_START + M.T_LOAD_EDGE) * 1e6:.3f} µs ({M.T_LOAD_EDGE * 1e9:.0f} ns edge), holds full current for "
+        f"**{M.T_LOAD_PLATEAU * 1e6:.3f} µs** (to {(M.T_LOAD_END - M.T_LOAD_EDGE) * 1e6:.3f} µs; "
+        f"{M.T_LOAD_PLATEAU / M.T_CLK_20MHZ:.1f} cycles at {1 / M.T_CLK_20MHZ / 1e6:.0f} MHz) and is back at zero at "
+        f"{M.T_LOAD_END * 1e6:.3f} µs ({M.T_LOAD_EDGE * 1e9:.0f} ns edge). Its half-current points are "
+        f"{(M.T_LOAD_PLATEAU + M.T_LOAD_EDGE) * 1e6:.3f} µs apart "
+        f"({(M.T_LOAD_PLATEAU + M.T_LOAD_EDGE) / M.T_CLK_20MHZ:.0f} cycles at {1 / M.T_CLK_20MHZ / 1e6:.0f} MHz); "
+        "the full-current plateau is one edge shorter. `vout_hold_min` and `pgood_min` span "
+        f"{M.T_LOAD_START * 1e6:.3f}–{M.T_LOAD_END * 1e6:.3f} µs, both edges included, and `vout_rec_6p4` is sampled at "
+        f"{M.T_LOAD_REC * 1e6:.2f} µs, {M.WORKING_CONTRACT['recovery_us']:.1f} µs after the current reaches zero. "
+        "The minima in this section apply to this waveform.",
         "",
         "| Corner | Pre-load `VOUT` | **PROVISIONAL 1.8 mA** hold min | **PROVISIONAL 1.8 mA** +6.4 µs rec | **PROVISIONAL 1.8 mA** `PGOOD` min | **PL-driven C1 112.7 µA** hold min | **PL-driven C1 112.7 µA** +6.4 µs rec | **PL-driven C1 112.7 µA** `PGOOD` min |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
