@@ -4,13 +4,12 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T15:53:45Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T20:51:13Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#878**: feat(layout): migrate arrays, demos, and 2.analog to 1 nm cells *(held: champion ratification hold)*
-- **#909**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -23,7 +22,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(held)*
-- **#877**: Route PR #876 timing verification to a batch-enabled Doctor *(held)*
+- **#877**: Route PR #876 timing verification to a batch-enabled Doctor
 
 ## Important
 
@@ -48,20 +47,18 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
-- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#903**: fix(sim): publish the demo pump integration record on the 1 nm extraction
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#878**: feat(layout): migrate arrays, demos, and 2.analog to 1 nm cells *(held: champion ratification hold)*
-- **#909**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
@@ -76,7 +73,7 @@ Issues carrying `loom:curated`.
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(curated)* *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)* *(held)*
-- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)*
+- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -92,14 +89,14 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 0 |
 | Very important | 8 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 7 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 2 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 6 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 10 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 3 |
