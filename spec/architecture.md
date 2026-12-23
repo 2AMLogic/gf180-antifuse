@@ -131,7 +131,10 @@ during either inhibit. The local leg interlock also holds the read
 switch off when `PROG_EN` is high.
 
 The switch's source remains connected to the bit line while the switch
-is off. With a 6.0 V pad, the extracted simulation gives a peak
+is off. The voltage figures and the device ordering in the rest of this
+section use the pre-1 nm extraction (`91e923af…`). They have not been
+recomputed on the current 1 nm extraction (`23cfc2f2…`); that replay is
+#901. With a 6.0 V pad, the extracted simulation gives a peak
 gate-to-source voltage magnitude above the campaign's 6.0 V design limit on
 each of the five read-switch fingers, and a source-to-bulk stress over 6 V
 on all five (a junction rather than oxide stress). At a 9.60 V pad bias,
