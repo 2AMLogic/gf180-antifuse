@@ -271,6 +271,88 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(KeyError, "sel_mx_ox"):
             pi.render_markdown(rec)
 
+    @staticmethod
+    def finding(md, prefix):
+        return next(line for line in md.splitlines() if line.startswith(prefix))
+
+    def test_record_labels_the_read_clamp_peak_as_a_screening_hit(self):
+        rec = json.loads(pi.RECORD_JSON.read_text())
+        clamp = [rec["results"][b][c]["leg_roles"]["cl"] for b in pi.HOOKUP_BENCHES for c in pi.SENTINELS]
+        self.assertEqual({pair for role in clamp for pair in role["pairs_over_limit"]}, {"db"})
+        md = pi.render_markdown(rec)
+        device_limits = self.finding(md, "2. **Device-limit failures**")
+        self.assertNotIn("`XMCL`", device_limits)
+        screening = self.finding(md, "3. **Screening-threshold exceedance")
+        self.assertIn(", not a device-limit failure**: the read clamp (`XMCL`, `nfet_03v3`)", screening)
+        self.assertIn("on `db` (drain-to-bulk) in 11 of 25 hookup cases", screening)
+        self.assertIn("its worst peak is **4.0334 V** drain-to-bulk (`pump_ride_b1m_vbd9`, `high_hot`)", screening)
+        self.assertIn("OI-11 (`spec/supply-domains-decision.md#oi-11`) leaves the clamp's reverse "
+                      "drain-junction rating open", screening)
+        self.finding(md, "4. **Modeled cell behavior")
+        bullet = self.finding(md, "- **Candidate pump through breakdown (`pump_ride_b1m_vbd8`)**")
+        self.assertIn("the read clamp `XMCL` reaches 4.03 V on drain-to-bulk, over the 3.3 V screening "
+                      "threshold in 3 of 5 corners, a screening hit and not a device-limit failure.", bullet)
+        self.assertNotIn("(> 3.3 V)", bullet)
+        self.assertIn("| `XMCL` peak (3.3 V screening) |", md)
+        self.assertIn("| `XMCL` (3.3 V screening) |", md)
+
+    def test_read_clamp_class_follows_the_record_and_keeps_gate_pairs_as_device_limits(self):
+        rec = json.loads(pi.RECORD_JSON.read_text())
+        for b in pi.HOOKUP_BENCHES:
+            for c in pi.SENTINELS:
+                rec["results"][b][c]["leg_roles"]["cl"].update(over_limit=False, pairs_over_limit=[])
+        md = pi.render_markdown(rec)
+        self.assertNotIn("`XMCL`", self.finding(md, "2. **Device-limit failures**"))
+        self.assertIn("stays within the campaign's 3.3 V comparison limit on every junction pair",
+                      self.finding(md, "3. **Screening-threshold check**"))
+        rec["results"]["pump_vdd_b1m_vbd9"]["release"]["leg_roles"]["cl"].update(
+            max_v=5.0, worst_pair="db", pairs_over_limit=["db", "gd"], over_limit=True)
+        md = pi.render_markdown(rec)
+        self.assertIn("and 3.3 V gate-terminal exceedances on read clamp (`XMCL`: `gd`)",
+                      self.finding(md, "2. **Device-limit failures**"))
+        screening = self.finding(md, "3. **Screening-threshold exceedance")
+        self.assertIn("on `db` (drain-to-bulk) in 1 of 25 hookup cases", screening)
+        self.assertIn("its worst peak is **5.0000 V** drain-to-bulk (`pump_vdd_b1m_vbd9`, `release`)", screening)
+
+    def test_load_decks_hold_full_current_for_one_edge_less_than_255_cycles(self):
+        _extraction, nodes = pi.DL.extracted_text((1, 1))
+        for bench in pi.LOAD_BENCHES:
+            with self.subTest(bench=bench):
+                deck = pi.build_deck(bench, "nominal", "/models", nodes)
+                pwl = next(line for line in deck.splitlines() if line.startswith("IL vout 0 PWL("))
+                points = [float(v) for v in pwl[len("IL vout 0 PWL("):-1].split()]
+                times, currents = points[0::2], points[1::2]
+                self.assertEqual(len(times), 5)
+                for got, want in zip(times, (0.0, pi.T_LOAD_START, pi.T_LOAD_START + pi.T_LOAD_EDGE,
+                                             pi.T_LOAD_END - pi.T_LOAD_EDGE, pi.T_LOAD_END)):
+                    self.assertAlmostEqual(got, want, delta=1e-15)
+                self.assertEqual(currents[2], currents[3])
+                self.assertGreater(currents[2], 0.0)
+                self.assertEqual([currents[0], currents[1], currents[4]], [0.0, 0.0, 0.0])
+                self.assertAlmostEqual(times[3] - times[2], pi.T_LOAD_PLATEAU, delta=1e-15)
+                self.assertAlmostEqual(pi.T_LOAD_PLATEAU * 1e6, 12.740, places=9)
+                self.assertAlmostEqual(pi.T_LOAD_EDGE * 1e9, 10.0)
+                self.assertAlmostEqual((pi.T_LOAD_PLATEAU + pi.T_LOAD_EDGE) / pi.T_CLK_20MHZ, 255.0)
+                rec = next(line for line in deck.splitlines() if line.startswith(".meas tran vout_rec_6p4"))
+                self.assertAlmostEqual(float(rec.split("AT=")[1]), pi.T_LOAD_REC, delta=1e-15)
+                self.assertAlmostEqual(pi.T_LOAD_REC - pi.T_LOAD_END,
+                                       pi.WORKING_CONTRACT["recovery_us"] * 1e-6, delta=1e-15)
+
+    def test_record_and_readme_report_the_load_plateau_the_decks_hold(self):
+        rec = json.loads(pi.RECORD_JSON.read_text())
+        note = self.finding(pi.render_markdown(rec), "Load waveform (both load benches)")
+        self.assertIn("rises from 1.500 µs to full current at 1.510 µs (10 ns edge)", note)
+        self.assertIn("holds full current for **12.740 µs** (to 14.250 µs; 254.8 cycles at 20 MHz)", note)
+        self.assertIn("is back at zero at 14.260 µs (10 ns edge)", note)
+        self.assertIn("half-current points are 12.750 µs apart (255 cycles at 20 MHz)", note)
+        self.assertIn("the full-current plateau is one edge shorter", note)
+        self.assertIn("`vout_rec_6p4` is sampled at 20.66 µs", note)
+        readme = (ROOT / "sim/demo-pump-integration" / "README.md").read_text()
+        self.assertEqual(readme.count("12.740 µs at full current (10 ns edges) / 6.4 µs recovery"), 2)
+        self.assertNotIn("12.75 µs on", readme)
+        doc = " ".join((pi.build_load_deck.__doc__ or "").split())
+        self.assertIn("holds full current for ``M.T_LOAD_PLATEAU`` (12.740 us", doc)
+
     def test_committed_record_matches_renderer_and_provenance(self):
         self.assertTrue(pi.RECORD_JSON.is_file(), "committed pump-integration.json missing")
         self.assertTrue(pi.RECORD_MD.is_file(), "committed pump-integration.md missing")

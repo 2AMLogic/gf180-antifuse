@@ -214,7 +214,14 @@ def build_backfeed_deck(corner_name: str, models_dir: str, *, inc_pump: str) -> 
 
 
 def build_load_deck(bench: str, corner_name: str, models_dir: str, *, inc_pump: str) -> str:
-    """Single-pump switched-load deck: 12.75 us hold (255 cycles @ 20 MHz) + 6.4 us recovery."""
+    """Single-pump switched-load deck.
+
+    The load current ramps linearly over ``M.T_LOAD_EDGE`` from ``M.T_LOAD_START``, holds
+    full current for ``M.T_LOAD_PLATEAU`` (12.740 us at the committed schedule: 254.8 cycles
+    at 20 MHz, with 255 cycles between its half-current points) and is back at zero at
+    ``M.T_LOAD_END``. The hold minima span both edges; ``M.T_LOAD_REC`` is the recovery
+    sample, 6.4 us after the current reaches zero.
+    """
     _mos, _mim, _res, _bjt, _moscap, _temp, vdd, _vclamp = M.SENTINELS[corner_name]
     if bench == "pump_load_1p8m":
         i_load = M.WORKING_CONTRACT["provisional_hard_short_ma"] * 1e-3
@@ -222,11 +229,10 @@ def build_load_deck(bench: str, corner_name: str, models_dir: str, *, inc_pump: 
     else:
         i_load = M.WORKING_CONTRACT["pl_driven_45corner_c1_max_ua"] * 1e-6
         label = "45-corner PL-driven C1 evidence bound 112.7 uA"
-    t_on = 1.5e-6
-    t_w = 12.75e-6
-    t_edge = 10e-9
-    t_off = t_on + t_w + t_edge  # 14.26 us
-    t_rec = t_off + 6.4e-6       # 20.66 us
+    t_on = M.T_LOAD_START
+    t_edge = M.T_LOAD_EDGE
+    t_off = M.T_LOAD_END
+    t_rec = M.T_LOAD_REC
     L = corner_header(f"pump switched-load ({label})", corner_name, models_dir, include_hv10=True, gear=True)
     L += [
         f'.include "{inc_pump}"',

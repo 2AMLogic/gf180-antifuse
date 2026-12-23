@@ -106,6 +106,13 @@ T_READ_EDGE = 20e-9
 T_READ_MEAS = T_READ_ON + 0.30e-6                    # 9.80 us (inside READ_EN)
 T_STOP_HOOKUP = 10.1e-6
 
+T_CLK_20MHZ = 50e-9
+T_LOAD_START = 1.5e-6
+T_LOAD_EDGE = 10e-9
+T_LOAD_PLATEAU = 12.74e-6
+T_LOAD_END = T_LOAD_START + T_LOAD_EDGE + T_LOAD_PLATEAU + T_LOAD_EDGE
+T_LOAD_REC = T_LOAD_END + WORKING_CONTRACT["recovery_us"] * 1e-6
+
 # Breakdown parameters (matching design/breakdown/breakdown_params.spice)
 C1_TOX = 8.0e-9
 VBD_ASSUMED = 8.0
@@ -124,6 +131,12 @@ ROLE_LIMITS = {
     "lsn2": ("XMLSN2 (nfet_06v0, shifter pull-down 2)", LIMIT_6V),
     "rsw":  ("read_leg XMSW (nfet_06v0, read switch)", LIMIT_6V),
     "cl":   ("read_leg XMCL (nfet_03v3, read clamp)", LIMIT_3V3),
+}
+
+GATE_PAIRS = frozenset(("gd", "gs", "gb"))
+PAIR_NAME = {
+    "ds": "drain-to-source", "gs": "gate-to-source", "gd": "gate-to-drain",
+    "gb": "gate-to-bulk", "db": "drain-to-bulk", "sb": "source-to-bulk",
 }
 
 MEAS_RE = re.compile(r"^\s*([a-z0-9_]+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\b")

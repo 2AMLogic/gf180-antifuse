@@ -66,8 +66,18 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
 | `ext_vpp9p6_ride_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = ride`, `V_bd = 9.0 V` typ | Working-contract nominal VPP on #634 legs: demonstrates breakdown + read alongside 6 V switch/shifter exceedances |
 | `ext_vpp9p6_vdd_b1m_vbd9` | External F1 `VPP = 9.60 V` | `VDDH_I = VDD`, `V_bd = 9.0 V` typ | Working-contract VPP with `VDDH_I = VDD` selector gate bias (selector drains still see VPP): no breakdown yet 6 V program leg still exceeded |
 | `backfeed_en_low` | `charge_pump_hv` (`EN = 0`) | External `VPP = 10.0 V`, `6.0 V`, open | Measures backfeed against proposed 50 µA @ 10 V limit and idle `VOUT` against `VPP ≥ VDD` |
-| `pump_load_1p8m` | `charge_pump_hv` standalone | **PROVISIONAL** 1.80 mA, 12.75 µs on / 6.4 µs off | Ballast-only hard-short switched load (255 cycles at 20 MHz) |
-| `pump_load_pl113u` | `charge_pump_hv` standalone | **45-corner PL-driven C1** 112.7 µA, 12.75 µs on / 6.4 µs off | Access-device-saturated post-breakdown load from `sim/program-bias-scheme` |
+| `pump_load_1p8m` | `charge_pump_hv` standalone | **PROVISIONAL** 1.80 mA, 12.740 µs at full current (10 ns edges) / 6.4 µs recovery | Ballast-only hard-short switched load (255 cycles at 20 MHz between its half-current points) |
+| `pump_load_pl113u` | `charge_pump_hv` standalone | **45-corner PL-driven C1** 112.7 µA, 12.740 µs at full current (10 ns edges) / 6.4 µs recovery | Access-device-saturated post-breakdown load from `sim/program-bias-scheme` |
+
+Both load decks draw the same trapezoidal current. It rises from 1.500 µs
+to full current at 1.510 µs, holds full current for 12.740 µs (to
+14.250 µs; 254.8 cycles at 20 MHz) and is back at zero at 14.260 µs. Its
+half-current points are 12.750 µs apart (255 cycles at 20 MHz); the
+full-current plateau is one 10 ns edge shorter than that. `vout_hold_min`
+and `pgood_min` cover 1.500–14.260 µs, both edges included, and the
+recovery sample is taken at 20.66 µs, 6.4 µs after the current reaches
+zero. The recorded minima apply to this waveform. The schedule is
+`T_LOAD_*` in `model.py`, shared by the deck builder and the renderer.
 
 The successful external F1 bench uses an ideal source for `ride` drive.
 It forces `VDDH_I = VDD + VPP` during the program plateau (13.23 V at
@@ -78,8 +88,12 @@ within device limits.
 ## Committed evidence
 
 - [`records/pump-integration.md`](records/pump-integration.md) — full per-corner
-  tables separating demonstrated supply delivery, device-limit failures, and
-  modeled cell behavior.
+  tables separating demonstrated supply delivery, device-limit failures, the
+  read clamp's screening-threshold exceedance, and modeled cell behavior.
+  The record does not list the read clamp (`XMCL`, `nfet_03v3`) as a
+  device-limit failure although it crosses its 3.3 V comparison limit: only
+  its drain-to-bulk pair crosses, and OI-11 leaves that reverse-junction
+  rating open, so the 3.3 V figure is a screening threshold for it.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
 - The current report is a 40-unit Spot batch run on the 1 nm extraction

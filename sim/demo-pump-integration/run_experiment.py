@@ -24,7 +24,8 @@ BL-driven 6 V-tier legs + 3 x 3 array) with one supply connected at a time:
                                     1.8 mA ballast-only hard-short switched load against
                                     the 45-corner PL-driven C1 evidence bound (112.7 uA,
                                     sim/program-bias-scheme/records/20261028-024025-84a7179.md)
-                                    for 12.75 us hold and 6.4 us recovery.
+                                    for a 12.740 us full-current hold (255 cycles at 20 MHz
+                                    between its half-current points) and 6.4 us recovery.
 
 Single-corner probe (local ngspice, records nothing):
     python3 sim/demo-pump-integration/run_experiment.py --probe backfeed_en_low
