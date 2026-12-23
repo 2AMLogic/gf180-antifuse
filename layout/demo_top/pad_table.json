@@ -78,8 +78,8 @@
   },
   "array_macro": {
     "bbox_wh_um": [
-      190.63,
-      510.36
+      190.71,
+      510.44
     ],
     "note": "placed as drawn, selectors in six 80 um strips; its README's outline is what this top must place",
     "outline": "layout/array_3x3/outline.json",
@@ -283,16 +283,16 @@
   ],
   "measured_gds_bbox_wh_um": {
     "G2x": [
-      8.36,
-      5.88
+      8.44,
+      5.96
     ],
     "Gmin": [
-      8.36,
-      4.88
+      8.44,
+      4.96
     ],
     "array_3x3": [
-      190.63,
-      510.36
+      190.71,
+      510.44
     ],
     "digital_n3": [
       211.19,
@@ -350,9 +350,9 @@
   "provenance": {
     "geometry_basis": "capacitor W/L: spec/capacitor-geometry-decision.md; access W/L: the drawn XM1 literals of layout/cell_*/lvs_reference.spice (layout/run3_top/generate_run3_top.py)",
     "input_hashes": {
-      "G2x": "sha256:c291881ec1a5908a1f290a28c914d191f9230b12eb9dfdb1937e1f2cf3736dc3",
-      "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
-      "array_3x3": "sha256:6fc0967cb5a4f67e0197ec7336ba44042d2f59f3e9df25fb28a3da55414838ab",
+      "G2x": "sha256:d7d073c3618336fb3c09dd83d288c19ad857e7bd2121f4cc87d1c711a0e876c6",
+      "Gmin": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
+      "array_3x3": "sha256:d3339d7dc7dc4a93745da87ffe22a9e46b7aac26c7bed79161432243ab1a8ac9",
       "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
       "iso_level_shifter": "sha256:e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
       "iso_pass_gate": "sha256:6c1fbd4dcad6f4b3c9db162d441e1b2c290cbb7a4d5f7ba35785b9cbbef5b4de",

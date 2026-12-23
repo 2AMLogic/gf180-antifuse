@@ -3,7 +3,7 @@
 import klayout.db as db
 from gds_helpers import METALS, VIAS, via, wire, write_gds
 from route_matrix import cell_calls, LANDINGS
-from regions import pinned_cell_gds
+from regions import LAYOUT
 from compact.taps import share
 
 
@@ -16,7 +16,9 @@ def build(region, dest):
         if name in cells:
             continue
         src = db.Layout()
-        src.read(str(pinned_cell_gds(name)))
+        src.read(str(LAYOUT / name / (name + ".gds")))
+        if abs(src.dbu - layout.dbu) > 1e-12:
+            raise ValueError(f"Expected {layout.dbu} um DBU for {name}, got {src.dbu}")
         leaf = layout.create_cell(name)
         leaf.copy_tree(src.top_cell())
         leaf.flatten(-1, True)
@@ -35,7 +37,7 @@ def build(region, dest):
     def label(n, m, x, y):
         top.shapes(layout.layer(m, 10)).insert(db.DText(n, x, y))
 
-    left_tap = -0.86 if region.name == "I" else -1.65
+    left_tap = -0.86
     xp, yp = region.pitch
     for row in region.rows:
         y = row * yp

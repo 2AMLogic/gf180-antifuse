@@ -6,12 +6,9 @@
   },
   "deck": "~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
   "engine": "klayout",
-  "environment": {
-    "klayout_binary": "/Applications/KLayout/klayout.app/Contents/MacOS/klayout"
-  },
   "dbu_um": 0.001,
   "status": "violations",
-  "violation_count": 129,
+  "violation_count": 124,
   "rule_counts": {
     "CO.4": 100,
     "DCF.1b": 1,
@@ -21,8 +18,6 @@
     "M3.4": 1,
     "M4.4": 1,
     "M5.4": 1,
-    "MDN.10c": 4,
-    "MDN.5c": 1,
     "MT.3": 1,
     "PL.4_MV": 8,
     "PL.8": 1
@@ -767,8 +762,6 @@
       "M3.4",
       "M4.4",
       "M5.4",
-      "MDN.10c",
-      "MDN.5c",
       "MT.3",
       "PL.4_MV",
       "PL.8"
@@ -791,8 +784,6 @@
       "M3.4",
       "M4.4",
       "M5.4",
-      "MDN.10c",
-      "MDN.5c",
       "MT.3",
       "PL.4_MV",
       "PL.8"
@@ -4120,7 +4111,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4133,11 +4124,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4281,7 +4272,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4294,11 +4285,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4314,7 +4305,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4327,11 +4318,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4347,7 +4338,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4360,11 +4351,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4380,7 +4371,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4393,11 +4384,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4413,7 +4404,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4426,94 +4417,14 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
-    },
-    {
-      "rule": "MDN.10c",
-      "description": "MDN.10c : Min/Max POLY2 extension beyond COMP on the field\n                   towards LDNMOS drain COMP direction.: 0.2 um",
-      "check": "external",
-      "layer": "MDN.10c",
-      "cell": "cell_candidate2",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 270,
-        "bottom": -1818,
-        "right": 270,
-        "top": 1818
-      },
-      "polygon": null
-    },
-    {
-      "rule": "MDN.10c",
-      "description": "MDN.10c : Min/Max POLY2 extension beyond COMP on the field\n                   towards LDNMOS drain COMP direction.: 0.2 um",
-      "check": "external",
-      "layer": "MDN.10c",
-      "cell": "cell_candidate2_A2x_G2x",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 270,
-        "bottom": -3818,
-        "right": 270,
-        "top": 3818
-      },
-      "polygon": null
-    },
-    {
-      "rule": "MDN.10c",
-      "description": "MDN.10c : Min/Max POLY2 extension beyond COMP on the field\n                   towards LDNMOS drain COMP direction.: 0.2 um",
-      "check": "external",
-      "layer": "MDN.10c",
-      "cell": "cell_candidate2_A2x_Gmin",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 270,
-        "bottom": -3818,
-        "right": 270,
-        "top": 3818
-      },
-      "polygon": null
-    },
-    {
-      "rule": "MDN.10c",
-      "description": "MDN.10c : Min/Max POLY2 extension beyond COMP on the field\n                   towards LDNMOS drain COMP direction.: 0.2 um",
-      "check": "external",
-      "layer": "MDN.10c",
-      "cell": "cell_candidate2_Amin_G2x",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 270,
-        "bottom": -1818,
-        "right": 270,
-        "top": 1818
-      },
-      "polygon": null
-    },
-    {
-      "rule": "MDN.5c",
-      "description": "MDN.5c : Maximum distance of the nearest edge of the substrate tab from NCOMP edge: 15\u00b5m",
-      "check": "external",
-      "layer": "MDN.5c",
-      "cell": "cell_candidate2_A2x_Gmin",
-      "source_cell": null,
-      "source_path": null,
-      "bbox": {
-        "left": 1910,
-        "bottom": -3960,
-        "right": 1910,
-        "top": 3960
-      },
-      "polygon": null
     },
     {
       "rule": "MT.3",
@@ -4526,7 +4437,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4539,11 +4450,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4687,7 +4598,7 @@
       "bbox": {
         "left": -4250,
         "bottom": -6360,
-        "right": 288430,
+        "right": 288510,
         "top": 999750
       },
       "polygon": [
@@ -4700,11 +4611,11 @@
           999750
         ],
         [
-          288430,
+          288510,
           999750
         ],
         [
-          288430,
+          288510,
           -6360
         ]
       ]
@@ -4718,10 +4629,7 @@
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu.drc",
@@ -4738,7 +4646,7 @@
       }
     },
     "input": {
-      "content_hash": "sha256:149b171ef157fb84105f5aeaad5344e620b471f215cbc9c55c1b829c8df9d466",
+      "content_hash": "sha256:36c587bf3d1e862273a001c555ecca66be52ca0776eaabc5bdfdec63344d7a9d",
       "role": "layout"
     },
     "klayout_version_mismatch": true

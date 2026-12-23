@@ -55,16 +55,19 @@ placement.
 5. **PDK test coverage.** The deck's own `testing/unit/ldnmos.gds` contains
    no rotated device: a geometric classification put 259 of 263 gates with
    the drain along x, none along y, and left four unclassified.
-6. **Ubuntu repeat.** Both controls re-ran on Ubuntu x86-64 on 2026-12-06
-   with the reference executable (SHA-256 `1e67b171…`), the same deck and
-   byte-identical streams. MDN.10d counts by cell and orientation match
-   macOS in all three controls, and every marker matches in cell and shape.
-   The isolated transistor has 0 markers at 0° and 2 at 90°. The array as
-   committed has 2 on each of the four masters and none on any other cell.
-   Turned by 90°, it has none on those masters and 2 each on `ldn20` and
-   `ldn25`. MDN.17 is 3 on both platforms in both orientations; Ubuntu
-   reports none of the macOS-only MDN.10c and MDN.5c markers. Record:
-   `layout/array_32x32/compact/orientation-repeats/linux-x86_64/evidence.json`.
+6. **Ubuntu re-evaluation on the 1 nm array (2026-12-13).** Both controls
+   re-ran on Ubuntu x86-64 against the regenerated 1 nm cell streams and
+   compact array (`c6e832b3…`) with the reference executable (SHA-256
+   `1e67b171…`) and the same deck. The isolated 1 nm transistor clears the
+   prior `DBU` finding (50 markers across 771 categories vs 51/772 on the
+   0.0005 µm stream) and keeps 0 MDN.10d markers at 0° and 2 at 90°. The
+   array as committed keeps 2 on each of the four Region II masters and none
+   on any other cell. Turned by 90°, it has none on those masters and 2 each
+   on `ldn20` and `ldn25`. MDN.17 stays 3 in both orientations; Ubuntu
+   reports none of the macOS-only MDN.10c and MDN.5c markers. macOS arm64
+   re-capture on `c6e832b3…` is pending under #858 (the pre-migration macOS
+   comparison on `9be00727…` matched every MDN.10d marker in cell and shape).
+   Record: `layout/array_32x32/compact/orientation-repeats/linux-x86_64/evidence.json`.
 
 ## Decision
 
@@ -185,13 +188,16 @@ relied on.
 
 PDK `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, variant D, KLayout
 0.30.12. Array stream SHA-256
-`9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236`. Control
-script: `layout/array_32x32/compact/orientation_control.py`. Marker databases:
-`orientation-control.lyrdb.gz`, `rotation-control-r0.lyrdb.gz` and
-`rotation-control-r90.lyrdb.gz` in `layout/array_32x32/compact/`. The Ubuntu
-repeat, run by `orientation_repeat.py` beside that script, keeps the same
-three database names under
-`layout/array_32x32/compact/orientation-repeats/linux-x86_64/`.
+`c6e832b3ca0b3476dcd2c379971d7e07624cc9fcbbc8be4b8ff75f07c4f14c67` (superseding
+the pre-migration frozen stream
+`9be0072772b335099a2d601b5a0990b54b1d55433445fb36e58b3afc2cb66236`). Control
+script: `layout/array_32x32/compact/orientation_control.py`. Active Ubuntu
+x86-64 marker databases (`orientation-control.lyrdb.gz`,
+`rotation-control-r0.lyrdb.gz` and `rotation-control-r90.lyrdb.gz`), run by
+`orientation_repeat.py`, live under
+`layout/array_32x32/compact/orientation-repeats/linux-x86_64/`. Archived
+pre-migration macOS arm64 databases remain in `layout/array_32x32/compact/`
+pending macOS arm64 re-capture on `c6e832b3…` (#858).
 
 Shared-die precheck: the host build and precheck records linked under
 "Shared-die precheck", read 2026-12-15, and this repo's macro GDS at

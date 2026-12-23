@@ -862,7 +862,7 @@ class SupplyWellTieErcTests(unittest.TestCase):
 
     def test_classes_partition_by_marker_layer_then_by_block_footprint(self):
         legs, array = self.footprints()["legs"], self.footprints()["array_3x3"]
-        self.assertEqual((legs, array), ([39, 5, 182.92, 73.8], [232, 5, 422.63, 515.36]))
+        self.assertEqual((legs, array), ([39, 5, 182.92, 73.8], [232, 5, 422.71, 515.44]))
         for name, layer, net in (("digital_nwell_vdd", "21/0", "VDD"), ("digital_lvpwell_vss", "204/0", "VSS")):
             tie = self.tie(name)
             self.assertEqual((tie["well_layer"], tie["well_requires"], tie["net"]), (layer, ["12/0"], net))

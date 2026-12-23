@@ -14,9 +14,8 @@ Capacitor widths are the levels ratified in
 the held L = 0.28 um; 2x doubles the area exactly (2.0 x 0.28 = 0.56 um2
 against 1.0 x 0.28 = 0.28 um2). The access widths are 0.42 and 0.84 um.
 
-The standalone access ring uses the 0.5 um generator default verified across
-all four splits in ring-padding-sweep-klt-0.10.0.json. The array generators
-import their frozen 1.29 um masters from array_core/pinned_cells.
+The access ring uses the 0.5 um generator default verified across
+all four splits in ring-padding-sweep-klt-0.10.0.json.
 
 Ports (text labels on Metal1): BL (access source), WL (access gate),
 PL (shorted capacitor diffusion pads), VB (both tap rings, strapped).

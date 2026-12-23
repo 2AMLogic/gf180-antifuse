@@ -406,10 +406,12 @@ program switch and all four level shifters show reverse drain-to-bulk
 excursions. Forward bias occurs on both switches and all four shifters.
 [OI-11](supply-domains-decision.md#oi-11) gives the per-device peaks and
 the junction qualification still needed.
-In OI-11's full-area oxide scenarios, the program switch has the shortest
-modeled lifetime in both columns. The read-switch lifetime is 4.2 times
-the program switch's at common thickness and 1.23 times it in the
-per-corner sweep. The smaller margin is within the stated model
+In OI-11's full-area oxide scenarios, which use the archived pre-migration
+(pre-1 nm) extraction, the program switch has the shortest modeled lifetime
+in both columns. The read-switch lifetime is 4.2 times the program
+switch's at common thickness and 1.23 times it in the per-corner sweep;
+both ratios and the device ranking are pre-migration figures that have not
+been recomputed on the current extraction. The smaller margin is within the stated model
 uncertainty, so qualification carries both devices. OI-11 also models
 the selected-row access device at full area and full gate-to-bulk voltage,
 using maxima that match the pinned replay. The field along its channel
@@ -423,7 +425,7 @@ pulses, retries and pump waits using field-dependent oxide damage over the
 full bias history or a justified conservative damage bound covering that
 history. Record time above rating for the device-rating check. The
 sense-amplifier input waveform and silicon lifetime still need qualification.
-[Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+[Extracted 9.60 V results](../sim/demo-pump-integration/records/pre-1nm-91e923af.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 For each site, including controls, record both bias histories and their
 durations, including pulses before its first addressed pulse. Mark any

@@ -2,78 +2,78 @@
   "array_escapes": {
     "BLG_I": {
       "die_um": [
-        687.58,
-        1913.36
+        687.66,
+        1913.44
       ],
       "side": "N"
     },
     "CSEL_0": {
       "die_um": [
-        690.58,
+        690.66,
         1397.0
       ],
       "side": "S"
     },
     "CSEL_1": {
       "die_um": [
-        689.78,
+        689.86,
         1397.0
       ],
       "side": "S"
     },
     "CSEL_2": {
       "die_um": [
-        688.98,
+        689.06,
         1397.0
       ],
       "side": "S"
     },
     "PLG_I": {
       "die_um": [
-        718.98,
-        1913.36
+        719.06,
+        1913.44
       ],
       "side": "N"
     },
     "RSEL_0": {
       "die_um": [
-        751.18,
+        751.26,
         1397.0
       ],
       "side": "S"
     },
     "RSEL_1": {
       "die_um": [
-        751.98,
+        752.06,
         1397.0
       ],
       "side": "S"
     },
     "RSEL_2": {
       "die_um": [
-        752.78,
+        752.86,
         1397.0
       ],
       "side": "S"
     },
     "VDDH_I": {
       "die_um": [
-        694.98,
-        1913.36
+        695.06,
+        1913.44
       ],
       "side": "N"
     },
     "VDDL": {
       "die_um": [
-        690.98,
-        1913.36
+        691.06,
+        1913.44
       ],
       "side": "N"
     },
     "VSS": {
       "die_um": [
         568.85,
-        1913.36
+        1913.44
       ],
       "side": "N"
     }
@@ -83,8 +83,8 @@
     "array": [
       560.0,
       1400.0,
-      750.63,
-      1910.36
+      750.71,
+      1910.44
     ],
     "current_adc_site": [
       1040.0,
@@ -120,7 +120,7 @@
   ],
   "digital_macro": "rtl/pnr/n3/antifuse_digital_top.gds",
   "output_oas": "run3_standalone_demo_top.oas",
-  "output_oas_sha256": "2a376ccc759a3522369778a27af6d53e351ac9ab7b5f119aa3c8596e51e9c856",
+  "output_oas_sha256": "f5d05c85280ffc2531f0cd2ba8d364db55ef2da5cf7a4e78f549a764f6f0f9d1",
   "pad_openings_count": 56,
   "padring_oas_sha256": "1dbfc2f2fab0fe05eab8b6bf5e126625eac1f4557ba9235c7489f92ef196f69f",
   "reference_cdl_sha256": "61ee09f7d4a6e3c419cbfea131da4ad64410d4e41f78eb0c383c267b1e1da05b",

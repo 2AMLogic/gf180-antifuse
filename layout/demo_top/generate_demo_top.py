@@ -47,7 +47,7 @@ PR #599 (``feature/issue-595`` at the commit recorded in ``PR599``), which was
 open under a ratification hold and not on ``main`` when this was written: its
 figures are cited from that branch, not restated as ratified, and this file
 depends on nothing from it. PR #599's placement model assumed the six selector
-pairs pack into a 54 um column; ``array_3x3`` as drawn is 190.63 x 510.36 um,
+pairs pack into a 54 um column; ``array_3x3`` as drawn is 190.71 x 510.44 um,
 so this top places the real macro and the pad table states both cores. The
 macro footprints are measured from the committed GDS with ``klt cells``. Area
 is geometry; the only PVT-dependent input is the digital route's optimization

@@ -10,8 +10,8 @@ column shares its bit line across all 32 rows. The four split points each occur
 The generator places the signed Candidate 1 GDS variants using the Run 3 pin
 landing offsets. BL uses Metal4, WL uses Metal3, PL uses Metal5 and the VSS
 tap bus uses Metal2 with a Metal4 spine. Cell pitch is 12 × 9 µm. The macro
-occupies 130.38 × 286.48 µm. Its GDS grid is 0.001 µm. The check compares
-every imported mask against its original cell on the finer 0.0005 µm grid.
+occupies 130.46 × 286.56 µm. Its GDS grid is 0.001 µm, matching its 1 nm cell
+masters, and the check compares every imported mask against its source cell.
 
 ## Results
 

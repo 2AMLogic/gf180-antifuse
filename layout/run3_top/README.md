@@ -130,12 +130,10 @@ here.
 
 ## Chip assembly (#211)
 
-The direct-pad top reads masters from the `layout/cell_candidate*/`
-directories at 0.001 µm. C3 uses the 0.5 µm access ring. Its PL lands at
-x = 5.01 µm and VB at y = 2.99 µm (Gmin) or 4.28 µm (G2x). The arrays and the demo use pre-regeneration cell streams
-from `layout/array_core/pinned_cells/` through the December 13 freeze.
-Their migration is tracked in
-[#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+The direct-pad top, arrays and demos all read masters from the
+`layout/cell_candidate*/` directories at 0.001 µm (#448, #858). C3 uses the
+0.5 µm access ring. Its PL lands at x = 5.01 µm and VB at y = 2.99 µm (Gmin)
+or 4.28 µm (G2x).
 
 `assemble_run3_top.py` builds the chip layout, `run3_top.gds` (top cell
 `run3_top`, die 1936 x 2531 um), from two inputs: `pad_table.json` (the 48

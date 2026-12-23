@@ -88,7 +88,7 @@ class Outline(unittest.TestCase):
         self.assertEqual(array["bbox_um"][1], 0.0)                       # the array's south edge at y = 0
         self.assertAlmostEqual(array["bbox_um"][0] - legs["bbox_um"][2], o["gap_um"], places=3)
         self.assertAlmostEqual(legs["offset_um"][0], -0.79, places=3)
-        self.assertAlmostEqual(array["offset_um"][1], -18.77, places=3)
+        self.assertAlmostEqual(array["offset_um"][1], -18.69, places=3)
         box = o["bbox_um"]
         self.assertEqual(box, [0.0, 0.0, round(array["bbox_um"][2], 3), round(array["bbox_um"][3], 3)])
         self.assertAlmostEqual(o["width_um"], box[2] - box[0], places=3)
@@ -112,7 +112,7 @@ class Outline(unittest.TestCase):
         for net in set(GEN.LEG_INTERFACE) - {"BLG_I", "VSS"}:
             (x0, y0, x1, y1), = routes[net]
             self.assertEqual((x0, x1), (x0, x0))
-            self.assertEqual(y1, 472.57)
+            self.assertEqual(y1, 472.65)
 
     def test_pins_are_the_interface_at_the_documented_spots(self):
         pins = self.outline["pins"]
@@ -121,13 +121,13 @@ class Outline(unittest.TestCase):
         for net in ("BLG_I", "VSS", "VDDH_I", "VDDL"):
             self.assertEqual(pins[net], [round(v, 3) for v in self._array_pin(net)])
         for net in ("PROG_EN", "READ_EN", "VDD", "VPP", "VCLAMP", "IREF", "RDATA"):
-            self.assertEqual(pins[net][1], 472.57)
+            self.assertEqual(pins[net][1], 472.65)
 
     @staticmethod
     def _array_pin(net):
-        table = {"BLG_I": (204.13, 493.88), "VSS": (77.00, 525.13), "VDDH_I": (203.13, 522.63), "VDDL": (199.13, 523.88)}
+        table = {"BLG_I": (204.21, 493.88), "VSS": (77.00, 525.13), "VDDH_I": (203.21, 522.63), "VDDL": (199.21, 523.88)}
         x, y = table[net]
-        return x + 87.17, y - 18.77
+        return x + 87.17, y - 18.69
 
 
 class VerificationReports(unittest.TestCase):

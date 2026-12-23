@@ -44,20 +44,20 @@
   },
   "measured_gds_bbox_wh_um": {
     "Gmin": [
-      8.36,
-      4.88
+      8.44,
+      4.96
     ],
     "G2x": [
-      8.36,
-      5.88
+      8.44,
+      5.96
     ],
     "A2x_Gmin": [
-      8.36,
-      4.88
+      8.44,
+      4.96
     ],
     "A2x_G2x": [
-      8.36,
-      5.88
+      8.44,
+      5.96
     ],
     "level_shifter": [
       41.78,
@@ -649,10 +649,10 @@
   "standalone_bits_in_budget": 0,
   "provenance": {
     "schema_version": 1,
-    "host_id": "host-e8b77691",
+    "host_id": "host-6e7687a1",
     "os": {
       "system": "Linux",
-      "release": "7.0.0-1018-aws",
+      "release": "7.0.0-44-generic",
       "machine": "x86_64"
     },
     "python_version": "3.12.3",
@@ -660,19 +660,19 @@
     "klayout_version": "0.30.14",
     "paths": {
       "Gmin": {
-        "path": "layout/array_core/pinned_cells/cell_candidate1.gds",
+        "path": "layout/cell_candidate1/cell_candidate1.gds",
         "scope": "repo"
       },
       "G2x": {
-        "path": "layout/array_core/pinned_cells/cell_candidate1_Amin_G2x.gds",
+        "path": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds",
         "scope": "repo"
       },
       "A2x_Gmin": {
-        "path": "layout/array_core/pinned_cells/cell_candidate1_A2x_Gmin.gds",
+        "path": "layout/cell_candidate1_A2x_Gmin/cell_candidate1_A2x_Gmin.gds",
         "scope": "repo"
       },
       "A2x_G2x": {
-        "path": "layout/array_core/pinned_cells/cell_candidate1_A2x_G2x.gds",
+        "path": "layout/cell_candidate1_A2x_G2x/cell_candidate1_A2x_G2x.gds",
         "scope": "repo"
       },
       "level_shifter": {
@@ -735,10 +735,10 @@
       "precheck_commit": "493be696a6573dc3ff0431f2c5eca061cdbe3733"
     },
     "input_hashes": {
-      "Gmin": "sha256:fa008179952e206211354a27a73dde172686dda6dba7c055cbefc1b82ec16de4",
-      "G2x": "sha256:c291881ec1a5908a1f290a28c914d191f9230b12eb9dfdb1937e1f2cf3736dc3",
-      "A2x_Gmin": "sha256:e42ae36dfb056da1a3954118c98c63be1341783b7275e3a8c4a113ff8287de1f",
-      "A2x_G2x": "sha256:977bf49d703ba0a5402a7e9210ac0acb41be92fdc0b065e49d57f7ce76a65799",
+      "Gmin": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
+      "G2x": "sha256:d7d073c3618336fb3c09dd83d288c19ad857e7bd2121f4cc87d1c711a0e876c6",
+      "A2x_Gmin": "sha256:7a4063d79d23f7dc276a9f215ac2403e9a13a0f9825366206ed9e6d466c60ae2",
+      "A2x_G2x": "sha256:10f0c6d212f3e48664f8b89fcf71bb60c917d902b7d40ca0f3ef126c4d98c8f9",
       "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
       "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4",
       "digital": "sha256:dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
@@ -749,8 +749,8 @@
       "pnr_report": "sha256:3ecb11f062da5d1545c76898b57bf33fa9abee06824b2b375c52cd9e6d0dfa18",
       "economy_report": "sha256:2aacbb5a886a3853636101bd6a2642ec542c4aab30c337fa0cb2e6fd9c4fc762",
       "pad_table": "sha256:2d3aa00f1f69dc21567d7ccac0f348eae6f5f7f195782017237af6b5915f16b9",
-      "placed_pad_table": "sha256:af890e87a394181814cb1c5bc654fc2ea4a7cf13c132898d3986d2fd234e82f4",
-      "regions": "sha256:e0ef71bb5ee552202340854d684d89330cc1d11c8c9e411d7cea237c8176cb7c"
+      "placed_pad_table": "sha256:367e8953cb76386e50d94632a49587480f50737a9d3a11b7e69c4d2da0b5aae6",
+      "regions": "sha256:f8167600e3deca405169180d8b9dec3604928805264439e2a0ec1459ee2661fa"
     }
   }
 }

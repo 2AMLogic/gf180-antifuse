@@ -12,9 +12,9 @@ between variants (issue #779).
 
 | Variant | Array macro | Digital macro | Cells | Distinct cell variants | Purpose |
 |---|---|---|---:|---:|---|
-| `array_32x32` (primary) | Compact `array_32x32` (`760.20 × 226.50 µm`) | Routed N = 32 (`rtl/pnr/antifuse_digital_top.gds`) | 1,024 | 12 | Full Regions I/II/III characterization grid |
-| `region_i` (first fallback) | Compact `array_region_i_addressed` (`193.06 × 199.72 µm`) | Routed N = 32 (`rtl/pnr/antifuse_digital_top.gds`) | 352 | 4 | Region I only (11 cols × 32 rows, all 4 C1 variants) if #754 is unresolved at freeze |
-| `demo_top` (second fallback) | `array_3x3` (`190.63 × 510.36 µm`) | Routed N = 3 (`rtl/pnr/n3/antifuse_digital_top.gds`) | 9 | 2 | Nine-bit demo circuit (`digital_n3` + `demo_legs` + `array_3x3`) in the same frame |
+| `array_32x32` (primary) | Compact `array_32x32` (`746.23 × 228.10 µm`) | Routed N = 32 (`rtl/pnr/antifuse_digital_top.gds`) | 1,024 | 12 | Full Regions I/II/III characterization grid |
+| `region_i` (first fallback) | Compact `array_region_i_addressed` (`193.14 × 199.72 µm`) | Routed N = 32 (`rtl/pnr/antifuse_digital_top.gds`) | 352 | 4 | Region I only (11 cols × 32 rows, all 4 C1 variants) if #754 is unresolved at freeze |
+| `demo_top` (second fallback) | `array_3x3` (`190.71 × 510.44 µm`) | Routed N = 3 (`rtl/pnr/n3/antifuse_digital_top.gds`) | 9 | 2 | Nine-bit demo circuit (`digital_n3` + `demo_legs` + `array_3x3`) in the same frame |
 
 Every variant places `demo_legs` (`143.92 × 68.80 µm`) at `(760.0, 960.0)` µm,
 the digital macro at `(540.0, 620.0)` µm, the reserved empty `current_adc_site`

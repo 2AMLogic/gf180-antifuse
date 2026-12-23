@@ -64,6 +64,14 @@ Five sentinel corners match `2AMLogic/gf180-charge-pump` PR #173: `nominal`
   modeled cell behavior.
 - [`records/pump-integration.json`](records/pump-integration.json) — machine-readable
   provenance, sentinel definitions, per-corner measurements, and leg role peaks.
+- Both files are the batch on extraction `91e923af…`, from before the 1 nm
+  layout migration (#858). The committed
+  [`extracted.spice`](../../layout/demo_analog/pex/extracted.spice) is now
+  `23cfc2f2…`, and the replay on it is #901. Until that lands, every figure
+  here describes the pre-migration layout.
+- The same batch is archived byte-for-byte in
+  [JSON](records/pre-1nm-91e923af.json) and [Markdown](records/pre-1nm-91e923af.md).
+  OI-11 uses that archive and the netlist from commit `d1ed1105`.
 - [`records/spot-load-probe-20261214-224928-e2b033a4.md`](records/spot-load-probe-20261214-224928-e2b033a4.md)
   (and [JSON](records/spot-load-probe-20261214-224928-e2b033a4.json)) — the 2026-12-14
   Spot probe of the eight load decks behind the fleet timeouts (#881): the

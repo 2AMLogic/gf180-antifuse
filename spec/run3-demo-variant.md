@@ -25,7 +25,7 @@ allowance adds 19 µm to the compact model's core height at N = 3.
 
 **Host request for the placed BL-driven baseline.** The nine-site core measures
 **423 × 521 µm (220,383 µm²)** with the routed N=3 digital macro, the routed
-legs and the 190.63 × 510.36 µm array with its selectors. The top places
+legs and the 190.71 × 510.44 µm array with its selectors. The top places
 these blocks and reserves four pad sites. Chip-level routing and signoff are open.
 Issue #595 supplied **about 0.25 mm²** as a starting figure for comparing
 design content on a shared host. The host allocation, charging convention
@@ -42,8 +42,8 @@ and permission to share pins remain open under #203.
 Full pitch reserves the bond position. LEF charging assumes the host absorbs
 the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
 eight host power pads and shared WL bias. **Defer the area commitment for a
-working program/read path.** The extracted BL-driven baseline failed to
-program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
+working program/read path.** The pre-1 nm extracted BL-driven baseline failed
+to program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
 full-pitch pads is 0.262849 mm² using the routed N=32 digital macro and
 0.248241 mm² using the routed N=3 macro. The latter leaves 1,759 µm² for
 omitted circuitry and routing. A commitment requires a verified operating
@@ -92,8 +92,8 @@ controls. Per-geometry yield curves require more replicates.
 
 Dropping the `Amin`
 vs `A2x` access-width split is a replication choice, not a cell-footprint
-saving: the committed `A2x` leaves (`cell_candidate1_A2x_Gmin` `8.36 ×
-4.88 µm`, `cell_candidate1_A2x_G2x` `8.36 × 5.88 µm`) have the exact outer GDS
+saving: the committed `A2x` leaves (`cell_candidate1_A2x_Gmin` `8.44 ×
+4.96 µm`, `cell_candidate1_A2x_G2x` `8.44 × 5.96 µm`) have the exact outer GDS
 bboxes of `Amin` and fit the same `12 × 9 µm` Region I pitch, whereas dividing
 9 sites across four `{Amin, A2x} × {Gmin, G2x}` groups with one intact control
 each (`4` controls) would leave only `5` programmable sites (`1–2` per group)
@@ -135,7 +135,7 @@ and three column `ls_hv06` / `pg_n06` selector pairs, one `program_leg`
 (`pfet_06v0` high-side switch, VPP-referenced cross-coupled `pfet_06v0` shifter
 and `2 × 7.5 µm` `ppolyf_u_2k_6p0` ballast) and one interlocked `read_leg`
 feeding `sense_in`. The **BL-driven** slice switches `VPP` onto `BL` and
-returns `PL` to `VSS`. With the extracted legs, array and selectors, seven
+returns `PL` to `VSS`. On the pre-1 nm extraction (`91e923af…`), seven
 decks covered 45 PVT corners each at `VPP = 6.0 V` and assumed `V_bd = 8.0 V`.
 
 - With `VDDH_I = VDD` (3.3 V nominal), the NMOS pass gates deliver only
@@ -385,17 +385,17 @@ committed stream. The largest empty region below is the area returned by
 
 | GDS | Utilization | Bbox tightness | Dead margins (µm) | Largest empty region (µm²) |
 | --- | ---: | ---: | --- | ---: |
-| `layout/array_3x3/array_3x3.gds` | 17.18% | 1.0 | 119.144 / 23.829 / 340.240 / 0 | 47,767.92 |
+| `layout/array_3x3/array_3x3.gds` | 17.18% | 1.0 | 119.194 / 23.839 / 340.293 / 0 | 47,816.1654 |
 | `layout/demo_top/demo_top.gds` | 100% | 1.0 | 0 / 0 / 0 / 0 | none |
 
 The array contains whitespace, but a 54 × 242 µm column offers only
-13,068 µm² against 16,717.73 µm² of drawn union area in the existing stream.
+13,068 µm² against 16,727.20 µm² of drawn union area in the existing stream.
 Fitting it requires geometry changes. The top measurement includes reservation
 geometry and the pad strip (423 × 881 µm extent), so its utilization cannot
 establish routing density. [Placement generator](../layout/demo_top/generate_demo_top.py)
 
 - **Measured compact-model inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
-  measure 8.36 × 4.88 µm (`Gmin` / `A2x_Gmin`) and 8.36 × 5.88 µm (`G2x` /
+  measure 8.44 × 4.96 µm (`Gmin` / `A2x_Gmin`) and 8.44 × 5.96 µm (`G2x` /
   `A2x_G2x`). Use the routed Region I pitch of 12 × 9 µm per bit. The shifter
   measures 41.78 × 23.59 µm and the pass gate 6.96 × 29.84 µm. The N=32 SPI and
   decoder GDS measures 233.095 µm square. The BL-driven capacity sweep budgets
