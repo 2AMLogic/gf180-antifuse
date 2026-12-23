@@ -9,6 +9,12 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #903**: fix(sim): publish the demo pump integration record on the 1 nm extraction
+- **PR #878**: feat(layout): migrate arrays, demos, and 2.analog to 1 nm cells
+- **PR #909**: Bump Repo Skills 0.29.20 -> 0.29.29
+
 ### 2026-12-22
 
 - **PR #918**: fix: run schematic generators once before netlist export
@@ -711,18 +717,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #167** (closed): README sim status table still lists removed --check-env / local grid command
 - **PR #166**: refactor(sim): retire legacy local-ngspice grid driver
 - **Issue #158** (closed): Retire legacy local-ngspice grid driver in cell-device-characterization (superseded by klt campaign)
-
-### 2026-10-23
-
-- **PR #163**: feat(sim): publish evidence manifests from five more sim runners
-- **Issue #160** (closed): Wire publish_for_runner into the remaining five sim runners
-- **PR #161**: feat(sim): wire evidence publishing into two runners and add live klt manifest
-- **PR #157**: feat(sim): add publish_run helper for storing whole run directories
-- **PR #154**: verification: port-only cocotb suite for SPI register block with mutation evidence
-- **Issue #153** (closed): Live verification of artifact-store evidence writer (real klt put/verify) and runner wiring
-- **Issue #151** (closed): verification: port-only cocotb suite for antifuse_spi_regs run through klt functional-verification (T1 items 5/7/9 groundwork, digital partition)
-- **Issue #149** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-- **PR #152**: feat: store new sim evidence via klt artifact, commit only manifests
-- **PR #155**: rtl: add one-hot row/column decoder, digital top and synth report
-- **Issue #150** (closed): rtl: global row/column one-hot decoders per architecture §1.1, with exhaustive bench and klt synthesize report (T1 item 1, digital partition)
 
