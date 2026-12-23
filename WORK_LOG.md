@@ -9,6 +9,26 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #918**: fix: run schematic generators once before netlist export
+- **PR #917**: fix(rtl): refuse empty and blank option values in staged_synth.sh
+- **PR #914**: fix(rtl): stage and validate synthesis outputs before installing the pair
+- **Issue #915** (closed): Run each schematic generator once from a single list in regen-netlists.sh
+- **Issue #916** (closed): Reject explicitly empty validation arguments in staged_synth.sh
+- **Issue #913** (closed): Validate N=3 and A2 synthesis outputs before replacing the report and netlist
+- **PR #911**: fix: render klt provenance from launched jobs
+- **Issue #910** (closed): Reuse shared klt job-record reader in breakdown-detect and integrated-transition renderers
+
+### 2026-12-21
+
+- **PR #907**: docs: correct stale C1 cell bbox and re-budget Run 3 core area
+- **PR #906**: docs: record 0.47 um C3 padding minimum beside the adopted 0.5 um
+- **Issue #905** (closed): Stale measured C1 cell bbox in spec/run3-test-chip-floorplan.md and spec/capacitor-geometry-decision.md
+- **Issue #904** (closed): Candidate 3 access-ring padding: the record adopts 0.50 um but its own sweep makes 0.47 um the smallest qualifying value
+- **PR #891**: docs(sim): publish the 40-unit Spot replay of the 1 nm demo pump record
+- **Issue #879** (closed): Publish the 1 nm demo pump Spot replay for PR 878
+
 ### 2026-12-17
 
 - **PR #898**: Bump Repo Skills 0.27.8 -> 0.29.20
@@ -705,37 +725,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **PR #152**: feat: store new sim evidence via klt artifact, commit only manifests
 - **PR #155**: rtl: add one-hot row/column decoder, digital top and synth report
 - **Issue #150** (closed): rtl: global row/column one-hot decoders per architecture §1.1, with exhaustive bench and klt synthesize report (T1 item 1, digital partition)
-
-### 2026-10-22
-
-- **PR #146**: docs: remove stale #84 auditor-worker handoff record
-- **Issue #135** (closed): Remove docs/auditor-worker-handoff.md: stale, unreferenced record for closed #84
-- **PR #142**: fix(layout): add MOS-cap marker so candidate-1 LVS matches; cite 4.analog
-- **Issue #140** (closed): T1 item 4 (analog): klt lvs on candidate 1 now runs but reports mismatch; resolve and cite 4.analog
-- **PR #141**: feat: cite klt erc envelope as 11.analog and record the missing LVS half
-- **Issue #120** (closed): T1 item 11 (analog): run klt erc on first bitcell and cite as 11.analog
-- **PR #138**: docs: add klt erc supply spec and gap table for item 11
-- **Issue #119** (closed): T1 item 11 (analog): klt erc supply spec from the supply-domain decision record, then cite ERC with item 4's LVS
-
-### 2026-10-21
-
-- **PR #133**: sim: add Candidate 3 gate/well-drive program-bias benches and record
-- **Issue #129** (closed): Candidate 3 gate/well-drive program-bias bench
-- **PR #131**: docs: sourced gate-oxide V_bd per candidate and test-structure plan
-- **Issue #128** (closed): Source V_bd per candidate from primary data and plan a test structure
-- **PR #94**: design: program bias scheme vs access-device ratings; PROPOSED decision record (#90)
-- **Issue #90** (closed): design: program-leg access-device overstress at assumed V_bd; Candidate 2 not programmable via BL-driven leg
-- **PR #88**: sim: Candidate 2 klt campaign via version-matched client; regenerate signoff (#63)
-- **Issue #63** (closed): sim: express the PVT corner campaign as a klt sim request and cite it in the signoff manifest
-
-### 2026-10-20
-
-- **PR #85**: layout: first drawn candidate-1 bitcell with klt drc (T1 2.analog, 3.analog); LVS blocked upstream
-- **Issue #59** (closed): layout: first drawn bitcell (candidate 1) with klt drc and klt lvs (T1 items 2, 3, 4, analog partition)
-- **PR #122**: rtl: synthesize antifuse_spi_regs with klt and record the netlist and report
-- **Issue #60** (closed): rtl: synthesize antifuse_spi_regs against gf180mcu std cells and cite the netlist in the signoff manifest
-- **PR #61**: feat: SPI register file RTL, bench and decision record
-- **Issue #58** (closed): design: SPI slave register file RTL and bench per architecture §5 (T1 items 1 and 9, digital partition)
-- **PR #92**: design+sim: Candidate 3 read bias (n-well tied to read rail) with PVT evidence
-- **Issue #75** (closed): design: Candidate 3 read bias -- placeholder WL=0 V cannot read a programmed cell (I_prog_min undefined)
 

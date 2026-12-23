@@ -26,6 +26,8 @@ sim/build/
 # synthesis / P&R scratch
 flow/build/
 rtl/synth/.klt/
+# rtl/synth/staged_synth.sh staging; removed on exit, left only by a killed run
+rtl/synth/**/.stage.*/
 # N = 3 (nine-bit demo) flow scratch, under rtl/synth/n3, rtl/pnr/n3, rtl/sta/n3
 rtl/synth/n3/.klt/
 rtl/pnr/n3/.klt/

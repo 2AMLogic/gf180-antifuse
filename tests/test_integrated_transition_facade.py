@@ -9,6 +9,7 @@ measurement files.
 """
 import datetime as dt
 import inspect
+import json
 import re
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
 from harness.modload import load_module  # noqa: E402
+from harness.tests.test_klt import REPORT_07, REPORT_09  # noqa: E402
 
 IT = ROOT / "sim" / "integrated-transition"
 RB = load_module(IT / "run_bench.py", "it_facade_run_bench")
@@ -85,6 +87,28 @@ class TableShape(unittest.TestCase):
                 self.assertEqual(len(_row_cells(lines[0])), len(_row_cells(lines[1])))
 
 
+class JobProvenance(unittest.TestCase):
+    def test_partial_fleet_and_single_job_reports(self):
+        for path, expected in (
+            (REPORT_09, "45 units (pass 6, fail 0, error 39, inconclusive 0); 1 job(s) "
+                        "`klt-sim-25aa612ecc7f` (aws-batch-fleet, c6i.4xlarge, spot, runner klt 0.9.0); engine ngspice 47"),
+            (REPORT_07, "200 units (pass 200, fail 0, error 0, inconclusive 0); 1 job(s) "
+                        "`klt-sim-09cbcd8c6b33` (aws-batch-fleet, c7i.8xlarge, spot, runner klt 0.7.0); engine ngspice 46"),
+        ):
+            with self.subTest(report=path):
+                comp = RB.compact(json.loads(path.read_text()))
+                self.assertEqual(RB.jobs_lines({"slice_i_ii": {("typical", "A"): comp}}),
+                                 ["- `slice_i_ii` / `typical` / tier A: " + expected])
+
+    def test_zero_jobs_keeps_coverage_and_engine(self):
+        comp = RB.compact(json.loads(REPORT_09.read_text()))
+        for remote in (None, {"fleet": [], "job_id": "unused"}, {"fleet": [None]}):
+            with self.subTest(remote=remote):
+                lines = RB.jobs_lines({"slice_i_ii": {("ss", "B"): {**comp, "remote": remote}}})
+                self.assertEqual(lines, ["- `slice_i_ii` / `ss` / tier B: 45 units (pass 6, fail 0, error 39, "
+                                         "inconclusive 0); 0 job(s) (details unavailable); engine ngspice 47"])
+
+
 @unittest.skipUnless((IT / "reports" / RID).is_dir(), "committed report archives not staged")
 class OfflineRender(unittest.TestCase):
     def test_regrade_renders_committed_measurements_byte_identical(self):
@@ -104,6 +128,9 @@ class OfflineRender(unittest.TestCase):
         rec = RB.render_record(RID, blocks, n_units, len(rows), bad, True,
                                dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), "0" * 12, comps)
         self.assertIn(f"# Record {RID}", rec)
+        saved = (IT / "records" / f"{RID}.md").read_text()
+        self.assertEqual([line for line in rec.splitlines() if " job(s) " in line],
+                         [line for line in saved.splitlines() if " job(s) " in line])
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
             RB.write_records(RID, rows, stress, comps, bad, True, dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc),

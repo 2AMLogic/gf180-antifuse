@@ -26,19 +26,11 @@ SCRATCH=(rtl/synth/.klt rtl/pnr/.klt rtl/synth/n3/.klt rtl/pnr/n3/.klt)
 trap 'rm -rf "${SCRATCH[@]}"' EXIT
 
 if [ -z "$N3" ]; then
-  # N = 32: the synthesize request rtl/README.md documents, with the netlist
-  # copy and report lint rtl/synth/n3/run_synth.sh does for N = 3.
-  D=rtl/synth
-  REQ=$D/antifuse_digital_top.synth.json
-  REPORT=$D/antifuse_digital_top.synth.report.json
-  $KLT_SYNTH synthesize "$REQ" --pdk gf180mcuD --format json > "$REPORT.tmp"
-  mv "$REPORT.tmp" "$REPORT"
-  python3 -I - "$REPORT" <<'PY'
-import json, shutil, sys
-r = json.load(open(sys.argv[1]))
-shutil.copyfile(r["netlist_path"]["path"], "rtl/synth/antifuse_digital_top_synth.v")
-PY
-  $KLT_SYNTH env-provenance lint-envelope "$REPORT"
+  # N = 32: the synthesize request rtl/README.md documents, through the step
+  # rtl/synth/n3/run_synth.sh uses for N = 3. The report is linted before it
+  # and the netlist copy replace the previous pair, so a rejected run stops
+  # here with the netlist run_pnr.sh reads unchanged.
+  KLT_CMD=$KLT_SYNTH rtl/synth/staged_synth.sh rtl/synth
 else
   rtl/synth/n3/run_synth.sh
 fi
