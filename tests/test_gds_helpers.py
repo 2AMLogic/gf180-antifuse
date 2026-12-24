@@ -22,6 +22,9 @@ run3_standalone generators, which each kept a copy.
 Issue #897: ``read_subcell_pins`` and the 5 nm ``snap_grid`` behind it are the
 one placed-pin lookup of the antifuse_macro and run3_standalone routers, which
 each kept a copy of both.
+Issue #944: ``OrthogonalEmitter`` and ``escape_array_pins`` are the one
+geometry emitter and array-pin escape of the same two routers, which each kept
+a copy of both. The escape returns (side, x, y, width) in the parent frame.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -88,6 +91,26 @@ class GdsHelpers(unittest.TestCase):
     def boxes(self, layer):
         drawn = db.Region(self.top.shapes(self.layout.layer(layer, 0)))
         return drawn.count(), drawn.bbox()
+
+    def drawn(self, layer):
+        """(left, bottom, right, top) of each merged shape on (layer, 0) of the top cell, in database units."""
+        return sorted((shape.bbox().left, shape.bbox().bottom, shape.bbox().right, shape.bbox().top)
+                      for shape in db.Region(self.top.shapes(self.layout.layer(layer, 0))).merged().each())
+
+    def array_cell(self, pins=(), drawing=(), texts=()):
+        """An array cell outlined at (0, 0)-(20, 10) um. ``pins`` are (name, box) Metal5 islands
+        labelled at their centre, ``drawing`` further (layer, box) shapes and ``texts`` bare
+        (name, x, y) Metal5 pin labels."""
+        cell = self.layout.create_cell("array")
+        cell.shapes(self.layout.layer(0, 0)).insert(db.DBox(0, 0, 20, 10))
+        for layer, (x0, y0, x1, y1) in drawing:
+            cell.shapes(self.layout.layer(layer, 0)).insert(db.DBox(x0, y0, x1, y1))
+        for name, (x0, y0, x1, y1) in pins:
+            cell.shapes(self.layout.layer(81, 0)).insert(db.DBox(x0, y0, x1, y1))
+            cell.shapes(self.layout.layer(81, 10)).insert(db.DText(name, (x0 + x1) / 2, (y0 + y1) / 2))
+        for name, x, y in texts:
+            cell.shapes(self.layout.layer(81, 10)).insert(db.DText(name, x, y))
+        return cell
 
     def stream_of(self, name, boxes, text=None, master=False):
         """A stream of one top cell holding boxes on 34/0, an optional pin text and an optional spare master."""
@@ -404,6 +427,105 @@ class GdsHelpers(unittest.TestCase):
         conductors[22] = diffusion
         graph.extract_netlist()
         self.assertEqual(island(22, db.Point(500, 1000)), island(34, db.Point(1000, 1800)))
+
+    def test_emitter_snaps_to_the_grid_and_refuses_a_diagonal_segment(self):
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        rt.rect(46, 30.007, 5.003, 10.004, 20.006, datatype=10)
+        self.assertEqual(db.Region(self.top.shapes(self.layout.layer(46, 10))).bbox(),
+                         db.Box(10005, 5005, 30005, 20005))
+        rt.seg(81, 10.003, 20.007, 30.0, 20.007, 0.5)
+        rt.seg(46, 10.0, 20.0, 10.0, 20.0, 0.5)
+        self.assertEqual((self.drawn(81), self.drawn(46)),
+                         ([(9755, 19755, 30250, 20255)], [(9750, 19750, 10250, 20250)]))
+        with self.assertRaisesRegex(ValueError, "Non-orthogonal segment on layer 81"):
+            rt.seg(81, 0.0, 0.0, 10.0, 10.0, 0.5)
+        rt.label(81, "VDD", 1.003, 2.007)
+        self.assertEqual([(text.string, text.x, text.y)
+                          for text in db.Texts(self.top.shapes(self.layout.layer(81, 10))).each()],
+                         [("VDD", 1005, 2005)])
+
+    def test_emitter_stacks_vias_one_metal_apart_and_fills_a_via_array_under_its_pads(self):
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        rt.via2(5.0, 5.0)
+        rt.via3(6.0, 5.0)
+        rt.via4(7.0, 5.0)
+        for layer, count, box in ((36, 1, (4750, 4750, 5250, 5250)), (38, 1, (4870, 4870, 5130, 5130)),
+                                  (42, 2, (4750, 4750, 6250, 5250)), (40, 1, (5870, 4870, 6130, 5130)),
+                                  (46, 2, (5750, 4750, 7250, 5250)), (41, 1, (6870, 4870, 7130, 5130)),
+                                  (81, 1, (6750, 4750, 7250, 5250))):
+            with self.subTest(layer=layer):
+                self.assertEqual(self.boxes(layer), (count, db.Box(*box)))
+        self.top.clear_shapes()
+        rt.via_array(46, 41, 81, 5.003, 5.0, pitch=0.70, cols=4, rows=3)
+        self.assertEqual((self.boxes(46), self.boxes(81)),
+                         ((1, db.Box(3705, 4050, 6305, 5950)), (1, db.Box(3705, 4050, 6305, 5950))))
+        self.assertEqual(self.boxes(41), (12, db.Box(3825, 4170, 6185, 5830)))
+
+    def test_escape_array_pins_drops_selects_south_and_supplies_north_in_the_parent_frame(self):
+        """A select pin leaves on a 0.50 um Metal4 drop to 3 um below the array and a supply on a
+        1.60 um one to 3 um above it, each on the 0.2 um scan's lane nearest its label; the
+        placement turns the escape with the array."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        array = self.array_cell(pins=(("RSEL_0", (4, 4, 6, 6)), ("VSS", (8, 4, 10, 6))))
+        escaped = self.helpers.escape_array_pins(rt, array, db.DTrans(), ["VSS", "RSEL_0"])
+        for name, side, y, width, label_x in (("RSEL_0", "S", -3.0, 0.5, 5.0), ("VSS", "N", 13.0, 1.6, 9.0)):
+            self.assertEqual((escaped[name][0], escaped[name][2:]), (side, (y, width)))
+            self.assertLessEqual(abs(escaped[name][1] - label_x), 0.1 + 1e-9)
+        select_x, supply_x = (round(escaped[name][1] * 1000) for name in ("RSEL_0", "VSS"))
+        self.assertEqual(self.drawn(46), [(select_x - 250, -3250, select_x + 250, 5250),
+                                          (supply_x - 800, 4200, supply_x + 800, 13800)])
+        self.assertEqual(self.drawn(41), [(select_x - 130, 4870, select_x + 130, 5130),
+                                          (supply_x - 130, 4870, supply_x + 130, 5130)])
+        self.assertEqual(self.drawn(81), [(4000, 4750, 6000, 5250), (8000, 4200, 10000, 5800)])
+        self.top.clear_shapes()
+        turned = self.helpers.escape_array_pins(
+            rt, array, db.DTrans(db.DTrans.R90, db.DVector(100.0, 200.0)), ["VSS", "RSEL_0"])
+        self.assertEqual([(turned[name][0], turned[name][1], turned[name][3]) for name in ("RSEL_0", "VSS")],
+                         [("S", 103.0, 0.5), ("N", 87.0, 1.6)])
+        for name in ("RSEL_0", "VSS"):
+            self.assertAlmostEqual(turned[name][2], 200.0 + escaped[name][1])
+        self.assertEqual(self.drawn(46), [(86200, 200000 + supply_x - 800, 95800, 200000 + supply_x + 800),
+                                          (94750, 200000 + select_x - 250, 103250, 200000 + select_x + 250)])
+
+    def test_escape_array_pins_keeps_its_drop_clear_of_the_array_metal4(self):
+        """Metal4 drawn inside the array pushes the drop to the first lane on the 0.2 um scan
+        that stays 0.30 um clear of it: 1.05 um (half the obstacle, half the drop and the
+        clearance) to 1.25 um (one scan step further) from the label, still south."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        array = self.array_cell(pins=(("RSEL_0", (4, 4, 6, 6)),), drawing=((46, (4.5, 4.5, 5.5, 5.5)),))
+        (side, x, y, width), = self.helpers.escape_array_pins(rt, array, db.DTrans(), ["RSEL_0"]).values()
+        self.assertEqual((side, y, width), ("S", -3.0, 0.5))
+        self.assertGreaterEqual(abs(x - 5.0), 1.05 - 1e-9)
+        self.assertLess(abs(x - 5.0), 1.25)
+        self.assertEqual(self.drawn(46), [(round(x * 1000) - 250, -3250, round(x * 1000) + 250, 5250)])
+        drops = db.Region(self.top.shapes(self.layout.layer(46, 0)))
+        self.assertTrue((drops.sized(300) & db.Region(array.shapes(self.layout.layer(46, 0)))).is_empty())
+
+    def test_escape_array_pins_falls_back_to_a_metal5_stub_west_when_no_drop_fits(self):
+        """A Metal5 shape over the island's east half blocks the stub of every drop, since each
+        reaches to the island's far edge, while the reach west of the island stays open: the pin
+        leaves on a Metal5 stub to 3 um west of the array, on the island's centre line."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        array = self.array_cell(pins=(("RSEL_0", (4.0, 4.85, 6.0, 5.15)),),
+                                drawing=((81, (4.8, 5.4, 5.4, 5.9)),))
+        self.assertEqual(self.helpers.escape_array_pins(rt, array, db.DTrans(), ["RSEL_0"]),
+                         {"RSEL_0": ("W", -3.0, 5.0, 0.5)})
+        self.assertEqual((self.drawn(81), self.drawn(46), self.drawn(41)),
+                         ([(-3250, 4750, 4500, 5250)], [], []))
+
+    def test_escape_array_pins_names_a_missing_or_floating_pin_and_one_it_cannot_escape(self):
+        """With the reach west of the island blocked as well, neither a drop nor a stub remains
+        and the escape names the pin it could not place."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        array = self.array_cell(pins=(("RSEL_0", (4.0, 4.85, 6.0, 5.15)),), texts=(("FLOAT", 15.0, 5.0),),
+                                drawing=((81, (4.8, 5.4, 5.4, 5.9)), (81, (3.2, 5.4, 3.7, 5.9))))
+        for pins, error, message in ((["RSEL_1"], ValueError, "Missing pin RSEL_1 in array cell array$"),
+                                     (["FLOAT"], ValueError,
+                                      r"Pin FLOAT at \(15\.0,5\.0\) does not sit on Metal5 in array$"),
+                                     (["RSEL_0"], RuntimeError,
+                                      r"Could not escape array pin RSEL_0 at local \(5\.0,5\.0\) in array$")):
+            with self.subTest(pins=pins), self.assertRaisesRegex(error, message):
+                self.helpers.escape_array_pins(rt, array, db.DTrans(), pins)
 
 
 if __name__ == "__main__":
