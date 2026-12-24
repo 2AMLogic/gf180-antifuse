@@ -245,7 +245,8 @@ class DemoSizing(unittest.TestCase):
                     estimate["four_pads"]["full_pitch_margin_um2"], four_pad_margin
                 )
                 for count, key in ((4, "four_pads"), (5, "five_pads")):
-                    cells = [macro, str(count)]
+                    route = {"N=32": "pre-A2", "N=3": "post-A2"}[macro]
+                    cells = [macro, route, str(count)]
                     for basis, dimensions in (
                         ("full_pitch", pads["charged_site_um"]),
                         ("lef_cell", pads["lef_cell_um"]),

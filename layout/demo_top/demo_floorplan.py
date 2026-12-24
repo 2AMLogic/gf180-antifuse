@@ -134,8 +134,11 @@ CORNER_BASIS = {
     "digital_macro_bbox": "Geometry of the committed post-A2 N = 3 route (rtl/pnr/n3/a2), placed mirror_y; "
                           "PVT-independent. That route has no SPEF-annotated STA: its worst corner, "
                           "ss_125C_1v62 (interconnect corner nom), is OpenROAD's in-flow estimate of "
-                          "+4.925 ns setup under the request's 6.0 ns margin. rtl/characterization/"
-                          "REPORT_N3.md times the pre-A2 route only.",
+                          "+4.925 ns setup under the request's 6.0 ns margin. That estimator is biased "
+                          "optimistic: on the post-A2 N = 32 route, at the same corner and flow, it reads "
+                          "-0.131 ns where SPEF-annotated STA reads -1.798 ns, 1.667 ns more (rtl/README.md). "
+                          "That is one measurement on another build, not a correction or a bound for this "
+                          "route. rtl/characterization/REPORT_N3.md times the pre-A2 route only.",
     "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
     "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
     "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",

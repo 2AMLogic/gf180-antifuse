@@ -202,11 +202,22 @@ pad). Electrical evidence lives in
   gate-level simulation yet: [`REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md)
   times the pre-A2 route, and the post-A2 route's own timing is OpenROAD's
   in-flow estimate (+4.925 ns of setup at `ss_125C_1v62`, its worst corner,
-  under the request's 6.0 ns margin). `provenance.input_hashes.digital_n3` in
+  under the request's 6.0 ns margin). That estimator is biased optimistic: on
+  the post-A2 N = 32 route, at the same corner and flow, it reads -0.131 ns
+  where SPEF-annotated STA reads -1.798 ns, 1.667 ns more
+  ([`rtl/README.md`](../../rtl/README.md)). That is one measurement on another
+  build, not a correction or a bound for this route.
+  `provenance.input_hashes.digital_n3` in
   `pad_table.json` binds this placement to the post-A2 route's GDS.
 - Any connection for `bd_detect`, `pump_en` or `pump_ready`. The post-A2
-  route's three new ports are pins of the placed macro and nothing else here:
-  the breakdown front end and its top-level connection are #818's, and the
+  route's three new ports are pins of the placed macro and nothing else here.
+  **`bd_detect` is therefore an undriven gate input**: in the routed netlist it
+  drives the `D` pin of `\u_regs/_1371_` (`dffrnq_1`). This compact demo
+  carries no breakdown front end, and
+  [`breakdown-detect-decision.md`](../../spec/breakdown-detect-decision.md)
+  section 8 records its capture input as tied low. The plan is a route from the
+  macro pin to digital `VSS` (#946), not drawn on this stream; #818 covers the
+  standalone frame only. The
   selected external-VPP configuration has no pump for `pump_en` to drive or
   `pump_ready` to listen to. The route's own netlist leaves `pump_ready`
   unconnected.
@@ -243,7 +254,7 @@ The 486 × 881 µm envelope includes the pad strip.
 | [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 84 exercised rules | Unchanged from the pre-A2 stream (0 new markers from top-level routing or the larger macro). The report lists the exercised rules, inapplicable layers and unmodeled rules. |
 | [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | Unchanged from the pre-A2 stream (0 new spacing, width, via, enclosure or antenna markers from top-level routing; `VCLAMP` uses a Metal3 pad-channel bridge to stay within `ANT.16_i_ANT.6`). `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
 | [Full-block LVS](lvs_report.json) | `match`, 0 errors | All 9,412 devices, 4,178 layout nets and 16 anchored boundary pins match in a single fully flattened comparison; the reference names one empty net more, `PUMP_READY`. Both input hashes are recorded. |
-| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Seven supplies, one island each; eight ties checked over 103 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
+| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Does not cover the undriven `bd_detect` gate input (#946). Seven supplies, one island each; eight ties checked over 103 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
 | [wafer.space precheck of the composed quarter slot](precheck/README.md) | Rejected (placed baseline `d0c26f82`) | Separate die, hash, deck pin, stage results and frame-only control from the earlier placed revision in the linked report; filled-die precheck is tracked in #725. |
 
 The hierarchy contains Candidate 1 and its G2x split. It contains no
@@ -452,7 +463,9 @@ report records it `inapplicable`. The other 33 of the 42 LVPWELL shapes are
 the digital rows above.
 
 **Result.** `erc_status: clean`, no finding and no skipped tie: 1,968 gate
-nets, none floating; seven supplies, one island each; 103 wells, four
+nets, none floating (a poly-to-conductor geometric check, so it does **not**
+show that every gate input is driven: `bd_detect` reaches a flip-flop `D` pin
+and has no driver on this top, #946); seven supplies, one island each; 103 wells, four
 guard-ring edges and two block footprints, each with a tap on its declared
 net. The deck's DNWELL isolation is derived, and the substrate-continuity
 pass finds no supply short through the substrate: the digital `VSS` taps sit

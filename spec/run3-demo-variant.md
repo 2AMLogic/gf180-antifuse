@@ -122,7 +122,11 @@ routed pre-A2 N=3 macro (`rtl/pnr/n3`, which this top no longer places) meets
 passed 21/21 port-level cases. The placed post-A2 N=3 route
 (`rtl/pnr/n3/a2`) has no SPEF-annotated STA and no gate-level simulation; its
 only timing figure is OpenROAD's in-flow estimate (+4.925 ns setup slack at
-`ss_125C_1v62`). Both pre-A2 routes use ideal-clock STA with four
+`ss_125C_1v62`). That estimator is biased optimistic: on the post-A2 N=32
+route, at the same corner and flow, it reads -0.131 ns where SPEF-annotated
+STA reads -1.798 ns, 1.667 ns more ([`rtl/README.md`](../rtl/README.md)). That
+is one measurement on another build, not a correction or a bound for the N=3
+route. Both pre-A2 routes use ideal-clock STA with four
 unconstrained first-stage synchronizer endpoints and partial SDF annotation
 with omitted IOPATH arcs and incomplete timing checks. The pulse width and
 read strobe are experiment controls. End-to-end program time and end-to-end
@@ -274,12 +278,12 @@ Four dedicated pads assume shared WL bias. A fifth pad provides separate
 `GATE_BIAS`. The table includes the core and gives the margin against 0.25 mm².
 [Sizing model](../scripts/size_demo_variant.py) · [Sizing report](run3-demo-sizing.json)
 
-| Routed digital macro | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
-| --- | ---: | ---: | ---: |
-| N=32 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
-| N=3 | 4 | 0.292656 mm² (42,656 µm² over) | 0.252056 mm² (2,056 µm² over) |
-| N=32 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
-| N=3 | 5 | 0.329056 mm² (79,056 µm² over) | 0.278306 mm² (28,306 µm² over) |
+| Routed digital macro | Route measured | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
+| --- | --- | ---: | ---: | ---: |
+| N=32 | pre-A2 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
+| N=3 | post-A2 | 4 | 0.292656 mm² (42,656 µm² over) | 0.252056 mm² (2,056 µm² over) |
+| N=32 | pre-A2 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
+| N=3 | post-A2 | 5 | 0.329056 mm² (79,056 µm² over) | 0.278306 mm² (28,306 µm² over) |
 
 The two rows are not a like-for-like N comparison: the N=3 row measures the
 post-A2 route and the N=32 row the pre-A2 route. On these footprints the N=3

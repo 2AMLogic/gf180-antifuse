@@ -157,6 +157,8 @@ class DemoTopModel(unittest.TestCase):
         self.assertIn("rtl/pnr/n3/a2", basis["digital_macro_bbox"])
         self.assertIn("ss_125C_1v62", basis["digital_macro_bbox"])
         self.assertIn("no SPEF-annotated STA", basis["digital_macro_bbox"])
+        self.assertIn("1.667 ns", basis["digital_macro_bbox"])
+        self.assertTrue(any("undriven gate input" in item for item in TABLE["not_claimed"]))
         self.assertIn("pre-A2 route only", basis["digital_macro_bbox"])
 
     def test_input_hashes_match_the_tree(self):

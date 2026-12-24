@@ -188,6 +188,10 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
             "Programming yield, read margin and the electrical behavior of anything placed here.",
             "No SPEF-annotated STA for the post-A2 route: its timing is OpenROAD's in-flow estimate "
             "(corner_basis.digital_macro_bbox).",
+            "bd_detect is an undriven gate input on this top (the D pin of \\u_regs/_1371_, dffrnq_1). The "
+            "clean ERC result does not cover it: erc.floating_gate checks poly-to-conductor geometry, not "
+            "that a net has a driver. spec/breakdown-detect-decision.md section 8 records this demo's "
+            "capture input as tied low; the tie to digital VSS is #946 and is not drawn here.",
             "No connection for the post-A2 ports bd_detect, pump_en and pump_ready: pins of the placed "
             "macro and nothing else here (the front end is #818's; the external F1 configuration has no pump).",
             "PR #599's figures are a citation from its branch, not a ratified sizing.",
