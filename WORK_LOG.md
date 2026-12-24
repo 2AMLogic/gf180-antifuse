@@ -9,6 +9,13 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #939**: docs(spec): record the one-ramp-rate decision for thin NMOS cells
+- **PR #938**: feat(layout): find the smallest clean Candidate 1 cell pitch
+- **Issue #937** (closed): Run 3 bench plan: ramp V_bd of the thin NMOS cell at two or more ramp rates
+- **Issue #924** (closed): Compact macro 2/9: smallest DRC-clean Candidate 1 cell pitch
+
 ### 2026-12-23
 
 - **PR #921**: fix(sim): correct clamp stress class and load hold in pump record

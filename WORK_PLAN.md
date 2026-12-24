@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T00:35:40Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T01:51:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,7 +28,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-_None._
+- **#923**: Compact macro 1/9: decision record for organization, interface and control protocol
 
 ## Ready
 
@@ -48,13 +48,12 @@ Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
-- **#924**: Compact macro 2/9: smallest DRC-clean Candidate 1 cell pitch
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#940**: feat(rtl): place and check the post-A2 digital builds beside pre-A2
 
 ## Approved (Awaiting Merge)
 
@@ -78,12 +77,11 @@ Issues carrying `loom:curated`.
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
 - **#901**: Close the EE and market findings on the demo pump integration record *(curated)* *(held)*
 - **#923**: Compact macro 1/9: decision record for organization, interface and control protocol *(curated)*
-- **#924**: Compact macro 2/9: smallest DRC-clean Candidate 1 cell pitch *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#560**: Draw each Run 3 top-edge power pad in a single strip *(hermit)* *(held)*
-- **#935**: Retire the re-export facade on the simulation runners that only tests import *(hermit)*
+- **#935**: Retire the re-export facade on the simulation runners that only tests import *(hermit)* *(held)*
 
 ## Epics
 
@@ -98,13 +96,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 8 |
-| Important | 0 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 16 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 13 |
+| Curated | 12 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 4 |
 <!-- guide:plan-body:end -->
