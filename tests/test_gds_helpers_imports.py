@@ -23,6 +23,11 @@ the cell-tree importer ``import_cell`` and the bounding-box-origin placement
 Issue #897: both routers behind them (macro_routing, standalone_routing) bind
 the placed-pin lookup ``read_subcell_pins`` and the 5 nm snap ``snap_grid``,
 which each kept a private copy of, the snap under its own ``_r``.
+Issue #944: the same two routers bind the orthogonal geometry emitter
+(macro_routing as its ``MacroRouter``, standalone_routing as the base of its
+``Router``, which adds the pad halo's Metal2 step-ups), the array-pin escape
+``escape_array_pins`` and the stack numbers, widths and via dimensions they
+name, which each kept a private copy of.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -36,9 +41,14 @@ ARRAY = LAYOUT / "array_32x32"
 CORE = LAYOUT / "array_core"
 HELPERS = LAYOUT / "gds_helpers.py"
 
+# The stack numbers, widths and via dimensions the shared emitter and escape name.
+ROUTER_STACK = ("M2", "VIA2", "M3", "VIA3", "M4", "VIA4", "M5",
+                "M4_W", "M5_W", "SUPPLY_W", "VIA_CUT", "VIA_PAD")
+
 # (script, the directory a launcher puts on sys.path before the script runs, the
 # shared names the script binds; "helper as alias" where a script keeps its own
-# wrapper of the same name)
+# wrapper of the same name, or "helper as Class.attr" where the name is reached
+# through the script's own class)
 SCRIPTS = (
     (LAYOUT / "array_addressing/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
     (LAYOUT / "demo_legs/generate.py", None, ("add_leaf", "check_stream", "read_top_pins",
@@ -52,9 +62,11 @@ SCRIPTS = (
     (LAYOUT / "antifuse_macro/generate.py", None, ("check_stream", "import_cell", "place_bbox_origin", "write_gds")),
     (LAYOUT / "run3_standalone/generate.py", None, ("import_cell", "place_bbox_origin")),
     (LAYOUT / "antifuse_macro/macro_routing.py", LAYOUT / "antifuse_macro",
-     ("read_subcell_pins", "snap_grid as _r")),
+     (*ROUTER_STACK, "OrthogonalEmitter as MacroRouter", "escape_array_pins",
+      "read_subcell_pins", "snap_grid as _r")),
     (LAYOUT / "run3_standalone/standalone_routing.py", LAYOUT / "run3_standalone",
-     ("read_subcell_pins", "snap_grid as _r")),
+     (*ROUTER_STACK, "OrthogonalEmitter as Router.__base__", "escape_array_pins",
+      "read_subcell_pins", "snap_grid as _r")),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),
@@ -78,7 +90,10 @@ helpers = sys.modules["gds_helpers"]
 assert Path(helpers.__file__).resolve() == Path(sys.argv[4]), helpers.__file__
 for name in sys.argv[5:]:
     helper, _, alias = name.partition(" as ")
-    assert getattr(script, alias or helper) is getattr(helpers, helper), name
+    bound = script
+    for part in (alias or helper).split("."):
+        bound = getattr(bound, part)
+    assert bound is getattr(helpers, helper), name
 """
 
 

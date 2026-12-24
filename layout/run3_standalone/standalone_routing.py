@@ -19,16 +19,29 @@ HERE = Path(__file__).resolve().parent
 if str(HERE.parent) not in sys.path:
     sys.path.insert(0, str(HERE.parent))
 
-from gds_helpers import read_subcell_pins, snap_grid as _r  # noqa: E402
+from gds_helpers import (  # noqa: E402
+    M2,
+    M3,
+    M4,
+    M4_W,
+    M5,
+    M5_W,
+    SUPPLY_W,
+    VIA2,
+    VIA3,
+    VIA4,
+    VIA_CUT,
+    VIA_PAD,
+    OrthogonalEmitter,
+    escape_array_pins,
+    read_subcell_pins,
+    snap_grid as _r,
+)
 
 # GF180D 5LM layers (all widths chosen as multiples of 0.010 um so half-widths stay on the 5 nm grid)
 PR_BNDRY = (0, 0)
-M2, VIA2, M3, VIA3, M4, VIA4, M5 = 36, 38, 42, 40, 46, 41, 81
-M2_W, M3_W, M4_W, M5_W = 0.28, 0.42, 0.50, 0.50
+M2_W, M3_W = 0.28, 0.42
 PWR_RING_W = 4.0
-SUPPLY_W = 1.60
-VIA_CUT = 0.26
-VIA_PAD = 0.50
 
 # Core power ring coordinates in the 66 um pad-to-core halo (376..442 / 1494..1560 / 376..442 / 2089..2155)
 VSS_RING_X = (394.0, 1542.0)  # M4 vertical (392..396, 1540..1544)
@@ -37,54 +50,8 @@ VDD_RING_X = (402.0, 1534.0)  # M4 vertical (400..404, 1532..1536)
 VDD_RING_Y = (402.0, 2129.0)  # M5 horizontal (400..404, 2127..2131)
 
 
-class Router:
-    """Thin orthogonal geometry emitter on the top cell."""
-
-    def __init__(self, layout: db.Layout, top: db.Cell):
-        self.layout = layout
-        self.top = top
-        self.dbu = layout.dbu
-
-    def rect(self, layer: int, x0: float, y0: float, x1: float, y1: float, datatype: int = 0) -> None:
-        bx = db.DBox(_r(min(x0, x1)), _r(min(y0, y1)), _r(max(x0, x1)), _r(max(y0, y1)))
-        self.top.shapes(self.layout.layer(layer, datatype)).insert(bx)
-
-    def seg(self, layer: int, x0: float, y0: float, x1: float, y1: float, width: float) -> None:
-        x0, y0, x1, y1 = _r(x0), _r(y0), _r(x1), _r(y1)
-        if abs(x0 - x1) > 1e-6 and abs(y0 - y1) > 1e-6:
-            raise ValueError(f"Non-orthogonal segment on layer {layer}: ({x0},{y0})->({x1},{y1})")
-        h = width / 2.0
-        self.rect(layer, min(x0, x1) - h, min(y0, y1) - h, max(x0, x1) + h, max(y0, y1) + h)
-
-    def via(self, bot: int, cut: int, top: int, x: float, y: float, pad: float = VIA_PAD) -> None:
-        x, y = _r(x), _r(y)
-        self.seg(bot, x, y, x, y, pad)
-        self.seg(cut, x, y, x, y, VIA_CUT)
-        self.seg(top, x, y, x, y, pad)
-
-    def via2(self, x: float, y: float) -> None:
-        self.via(M2, VIA2, M3, x, y)
-
-    def via3(self, x: float, y: float) -> None:
-        self.via(M3, VIA3, M4, x, y)
-
-    def via4(self, x: float, y: float) -> None:
-        self.via(M4, VIA4, M5, x, y)
-
-    def via_array(self, bot: int, cut: int, top: int, x: float, y: float, pitch: float = 0.64, cols: int = 2, rows: int = 2) -> None:
-        x0 = x - (cols - 1) * pitch / 2.0
-        y0 = y - (rows - 1) * pitch / 2.0
-        w = (cols - 1) * pitch + VIA_PAD
-        h = (rows - 1) * pitch + VIA_PAD
-        self.rect(bot, x - w / 2, y - h / 2, x + w / 2, y + h / 2)
-        self.rect(top, x - w / 2, y - h / 2, x + w / 2, y + h / 2)
-        for ci in range(cols):
-            for ri in range(rows):
-                self.seg(cut, x0 + ci * pitch, y0 + ri * pitch, x0 + ci * pitch, y0 + ri * pitch, VIA_CUT)
-
-    def label(self, layer: int, text: str, x: float, y: float) -> None:
-        x, y = _r(x), _r(y)
-        self.top.shapes(self.layout.layer(layer, 10)).insert(db.DText(text, x, y))
+class Router(OrthogonalEmitter):
+    """Thin orthogonal geometry emitter on the top cell, stepping Metal2 pins up to Metal4 or Metal5."""
 
     def m2_to_m4_step(self, x: float, y: float, dx: float, dy: float, via_w: float = M4_W) -> tuple[float, float]:
         """Step from M2 at (x, y) to M4 with non-stacked Via2 -> M3 -> Via3."""
@@ -350,170 +317,6 @@ def build_power_ring_and_pad_ties(rt: Router, pad_meta: dict) -> dict[str, dict[
                 entries[p.signal] = {"Y": pad_signal_escape(p.side, yx, yy, 4.0)}
 
     return entries
-
-
-def escape_array_pins(
-    rt: Router,
-    array_cell: db.Cell,
-    array_trans: db.DTrans,
-    needed_pins: list[str],
-) -> dict[str, tuple[str, float, float]]:
-    """Obstacle-aware escape for all needed Metal5 pins of the placed array macro.
-
-    Returns ``{pin_name: (side, die_x, die_y)}`` where:
-      * ``side == "S"``: escaped vertically on M4 to ``y = arr_bottom - 3.0``
-      * ``side == "N"``: escaped vertically on M4 to ``y = arr_top + 3.0``
-      * ``side == "W"``: escaped horizontally on M5 to ``x = arr_left - 3.0``
-      * ``side == "E"``: escaped horizontally on M5 to ``x = arr_right + 3.0``
-    """
-    ly = rt.layout
-    dbu = ly.dbu
-    m4 = db.Region(array_cell.begin_shapes_rec(ly.layer(M4, 0))).merged()
-    m5 = db.Region(array_cell.begin_shapes_rec(ly.layer(M5, 0))).merged()
-    v4 = db.Region(array_cell.begin_shapes_rec(ly.layer(VIA4, 0))).merged()
-    ab = array_cell.dbbox()
-    y_south, y_north = _r(ab.bottom - 3.0), _r(ab.top + 3.0)
-    x_west, x_east = _r(ab.left - 3.0), _r(ab.right + 3.0)
-
-    local_pins = {}
-    for s in array_cell.shapes(ly.layer(M5, 10)).each():
-        if s.is_text():
-            local_pins[s.text.string] = (_r(s.text.x * dbu), _r(s.text.y * dbu))
-
-    used_m4 = db.Region()
-    used_m5 = db.Region()
-    used_v4 = db.Region()
-    escaped: dict[str, tuple[str, float, float]] = {}
-
-    # Prefer routing supply/bus pins north/east and RSEL/CSEL pins south/west/east.
-    def preferred_dirs(name: str) -> tuple[str, ...]:
-        if name.startswith(("VDD", "VSS")):
-            return ("N", "S")
-        if name.startswith(("BLG_", "PLG_")):
-            return ("N", "E", "W", "S")
-        return ("S", "N")
-
-    # Escape shorter islands first so wide horizontal buses don't consume narrow lanes
-    pin_items = []
-    for name in needed_pins:
-        if name not in local_pins:
-            raise ValueError(f"Missing pin {name} in array cell {array_cell.name}")
-        px, py = local_pins[name]
-        probe = db.Region(db.DBox(px - 0.05, py - 0.05, px + 0.05, py + 0.05).to_itype(dbu))
-        island = m5.interacting(probe)
-        if island.is_empty():
-            raise ValueError(f"Pin {name} at ({px},{py}) does not sit on Metal5 in {array_cell.name}")
-        pin_items.append((island.bbox().width(), name, px, py, island))
-    pin_items.sort(key=lambda item: (item[0], item[1]))
-
-    for _w, name, px, py, island in pin_items:
-        ib = island.bbox().to_dtype(dbu)
-        cy = _r((ib.bottom + ib.top) / 2.0)
-        pref_w = SUPPLY_W if name.startswith(("VDD", "VSS", "BLG_", "PLG_")) else M4_W
-        widths_to_try = (pref_w, M4_W) if pref_w > M4_W else (M4_W,)
-        m5_w = max(M5_W, min(pref_w, ib.height()))
-        half_m5 = m5_w / 2.0
-        m4_clear = round(0.30 / dbu)
-        m5_clear = round(0.48 / dbu)
-        v4_clear = round(0.28 / dbu)
-
-        # Stay >= 0.30 um clear of ALL existing M4 (including own_m4, so we never create
-        # a <0.28 um same-net M4.2a notch beside an internal array trunk!).
-        other_m4 = m4 + used_m4
-        other_m5 = (m5 - island) + used_m5
-
-        # Check horizontal M5 reach left and right from the island
-        xl = ib.left + half_m5
-        while xl - 0.5 >= x_west:
-            test = db.Region(
-                db.DBox(xl - 0.5 - half_m5, cy - half_m5, ib.left + half_m5, cy + half_m5).to_itype(dbu)
-            ).sized(m5_clear)
-            if (other_m5 & test).is_empty():
-                xl = _r(xl - 0.5)
-            else:
-                break
-        xr = ib.right - half_m5
-        while xr + 0.5 <= x_east:
-            test = db.Region(
-                db.DBox(ib.right - half_m5, cy - half_m5, xr + 0.5 + half_m5, cy + half_m5).to_itype(dbu)
-            ).sized(m5_clear)
-            if (other_m5 & test).is_empty():
-                xr = _r(xr + 0.5)
-            else:
-                break
-
-        # Try vertical M4 escape along [xl, xr] on a fine 0.2 um scan grid
-        found = None
-        cands = []
-        x_scan = _r(xl)
-        while x_scan <= xr + 1e-6:
-            cands.append(_r(x_scan))
-            x_scan = _r(x_scan + 0.2)
-        cands.sort(key=lambda v: abs(v - px))
-
-        for w in widths_to_try:
-            half_m4 = w / 2.0
-            for direction in preferred_dirs(name):
-                if direction in ("W", "E"):
-                    continue
-                y0, y1 = (y_south, cy) if direction == "S" else (cy, y_north)
-                for cx in cands:
-                    m4_box = db.DBox(cx - half_m4, min(y0, y1) - half_m4, cx + half_m4, max(y0, y1) + half_m4)
-                    if not (other_m4 & db.Region(m4_box.to_itype(dbu)).sized(m4_clear)).is_empty():
-                        continue
-                    v4_box = db.DBox(cx - VIA_CUT / 2, cy - VIA_CUT / 2, cx + VIA_CUT / 2, cy + VIA_CUT / 2)
-                    if not ((v4 + used_v4) & db.Region(v4_box.to_itype(dbu)).sized(v4_clear)).is_empty():
-                        continue
-                    m5_x0, m5_x1 = min(cx, ib.left + half_m5), max(cx, ib.right - half_m5)
-                    m5_box = db.DBox(m5_x0 - half_m5, cy - half_m5, m5_x1 + half_m5, cy + half_m5)
-                    if not (other_m5 & db.Region(m5_box.to_itype(dbu)).sized(m5_clear)).is_empty():
-                        continue
-                    found = (direction, cx, cy, y0, y1, m5_x0, m5_x1, w, m4_box, m5_box, v4_box)
-                    break
-                if found:
-                    break
-            if found:
-                break
-
-        if found:
-            direction, cx, cy_val, y0, y1, m5_x0, m5_x1, w_used, m4_box, m5_box, v4_box = found
-            p0 = array_trans * db.DPoint(m5_x0, cy_val)
-            p1 = array_trans * db.DPoint(m5_x1, cy_val)
-            rt.seg(M5, p0.x, p0.y, p1.x, p1.y, m5_w)
-            vp = array_trans * db.DPoint(cx, cy_val)
-            rt.via4(vp.x, vp.y)
-            m0 = array_trans * db.DPoint(cx, y0)
-            m1 = array_trans * db.DPoint(cx, y1)
-            rt.seg(M4, m0.x, m0.y, m1.x, m1.y, w_used)
-            used_m4 += db.Region(m4_box.to_itype(dbu))
-            used_m5 += db.Region(m5_box.to_itype(dbu))
-            used_v4 += db.Region(v4_box.to_itype(dbu))
-            end_pt = array_trans * db.DPoint(cx, y_south if direction == "S" else y_north)
-            escaped[name] = (direction, _r(end_pt.x), _r(end_pt.y), w_used)
-            continue
-
-        # Fallback: direct horizontal M5 escape out the West or East boundary of the array
-        if xl <= x_west + 0.6:
-            m5_box = db.DBox(x_west - half_m5, cy - half_m5, ib.left + half_m5, cy + half_m5)
-            p0 = array_trans * db.DPoint(x_west, cy)
-            p1 = array_trans * db.DPoint(ib.left + half_m5, cy)
-            rt.seg(M5, p0.x, p0.y, p1.x, p1.y, m5_w)
-            used_m5 += db.Region(m5_box.to_itype(dbu))
-            escaped[name] = ("W", _r(p0.x), _r(p0.y), m5_w)
-            continue
-        if xr >= x_east - 0.6:
-            m5_box = db.DBox(ib.right - half_m5, cy - half_m5, x_east + half_m5, cy + half_m5)
-            p0 = array_trans * db.DPoint(ib.right - half_m5, cy)
-            p1 = array_trans * db.DPoint(x_east, cy)
-            rt.seg(M5, p0.x, p0.y, p1.x, p1.y, m5_w)
-            used_m5 += db.Region(m5_box.to_itype(dbu))
-            escaped[name] = ("E", _r(p1.x), _r(p1.y), m5_w)
-            continue
-
-        # Fallback 2: if w > M4_W failed, retry with M4_W = 0.50
-        raise RuntimeError(f"Could not escape array pin {name} at local ({px},{py}) in {array_cell.name}")
-
-    return escaped
 
 
 def route_chip(
