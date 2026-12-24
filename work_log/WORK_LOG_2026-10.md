@@ -2,6 +2,15 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-24
+
+- **PR #170**: chore(sim): remove unused ngspice deck runner
+- **Issue #169** (closed): Remove sim/harness/runner.py: unused ngspice deck runner
+- **PR #168**: docs: update README sim rows for klt campaign path
+- **Issue #167** (closed): README sim status table still lists removed --check-env / local grid command
+- **PR #166**: refactor(sim): retire legacy local-ngspice grid driver
+- **Issue #158** (closed): Retire legacy local-ngspice grid driver in cell-device-characterization (superseded by klt campaign)
+
 ### 2026-10-23
 
 - **PR #163**: feat(sim): publish evidence manifests from five more sim runners
