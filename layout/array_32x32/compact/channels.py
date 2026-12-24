@@ -46,8 +46,25 @@ class ChannelSpace:
         return (row[b] - row[a]) * self.unit**2
 
 
-def route_channels(layout, top, public, endpoints, banks, shelves, trace, contact):
-    """Connect the band and selector terminals on shared M4 tracks and M5 buses."""
+def route_channels(
+    layout,
+    top,
+    public,
+    endpoints,
+    banks,
+    shelves,
+    trace,
+    contact,
+    y_limit=1200,
+    bus_credit=5,
+    bank_margin=0.0,
+):
+    """Connect the band and selector terminals on shared M4 tracks and M5 buses.
+
+    ``y_limit`` bounds the M5 bus search as a track index in 0.2 um steps,
+    ``bus_credit`` weights the free-field credit in the M5 bus cost, and
+    ``bank_margin`` is the clearance kept inside each M4 bank edge.
+    """
 
     # Use the GF180D 1.6 µm PDN width for supplies and the global
     # programming/return buses. Signal tracks and programming branches are 0.5 µm.
@@ -84,10 +101,10 @@ def route_channels(layout, top, public, endpoints, banks, shelves, trace, contac
             length = sum(
                 max(max(stops), i) - min(min(stops), i) for _, _, stops in groups
             )
-            return length - 5 * space.credit("x", i, left, right)
+            return length - bus_credit * space.credit("x", i, left, right)
 
         w = bus_width(net)
-        for index in sorted(range(lo * 5, 1200), key=lambda idx: cost(idx / 5)):
+        for index in sorted(range(lo * 5, y_limit), key=lambda idx: cost(idx / 5)):
             y = index / 5
             if any(
                 abs(y - j / 5) < (w + ow) / 2 + 0.4599
@@ -133,7 +150,7 @@ def route_channels(layout, top, public, endpoints, banks, shelves, trace, contac
             w = 1.6 if net.startswith(("VSS", "VDD")) else 0.5
 
             def fits(x):
-                if x - w / 2 < start or x + w / 2 > start + width:
+                if x - w / 2 < start + bank_margin or x + w / 2 > start + width - bank_margin:
                     return False
                 return all(
                     abs(tx - x) >= (w + ow) / 2 + 0.2799
