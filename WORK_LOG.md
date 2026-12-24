@@ -11,6 +11,7 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-23
 
+- **PR #921**: fix(sim): correct clamp stress class and load hold in pump record
 - **PR #903**: fix(sim): publish the demo pump integration record on the 1 nm extraction
 - **PR #878**: feat(layout): migrate arrays, demos, and 2.analog to 1 nm cells
 - **PR #909**: Bump Repo Skills 0.29.20 -> 0.29.29
@@ -708,13 +709,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #174** (closed): T1 item 2 (Layout, digital partition): klt place-and-route of antifuse_digital_top with a PDN, committed routed GDS
 - **PR #179**: signoff: attest T1 item 1 (digital) via klt signoff --attest; regrade with klayout-tools 0.8.0
 - **Issue #172** (closed): T1 item 1 (Design sources, digital partition): attest the RTL and synthesized netlists with klt signoff --attest 1
-
-### 2026-10-24
-
-- **PR #170**: chore(sim): remove unused ngspice deck runner
-- **Issue #169** (closed): Remove sim/harness/runner.py: unused ngspice deck runner
-- **PR #168**: docs: update README sim rows for klt campaign path
-- **Issue #167** (closed): README sim status table still lists removed --check-env / local grid command
-- **PR #166**: refactor(sim): retire legacy local-ngspice grid driver
-- **Issue #158** (closed): Retire legacy local-ngspice grid driver in cell-device-characterization (superseded by klt campaign)
 

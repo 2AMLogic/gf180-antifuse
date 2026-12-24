@@ -14,6 +14,8 @@ The measurement uses the tight bounding box of recursive COMP (22/0). Inside it,
 
 The conventional memory banks share like body taps between adjacent cells. In Region II, horizontal 10 V access transistors sit beside their capacitors. Alternating row spacing preserves their full guard enclosures. The selectors sit beside the array and above the shorter memory banks. Their 6 V pass gates use two parallel 10 µm fingers for the original 20 µm total width. M4 and M5 carry routes across the devices. Supply trunks and the global programming and return buses use 1.6 µm metal.
 
+**Candidate 1 cell pitch (issue #924).** The same `cell_candidate1` that Region I places at 7.62 × 5.7 µm tiles clean on the native deck down to **7.315 × 3.905 µm = 28.565 µm² per cell**, with and without the BL, WL, PL and body wiring. At that pitch the 11,264 cells of the compact macro are 0.322 mm², against 0.489 mm² at the Region I pitch and the 1.663 mm² this array's device rectangle would scale to (148 µm² per bit, selectors and all three regions included, which is a different scope from a cell array). The sweep, its 40 tiled test arrays and their native reports are in [`compact_cell_pitch/`](../compact_cell_pitch/README.md). Nothing in this array changes.
+
 ## Verification
 
 Native GF180D LVS matched **2,944 devices, 1,611 nets and 75 same-named external pins** against the original as-drawn reference. An independent metal-and-via probe reached all 459 interface nets across 256 selector instances and the three memory banks. The probe detected opens at either end of CSEL_7 and a short between RSEL_2 and RSEL_3. [Native cross-reference](compact/native.lvsdb.gz) · [Physical checker](check.py)
