@@ -9,7 +9,8 @@
 #   rtl/sta/run_sta.sh              N = 32: run both steps, refresh the report + inputs.sha256
 #   rtl/sta/run_sta.sh --n3         N = 3:  same, under rtl/sta/n3 from the rtl/pnr/n3 route
 #   rtl/sta/run_sta.sh --a2         N = 32 on the post-A2 RTL: same, under rtl/sta/a2
-#   rtl/sta/run_sta.sh [--n3|--a2] --check  verify input hashes and report shape; no OpenROAD
+#   rtl/sta/run_sta.sh --n3 --a2    N = 3 on the post-A2 RTL: same, under rtl/sta/n3/a2
+#   rtl/sta/run_sta.sh [--n3] [--a2] --check  verify input hashes and report shape; no OpenROAD
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # N = 32 stays on klayout-tools 0.8.0. The N = 3 route is produced under the
@@ -19,10 +20,8 @@ KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
 KLT_N3=${KLT_CMD:-uvx --from klayout-tools@git+https://github.com/2AMLogic/klayout-tools.git@e2e4ae09267bb916c90ea90efd49b91fcf6fc91f klt}
 D=rtl/sta
 P=rtl/pnr
-case "${1:-}" in
-  --n3) D=rtl/sta/n3; P=rtl/pnr/n3; KLT=$KLT_N3; shift ;;
-  --a2) D=rtl/sta/a2; P=rtl/pnr/a2; shift ;;
-esac
+if [ "${1:-}" = --n3 ]; then D=rtl/sta/n3; P=rtl/pnr/n3; KLT=$KLT_N3; shift; fi
+if [ "${1:-}" = --a2 ]; then D=$D/a2; P=$P/a2; shift; fi
 EXTRACT_REQ=$D/antifuse_digital_top.extract.json
 SPEF=$D/antifuse_digital_top.spef
 SUMS=$D/inputs.sha256
@@ -83,7 +82,7 @@ case "${1:-}" in
     check_report
     exit 0 ;;
   "") ;;
-  *) echo "usage: $0 [--n3|--a2] [--check]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3] [--a2] [--check]" >&2; exit 2 ;;
 esac
 
 $KLT extract "$EXTRACT_REQ" --format json > /dev/null

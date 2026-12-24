@@ -131,8 +131,8 @@ count drops to 3; the 14 host-shared pads are unchanged.
 ## Area under both conventions
 
 Area is geometry (PVT-independent). The digital block's one corner-dependent
-input is its route's timing corner, which for the post-A2 route is OpenROAD's
-in-flow `ss_125C_1v62` estimate, not a SPEF-annotated STA (`corner_basis`).
+input is its route's timing corner: the SPEF-annotated STA of the post-A2
+route is tightest at `ss_125C_1v62` (`corner_basis`).
 
 | Core | Core (µm²) | Full ring pitch, 4 × 104 × 350 (mm²) | LEF footprint, 4 × 75 × 350 (mm²) | Within 0.25 mm² |
 |---|---:|---:|---:|---|
@@ -198,15 +198,12 @@ pad). Electrical evidence lives in
   full-block LVS verifies separate `VSS` and `VSS_ANALOG` on this block.
   Their eventual connection at the host remains OI-6.
 - Programming yield, read margin, and the electrical behavior of anything
-  placed here. The post-A2 digital macro has no SPEF-annotated STA or
-  gate-level simulation yet: [`REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md)
-  times the pre-A2 route, and the post-A2 route's own timing is OpenROAD's
-  in-flow estimate (+4.925 ns of setup at `ss_125C_1v62`, its worst corner,
-  under the request's 6.0 ns margin). That estimator is biased optimistic: on
-  the post-A2 N = 32 route, at the same corner and flow, it reads -0.131 ns
-  where SPEF-annotated STA reads -1.798 ns, 1.667 ns more
-  ([`rtl/README.md`](../../rtl/README.md)). That is one measurement on another
-  build, not a correction or a bound for this route.
+  placed here. The post-A2 digital macro has SPEF-annotated STA under an ideal
+  clock ([`rtl/sta/n3/a2`](../../rtl/README.md#post-route-sta-of-the-post-a2-n--3-route)):
+  at 50 ns it meets setup and hold at all 15 corners, tightest setup +2.430 ns
+  at `ss_125C_1v62`. It has no propagated-clock STA and no gate-level
+  simulation; [`REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md) covers
+  the pre-A2 route only.
   `provenance.input_hashes.digital_n3` in
   `pad_table.json` binds this placement to the post-A2 route's GDS.
 - Any connection for `bd_detect`, `pump_en` or `pump_ready`. The post-A2

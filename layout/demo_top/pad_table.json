@@ -112,7 +112,7 @@
     "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
     "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
     "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
-    "digital_macro_bbox": "Geometry of the committed post-A2 N = 3 route (rtl/pnr/n3/a2), placed mirror_y; PVT-independent. That route has no SPEF-annotated STA: its worst corner, ss_125C_1v62 (interconnect corner nom), is OpenROAD's in-flow estimate of +4.925 ns setup under the request's 6.0 ns margin. That estimator is biased optimistic: on the post-A2 N = 32 route, at the same corner and flow, it reads -0.131 ns where SPEF-annotated STA reads -1.798 ns, 1.667 ns more (rtl/README.md). That is one measurement on another build, not a correction or a bound for this route. rtl/characterization/REPORT_N3.md times the pre-A2 route only.",
+    "digital_macro_bbox": "Geometry of the committed post-A2 N = 3 route (rtl/pnr/n3/a2), placed mirror_y; PVT-independent. SPEF-annotated STA of that route (rtl/sta/n3/a2, ideal clock, 50 ns) meets setup and hold at all 15 corners: worst setup +2.430 ns at ss_125C_1v62, worst hold +0.338 ns at ff_n40C_5v50, with five first-stage synchronizer endpoints unconstrained. No propagated-clock STA and no gate-level simulation of this route. rtl/characterization/REPORT_N3.md times the pre-A2 route only.",
     "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
     "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites."
   },
@@ -332,7 +332,7 @@
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
     "No final density fill (#725); the full demo_top LVS request (#723) compares the digital macro, legs and array together on this stream.",
     "Programming yield, read margin and the electrical behavior of anything placed here.",
-    "No SPEF-annotated STA for the post-A2 route: its timing is OpenROAD's in-flow estimate (corner_basis.digital_macro_bbox).",
+    "No propagated-clock STA or gate-level simulation of the post-A2 route: its SPEF-annotated STA uses an ideal clock (corner_basis.digital_macro_bbox).",
     "bd_detect is an undriven gate input on this top (the D pin of \\u_regs/_1371_, dffrnq_1). The clean ERC result does not cover it: erc.floating_gate checks poly-to-conductor geometry, not that a net has a driver. spec/breakdown-detect-decision.md section 8 records this demo's capture input as tied low; the tie to digital VSS is #946 and is not drawn here.",
     "No connection for the post-A2 ports bd_detect, pump_en and pump_ready: pins of the placed macro and nothing else here (the front end is #818's; the external F1 configuration has no pump).",
     "PR #599's figures are a citation from its branch, not a ratified sizing."

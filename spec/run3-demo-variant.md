@@ -120,13 +120,13 @@ routed pre-A2 N=3 macro (`rtl/pnr/n3`, which this top no longer places) meets
 50 ns on constrained paths at all 15 STA corners
 (tightest setup slack +3.304 ns at `ss_125C_1v62`). Its nominal SDF run
 passed 21/21 port-level cases. The placed post-A2 N=3 route
-(`rtl/pnr/n3/a2`) has no SPEF-annotated STA and no gate-level simulation; its
-only timing figure is OpenROAD's in-flow estimate (+4.925 ns setup slack at
-`ss_125C_1v62`). That estimator is biased optimistic: on the post-A2 N=32
-route, at the same corner and flow, it reads -0.131 ns where SPEF-annotated
-STA reads -1.798 ns, 1.667 ns more ([`rtl/README.md`](../rtl/README.md)). That
-is one measurement on another build, not a correction or a bound for the N=3
-route. Both pre-A2 routes use ideal-clock STA with four
+(`rtl/pnr/n3/a2`) meets 50 ns on constrained paths at all 15 corners of its own
+SPEF-annotated, ideal-clock STA (`rtl/sta/n3/a2`): tightest setup slack
++2.430 ns at `ss_125C_1v62` (`Fmax = 21.02 MHz`), tightest hold slack +0.338 ns
+at `ff_n40C_5v50`, with five first-stage synchronizer endpoints unconstrained.
+It has no propagated-clock STA and no gate-level simulation
+([`rtl/README.md`](../rtl/README.md#post-route-sta-of-the-post-a2-n--3-route)).
+Both pre-A2 routes use ideal-clock STA with four
 unconstrained first-stage synchronizer endpoints and partial SDF annotation
 with omitted IOPATH arcs and incomplete timing checks. The pulse width and
 read strobe are experiment controls. End-to-end program time and end-to-end
@@ -188,8 +188,9 @@ the oxide reaches neither initiation nor latch within the pre-A2 12.75 µs
 or the A2 maximum single pulse, 3.27675 ms at 20 MHz (bench plan §12). The
 3.40782 ms figure at the provisional 52 ns ideal-clock estimate is for the
 post-A2 **N=32** route (time-to-breakdown decision §7.4), not for this
-demo: the demo's own A2 route has no STA, so its range stays in cycles
-(65,535) pending its own timing. For a 1.8 V-class domain, 53 ns is a
+demo. The demo's own post-A2 route closes the 50 ns (20 MHz) period under
+ideal-clock STA, so the 3.27675 ms figure is its maximum under that estimate;
+its propagated-clock timing is not run. For a 1.8 V-class domain, 53 ns is a
 planning assumption, not a derived minimum (time-to-breakdown decision
 §7.4). At the same field and quantile, a
 partly damaged cell has `(1 − D₀)` times the fresh-cell time left to

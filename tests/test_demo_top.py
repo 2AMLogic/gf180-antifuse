@@ -153,11 +153,18 @@ class DemoTopModel(unittest.TestCase):
         basis = TABLE["corner_basis"]
         self.assertEqual(set(basis), {"digital_macro_bbox", "array_macro_bbox", "legs_bbox", "bitcell_selector_bbox",
                                       "core_and_pad_area", "site_assignment"})
-        # the post-A2 route has no SPEF-annotated STA: its worst corner is the P&R flow's own estimate
+        # the quoted timing is the SPEF-annotated STA of the placed route, read back from its report
+        sta = json.loads((ROOT / "rtl/sta/n3/a2/antifuse_digital_top.sta.report.json").read_text())["corners"]
+        setup = min(sta, key=lambda c: c["worst_slack_ns"])
+        hold = min(sta, key=lambda c: c["worst_hold_slack_ns"])
+        self.assertEqual(len(sta), 15)
+        self.assertGreaterEqual(setup["worst_slack_ns"], 0)
+        self.assertGreaterEqual(hold["worst_hold_slack_ns"], 0)
+        self.assertIn(f"+{setup['worst_slack_ns']:.3f} ns at {setup['corner']}", basis["digital_macro_bbox"])
+        self.assertIn(f"+{hold['worst_hold_slack_ns']:.3f} ns at {hold['corner']}", basis["digital_macro_bbox"])
         self.assertIn("rtl/pnr/n3/a2", basis["digital_macro_bbox"])
         self.assertIn("ss_125C_1v62", basis["digital_macro_bbox"])
-        self.assertIn("no SPEF-annotated STA", basis["digital_macro_bbox"])
-        self.assertIn("1.667 ns", basis["digital_macro_bbox"])
+        self.assertIn("No propagated-clock STA", basis["digital_macro_bbox"])
         self.assertTrue(any("undriven gate input" in item for item in TABLE["not_claimed"]))
         self.assertIn("pre-A2 route only", basis["digital_macro_bbox"])
 
