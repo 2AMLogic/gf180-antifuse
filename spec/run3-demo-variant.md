@@ -24,7 +24,8 @@ allowance adds 19 µm to the compact model's core height at N = 3.
 [Legs footprint](../layout/demo_legs/footprint.json)
 
 **Host request for the placed BL-driven baseline.** The nine-site core measures
-**423 × 521 µm (220,383 µm²)** with the routed N=3 digital macro, the routed
+**486 × 521 µm (253,206 µm²)** with the routed post-A2 N=3 digital macro
+(`rtl/pnr/n3/a2`, 274.28 µm square), the routed
 legs and the 190.71 × 510.44 µm array with its selectors. The top places
 these blocks and reserves four pad sites. Chip-level routing and signoff are open.
 Issue #595 supplied **about 0.25 mm²** as a starting figure for comparing
@@ -36,8 +37,8 @@ and permission to share pins remain open under #203.
 
 | Basis for four dedicated pads | Pad charge | Host area for placed baseline | Excess over comparison budget |
 | --- | ---: | ---: | ---: |
-| Full ring pitch (104 × 350 µm/site) | 145,600 µm² | **0.365983 mm²** | 115,983 µm² |
-| LEF cell footprint (75 × 350 µm/site) | 105,000 µm² | **0.325383 mm²** | 75,383 µm² |
+| Full ring pitch (104 × 350 µm/site) | 145,600 µm² | **0.398806 mm²** | 148,806 µm² |
+| LEF cell footprint (75 × 350 µm/site) | 105,000 µm² | **0.358206 mm²** | 108,206 µm² |
 
 Full pitch reserves the bond position. LEF charging assumes the host absorbs
 the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
@@ -323,8 +324,8 @@ needs a host-approved site and a suitable electrical rating.
 Without host signal sharing, ten signal/bias/program sites consume 0.364 mm²
 at full pitch or 0.262500 mm² at LEF footprint before power or core. For the
 BL-driven baseline with five pads (including private CS or `GATE_BIAS`),
-the placed 220,383 µm² core plus the pads totals `0.402383 mm²` (152,383 µm² over) at full pitch or
-`0.351633 mm²` (101,633 µm² over) at LEF footprint. The host also owns the
+the placed 253,206 µm² core plus the pads totals `0.435206 mm²` (185,206 µm² over) at full pitch or
+`0.384456 mm²` (134,456 µm² over) at LEF footprint. The host also owns the
 corners, seal, existing frame infrastructure and routes to the block.
 [Region I shifter connections](../design/netlists/band_i.spice) ·
 [Digital ports](../rtl/antifuse_digital_top.v) · [Supply inventory](supply-domains-decision.md) ·
@@ -391,7 +392,7 @@ committed stream. The largest empty region below is the area returned by
 The array contains whitespace, but a 54 × 242 µm column offers only
 13,068 µm² against 16,727.20 µm² of drawn union area in the existing stream.
 Fitting it requires geometry changes. The top measurement includes reservation
-geometry and the pad strip (423 × 881 µm extent), so its utilization cannot
+geometry and the pad strip (486 × 881 µm extent), so its utilization cannot
 establish routing density. [Placement generator](../layout/demo_top/generate_demo_top.py)
 
 - **Measured compact-model inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes

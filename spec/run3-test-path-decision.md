@@ -256,7 +256,8 @@ the eight die-level density minimums every standalone block reports.
 - No measurement. The pad leakage is the PDK diode model's; the switch
   stresses and the floor are schematic-level or lumped-RC readings.
 - **Placement in the demo top**: the block is verified alone. It fits the
-  free 211 x 221 um above the digital macro in `demo_top`'s left column, but
+  free 274 x 158 um above the post-A2 digital macro in `demo_top`'s left
+  column, but
   is not placed, routed to `BLG_I` and `PROG_EN`, or re-checked there.
 - The load the seven gates add to `PROG_EN` (seven 1 x 0.28 um NMOS and
   2 x 0.28 um PMOS gates) is not in the digital macro's characterized

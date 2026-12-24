@@ -332,6 +332,8 @@
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
     "No final density fill (#725); the full demo_top LVS request (#723) compares the digital macro, legs and array together on this stream.",
     "Programming yield, read margin and the electrical behavior of anything placed here.",
+    "No SPEF-annotated STA for the post-A2 route: its timing is OpenROAD's in-flow estimate (corner_basis.digital_macro_bbox).",
+    "No connection for the post-A2 ports bd_detect, pump_en and pump_ready: pins of the placed macro and nothing else here (the front end is #818's; the external F1 configuration has no pump).",
     "PR #599's figures are a citation from its branch, not a ratified sizing."
   ],
   "placement": {

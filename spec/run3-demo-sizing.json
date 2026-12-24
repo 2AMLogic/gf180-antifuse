@@ -111,12 +111,12 @@
     "n": 3,
     "bits": 9,
     "core_outline_um": [
-      423,
+      486,
       521
     ],
-    "core_area_um2": 220383,
-    "charged_area_um2": 365983,
-    "lef_cell_charged_area_um2": 325383
+    "core_area_um2": 253206,
+    "charged_area_um2": 398806,
+    "lef_cell_charged_area_um2": 358206
   },
   "target_site_assignment": {
     "rule": "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin",
@@ -649,14 +649,14 @@
   "standalone_bits_in_budget": 0,
   "provenance": {
     "schema_version": 1,
-    "host_id": "host-6e7687a1",
+    "host_id": "host-983a5d35",
     "os": {
       "system": "Linux",
-      "release": "7.0.0-44-generic",
+      "release": "7.0.0-1018-aws",
       "machine": "x86_64"
     },
-    "python_version": "3.12.3",
-    "klt_version": "0.9.2.dev111+g978f7464fae1",
+    "python_version": "3.13.18",
+    "klt_version": "0.10.11.dev996+gb83f9a0a2bd5",
     "klayout_version": "0.30.14",
     "paths": {
       "Gmin": {
@@ -749,7 +749,7 @@
       "pnr_report": "sha256:3ecb11f062da5d1545c76898b57bf33fa9abee06824b2b375c52cd9e6d0dfa18",
       "economy_report": "sha256:2aacbb5a886a3853636101bd6a2642ec542c4aab30c337fa0cb2e6fd9c4fc762",
       "pad_table": "sha256:2d3aa00f1f69dc21567d7ccac0f348eae6f5f7f195782017237af6b5915f16b9",
-      "placed_pad_table": "sha256:71bc04128aa166124a87f41a9d8f7c1484350f3c99ae0938fccf88ae0de77b5f",
+      "placed_pad_table": "sha256:c3c4942eae9f0032de4cafb73f73119d51c324bb3ff832f7ffad025eaad81ad2",
       "regions": "sha256:f8167600e3deca405169180d8b9dec3604928805264439e2a0ec1459ee2661fa"
     }
   }

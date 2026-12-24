@@ -27,12 +27,12 @@ ratification.
 | Demo variant and sizing (#595) | closed; PR #599 merged 2026-12-03 | `spec/run3-demo-variant.md`, `spec/run3-demo-sizing.json` |
 | 3 x 3 array with its selectors (#633) | closed | `layout/array_3x3/` |
 | Program and read legs (#634) | closed | `layout/demo_legs/`, `sim/demo-legs-post-layout/` |
-| Demo top checks (#636), routing (#722), intended-top LVS (#723) | closed; standalone LVS matches all 5,132 devices, 2,364 nets and 16 pins | `layout/demo_top/README.md`, PRs #703, #734 and #736 |
+| Demo top checks (#636), routing (#722), intended-top LVS (#723) | closed; standalone LVS matches all 9,412 devices, 4,178 nets and 16 pins on the post-A2 macro (#820) | `layout/demo_top/README.md`, PRs #703, #734 and #736 |
 | Host pad and supply wiring (#724) | open, `loom:blocked` | waits on the host handoff under #203 |
 | Fill and final die checks (#725) | open, `loom:blocked` | waits on #724 and #448 |
 
-With four dedicated pads the demo measures 0.365983 mm² at full ring pitch or
-0.325383 mm² by LEF footprint, both over the 0.25 mm² figure. Host pad and
+With four dedicated pads the demo measures 0.398806 mm² at full ring pitch or
+0.358206 mm² by LEF footprint, both over the 0.25 mm² figure. Host pad and
 supply wiring, fill and the final die checks are pending before pre-GDS
 disclosure review.
 

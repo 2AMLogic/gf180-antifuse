@@ -2,7 +2,10 @@
 
 `demo_top.gds` places and routes the intra-core and dedicated-pad connections
 of what the 3 × 3 SPI-addressed antifuse demo needs between its pads, in one
-core, with the digital macro re-sized for nine bits. The 16 previously open
+core, with the digital macro re-sized for nine bits. The digital block is the
+**post-A2** N = 3 route, `rtl/pnr/n3/a2/antifuse_digital_top.gds`, the one
+that carries the `bd_detect` input (issue #820); the pre-A2 route
+`rtl/pnr/n3/` is no longer placed here. The 16 previously open
 intra-core and dedicated-pad connections are routed on top-level Metal2–Metal5
 and Via2–Via4 (issue #722); host-owned pad wiring (#724) and final density
 fill (#725) remain open. The full-block LVS matches the 16-pin intended circuit on this stream.
@@ -13,15 +16,18 @@ ratification hold and not on `main` when this was generated: its pad counts
 and charging conventions are cited from that branch, not restated as ratified.
 
 **Measured result: with the array as drawn, the demo does not fit the
-0.25 mm² budget.** The core is 423 × 521 µm and the four dedicated pads bring
-that to 0.365983 mm² at full ring pitch or 0.325383 mm² at LEF cell footprint.
+0.25 mm² budget.** The core is 486 × 521 µm and the four dedicated pads bring
+that to 0.398806 mm² at full ring pitch or 0.358206 mm² at LEF cell footprint.
 PR #599's 0.239232 / 0.198632 mm² assumed both the N = 32 digital macro and a
-compact selector stack that the committed `array_3x3` does not have.
+compact selector stack that the committed `array_3x3` does not have. The
+post-A2 macro is 274.28 µm square against the pre-A2 route's 211.19 µm, which
+widens the core from 423 to 486 µm (+32,823 µm²); it still fits the 521 µm
+height the array sets.
 
 Generated — do not edit:
 
-- `demo_top.gds` — top cell `demo_top` (klt 0.9.2 stream): core 423 × 521 µm,
-  overall extent 423 × 881 µm including the reserved pad strip; three placed
+- `demo_top.gds` — top cell `demo_top` (klt 0.9.2 stream): core 486 × 521 µm,
+  overall extent 486 × 881 µm including the reserved pad strip; three placed
   blocks, `digital_n3`, `legs` and `array_3x3`.
 - `pad_table.json` — the machine-readable pad table, placement, per-site split
   axes and area under both pad-charging conventions.
@@ -74,17 +80,30 @@ Coordinates are µm in the top cell, origin at the core's lower-left corner.
 
 | Block | Where | What |
 |---|---|---|
-| `antifuse_digital_top` at N = 3 | x 5, y 84 → 211.19 µm square | The routed nine-bit macro, `rtl/pnr/n3/antifuse_digital_top.gds`; measured and characterized in [`rtl/characterization/REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md). |
-| `demo_legs` | x 39, y 5 → 143.92 × 68.80 µm | The program and read legs with their interlocks and join, **placed as drawn** ([`layout/demo_legs`](../demo_legs/README.md), issue #634): the measured block in place of PR #599's 200 × 50 µm allowance. Connected to `digital_n3`, `array_3x3` and its three dedicated pads (`VPP`, `VCLAMP`, `IREF`) on top-level Metal3–Metal5 (#722). |
-| `array_3x3` | x 232, y 5 → 190.71 × 510.44 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
+| `antifuse_digital_top`, post-A2, N = 3 | x 5, y 84 → 274.28 µm square, placed `mirror_y` | The routed nine-bit macro with the `bd_detect` input, `rtl/pnr/n3/a2/antifuse_digital_top.gds`; its DRC and LVS were run on the Spot batch fleet and are re-read by `tests/test_post_a2_builds.py` ([`rtl/README.md`](../../rtl/README.md), #820). That route brings its 24 Metal2 signal pins out on its south edge, so the block is flipped and they face the corridor above it, where the routes leave. Its SPEF-annotated STA is not run: [`REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md) times the pre-A2 route only. |
+| `demo_legs` | x 70, y 5 → 143.92 × 68.80 µm | The program and read legs with their interlocks and join, **placed as drawn** ([`layout/demo_legs`](../demo_legs/README.md), issue #634): the measured block in place of PR #599's 200 × 50 µm allowance, centred under the macro. Connected to `digital_n3`, `array_3x3` and its three dedicated pads (`VPP`, `VCLAMP`, `IREF`) on top-level Metal3–Metal5 (#722). |
+| `array_3x3` | x 295, y 5 → 190.71 × 510.44 µm | The nine cells and their six selector pairs, placed **as drawn** by [`layout/array_3x3`](../array_3x3/README.md) (issue #633): Gmin (`cell_candidate1`) on even `row + col`, G2x (`cell_candidate1_Amin_G2x`) on odd, access held at Amin, cells at the Region I pitch of 12 × 9 µm. Each site's split levels are in `site_assignment.sites`; nothing is averaged. |
 | Dedicated pad sites | y −360 → −10, x 0–416 | Four bare pads (Metal5, 60 µm opening, label) at the template footprint, one per 104 × 350 µm ring position, routed to `legs.VPP`, `array_3x3.VDDH_I`, `legs.VCLAMP` and `legs.IREF` (#722). |
 
 The composed stream is verified after every run by reading it back with
 KLayout: all three blocks lie inside the core without overlapping, each sits
-where the table says, and the extent is 423 × 881 µm (`verification` in the
+where the table says, the digital instance carries its `mirror_y` placement,
+the deep well and guard ring `isolate_digital.py` drew stand in the relation
+the pad table records, and the extent is 486 × 881 µm (`verification` in the
 pad table). The legs are 18.8 µm taller than the allowance they replace, so
-the macro sits 19 µm higher; the left column stays shorter than the array
-and the core is unchanged at 423 × 521 µm.
+the macro sits 19 µm higher. The left column, 354 µm with the post-A2 macro,
+stays shorter than the array's 511 µm: the macro widens the core and leaves
+158 µm above it, where every digital route leaves.
+
+**Where the routes run.** The route levels are derived from the placed blocks'
+edges (`route_levels` in `generate_demo_top.py`), not typed in: the digital
+pins step up Metal2 → Via2 → Metal3 → Via3 → Metal4 in a staircase at y 360 and
+361, above the macro's north edge at 358.28; the six row and column selects run
+north on Metal4 to their array channel rows (y 492.69 to 507.69) and turn east
+on Metal5, the three leg control and sense nets return west on Metal5 at y 365
+to 369, and the leg channel (y 76 to 82) and the east channel (x 281.5 to
+291.5, between the macro's east edge at 279.28 and the array at 295) carry the
+rest. Re-placing a block moves its routes with it.
 
 ## Pad table
 
@@ -111,13 +130,14 @@ count drops to 3; the 14 host-shared pads are unchanged.
 
 ## Area under both conventions
 
-Area is geometry (PVT-independent); the one corner-dependent input is the
-digital route's optimization corner, `ss_125C_1v62`.
+Area is geometry (PVT-independent). The digital block's one corner-dependent
+input is its route's timing corner, which for the post-A2 route is OpenROAD's
+in-flow `ss_125C_1v62` estimate, not a SPEF-annotated STA (`corner_basis`).
 
 | Core | Core (µm²) | Full ring pitch, 4 × 104 × 350 (mm²) | LEF footprint, 4 × 75 × 350 (mm²) | Within 0.25 mm² |
 |---|---:|---:|---:|---|
-| **Measured: N = 3 macro + `array_3x3` as drawn** (423 × 521) | 220,383 | **0.365983** | **0.325383** | no / no |
-| PR #599's model with the N = 3 macro (286 × 282) | 80,652 | 0.226252 | 0.185652 | yes / yes |
+| **Measured: post-A2 N = 3 macro + `array_3x3` as drawn** (486 × 521) | 253,206 | **0.398806** | **0.358206** | no / no |
+| PR #599's model with the post-A2 N = 3 macro (349 × 345) | 120,405 | 0.266005 | 0.225405 | no / yes |
 | PR #599, N = 32 macro (308 × 304) | 93,632 | 0.239232 | 0.198632 | yes / yes |
 
 The second row is what the sizing model predicts if the six selector pairs
@@ -125,7 +145,7 @@ pack into a 54 × 242 µm column at their cell footprints; `array_3x3` as drawn
 is 190.71 × 510.44 µm (its selectors sit in six 80 µm strips inherited from
 the 32 × 32 generator), so that core cannot be built from the committed macro.
 The same model reproduces PR #599's 308 × 304 µm core when fed the N = 32
-footprint (`tests/test_demo_top.py`). Closing the 115,983 / 75,383 µm² gap to
+footprint (`tests/test_demo_top.py`). Closing the 148,806 / 108,206 µm² gap to
 the budget is a sizing decision for PR #599 and the array generator
 (`layout/array_3x3/README.md`, "Outline against the sizing proposal"), not
 something this top can do by placement.
@@ -133,7 +153,8 @@ something this top can do by placement.
 ## Supply integration comparison and #636 handoff (#639)
 
 All rows below hold the **same leg topology** (committed BL-driven 6 V-tier
-`demo_legs` + `array_3x3` + `digital_n3`, measured core **220,383 µm²**) fixed
+`demo_legs` + `array_3x3` + the post-A2 `digital_n3`, measured core
+**253,206 µm²**) fixed
 so pad and pump deltas never mix leg topologies. No pinned routed GDS macro
 exists yet for the supplier's HV pump (`2AMLogic/gf180-charge-pump#147`, PR
 #173 @ `dfb683c7` is a schematic netlist with a non-physical first-order
@@ -144,13 +165,13 @@ with an external fallback pad is `1,890 µm²` (`pg_n10` 9 × 24 µm + `ls_hv10`
 
 | Variant (same BL-driven topology) | Dedicated | Probe-only | Shared | `GATE_BIAS` | Full pitch known (µm²) | Δ full known (µm²) | Full w/ PR #173 est. + iso LB (µm² / Δ) | LEF known (µm²) | Δ LEF known (µm²) | LEF w/ PR #173 est. + iso LB (µm² / Δ) | Packaged ext. prog? |
 |---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|---|
-| **`external_f1` (selected for #636)** | 4 | 0 | 14 | 0 | **365,983** | 0 | 365,983 (`0`) | **325,383** | 0 | 325,383 (`0`) | **yes** |
-| `external_f1_gate_bias` | 5 | 0 | 14 | 1 | 402,383 | +36,400 | 402,383 (`+36,400`) | 351,633 | +26,250 | 351,633 (`+26,250`) | **yes** |
-| `pump_f1_bonded_fallback` (**0 pads saved**) | 4 | 0 | 14 | 0 | 365,983 + `A_add` | `+A_add` | 787,037 (`+421,054`, **increase**) | 325,383 + `A_add` | `+A_add` | 746,437 (`+421,054`, **increase**) | **yes** (if iso ≤ 50 µA) |
-| `pump_f2_probe_only_charged` | 3 | 1 (charged) | 14 | 0 | 365,983 + `A_add` | `+A_add` | 787,037 (`+421,054`, **increase**) | 325,383 + `A_add` | `+A_add` | 746,437 (`+421,054`, **increase**) | **no** |
-| `pump_f2_probe_only_free` | 3 | 1 (free?) | 14 | 0 | 329,583 + `A_add` | `+A_add - 36,400` | 750,637 (`+384,654`, **increase**) | 299,133 + `A_add` | `+A_add - 26,250` | 720,187 (`+394,804`, **increase**) | **no** |
-| `pump_only_f4` (**`VPP` omitted, −1 pad**) | 3 | 0 | 14 | 0 | 329,583 + `A_add` | `+A_add - 36,400` | 748,747 (`+382,764`, **increase**) | 299,133 + `A_add` | `+A_add - 26,250` | 718,297 (`+392,914`, **increase**) | **no** |
-| `pump_only_f4_gate_bias` | 4 | 0 | 14 | 1 | 365,983 + `A_add` | `+A_add` | 785,147 (`+419,164`, **increase**) | 325,383 + `A_add` | `+A_add` | 744,547 (`+419,164`, **increase**) | **no** |
+| **`external_f1` (selected for #636)** | 4 | 0 | 14 | 0 | **398,806** | 0 | 398,806 (`0`) | **358,206** | 0 | 358,206 (`0`) | **yes** |
+| `external_f1_gate_bias` | 5 | 0 | 14 | 1 | 435,206 | +36,400 | 435,206 (`+36,400`) | 384,456 | +26,250 | 384,456 (`+26,250`) | **yes** |
+| `pump_f1_bonded_fallback` (**0 pads saved**) | 4 | 0 | 14 | 0 | 398,806 + `A_add` | `+A_add` | 819,860 (`+421,054`, **increase**) | 358,206 + `A_add` | `+A_add` | 779,260 (`+421,054`, **increase**) | **yes** (if iso ≤ 50 µA) |
+| `pump_f2_probe_only_charged` | 3 | 1 (charged) | 14 | 0 | 398,806 + `A_add` | `+A_add` | 819,860 (`+421,054`, **increase**) | 358,206 + `A_add` | `+A_add` | 779,260 (`+421,054`, **increase**) | **no** |
+| `pump_f2_probe_only_free` | 3 | 1 (free?) | 14 | 0 | 362,406 + `A_add` | `+A_add - 36,400` | 783,460 (`+384,654`, **increase**) | 331,956 + `A_add` | `+A_add - 26,250` | 753,010 (`+394,804`, **increase**) | **no** |
+| `pump_only_f4` (**`VPP` omitted, −1 pad**) | 3 | 0 | 14 | 0 | 362,406 + `A_add` | `+A_add - 36,400` | 781,570 (`+382,764`, **increase**) | 331,956 + `A_add` | `+A_add - 26,250` | 751,120 (`+392,914`, **increase**) | **no** |
+| `pump_only_f4_gate_bias` | 4 | 0 | 14 | 1 | 398,806 + `A_add` | `+A_add` | 817,970 (`+419,164`, **increase**) | 358,206 + `A_add` | `+A_add` | 777,370 (`+419,164`, **increase**) | **no** |
 
 **Selected configuration for #636 (2026-12-16 GDS target): `external_f1`**
 (`demo_top.gds`, 4 dedicated pads `VPP`/`VDDH_I`/`VCLAMP`/`IREF` + 14
@@ -177,21 +198,33 @@ pad). Electrical evidence lives in
   full-block LVS verifies separate `VSS` and `VSS_ANALOG` on this block.
   Their eventual connection at the host remains OI-6.
 - Programming yield, read margin, and the electrical behavior of anything
-  placed here. The digital macro's own timing at every corner is in
-  `REPORT_N3.md`; its `ss_125C_1v62` setup result is closed there, and
-  `provenance.input_hashes.digital_n3` in `pad_table.json` binds this
-  placement to that route.
+  placed here. The post-A2 digital macro has no SPEF-annotated STA or
+  gate-level simulation yet: [`REPORT_N3.md`](../../rtl/characterization/REPORT_N3.md)
+  times the pre-A2 route, and the post-A2 route's own timing is OpenROAD's
+  in-flow estimate (+4.925 ns of setup at `ss_125C_1v62`, its worst corner,
+  under the request's 6.0 ns margin). `provenance.input_hashes.digital_n3` in
+  `pad_table.json` binds this placement to the post-A2 route's GDS.
+- Any connection for `bd_detect`, `pump_en` or `pump_ready`. The post-A2
+  route's three new ports are pins of the placed macro and nothing else here:
+  the breakdown front end and its top-level connection are #818's, and the
+  selected external-VPP configuration has no pump for `pump_en` to drive or
+  `pump_ready` to listen to. The route's own netlist leaves `pump_ready`
+  unconnected.
 
 ## Standalone findings
 
 **Not ready for pre-GDS disclosure review.** Checked routed cell `demo_top`,
 standalone GDS SHA-256
+`cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be`, the
+first stream on the post-A2 N = 3 macro (#820; same routes and isolation as
+before on a re-floorplanned core). The previous stream, which placed the
+pre-A2 macro, was
 `3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6` (1 nm cell
-migration, #858; previous pre-migration routed stream on issue #723 was
+migration, #858; the pre-migration routed stream on issue #723 was
 `9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10`, adding
 `boundary__boundary` labels, digital DNWELL isolation, and an outer P+
-substrate guard ring tied through Metal1–Metal5 to `VSS_ANALOG` on metal
-island 14; the historical routed baseline of issue #722 was
+substrate guard ring tied through Metal1–Metal5 to `VSS_ANALOG`, on metal
+island 14 of that stream; the historical routed baseline of issue #722 was
 `d928fb5e0c20b759a6659e8f575b9ace198a107f0a447c7ae8c2c0d4a5db82d4`, without
 boundary labels, well isolation, or that guard ring; the placed baseline from
 PR #703 was `d0c26f82d436e8613dbc3bcf4d6939a192a05a2a` /
@@ -199,18 +232,18 @@ PR #703 was `d0c26f82d436e8613dbc3bcf4d6939a192a05a2a` /
 This revision reserves a bench VPP pad for the program leg and three further
 dedicated sites for VDDH_I, VCLAMP and IREF. Changing to an integrated supply
 under #637 or #639 requires checking the resulting top. The generator's readback and the
-0/0 reservation boxes give a 423 × 521 µm core and four 104 × 350 µm ring sites.
+0/0 reservation boxes give a 486 × 521 µm core and four 104 × 350 µm ring sites.
 The pinned GF180D `gf180mcu_fd_io__asig_5p0.lef` declares SIZE 75 BY 350 µm.
-The resulting totals exceed the 250,000 µm² budget by 115,983 µm² at full
-pitch and 75,383 µm² at LEF footprint.
-The 423 × 881 µm envelope includes the pad strip.
+The resulting totals exceed the 250,000 µm² budget by 148,806 µm² at full
+pitch and 108,206 µm² at LEF footprint.
+The 486 × 881 µm envelope includes the pad strip.
 
 | Check on this GDS | Result | Attribution |
 |---|---|---|
-| [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 84 exercised rules | Unchanged from the placed baseline (0 new markers from top-level routing). The report lists the exercised rules, inapplicable layers and unmodeled rules. |
-| [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | Unchanged from the placed baseline (0 new spacing, width, via, enclosure or antenna markers from top-level routing; `VCLAMP` uses a Metal3 pad-channel bridge to stay within `ANT.16_i_ANT.6`). `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
-| [Full-block LVS](lvs_report.json) | `match`, 0 errors | All 5,132 devices, 2,364 nets and 16 anchored boundary pins match in a single fully flattened comparison. Both input hashes are recorded. |
-| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Seven supplies, one island each; eight ties checked over 87 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
+| [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 84 exercised rules | Unchanged from the pre-A2 stream (0 new markers from top-level routing or the larger macro). The report lists the exercised rules, inapplicable layers and unmodeled rules. |
+| [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | Unchanged from the pre-A2 stream (0 new spacing, width, via, enclosure or antenna markers from top-level routing; `VCLAMP` uses a Metal3 pad-channel bridge to stay within `ANT.16_i_ANT.6`). `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
+| [Full-block LVS](lvs_report.json) | `match`, 0 errors | All 9,412 devices, 4,178 layout nets and 16 anchored boundary pins match in a single fully flattened comparison; the reference names one empty net more, `PUMP_READY`. Both input hashes are recorded. |
+| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Seven supplies, one island each; eight ties checked over 103 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
 | [wafer.space precheck of the composed quarter slot](precheck/README.md) | Rejected (placed baseline `d0c26f82`) | Separate die, hash, deck pin, stage results and frame-only control from the earlier placed revision in the linked report; filled-die precheck is tracked in #725. |
 
 The hierarchy contains Candidate 1 and its G2x split. It contains no
@@ -219,9 +252,9 @@ finding for [#338](https://github.com/2AMLogic/gf180-antifuse/issues/338).
 
 ### Intended connections and extracted metal
 
-The [generated reference](reference.spice) instantiates the N=3 digital
+The [generated reference](reference.spice) instantiates the post-A2 N=3 digital
 macro, legs and array separately in `demo_top`, the complete intended
-circuit. Yosys reads the routed Verilog's 420 gate
+circuit. Yosys reads the routed Verilog's 815 gate
 instances. Their pin order and transistor circuits come from the repository-pinned
 7-track library SPICE (SHA-256 `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`).
 The two analog references supply their own device circuits. The
@@ -243,9 +276,9 @@ All three requests anchor the declared pins and enforce their count.
 
 | Request | Transistor-level scope | Matching devices | Layout / reference nets | Anchored pins |
 |---|---|---:|---:|---:|
-| [Complete](lvs_request.json) | N=3 macro, legs and array | 5,132 | 2,364 / 2,364 | 16 / 16 |
-| [Digital diagnostic](lvs_digital_request.json) | N=3 macro, with 9-pin legs and 11-pin array boxes | 5,022 | 2,311 / 2,311 | 16 / 16 |
-| [Analog diagnostic](lvs_analog_request.json) | Legs and array, with a 23-pin digital box | 110 | 84 / 84 | 14 / 14 |
+| [Complete](lvs_request.json) | post-A2 N=3 macro, legs and array | 9,412 | 4,178 / 4,179 | 16 / 16 |
+| [Digital diagnostic](lvs_digital_request.json) | post-A2 N=3 macro, with 9-pin legs and 11-pin array boxes | 9,302 | 4,125 / 4,126 | 16 / 16 |
+| [Analog diagnostic](lvs_analog_request.json) | Legs and array, with a 26-pin digital box | 110 | 87 / 87 | 14 / 14 |
 
 **Return connectivity.** The prior routed stream had no deep N-well.
 The metal returns were separate, but both domains contacted the p-substrate.
@@ -285,58 +318,65 @@ at least one error before writing or accepting the summary.
 
 | Scratch fault | Metal probe | Full LVS | Digital diagnostic | Analog diagnostic |
 |---|---|---|---|---|
-| Cut the Metal4 row-select route at (119.8, 400) | `digital_n3.row_onehot[0]` and `array_3x3.RSEL_0` split into singleton islands | 4 errors, including a split net | 2 errors | 4 errors |
-| Bridge digital `VSS` to `VSS_ANALOG` on Metal5 | The two return groups join on one six-label island | 12,829 errors, including a declared pin short and 15 pins against 16 | 5 errors | 3 errors |
+| Cut the Metal4 row-select route at (139.96, 433) | `digital_n3.row_onehot[0]` and `array_3x3.RSEL_0` split into singleton islands | 4 errors, including a split net | 2 errors | 4 errors |
+| Bridge digital `VSS` to `VSS_ANALOG` on Metal5 | The two return groups join on one six-label island | 23,746 errors, including a declared pin short and 15 pins against 16 | 5 errors | 3 errors |
 
 The [endpoint probe](probe_endpoints.py) resolves pin islands independently
 of LVS: it traverses Metal1–Metal5 and their four via
-layers in the standalone GDS. Across the 63 block, pad and boundary labels, the routed GDS
+layers in the standalone GDS. Across the 66 block, pad and boundary labels, the routed GDS
 partitions cleanly into **21 intended pairs, four triples, one four-pin
 return island (`legs.VSS`, `array_3x3.VSS`, `array_3x3.PLG_I`,
-`boundary.VSS_ANALOG`) and five isolated singletons** — closing all
-16 opens measured on the placed baseline (where all 47 block and pad pins
-were singletons) with zero shorts or swapped bits, and placing every
-boundary label on the island it names (`tests/test_demo_top.py`).
+`boundary.VSS_ANALOG`) and eight isolated singletons** — closing all
+16 opens (on the placed baseline every block and pad pin was a singleton)
+with zero shorts or swapped bits, and placing every
+boundary label on the island it names (`tests/test_demo_top.py`). Five of
+the singletons are the unused digital outputs; the other three are the
+post-A2 ports `bd_detect`, `pump_en` and `pump_ready`, which nothing joins
+here (see "Not claimed").
 [Coordinates and layers](endpoints.json)
 
 | Expected endpoints | Observed metal islands | Disposition |
 |---|---|---|
-| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1304→1304, 1632→1632, 1634→1634 | Connected (3 of 3) |
-| Digital `col_onehot[0,1,2]` → array `CSEL_0,1,2` | 26→26, 53→53, 424→424 | Connected (3 of 3) |
-| Digital `prog_en` / `read_en` → legs `PROG_EN` / `READ_EN` | 432→432, 1238→1238 | Connected (2 of 2) |
-| Legs `RDATA` → digital `sense_in` | 1530→1530 | Connected |
-| Legs `BLG_I` → array `BLG_I` | 35→35 | Connected |
-| Legs `VSS` → array `VSS` ← array `PLG_I` ← boundary `VSS_ANALOG` | 14→14←14←14 | Connected on metal (4-label return island). Separate from digital `VSS` (52) on metal. |
+| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1528→1528, 2671→2671, 2860→2860 | Connected (3 of 3) |
+| Digital `col_onehot[0,1,2]` → array `CSEL_0,1,2` | 26→26, 54→54, 309→309 | Connected (3 of 3) |
+| Digital `prog_en` / `read_en` → legs `PROG_EN` / `READ_EN` | 294→294, 35→35 | Connected (2 of 2) |
+| Legs `RDATA` → digital `sense_in` | 2551→2551 | Connected |
+| Legs `BLG_I` → array `BLG_I` | 36→36 | Connected |
+| Legs `VSS` → array `VSS` ← array `PLG_I` ← boundary `VSS_ANALOG` | 11→11←11←11 | Connected on metal (4-label return island). Separate from digital `VSS` (53) on metal. |
 | Dedicated pads `VPP`, `VDDH_I`, `VCLAMP`, `IREF` → legs `VPP`, array `VDDH_I`, legs `VCLAMP`, legs `IREF` → boundary | 3→3→3, 23→23→23, 2→2→2, 1→1→1 | Connected (4 of 4) |
-| Boundary `VDD`, `LEG_VDD`, `VSS`, `VSS_ANALOG`, `VDDL` | 56, 15, 52, 14, 22 | Five labels on five islands: digital `VDD` ≠ `LEG_VDD`, digital `VSS` ≠ the analog return |
-| Boundary `SCLK`, `CS_N`, `MOSI`, `MISO`, `MISO_OE`, `CLK`, `RST_N` | 1282, 1629, 1630, 1628, 1150, 591, 1585 | Each on its macro pin's island; `MISO` (1628) and `MISO_OE` (1150) apart |
+| Boundary `VDD`, `LEG_VDD`, `VSS`, `VSS_ANALOG`, `VDDL` | 57, 13, 53, 11, 22 | Five labels on five islands: digital `VDD` ≠ `LEG_VDD`, digital `VSS` ≠ the analog return |
+| Boundary `SCLK`, `CS_N`, `MOSI`, `MISO`, `MISO_OE`, `CLK`, `RST_N` | 2743, 2839, 2836, 2742, 2663, 1353, 2739 | Each on its macro pin's island; `MISO` (2742) and `MISO_OE` (2663) apart |
+| Macro pins `bd_detect`, `pump_en`, `pump_ready` | 2756, 1358, 2858 | Three isolated singletons: unconnected post-A2 ports, each on its own pin's island |
 
 **Supply pairs.** The routed DEF declares `VDD (PIN VDD) (* VNW) (* VDD)`
-and `VSS (PIN VSS) (* VPW) (* VSS)`. On metal, all 1,867 placed library
-instances (including physical-only cells) reach the digital macro's own VDD
-island 56 and VSS island 52 at their same-name Metal1 rail labels, where the
+and `VSS (PIN VSS) (* VPW) (* VSS)`. On metal, all 3,267 placed library
+instances (the route's 815 netlist instances and its 2,452 physical-only tap,
+endcap and filler cells) reach the digital macro's own VDD
+island 57 and VSS island 53 at their same-name Metal1 rail labels, where the
 boundary labels `VDD` and `VSS` sit. Host DVDD/DVSS → digital VDD/VSS await
 host routing (#724). VNW and VPW are bound within the reference library
 according to the DEF and excluded as independent pin expectations under
 [#484](https://github.com/2AMLogic/gf180-antifuse/pull/484) and
 [#631](https://github.com/2AMLogic/gf180-antifuse/issues/631).
 
-Legs VDD (island 15) is LEG_VDD. Array VDDL (22) is VDDL. The analog reference
-exposes separate supply pins and joins the two analog returns (island 14,
+Legs VDD (island 13) is LEG_VDD. Array VDDL (22) is VDDL. The analog reference
+exposes separate supply pins and joins the two analog returns (island 11,
 labelled `VSS_ANALOG`). Assignment of each positive rail and the analog
 return to a host pad is unresolved. The layout and reference both keep those
-three external nodes separate from digital VDD (56) and VSS (52) on metal,
+three external nodes separate from digital VDD (57) and VSS (53) on metal,
 and full LVS confirms the same partition with body connectivity included.
 [Supply inventory, OI-2, OI-6 and OI-8](../../spec/supply-domains-decision.md)
 
-**Host boundary.** The host supplies SCLK→sclk (1282), CS_N→cs_n (1629),
-MOSI→mosi (1630), clk→clk (591) and rst_n→rst_n (1585). Digital miso (1628)
-and miso_oe (1150) are separate data and output-enable inputs to the host
+**Host boundary.** The host supplies SCLK→sclk (2743), CS_N→cs_n (2839),
+MOSI→mosi (2836), clk→clk (1353) and rst_n→rst_n (2739). Digital miso (2742)
+and miso_oe (2663) are separate data and output-enable inputs to the host
 MISO driver. The host must release the pad when the synchronized select
 deasserts. The six physical signal pads and four DVDD/four DVSS pads belong to
 the host and their wires are absent from the standalone GDS. Digital busy
-(1541), row_sel (1335, 1389) and col_sel (1203, 1455) have no assigned host
-pads. [Pad table](pad_table.json) · [Output-enable logic](../../rtl/antifuse_spi_regs.v)
+(1996), row_sel (2146, 2264) and col_sel (2516, 2383) have no assigned host
+pads, and the post-A2 ports `bd_detect` (2756), `pump_en` (1358) and
+`pump_ready` (2858) have neither a pad nor a route on this top.
+[Pad table](pad_table.json) · [Output-enable logic](../../rtl/antifuse_spi_regs.v)
 
 ### Supply and well-tie ERC
 
@@ -356,7 +396,7 @@ drawing-purpose texts (`label_layer` `36/0`, `42/0` and `81/0`), the same
 sixteen texts the complete LVS request reads. That is what keeps a child's
 local pin name from splitting a boundary name: the legs' own `VDD` and `VSS`
 pin texts sit on the `LEG_VDD` and `VSS_ANALOG` islands and the digital cells
-carry their own `VDD` and `VSS` pin texts on `34/10` (1,867 each), none of
+carry their own `VDD` and `VSS` pin texts on `34/10` (3,267 each), none of
 which the spec reads. Each name resolves to exactly one labelled island.
 
 **Ties.** A tap is a Contact 33/0 cut in Comp 22/0 and its implant, wired to
@@ -365,8 +405,8 @@ body it graded:
 
 | Tie | Region selected | Bodies | Net |
 |---|---|---:|---|
-| `digital_nwell_vdd` | Nwell 21/0 shapes touching DNWELL 12/0 | 24 rows | `VDD` |
-| `digital_lvpwell_vss` | LVPWELL 204/0 shapes touching DNWELL | 25 rows | `VSS` |
+| `digital_nwell_vdd` | Nwell 21/0 shapes touching DNWELL 12/0 | 32 rows | `VDD` |
+| `digital_lvpwell_vss` | LVPWELL 204/0 shapes touching DNWELL | 33 rows | `VSS` |
 | `legs_nwell_leg_vdd` | Nwell outside DNWELL, touching no Dualgate 55/0, inside the legs footprint | 17 wells | `LEG_VDD` |
 | `legs_nwell_vpp` | Nwell outside DNWELL, touching Dualgate, inside the legs footprint | 3 wells | `VPP` |
 | `array_nwell_vddl` | as `legs_nwell_leg_vdd`, inside the array footprint | 6 wells | `VDDL` |
@@ -379,8 +419,8 @@ splits the digital rows from the analog wells, and Dualgate, the 5 V/6 V
 thick-oxide marker, splits the 6 V PMOS bodies (`pfet_06v0`) from the 3.3 V
 ones (`pfet_03v3`). No layer separates the legs from the array, so the four
 analog classes also select by the block's measured footprint
-(`well_requires_boxes`: [39, 5, 182.92, 73.8] and [232, 5, 422.63, 515.36]
-µm). The selections are complementary: the five Nwell classes grade all 62
+(`well_requires_boxes`: [70, 5, 213.92, 73.8] and [295, 5, 485.71, 515.44]
+µm). The selections are complementary: the five Nwell classes grade all 70
 merged Nwell shapes exactly once. The nets follow [the generated
 reference](reference.spice): `demo_legs` ties its 3.3 V PMOS bodies to the
 pin `demo_top` names `LEG_VDD`, the program leg ties its 6 V PMOS bodies to
@@ -408,11 +448,11 @@ island (the [array generator's
 convention](../array_32x32/README.md)), not a biased tub: their N+ contacts
 are the capacitor's plate terminal. The spec names the class
 `capacitor_lvpwell_marker` in `ties_disclosure.undeclared_classes` and the
-report records it `inapplicable`. The other 25 of the 34 LVPWELL shapes are
+report records it `inapplicable`. The other 33 of the 42 LVPWELL shapes are
 the digital rows above.
 
-**Result.** `erc_status: clean`, no finding and no skipped tie: 1,133 gate
-nets, none floating; seven supplies, one island each; 87 wells, four
+**Result.** `erc_status: clean`, no finding and no skipped tie: 1,968 gate
+nets, none floating; seven supplies, one island each; 103 wells, four
 guard-ring edges and two block footprints, each with a tap on its declared
 net. The deck's DNWELL isolation is derived, and the substrate-continuity
 pass finds no supply short through the substrate: the digital `VSS` taps sit
@@ -424,7 +464,7 @@ grades cumulative metal area over gate area, an approximation of
 `ANT.16_i_ANT.*` and not the deck's own measure, so the spec's role names
 keep the lowercase spelling of `layout/run3_top/supplies.json` and no level
 is graded (`missing_antenna_limit`). With the table's `Metal1` spelling the
-same command grades all 1,133 gate nets under that approximation and flags
+same command grades all 1,968 gate nets under that approximation and flags
 six the native deck passes, `VCLAMP` and `IREF` among them. The native DRC
 row above is the antenna verdict of record.
 
@@ -438,7 +478,7 @@ supplies keep one island and no tie is skipped.
 |---|---|---|
 | Cut the guard ring's Metal1 to Metal5 strap at (105, 88.5) | 9 shapes | 4 × `erc.missing_tie` on `psub_guard_ring_vss_analog`, one per asserted ring edge: tap not connected to `VSS_ANALOG` |
 | Open the N+ body contacts of the three `legs_nwell_vpp` wells | 22 contacts | 3 × `erc.missing_tie` on `legs_nwell_vpp` (net `VPP`), one per well |
-| Open the N+ body contacts of the topmost digital N-well row | 45 contacts | 1 × `erc.missing_tie` on `digital_nwell_vdd` (net `VDD`) at that row |
+| Open the N+ body contacts of the topmost digital N-well row | 57 contacts | 1 × `erc.missing_tie` on `digital_nwell_vdd` (net `VDD`) at that row |
 
 **Open items, not settled here.** The spec records what this routed stream
 draws. Its names and island counts do not settle OI-2 (whether the logic

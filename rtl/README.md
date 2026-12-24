@@ -376,8 +376,9 @@ neither `bd_detect` nor the #639 pump ports, and the digital signoff rows say
 so (`signoff/README.md`). They stay as committed, because they are hash-bound
 evidence: `signoff/manifest.json` cites their DRC, LVS and attestation
 envelopes, `rtl/sta`, the gate-level and characterization reports pin their
-GDS, DEF and netlists, and `layout/antifuse_macro`, `demo_top` and
-`run3_standalone` embed them. The post-A2 builds live beside them, under
+GDS, DEF and netlists, and `layout/antifuse_macro` and `run3_standalone`
+embed them, as `layout/demo_top` did until #820 moved it onto the post-A2
+N = 3 build. The post-A2 builds live beside them, under
 `a2/`, where issue #857 placed the first one:
 
 | Build | Synthesis | Route | Committed physical checks |
@@ -489,8 +490,10 @@ names the deck the job carried as `pdk/gf180mcuD/...`, repo-relative, where a
 host run names `~/.ciel/gf180mcuD/...`.
 
 Not claimed for either post-A2 build: the T1 item 2 attestation
-(`pnr/attest.py` runs for the pre-A2 route only) and placement in any layout.
-Not claimed for the post-A2 N = 3 build: STA and gate-level simulation
+(`pnr/attest.py` runs for the pre-A2 route only). Not claimed for the post-A2
+N = 32 build: placement in any layout. The post-A2 N = 3 build is placed, with
+matched LVS and zero DRC, by [`layout/demo_top`](../layout/demo_top/README.md)
+(#820). Not claimed for the post-A2 N = 3 build: STA and gate-level simulation
 (`sta/n3/` and the `*_n3` cocotb reports read the pre-A2 N = 3 route). Its
 in-flow estimate under the request's `setup_margin_ns` 6.0 is +4.925 ns of
 setup at `ss_125C_1v62`, the worst corner, with 0 setup, hold,
@@ -800,10 +803,11 @@ Each takes `--check` (no OpenROAD, no simulator). The suite is
 `verification/cocotb/test_antifuse_digital_top_n3.py`: the N = 32 suite is a
 pinned input of the committed N = 32 SDF campaign, so it is imported rather
 than parameterized in place; `tests/test_cocotb_suite_parity.py` fails on any
-case-name drift between the two. The macro is placed, with the 3 × 3 array and
-its selectors, by [`layout/demo_top`](../layout/demo_top/README.md). The
-post-A2 N = 3 build, `synth/n3/a2/` and `pnr/n3/a2/`, is built and checked
-apart from this pre-A2 set
+case-name drift between the two. `layout/antifuse_macro` and
+`layout/run3_standalone` place this pre-A2 macro with the 3 × 3 array and its
+selectors; `layout/demo_top` placed it until #820 moved that top onto the
+post-A2 N = 3 build, `synth/n3/a2/` and `pnr/n3/a2/`, which is built and
+checked apart from this pre-A2 set
 ([#820](#the-macro-lef-the-a2-port-check-and-the-post-a2-builds-820)).
 
 ## A2: the post-A2 route (issue #857)

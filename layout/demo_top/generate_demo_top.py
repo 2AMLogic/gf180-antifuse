@@ -56,8 +56,9 @@ depends on nothing from it. PR #599's placement model assumed the six selector
 pairs pack into a 54 um column; ``array_3x3`` as drawn is 190.71 x 510.44 um,
 so this top places the real macro and the pad table states both cores. The
 macro footprints are measured from the committed GDS with ``klt cells``. Area
-is geometry; the only PVT-dependent input is the digital route's optimization
-corner, and ``corner_basis`` in the pad table says so per number.
+is geometry; the one corner-dependent input is the digital route's timing
+corner, which for the post-A2 route is OpenROAD's in-flow estimate, and
+``corner_basis`` in the pad table says so per number.
 
 Module layout: this file is the compose driver (``klt draw`` + ``klt
 gen-compose``), the ``klayout -b`` read-back check and the CLI; the model the
@@ -185,6 +186,10 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
             "No final density fill (#725); the full demo_top LVS request (#723) compares the digital "
             "macro, legs and array together on this stream.",
             "Programming yield, read margin and the electrical behavior of anything placed here.",
+            "No SPEF-annotated STA for the post-A2 route: its timing is OpenROAD's in-flow estimate "
+            "(corner_basis.digital_macro_bbox).",
+            "No connection for the post-A2 ports bd_detect, pump_en and pump_ready: pins of the placed "
+            "macro and nothing else here (the front end is #818's; the external F1 configuration has no pump).",
             "PR #599's figures are a citation from its branch, not a ratified sizing.",
         ],
         "provenance": {

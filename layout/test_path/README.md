@@ -120,7 +120,7 @@ reproduced in `spec/run3-test-path-decision.md`.
 
 The block is verified alone. It is not placed in `demo_top`, not routed to
 `BLG_I` and `PROG_EN` there, and the pad ring is not drawn. The block fits
-the free 211 x 221 um above the digital macro in `demo_top`'s left column.
+the free 274 x 158 um above the post-A2 digital macro in `demo_top`'s left column.
 
 Toolchain for every committed artifact: klayout-tools 0.9.2, Python
 KLayout 0.30.13, KLayout CLI 0.30.12 (`/usr/bin/klayout`) for the native
