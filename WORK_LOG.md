@@ -11,6 +11,10 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-24
 
+- **PR #949**: refactor: share one channel router between the compact array and the antifuse macro builder
+- **PR #947**: refactor: share router geometry emitter and pin escape in gds_helpers
+- **Issue #948** (closed): Share one channel router between the compact array and the antifuse macro builder
+- **Issue #944** (closed): Share the geometry emitter and array-pin escape between the two layout routers
 - **PR #942**: docs(spec): propose the compact macro's organization and protocol
 - **PR #940**: feat(rtl): place and check the post-A2 digital builds beside pre-A2
 - **Issue #923** (closed): Compact macro 1/9: decision record for organization, interface and control protocol
