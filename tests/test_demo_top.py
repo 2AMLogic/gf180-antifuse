@@ -106,7 +106,7 @@ class DemoTopModel(unittest.TestCase):
         pl = TABLE["placement"]
         outline = json.loads((ROOT / demo.ARRAY["outline"]).read_text())
         self.assertEqual(MASTERS["array_3x3"], [outline["width_um"], outline["height_um"]])
-        self.assertEqual(pl["array_macro_bbox_target_um"], [232, 5])
+        self.assertEqual(pl["array_macro_bbox_target_um"], [295, 5])
         self.assertEqual(pl["right_column_height_um"], 511)
         model = demo.pr599_model(MASTERS)
         self.assertLess(model["right_column_um"][1], MASTERS["array_3x3"][1])
@@ -117,7 +117,7 @@ class DemoTopModel(unittest.TestCase):
 
     def test_core_and_legs(self):
         pl = TABLE["placement"]
-        self.assertEqual(pl["core_outline_um"], [423, 521])
+        self.assertEqual(pl["core_outline_um"], [486, 521])
         lx0, ly0, lx1, ly1 = TABLE["legs"]["rect_um"]
         self.assertEqual(pl["legs_bbox_target_um"], [lx0, ly0])
         self.assertEqual((round(lx1 - lx0, 3), round(ly1 - ly0, 3)), tuple(MASTERS["legs"]))
@@ -126,12 +126,12 @@ class DemoTopModel(unittest.TestCase):
         self.assertEqual(TABLE["legs"]["path"], demo.LEGS["path"])
         dx, dy = pl["digital_macro_bbox_target_um"]
         self.assertLessEqual(ly1 + 10, dy, "the legs must sit one channel below the macro")
-        self.assertTrue(dx <= lx0 and lx1 <= dx + 212, "the legs must lie within the left column")
+        self.assertTrue(dx <= lx0 and lx1 <= dx + 275, "the legs must lie within the left column")
         ax, ay = pl["array_macro_bbox_target_um"]
         self.assertLessEqual(dx + MASTERS["digital_n3"][0] + 10, ax, "array must clear the digital macro")
         self.assertLessEqual(ax + MASTERS["array_3x3"][0], pl["core_outline_um"][0])
         self.assertLessEqual(ay + MASTERS["array_3x3"][1], pl["core_outline_um"][1])
-        self.assertEqual(pl["left_column_height_um"], 291)             # 212 + 10 + 69: the legs replace the 50 um reserve
+        self.assertEqual(pl["left_column_height_um"], 354)             # 275 + 10 + 69: the legs replace the 50 um reserve
         self.assertIn("placed as drawn", TABLE["legs"]["status"])
         self.assertNotIn("leg_reserve", TABLE)
         self.assertNotIn("leg_reserve", pl)
@@ -153,20 +153,42 @@ class DemoTopModel(unittest.TestCase):
         basis = TABLE["corner_basis"]
         self.assertEqual(set(basis), {"digital_macro_bbox", "array_macro_bbox", "legs_bbox", "bitcell_selector_bbox",
                                       "core_and_pad_area", "site_assignment"})
+        # the post-A2 route has no SPEF-annotated STA: its worst corner is the P&R flow's own estimate
+        self.assertIn("rtl/pnr/n3/a2", basis["digital_macro_bbox"])
         self.assertIn("ss_125C_1v62", basis["digital_macro_bbox"])
-        self.assertIn("REPORT_N3", basis["digital_macro_bbox"])
+        self.assertIn("no SPEF-annotated STA", basis["digital_macro_bbox"])
+        self.assertIn("pre-A2 route only", basis["digital_macro_bbox"])
 
     def test_input_hashes_match_the_tree(self):
         for label, digest in TABLE["provenance"]["input_hashes"].items():
             path = ROOT / {**demo.PLACED_GDS, **demo.MODEL_GDS}[label]
             self.assertEqual(digest, "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest(), label)
-        self.assertEqual(demo.PLACED_GDS["digital_n3"], "rtl/pnr/n3/antifuse_digital_top.gds")
+        self.assertEqual(demo.PLACED_GDS["digital_n3"], "rtl/pnr/n3/a2/antifuse_digital_top.gds")
         self.assertEqual(demo.PLACED_GDS["array_3x3"], "layout/array_3x3/array_3x3.gds")
 
     def test_gds_present_and_verified(self):
         self.assertGreater((ROOT / "layout/demo_top/demo_top.gds").stat().st_size, 0)
-        self.assertEqual(TABLE["verification"], {"instances": 3, "top_bbox_um": [0, -360, 423, 521]})
+        self.assertEqual(TABLE["verification"]["instances"], 3)
+        self.assertEqual(TABLE["verification"]["top_bbox_um"], [0, -360, 486, 521])
         self.assertEqual((demo.PR599_LEG_WIDTH, demo.PR599_LEG_HEIGHT), (200, 50))   # the model's input, not a placement
+
+    def test_digital_macro_is_mirrored_so_its_pins_face_the_route_corridor(self):
+        """The post-A2 N = 3 route brings its 24 Metal2 pins out on its south edge. The
+        routes leave north into the empty corridor above the macro, so the macro is
+        placed mirror_y: every signal pin sits on the macro's north edge."""
+        self.assertEqual(demo.PLACED_ORIENTATION, {"digital_n3": "mirror_y"})
+        self.assertEqual(TABLE["digital_macro"]["orientation"], "mirror_y")
+        pl = TABLE["placement"]
+        dx, dy = pl["digital_macro_bbox_target_um"]
+        width, height = MASTERS["digital_n3"]
+        north = round(dy + height - 0.26, 4)
+        pins = json.loads((ROOT / "layout/demo_top/endpoints.json").read_text())["pins"]
+        signal_pins = {pin: entry for pin, entry in pins.items()
+                       if pin.startswith("digital_n3.") and entry["layer"] == "36/0"}
+        self.assertEqual(len(signal_pins), 24)
+        self.assertEqual({entry["xy_um"][1] for entry in signal_pins.values()}, {north})
+        self.assertTrue(all(dx <= entry["xy_um"][0] <= dx + width for entry in signal_pins.values()))
+        self.assertLess(north, dy + height)
 
     def test_supply_integration_reconciles_areas_deltas_and_636_handoff(self):
         si = TABLE["supply_integration"]
@@ -340,12 +362,16 @@ EXPECTED_ENDPOINT_GROUPS = frozenset({
     frozenset({"digital_n3.miso_oe", "boundary.MISO_OE"}),
     frozenset({"digital_n3.clk", "boundary.CLK"}),
     frozenset({"digital_n3.rst_n", "boundary.RST_N"}),
-    # 5 isolated singletons: unused digital outputs
+    # 8 isolated singletons: the five unused digital outputs and the three post-A2
+    # ports, which this top does not connect (#818 for bd_detect; external F1 has no pump)
     frozenset({"digital_n3.busy"}),
     frozenset({"digital_n3.col_sel[0]"}),
     frozenset({"digital_n3.col_sel[1]"}),
     frozenset({"digital_n3.row_sel[0]"}),
     frozenset({"digital_n3.row_sel[1]"}),
+    frozenset({"digital_n3.bd_detect"}),
+    frozenset({"digital_n3.pump_en"}),
+    frozenset({"digital_n3.pump_ready"}),
 })
 BOUNDARY_PINS = tuple(pin for pin, _, _ in demo_floorplan.BOUNDARY)
 
@@ -367,11 +393,11 @@ class EndpointConnectivityTests(unittest.TestCase):
 
     def test_expected_partition_shape(self):
         sizes = sorted(len(g) for g in EXPECTED_ENDPOINT_GROUPS)
-        self.assertEqual(sizes.count(1), 5)
+        self.assertEqual(sizes.count(1), 8)
         self.assertEqual(sizes.count(2), 21)
         self.assertEqual(sizes.count(3), 4)
         self.assertEqual(sizes.count(4), 1)
-        self.assertEqual(sum(sizes), 63)
+        self.assertEqual(sum(sizes), 66)
         self.assertEqual(len(BOUNDARY_PINS), 16)
 
     def test_routed_endpoints_match_expected_pin_groups(self):
@@ -386,7 +412,13 @@ class EndpointConnectivityTests(unittest.TestCase):
         pins = self.endpoints["pins"]
         rails = self.endpoints["digital_library_rail_islands"]
         total = self.endpoints["digital_library_instances"]
-        self.assertEqual(total, 1867)
+        # every placed library instance of the post-A2 route: its netlist instances plus the
+        # route's physical-only tap, endcap and filler cells (its P&R report's own count)
+        placed = json.loads((ROOT / "rtl/pnr/n3/a2/antifuse_digital_top.pnr.report.json").read_text())["power"]["placed"]
+        digital = subckt_body((DEMO / "reference.spice").read_text(), "antifuse_digital_top")
+        netlist_instances = sum(line.startswith("X") for line in digital.splitlines())
+        self.assertEqual(total, placed["components"])
+        self.assertEqual(total, netlist_instances + placed["tapcells"] + placed["endcaps"] + placed["fillers"])
         for supply in ("VDD", "VSS"):
             pin_island = str(pins[f"digital_n3.{supply}"]["island"])
             self.assertEqual(rails[supply], {pin_island: total})
@@ -426,10 +458,10 @@ class EndpointConnectivityTests(unittest.TestCase):
             for pin in group:
                 valid[pin] = {"island": idx}
         self.assertEqual(partition_by_island(valid), EXPECTED_ENDPOINT_GROUPS)
-        # Without the boundary labels the 47 block and pad pins still form 14 pairs, one triple and 16 singletons
+        # Without the boundary labels the 50 block and pad pins still form 14 pairs, one triple and 19 singletons
         block_and_pad = {pin: entry for pin, entry in valid.items() if not pin.startswith("boundary.")}
         sizes = sorted(len(g) for g in partition_by_island(block_and_pad))
-        self.assertEqual((sizes.count(1), sizes.count(2), sizes.count(3), sum(sizes)), (16, 14, 1, 47))
+        self.assertEqual((sizes.count(1), sizes.count(2), sizes.count(3), sum(sizes)), (19, 14, 1, 50))
         # A boundary label that lands on the wrong return: VSS_ANALOG on the digital VSS island
         wrong = {pin: dict(entry) for pin, entry in valid.items()}
         wrong["boundary.VSS_ANALOG"]["island"] = wrong["boundary.VSS"]["island"]
@@ -594,8 +626,16 @@ class IntendedTopLvsTests(unittest.TestCase):
         self.assertEqual(report["reference_top"], "DEMO_TOP")
         self.assertEqual(report["environment"]["layout_sha256"], self.gds_sha256)
         self.assertEqual(report["environment"]["reference_sha256"], self.reference_sha256)
-        for kind, total in (("devices", 5132), ("nets", 2364), ("pins", 16)):
-            self.assertEqual(report["counts"][kind], dict(layout=total, reference=total, matched=total))
+        # 9,302 devices of the post-A2 macro, 50 of the legs and 60 of the array. The reference
+        # names one net more than the layout extracts: PUMP_READY, a port of the post-A2 N = 3
+        # route that its netlist leaves unconnected, is an empty reference net, and the layout
+        # holds only the pin's unlabelled Metal2 (LVS reads 36/0, the pin text is on 36/10).
+        self.assertEqual(report["counts"]["devices"], dict(layout=9412, reference=9412, matched=9412))
+        self.assertEqual(report["counts"]["nets"], dict(layout=4178, reference=4179, matched=4178))
+        self.assertEqual(report["counts"]["pins"], dict(layout=16, reference=16, matched=16))
+        paired = {(e["layout"], e["reference"]) for e in report["net_correspondence"]}
+        for net in ("BD_DETECT", "PUMP_EN", "PUMP_READY"):
+            self.assertEqual(any(reference == net for _, reference in paired), net != "PUMP_READY", net)
         anchors = next(m for m in report["mismatches"] if m["category"] == "topology.top_level_pins_anchored")
         self.assertCountEqual(anchors["details"]["pins"], BOUNDARY_PINS)
         self.assertFalse(report["options"]["ignore_mos_bulk"])
@@ -603,9 +643,12 @@ class IntendedTopLvsTests(unittest.TestCase):
 
     def test_committed_reports_match_on_this_stream_and_reference(self):
         d, a = self.digital_report, self.analog_report
-        for report, spec, top, devices, nets, pins, boxes in (
-            (d, self.digital, "DEMO_TOP_DIGITAL", 5022, 2311, 16, {"legs__demo_legs": 9, "array_3x3__array_3x3": 11}),
-            (a, self.analog, "DEMO_TOP_ANALOG", 110, 84, 14, {"digital_n3__antifuse_digital_top": 23}),
+        # (top, devices, layout nets, reference nets, top pins, boxed cells with their pin counts);
+        # at transistor level the macro's unconnected PUMP_READY port leaves one reference net
+        # unpaired (see the complete request), which the analog diagnostic's box pins pair
+        for report, spec, top, devices, layout_nets, reference_nets, pins, boxes in (
+            (d, self.digital, "DEMO_TOP_DIGITAL", 9302, 4125, 4126, 16, {"legs__demo_legs": 9, "array_3x3__array_3x3": 11}),
+            (a, self.analog, "DEMO_TOP_ANALOG", 110, 87, 87, 14, {"digital_n3__antifuse_digital_top": 26}),
         ):
             self.assertEqual((report["status"], report["error_count"], report["mismatch_count"] > 0), ("match", 0, True), top)
             self.assertEqual(report["reference_top"], top)
@@ -613,15 +656,17 @@ class IntendedTopLvsTests(unittest.TestCase):
             self.assertEqual(report["environment"]["reference_sha256"], self.reference_sha256)
             self.assertEqual(report["provenance"]["input"]["content_hash"], f"sha256:{self.gds_sha256}")
             self.assertEqual(report["counts"]["devices"], {"layout": devices, "reference": devices, "matched": devices})
-            self.assertEqual(report["counts"]["nets"], {"layout": nets, "reference": nets, "matched": nets + sum(boxes.values())})
+            self.assertEqual(report["counts"]["nets"], {"layout": layout_nets, "reference": reference_nets,
+                                                        "matched": layout_nets + sum(boxes.values())})
             self.assertEqual(report["counts"]["pins"], {"layout": pins, "reference": pins, "matched": pins + sum(boxes.values())})
             self.assertEqual({c["cell"]: c["pin_count"] for c in report["abstracted_cells"]}, boxes)
+            self.assertEqual(sum(boxes.values()), 20 if report is d else 26)
             self.assertEqual(report["body_verification"]["status"], "verified")
             anchored = next(m for m in report["mismatches"] if m["category"] == "topology.top_level_pins_anchored")
             self.assertEqual(sorted(anchored["details"]["pins"]), sorted(spec["layout"]["declared_pins"]))
             self.assertFalse([m for m in report["mismatches"] if m["severity"] == "error"])
-        # 5,132 devices in all: the macro's 5,022 MOS, the legs' 50 and the array's 60 cards
-        self.assertEqual(d["counts"]["devices"]["layout"] + a["counts"]["devices"]["layout"], 5132)
+        # 9,412 devices in all: the macro's 9,302 MOS, the legs' 50 and the array's 60 cards
+        self.assertEqual(d["counts"]["devices"]["layout"] + a["counts"]["devices"]["layout"], 9412)
         pairs = {(e["layout"], e["reference"]) for e in d["net_correspondence"] if e.get("pin")}
         for pin in ("VSS", "VSS_ANALOG", "VDD", "LEG_VDD", "MISO", "MISO_OE"):
             self.assertIn((pin, pin), pairs)
@@ -757,8 +802,8 @@ SUPPLIES = ("VDD", "VSS", "VPP", "VDDH_I", "LEG_VDD", "VDDL", "VSS_ANALOG")
 NON_SUPPLY_PINS = {"SCLK", "CS_N", "MOSI", "MISO", "MISO_OE", "CLK", "RST_N", "VCLAMP", "IREF"}
 DISCLOSED_CLASS = "capacitor_lvpwell_marker"
 GRADED_BODIES = {
-    ("well", ("digital_nwell_vdd",)): 24,
-    ("well", ("digital_lvpwell_vss",)): 25,
+    ("well", ("digital_nwell_vdd",)): 32,
+    ("well", ("digital_lvpwell_vss",)): 33,
     ("well", ("legs_nwell_leg_vdd",)): 17,
     ("well", ("legs_nwell_vpp",)): 3,
     ("well", ("array_nwell_vddl",)): 6,
@@ -847,7 +892,7 @@ class SupplyWellTieErcTests(unittest.TestCase):
         self.assertEqual(self.report["ties_disclosure"], disclosure)
         self.assertEqual(Counter((body["kind"], tuple(body["ties"])) for body in self.report["provenance"]["substrate_bodies"]),
                          Counter(GRADED_BODIES))
-        self.assertEqual(sum(count for (kind, _), count in GRADED_BODIES.items() if kind == "well"), 87)
+        self.assertEqual(sum(count for (kind, _), count in GRADED_BODIES.items() if kind == "well"), 103)
 
     def test_taps_are_n_plus_in_n_wells_and_p_plus_in_p_bodies(self):
         """A substrate tap is P+ outside the n-wells: without the exclusion the PMOS source and
@@ -862,7 +907,7 @@ class SupplyWellTieErcTests(unittest.TestCase):
 
     def test_classes_partition_by_marker_layer_then_by_block_footprint(self):
         legs, array = self.footprints()["legs"], self.footprints()["array_3x3"]
-        self.assertEqual((legs, array), ([39, 5, 182.92, 73.8], [232, 5, 422.71, 515.44]))
+        self.assertEqual((legs, array), ([70, 5, 213.92, 73.8], [295, 5, 485.71, 515.44]))
         for name, layer, net in (("digital_nwell_vdd", "21/0", "VDD"), ("digital_lvpwell_vss", "204/0", "VSS")):
             tie = self.tie(name)
             self.assertEqual((tie["well_layer"], tie["well_requires"], tie["net"]), (layer, ["12/0"], net))
@@ -898,13 +943,23 @@ class SupplyWellTieErcTests(unittest.TestCase):
             self.assertEqual(self.tie(name)["net"], legs["VSS"])
 
     def test_guard_ring_is_asserted_as_four_disjoint_stripes_on_its_centerlines(self):
-        """The ring ``isolate_digital.py`` draws at left 8, bottom 88.5, right 213, upper 291 um,
-        COMP 0.6 wide: one disjoint stripe per edge, so each must carry its own tap."""
+        """The ring ``isolate_digital.py`` draws from the digital macro's own wells, here at
+        left 8, bottom 88.5, right 276, upper 353.5 um, COMP 0.6 wide: one disjoint stripe
+        per edge, so each must carry its own tap."""
         tie = self.tie("psub_guard_ring_vss_analog")
         self.assertIsNone(tie["well_layer"])
         boxes = tie["well_boxes"]
+        # the pad table reads the drawn ring's Metal1 back from the stream (verify_composed)
+        left, bottom, right, upper = TABLE["verification"]["isolation"]["guard_ring_um"]
+        self.assertEqual((left, bottom, right, upper), (7.7, 88.2, 276.3, 353.8))
+        self.assertEqual(TABLE["verification"]["isolation"]["deep_well_um"], [11.5, 92.0, 272.5, 350.0])
+        side = round(((bottom + 1.0) + (upper - 1.0)) / 2, 3)
         self.assertEqual({(round((x0 + x1) / 2, 3), round((y0 + y1) / 2, 3)) for x0, y0, x1, y1 in boxes},
-                         {(8.0, 189.5), (213.0, 189.5), (110.5, 88.5), (110.5, 291.0)})
+                         {(round(left + 0.3, 3), side), (round(right - 0.3, 3), side),
+                          (round((left + right) / 2, 3), round(bottom + 0.3, 3)),
+                          (round((left + right) / 2, 3), round(upper - 0.3, 3))})
+        self.assertEqual({(round((x0 + x1) / 2, 3), round((y0 + y1) / 2, 3)) for x0, y0, x1, y1 in boxes},
+                         {(8.0, 221.0), (276.0, 221.0), (142.0, 88.5), (142.0, 353.5)})
         for x0, y0, x1, y1 in boxes:
             self.assertAlmostEqual(min(x1 - x0, y1 - y0), 0.6)
         for a, b in ((boxes[0], boxes[2]), (boxes[0], boxes[3]), (boxes[1], boxes[2]), (boxes[1], boxes[3])):
@@ -913,7 +968,7 @@ class SupplyWellTieErcTests(unittest.TestCase):
     def test_report_is_clean_and_leaves_the_antenna_half_unchecked(self):
         report, coverage = self.report, self.report["erc_coverage"]
         self.assertEqual((report["erc_status"], report["erc_finding_count"], report["erc_findings"]), ("clean", 0, []))
-        self.assertEqual((report["status"], report["gate_count"]), ("not_checked", 1133))
+        self.assertEqual((report["status"], report["gate_count"]), ("not_checked", 1968))
         self.assertEqual(sum(item.startswith('erc.floating_gate:["') for item in coverage["checked"]), report["gate_count"])
         self.assertIn("erc.supply_short.substrate", coverage["checked"])
         self.assertEqual({gate["antenna_verdict"] for gate in report["gates"]}, {"unchecked"})

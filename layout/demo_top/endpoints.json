@@ -1,30 +1,30 @@
 {
   "substrate_guard_metal1_island": 11,
-  "digital_library_instances": 1867,
+  "digital_library_instances": 3267,
   "digital_library_rail_islands": {
     "VDD": {
-      "56": 1867
+      "57": 3267
     },
     "VSS": {
-      "52": 1867
+      "53": 3267
     }
   },
   "top": "demo_top",
-  "sha256": "3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
+  "sha256": "cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be",
   "dbu_um": 0.0005,
   "pins": {
     "array_3x3.BLG_I": {
       "layer": "81/0",
       "xy_um": [
-        369.46,
+        432.46,
         480.19
       ],
-      "island": 35
+      "island": 36
     },
     "array_3x3.CSEL_0": {
       "layer": "81/0",
       "xy_um": [
-        363.46,
+        426.46,
         492.69
       ],
       "island": 26
@@ -32,23 +32,23 @@
     "array_3x3.CSEL_1": {
       "layer": "81/0",
       "xy_um": [
-        373.46,
+        436.46,
         493.94
       ],
-      "island": 53
+      "island": 54
     },
     "array_3x3.CSEL_2": {
       "layer": "81/0",
       "xy_um": [
-        383.46,
+        446.46,
         495.19
       ],
-      "island": 424
+      "island": 309
     },
     "array_3x3.PLG_I": {
       "layer": "81/0",
       "xy_um": [
-        401.46,
+        464.46,
         496.44
       ],
       "island": 11
@@ -56,31 +56,31 @@
     "array_3x3.RSEL_0": {
       "layer": "81/0",
       "xy_um": [
-        393.46,
+        456.46,
         505.19
       ],
-      "island": 1302
+      "island": 1528
     },
     "array_3x3.RSEL_1": {
       "layer": "81/0",
       "xy_um": [
-        403.46,
+        466.46,
         506.44
       ],
-      "island": 1632
+      "island": 2671
     },
     "array_3x3.RSEL_2": {
       "layer": "81/0",
       "xy_um": [
-        413.46,
+        476.46,
         507.69
       ],
-      "island": 1634
+      "island": 2860
     },
     "array_3x3.VDDH_I": {
       "layer": "81/0",
       "xy_um": [
-        368.46,
+        431.46,
         508.94
       ],
       "island": 23
@@ -88,7 +88,7 @@
     "array_3x3.VDDL": {
       "layer": "81/0",
       "xy_um": [
-        364.46,
+        427.46,
         510.19
       ],
       "island": 22
@@ -96,7 +96,7 @@
     "array_3x3.VSS": {
       "layer": "81/0",
       "xy_um": [
-        242.25,
+        305.25,
         511.44
       ],
       "island": 11
@@ -104,18 +104,18 @@
     "boundary.CLK": {
       "layer": "36/0",
       "xy_um": [
-        110.84,
-        294.93
+        141.08,
+        358.02
       ],
-      "island": 591
+      "island": 1353
     },
     "boundary.CS_N": {
       "layer": "36/0",
       "xy_um": [
-        108.6,
-        294.93
+        152.28,
+        358.02
       ],
-      "island": 1630
+      "island": 2839
     },
     "boundary.IREF": {
       "layer": "81/0",
@@ -128,7 +128,7 @@
     "boundary.LEG_VDD": {
       "layer": "42/0",
       "xy_um": [
-        49.64,
+        80.64,
         57.34
       ],
       "island": 13
@@ -136,42 +136,42 @@
     "boundary.MISO": {
       "layer": "36/0",
       "xy_um": [
-        103.0,
-        294.93
+        144.44,
+        358.02
       ],
-      "island": 1626
+      "island": 2742
     },
     "boundary.MISO_OE": {
       "layer": "36/0",
       "xy_um": [
-        100.76,
-        294.93
+        134.36,
+        358.02
       ],
-      "island": 1150
+      "island": 2663
     },
     "boundary.MOSI": {
       "layer": "36/0",
       "xy_um": [
-        118.68,
-        294.93
+        137.72,
+        358.02
       ],
-      "island": 1625
+      "island": 2836
     },
     "boundary.RST_N": {
       "layer": "36/0",
       "xy_um": [
-        101.88,
-        294.93
+        147.8,
+        358.02
       ],
-      "island": 1590
+      "island": 2739
     },
     "boundary.SCLK": {
       "layer": "36/0",
       "xy_um": [
-        99.64,
-        294.93
+        148.92,
+        358.02
       ],
-      "island": 1282
+      "island": 2743
     },
     "boundary.VCLAMP": {
       "layer": "81/0",
@@ -184,10 +184,10 @@
     "boundary.VDD": {
       "layer": "81/0",
       "xy_um": [
-        110.56,
-        185.36
+        141.92,
+        256.92
       ],
-      "island": 56
+      "island": 57
     },
     "boundary.VDDH_I": {
       "layer": "81/0",
@@ -200,7 +200,7 @@
     "boundary.VDDL": {
       "layer": "81/0",
       "xy_um": [
-        364.46,
+        427.46,
         510.19
       ],
       "island": 22
@@ -216,15 +216,15 @@
     "boundary.VSS": {
       "layer": "81/0",
       "xy_um": [
-        110.56,
-        140.56
+        141.92,
+        301.72
       ],
-      "island": 52
+      "island": 53
     },
     "boundary.VSS_ANALOG": {
       "layer": "42/0",
       "xy_um": [
-        52.64,
+        83.64,
         58.59
       ],
       "island": 11
@@ -232,199 +232,223 @@
     "digital_n3.VDD": {
       "layer": "81/0",
       "xy_um": [
-        110.56,
-        185.36
+        141.92,
+        256.92
       ],
-      "island": 56
+      "island": 57
     },
     "digital_n3.VSS": {
       "layer": "81/0",
       "xy_um": [
-        110.56,
-        140.56
+        141.92,
+        301.72
       ],
-      "island": 52
+      "island": 53
+    },
+    "digital_n3.bd_detect": {
+      "layer": "36/0",
+      "xy_um": [
+        154.52,
+        358.02
+      ],
+      "island": 2756
     },
     "digital_n3.busy": {
       "layer": "36/0",
       "xy_um": [
-        122.04,
-        294.93
+        142.2,
+        358.02
       ],
-      "island": 1556
+      "island": 1996
     },
     "digital_n3.clk": {
       "layer": "36/0",
       "xy_um": [
-        110.84,
-        294.93
+        141.08,
+        358.02
       ],
-      "island": 591
+      "island": 1353
     },
     "digital_n3.col_onehot[0]": {
       "layer": "36/0",
       "xy_um": [
-        111.96,
-        294.93
+        153.4,
+        358.02
       ],
       "island": 26
     },
     "digital_n3.col_onehot[1]": {
       "layer": "36/0",
       "xy_um": [
-        104.12,
-        294.93
+        138.84,
+        358.02
       ],
-      "island": 53
+      "island": 54
     },
     "digital_n3.col_onehot[2]": {
       "layer": "36/0",
       "xy_um": [
-        113.08,
-        294.93
+        143.32,
+        358.02
       ],
-      "island": 424
+      "island": 309
     },
     "digital_n3.col_sel[0]": {
       "layer": "36/0",
       "xy_um": [
-        114.2,
-        294.93
+        150.04,
+        358.02
       ],
-      "island": 1203
+      "island": 2516
     },
     "digital_n3.col_sel[1]": {
       "layer": "36/0",
       "xy_um": [
-        115.32,
-        294.93
+        136.6,
+        358.02
       ],
-      "island": 1461
+      "island": 2383
     },
     "digital_n3.cs_n": {
       "layer": "36/0",
       "xy_um": [
-        108.6,
-        294.93
+        152.28,
+        358.02
       ],
-      "island": 1630
+      "island": 2839
     },
     "digital_n3.miso": {
       "layer": "36/0",
       "xy_um": [
-        103.0,
-        294.93
+        144.44,
+        358.02
       ],
-      "island": 1626
+      "island": 2742
     },
     "digital_n3.miso_oe": {
       "layer": "36/0",
       "xy_um": [
-        100.76,
-        294.93
+        134.36,
+        358.02
       ],
-      "island": 1150
+      "island": 2663
     },
     "digital_n3.mosi": {
       "layer": "36/0",
       "xy_um": [
-        118.68,
-        294.93
+        137.72,
+        358.02
       ],
-      "island": 1625
+      "island": 2836
     },
     "digital_n3.prog_en": {
       "layer": "36/0",
       "xy_um": [
-        107.48,
-        294.93
+        145.56,
+        358.02
       ],
-      "island": 432
+      "island": 294
+    },
+    "digital_n3.pump_en": {
+      "layer": "36/0",
+      "xy_um": [
+        146.68,
+        358.02
+      ],
+      "island": 1358
+    },
+    "digital_n3.pump_ready": {
+      "layer": "36/0",
+      "xy_um": [
+        6.68,
+        358.02
+      ],
+      "island": 2858
     },
     "digital_n3.read_en": {
       "layer": "36/0",
       "xy_um": [
-        116.44,
-        294.93
+        132.12,
+        358.02
       ],
-      "island": 1238
+      "island": 35
     },
     "digital_n3.row_onehot[0]": {
       "layer": "36/0",
       "xy_um": [
-        119.8,
-        294.93
+        139.96,
+        358.02
       ],
-      "island": 1302
+      "island": 1528
     },
     "digital_n3.row_onehot[1]": {
       "layer": "36/0",
       "xy_um": [
-        105.24,
-        294.93
+        131.0,
+        358.02
       ],
-      "island": 1632
+      "island": 2671
     },
     "digital_n3.row_onehot[2]": {
       "layer": "36/0",
       "xy_um": [
-        106.36,
-        294.93
+        151.16,
+        358.02
       ],
-      "island": 1634
+      "island": 2860
     },
     "digital_n3.row_sel[0]": {
       "layer": "36/0",
       "xy_um": [
-        120.92,
-        294.93
+        135.48,
+        358.02
       ],
-      "island": 1334
+      "island": 2146
     },
     "digital_n3.row_sel[1]": {
       "layer": "36/0",
       "xy_um": [
-        109.72,
-        294.93
+        133.24,
+        358.02
       ],
-      "island": 1370
+      "island": 2264
     },
     "digital_n3.rst_n": {
       "layer": "36/0",
       "xy_um": [
-        101.88,
-        294.93
+        147.8,
+        358.02
       ],
-      "island": 1590
+      "island": 2739
     },
     "digital_n3.sclk": {
       "layer": "36/0",
       "xy_um": [
-        99.64,
-        294.93
+        148.92,
+        358.02
       ],
-      "island": 1282
+      "island": 2743
     },
     "digital_n3.sense_in": {
       "layer": "36/0",
       "xy_um": [
-        117.56,
-        294.93
+        129.88,
+        358.02
       ],
-      "island": 1548
+      "island": 2551
     },
     "legs.BLG_I": {
       "layer": "42/0",
       "xy_um": [
-        55.64,
+        86.64,
         59.84
       ],
-      "island": 35
+      "island": 36
     },
     "legs.IREF": {
       "layer": "42/0",
       "xy_um": [
-        64.64,
+        95.64,
         56.09
       ],
       "island": 1
@@ -432,31 +456,31 @@
     "legs.PROG_EN": {
       "layer": "42/0",
       "xy_um": [
-        43.64,
+        74.64,
         52.34
       ],
-      "island": 432
+      "island": 294
     },
     "legs.RDATA": {
       "layer": "42/0",
       "xy_um": [
-        67.64,
+        98.64,
         62.34
       ],
-      "island": 1548
+      "island": 2551
     },
     "legs.READ_EN": {
       "layer": "42/0",
       "xy_um": [
-        46.64,
+        77.64,
         53.59
       ],
-      "island": 1238
+      "island": 35
     },
     "legs.VCLAMP": {
       "layer": "42/0",
       "xy_um": [
-        61.64,
+        92.64,
         54.84
       ],
       "island": 2
@@ -464,7 +488,7 @@
     "legs.VDD": {
       "layer": "42/0",
       "xy_um": [
-        49.64,
+        80.64,
         57.34
       ],
       "island": 13
@@ -472,7 +496,7 @@
     "legs.VPP": {
       "layer": "42/0",
       "xy_um": [
-        58.64,
+        89.64,
         23.75
       ],
       "island": 3
@@ -480,7 +504,7 @@
     "legs.VSS": {
       "layer": "42/0",
       "xy_um": [
-        52.64,
+        83.64,
         58.59
       ],
       "island": 11

@@ -7,8 +7,11 @@
 One core, top cell ``demo_top``, holding what the 3 x 3 SPI demo needs between
 its pads:
 
-  * the digital macro ``antifuse_digital_top`` routed at N = 3
-    (rtl/pnr/n3/antifuse_digital_top.gds), top left;
+  * the post-A2 digital macro ``antifuse_digital_top`` routed at N = 3
+    (rtl/pnr/n3/a2/antifuse_digital_top.gds), top left, placed ``mirror_y``:
+    that route brings its 24 Metal2 signal pins out on its south edge, and the
+    routes here leave the macro north into the empty corridor above it, so the
+    macro is flipped and every signal pin sits on its north edge;
   * the program and read legs, ``demo_legs`` (layout/demo_legs, issue #634),
     below the macro, placed as drawn: 143.92 x 68.80 um, the measured block in
     place of the 200 x 50 um allowance PR #599 reserved;
@@ -23,7 +26,10 @@ three block placements, pad sites and external supply boundaries. The 14
 host-shared pads (six signals, eight power) are the host's own frame pads and
 are not drawn. A label-only ``boundary`` block names the sixteen nets of the
 host interface where the host reaches them (issue #723), so intended-top LVS
-promotes exactly that interface.
+promotes exactly that interface. The post-A2 ports ``bd_detect``, ``pump_en``
+and ``pump_ready`` are macro pins this top does not connect: the breakdown
+front end is #818's, and the selected external-VPP configuration (F1) has no
+pump to drive or listen to.
 
 Writes two committed artifacts beside this script:
 
@@ -67,6 +73,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -78,9 +85,9 @@ sys.path.insert(0, str(HERE))
 
 from demo_floorplan import (  # noqa: E402,F401  facade re-exports
     ARRAY, BOUNDARY, BOUNDARY_CELL, BUDGET_UM2, CELLS, CHANNEL, CORNER_BASIS, DEDICATED, GAP,
-    HOST_POWER_PADS, HOST_SIGNALS, LEGS, MATRIX_PITCH, MODEL_GDS, N,
+    HOST_POWER_PADS, HOST_SIGNALS, ISOLATION_STRAP_X_UM, LEGS, MATRIX_PITCH, MODEL_GDS, N,
     ON_DIE_PROGRAM_SUPPLY, PAD_CHANNEL, PAD_CONVENTIONS, PAD_DEPTH, PAD_OPEN_UM,
-    PAD_SIDE_UM, PAD_WIDTH, PLACED_GDS, PLACED_TARGETS, PR599, PR599_LEG_HEIGHT,
+    PAD_SIDE_UM, PAD_WIDTH, PLACED_GDS, PLACED_ORIENTATION, PLACED_TARGETS, PR599, PR599_LEG_HEIGHT,
     PR599_LEG_WIDTH, RING_PITCH, ROOT, SITE_RULE, TOP, area, cell_box, emit,
     pad_sites, placement, pr599_model, site_assignment, top_bbox_um)
 from demo_supply import (  # noqa: E402,F401  facade re-exports
@@ -119,7 +126,9 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
     return {
         "schema": "demo-top-pad-table/1",
         "top_cell": TOP,
-        "digital_macro": {"n": N, "path": PLACED_GDS["digital_n3"], "bbox_wh_um": masters["digital_n3"]},
+        "digital_macro": {"n": N, "path": PLACED_GDS["digital_n3"],
+                          "orientation": PLACED_ORIENTATION.get("digital_n3", "none"),
+                          "bbox_wh_um": masters["digital_n3"]},
         "array_macro": {**ARRAY, "bbox_wh_um": masters["array_3x3"],
                         "note": "placed as drawn, selectors in six 80 um strips; its README's outline "
                                 "is what this top must place"},
@@ -133,6 +142,14 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
                            "and joined to digital_n3, array_3x3 and its dedicated pads here (#722)"},
         "core": {k: pl[k] for k in ("core_outline_um", "core_area_um2", "left_column_height_um",
                                     "right_column_height_um")},
+        "digital_isolation": {
+            "strap_um": [ISOLATION_STRAP_X_UM,
+                         round(route_levels({"placement": pl, "measured_gds_bbox_wh_um": masters})["y_leg_ch"]["VSS"]
+                               - M5_W / 2, 3)],
+            "note": "isolate_digital.py draws the digital macro's DNWELL and P+ guard ring from the "
+                    "placed wells; the ring's Metal1-Metal5 stack rises in the strap column down to the "
+                    "analog return's Metal5 run. verification.isolation reads the drawn ring back.",
+        },
         "placement": pl,
         "site_assignment": assignment,
         "demo_pads": {
@@ -204,16 +221,25 @@ for block_id, spec in REQUEST.items():
     top = ly.cell(spec["cell"])
     dbu = ly.dbu
     tb = top.bbox()
-    tx = spec["target"][0] - tb.left * dbu
-    ty = spec["target"][1] - tb.bottom * dbu
+    # gen-compose applies blocks[].orientation about the block's own origin
+    # before the target places it; the same flip puts each pin in the top frame.
+    orientation = spec.get("orientation", "none")
+    flip_x = -1 if orientation in ("mirror_x", "rotate_180") else 1
+    flip_y = -1 if orientation in ("mirror_y", "rotate_180") else 1
+    ox0 = min(flip_x * tb.left, flip_x * tb.right)
+    oy0 = min(flip_y * tb.bottom, flip_y * tb.top)
+    tx = spec["target"][0] - ox0 * dbu
+    ty = spec["target"][1] - oy0 * dbu
     pins = {}
     for num in METALS:
         for text in pya.Texts(top.shapes(ly.layer(num, 10))).each():
             if text.string in pins:
                 raise ValueError(f"Duplicate pin {block_id}.{text.string}")
-            pins[text.string] = [round(text.x * dbu + tx, 4), round(text.y * dbu + ty, 4), num]
+            pins[text.string] = [round(flip_x * text.x * dbu + tx, 4), round(flip_y * text.y * dbu + ty, 4), num]
     out["pins"][block_id] = pins
     if block_id == "array_3x3":
+        if orientation != "none":
+            raise ValueError("array_3x3 channel spans are read as drawn")
         metal = pya.Region(top.begin_shapes_rec(ly.layer(M5, 0))).merged()
         for name, (px, py, _) in pins.items():
             lx, ly_um = px - tx, py - ty
@@ -236,6 +262,7 @@ def read_placed_pins(table: dict, boxes: dict, work: Path) -> dict:
         block_id: {
             "gds": str(ROOT / PLACED_GDS[block_id]),
             "cell": boxes[block_id]["cell_name"],
+            "orientation": PLACED_ORIENTATION.get(block_id, "none"),
             "target": pl[target_key],
         }
         for block_id, target_key in PLACED_TARGETS
@@ -276,6 +303,43 @@ def _via4(x: float, y: float) -> list[dict]:
     ]
 
 
+def route_levels(table: dict) -> dict:
+    """The three corridors' track levels, derived from the placed blocks' edges.
+
+    Every level follows from the floorplan, so re-placing a block moves its
+    routes with it instead of leaving them at the old coordinates:
+      * ``y_v2``/``y_v3``: the non-stacked M2 -> M3 -> M4 staircase one whole
+        micrometre above the digital macro's north edge;
+      * ``y_leg_ch``: five Metal5 tracks at 1.5 um pitch in the channel between
+        the legs' top and the digital macro's bottom;
+      * ``x_east_ch``: six Metal4 tracks at 2.0 um pitch in the channel between
+        the digital macro's east edge and array_3x3.
+    """
+    pl = table["placement"]
+    masters = table["measured_gds_bbox_wh_um"]
+    dig_top = pl["digital_macro_bbox_target_um"][1] + masters["digital_n3"][1]
+    dig_right = pl["digital_macro_bbox_target_um"][0] + masters["digital_n3"][0]
+    arr_left = pl["array_macro_bbox_target_um"][0]
+    legs_top = pl["legs_bbox_target_um"][1] + masters["legs"][1]
+    dig_bottom = pl["digital_macro_bbox_target_um"][1]
+
+    y_v2 = math.ceil(dig_top) + 1.0
+    y_v3 = y_v2 + 1.0
+    if not (y_v2 > dig_top + 1.5 and y_v3 == y_v2 + 1.0):
+        raise ValueError(f"Digital staircase collides with digital_n3 top {dig_top}")
+
+    y_leg_ch = {name: round(legs_top + 2.2 + 1.5 * i, 3)
+                for i, name in enumerate(("PROG_EN", "READ_EN", "RDATA", "BLG_I", "VSS"))}
+    if not (min(y_leg_ch.values()) > legs_top + 1.5 and max(y_leg_ch.values()) < dig_bottom - 1.5):
+        raise ValueError("Horizontal leg channel does not clear legs and digital_n3")
+
+    x_east_ch = {name: round(math.floor(dig_right) + 2.5 + 2.0 * i, 3)
+                 for i, name in enumerate(("VDDH_I", "PROG_EN", "READ_EN", "RDATA", "BLG_I", "VSS"))}
+    if not (min(x_east_ch.values()) > dig_right + 1.5 and max(x_east_ch.values()) < arr_left - 2.0):
+        raise ValueError("Vertical east channel does not clear digital_n3 and array_3x3")
+    return {"y_v2": y_v2, "y_v3": y_v3, "y_leg_ch": y_leg_ch, "x_east_ch": x_east_ch}
+
+
 def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
     """Build orthogonal Metal2-Metal5 + Via2-Via4 shapes closing all 16 measured opens.
 
@@ -294,33 +358,11 @@ def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
       * dedicated pads (VPP, VDDH_I, VCLAMP, IREF) enter on M5 outside their
         pad openings and connect via the empty pad channel below the core.
     """
-    pl = table["placement"]
-    masters = table["measured_gds_bbox_wh_um"]
     pins = pin_info["pins"]
     channels = pin_info["array_channels"]
     pads = {s["pad"]: s for s in table["demo_pads"]["dedicated"]}
-
-    dig_top = pl["digital_macro_bbox_target_um"][1] + masters["digital_n3"][1]
-    dig_right = pl["digital_macro_bbox_target_um"][0] + masters["digital_n3"][0]
-    arr_left = pl["array_macro_bbox_target_um"][0]
-    legs_top = pl["legs_bbox_target_um"][1] + masters["legs"][1]
-    dig_bottom = pl["digital_macro_bbox_target_um"][1]
-
-    # Non-stacked staircase y-levels north of digital_n3 (clear of digital_n3 top edge)
-    y_v2 = 297.0
-    y_v3 = 298.0
-    if not (y_v2 > dig_top + 1.5 and y_v3 == y_v2 + 1.0):
-        raise ValueError(f"Digital staircase collides with digital_n3 top {dig_top}")
-
-    # Horizontal channel between legs (73.80) and digital_n3 (84.00)
-    y_leg_ch = {"PROG_EN": 76.0, "READ_EN": 77.5, "RDATA": 79.0, "BLG_I": 80.5, "VSS": 82.0}
-    if not (min(y_leg_ch.values()) > legs_top + 1.5 and max(y_leg_ch.values()) < dig_bottom - 1.5):
-        raise ValueError("Horizontal leg channel does not clear legs and digital_n3")
-
-    # Vertical east channel between digital_n3 (216.19) and array_3x3 (232.00)
-    x_east_ch = {"VDDH_I": 218.5, "PROG_EN": 220.5, "READ_EN": 222.5, "RDATA": 224.5, "BLG_I": 226.5, "VSS": 228.5}
-    if not (min(x_east_ch.values()) > dig_right + 1.5 and max(x_east_ch.values()) < arr_left - 2.0):
-        raise ValueError("Vertical east channel does not clear digital_n3 and array_3x3")
+    levels = route_levels(table)
+    y_v2, y_v3, y_leg_ch, x_east_ch = levels["y_v2"], levels["y_v3"], levels["y_leg_ch"], levels["x_east_ch"]
 
     shapes: list[dict] = []
 
@@ -367,11 +409,12 @@ def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
         shapes.extend(_via4(dx, ay))
         shapes.append(_seg(M5, dx, ay, arr_west, ay, M5_W))
 
-    # 2. Three digital <-> legs routes (PROG_EN, READ_EN, RDATA)
+    # 2. Three digital <-> legs routes (PROG_EN, READ_EN, RDATA): the M5 return
+    #    runs above the select routes' staircase, one level per net
     dig_leg_routes = (
-        ("prog_en", "PROG_EN", 302.0),
-        ("read_en", "READ_EN", 304.0),
-        ("sense_in", "RDATA", 306.0),
+        ("prog_en", "PROG_EN", y_v3 + 4.0),
+        ("read_en", "READ_EN", y_v3 + 6.0),
+        ("sense_in", "RDATA", y_v3 + 8.0),
     )
     for dig_pin, leg_pin, y_ret in dig_leg_routes:
         dx, dy = dig_to_m4(dig_pin)
@@ -540,7 +583,8 @@ def compose_request(klt: list[str], table: dict, boxes: dict, work: Path) -> dic
         add(block_id, block, anchor)
     for block_id, target_key in PLACED_TARGETS:
         add(block_id, {"cell": {"gds_path": str(ROOT / PLACED_GDS[block_id]),
-                                "cell_name": boxes[block_id]["cell_name"], "ports": []}},
+                                "cell_name": boxes[block_id]["cell_name"], "ports": []},
+                       "orientation": PLACED_ORIENTATION.get(block_id, "none")},
             pl[target_key])
     x0, y0, x1, y1 = top_bbox_um(pl["core_outline_um"], sites)
     return {
@@ -583,9 +627,28 @@ def um(b):
     return [round(b.left * dbu, 3), round(b.bottom * dbu, 3), round(b.right * dbu, 3), round(b.top * dbu, 3)]
 for name, expected in zip(names, boxes):
     assert um(expected) == req["bbox"][name.split("__")[0]], (name, um(expected))
+# each placed block carries its declared orientation: mirror_y carries a point
+# above the x-axis to one below it (less the instance's own displacement),
+# and "none" leaves it above
+oriented = {}
+for inst in top.each_inst():
+    block_id = inst.cell.name.split("__")[0]
+    if block_id in req["orientation"]:
+        probe = inst.trans * pya.Point(0, 1000) - inst.trans.disp
+        mirrored = probe.y < 0
+        assert mirrored == (req["orientation"][block_id] == "mirror_y"), (block_id, str(inst.trans))
+        oriented[block_id] = req["orientation"][block_id]
+# the isolation isolate_digital.py drew: the top cell's own DNWELL and the
+# guard ring's Metal1, which must be the deep well grown by 3.5 + 0.3 um
+dnwell = pya.Region(top.shapes(ly.layer(12, 0))).merged().bbox()
+ring = pya.Region(top.shapes(ly.layer(34, 0))).merged().bbox()
+assert dnwell.enlarged(round(3.8 / dbu)) == ring, (um(dnwell), um(ring))
+dualgate = pya.Region(top.shapes(ly.layer(55, 0))).merged().bbox()
+assert dnwell.enlarged(round(0.6 / dbu)) == dualgate, (um(dnwell), um(dualgate))
 tb = top.dbbox()
 assert [tb.left, tb.bottom, tb.right, tb.top] == req["top_bbox"], [tb.left, tb.bottom, tb.right, tb.top]
-print(json.dumps({"instances": len(names), "top_bbox_um": req["top_bbox"]}))
+print(json.dumps({"instances": len(names), "top_bbox_um": req["top_bbox"], "orientation": oriented,
+                  "isolation": {"deep_well_um": um(dnwell), "guard_ring_um": um(ring)}}))
 """
 
 
@@ -600,6 +663,7 @@ def verify_composed(gds: Path, table: dict, boxes: dict) -> dict:
         bboxes[block_id] = [x, y, round(x + masters[block_id][0], 3), round(y + masters[block_id][1], 3)]
     req = {
         "top_cell": TOP, "core": [w, h], "expected": expected, "bbox": bboxes,
+        "orientation": {block_id: PLACED_ORIENTATION.get(block_id, "none") for block_id, _ in PLACED_TARGETS},
         "top_bbox": top_bbox_um(pl["core_outline_um"], table["demo_pads"]["dedicated"]),
     }
     # klayout -b takes no script arguments: the paths ride inside the script
@@ -620,7 +684,9 @@ def generate(klt: list[str], work: Path) -> tuple[Path, str]:
     if parsed.get("unrouted_nets") or parsed.get("status") not in (None, "ok", "unrouted"):
         sys.exit(f"unexpected compose status: {resp[:400]}")
     gds = Path(parsed["gds_path"])
-    run_checked(["klayout", "-b", "-rd", f"gds_path={gds}", "-r", str(HERE / "isolate_digital.py")],
+    strap = table["digital_isolation"]["strap_um"]
+    run_checked(["klayout", "-b", "-rd", f"gds_path={gds}", "-rd", f"strap_x={strap[0]}",
+                 "-rd", f"return_y={strap[1]}", "-r", str(HERE / "isolate_digital.py")],
                 "klayout -b isolate digital return")
     table["verification"] = verify_composed(gds, table, boxes)
     return gds, emit(table)
