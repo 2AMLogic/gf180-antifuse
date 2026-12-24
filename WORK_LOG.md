@@ -11,6 +11,9 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ### 2026-12-24
 
+- **PR #942**: docs(spec): propose the compact macro's organization and protocol
+- **PR #940**: feat(rtl): place and check the post-A2 digital builds beside pre-A2
+- **Issue #923** (closed): Compact macro 1/9: decision record for organization, interface and control protocol
 - **PR #939**: docs(spec): record the one-ramp-rate decision for thin NMOS cells
 - **PR #938**: feat(layout): find the smallest clean Candidate 1 cell pitch
 - **Issue #937** (closed): Run 3 bench plan: ramp V_bd of the thin NMOS cell at two or more ramp rates

@@ -510,6 +510,11 @@ sequence's self-clearing strobes.
 - `spec/cell-candidates.md` — ratified cell candidates this record's
   per-region MUX/access-device pairing is built on, and the source of the
   post-breakdown-model gap this record works around in §4.
+- `spec/compact-macro-decision.md` — the compact antifuse macro of #922 has
+  its own record. Its organization, port list and control protocol are
+  decided there, not here: this record stays the architecture of the
+  characterization die, and none of its requirements, its register map or
+  its `READ_EN` rule changes.
 - GlobalFoundries gf180mcu open PDK (`open_pdks`, locally checked out at
   `~/.ciel/gf180mcuD`) — `gf180mcu_fd_sc_mcu7t5v0` standard-cell library
   (global decode logic), `gf180mcu_fd_io` (SPI pads), `ppolyf_u_2k_6p0`
