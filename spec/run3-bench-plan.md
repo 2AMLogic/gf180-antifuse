@@ -40,6 +40,14 @@ what is recorded per instance and how censored samples are kept. Nothing
 above it changes; OPEN-B1 to OPEN-B9 and OPEN-T4 to OPEN-T5 stay open. No
 sample can be taken until the detect front end (#783) drives `bd_detect`.
 
+**Revision 2026-12-24 (#937).** Adds §15: the decision on ramping the thin
+NMOS cells (M1-M4) at two or more ramp rates. The decision keeps **one ramp
+rate** for every instance and states what that gives up; the rate is recorded
+with its unit per instance. §2's first fixed limit, OPEN-B8 and the Decision
+paragraph are brought into agreement with it. Nothing else above it changes;
+no rate value is chosen (OPEN-B8 stays open) and OPEN-B1 to OPEN-B7 and
+OPEN-B9 to OPEN-B10 are untouched.
+
 ## Context
 
 The chip has no SPI path, no on-die sense amplifier and no on-die `I_ref`
@@ -106,9 +114,12 @@ Limits that are fixed regardless of the OPEN values:
 
 - One ramp rate and one compliance setting apply to **every** instance of
   every measurement cell, so ramp rate and compliance are controlled, not
-  split axes. Both are recorded per instance. Whether V_bd depends on ramp
+  split axes. Both are recorded per instance, each with its unit (ramp rate
+  in V/s). Whether V_bd depends on ramp
   rate is **not measured on this chip** and is not assumed either way; the
-  plan states this gap rather than closing it.
+  plan states this gap rather than closing it. For M1-M4 one rate is a
+  recorded decision, not a default: §15 (#937) weighs a second rate and
+  keeps one.
 - Compliance is set on the source, not left to the on-die access device
   alone, because the post-breakdown filament current must be bounded on every
   candidate (C2-fallback has no access device at all, §9).
@@ -750,6 +761,85 @@ to establish cumulative bias exposure (§12).
   decision record). Until they do, a record is written from the two tables
   above and is not read by `scripts/check_measurements.py`.
 
+## 15. Ramp rate for the thin NMOS cells (M1-M4): decision (revision 2026-12-24, #937)
+
+**Scope of this section.** #937 asks whether the four thin NMOS measurement
+cells (M1-M4, Candidate 1) should be ramped at two or more ramp rates at
+least two decades apart, each on the same capacitor geometry, so that a ramp
+V_bd can be placed in time. This section records the decision and its
+reason. It sets no rate value (OPEN-B8), moves no limit and needs no die
+change. M5-M8 are not part of it.
+
+**Decision: one ramp rate for every instance of M1-M4; the rate stays a
+controlled condition, not a split axis.** The request's first item is
+adopted: the ramp rate is recorded with its unit for every instance (§2,
+`measurements/TEMPLATE-run3.md`). Its second item, two or more rates on the
+same geometry, is not adopted. The reasons, against the four constraints of
+#937:
+
+1. **No allocation gives a rate contrast that §8 can call detected.** A
+   measurement cell holds four instances and each is ramped once (§1, §10).
+   Splitting a cell across two rates leaves two per rate, so the rate
+   contrast inside the cell is 2 vs 2. By exact enumeration of the rank-sum
+   distribution that test reaches two-sided p = 1/3 at best (complete
+   separation, 2 of 6 arrangements), never the 5 % of §8. However the
+   samples fall, no rate shift can be called detected on this chip.
+2. **Pairing rates across cells confounds rate with another axis.** M1/M3
+   and M2/M4 differ in access sizing; M1/M2 and M3/M4 differ in geometry.
+   Giving one rate to one cell of such a pair and the other rate to the
+   other makes every geometry or sizing comparison of that pair a rate
+   comparison too: a shift between the two cells could be any of the axes,
+   and §1 keeps rows unpooled to keep each comparison on one. Every
+   cross-cell pairing does this, so the split of item 1 is the only
+   unconfounded two-rate design, and it cannot be detected.
+3. **The split costs the existing comparisons.** At two instances per rate,
+   Gmin vs G2x (M1/M2, M3/M4) and Amin vs A2x (M1/M3, M2/M4) each drop from
+   4 vs 4 to 2 vs 2. None of the Candidate 1 geometry or sizing comparisons
+   could pass at 5 % either: adopting two rates trades four comparisons that
+   can reach it (complete separation, p = 0.029) for a set in which none
+   can. The geometry and sizing axes are the ones the chip was laid out to
+   vary (§1); rate is not.
+4. **Same case as the constant-voltage hold the Weibull plan declined**
+   (`spec/tddb-weibull-plan-proposed.md` §7). Same: a second stimulus
+   condition on instances that can each be stressed once lowers n per
+   condition below what the ramp comparisons need, and the cost is the same
+   one, the geometry and sizing comparisons at 5 % two-sided. Same in what a
+   slope needs: that section counts about 180 instances per candidate for a
+   slope with intervals and finds that 4 or 5 instances at three voltages
+   yield none; two instances at each of two rates yield none either.
+   Different: a hold replaces an instance's ramp, so the instance yields no
+   ramp V_bd, while a second rate is the same ramp at another condition and
+   every instance still yields one. The loss then falls on n per condition
+   rather than on instances. The difference does not change the outcome.
+
+**What the decision gives up.** By the model note
+(`docs/breakdown-oxide-model.md` §1; §7, P2) two decades of ramp rate move
+the thin-oxide V_bd by 0.40, 0.53 or 0.80 V at `gamma` 4, 3 or 2 (`gamma` is
+`assumed`, 2 to 4), against a 0.1 % to 99.9 % width of 0.32 V for the
+intrinsic shape and 0.68 V for the extrinsic bound (spread table of the model
+note's §4, both shapes `assumed`). Over the assumed range the modeled shift
+exceeds the intrinsic width at every `gamma` and the extrinsic width only at
+`gamma` 2. Had two rates been adopted, a range separation inside a cell would
+be the model's expectation; it would still be reported at p = 1/3, as an
+observed gap and not as detected, and the two medians of two could not be
+turned into `gamma` or into a voltage-against-pulse-width figure: §4 of this
+plan reports no slope from such counts, and the note's own test of P2 needs
+at least three decades of pulse width. One rate at four instances keeps the
+comparisons that §8 can decide.
+
+**Consequence.** A V_bd at the single rate remains one voltage at one
+effective time, `t_eff = tox / (gamma * R)` (model note §1), with `gamma`
+assumed. No record of this chip turns it into a figure against pulse width;
+a record states the rate it was taken at and claims nothing about rate
+dependence. The gap is as §2 states it.
+
+**What would reopen this.** (a) The array, at the Weibull plan's count for a
+slope. (b) A second die of the same measurement cell at a rate two decades
+away gives a 4 vs 4 comparison that can reach 5 %; the die is then a confound
+to state, and §2's one-rate limit would need its own plan revision. (c) The
+operator, at ratification or by reopening #937: this plan is proposed and
+the choice is not a ruling.
+
 ## Open items (explicit; no numbers invented)
 
 - **OPEN-B1**: maximum ramp voltage and rated compliance current; set by the
@@ -764,8 +854,9 @@ to establish cumulative bias exposure (§12).
 - **OPEN-B6**: shared-BL route resistance (needs layout-derived length and a
   looked-up sheet resistance).
 - **OPEN-B7**: `I_prog_thr`, `I_unprog_hi` and the drift criterion.
-- **OPEN-B8**: the single ramp rate and settle intervals. The dependence of
-  V_bd on ramp rate is unmeasured here.
+- **OPEN-B8**: the single ramp rate (one value in V/s for every instance;
+  one rate is the recorded decision of §15, #937) and settle intervals. The
+  dependence of V_bd on ramp rate is unmeasured here.
 - **OPEN-B9**: the `VPP` set point at the nine-bit demo's pad, inside the
   9.85 V upper bound at the pin (§12; PR #640's envelope itself stays
   proposed and parked). The disposition of the access-device overstress every
@@ -804,6 +895,9 @@ to establish cumulative bias exposure (§12).
 - `spec/time-to-breakdown-decision.md` §7 and `spec/tddb-weibull-plan-proposed.md`
   §2 (the capture and the censoring vocabulary of §14; the Weibull plan is
   PROPOSED).
+- `docs/breakdown-oxide-model.md` §1, §4 and §7 (the effective time of a
+  ramp, the modeled V_bd spread and the pulse-width slope P2 that §15
+  weighs; `assumed` parameters, not measurements).
 
 ## Decision
 
@@ -815,7 +909,8 @@ detectable effect, per comparison and unpooled; the safety statement of
 §10; the `VPP` source requirements of §12 (V1 to V4) for the nine-bit
 demo, with its recorded Run 3 condition on the access device and 9.85 V as
 the upper bound at the `VPP` pin; the direct-measurement procedure of §13;
-and the time-to-breakdown record of §14. Numeric limits stay OPEN
+and the time-to-breakdown record of §14; one ramp rate for every instance
+of M1-M4, which §15 keeps against a two-rate split. Numeric limits stay OPEN
 (B1-B10, T4-T5) until the HV pad record, the first unprogrammed
 characterization and the operator's go-ahead provide them. The `VPP` set
 point (OPEN-B9) is the bench's to choose inside the pin bound of §12; the

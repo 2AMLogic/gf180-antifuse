@@ -17,7 +17,7 @@
 - **Source vbd_yield record**: <resistance and read_margin only: record id>
 - **Die**: <die identifier>
 - **Temperature**: <measured, with unit>
-- **Ramp rate**: <single bench value, with unit; same for every instance>
+- **Ramp rate**: <single bench value in V/s; the same value for every instance of this record (spec/run3-bench-plan.md §2, §15)>
 - **Compliance current**: <source setting, with unit>
 - **V_max**: <ramp ceiling, with unit>
 - **I_det / I_prog_thr / I_unprog_hi / drift criterion**: <values and the record that set them>
@@ -39,6 +39,7 @@
 <!-- Outcomes: programmed, not_programmed, partial_conduction, no_breakdown_at_vmax (V_bd censored, counts as not_programmed), -->
 <!--           excluded_preread_high, excluded_setup_error. A partially conducting cell is never programmed or not_programmed. -->
 <!-- I_pre / I_post1 / I_post2: floor-subtracted read currents, with unit. V_bd: voltage at I_det, or ">V_max". -->
+<!-- ramp_rate: the rate applied to that instance, with its unit (V/s); one value for the whole record. -->
 
 | pl_pad | measurement_cell | candidate | geometry | sizing | ramp_rate | compliance | V_bd | I_pre | I_post1 | I_post2 | outcome |
 |---|---|---|---|---|---|---|---|---|---|---|---|
