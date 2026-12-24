@@ -505,11 +505,11 @@ target.
 | Standalone frame, all three variants of `layout/run3_standalone/` (`array_32x32`, `region_i`, `demo_top`) | **present** | at most 15,000 µm² | one: `BD_DET` (section 7) | the register exists only in a re-routed A2 macro; until then the detect ends at its pad |
 | Shared Run 3 die (`2AMLogic/gf180-ws-run3`) | decided in that repository; no part of #783 assembles it | at most 15,000 µm², as the prerequisite row | one output pad | **tied low** until the front end is assembled there |
 
-**Why the compact demo does not carry it.** That budget leaves 1,759 µm² for
-omitted circuitry and routing at an assumed 8 V with four full-pitch pads
-(`spec/run3-demo-variant.md`); the block's estimate is seven times that
-before routing, and a fifth pad site costs 104 x 350 µm = 36,400 µm² at full
-pitch (the N = 3 five-pad estimate there is 34,641 µm² over 0.25 mm²). On
+**Why the compact demo does not carry it.** At an assumed 8 V with four
+full-pitch pads, the compact estimate on the placed post-A2 N = 3 macro is
+already 42,656 µm² over 0.25 mm², before omitted circuitry and routing
+(`spec/run3-demo-variant.md`), so there is no room for the block, and a fifth pad site costs 104 x 350 µm = 36,400 µm² at full
+pitch (the N = 3 five-pad estimate there is 79,056 µm² over 0.25 mm²). On
 that die the capture is right-censored on every pulse and the bench-side
 alternative (OPEN-D4 of `spec/time-to-breakdown-decision.md`) is what
 remains.

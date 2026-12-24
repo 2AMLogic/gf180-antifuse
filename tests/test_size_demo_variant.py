@@ -234,7 +234,7 @@ class DemoSizing(unittest.TestCase):
         pads = self.report["demo_pads"]
         for macro, gds, outline, four_pad_margin in (
             ("N=32", "rtl/pnr/antifuse_digital_top.gds", [363, 323], -12849),
-            ("N=3", "rtl/pnr/n3/antifuse_digital_top.gds", [341, 301], 1759),
+            ("N=3", "rtl/pnr/n3/a2/antifuse_digital_top.gds", [404, 364], -42656),
         ):
             with self.subTest(macro=macro):
                 estimate = variants[macro]

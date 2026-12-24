@@ -119,8 +119,10 @@ reproduced in `spec/run3-test-path-decision.md`.
 ## Not in this directory
 
 The block is verified alone. It is not placed in `demo_top`, not routed to
-`BLG_I` and `PROG_EN` there, and the pad ring is not drawn. The block fits
-the free 274 x 158 um above the post-A2 digital macro in `demo_top`'s left column.
+`BLG_I` and `PROG_EN` there, and the pad ring is not drawn. Its outline fits
+the 274 x 147 um band in `demo_top`'s left column above the routes just over
+the post-A2 digital macro. Pad routes on Metal4 and Metal5 cross that band, and
+the block uses Metal4, so placing it needs those routes moved.
 
 Toolchain for every committed artifact: klayout-tools 0.9.2, Python
 KLayout 0.30.13, KLayout CLI 0.30.12 (`/usr/bin/klayout`) for the native

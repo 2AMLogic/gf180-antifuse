@@ -45,9 +45,9 @@ the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
 eight host power pads and shared WL bias. **Defer the area commitment for a
 working program/read path.** The pre-1 nm extracted BL-driven baseline failed
 to program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
-full-pitch pads is 0.262849 mm² using the routed N=32 digital macro and
-0.248241 mm² using the routed N=3 macro. The latter leaves 1,759 µm² for
-omitted circuitry and routing. A commitment requires a verified operating
+full-pitch pads is 0.262849 mm² using the routed pre-A2 N=32 digital macro and
+0.292656 mm² using the placed post-A2 N=3 macro. Both are over the comparison
+figure, by 12,849 and 42,656 µm², before omitted circuitry and routing. A commitment requires a verified operating
 point and a costed placement for that design.
 [Routed program and read results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
 
@@ -116,9 +116,13 @@ worst-case STA `Fmax = 20.26 MHz` at `ss_125C_1v62`, `65.81 MHz` at
 `clk` cycles (`50 ns` to `12.75 µs` at `20 MHz`, reset `0x01`, `0x00`
 rejected), and `READ_STROBE` holds `read_en` for `READ_SETTLE = 8` `clk`
 cycles (`400 ns` at `20 MHz`) before sampling synchronized `sense_in`. The
-routed N=3 macro meets 50 ns on constrained paths at all 15 STA corners
+routed pre-A2 N=3 macro (`rtl/pnr/n3`, which this top no longer places) meets
+50 ns on constrained paths at all 15 STA corners
 (tightest setup slack +3.304 ns at `ss_125C_1v62`). Its nominal SDF run
-passed 21/21 port-level cases. Both routes use ideal-clock STA with four
+passed 21/21 port-level cases. The placed post-A2 N=3 route
+(`rtl/pnr/n3/a2`) has no SPEF-annotated STA and no gate-level simulation; its
+only timing figure is OpenROAD's in-flow estimate (+4.925 ns setup slack at
+`ss_125C_1v62`). Both pre-A2 routes use ideal-clock STA with four
 unconstrained first-stage synchronizer endpoints and partial SDF annotation
 with omitted IOPATH arcs and incomplete timing checks. The pulse width and
 read strobe are experiment controls. End-to-end program time and end-to-end
@@ -251,7 +255,7 @@ design pin `f6eeac7d`.
      Only the typical value has a netlist cross-check. Verify the lengthened
      ballast across PVT and measure post-breakdown current in the PL transient. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
      still open) adds tens of `µm²` to the laid-out legs block. The 144 µm-wide
-     block can widen by 90 µm under the N=32 macro or 68 µm under the N=3
+     block can widen by 90 µm under the N=32 macro or 131 µm under the N=3
      macro before core width grows. Any height increase adds to the left column
      one for one. Substituting `A2x`
      (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
@@ -263,8 +267,9 @@ design pin `f6eeac7d`.
 of the three rows takes an `ls_hv10`-footprint driver (62 × 27 µm) beside its
 `ls_hv06`. Each column takes a `pg_n10`-sized inhibit switch (9 × 24 µm).
 Holding the legs, 109 µm-wide right column and spacing fixed, the 233.095 µm
-square N=32 digital macro gives a **363 × 323 µm** core (117,249 µm²).
-The 211.19 µm square N=3 macro gives **341 × 301 µm** (102,641 µm²).
+square pre-A2 N=32 digital macro gives a **363 × 323 µm** core (117,249 µm²).
+The placed 274.28 µm square post-A2 N=3 macro gives **404 × 364 µm**
+(147,056 µm²).
 Four dedicated pads assume shared WL bias. A fifth pad provides separate
 `GATE_BIAS`. The table includes the core and gives the margin against 0.25 mm².
 [Sizing model](../scripts/size_demo_variant.py) · [Sizing report](run3-demo-sizing.json)
@@ -272,14 +277,16 @@ Four dedicated pads assume shared WL bias. A fifth pad provides separate
 | Routed digital macro | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
 | --- | ---: | ---: | ---: |
 | N=32 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
-| N=3 | 4 | 0.248241 mm² (1,759 µm² under) | 0.207641 mm² (42,359 µm² under) |
+| N=3 | 4 | 0.292656 mm² (42,656 µm² over) | 0.252056 mm² (2,056 µm² over) |
 | N=32 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
-| N=3 | 5 | 0.284641 mm² (34,641 µm² over) | 0.233891 mm² (16,109 µm² under) |
+| N=3 | 5 | 0.329056 mm² (79,056 µm² over) | 0.278306 mm² (28,306 µm² over) |
 
-The N=3 macro saves 14,608 µm² in this estimate. Its 1,759 µm² of headroom
-with four full-pitch pads is all that remains for ballast changes, the shared
-high-side switch and shifter redesign, independent bias circuitry if needed,
-and detailed routing. Both macro estimates assume selector repacking and the
+The two rows are not a like-for-like N comparison: the N=3 row measures the
+post-A2 route and the N=32 row the pre-A2 route. On these footprints the N=3
+core is 29,807 µm² larger, and no N=3 row is within 0.25 mm² under either pad
+convention. No headroom remains for ballast changes, the shared high-side
+switch and shifter redesign, independent bias circuitry if needed, or detailed
+routing. Both macro estimates assume selector repacking and the
 present legs footprint. Final area, disturb margin and electrical compliance
 at 8 V remain open.
 [Integrated slice](../sim/integrated-transition/README.md) ·
@@ -367,6 +374,10 @@ verified on this run. A mismatched observed variant or revision fails the
 check; a directory whose name does not identify a variant reports the revision
 as verified and the variant as unverified. The host stamp from `klt env-provenance emit` and local installation
 availability can differ between runs.
+
+The committed report was generated with `klt` 0.9.2 and KLayout 0.30.14:
+`uv run --no-project --python 3.12 --with klayout-tools==0.9.2 --with
+klayout==0.30.14 python3 scripts/size_demo_variant.py`.
 
 ```sh
 python3 -I scripts/size_demo_variant.py --check
