@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T04:21:24Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T12:46:42Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -99,7 +99,7 @@ Issues carrying `loom:curated`.
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 15 |
+| Held, no other bucket | 16 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 12 |
