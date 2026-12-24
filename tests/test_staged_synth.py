@@ -19,9 +19,6 @@ SYNTH = Path(__file__).resolve().parents[1] / "rtl/synth"
 TOP = "antifuse_digital_top"
 BUILDS = ("n3", "a2", "n3/a2")
 A2_PORTS = "clk, bd_detect, pump_en, pump_ready"
-# What each wrapper requires of the report's `parameters` and of the mapped
-# top's ports: N = 3 carries its parameter, and both post-A2 builds (issues
-# #857, #820) also the three post-#639 / post-A2 ports.
 REQUESTED = {"n3": ('{"N": 3}', "clk"), "a2": ("{}", A2_PORTS),
              "n3/a2": ('{"N": 3}', A2_PORTS)}
 OLD_REPORT = b'{"previous": "report"}\n'

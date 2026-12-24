@@ -37,7 +37,6 @@ else
 fi
 
 if [ "${#SELV[@]}" -eq 1 ]; then
-  # N = 32: the route stays as committed; only its abstract is written.
   python3 -I rtl/pnr/macro_lef.py rtl/pnr/a2
 else
   rtl/synth/n3/a2/run_synth.sh

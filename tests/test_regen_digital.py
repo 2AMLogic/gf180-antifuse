@@ -32,7 +32,6 @@ name = "check_macro_ports.py"
 open(os.environ["LOG"], "a").write("%s %s PDK_ROOT=%s\n" % (name, " ".join(sys.argv[1:]), os.environ.get("PDK_ROOT", "unset")))
 sys.exit(3 if open(os.environ["FAIL_STEP"]).read() == name else 0)
 '''
-# The hash-bound pre-A2 sets: replacing any of these is what the script must never do.
 PRE_A2_DIRS = ("rtl/synth", "rtl/pnr", "rtl/synth/n3", "rtl/pnr/n3")
 PRE_A2 = ("rtl/synth/antifuse_digital_top_synth.v", "rtl/synth/n3/antifuse_digital_top_synth.v",
           "rtl/pnr/antifuse_digital_top.gds", "rtl/pnr/antifuse_digital_top.attest.json",
