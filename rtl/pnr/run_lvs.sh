@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Replay digital LVS on the routed GDS with the standard-cell LEF from gf180mcuD.
-#   rtl/pnr/run_lvs.sh                 N = 32: regenerate the report and its GDS pin
-#   rtl/pnr/run_lvs.sh --n3            N = 3 (the nine-bit demo), under rtl/pnr/n3/
-#   rtl/pnr/run_lvs.sh [--n3] --check         check pin coverage and input freshness
-#   rtl/pnr/run_lvs.sh [--n3] --fault-controls  rewire each well tap on a scratch GDS
+#   rtl/pnr/run_lvs.sh                    N = 32: regenerate the report and its GDS pin
+#   rtl/pnr/run_lvs.sh --n3               N = 3 (the nine-bit demo), under rtl/pnr/n3/
+#   rtl/pnr/run_lvs.sh --a2               N = 32 on the post-A2 RTL, under rtl/pnr/a2/
+#   rtl/pnr/run_lvs.sh --n3 --a2          N = 3 on the post-A2 RTL, under rtl/pnr/n3/a2/
+#   rtl/pnr/run_lvs.sh [--n3] [--a2] --check         check pin coverage and input freshness
+#   rtl/pnr/run_lvs.sh [--n3] [--a2] --fault-controls  rewire each well tap on a scratch GDS
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel}
 # klt v0.10.0 and the KLayout engine this release was tested against.
 read -r -a klt <<< "${KLT_CMD:-uvx --with klayout==0.30.13 --from git+https://github.com/2AMLogic/klayout-tools@9152898a2cde84ba0ec2d95b1053ba3274053108 klt}"
-D=rtl/pnr
-case "${1:-}" in
-  --n3) D=rtl/pnr/n3; shift ;;
-esac
+case "${1:-}" in --n3) SEL=n3; shift ;; esac
+case "${1:-}" in --a2) SEL=${SEL:+$SEL/}a2; shift ;; esac
+D=rtl/pnr${SEL:+/$SEL}
 REQ=$D/antifuse_digital_top.lvs.json
 REPORT=$D/antifuse_digital_top.lvs.report.json
 GDS=$D/antifuse_digital_top.gds
@@ -71,7 +72,7 @@ case "${1:-}" in
       echo "run_lvs.sh: abstract-cell LEFs differ from the report or lack digests; re-run" >&2; exit 3; }
     exec "${klt[@]}" lvs --check "$REPORT" ;;
   "") ;;
-  *) echo "usage: $0 [--n3] [--check|--fault-controls]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3] [--a2] [--check|--fault-controls]" >&2; exit 2 ;;
 esac
 
 # Bind the published report to the GDS and LEFs used during extraction.

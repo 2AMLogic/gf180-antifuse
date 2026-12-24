@@ -1,7 +1,9 @@
-"""The digital DRC and LVS runners select a build directory with a leading --n3,
-the way rtl/pnr/run_pnr.sh does (issue #820): both builds of
-antifuse_digital_top share one implementation of each check, and the default
-(N = 32) paths are unchanged. Stand-ins for klt and uv record their argv.
+"""The digital P&R, DRC and LVS runners select a build directory with the
+leading selectors of rtl/pnr/run_pnr.sh (issues #820, #857): every build of
+antifuse_digital_top shares one implementation of each check. `--n3` selects
+the N = 3 build, `--a2` the post-A2 one beside it, in that order, and the
+default (pre-A2 N = 32) paths are unchanged. Stand-ins for klt and uv record
+their argv.
 """
 
 import hashlib
@@ -15,7 +17,7 @@ import unittest
 from pathlib import Path
 
 PNR = Path(__file__).resolve().parents[1] / "rtl/pnr"
-BUILDS = {"": "rtl/pnr", "--n3": "rtl/pnr/n3"}
+BUILDS = {"": "rtl/pnr", "--n3": "rtl/pnr/n3", "--a2": "rtl/pnr/a2", "--n3 --a2": "rtl/pnr/n3/a2"}
 
 # What run_lvs.sh's check_power and GDS pin read from a report. One call per
 # log line, args space-separated; the tests shlex-split them.
@@ -45,7 +47,7 @@ class RunnerSelectorTests(unittest.TestCase):
             (self.root / build).mkdir(parents=True)
             (self.root / build / "antifuse_digital_top.gds").write_bytes(
                 b"GDS of " + build.encode())
-        for name in ("run_drc.sh", "run_lvs.sh", "lvs_well_controls.py"):
+        for name in ("run_pnr.sh", "run_drc.sh", "run_lvs.sh", "lvs_well_controls.py"):
             shutil.copy2(PNR / name, self.root / "rtl/pnr" / name)
         request = json.loads((PNR / "antifuse_digital_top.lvs.json").read_text())
         request["layout"]["abstract_cell_lef"] = ["$PDK_ROOT/cells.lef"]
@@ -66,7 +68,7 @@ class RunnerSelectorTests(unittest.TestCase):
     def run_runner(self, runner, *args, build=""):
         self.klt_log.write_text("")
         self.uv_log.write_text("")
-        args = tuple(a for a in args if a != "")
+        args = tuple(word for a in args for word in a.split())
         env = dict(os.environ, KLT_CMD=str(self.bin / "klt"), PDK_ROOT=str(self.pdk),
                    KLT_LOG=str(self.klt_log), UV_LOG=str(self.uv_log),
                    LAYOUT=str(self.root / BUILDS[build] / "antifuse_digital_top.gds"))
@@ -74,6 +76,15 @@ class RunnerSelectorTests(unittest.TestCase):
         result = subprocess.run([str(self.root / "rtl/pnr" / runner), *args],
                                 cwd=self.tmp, env=env, capture_output=True, text=True)
         return result, [shlex.split(line) for line in self.klt_log.read_text().splitlines()]
+
+    def test_pnr_check_follows_the_build_selectors(self):
+        for selector, build in BUILDS.items():
+            with self.subTest(selector=selector):
+                result, calls = self.run_runner("run_pnr.sh", selector, "--check", build=selector)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls, [["place-and-route", f"{build}/antifuse_digital_top.pnr.json",
+                                          "--pdk", "gf180mcuD", "--check",
+                                          f"{build}/antifuse_digital_top.pnr.report.json"]])
 
     def test_drc_n3_reads_and_writes_under_n3(self):
         result, calls = self.run_runner("run_drc.sh", "--n3", build="--n3")
@@ -151,9 +162,21 @@ class RunnerSelectorTests(unittest.TestCase):
                 self.assertEqual(uv[:5], ["run", "--script", "rtl/pnr/lvs_well_controls.py",
                                           f"{build}/antifuse_digital_top.lvs.json", str(self.bin / "klt")])
 
+    def test_drc_and_lvs_take_the_post_a2_builds(self):
+        for selector in ("--a2", "--n3 --a2"):
+            build = BUILDS[selector]
+            with self.subTest(selector=selector):
+                self.run_runner("run_lvs.sh", selector, build=selector)
+                for runner, report in (("run_drc.sh", "antifuse_digital_top.drc.json"),
+                                       ("run_lvs.sh", "antifuse_digital_top.lvs.report.json")):
+                    result, calls = self.run_runner(runner, selector, "--check", build=selector)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(calls[0][-1], f"{build}/{report}")
+
     def test_unknown_option_is_a_usage_error(self):
-        for runner in ("run_drc.sh", "run_lvs.sh"):
-            for args in (("--n9",), ("--n3", "--n3"), ("--n3", "--bogus")):
+        for runner in ("run_pnr.sh", "run_drc.sh", "run_lvs.sh"):
+            for args in (("--n9",), ("--n3", "--n3"), ("--n3", "--bogus"), ("--a2", "--a2"),
+                         ("--a2", "--n3"), ("--n3", "--a2", "--a2")):
                 with self.subTest(runner=runner, args=args):
                     result, calls = self.run_runner(runner, *args)
                     self.assertEqual(result.returncode, 2)

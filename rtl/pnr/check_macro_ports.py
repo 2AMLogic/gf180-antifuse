@@ -13,9 +13,12 @@ routed DEF, place-and-route report and routed Verilog:
     one's Q at D. Clock and reset nets are not compared: CTS and buffering
     give the two flops different leaf-clock and reset net names.
 
-Usage, from the repo root:
+Usage, from the repo root, with the leading selectors run_pnr.sh takes:
 
-    python3 -I rtl/pnr/check_macro_ports.py rtl/pnr [--n3]
+    python3 -I rtl/pnr/check_macro_ports.py rtl/pnr [--n3] [--a2]
+
+so `rtl/pnr` is the pre-A2 N = 32 route, `--a2` the post-A2 one under
+`rtl/pnr/a2` and `--n3 --a2` the post-A2 N = 3 build under `rtl/pnr/n3/a2`.
 
 Exit 0 when every check holds, 1 with one line per finding.
 """
@@ -158,10 +161,10 @@ def check(build: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 1 or len(argv) > 2 or argv[1:] not in ([], ["--n3"]):
-        print("usage: check_macro_ports.py rtl/pnr [--n3]", file=sys.stderr)
+    if not argv or argv[1:] not in ([], ["--n3"], ["--a2"], ["--n3", "--a2"]):
+        print("usage: check_macro_ports.py rtl/pnr [--n3] [--a2]", file=sys.stderr)
         return 2
-    build = Path(argv[0]) / "n3" if argv[1:] == ["--n3"] else Path(argv[0])
+    build = Path(argv[0]).joinpath(*(selector[2:] for selector in argv[1:]))
     findings = check(build)
     for f in findings:
         print(f"FAIL: {f}")
