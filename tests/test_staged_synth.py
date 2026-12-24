@@ -1,9 +1,10 @@
-"""rtl/synth/n3/run_synth.sh and rtl/synth/a2/run_synth.sh replace a build's
-synthesis report and mapped netlist as a pair, through
-rtl/synth/staged_synth.sh (issue #913). When the parameter check, the port
-check or the envelope lint rejects a run, both previous files stay byte for
-byte; an accepted run installs both new ones in that build's directory. A
-stand-in for klt emits the report and the netlist each case asks for.
+"""rtl/synth/n3/run_synth.sh, rtl/synth/a2/run_synth.sh and
+rtl/synth/n3/a2/run_synth.sh replace a build's synthesis report and mapped
+netlist as a pair, through rtl/synth/staged_synth.sh (issue #913). When the
+parameter check, the port check or the envelope lint rejects a run, both
+previous files stay byte for byte; an accepted run installs both new ones in
+that build's directory. A stand-in for klt emits the report and the netlist
+each case asks for.
 """
 
 import json
@@ -16,8 +17,10 @@ from pathlib import Path
 
 SYNTH = Path(__file__).resolve().parents[1] / "rtl/synth"
 TOP = "antifuse_digital_top"
-BUILDS = ("n3", "a2")
+BUILDS = ("n3", "a2", "n3/a2")
 A2_PORTS = "clk, bd_detect, pump_en, pump_ready"
+REQUESTED = {"n3": ('{"N": 3}', "clk"), "a2": ("{}", A2_PORTS),
+             "n3/a2": ('{"N": 3}', A2_PORTS)}
 OLD_REPORT = b'{"previous": "report"}\n'
 OLD_NETLIST = b"// previous netlist\n"
 
@@ -53,7 +56,7 @@ class StagedSynthTests(unittest.TestCase):
         shutil.copy2(SYNTH / "staged_synth.sh", self.root / "rtl/synth/staged_synth.sh")
         for build in BUILDS:
             d = self.root / "rtl/synth" / build
-            d.mkdir()
+            d.mkdir(parents=True)
             shutil.copy2(SYNTH / build / "run_synth.sh", d / "run_synth.sh")
             (d / f"{TOP}.synth.json").write_text("{}")
             (d / f"{TOP}.synth.report.json").write_bytes(OLD_REPORT)
@@ -86,8 +89,9 @@ class StagedSynthTests(unittest.TestCase):
     def assert_no_stage_left(self, build):
         d = self.root / "rtl/synth" / build
         self.assertEqual(sorted(p.name for p in d.iterdir()),
-                         [".klt", f"{TOP}.synth.json", f"{TOP}.synth.report.json",
-                          f"{TOP}_synth.v", "run_synth.sh"])
+                         sorted([".klt", f"{TOP}.synth.json", f"{TOP}.synth.report.json",
+                                 f"{TOP}_synth.v", "run_synth.sh"]
+                                + (["a2"] if build == "n3" else [])))
 
     def assert_new_pair_installed(self, build, parameters, ports):
         report, netlist = self.pair(build)
@@ -100,25 +104,30 @@ class StagedSynthTests(unittest.TestCase):
         self.assert_no_stage_left(build)
 
     def test_n3_rejects_a_report_at_another_n(self):
-        result, _ = self.run_synth("n3", parameters='{"N": 17}')
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("{'N': 17}", result.stderr)
-        self.assert_previous_pair_kept("n3")
+        for build in ("n3", "n3/a2"):
+            with self.subTest(build=build):
+                parameters, ports = REQUESTED[build]
+                result, _ = self.run_synth(build, parameters='{"N": 17}', ports=ports)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("{'N': 17}", result.stderr)
+                self.assert_previous_pair_kept(build)
 
     def test_a2_rejects_a_mapped_top_without_the_post_a2_ports(self):
-        result, _ = self.run_synth("a2", parameters="{}", ports="clk")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("['bd_detect', 'pump_en', 'pump_ready']", result.stderr)
-        self.assert_previous_pair_kept("a2")
+        for build in ("a2", "n3/a2"):
+            with self.subTest(build=build):
+                result, _ = self.run_synth(build, parameters=REQUESTED[build][0], ports="clk")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("['bd_detect', 'pump_en', 'pump_ready']", result.stderr)
+                self.assert_previous_pair_kept(build)
 
     def test_a2_rejects_a_report_at_non_default_parameters(self):
-        result, _ = self.run_synth("a2", parameters='{"N": 3}', ports=A2_PORTS)
+        result, _ = self.run_synth("a2", parameters='{"N": 3}', ports=REQUESTED["a2"][1])
         self.assertEqual(result.returncode, 1)
         self.assertIn("{'N': 3}", result.stderr)
         self.assert_previous_pair_kept("a2")
 
     def test_a_rejecting_envelope_lint_keeps_the_previous_pair(self):
-        for build, parameters, ports in (("n3", '{"N": 3}', "clk"), ("a2", "{}", A2_PORTS)):
+        for build, (parameters, ports) in REQUESTED.items():
             with self.subTest(build=build):
                 result, calls = self.run_synth(build, parameters=parameters, ports=ports,
                                                STUB_LINT_RC="3")
@@ -127,9 +136,9 @@ class StagedSynthTests(unittest.TestCase):
                 self.assert_previous_pair_kept(build)
 
     def test_a_report_naming_a_missing_netlist_keeps_the_previous_pair(self):
-        for build, parameters in (("n3", '{"N": 3}'), ("a2", "{}")):
+        for build, (parameters, ports) in REQUESTED.items():
             with self.subTest(build=build):
-                result, calls = self.run_synth(build, parameters=parameters, ports=A2_PORTS,
+                result, calls = self.run_synth(build, parameters=parameters, ports=ports,
                                                STUB_NETLIST_PATH="rtl/synth/.klt/absent.v")
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(len(calls), 1, calls)  # rejected before the lint
@@ -142,27 +151,28 @@ class StagedSynthTests(unittest.TestCase):
         self.assertEqual(len(calls), 1, calls)
         self.assertEqual(self.pair("n3"), (OLD_REPORT, OLD_NETLIST))
         self.assertEqual(sorted(p.name for p in (self.root / "rtl/synth/n3").iterdir()),
-                         [f"{TOP}.synth.json", f"{TOP}.synth.report.json", f"{TOP}_synth.v",
+                         ["a2", f"{TOP}.synth.json", f"{TOP}.synth.report.json", f"{TOP}_synth.v",
                           "run_synth.sh"])
 
     def test_an_accepted_run_installs_both_files_in_its_own_directory(self):
-        for build, other, parameters, ports in (("n3", "a2", {"N": 3}, "clk"),
-                                                ("a2", "n3", {}, A2_PORTS)):
+        for build, (parameters_text, ports) in REQUESTED.items():
             with self.subTest(build=build):
-                for b in BUILDS:
-                    d = self.root / "rtl/synth" / b
+                parameters = json.loads(parameters_text)
+                for other in BUILDS:
+                    d = self.root / "rtl/synth" / other
                     (d / f"{TOP}.synth.report.json").write_bytes(OLD_REPORT)
                     (d / f"{TOP}_synth.v").write_bytes(OLD_NETLIST)
-                result, calls = self.run_synth(build, parameters=json.dumps(parameters),
-                                               ports=ports)
+                result, calls = self.run_synth(build, parameters=parameters_text, ports=ports)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(calls[0], f"synthesize rtl/synth/{build}/{TOP}.synth.json "
-                                           "--pdk gf180mcuD --format json")
+                                            "--pdk gf180mcuD --format json")
                 self.assertRegex(calls[1], rf"^env-provenance lint-envelope rtl/synth/{build}/"
-                                           rf"\.stage\.\w+/{TOP}\.synth\.report\.json$")
+                                            rf"\.stage\.\w+/{TOP}\.synth\.report\.json$")
                 self.assertEqual(len(calls), 2, calls)
                 self.assert_new_pair_installed(build, parameters, ports)
-                self.assertEqual(self.pair(other), (OLD_REPORT, OLD_NETLIST))
+                for other in BUILDS:
+                    if other != build:
+                        self.assertEqual(self.pair(other), (OLD_REPORT, OLD_NETLIST), other)
 
     def test_check_and_rerun_only_verify_the_committed_report(self):
         for build in BUILDS:

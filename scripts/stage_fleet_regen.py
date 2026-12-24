@@ -18,8 +18,8 @@ pdk/gf180mcuD/PRUNED.json as provenance.
 
 writes <out>/source.tar.gz (the directory must be absent or empty) and prints
 the repo-script-submit.py command for it: the heavy image, uv installed into
-the job venv (the runners launch klt through uvx), both builds as two shards
-unless --shard is given, and the capacity wait.
+the job venv (the runners launch klt through uvx), both post-A2 builds as two
+shards unless --shard is given (N = 32, then N = 3), and the capacity wait.
 """
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def main(argv: list[str]) -> int:
                     help="checkout to cut rtl/ from (default: this repository)")
     ap.add_argument("--commit", default="HEAD", help="commit to cut (default HEAD)")
     ap.add_argument("--shard", action="append", default=[], metavar='"<args>"',
-                    help='one shard per build; default: two shards, "" (N = 32) and "--n3"')
+                    help='one shard per build; default: two shards, "--a2" (N = 32) and "--n3 --a2"')
     ap.add_argument("--issue", default="820")
     args = ap.parse_args(argv)
     out = Path(args.out)
@@ -127,7 +127,7 @@ def main(argv: list[str]) -> int:
     print(f"source.tar.gz: {tarball.stat().st_size / 1e6:.1f} MB, rtl/ at {sha[:12]}, "
           f"{VARIANT} {version}")
 
-    shards = args.shard or ["", "--n3"]
+    shards = args.shard or ["--a2", "--n3 --a2"]
     shard_args = " ".join(f"--shard={shlex.quote(s)}" for s in shards)
     print(f"""
 Submit it (the heavy image is the default profile; one job per shard, each
