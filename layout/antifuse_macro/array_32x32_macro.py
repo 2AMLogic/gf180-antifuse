@@ -66,7 +66,7 @@ selectors = _arr32_gen.selectors
 spice_interface = _arr32_gen.spice_interface
 from regions import I, II, III  # noqa: E402
 from route_matrix import cell_calls  # noqa: E402
-from compact.channels import ChannelSpace  # noqa: E402
+from compact.channels import route_channels  # noqa: E402
 from compact.compact_selectors import draw as draw_selector, folded_pass_gate  # noqa: E402
 from compact.low_voltage import build as draw_low_voltage_matrix  # noqa: E402
 from gds_helpers import METALS, VIAS, via, wire, write_gds  # noqa: E402
@@ -547,161 +547,6 @@ def build_region_ii_r0(region, dest: Path) -> None:
     (dest / "reference.spice").write_bytes((region.directory / "reference.spice").read_bytes())
 
 
-def _route_channels_clean(
-    layout: db.Layout,
-    top: db.Cell,
-    public: set[str],
-    endpoints: dict[str, dict[float, list[float]]],
-    banks: list[tuple[float, float, dict[str, list[tuple[float, float]]]]],
-    shelves: list[tuple[float, float]],
-    trace,
-    contact,
-) -> None:
-    """Connect band and selector terminals on shared M4 tracks and M5 buses across full height."""
-
-    def bus_width(net: str) -> float:
-        return 1.6 if net.startswith(("VSS", "VDD", "BLG_", "PLG_")) else 0.5
-
-    horizontal = db.Region(top.begin_shapes_rec(layout.layer(81, 0))).merged()
-    bynet = defaultdict(list)
-    for net, trunks in endpoints.items():
-        for x, ys in trunks.items():
-            bynet[net].append((x, x, ys))
-    for start, width, stops in banks:
-        for net, points in stops.items():
-            bynet[net].append((start, start + width, [y for _x, y in points]))
-
-    def span(x: float, ex: float, y: float, w: float) -> db.Box:
-        h = w / 2.0
-        return db.DBox(x - h, y - h, ex + h, y + h).to_itype(layout.dbu)
-
-    shelf_x = {x for x, _ in shelves}
-    space = ChannelSpace(layout, top)
-    occupied = defaultdict(list)
-    levels: dict[str, float] = {}
-    y_search_limit = max(1200, int((top.dbbox().top + 25.0) * 5))
-
-    for net, groups in sorted(bynet.items(), key=lambda item: (-len(item[1]), item[0])):
-        if len(groups) == 1 and net not in public:
-            continue
-        left = min(x for x, _ex, _ys in groups)
-        right = max(ex for _x, ex, _ys in groups) + 0.75
-        lo = 184 if any(x in shelf_x for x, ex, _stops in groups if ex > x) else 0
-
-        def cost(i: float) -> float:
-            length = sum(
-                max(max(stops), i) - min(min(stops), i) for _, _, stops in groups
-            )
-            return length - 0.001 * space.credit("x", i, left, right)
-
-        w = bus_width(net)
-        for index in sorted(range(lo * 5, y_search_limit), key=lambda idx: cost(idx / 5)):
-            y = index / 5.0
-            if any(
-                abs(y - j / 5.0) < (w + ow) / 2.0 + 0.4599
-                and x <= right + (w + ow) / 2.0 + 0.46
-                and ex >= left - (w + ow) / 2.0 - 0.46
-                for j in range(index - 10, index + 11)
-                for x, ex, ow in occupied[j]
-            ):
-                continue
-            if horizontal.interacting(
-                db.Region(span(left, right, y, w)).sized(480)
-            ).is_empty():
-                levels[net] = y
-                occupied[index].append((left, right, w))
-                break
-        else:
-            raise ValueError(f"No M5 bus for {net}")
-
-    trunk_width: dict[tuple[str, float], float] = {}
-    obstacles4 = db.Region(top.begin_shapes_rec(layout.layer(46, 0))).merged()
-    for net, trunks in endpoints.items():
-        for x, stops in trunks.items():
-            ys = stops + ([levels[net]] if net in levels else [])
-            obstacles4.insert(
-                db.DBox(x - 0.25, min(ys) - 0.25, x + 0.25, max(ys) + 0.25).to_itype(
-                    layout.dbu
-                )
-            )
-    obstacles4.merge()
-
-    for start, width, stops in banks:
-        spans = []
-        for net, points in stops.items():
-            ys = [y for _x, y in points]
-            if net in levels:
-                ys.append(levels[net])
-            spans.append((min(ys), max(ys), net, points))
-        tracks = [
-            round(start + 0.5 + i * 0.1, 3) for i in range(int((width - 1) / 0.1) + 1)
-        ]
-        used: list[tuple[float, float, float]] = []
-        for low, high, net, points in sorted(spans):
-            w = 1.6 if net.startswith(("VSS", "VDD")) else 0.5
-
-            def fits(x: float) -> bool:
-                if x - w / 2.0 < start + 0.15 or x + w / 2.0 > start + width - 0.15:
-                    return False
-                return all(
-                    abs(tx - x) >= (w + ow) / 2.0 + 0.2799
-                    or end + (w + ow) / 2.0 + 0.2799 <= low
-                    for tx, end, ow in used
-                )
-
-            available = [x for x in tracks if fits(x)]
-            if start in shelf_x:
-                available = [
-                    x
-                    for x in available
-                    if obstacles4.interacting(
-                        db.Region(
-                            db.DBox(
-                                x - w / 2.0 - 0.28,
-                                low - w / 2.0 - 0.28,
-                                x + w / 2.0 + 0.28,
-                                high + w / 2.0 + 0.28,
-                            ).to_itype(layout.dbu)
-                        )
-                    ).is_empty()
-                ]
-            if not available:
-                raise ValueError(
-                    f"No M4 track at {start} for {net} ({low}, {high}); width={width}"
-                )
-            x = min(
-                available,
-                key=lambda x: sum(abs(px - x) for px, _y in points)
-                - 5 * space.credit("y", x, low, high),
-            )
-            used.append((x, high, w))
-            trunk_width[net, x] = w
-            for px, y in points:
-                trace(42, px, y, x, y)
-                contact(42, x, y)
-                endpoints[net][x].append(y)
-
-    for net, trunks in endpoints.items():
-        level = levels.get(net)
-        for x, ys in trunks.items():
-            if level is not None:
-                ys.append(level)
-                if trunk_width.get((net, x), 0.5) > 1:
-                    for dx in (-0.3, 0.3):
-                        for dy in (-0.3, 0.3):
-                            trace(41, x + dx, level + dy, x + dx, level + dy, 0.26)
-                    trace(46, x, level, x, level, 1.6)
-                else:
-                    contact(81, x, level)
-            if max(ys) != min(ys):
-                trace(46, x, min(ys), x, max(ys), trunk_width.get((net, x), 0.5))
-        if level is not None:
-            x, ex = min(trunks), max(trunks)
-            trace(81, x, level, max(ex, x + 0.75), level, bus_width(net))
-            if net in public:
-                top.shapes(layout.layer(81, 10)).insert(db.DText(net, x, level))
-
-
 def build_array_32x32_macro(out_dir: Path) -> tuple[Path, Path]:
     """Generate shuttle-clean ``array_32x32.gds`` and ``reference.spice`` in ``out_dir``."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -870,7 +715,19 @@ def build_array_32x32_macro(out_dir: Path) -> tuple[Path, Path]:
                     base = round(base + 0.65, 3)
             banks.append((col_left, width, stops))
 
-        _route_channels_clean(layout, top, public, endpoints, banks, shelves, trace, contact)
+        route_channels(
+            layout,
+            top,
+            public,
+            endpoints,
+            banks,
+            shelves,
+            trace,
+            contact,
+            y_limit=max(1200, int((top.dbbox().top + 25.0) * 5)),
+            bus_credit=0.001,
+            bank_margin=0.15,
+        )
         gds_path = out_dir / f"{TOP}.gds"
         write_gds(layout, gds_path)
         return gds_path, ref_path
