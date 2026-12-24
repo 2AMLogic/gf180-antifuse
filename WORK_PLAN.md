@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T01:51:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T04:21:24Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,13 +28,13 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#923**: Compact macro 1/9: decision record for organization, interface and control protocol
+- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#923**: Compact macro 1/9: decision record for organization, interface and control protocol
+- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -53,7 +53,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#940**: feat(rtl): place and check the post-A2 digital builds beside pre-A2
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -76,7 +76,7 @@ Issues carrying `loom:curated`.
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)*
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
 - **#901**: Close the EE and market findings on the demo pump integration record *(curated)* *(held)*
-- **#923**: Compact macro 1/9: decision record for organization, interface and control protocol *(curated)*
+- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -99,8 +99,8 @@ Issues carrying `loom:curated`.
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 16 |
-| PRs awaiting review | 1 |
+| Held, no other bucket | 15 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 12 |
 | Architect / Hermit proposals | 2 |
