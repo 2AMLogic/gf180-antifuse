@@ -167,6 +167,14 @@ class DemoTopModel(unittest.TestCase):
         self.assertIn("No propagated-clock STA", basis["digital_macro_bbox"])
         self.assertTrue(any("undriven gate input" in item for item in TABLE["not_claimed"]))
         self.assertIn("pre-A2 route only", basis["digital_macro_bbox"])
+        # the README's floorplan row for the placed macro quotes the same report
+        readme = (ROOT / "layout/demo_top/README.md").read_text()
+        row = next(line for line in readme.splitlines() if line.startswith("| `antifuse_digital_top`, post-A2"))
+        self.assertIn("`rtl/sta/n3/a2`", row)
+        self.assertIn(f"meets setup and hold at all {len(sta)} corners at 50 ns", row)
+        self.assertIn(f"+{setup['worst_slack_ns']:.3f} ns at `{setup['corner']}`", row)
+        self.assertIn(f"+{hold['worst_hold_slack_ns']:.3f} ns at `{hold['corner']}`", row)
+        self.assertNotIn("STA is not run", readme)
 
     def test_input_hashes_match_the_tree(self):
         for label, digest in TABLE["provenance"]["input_hashes"].items():
