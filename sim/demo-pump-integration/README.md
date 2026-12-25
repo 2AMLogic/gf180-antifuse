@@ -113,6 +113,7 @@ within device limits.
   qualified runner configuration, load timeout and job bound, with per-run
   results, fleet jobs, and the workstation, unpinned, and one-corner controls. Raw evidence:
   [`demo-pump-integration-20261214-224928-e2b033a4.manifest.json`](../../manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json).
+
 - [`records/supplier-9673ae94-nominal-probe.md`](records/supplier-9673ae94-nominal-probe.md)
   (with [JSON](records/supplier-9673ae94-nominal-probe.json) and
   [log](records/supplier-9673ae94-nominal-probe.log)) — the supplier's later netlist

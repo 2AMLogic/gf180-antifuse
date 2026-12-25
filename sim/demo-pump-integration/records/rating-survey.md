@@ -32,18 +32,18 @@ Ideal sources in all of them: `VPP` (external pad, no series impedance or ramp),
 | Case (corner) | `VPP` / `VDDH_I` | `V_bd` | Function: `st_end`, `RDATA` | `CN` at mid-pulse | 6 V devices over, worst pair | 3.3 V devices over, worst pair |
 |---|---|---:|---|---:|---|---|
 | `flat5p0_vbd7` (`nominal`) | 5.0 / 5.0 V DC | 7 V | 0, 0 V: **does not program** | 4.993 V | **0 of 53**; 5.582 V `X$81` gd | 43 of 47; 4.458 V `X$40` gd |
-| `flat5p0_vbd7` (`high_cold`) | 5.0 / 5.0 V DC | 7 V | 0, 0 V: does not program | 5.225 V | not captured | count not captured; 4.746 V `X$40` gd |
-| `flat5p9_vbd7` (`nominal`) | 5.9 / 5.9 V DC | 7 V | 0, 0 V: does not program | 6.211 V | 6.546 V `X$81` gd (+0.546 V) | 4.335 V `X$40` gd |
+| `flat5p0_vbd7` (`high_cold`) | 5.0 / 5.0 V DC | 7 V | 0, 0 V: does not program | 5.225 V | **0 of 53**; 5.446 V `X$81` gd | 43 of 47; 4.746 V `X$40` gd |
+| `flat5p9_vbd7` (`nominal`) | 5.9 / 5.9 V DC | 7 V | 0, 0 V: does not program | 6.211 V | 20 of 53; 6.546 V `X$81` gd (+0.546 V) | 43 of 47; 4.335 V `X$40` gd |
 | `ext7p6_ride_vbd7` (`nominal`) | 7.6 V / `ride` | 7 V | 1, 3.294 V: programs, reads | 2.927 V (broken down) | 41 of 53; 10.916 V `X$71` gb (+4.916 V) | 45 of 47; 4.375 V `X$32` gd |
-| `ext9p6_ride_vbd9` (`nominal`) | 9.6 V / `ride` | 9 V | 1, 3.311 V: programs, reads | 3.644 V (broken down) | 12.902 V `X$71` gb (+6.902 V) | not captured |
+| `ext9p6_ride_vbd9` (`nominal`) | 9.6 V / `ride` | 9 V | 1, 3.311 V: programs, reads | 3.644 V (broken down) | 12.902 V `X$71` gb (+6.902 V) | 45 of 47; 5.103 V `X$32` gd |
 
 Device names are extraction instance names. `X$71` is a column selector (it is not on the legs or the selected cell's access device), and `X$32`/`X$40` are 3.3 V control pFETs.
 
 Findings:
 
 - **The devices the #639 benches do not probe are also over rating.** At 9.6 V `ride`, column selector `X$71` reaches 12.902 V gate-to-bulk (+6.902 V). At 7.6 V `ride` and the 7 V floor threshold, the cell still programs and reads, with 41 of 53 6 V devices over rating on at least one pair (peak 10.916 V, +4.916 V).
-- **3.3 V devices exceed 3.3 V even at low rail bias** (up to 4.458 V at `nominal` and 4.746 V at `high_cold` in `flat5p0`; the largest are control pFETs such as `X$32` and `X$40`). The device counts include marginal overshoots of the 3.3 V supply, and junction pairs for which 3.3 V is only a screening threshold. The cause was not investigated, and it is not established whether edge rates or start-up conditions drive the large excursions. This is a separate miss against "every device within rating" that lowering `VPP` did not remove. `XMCL`'s reverse drain junction rating stays open (OI-11).
-- **5.9 V DC is not inside the 6 V rating.** The program shifter pull-down `X$81` reaches 6.546 V gate-to-drain (+0.546 V) as `PROG_EN` falls, because the program switch gate node overshoots the rail.
+- **3.3 V devices exceed 3.3 V even at low rail bias** (up to 4.458 V at `nominal` and 4.746 V at `high_cold` in `flat5p0`, and up to 5.103 V on `X$32` at 9.6 V `ride`, the largest 3.3 V peak in these probes; the largest are control pFETs such as `X$32` and `X$40`). The device counts include marginal overshoots of the 3.3 V supply, and junction pairs for which 3.3 V is only a screening threshold. The cause was not investigated, and it is not established whether edge rates or start-up conditions drive the large excursions. This is a separate miss against "every device within rating" that lowering `VPP` did not remove. `XMCL`'s reverse drain junction rating stays open (OI-11).
+- **5.9 V DC is not inside the 6 V rating.** 20 of 53 6 V devices are over rating on at least one pair. The worst, program shifter pull-down `X$81`, reaches 6.546 V gate-to-drain (+0.546 V) as `PROG_EN` falls, because the program switch gate node overshoots the rail.
 
 ## Arguments (not simulated)
 
