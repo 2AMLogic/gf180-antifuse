@@ -54,12 +54,10 @@ proposed isolation and idle-bias circuit, is simulated separately (below).
 
 `rail_idle.py` puts the disabled pump, the extracted assembly with its program
 leg off, and a PDK-device isolation and idle-bias circuit on one rail, once
-with the 10.0 V source and once with no source attached. Result: source current
-passes ≤ 50 µA (a provisional limit) at all five sentinel corners; `VPP ≥ VDD`
-with F1 undriven **fails** at all five, by less than 1 mV. See
-[`records/rail-idle-959.md`](records/rail-idle-959.md) for the figures, open
-ratings and what is not demonstrated. The script's docstring has the
-reproduction commands.
+with the 10.0 V source and once with no source attached. **No five-corner
+record is committed yet**, so neither condition is demonstrated. The script's
+docstring has the reproduction commands; `collect` writes
+`records/rail-idle-959.{md,json}`.
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
