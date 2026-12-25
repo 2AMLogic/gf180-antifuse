@@ -72,6 +72,8 @@ MOSFETS = (
 # against the 3.3 V / 6 V tiers' 6.0 V figure.
 DRAIN_PAIRS = ("ds", "gd", "db")
 MOS_PAIRS = ("ds", "gs", "gd", "gb", "db", "sb")
+GATE_PAIRS = ("gs", "gb")
+SCREEN_TOL_V = 1e-3  # a peak counts as over a limit only above limit + this
 
 
 def limit_for(model: str, pair: str) -> float:
@@ -280,7 +282,7 @@ def judge(meas: dict[str, float]) -> dict:
         pairs = {p: round(max(peak(meas, f"{t}_{name}_{p}") for t in "du"), 4) for p in MOS_PAIRS}
         devices[name] = {
             "model": model, "pairs_v": pairs,
-            "over_limit": sorted(p for p, v in pairs.items() if v > limit_for(model, p) + 1e-3),
+            "over_limit": sorted(p for p, v in pairs.items() if v > limit_for(model, p) + SCREEN_TOL_V),
         }
     resistors = {
         "max_across_element_v": round(max(peak(meas, f"{t}_{n}_across") for t in "du" for n, *_ in segments()), 4),
@@ -295,6 +297,31 @@ def judge(meas: dict[str, float]) -> dict:
         "devices": devices,
         "resistors": resistors,
     }
+
+
+def rating_statements(res: dict) -> list[str]:
+    """The 10 V devices' drain-side and gate-side statements, worded from the measured peaks."""
+    peaks = [(r["devices"][name]["pairs_v"][p], name, p, corner)
+             for corner, r in res.items() for name, model, *_ in MOSFETS if "10v0" in model for p in MOS_PAIRS]
+    drain = [x for x in peaks if x[2] in DRAIN_PAIRS]
+    d_max = max(x[0] for x in drain)
+    limit = limit_for("10v0", "ds")
+    names = ", ".join(f"`{n}`" for n in sorted({x[1] for x in drain if x[0] >= d_max - SCREEN_TOL_V}))
+    if d_max > limit + SCREEN_TOL_V:
+        verdict = f"**exceeds** the {limit:g} V drain-side rating"
+    elif d_max >= limit - SCREEN_TOL_V:
+        verdict = (f"is **at** the {limit:g} V drain-side rating, with no margin (the screen counts a pair as "
+                   f"over only above the limit plus {SCREEN_TOL_V * 1e3:g} mV)")
+    else:
+        verdict = f"is below the {limit:g} V drain-side rating"
+    g_max, g_name, g_pair, g_corner = max((x for x in peaks if x[2] in GATE_PAIRS), key=lambda x: x[0])
+    vdd = res[g_corner]["measurements"]["u_vdd"]
+    return [
+        f"- The 10 V devices' largest drain-side peak, {d_max:.3f} V ({names}), {verdict}, at a {V_EXT} V source.",
+        "- The 10 V devices' **gate-oxide rating is open** (`spec/breakdown-detect-decision.md` OI-A). Their "
+        f"largest gate-to-source or gate-to-bulk peak is {g_max:.3f} V (`{g_name}` `{g_pair}`, corner "
+        f"`{g_corner}`, where `VDD` is {vdd:.3f} V).",
+    ]
 
 
 def render_markdown(rec: dict) -> str:
@@ -398,9 +425,7 @@ def render_markdown(rec: dict) -> str:
         "tiers' value), because no gate-oxide rating of the 10 V devices is established; passing that screen "
         "does not show they are within rating. Ratings:",
         "",
-        "- The 10 V devices' drain-side rating is met with **no margin** at a 10.0 V source (the clamp bound).",
-        "- The 10 V devices' **gate-oxide rating is open** (`spec/breakdown-detect-decision.md` OI-A). Their "
-        "gate-to-source and gate-to-bulk peaks stay at or below `VDD`.",
+        *rating_statements(res),
         f"- Resistor elements: at most {across:.3f} V across one element. The **resistor body-to-substrate "
         f"rating is open**; the peak is {sub:.3f} V.",
         "",

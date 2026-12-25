@@ -53,5 +53,23 @@ class RailIdleJudge(unittest.TestCase):
         self.assertEqual((bad["source_verdict"], bad["idle_verdict"]), ("FAIL", "FAIL"))
 
 
+class RailIdleRatingText(unittest.TestCase):
+    def results(self, drain, gate):
+        def row(name):
+            pairs = {p: 0.0 for p in ri.MOS_PAIRS}
+            if name == "xkp":
+                pairs.update(ds=drain, gs=gate)
+            return {"pairs_v": pairs}
+        devices = {name: row(name) for name, *_ in ri.MOSFETS}
+        return {"nominal": {"devices": devices, "measurements": {"u_vdd": 3.3}}}
+
+    def test_gate_and_drain_statements_follow_the_measured_peaks(self):
+        drain, gate = ri.rating_statements(self.results(10.0, 5.398))
+        self.assertIn("is **at** the 10 V drain-side rating", drain)
+        self.assertIn("5.398 V (`xkp` `gs`, corner `nominal`, where `VDD` is 3.300 V)", gate)
+        self.assertIn("**exceeds**", ri.rating_statements(self.results(10.1, 3.0))[0])
+        self.assertIn("is below", ri.rating_statements(self.results(9.0, 3.0))[0])
+
+
 if __name__ == "__main__":
     unittest.main()
