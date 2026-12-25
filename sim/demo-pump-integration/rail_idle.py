@@ -373,7 +373,7 @@ def render_markdown(rec: dict) -> str:
         "in `VPP − VDD`.",
         "",
         f"Numeric resolution: the decks run with `reltol={SOLVER['reltol']}`, `vntol={SOLVER['vntol']}` V, "
-        f"`abstol={SOLVER['abstol']}` A, `method={SOLVER['method']}` and a {TRAN_STEP} s print step. The smallest "
+        f"`abstol={SOLVER['abstol']}` A, `method={SOLVER['method']}` and a {TRAN_STEP}s print step. The smallest "
         f"`|VPP − VDD|` across corners is {min(abs(r['vpp_minus_vdd_v']) for r in res.values()) * 1e6:.1f} µV. "
         "`vntol` is a solver convergence tolerance, not an error bound on the result; no tolerance-tightening "
         "run was made.",
