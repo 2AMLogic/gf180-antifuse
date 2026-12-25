@@ -67,7 +67,6 @@ REQUIRED_COMMON = ["Record ID", "Quantity", "Claim", "Die", "Temperature",
                    "VPP", "PULSE_WIDTH code", "Replicate count",
                    "CI method", "Counts", "Fraction", "CI",
                    "Supersedes", "Timestamp / author"]
-FREE_TAG_FIELDS = {"Pulse condition", "Read condition", "Stress point"}
 
 FIELD_RE = re.compile(r"^- \*\*(?P<k>[^*]+)\*\*:\s*(?P<v>.*?)\s*$")
 
