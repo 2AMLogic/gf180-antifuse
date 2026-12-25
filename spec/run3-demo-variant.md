@@ -289,11 +289,15 @@ Four dedicated pads assume shared WL bias. A fifth pad provides separate
 The two rows are not a like-for-like N comparison: the N=3 row measures the
 post-A2 route and the N=32 row the pre-A2 route. On these footprints the N=3
 core is 29,807 µm² larger, and no N=3 row is within 0.25 mm² under either pad
-convention. No headroom remains for ballast changes, the shared high-side
-switch and shifter redesign, independent bias circuitry if needed, or detailed
-routing. Both macro estimates assume selector repacking and the
-present legs footprint. Final area, disturb margin and electrical compliance
-at 8 V remain open.
+convention. At the placed route's floorplan, no headroom remains for ballast
+changes, the shared high-side switch and shifter redesign, independent bias
+circuitry if needed, or detailed routing. Both macro estimates assume selector
+repacking, the present legs footprint and each route's own P&R floorplan
+density. The N=3 macro is placed at 42.253 % utilization (`rtl/pnr/n3/a2`,
+35 % target), and the compact core's width and height each follow its side µm
+for µm. A denser re-floorplan has not been run; the four-pad LEF row is only
+2,056 µm² over, so its sign is not settled for another floorplan. Final area,
+disturb margin and electrical compliance at 8 V remain open.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
 [Analog legs](leg-design-record.md)

@@ -223,6 +223,31 @@ class DemoSizing(unittest.TestCase):
                 area = c["core_area_um2"] + four_cells
                 self.assertIn(f"{area / 1e6:.6f} mm²", record)
 
+    def test_no_headroom_conclusions_name_the_placed_density(self):
+        """The compact core tracks the macro bbox, so "no room" holds only for
+        the placed route's floorplan; both records must say so."""
+        route = ROOT / "rtl/pnr/n3/a2/antifuse_digital_top.pnr"
+        placed = json.loads(Path(f"{route}.report.json").read_text())["utilization_pct"]
+        target = json.loads(Path(f"{route}.json").read_text())["floorplan"]["utilization_pct"]
+        margin = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
+        ]["N=3"]["four_pads"]["lef_cell_margin_um2"]
+        variant, detect = (
+            " ".join((ROOT / f"spec/{name}.md").read_text().split())
+            for name in ("run3-demo-variant", "breakdown-detect-decision")
+        )
+        self.assertIn("At the placed route's floorplan, no headroom remains", variant)
+        self.assertIn(
+            f"placed at {placed} % utilization (`rtl/pnr/n3/a2`, {target} % target)",
+            variant,
+        )
+        self.assertIn(f"four-pad LEF row is only {-margin:,} µm² over", variant)
+        self.assertIn(
+            "no room for the block on the compact demo as this macro is placed today "
+            f"({placed} % P&R utilization",
+            detect,
+        )
+
     def test_program_path_pad_budget_sensitivity(self):
         variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
             "by_digital_macro"
