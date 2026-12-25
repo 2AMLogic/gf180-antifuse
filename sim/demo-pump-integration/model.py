@@ -63,7 +63,6 @@ WORKING_CONTRACT = {
     "pl_driven_45corner_c1_floor7v_max_ua": 105.8,  # sim/program-bias-scheme/records/20261028-024305-84a7179.md (1.1x 7.7 V)
 }
 
-FLEET_MODELS = "$PDK_ROOT/gf180mcuD/libs.tech/ngspice"
 PDK_VARIANT = "gf180mcuD"
 RECORD_JSON = THIS_DIR / "records" / "pump-integration.json"
 RECORD_MD = THIS_DIR / "records" / "pump-integration.md"
