@@ -110,11 +110,12 @@ below or with the operator.
   DRC and the wafer.space precheck. #724 is parked on the host handoff under
   #203 (the agreed frame revision, allocated pad sites and supply bindings);
   #725 is parked on #724 and on #448.
-- **Bench record tooling.** PR #256 merged 2026-12-03 without it.
-  `spec/tddb-weibull-plan-proposed.md` (Proposed) records the gap as OPEN-T5:
-  a `tddb` quantity in `measurements/TEMPLATE.md` and
-  `scripts/check_measurements.py`. Neither file carries it and no issue is
-  open.
+- **Bench record tooling.** Done by #953 for the two breakdown records:
+  [`measurements/TEMPLATE-tddb.md`](../measurements/TEMPLATE-tddb.md) (OPEN-T5)
+  and
+  [`measurements/TEMPLATE-time-to-breakdown.md`](../measurements/TEMPLATE-time-to-breakdown.md)
+  (OPEN-D5), both checked by `scripts/check_measurements.py`. The formats follow
+  Proposed specs; no record has been taken.
 - **Floorplan area table from drawn footprints.** An edit to a Proposed
   record that is now the historical comparison; it rides that record's
   ratification.
