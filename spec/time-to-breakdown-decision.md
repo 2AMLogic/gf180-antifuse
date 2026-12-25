@@ -658,8 +658,11 @@ skew, so neither is qualified under a propagated clock.
   requirements V1 to V4 of `spec/run3-bench-plan.md` section 12.
 - **OPEN-D5: a record template and format check.** Section 14 of
   `spec/run3-bench-plan.md` defines the fields of a time-to-breakdown record.
-  No `measurements/` template and no `scripts/check_measurements.py` rule
-  exists for it yet, as for the `tddb` quantity (OPEN-T5 of the Weibull plan).
+  Added by #953:
+  [`measurements/TEMPLATE-time-to-breakdown.md`](../measurements/TEMPLATE-time-to-breakdown.md)
+  and the `time_to_breakdown` rules of `scripts/check_measurements.py`; the
+  `tddb` quantity (OPEN-T5 of the Weibull plan) has its own. This checks a
+  Proposed format and ratifies nothing.
 
 ## References
 
