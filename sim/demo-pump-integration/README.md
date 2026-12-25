@@ -122,6 +122,14 @@ within device limits.
   results, fleet jobs, and the workstation, unpinned, and one-corner controls. Raw evidence:
   [`demo-pump-integration-20261214-224928-e2b033a4.manifest.json`](../../manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json).
 
+- [`records/supplier-9673ae94-nominal-probe.md`](records/supplier-9673ae94-nominal-probe.md)
+  (with [JSON](records/supplier-9673ae94-nominal-probe.json) and
+  [log](records/supplier-9673ae94-nominal-probe.log)) — the supplier's later netlist
+  (`fdcd1ce6`, sha256 `9673ae94…`) at the `nominal` corner only, and the #958 finding
+  that no configuration meets both the delivery band and the 10.0 V limit. It is
+  produced by `supplier_netlist.py` from
+  `vendor/charge_pump_hv_9673ae94.spice`; the pinned candidate above is unchanged.
+
 ## Layout
 
 ```
@@ -131,8 +139,9 @@ sim/demo-pump-integration/
   render.py             library: Markdown record renderer
   run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
   rail_idle.py          CLI (probe / render / collect): the shared-rail isolation and idle-bias bench (#959)
+  supplier_netlist.py   CLI (render / record): the supplier's later netlist on the pump hookup decks (#958)
   load_probe.py         CLI (build / verify / record): the load-deck probe and its qualification record
-  vendor/               pinned supplier candidate `charge_pump_hv.spice`
+  vendor/               pinned supplier candidate `charge_pump_hv.spice`, later netlist `..._9673ae94.spice`
   records/              committed evidence (append-only)
 ```
 
