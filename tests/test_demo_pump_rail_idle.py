@@ -27,9 +27,16 @@ class RailIdleDeck(unittest.TestCase):
 
     def test_undriven_copy_has_no_source(self):
         top = deck().split(".ends shared_rail")[1]
-        # Only the instance and the (non-loading) difference monitors touch rail_u.
-        users = [line for line in top.splitlines()
-                 if "rail_u" in line.split() and line[0] not in "E."]
+        # An E source loads only its two output nodes (fields 1 and 2); the difference monitors merely sense
+        # rail_u. Any other element naming rail_u, or an E source driving it, is a connection.
+        users = []
+        for line in top.splitlines():
+            f = line.split()
+            if not f or f[0].startswith("."):
+                continue
+            nodes = f[1:3] if f[0][0].upper() == "E" else f[1:]
+            if "rail_u" in nodes:
+                users.append(line)
         self.assertEqual(users, ["XU rail_u vdd_u shared_rail"])
 
 

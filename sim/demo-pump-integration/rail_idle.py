@@ -37,6 +37,9 @@ RECORD_STEM = "rail-idle-959"
 V_EXT = 10.0
 T_STOP = 100e-6
 T_EARLY = 70e-6
+TRAN_STEP = "100n"
+# Solver settings of every deck; the record quotes them, because condition 2 turns on a small difference.
+SOLVER = {"reltol": "1e-4", "vntol": "1e-6", "abstol": "1e-12", "method": "gear"}
 
 # Each resistor is two equal series elements, so no element holds more than about half the rail.
 # (name, node a, node b, total drawn length in um at 1 um width; ppolyf_u_1k_6p0 is 1 kohm/sq)
@@ -142,7 +145,7 @@ def build_deck(corner: str, models_dir: str, nodes: dict, *, inc_extracted: str,
     L = DECKS.corner_header("shared-rail disabled-pump isolation and idle bias", corner, models_dir,
                             include_hv10=True, gear=True)
     L += [
-        ".options reltol=1e-4 vntol=1e-6 abstol=1e-12",
+        f".options reltol={SOLVER['reltol']} vntol={SOLVER['vntol']} abstol={SOLVER['abstol']}",
         f'.include "{inc_extracted}"',
         f'.include "{inc_pump}"',
     ]
@@ -163,7 +166,7 @@ def build_deck(corner: str, models_dir: str, nodes: dict, *, inc_extracted: str,
     at = f"AT={T_STOP * 0.999:.6e}"
     early = f"AT={T_EARLY:.6e}"
     L += [
-        f".tran 100n {T_STOP:.6e} uic",
+        f".tran {TRAN_STEP} {T_STOP:.6e} uic",
         # driven case
         f".meas tran d_vpp FIND v(rail_d) {at}",
         f".meas tran d_vdd FIND v(vdd_d) {at}",
@@ -352,15 +355,14 @@ def render_markdown(rec: dict) -> str:
         L.append(f"| `{c}` | {m['u_vpp']:.6f} V | {m['u_vdd']:.6f} V | **{r['vpp_minus_vdd_v'] * 1e3:.4f} mV** | "
                  f"{r['idle_verdict']} | {m['u_i_kp'] * 1e6:.4f} µA |")
     if n_idle < n:
+        failing = {c: r for c, r in res.items() if r["idle_verdict"] == "FAIL"}
         L += [
             "",
-            "**Why the failing corners fail.** With F1 undriven, the only supply that can bias the rail is `VDD`. "
-            "A switch from `VDD` carrying the rail's static current (detector divider, keeper gate pull-up, "
-            "leakage) drops a voltage across its on-resistance, so the rail settles just below `VDD`. The "
-            "deficit is reported as measured and counts as FAIL against the inequality as written. A wider "
-            "keeper or larger resistors would shrink it but not reverse its sign. Meeting the inequality needs "
-            "a source above `VDD`, or a ratified statement of how much deficit the leg's drain-to-well junction "
-            "may see; this record proposes neither.",
+            "In the failing corners the rail settles below `VDD` with F1 undriven: "
+            + ", ".join(f"`{c}` by {-r['vpp_minus_vdd_v'] * 1e3:.4f} mV at "
+                        f"{r['measurements']['u_i_kp'] * 1e6:.4f} µA keeper current" for c, r in failing.items())
+            + ". Each counts as FAIL against the inequality as written. No other keeper or resistor sizing was "
+            "simulated.",
         ]
     L += [
         "",
@@ -370,22 +372,31 @@ def render_markdown(rec: dict) -> str:
         f"{max(abs(r['measurements']['u_delta'] - r['measurements']['u_delta_early']) for r in res.values()) * 1e3:.2e} mV "
         "in `VPP − VDD`.",
         "",
+        f"Numeric resolution: the decks run with `reltol={SOLVER['reltol']}`, `vntol={SOLVER['vntol']}` V, "
+        f"`abstol={SOLVER['abstol']}` A, `method={SOLVER['method']}` and a {TRAN_STEP} s print step. The smallest "
+        f"`|VPP − VDD|` across corners is {min(abs(r['vpp_minus_vdd_v']) for r in res.values()) * 1e6:.1f} µV. "
+        "`vntol` is a solver convergence tolerance, not an error bound on the result; no tolerance-tightening "
+        "run was made.",
+        "",
         "## Added-device terminal voltages (peak over both copies and the whole transient)",
         "",
-        "| Device | Model | Corner-worst `ds` | `gs` | `gd` | `gb` | `db` | `sb` | Over screening limit |",
+        "| Device | Model | `ds` | `gs` | `gd` | `gb` | `db` | `sb` | Over screening limit |",
         "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for name, model, *_ in MOSFETS:
         worst = {p: max(r["devices"][name]["pairs_v"][p] for r in res.values()) for p in MOS_PAIRS}
         over = sorted({p for r in res.values() for p in r["devices"][name]["over_limit"]})
-        L.append(f"| `{name}` | `{model}` | " + " | ".join(f"{worst[p]:.3f}" for p in MOS_PAIRS)
+        L.append(f"| `{name}` | `{model}` | " + " | ".join(f"{worst[p]:.3f} / {limit_for(model, p):g}" for p in MOS_PAIRS)
                  + f" | {', '.join(over) or 'none'} |")
     across = max(r["resistors"]["max_across_element_v"] for r in res.values())
     sub = max(r["resistors"]["max_to_substrate_v"] for r in res.values())
     L += [
         "",
-        "Screening limits: 10.0 V on the drain-side pairs (`ds`, `gd`, `db`) of the `_10v0_asym` devices, "
-        "6.0 V on every other pair. Ratings:",
+        "Each cell is `worst peak over corners / screening limit applied to that pair`, in volts. The 10 V "
+        "limit is the drain-extension rating, applied to `ds`, `gd` and `db` of the `_10v0_asym` devices. "
+        "**Their gate pairs (`gs`, `gb`) are screened against a substitute 6.0 V figure** (the 3.3 V / 6 V "
+        "tiers' value), because no gate-oxide rating of the 10 V devices is established; passing that screen "
+        "does not show they are within rating. Ratings:",
         "",
         "- The 10 V devices' drain-side rating is met with **no margin** at a 10.0 V source (the clamp bound).",
         "- The 10 V devices' **gate-oxide rating is open** (`spec/breakdown-detect-decision.md` OI-A). Their "
@@ -433,26 +444,28 @@ def collect(run_dir: Path) -> dict:
     logs = records / f"{RECORD_STEM}-logs"
     if (records / f"{RECORD_STEM}.json").exists():
         raise ValueError("records are append-only; this record already exists")
-    logs.mkdir()
-    results, job_ids = {}, []
+    results, job_ids, texts = {}, [], {}
     for corner in M.SENTINELS:
         uid = f"rail_idle__{corner}"
         unit = units[uid]
         if unit.get("status") not in ("pass", "passed", "ok"):
             raise ValueError(f"{uid}: status {unit.get('status')}")
         RUNNER.verify_unit_inputs(run_dir, unit, inputs)
-        text = (run_dir / uid / "stdout.bin").read_text(errors="replace")
-        meas = M.parse_log(text)
-        (logs / f"{uid}.log").write_text(text)
+        texts[uid] = (run_dir / uid / "stdout.bin").read_text(errors="replace")
+        meas = M.parse_log(texts[uid])
         results[corner] = {**judge(meas), "job_id": jobs[uid], "deck_sha256": inputs["decks"][uid]["sha256"],
                            "measurements": meas}
         if jobs[uid] not in job_ids:
             job_ids.append(jobs[uid])
+    logs.mkdir()
+    for uid, text in texts.items():
+        (logs / f"{uid}.log").write_text(text)
     env = report.get("environment") or {}
     rec = {
         "schema": "demo-pump-rail-idle/1", "issue": 959,
         **{k: inputs[k] for k in ("extracted_analog_sha256", "pdk_variant", "open_pdks_revision",
                                   "staged_input_sha256")},
+        "solver": {**SOLVER, "tran_step": TRAN_STEP},
         "limits": {"i_source_max_ua": M.WORKING_CONTRACT["backfeed_max_ua"], "vpp_minus_vdd_min_v": 0.0,
                    "status": "50 uA is provisional (PR #640, unratified)"},
         "execution": {
