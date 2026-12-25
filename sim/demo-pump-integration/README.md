@@ -122,6 +122,22 @@ within device limits.
   produced by `supplier_netlist.py` from
   `vendor/charge_pump_hv_9673ae94.spice`; the pinned candidate above is unchanged.
 
+## Every-MOS rating survey (#957)
+
+[`records/rating-survey.md`](records/rating-survey.md) records that **no
+configuration of the extracted assembly programs and reads back within device
+ratings** at the #639 pulse width. It separates the committed five-corner fleet
+cases, single-corner local probes and arguments, and lists what would have to
+change. Results are conditional on the assumed breakdown model.
+
+`rating_survey.py` reuses the external-`VPP` hookup deck, changes only the rail
+bias and the assumed `V_bd`, and probes all six terminal pairs of all 100 MOS
+instances. It runs one corner and writes no record:
+
+```sh
+python3 sim/demo-pump-integration/rating_survey.py flat5p0_vbd7
+```
+
 ## Layout
 
 ```
@@ -130,6 +146,7 @@ sim/demo-pump-integration/
   benches.py            library: SPICE deck and `klt sim` request builders (staging, dispatch, batch matrix)
   render.py             library: Markdown record renderer
   run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
+  rating_survey.py      CLI: one-corner every-MOS rating probe
   supplier_netlist.py   CLI (render / record): the supplier's later netlist on the pump hookup decks (#958)
   load_probe.py         CLI (build / verify / record): the load-deck probe and its qualification record
   vendor/               pinned supplier candidate `charge_pump_hv.spice`, later netlist `..._9673ae94.spice`
