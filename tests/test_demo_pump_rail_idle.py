@@ -1,0 +1,50 @@
+"""Offline unit tests for sim/demo-pump-integration/rail_idle.py (#959)."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "sim"))
+from harness.modload import load_module  # noqa: E402
+
+ri = load_module(ROOT / "sim/demo-pump-integration/rail_idle.py", "sim_dpi_rail_idle")
+
+
+def deck():
+    _text, nodes = ri.extraction_for_deck(ri.M.DL.EXTRACTED)
+    return ri.build_deck("nominal", "models", nodes, inc_extracted="extracted.spice",
+                         inc_pump="charge_pump_hv.spice")
+
+
+class RailIdleDeck(unittest.TestCase):
+    def test_pump_assembly_and_source_share_the_rail(self):
+        text = deck()
+        body = text[text.index(".subckt shared_rail"):text.index(".ends shared_rail")]
+        self.assertIn("XPUMP vdd 0 en pout pgood charge_pump_hv", body)
+        self.assertIn("VPUMP_EN en 0 DC 0", body)
+        self.assertIn("demo_analog", body)
+        self.assertIn("VAM_SRC ext rail_d DC 0", text)
+
+    def test_undriven_copy_has_no_source(self):
+        top = deck().split(".ends shared_rail")[1]
+        # Only the instance and the (non-loading) difference monitors touch rail_u.
+        users = [line for line in top.splitlines()
+                 if "rail_u" in line.split() and line[0] not in "E."]
+        self.assertEqual(users, ["XU rail_u vdd_u shared_rail"])
+
+
+class RailIdleJudge(unittest.TestCase):
+    def meas(self, isrc, delta):
+        lines, _ = ri.monitors()
+        vals = {f"{line.split()[0][1:].lower()}_{end}": 0.0 for line in lines for end in ("mx", "mn")}
+        return {**vals, "d_isrc": isrc, "u_delta": delta}
+
+    def test_verdicts_apply_the_limits_as_written(self):
+        ok = ri.judge(self.meas(50e-6, 0.0))
+        self.assertEqual((ok["source_verdict"], ok["idle_verdict"]), ("PASS", "PASS"))
+        bad = ri.judge(self.meas(50.1e-6, -1e-6))
+        self.assertEqual((bad["source_verdict"], bad["idle_verdict"]), ("FAIL", "FAIL"))
+
+
+if __name__ == "__main__":
+    unittest.main()

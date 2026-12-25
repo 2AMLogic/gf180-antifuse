@@ -47,9 +47,19 @@ needed to verify ready-gated programming.
 Both 9.60 V fallback transients omit the pump. The separate
 `backfeed_en_low` bench connects the disabled pump to the external source
 and exceeds the 50 µA limit at 10 V in every sentinel corner. Its open-output
-case measures the disconnected pump alone. A shared-rail design still needs
-to establish the leg-side idle bias (`VPP ≥ VDD`) with the pump isolated and
-F1 undriven.
+case measures the disconnected pump alone. The assembled shared rail, with a
+proposed isolation and idle-bias circuit, is simulated separately (below).
+
+## Shared-rail isolation and idle bias (#959)
+
+`rail_idle.py` puts the disabled pump, the extracted assembly with its program
+leg off, and a PDK-device isolation and idle-bias circuit on one rail, once
+with the 10.0 V source and once with no source attached. Result: source current
+passes ≤ 50 µA (a provisional limit) at all five sentinel corners; `VPP ≥ VDD`
+with F1 undriven **fails** at all five, by less than 1 mV. See
+[`records/rail-idle-959.md`](records/rail-idle-959.md) for the figures, open
+ratings and what is not demonstrated. The script's docstring has the
+reproduction commands.
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
@@ -122,6 +132,7 @@ sim/demo-pump-integration/
   benches.py            library: SPICE deck and `klt sim` request builders (staging, dispatch, batch matrix)
   render.py             library: Markdown record renderer
   run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
+  rail_idle.py          CLI (probe / render / collect): the shared-rail isolation and idle-bias bench (#959)
   load_probe.py         CLI (build / verify / record): the load-deck probe and its qualification record
   vendor/               pinned supplier candidate `charge_pump_hv.spice`
   records/              committed evidence (append-only)
