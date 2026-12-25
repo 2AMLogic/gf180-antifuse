@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T03:47:19Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T16:02:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,7 +22,6 @@ _None._
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
-- **#877**: Route PR #876 timing verification to a batch-enabled Doctor
 
 ## Important
 
@@ -34,6 +33,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
+- **#901**: Close the EE and market findings on the demo pump integration record
 - **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
 
 ## Issues with Open PRs (Not Dispatchable)
@@ -48,13 +48,12 @@ Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
-- **#953**: Add templates and format checks for the time-to-breakdown and tddb records
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#945**: feat(layout): place demo_top on the post-A2 N = 3 digital macro
 
 ## Approved (Awaiting Merge)
 
@@ -76,9 +75,8 @@ Issues carrying `loom:curated`.
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)*
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
-- **#901**: Close the EE and market findings on the demo pump integration record *(curated)* *(held)*
+- **#901**: Close the EE and market findings on the demo pump integration record *(curated)*
 - **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop *(curated)*
-- **#953**: Add templates and format checks for the time-to-breakdown and tddb records *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -97,14 +95,14 @@ Issues carrying `loom:curated`.
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 8 |
+| Very important | 7 |
 | Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 16 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 13 |
+| Curated | 12 |
 | Architect / Hermit proposals | 2 |
 | Active epics | 4 |
 <!-- guide:plan-body:end -->
