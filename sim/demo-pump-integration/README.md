@@ -54,10 +54,32 @@ proposed isolation and idle-bias circuit, is simulated separately (below).
 
 `rail_idle.py` puts the disabled pump, the extracted assembly with its program
 leg off, and a PDK-device isolation and idle-bias circuit on one rail, once
-with the 10.0 V source and once with no source attached. **No five-corner
-record is committed yet**, so neither condition is demonstrated. The script's
-docstring has the reproduction commands; `collect` writes
-`records/rail-idle-959.{md,json}`.
+with the 10.0 V source and once with no source attached. The five-sentinel
+record is [`records/rail-idle-959.md`](records/rail-idle-959.md)
+([JSON](records/rail-idle-959.json)): one fleet job of five units,
+`klt-sim-017e0b9c8a5e`. The script's docstring has the reproduction commands;
+`collect` writes `records/rail-idle-959.{md,json}`.
+
+- **External 10.0 V, program leg off: PASS in 5 of 5 corners.** The source
+  supplies 4.04–5.66 µA against the provisional 50 µA limit, almost entirely
+  into the rail-voltage detector divider. The isolation switch passes under
+  0.01 µA and the pump output stays at 0.037–0.042 V.
+- **Source disconnected, program leg off: FAIL in 5 of 5 corners.** Leg-side
+  `VPP` settles 0.37–0.58 mV **below** `VDD`, against `VPP ≥ VDD`. The keeper
+  is a p-channel switch from `VDD`, and the rail's static current (1.8–3.1 µA)
+  crosses its on-resistance. No other keeper sizing was simulated.
+- **Added-device terminals.** The drain-side peaks of `xnen` and `xngk` reach
+  10.000 V: at the 10 V rating, with no margin. The keeper `xkp` sees 6.266 V
+  gate-to-source in `release`, over the 6.0 V substitute figure its gate
+  pairs are screened against. The 10 V devices' gate-oxide rating and the
+  resistor body-to-substrate rating are open.
+- **Below the detector trip point the keeper conducts** between the source
+  and `VDD` (−25.5 to +17.9 mA during the source ramp). The limit is stated
+  at 10.0 V, so this does not enter the verdict; a source parked between
+  `VDD` and the trip point would draw such current continuously.
+- **Not addressed here:** the extracted assembly's own 6 V-tier devices still
+  see the 10.0 V rail ([`pump-integration.md`](records/pump-integration.md),
+  [`rating-survey.md`](records/rating-survey.md)).
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
