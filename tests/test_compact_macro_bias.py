@@ -1,0 +1,635 @@
+"""Offline checks for the compact macro rating and drop experiment."""
+
+import contextlib
+import io
+import json
+import math
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "sim"))
+from harness import deck_runner, klt, pdk
+from harness.modload import load_module
+
+bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
+record = load_module(ROOT / "sim/compact-macro-bias/record.py", "compact_bias_record")
+VARIANT = "/models/gf180mcuD"
+PROV = {
+    "run": "test",
+    "dirty": True,
+    "klt": "test",
+    "backend": "local",
+    "revision": "x",
+    "driver": "x",
+    "models": {},
+}
+
+
+class CompactBias(unittest.TestCase):
+    def test_supply_includes_every_idle_driver_and_one_bleeder(self):
+        values = {"s4_feed": 5, "s4_ufeed": 2, "s4_bleeder": 3}
+        self.assertEqual(record.dc_total(values, 4), 5 + 511 * 2 + 3)
+
+    def test_ledger_preserves_failed_and_missing_results(self):
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        results["dc"][0]["status"] = "incomplete"
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
+        self.assertEqual(text.count(" / ".join(["missing"] * len(bias.KINDS))), 47)
+        self.assertIn(
+            "incomplete / missing / missing / missing / missing / missing"
+            " | — | — | — | — | — | — | — | — |",
+            text,
+        )
+        self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
+
+    def test_unverified_worker_pdk_is_not_counted(self):
+        def env(*states):
+            fleet = [
+                {"worker_environment": {"pdk_stamp_comparison": {"status": x}}}
+                for x in states
+            ]
+            return {"remote": {"fleet": fleet}}
+
+        self.assertEqual(bias.worker_pdk(env("match", "match")), "match")
+        self.assertEqual(bias.worker_pdk(env("match", "mismatch")), "mismatch")
+        self.assertEqual(bias.worker_pdk(env("not_comparable")), "not_comparable")
+        self.assertEqual(bias.worker_pdk({"remote": {"fleet": [None]}}), "missing")
+        for absent in ({}, {"remote": {}}, {"remote": {"worker_environment": {}}}):
+            self.assertEqual(bias.worker_pdk(absent), "missing")
+
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            self.assertIs(request["options"]["require_pdk_match"], True)
+            local = bias.deck("ss", kind, VARIANT, "local")[1]
+            self.assertNotIn("require_pdk_match", local["options"])
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        row = results["lossb"][0]
+        row.update(status="pass", values={}, over=[])
+        results["lossb"] = bias.unverified(results["lossb"], "mismatch")
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| lossb | 0 | 0 | 48 | 48 |", text)
+        self.assertIn("lossb-ss (mismatch)", text)
+
+    def test_drop_counts_all_peers_and_access_voltage(self):
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            rows = bias.decode(request, limits, {"corners": []})
+            row = next(
+                r for r in rows if (r["vdd"], r["vpp"], r["temp"]) == (3, 8.5, 85)
+            )
+            results[kind] = [row]
+            if kind == "dc":
+                values = dict.fromkeys((m["name"] for m in request["measurements"]), 0)
+                values.update(
+                    s4_well=3e-12,
+                    s4_peerpl=2e-12,
+                    s4_ball=50e-12,
+                    s4_seloss=1e-6,
+                    s4_rloss=5e-6,
+                    s4_drop=6e-6,
+                    s4_cn=2e-6,
+                )
+                row.update(values=values, status="pass")
+        text = record.render(PROV, results, limits, [], {})
+        # 50 - 3 - 21 × 2 = 5 pA at the clamp, and 6 + 2 = 8 µV lost at the oxide.
+        self.assertIn("| ss | 3.0 | 21 | 0 | 2 | 3 | 5 | 50 | 20 | 100 | 8 |", text)
+
+    def test_sensitivity_peak_stays_out_of_the_stock_supply_loss_peak(self):
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        names = [m["name"] for m in request["measurements"]]
+        values = dict.fromkeys(names, 0) | {"peak": 2.25e-3}
+        results["lossbs"][0].update(status="pass", values=values, over=[])
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| — | — | — | — | — | — | — | 2250 |", text)
+        results["lossb"][0].update(
+            status="pass", values=values | {"peak": 1e-3}, over=[]
+        )
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| — | — | — | — | — | — | 1000 | 2250 |", text)
+
+    def test_read_and_idle_current_are_sampled_in_their_intervals(self):
+        body, request, _ = bias.deck("ss", "tran", VARIANT)
+        cards = {m["name"]: m["spice"] for m in request["measurements"]}
+        self.assertIn("Vr r 0 PWL(0 1 6.75u 1 6.77u 0 ", body)
+        self.assertIn("Vearly early 0 PWL(0 1 6.90u 1 ", body)
+        self.assertTrue(cards["read_current"].endswith("AT=6.7u"))
+        self.assertTrue(cards["idle"].endswith("AT=6.87u"))
+        for kind in bias.LOSS_KINDS:
+            names = {
+                m["name"] for m in bias.deck("ss", kind, VARIANT)[1]["measurements"]
+            }
+            self.assertFalse(names & {"read_current", "idle"})
+
+    def test_paired_libraries_and_cartesian_supplies(self):
+        for process in ("typical", "ss", "ff", "sf", "fs"):
+            body, request, _ = bias.deck(process, "dc", VARIANT)
+            self.assertIn(f'.lib "{VARIANT}/libs.tech/ngspice/', body)
+            self.assertNotIn("$PDK_ROOT", body)
+            self.assertIn(f'smbb000149.ngspice" {process}', body)
+            corners = request["corners"]
+            self.assertEqual(corners["process"][0]["sections"][0], process)
+            self.assertEqual(set(corners["temperature_c"]), {-40, 27, 85, 125})
+            supply = corners["supply_v"]
+            self.assertCountEqual(
+                zip(supply["vdd"], supply["vamp"]),
+                [(v, p) for v in (3, 3.3, 3.6) for p in (8.09, 8.49, 8.5, 8.75)],
+            )
+
+    def test_loss_sequences_cover_each_formation_state(self):
+        for kind, used, formed in (
+            ("loss", 0, False),
+            ("lossf", 1, False),
+            ("lossb", 1, True),
+            ("lossbs", 1, True),
+        ):
+            body, _, _ = bias.deck("ss", kind, VARIANT)
+            self.assertIn(f"Vused used 0 {used}\n", body)
+            conductance = 1 / bias.RF_LOW if formed else 0
+            self.assertIn(f"Vgfil gfil 0 {conductance}\n", body)
+            self.assertIn("Vramp ramp 0 PWL(0 0 7.25u", body)
+
+    def test_follower_is_isolated_from_the_word_line(self):
+        body, _, limits = bias.deck("ss", "lossf", VARIANT)
+        for p in ("", "u"):
+            self.assertIn(f"X{p}follow {p}f3 ", body)
+            self.assertIn(f" {p}fs 0 nfet_10v0_asym", body)
+            self.assertIn(f"X{p}iso0 {p}fs {p}wl vdd ppolyf_u_1k_6p0", body)
+            self.assertIn(f"X{p}bleed0 {p}fs 0 0 ppolyf_u_1k_6p0", body)
+            self.assertEqual(limits[f"{p}follow_gs"], 4)
+
+    def test_extended_drain_and_six_pairs(self):
+        body, _, limits = bias.deck("ss", "tran", VARIANT)
+        self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym", body)
+        for pair in ("ds", "dg", "db", "gs", "gb", "sb"):
+            self.assertIn("bit_" + pair, limits)
+        self.assertLess(limits["bit_gs"], limits["bit_ds"])
+        self.assertLess(limits["bit_gb"], limits["bit_db"])
+        self.assertIn("diode_dw2ps", body)
+        self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym w=8u nf=2 l=0.6u", body)
+        self.assertIn("Fpeer pl 0 Vpeerpl 20", body)
+        self.assertIn("Fcolbl bl 0 Vcolbl 62", body)
+        self.assertIn(
+            "Xinhup0 inhhi inh 0 ppolyf_u_1k_6p0 r_width=1u r_length=16u", body
+        )
+        self.assertIn(
+            "Xinhdown0 inh inhlo 0 ppolyf_u_1k_6p0 r_width=1u r_length=64u", body
+        )
+        self.assertIn("511*i(vufeed)+i(vbleeder)", body)
+        for line in body.splitlines():
+            if not line.startswith("X"):
+                continue
+            name = line.split()[0][1:]
+            pairs = (
+                ("ab", "ac", "bc")
+                if "ppolyf" in line
+                else ("ds", "dg", "db", "gs", "gb", "sb")
+            )
+            for pair in pairs:
+                self.assertIn(name + "_" + pair, limits)
+
+    def test_resistors_match_stock_wafer_option(self):
+        body, _, _ = bias.deck("ff", "tran", VARIANT)
+        self.assertNotIn("ppolyf_u_2k", body)
+        sections = [x for x in body.splitlines() if x.startswith(("Xlim", "Xulim"))]
+        self.assertEqual(len(sections), 6)
+        for line in sections:
+            self.assertIn("ppolyf_u_1k_6p0 r_width=1u r_length=36u", line)
+
+    def test_high_side_is_a_six_volt_cascode(self):
+        body, _, limits = bias.deck("ss", "tran", VARIANT)
+        # The stock shuttle DRC deck cannot pass a 10 V PMOS.
+        self.assertNotIn("pfet_10v0", body)
+        self.assertIn("Xpass mid pg hv hv pfet_06v0", body)
+        self.assertIn("Xcasc top casg mid mid pfet_06v0", body)
+        # Every driver's cascode gate loads the shared bleeder tap.
+        self.assertIn("Fcas cas 0 Vucasg 510", body)
+        for name in ("pass", "casc", "upass", "ucasc"):
+            for pair in ("ds", "dg", "db", "gs", "gb", "sb"):
+                self.assertEqual(limits[f"{name}_{pair}"], 6)
+
+    def test_cascode_wells_are_loaded_and_mid_is_held(self):
+        for kind in bias.KINDS:
+            body, _, limits = bias.deck("ss", kind, VARIANT)
+            for p in ("", "u"):
+                self.assertIn(
+                    f"D{p}pwell 0 {p}hv diode_nw2ps_06v0 {bias.PASS_WELL}", body
+                )
+                swapped = kind == "lossbs" and not p
+                model = bias.FCS_MODEL if swapped else "diode_nw2ps_06v0"
+                self.assertIn(f"D{p}mwell 0 {p}mid {model} {bias.MID_WELL}", body)
+                # Same node as the cascode gate, so Fcas replicates its current.
+                self.assertIn(f"X{p}hold {p}casg {p}mid {p}mid {p}mid pfet_06v0", body)
+                self.assertEqual(limits[f"{p}hold_ds"], 6)
+
+    def test_converged_bench_differs_from_the_reference_by_one_model(self):
+        reference, _, _ = bias.deck("ss", "lossb", VARIANT)
+        swapped, _, _ = bias.deck("ss", "lossbs", VARIANT)
+        expected = reference.replace(
+            "Dmwell 0 mid diode_nw2ps_06v0", f"Dmwell 0 mid {bias.FCS_MODEL}"
+        ).splitlines()[1:]
+        got = [x for x in swapped.splitlines()[1:] if x != bias.FCS_CARD]
+        self.assertEqual(got, expected)
+        self.assertIn(bias.FCS_CARD, swapped.splitlines())
+
+    def test_cascode_tap_is_compensated_and_wells_are_graded(self):
+        body, request, limits = bias.deck("ss", "tran", VARIANT)
+        self.assertIn(f"Ccastop bleeder cas {bias.C_CAS_TOP_PF}p", body)
+        self.assertIn(f"Ccasbot cas 0 {bias.C_CAS_BOTTOM_PF}p", body)
+        names = {m["name"] for m in request["measurements"]}
+        for name in ("castop", "casbot"):
+            self.assertEqual(limits[name], 6)
+        # Every explicit well junction has a graded reverse and a forward probe.
+        for line in body.splitlines():
+            if line.startswith("D") and "nw2ps" in line:
+                well = line.split()[0][1:]
+                self.assertEqual(limits[well], 10)
+                self.assertLessEqual({well, well + "fwd"}, names)
+
+    def test_missing_failed_and_nonfinite_corners_stay_in_denominator(self):
+        _, request, limits = bias.deck("typical", "dc", VARIANT)
+        row = {
+            "process": "typical",
+            "status": "pass",
+            "temperature_c": -40,
+            "supply_v": {"vamp": 8.09, "vdd": 3},
+            "measurements": [
+                {"name": m["name"], "value": 0, "status": "pass"}
+                for m in request["measurements"]
+            ],
+        }
+
+        def counts(rows):
+            return [
+                r["status"] for r in bias.decode(request, limits, {"corners": rows})
+            ]
+
+        self.assertEqual(len(counts([])), 48)
+        self.assertEqual(counts([row]).count("pass"), 1)
+        self.assertEqual(counts([dict(row, status="error")]).count("pass"), 0)
+        warning = {"severity": "warning", "code": "nonconvergence"}
+        self.assertEqual(counts([dict(row, diagnostics=[warning])]).count("pass"), 0)
+        by_name = {m["name"]: m for m in row["measurements"]}
+        for metric, limit in (
+            ("pre_peer_db", 10),
+            ("post_bit_gs", 4),
+            ("post_lim0_ac", 6),
+            ("post_casc_ds", 6),
+            ("bitrev", 4),
+            ("shiftgdrev", 4),
+        ):
+            by_name[metric]["value"] = limit
+            self.assertEqual(counts([row]).count("pass"), 1)
+            by_name[metric]["value"] += 0.001
+            self.assertEqual(counts([row]).count("over"), 1)
+            by_name[metric]["value"] = 0
+        row["measurements"][0]["value"] = math.nan
+        self.assertEqual(counts([row]).count("pass"), 0)
+        row["measurements"].pop(0)
+        self.assertEqual(counts([row]).count("pass"), 0)
+
+    def test_reject_overvoltage_and_duplicate_corner(self):
+        _, request, limits = bias.deck("ff", "tran", VARIANT)
+        row = {
+            "process": "ff",
+            "status": "pass",
+            "temperature_c": 85,
+            "supply_v": {"vamp": 8.75, "vdd": 3.6},
+            "measurements": [
+                {"name": m["name"], "value": 11, "status": "pass"}
+                for m in request["measurements"]
+            ],
+        }
+        self.assertIn(
+            "over",
+            [r["status"] for r in bias.decode(request, limits, {"corners": [row]})],
+        )
+        with self.assertRaises(ValueError):
+            bias.decode(request, limits, {"corners": [row, row]})
+
+
+def fleet_report(path, status="match", failed=False):
+    """A synthetic batch report for one staged request, every value zero."""
+    request = json.loads(path.read_text())
+    grid = request["corners"]
+    measurements = [
+        {
+            "name": m["name"],
+            "value": None if failed else 0,
+            "status": "error" if failed else "pass",
+        }
+        for m in request["measurements"]
+    ]
+    rows = [
+        {
+            "process": grid["process"][0]["name"],
+            "temperature_c": temp,
+            "supply_v": {"vdd": vdd, "vamp": vpp},
+            "status": "error" if failed else "pass",
+            "measurements": measurements,
+        }
+        for temp in grid["temperature_c"]
+        for vdd, vpp in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])
+    ]
+    worker = {"worker_environment": {"pdk_stamp_comparison": {"status": status}}}
+    return {
+        "status": "error" if failed else "pass",
+        "environment": {
+            "backend": {"resolved": "batch"},
+            "netlist_sha256": deck_runner.sha256(path.parent / "body.spice"),
+            "engine_version": None if failed else "47",
+            "remote": {"fleet": [None if failed else worker]},
+        },
+        "corners": rows,
+    }
+
+
+class FleetCampaign(unittest.TestCase):
+    """The driver with a stubbed fleet, then the reducer on what it staged."""
+
+    def campaign(self, tmp, respond):
+        model = Path(tmp) / "model"
+        model.write_text("model")
+        paths = SimpleNamespace(
+            variant="gf180mcuD",
+            variant_dir=Path(VARIANT),
+            revision="x",
+            design_ngspice=model,
+            sm141064=model,
+            smbb000149=model,
+        )
+        output = io.StringIO()
+        with (
+            mock.patch.object(bias, "HERE", Path(tmp)),
+            mock.patch.object(bias.pdk, "resolve_pdk", return_value=paths),
+            mock.patch.object(bias.subprocess, "check_output", return_value="klt"),
+            mock.patch.object(
+                bias.klt, "run_klt", lambda path, *a, **k: (respond(path), "diag")
+            ),
+            contextlib.redirect_stdout(output),
+        ):
+            code = bias.run()
+        (root,) = (Path(tmp) / ".work").iterdir()
+        return code, output.getvalue(), root
+
+    def test_a_failed_job_does_not_block_the_ledger(self):
+        def respond(path):
+            return fleet_report(path, failed=path.parent.name == "lossb-ss")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, root = self.campaign(tmp, respond)
+            loaded = record.load(root)
+        self.assertEqual(code, 1)
+        self.assertEqual(loaded[3], ["47"])
+        text = record.render(*loaded)
+        self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
+        self.assertIn("lossb-ss (missing)", text)
+
+    def test_a_refused_submission_leaves_the_other_reports_usable(self):
+        refusal = {"error": {"code": "batch_no_capacity"}}
+        for reply in (refusal, None):
+
+            def respond(path, reply=reply):
+                if path.parent.name == "lossb-ss":
+                    return reply
+                return fleet_report(path)
+
+            with tempfile.TemporaryDirectory() as tmp:
+                code, _, root = self.campaign(tmp, respond)
+                self.assertFalse((root / "lossb-ss" / "report.json.gz").exists())
+                text = record.render(*record.load(root))
+            self.assertEqual(code, 1)
+            self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
+            self.assertIn("these corners are missing: lossb-ss.", text)
+
+    @contextlib.contextmanager
+    def record_cli(self, tmp, staged):
+        """``record.py`` on a staged run, with a stubbed artifact store."""
+        repo = Path(tmp)
+        here = repo / "sim" / "compact-macro-bias"
+        # A temporary directory has no git hash, so give the run a record ID.
+        root = here / ".work" / "20261226-000000-abc1234"
+        root.parent.mkdir(parents=True)
+        staged.rename(root)
+        provenance = json.loads((root / "provenance.json").read_text())
+        provenance["run"] = root.name
+        (root / "provenance.json").write_text(json.dumps(provenance))
+        stored = repo / "stored"
+
+        def klt_artifact(cmd, **_):
+            """Stands in for ``klt artifact`` and the broker behind it."""
+            if cmd[2] == "put" and "--help" not in cmd:
+                manifest = Path(cmd[cmd.index("--manifest") + 1])
+                name, source = cmd[cmd.index("--name") + 1], Path(cmd[-1])
+                (stored / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, stored / name)
+                data = json.loads(manifest.read_text()) if manifest.exists() else {}
+                entry = {"name": name, "size": source.stat().st_size}
+                entry["sha256"] = deck_runner.sha256(source)
+                data.setdefault("entries", []).append(entry)
+                manifest.write_text(json.dumps(data))
+            elif cmd[2] == "get":
+                out = Path(cmd[cmd.index("-o") + 1])
+                shutil.copyfile(stored / cmd[-1].split("#", 1)[1], out)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        def run(*flags):
+            argv = ["record.py", root.name, *flags]
+            output = io.StringIO()
+            with (
+                mock.patch("sys.argv", argv),
+                contextlib.redirect_stdout(output),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                record.main()
+            return output.getvalue()
+
+        store = record.evidence_store
+        with (
+            mock.patch.object(record, "HERE", here),
+            mock.patch.object(store.subprocess, "run", klt_artifact),
+            mock.patch.dict(os.environ, {store.BROKER_ENV: "stub"}),
+        ):
+            yield root, here / "records" / f"{root.name}.md", run
+
+    def test_a_retry_finishes_a_record_interrupted_after_the_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, _, staged = self.campaign(tmp, fleet_report)
+            with self.record_cli(tmp, staged) as (root, path, run):
+                with (
+                    mock.patch.object(record.report.os, "link", side_effect=OSError),
+                    self.assertRaises(OSError),
+                ):
+                    run("--publish")
+                self.assertFalse(path.exists())
+                self.assertFalse((root / "provenance.json").exists())
+                with mock.patch.object(record.evidence_store, "publish_run") as upload:
+                    preview = run()
+                    self.assertFalse(path.exists())
+                    run("--publish")
+                upload.assert_not_called()
+                text = path.read_text()
+        self.assertEqual(text, preview)
+        self.assertIn("| lossb | 240 | 0 | 0 | 240 |", text)
+        self.assertIn("| provenance.json |", text)
+
+    def test_a_stopped_run_previews_and_publishes_under_its_id(self):
+        others = threading.Semaphore(0)
+
+        def respond(path):
+            if path.parent.name != "lossb-ss":
+                others.release()
+                return fleet_report(path)
+            for _ in range(29):
+                others.acquire()
+            raise KeyboardInterrupt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(KeyboardInterrupt):
+                self.campaign(tmp, respond)
+            (staged,) = (Path(tmp) / ".work").iterdir()
+            # A kill during the save leaves a partial report and no checksum.
+            (staged / "lossb-ss" / "report.json.gz").write_bytes(b"\x1f\x8b")
+            with self.record_cli(tmp, staged) as (root, path, run):
+                with self.assertRaisesRegex(ValueError, "lossb-ss.*--finalize-stopped"):
+                    run("--publish")
+                preview = run("--finalize-stopped")
+                self.assertFalse(path.exists())
+                self.assertTrue((root / "provenance.json").exists())
+                run("--publish")
+                text = path.read_text()
+        self.assertIn("| lossb | 192 | 0 | 48 | 240 |", preview)
+        self.assertTrue(text.startswith(preview))
+        self.assertIn("these corners are missing: lossb-ss.", text)
+        self.assertIn("| lossb-ss/submit-error.json |", text)
+
+    def test_a_run_stopped_while_staging_an_input_can_still_be_published(self):
+        for torn in ("body.spice", "request.json"):
+            with self.subTest(torn), tempfile.TemporaryDirectory() as tmp:
+                self.publish_after_torn_input(tmp, torn)
+
+    def publish_after_torn_input(self, tmp, torn):
+        others = threading.Semaphore(0)
+        write_text = Path.write_text
+
+        def stop_partway(path, text, *args, **kwargs):
+            if path.name != torn or "lossb-ss" not in path.parts:
+                return write_text(path, text, *args, **kwargs)
+            for _ in range(29):
+                others.acquire()
+            write_text(path, text[:100])
+            raise KeyboardInterrupt
+
+        def respond(path):
+            others.release()
+            return fleet_report(path)
+
+        with (
+            mock.patch.object(Path, "write_text", stop_partway),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.campaign(tmp, respond)
+        (staged,) = (Path(tmp) / ".work").iterdir()
+        with self.record_cli(tmp, staged) as (_, path, run):
+            run("--finalize-stopped", "--publish")
+            text = path.read_text()
+        self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
+        self.assertIn("these corners are missing: lossb-ss.", text)
+
+    def test_driver_rejects_the_pdk_evidence_the_record_rejects(self):
+        for status, passed, expected in (("match", 48, 0), ("mismatch", 0, 1)):
+            with tempfile.TemporaryDirectory() as tmp:
+                code, output, root = self.campaign(
+                    tmp, lambda path, status=status: fleet_report(path, status)
+                )
+                _, results, *_ = record.load(root)
+            self.assertEqual(code, expected, status)
+            self.assertEqual(output.count(f" {passed}/48 within screens"), 30, status)
+            counted = sum(r["status"] == "pass" for v in results.values() for r in v)
+            self.assertEqual(counted, passed * 30, status)
+
+
+def installed_pdk():
+    try:
+        paths = pdk.resolve_pdk()
+    except pdk.PDKNotFoundError:
+        return None
+    tools = shutil.which("klt") and shutil.which("ngspice")
+    return paths if tools and paths.variant == "gf180mcuD" else None
+
+
+class SelectEdge(unittest.TestCase):
+    """Deck text only, so it runs without the simulator."""
+
+    def test_every_transient_bench_drives_the_fastest_allowed_edge(self):
+        self.assertGreaterEqual(bias.SELECT_EDGE_NS, 200)
+        for kind in ("tran", *bias.LOSS_KINDS):
+            body, _, _ = bias.deck("ss", kind, Path("/pdk"))
+            self.assertIn("PWL(0 0 7u 0 7200n 1 11u 1 11200n 0)", body, kind)
+
+
+@unittest.skipUnless(installed_pdk(), "needs klt, ngspice and gf180mcuD")
+class PreSelectEdge(unittest.TestCase):
+    """One simulated corner. The rail ramps to 8.75 V while select is low."""
+
+    def test_six_volt_pairs_hold_through_both_rail_sequences(self):
+        """``tran`` here is also the worst corner for the word-select edge."""
+        for kind in ("tran", "loss"):
+            self.assert_within_screens(kind, 3.0)
+
+    def test_follower_holds_when_vpp_falls_with_formed_peers(self):
+        self.assert_within_screens("lossf", 3.6)
+
+    def test_formed_bit_supply_loss_runs_to_the_end_and_holds(self):
+        """``lossb`` aborts at this corner with a timestep error (#965 review)."""
+        self.assert_within_screens("lossbs", 3.6)
+
+    def test_fcs_card_matches_the_installed_pdk_card(self):
+        text = installed_pdk().sm141064.read_text()
+        block = text.split(".model diode_nw2ps_06v0 d\n", 1)[1]
+        stock = {}
+        for line in block.splitlines():
+            if not line.startswith("+"):
+                break
+            key, value = line[1:].strip().split("=", 1)
+            stock[key] = value.strip("'")
+        card = dict(x.split("=", 1) for x in bias.FCS_CARD.split()[3:])
+        card = {k: v.strip("'") for k, v in card.items()}
+        self.assertEqual(float(card.pop("fcs")), bias.FCS)
+        self.assertEqual(card, stock)
+
+    def assert_within_screens(self, kind, vdd):
+        paths = installed_pdk()
+        body, request, limits = bias.deck("ss", kind, paths.variant_dir, "local")
+        request["backend"] = "local"
+        request["corners"]["temperature_c"] = [-40]
+        request["corners"]["supply_v"] = {"vdd": [vdd], "vamp": [8.75]}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "body.spice").write_text(body)
+            (directory / "request.json").write_text(json.dumps(request))
+            result = klt.run_klt_or_exit(
+                directory / "request.json",
+                directory / ".work",
+                "local",
+                env=bias.sim_env(paths),
+            )
+        rows = bias.decode(request, limits, result)
+        (row,) = [r for r in rows if r["status"] != "missing"]
+        self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)
