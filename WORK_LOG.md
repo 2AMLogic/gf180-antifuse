@@ -9,6 +9,25 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #963**: sim: five-corner record for disabled-pump isolation and idle bias (#959)
+- **Issue #959** (closed): External VPP fallback: show disabled-pump isolation and idle bias on the assembled rail
+
+### 2026-12-25
+
+- **PR #961**: sim: shared-rail disabled-pump isolation and idle-bias bench (#959)
+- **PR #962**: Record: no demo_analog configuration programs within device ratings (#957)
+- **PR #960**: Record that no pump configuration meets the VPP band and clamp limit
+- **PR #955**: Add templates and format checks for the time-to-breakdown and tddb records
+- **PR #952**: chore: remove unused imports and two unreferenced constants
+- **Issue #957** (closed): Demo pump: no simulated configuration programs and reads back within device ratings
+- **Issue #958** (closed): Demo pump: meet the VPP delivery band and the clamp limit on one configuration
+- **Issue #901** (closed): Close the EE and market findings on the demo pump integration record
+- **Issue #953** (closed): Add templates and format checks for the time-to-breakdown and tddb records
+- **Issue #877** (closed): Route PR #876 timing verification to a batch-enabled Doctor
+- **Issue #951** (closed): Remove unused imports and two unreferenced constants
+
 ### 2026-12-24
 
 - **PR #949**: refactor: share one channel router between the compact array and the antifuse macro builder
