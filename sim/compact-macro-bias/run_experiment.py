@@ -21,30 +21,49 @@ SUPPLIES = list(itertools.product((3.0, 3.3, 3.6), (8.09, 8.49, 8.5, 8.75)))
 RF_LOW = 1e4 * math.exp(-2.1)
 # The three loss sequences drop VPP with intact cells, with 21 formed peers on
 # the plate, and with the addressed bit formed as well. ``lossbs`` repeats the
-# last one with FCS_CARD, because ``lossb`` does not finish at every corner.
+# last one with FCS_CARD and ``lossbc`` with NOSW_CARD, because ``lossb``
+# does not finish at every corner.
 STOCK_LOSS_KINDS = ("loss", "lossf", "lossb")
-LOSS_KINDS = (*STOCK_LOSS_KINDS, "lossbs")
+LOSS_KINDS = (*STOCK_LOSS_KINDS, "lossbs", "lossbc")
 KINDS = ("dc", "tran", *LOSS_KINDS)
 # n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
 # layer 21/0). The cascode well also holds the MID clamp: two such wells are
 # assumed. The macro wells are not drawn.
 PASS_WELL = "area=74.8608p pj=38.02u"
 MID_WELL = "area=149.7216p pj=76.04u"
-# The gf180mcuD ``diode_nw2ps_06v0`` card with one parameter added, ``fcs``, the
-# forward-bias point where the sidewall depletion capacitance is linearized
-# (default 0.5). ``lossbs`` uses it for the selected driver's MID well. With the
-# stock card ngspice can abort with a timestep error at -40 C while MID decays
-# through about -0.3 V. Raising ``fcs`` adds sidewall capacitance above the
-# default point, so ``mwellfwd`` can read low: see the README comparison.
-FCS_MODEL = "nw2ps_fcs"
-FCS = 0.95
-FCS_CARD = (
-    f".model {FCS_MODEL} d level=3 bv=14 n=1 eg=1.1763 ik=100000 ikr=0"
+# The parameters of the gf180mcuD ``diode_nw2ps_06v0`` card. With the stock
+# card ngspice can abort with a timestep error at -40 C, once the selected
+# MID well's forward voltage reaches the sidewall capacitance's linearization
+# point, ``fcs`` times the sidewall potential (default 0.5). Two modified cards
+# show the sensitivity to that capacitance. Neither bounds the stock card: the
+# order of their differential capacitances does not order their charge.
+STOCK_CARD = (
+    "level=3 bv=14 n=1 eg=1.1763 ik=100000 ikr=0"
     " is='1.6119e-006*jsa' jsw='2e-012*jsa' rs='2e-010*rsa'"
     " cjo='0.00014914*cja' cjsw='5.8719e-010*cjswa' mj=0.30525 mjsw=0.21757"
     " pb=0.43905 php=0.48991 cta=0.0028626 ctp=0.00091707 tlev=1 tlevc=1"
-    f" tpb=0.0024779 tphp=0.00125 tref=25 trs=0 xti=3 fcs={FCS}"
+    " tpb=0.0024779 tphp=0.00125 tref=25 trs=0 xti=3"
 )
+
+
+def stock_card(**changes):
+    """The stock card's parameters with ``changes`` replacing or appended."""
+    params = dict(x.split("=", 1) for x in STOCK_CARD.split())
+    params.update(changes)
+    return " ".join(f"{k}={v}" for k, v in params.items())
+
+
+# The linearization point raised: more differential sidewall capacitance than
+# the stock card beyond the stock point.
+FCS_MODEL = "nw2ps_fcs"
+FCS = 0.95
+FCS_CARD = f".model {FCS_MODEL} d {stock_card(fcs=FCS)}"
+# The same current without sidewall depletion capacitance.
+NOSW_MODEL = "nw2ps_nosw"
+NOSW_CARD = f".model {NOSW_MODEL} d {stock_card(cjsw=0)}"
+# The selected driver's MID well diode in each formed-bit bench. Every other
+# diode keeps the stock card.
+MID_WELL_MODELS = {"lossbs": (FCS_MODEL, FCS_CARD), "lossbc": (NOSW_MODEL, NOSW_CARD)}
 # Capacitive divider across the CAS tap, VPP to CAS and CAS to VSS. The 1.2 Mohm
 # string alone cannot charge 512 cascode gates and MID wells during a rail ramp.
 # The upper value is larger because that load is in parallel with the lower one.
@@ -216,7 +235,7 @@ def deck(process, kind, variant_dir, backend="batch"):
         # and draws from the same node as the gate, so Fcas copies both.
         mos(p + "hold", f"{p}casg {p}mid {p}mid {p}mid", "pfet_06v0")
         lines.append(f"D{p}pwell 0 {rail} diode_nw2ps_06v0 {PASS_WELL}")
-        model = FCS_MODEL if kind == "lossbs" and not p else "diode_nw2ps_06v0"
+        model = MID_WELL_MODELS.get(kind, ("diode_nw2ps_06v0",))[0] if not p else "diode_nw2ps_06v0"
         lines.append(f"D{p}mwell 0 {p}mid {model} {MID_WELL}")
         chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 36)
         lines.append(f"V{p}ball {p}end {pl} 0")
@@ -247,8 +266,8 @@ def deck(process, kind, variant_dir, backend="batch"):
             lines.append(f"B{probe} {probe} 0 V='max(0,-v({node}))'")
             measure(probe, f"MAX v({probe})")
 
-    if kind == "lossbs":
-        lines.append(FCS_CARD)
+    if kind in MID_WELL_MODELS:
+        lines.append(MID_WELL_MODELS[kind][1])
     # One global discharge path defines the disconnected VPP rail (VDD on).
     lines.append("Vbleeder rail bleeder 0")
     chain("rail", ["bleeder", "r1", "cas", "r3", "0"], 300)
@@ -499,7 +518,16 @@ def sim_env(paths):
     }
 
 
-def run():
+def check_benches(benches):
+    """A bench named twice would stage one directory twice and count it twice."""
+    benches = list(benches)
+    if not benches or len(set(benches)) != len(benches) or set(benches) - set(KINDS):
+        raise ValueError(f"benches must be distinct names from {KINDS}: {benches}")
+    return benches
+
+
+def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S):
+    benches = check_benches(benches)
     backend = "batch"  # a shared worker never runs the grid
     paths = pdk.resolve_pdk()
     if paths.variant != "gf180mcuD":
@@ -510,6 +538,7 @@ def run():
     provenance = {
         "run": rid,
         "backend": backend,
+        "benches": benches,
         "revision": paths.revision,
         "variant_dir": str(paths.variant_dir),
         "models": {
@@ -522,7 +551,7 @@ def run():
     }
     print(f"Run {rid}", flush=True)
     report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
-    deadline = time.monotonic() + SUBMIT_BUDGET_S
+    deadline = time.monotonic() + submit_budget_s
 
     def campaign(job):
         kind, process = job
@@ -567,7 +596,7 @@ def run():
         print(f"{directory.name} {passed}/{len(rows)} within screens", flush=True)
         return passed != len(rows) or result["status"] != "pass"
 
-    jobs = list(itertools.product(KINDS, corners.MOS_CORNERS))
+    jobs = list(itertools.product(benches, corners.MOS_CORNERS))
     # A few fleet requests wait at a time; the rest take a slot as one frees.
     with ThreadPoolExecutor(min(len(jobs), IN_FLIGHT)) as pool:
         failed = any(list(pool.map(campaign, jobs)))
@@ -575,5 +604,23 @@ def run():
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    sys.exit(run())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--benches",
+        nargs="+",
+        choices=KINDS,
+        default=KINDS,
+        help="Benches to run; default all. The record lists what a run contains.",
+    )
+    parser.add_argument(
+        "--submit-budget",
+        type=float,
+        default=SUBMIT_BUDGET_S,
+        help=f"Seconds after the run begins until requests stop being sent; default {SUBMIT_BUDGET_S}",
+    )
+    args = parser.parse_args()
+    try:
+        check_benches(args.benches)
+    except ValueError as exc:
+        parser.error(str(exc))
+    sys.exit(run(args.benches, args.submit_budget))
