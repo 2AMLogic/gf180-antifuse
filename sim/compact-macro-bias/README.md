@@ -1,0 +1,103 @@
+# Compact macro bias bench
+
+[Proposed circuit and limits](../../spec/compact-macro-bias-decision.md) ·
+[Generator](run_experiment.py)
+
+The bench asks what voltages the surviving devices see, what the pump
+supplies and how far the intact oxide sits below the pin voltage. It forces
+the filament states. It cannot establish formation probability, safe
+injection current, disturb or read margin.
+
+## Reproduce
+
+Use the [pinned gf180mcuD installation](../harness/pdk.py) and `klt`.
+From the repository root, on a batch worker with its launcher configured, run
+
+```sh
+python3 -I sim/compact-macro-bias/run_experiment.py
+python3 -I sim/compact-macro-bias/record.py "$ID" --publish
+```
+
+Set `ID` to the run ID printed by the first command. It sends 15 requests, each with
+`--backend batch --wait-for-capacity 600`. A submission error stops the run.
+The second command verifies the driver, regenerated requests, bodies and
+reported netlist hashes, stores the raw files via the configured artifact
+broker and writes a new Markdown record. It refuses changed inputs. Use a
+new ID for a correction.
+
+For a separate local check with ngspice installed, select
+`run_experiment.py --backend local-parallel` (six workers) or
+`--backend local` (serial) explicitly and run `record.py "$ID"`
+without publishing. The record identifies its backend. Bodies, requests and
+compressed reports stay in `.work/<record-id>/<bench>-<process>/` outside Git.
+The first record uses this mode. The batch client reported no configured
+provision script and there was no artifact broker. Only the reduced record
+and hashes are checked in.
+
+The driver exports `PDK_ROOT` and uses absolute paths underneath it.
+This lets klt rewrite library paths for batch staging. It treats the two
+includes as environment references, so the driver separately fingerprints
+the submitter's three model files. For a published run use the manifest to
+fetch the raw files. The broker removes the staged copies after storage.
+
+Run the offline checks with
+`python3 -I -m unittest discover -s tests -p test_compact_macro_bias.py`.
+
+## Grid and measurements
+
+Each bench covers 5 processes × 4 temperatures × 3 logic supplies × 4
+pump settings = 240 points. The two supplies are **zipped** by klt, so
+the generator first builds all 12 pairs. One body per process selects
+the same MOS section in `smbb000149` as in `sm141064`. As in
+[run3-pad-source-cell](../run3-pad-source-cell/model.py), FS uses fast
+passives and SF slow. The diode section follows that same pairing.
+Temperatures include the three harness values and 85 °C.
+
+| Bench | Stimulus | What is measured |
+|---|---|---|
+| `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
+| `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
+| `loss` | Same logic with intact cells on the shared lines. VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+
+The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
+are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)
+in every state. It keeps the transient charge law explicit and avoids
+timestep collapse seen with the stock nonlinear macro. Its capacitance is
+fixed even though the process bundle loads a moscap section. Neither model
+supplies field-dependent oxide leakage. The PL shunt is an assumed 100 fF
+plus one `diode_dw2ps` per word (assumed area 1,000 µm², perimeter 400 µm).
+No extracted wiring or mutual coupling is included.
+
+The transient starts with VDD on. A bench switch (10 mΩ on, 10¹⁸ Ω off)
+disconnects VPP twice while reading, at about 0.1–0.4 µs and after
+18.1 µs. `float` and `pl_float` sample the pin and PL at 18.5 µs.
+`pl_off` and `wl_off` sample them with the pin grounded at 80 ns.
+`idle` samples pin current at 6.7 µs. `peak` covers the whole run,
+`program` just 7–11 µs. The two isolated sense ports each see a 1 V
+Thevenin test source through 100 kΩ. `blmax`, `inhmax`, `blsensemax`
+and `inhsensemax` cover the program interval. The source levels and
+edge times are stimuli for the later driver and sense designs.
+
+## Counting devices
+
+One representative inhibited branch drives its own BL. Its PL and WL
+currents are copied 20 times to make 21 neighbours. On each BL, one
+other word plus 62 replicas give the other 63 rows. The off word also
+has 21 inhibited columns. Its cells use 10 kΩ in DC and during the
+ordinary pulse, and are open in the supply-loss test. `far` checks a
+formed cell with all lines grounded. The off driver's pin current is
+replicated 511 times, treating every other word as if it had the shared
+BL loading. That deliberately includes the 448 words in other column
+groups in the off-driver budget. It is a symmetry estimate. The two
+representative drivers and 510 additional copies load the transient pin.
+
+`decode` starts with the requested grid. A missing row, nonconvergence
+diagnostic, failed analysis, missing or nonfinite reading cannot pass.
+A repeated or unplanned corner invalidates the report. The driver returns
+nonzero for any voltage violation or incomplete grid. Reported maxima
+include complete over-limit rows. The ledger keeps every planned point
+and gives per-bench denominators. `fwd` reports the larger forward
+junction voltage (sign reversed for NMOS). Suffixes `rev` and `gdrev`
+give reverse DS and DG excursions on a drain-extended MOS.
+Only quantities with explicit screens
+are graded. Forward-injection limits remain open.
