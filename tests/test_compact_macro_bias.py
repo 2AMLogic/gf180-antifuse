@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import math
+import os
 import shutil
 import sys
 import tempfile
@@ -378,7 +379,7 @@ class FleetCampaign(unittest.TestCase):
             mock.patch.object(bias.pdk, "resolve_pdk", return_value=paths),
             mock.patch.object(bias.subprocess, "check_output", return_value="klt"),
             mock.patch.object(
-                bias.klt, "run_klt_or_exit", lambda path, *a, **k: respond(path)
+                bias.klt, "run_klt", lambda path, *a, **k: (respond(path), "diag")
             ),
             contextlib.redirect_stdout(output),
         ):
@@ -398,6 +399,76 @@ class FleetCampaign(unittest.TestCase):
         text = record.render(*loaded)
         self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
         self.assertIn("lossb-ss (missing)", text)
+
+    def test_a_refused_submission_leaves_the_other_reports_usable(self):
+        refusal = {"error": {"code": "batch_no_capacity"}}
+        for reply in (refusal, None):
+
+            def respond(path, reply=reply):
+                if path.parent.name == "lossb-ss":
+                    return reply
+                return fleet_report(path)
+
+            with tempfile.TemporaryDirectory() as tmp:
+                code, _, root = self.campaign(tmp, respond)
+                self.assertFalse((root / "lossb-ss" / "report.json.gz").exists())
+                text = record.render(*record.load(root))
+            self.assertEqual(code, 1)
+            self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
+            self.assertIn("these corners are missing: lossb-ss.", text)
+
+    def test_a_retry_finishes_a_record_interrupted_after_the_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            here = repo / "sim" / "compact-macro-bias"
+            _, _, staged = self.campaign(tmp, fleet_report)
+            # A temporary directory has no git hash, so give the run a record ID.
+            root = here / ".work" / "20261226-000000-abc1234"
+            root.parent.mkdir(parents=True)
+            staged.rename(root)
+            provenance = json.loads((root / "provenance.json").read_text())
+            provenance["run"] = root.name
+            (root / "provenance.json").write_text(json.dumps(provenance))
+            stored = repo / "stored"
+
+            def klt_artifact(cmd, **_):
+                """Stands in for ``klt artifact`` and the broker behind it."""
+                if cmd[2] == "put" and "--help" not in cmd:
+                    manifest = Path(cmd[cmd.index("--manifest") + 1])
+                    name, source = cmd[cmd.index("--name") + 1], Path(cmd[-1])
+                    (stored / name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source, stored / name)
+                    data = json.loads(manifest.read_text()) if manifest.exists() else {}
+                    entry = {"name": name, "size": source.stat().st_size}
+                    entry["sha256"] = deck_runner.sha256(source)
+                    data.setdefault("entries", []).append(entry)
+                    manifest.write_text(json.dumps(data))
+                elif cmd[2] == "get":
+                    out = Path(cmd[cmd.index("-o") + 1])
+                    shutil.copyfile(stored / cmd[-1].split("#", 1)[1], out)
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+            path = here / "records" / f"{root.name}.md"
+            store = record.evidence_store
+            with (
+                mock.patch.object(record, "HERE", here),
+                mock.patch.object(store.subprocess, "run", klt_artifact),
+                mock.patch.dict(os.environ, {store.BROKER_ENV: "stub"}),
+                mock.patch("sys.argv", ["record.py", root.name, "--publish"]),
+            ):
+                with (
+                    mock.patch.object(record.os, "link", side_effect=OSError),
+                    self.assertRaises(OSError),
+                ):
+                    record.main()
+                self.assertFalse(path.exists())
+                self.assertFalse((root / "provenance.json").exists())
+                with mock.patch.object(store, "publish_run") as upload:
+                    record.main()
+                upload.assert_not_called()
+            text = path.read_text()
+        self.assertIn("| lossb | 240 | 0 | 0 | 240 |", text)
+        self.assertIn("| provenance.json |", text)
 
     def test_driver_rejects_the_pdk_evidence_the_record_rejects(self):
         for status, passed, expected in (("match", 48, 0), ("mismatch", 0, 1)):

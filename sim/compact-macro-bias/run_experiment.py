@@ -217,7 +217,9 @@ def deck(process, kind, variant_dir, backend="batch"):
         mos(p + "follow", f"{p}f3 {enable} {fs} 0", "nfet_10v0_asym")
         # Falling VPP couples WL below ground through formed peers. The series
         # resistor and the bleeder on the follower side keep that excursion off
-        # the follower's gate. No DC current flows in the resistor when driven.
+        # the follower's gate. With the follower driving, the resistor carries no
+        # DC load current. During read the WL pull-up drives a DC path through it
+        # and the bleeder, which loads VDD.
         chain(p + "iso", [fs, wl], 80)
         mos(p + "read", f"{wl} {read_b} vdd vdd", "pfet_06v0")
         mos(p + "clear", f"{wl} {clear} 0 0", "nfet_06v0", 24)
@@ -475,6 +477,10 @@ def grade(request, limits, result, backend):
     return rows
 
 
+#: Written instead of a report when a submission returns none.
+SUBMIT_ERROR = "submit-error.json"
+
+
 def sim_env(paths):
     """One ngspice thread. Extra threads stall the transients on a loaded host."""
     return {
@@ -516,13 +522,21 @@ def run():
         report.write_once(directory / "body.spice", body)
         path = directory / "request.json"
         report.write_once(path, json.dumps(request, indent=2))
-        result = klt.run_klt_or_exit(
+        result, diagnostic = klt.run_klt(
             path,
             directory / ".work",
             backend,
             env=env,
             capacity_wait_s=600,
         )
+        if result is None or klt.error_of(result):
+            # Keep the refusal, so the record can count these corners as missing.
+            failure = {"error": klt.error_of(result or {}), "diagnostic": diagnostic}
+            report.write_once(directory / SUBMIT_ERROR, json.dumps(failure, indent=2))
+            print(f"{directory.name} submission failed:\n{diagnostic}", flush=True)
+            if result is not None:
+                print(json.dumps(failure["error"], indent=2), flush=True)
+            return True
         deck_runner.persist(directory, "", result, gz=True)
         rows = grade(request, limits, result, backend)
         passed = sum(r["status"] == "pass" for r in rows)

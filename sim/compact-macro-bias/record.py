@@ -3,8 +3,10 @@
 import argparse
 import itertools
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -32,6 +34,15 @@ def load(root):
             (d / "request.json").read_text()
         ) != request:
             raise ValueError(f"{d.name} deck changed")
+        failure = d / bench.SUBMIT_ERROR
+        if failure.is_file() and not (d / "report.json.gz").exists():
+            # No report: every planned corner stays in the ledger as missing.
+            hashes[d.name] = (
+                deck_runner.sha256(d / "body.spice"),
+                f"no report; {failure.name} {deck_runner.sha256(failure)}",
+            )
+            results[kind].extend(bench.decode(request, limits, {"corners": []}))
+            continue
         result = report.read_report(d / "report.json.gz")
         env = result["environment"]
         if env["backend"]["resolved"] != provenance["backend"] or env.get(
@@ -173,6 +184,14 @@ def render(prov, results, limits, versions, hashes):
             "",
             "Not counted, because the worker's PDK was not shown to match the revision above: "
             + ", ".join(jobs)
+            + ".",
+        ]
+    refused = [deck for deck, (_, b) in hashes.items() if b.startswith("no report")]
+    if refused:
+        lines += [
+            "",
+            "Submission returned no report, so these corners are missing: "
+            + ", ".join(refused)
             + ".",
         ]
     valid = {kind: [r for r in rows if "values" in r] for kind, rows in results.items()}
@@ -388,23 +407,58 @@ def main():
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]+", args.run_id):
         parser.error("expected a record ID")
     root = HERE / ".work" / args.run_id
-    path = HERE / "records" / (root.name + ".md")
+    path = HERE / "records" / (args.run_id + ".md")
     if path.exists():
         parser.error(f"record already exists at {path}")
-    content = render(*load(root))
-    if args.publish:
-        objects = evidence_store.publish_run(
-            HERE.name, root.name, root, HERE.parents[1]
+    repo_root = HERE.parents[1]
+    manifest = evidence_store.manifest_path(repo_root, HERE.name, args.run_id)
+    if manifest.is_file():
+        # An earlier publication stored the run but did not finish the record.
+        content = recover(args.run_id, repo_root)
+    else:
+        content = render(*load(root))
+        if args.publish:
+            objects = evidence_store.publish_run(HERE.name, root.name, root, repo_root)
+            content += stored_objects(manifest, repo_root, objects)
+    write_record(path, content)
+
+
+def stored_objects(manifest, repo_root, objects):
+    return (
+        f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
+        "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
+        + "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
+    )
+
+
+def recover(run_id, repo_root):
+    """The record of an already stored run, from its manifest and stored inputs.
+
+    ``klt artifact get`` verifies each object's SHA-256. Nothing is uploaded
+    or submitted.
+    """
+    manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
+    names = {"provenance.json"} | {
+        f"{kind}-{process}/{name}"
+        for kind, process in itertools.product(bench.KINDS, corners.MOS_CORNERS)
+        for name in ("body.spice", "request.json", "report.json.gz", bench.SUBMIT_ERROR)
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        root = evidence_store.fetch_run(
+            HERE.name, run_id, repo_root, dest=Path(tmp) / run_id, names=names
         )
-        manifest = evidence_store.manifest_path(HERE.parents[1], HERE.name, root.name)
-        content += (
-            f"\n[Stored objects](../../../{manifest.relative_to(HERE.parents[1])})\n\n"
-        )
-        content += "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
-        content += "".join(
-            f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects
-        )
-    report.write_once(path, content)
+        content = render(*load(root))
+    objects = json.loads(manifest.read_text())["entries"]
+    return content + stored_objects(manifest, repo_root, objects)
+
+
+def write_record(path, content):
+    """Install the whole record or none of it, never over an existing one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        draft = Path(tmp) / path.name
+        draft.write_text(content)
+        os.link(draft, path)
 
 
 if __name__ == "__main__":

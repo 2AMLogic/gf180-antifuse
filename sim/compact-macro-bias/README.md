@@ -131,6 +131,17 @@ Thevenin test source through 100 kΩ. `blmax`, `inhmax`, `blsensemax`
 and `inhsensemax` cover the program interval. The source levels and
 edge times are stimuli for the later driver and sense designs.
 
+## Failed submissions and interrupted publication
+
+A submission that returns no report leaves `submit-error.json` in its deck
+directory, and the driver exits nonzero. The record counts that request's
+corners as missing and keeps the others.
+
+If `record.py <ID> --publish` stops after the manifest is written but before
+the record is, run it again. It fetches the stored inputs named by the
+manifest, checks their hashes and writes the record, without uploading or
+submitting anything.
+
 ## Counting devices
 
 One representative inhibited branch drives its own BL. Its PL and WL

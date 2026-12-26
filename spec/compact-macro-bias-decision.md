@@ -119,8 +119,11 @@ run through DRC and LVS.
 formed peers on the plate, coupling pulls WL below ground. With the follower
 source on WL, SS, −40 °C, 3.6/8.75 V put 4.085 V on its gate against the 4 V
 screen. With the 80 section the same probe gives 3.853 V gate–source and
-3.852 V reverse gate–drain. No DC current flows in the section while the word
-line is driven. A heavier WL bleed or a shorter feed also cleared the screen,
+3.852 V reverse gate–drain. While the follower drives the word line, the
+section carries no DC load current. During read the WL pull-up drives a DC
+path through the section and the 120-square bleeder, which is a VDD load: a
+settled probe at SS, −40 °C, VDD 3.6 V, VPP 8.75 V gave WL 3.57036 V, FS
+2.14141 V and 13.4408 µA from WL to FS. A heavier WL bleed or a shorter feed also cleared the screen,
 but cost programming current or raised the pulse peak above 250 µA.
 
 **Word-select edge assumed by the benches.** The final word-select node, which
