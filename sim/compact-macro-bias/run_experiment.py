@@ -24,6 +24,10 @@ KINDS = ("dc", "tran", "loss")
 # assumed. The macro wells are not drawn.
 PASS_WELL = "area=74.8608p pj=38.02u"
 MID_WELL = "area=149.7216p pj=76.04u"
+# Capacitive divider across the CAS tap, VPP to CAS and CAS to VSS. The 1.2 Mohm
+# string alone cannot charge 512 cascode gates and MID wells during a rail ramp.
+# The upper value is larger because that load is in parallel with the lower one.
+C_CAS_TOP_PF, C_CAS_BOTTOM_PF = 30, 10
 
 
 def stimulus(kind):
@@ -194,10 +198,21 @@ def deck(process, kind, variant_dir):
             ]
         )
         monitor(p + "isolation", pl, "0", 10)
+        # n-well to substrate junctions of the two high-side wells.
+        for well, node in (("pwell", rail), ("mwell", p + "mid")):
+            monitor(p + well, node, "0", 10)
+            probe = p + well + "fwd"
+            lines.append(f"B{probe} {probe} 0 V='max(0,-v({node}))'")
+            measure(probe, f"MAX v({probe})")
 
     # One global discharge path defines the disconnected VPP rail (VDD on).
     lines.append("Vbleeder rail bleeder 0")
     chain("rail", ["bleeder", "r1", "cas", "r3", "0"], 300)
+    # Behind Vbleeder so that the charging current counts in the pump load.
+    lines.append(f"Ccastop bleeder cas {C_CAS_TOP_PF}p")
+    lines.append(f"Ccasbot cas 0 {C_CAS_BOTTOM_PF}p")
+    monitor("castop", "bleeder", "cas", 6)
+    monitor("casbot", "cas", "0", 6)
     word("", "en", "reset", "nrd", "clear")
     word("u", "0", "vdd", "vdd", "vdd")
     # The other 510 cascode gates load the shared tap.
@@ -381,11 +396,21 @@ def decode(request, limits, result):
     return list(rows.values())
 
 
+def sim_env(paths):
+    """One ngspice thread. Extra threads stall the transients on a loaded host."""
+    return {
+        **os.environ,
+        "PDK_ROOT": str(paths.variant_dir.parent),
+        "OMP_THREAD_LIMIT": "1",
+        "OMP_NUM_THREADS": "1",
+    }
+
+
 def run(backend):
     paths = pdk.resolve_pdk()
     if paths.variant != "gf180mcuD":
         raise ValueError("The compact deck requires gf180mcuD")
-    env = {**os.environ, "PDK_ROOT": str(paths.variant_dir.parent)}
+    env = sim_env(paths)
     rid = report.allocate_record_id(HERE, HERE)
     root = HERE / ".work" / rid
     provenance = {

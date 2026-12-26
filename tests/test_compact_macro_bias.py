@@ -1,12 +1,16 @@
 """Offline checks for the compact macro rating and drop experiment."""
 
+import json
 import math
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
+from harness import klt, pdk
 from harness.modload import load_module
 
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
@@ -146,6 +150,20 @@ class CompactBias(unittest.TestCase):
                 self.assertIn(f"X{p}hold {p}casg {p}mid {p}mid {p}mid pfet_06v0", body)
                 self.assertEqual(limits[f"{p}hold_ds"], 6)
 
+    def test_cascode_tap_is_compensated_and_wells_are_graded(self):
+        body, request, limits = bias.deck("ss", "tran", VARIANT)
+        self.assertIn(f"Ccastop bleeder cas {bias.C_CAS_TOP_PF}p", body)
+        self.assertIn(f"Ccasbot cas 0 {bias.C_CAS_BOTTOM_PF}p", body)
+        names = {m["name"] for m in request["measurements"]}
+        for name in ("castop", "casbot"):
+            self.assertEqual(limits[name], 6)
+        # Every explicit well junction has a graded reverse and a forward probe.
+        for line in body.splitlines():
+            if line.startswith("D") and "diode_nw2ps" in line:
+                well = line.split()[0][1:]
+                self.assertEqual(limits[well], 10)
+                self.assertLessEqual({well, well + "fwd"}, names)
+
     def test_missing_failed_and_nonfinite_corners_stay_in_denominator(self):
         _, request, limits = bias.deck("typical", "dc", VARIANT)
         row = {
@@ -206,3 +224,38 @@ class CompactBias(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             bias.decode(request, limits, {"corners": [row, row]})
+
+
+def installed_pdk():
+    try:
+        paths = pdk.resolve_pdk()
+    except pdk.PDKNotFoundError:
+        return None
+    tools = shutil.which("klt") and shutil.which("ngspice")
+    return paths if tools and paths.variant == "gf180mcuD" else None
+
+
+@unittest.skipUnless(installed_pdk(), "needs klt, ngspice and gf180mcuD")
+class PreSelectEdge(unittest.TestCase):
+    """One simulated corner. The rail ramps to 8.75 V while select is low."""
+
+    def test_six_volt_pairs_hold_through_both_rail_sequences(self):
+        paths = installed_pdk()
+        for kind in ("tran", "loss"):
+            body, request, limits = bias.deck("ss", kind, paths.variant_dir)
+            request["backend"] = "local"
+            request["corners"]["temperature_c"] = [-40]
+            request["corners"]["supply_v"] = {"vdd": [3.0], "vamp": [8.75]}
+            with tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp)
+                (directory / "body.spice").write_text(body)
+                (directory / "request.json").write_text(json.dumps(request))
+                result = klt.run_klt_or_exit(
+                    directory / "request.json",
+                    directory / ".work",
+                    "local",
+                    env=bias.sim_env(paths),
+                )
+            rows = bias.decode(request, limits, result)
+            (row,) = [r for r in rows if r["status"] != "missing"]
+            self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)
