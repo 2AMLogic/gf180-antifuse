@@ -33,6 +33,11 @@ Issue #967: the same two routers bind the select-channel router
 ``connect_arr_to_m5_trunk`` (as its ``m5_trunk_hookup``, behind a local
 wrapper of the helper's name that closes over the router's cursors), which
 each kept a private copy of.
+Issue #968: both physical verifiers (antifuse_macro, run3_standalone) bind
+the stack registration ``metal_stack_graph``, the placed-pin lookup
+``placed_pins`` and the open/short grouping ``opens_and_shorts``, which each
+kept a private copy of; the standalone verifier reads klayout.rdb too, so
+the stub covers that module as well.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -72,6 +77,8 @@ SCRIPTS = (
     (LAYOUT / "run3_standalone/standalone_routing.py", LAYOUT / "run3_standalone",
      (*ROUTER_STACK, "OrthogonalEmitter as Router.__base__", "connect_arr_to_m5_trunk as m5_trunk_hookup",
       "escape_array_pins", "read_subcell_pins", "route_select_channels", "snap_grid as _r")),
+    (LAYOUT / "antifuse_macro/verify.py", None, ("metal_stack_graph", "opens_and_shorts", "placed_pins")),
+    (LAYOUT / "run3_standalone/verify.py", None, ("metal_stack_graph", "opens_and_shorts", "placed_pins")),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),
@@ -86,7 +93,7 @@ import types
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from harness.modload import load_module
-for name in ("klayout", "klayout.db"):
+for name in ("klayout", "klayout.db", "klayout.rdb"):
     sys.modules.setdefault(name, types.ModuleType(name))
 if sys.argv[3]:
     sys.path.insert(0, sys.argv[3])
