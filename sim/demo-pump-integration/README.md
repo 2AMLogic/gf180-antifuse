@@ -57,8 +57,14 @@ leg off, and a PDK-device isolation and idle-bias circuit on one rail, once
 with the 10.0 V source and once with no source attached. The five-sentinel
 record is [`records/rail-idle-959.md`](records/rail-idle-959.md)
 ([JSON](records/rail-idle-959.json)): one fleet job of five units,
-`klt-sim-017e0b9c8a5e`. The script's docstring has the reproduction commands;
-`collect` writes `records/rail-idle-959.{md,json}`.
+`klt-sim-017e0b9c8a5e`. To replay it without touching the committed evidence
+(which `collect` refuses to replace), write the replay to a scratch directory:
+
+```sh
+python3 sim/demo-pump-integration/rail_idle.py render DEST
+klt sim DEST/request.json --backend batch --wait-for-capacity 600 -o DEST/run --report-out DEST/run/report.json
+python3 sim/demo-pump-integration/rail_idle.py collect DEST/run --records-dir DEST/records
+```
 
 - **External 10.0 V, program leg off: PASS in 5 of 5 corners.** The source
   supplies 4.04–5.66 µA against the provisional 50 µA limit, almost entirely
@@ -73,10 +79,16 @@ record is [`records/rail-idle-959.md`](records/rail-idle-959.md)
   gate-to-source in `release`, over the 6.0 V substitute figure its gate
   pairs are screened against. The 10 V devices' gate-oxide rating and the
   resistor body-to-substrate rating are open.
-- **Below the detector trip point the keeper conducts** between the source
-  and `VDD` (−25.5 to +17.9 mA during the source ramp). The limit is stated
-  at 10.0 V, so this does not enter the verdict; a source parked between
-  `VDD` and the trip point would draw such current continuously.
+- **Added PFET junctions are forward biased during the transient.** The
+  keeper `xkp` reaches +3.630 V drain-to-well (`high_cold` / `high_hot`, `VDD`
+  up while the attached source is still at 0 V) and +0.518 V with no source
+  attached (`release`). The isolation switch `xiso` reaches +0.784 V
+  (`release`). The 10 V blocking rating cannot qualify this polarity, and the
+  **forward-junction limit is open**. The record lists both polarities.
+- **Source current during the ramp is transient** (−25.5 to +17.9 mA extrema,
+  2–20 µs). No settled measurement below 10.0 V was made, so nothing is
+  claimed about continuous conduction there. The limit is stated at 10.0 V,
+  so this does not enter the verdict.
 - **Not addressed here:** the extracted assembly's own 6 V-tier devices still
   see the 10.0 V rail ([`pump-integration.md`](records/pump-integration.md),
   [`rating-survey.md`](records/rating-survey.md)).

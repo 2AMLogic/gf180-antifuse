@@ -10,7 +10,10 @@ copy ``xu`` has no source attached at all.
     python3 sim/demo-pump-integration/rail_idle.py probe [--corner nominal]   # one local run, records nothing
     python3 sim/demo-pump-integration/rail_idle.py render DEST
     klt sim DEST/request.json --backend batch --wait-for-capacity 600 -o DEST/run --report-out DEST/run/report.json
-    python3 sim/demo-pump-integration/rail_idle.py collect DEST/run
+    python3 sim/demo-pump-integration/rail_idle.py collect DEST/run --records-dir DEST/records
+
+``collect`` writes to ``records/`` by default and refuses to replace a record that is already there; a
+replay of the committed one therefore names its own ``--records-dir``.
 
 stdlib only.
 """
@@ -299,6 +302,57 @@ def judge(meas: dict[str, float]) -> dict:
     }
 
 
+#: Body-junction terminal pairs of the added devices; every other terminal pair is not a junction voltage
+#: (``ds`` equals ``db`` here, because each source is tied to its body).
+JUNCTION_PAIRS = ("db", "sb")
+
+
+def junction_extrema(res: dict) -> dict:
+    """Signed body-junction extrema of the added devices, split by polarity, over corners and both copies.
+
+    Forward is terminal above the n-well for a p-channel device and terminal below the body for an
+    n-channel one. Each entry is ``(volts >= 0, corner, copy)``.
+    """
+    out = {}
+    for name, model, *_ in MOSFETS:
+        fwd_end, fwd_sign, rev_end = ("mx", 1.0, "mn") if model.startswith("pfet") else ("mn", -1.0, "mx")
+        for pair in JUNCTION_PAIRS:
+            def worst(end: str, sign: float) -> tuple:
+                return max(((max(0.0, sign * r["measurements"][f"{t}_{name}_{pair}_{end}"]), c, t)
+                            for c, r in res.items() for t in "du"), key=lambda x: x[0])
+
+            out[name, pair] = {"forward": worst(fwd_end, fwd_sign), "reverse": worst(rev_end, -fwd_sign)}
+    return out
+
+
+def junction_section(res: dict) -> list[str]:
+    ext = junction_extrema(res)
+    copies = {"d": "source attached", "u": "no source"}
+    L = [
+        "",
+        "## Added-device body junctions, by polarity",
+        "",
+        "The table above takes the larger magnitude of the two polarities. The 10 V drain-extension figure is a "
+        "blocking (reverse) rating and **cannot qualify a forward-biased junction**, so the signed extrema are "
+        "split here. Forward is drain or source above the n-well (`pfet`), or below the body (`nfet`).",
+        "",
+        "| Device | Pair | Forward peak | Where (forward) | Reverse peak |",
+        "|---|---|---:|---|---:|",
+    ]
+    for (name, pair), e in ext.items():
+        v, corner, copy = e["forward"]
+        where = f"`{corner}`, {copies[copy]}" if v >= SCREEN_TOL_V else "–"
+        L.append(f"| `{name}` | `{pair}` | {v:.3f} V | {where} | {e['reverse'][0]:.3f} V |")
+    L += [
+        "",
+        "**The forward-junction limit of these devices is open**: this repo establishes no forward voltage, "
+        "injection current or duration limit for them, and no forward peak above is qualified. Junction current "
+        "was not measured separately from channel current. These are voltage extrema over a transient; they "
+        "establish neither damage nor safety.",
+    ]
+    return L
+
+
 def rating_statements(res: dict) -> list[str]:
     """The 10 V devices' drain-side and gate-side statements, worded from the measured peaks."""
     peaks = [(r["devices"][name]["pairs_v"][p], name, p, corner)
@@ -434,20 +488,20 @@ def render_markdown(rec: dict) -> str:
         *rating_statements(res),
         f"- Resistor elements: at most {across:.3f} V across one element. The **resistor body-to-substrate "
         f"rating is open**; the peak is {sub:.3f} V.",
+        *junction_section(res),
         "",
         "## Not demonstrated",
         "",
         "- **The leg's own devices are not made compliant.** The extracted assembly's 6 V-tier devices still see "
         "the 10.0 V rail ([`pump-integration.md`](pump-integration.md)). This circuit only isolates the pump "
         "and biases the rail.",
-        "- **Keeper conduction below the trip point.** Until the detector trips, the keeper is on and ties the "
-        "rail to `VDD` through its on-resistance. A source that is connected and below `VDD` draws current out of "
-        "`VDD`, and a source ramping above `VDD` pushes current into it. Largest values during the 2-20 µs "
-        "window (source → rail positive): "
+        "- **Source current below 10.0 V.** Largest **transient** source current during the 2-20 µs "
+        "window, while the source ramps and the circuit is still switching (source → rail positive): "
         + ", ".join(f"`{c}` {r['measurements']['d_isrc_ramp_min'] * 1e3:.2f} / "
                     f"+{r['measurements']['d_isrc_ramp_max'] * 1e3:.2f} mA" for c, r in res.items())
-        + ". The 50 µA limit is stated at 10.0 V, so this does not enter the verdict. A source parked well "
-        "away from `VDD` but below the trip point would draw such current continuously.",
+        + ". These are not currents at a held bias, and this record has no settled measurement below 10.0 V, so "
+        "it makes no statement about continuous conduction there. The 50 µA limit is stated at 10.0 V, so these "
+        "extrema do not enter the verdict.",
         "- The isolation switch's **on state** (`EN = 1`, pump delivering) is not simulated, nor is supply "
         "sequencing with `VDD` absent.",
         "- No layout, extraction, mismatch or Monte Carlo of the guard circuit. Nothing here is measured silicon.",
@@ -461,17 +515,18 @@ def render_markdown(rec: dict) -> str:
         f"job(s) `{ex['remote_job_id']}`.",
         f"- Per-corner measurements and deck hashes: [`{RECORD_STEM}.json`]({RECORD_STEM}.json). Raw simulator "
         f"logs: [`{RECORD_STEM}-logs/`]({RECORD_STEM}-logs/).",
-        "- Reproduce: `rail_idle.py render`, `klt sim`, `rail_idle.py collect` (see the script's docstring).",
+        "- Reproduce: `rail_idle.py render`, `klt sim`, `rail_idle.py collect --records-dir` (see the script's "
+        "docstring).",
     ]
     return "\n".join(L) + "\n"
 
 
-def collect(run_dir: Path) -> dict:
+def collect(run_dir: Path, records: Path | None = None) -> dict:
     inputs = json.loads((run_dir.parent / "inputs.json").read_text())
     report = json.loads((run_dir / "report.json").read_text())
     units = {u["id"]: u for u in report.get("units") or report.get("decks") or []}
     jobs = RUNNER.batch_unit_jobs(report, list(units.values()))
-    records = THIS_DIR / "records"
+    records = records or THIS_DIR / "records"
     logs = records / f"{RECORD_STEM}-logs"
     if (records / f"{RECORD_STEM}.json").exists():
         raise ValueError("records are append-only; this record already exists")
@@ -488,7 +543,7 @@ def collect(run_dir: Path) -> dict:
                            "measurements": meas}
         if jobs[uid] not in job_ids:
             job_ids.append(jobs[uid])
-    logs.mkdir()
+    logs.mkdir(parents=True)
     for uid, text in texts.items():
         (logs / f"{uid}.log").write_text(text)
     env = report.get("environment") or {}
@@ -518,15 +573,17 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("probe").add_argument("--corner", default="nominal", choices=list(M.SENTINELS))
     sub.add_parser("render").add_argument("dest", type=Path)
-    sub.add_parser("collect").add_argument("run_dir", type=Path)
+    coll = sub.add_parser("collect")
+    coll.add_argument("run_dir", type=Path)
+    coll.add_argument("--records-dir", type=Path, help="output directory (default: the committed records/)")
     args = parser.parse_args(argv)
     if args.cmd == "probe":
         probe(args.corner)
     elif args.cmd == "render":
         print(f"rendered {len(render(args.dest)['decks'])} decks to {args.dest}")
     else:
-        collect(args.run_dir)
-        print(f"wrote records/{RECORD_STEM}.{{json,md}}")
+        collect(args.run_dir, args.records_dir)
+        print(f"wrote {args.records_dir or THIS_DIR / 'records'}/{RECORD_STEM}.{{json,md}}")
     return 0
 
 

@@ -1,8 +1,10 @@
 """Offline unit tests for sim/demo-pump-integration/rail_idle.py (#959)."""
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
@@ -120,6 +122,50 @@ class RailIdleRecord(unittest.TestCase):
         gs = {c: r["devices"]["xkp"]["pairs_v"]["gs"] for c, r in self.res.items()}
         self.assertIn("gs", self.res[max(gs, key=gs.get)]["devices"]["xkp"]["over_limit"])
         self.assertIn(f"sees {max(gs.values()):.3f} V gate-to-source in `{max(gs, key=gs.get)}`", readme)
+
+    def test_junction_polarities_are_reported_separately(self):
+        ext = ri.junction_extrema(self.res)
+        # p-channel forward is the positive db excursion; it must not be folded into the reverse peak.
+        self.assertEqual(ext["xkp", "db"]["forward"][0], 3.63)
+        self.assertAlmostEqual(ext["xkp", "db"]["reverse"][0], 7.030, places=3)
+        self.assertAlmostEqual(ext["xiso", "db"]["forward"][0], 0.78389)
+        self.assertEqual(ext["xiso", "db"]["forward"][1:], ("release", "d"))
+        # n-channel forward is the negative excursion.
+        self.assertAlmostEqual(ext["xnen", "db"]["forward"][0], 0.0192894)
+        md = (self.records / f"{ri.RECORD_STEM}.md").read_text()
+        readme = " ".join((ROOT / "sim/demo-pump-integration/README.md").read_text().split())
+        self.assertIn("**The forward-junction limit of these devices is open**", md)
+        self.assertIn("**forward-junction limit is open**", readme)
+        for name in ("xkp", "xiso"):
+            self.assertIn(f"+{ext[name, 'db']['forward'][0]:.3f} V", readme)
+
+    def test_replay_collects_to_a_fresh_directory_and_the_published_record_stays_guarded(self):
+        logs = self.records / f"{ri.RECORD_STEM}-logs"
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "run"
+            units = []
+            for corner in ri.M.SENTINELS:
+                uid = f"rail_idle__{corner}"
+                (run / uid).mkdir(parents=True)
+                (run / uid / "stdout.bin").write_bytes((logs / f"{uid}.log").read_bytes())
+                units.append({"id": uid, "status": "pass"})
+            (run / "report.json").write_text(json.dumps({"units": units}))
+            inputs = {k: self.rec[k] for k in ("extracted_analog_sha256", "pdk_variant", "open_pdks_revision",
+                                               "staged_input_sha256")}
+            inputs["decks"] = {f"rail_idle__{c}": {"sha256": r["deck_sha256"]} for c, r in self.res.items()}
+            (run.parent / "inputs.json").write_text(json.dumps(inputs))
+            # Fleet provenance checks need the live job's artifacts; this test is about the output path.
+            jobs = {f"rail_idle__{c}": r["job_id"] for c, r in self.res.items()}
+            with mock.patch.object(ri.RUNNER, "batch_unit_jobs", return_value=jobs), \
+                    mock.patch.object(ri.RUNNER, "verify_unit_inputs"):
+                with self.assertRaisesRegex(ValueError, "append-only"):
+                    ri.collect(run)
+                out = Path(tmp) / "replay" / "records"
+                replay = ri.collect(run, out)
+                self.assertEqual(replay["results"], self.res)
+                self.assertTrue((out / f"{ri.RECORD_STEM}.md").is_file())
+                with self.assertRaisesRegex(ValueError, "append-only"):
+                    ri.collect(run, out)
 
 
 if __name__ == "__main__":

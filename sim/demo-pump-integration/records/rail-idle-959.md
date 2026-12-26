@@ -58,10 +58,29 @@ Each cell is `worst peak over corners / screening limit applied to that pair`, i
 - The 10 V devices' **gate-oxide rating is open** (`spec/breakdown-detect-decision.md` OI-A). Their largest gate-to-source or gate-to-bulk peak is 6.266 V (`xkp` `gs`, corner `release`, where `VDD` is 2.970 V).
 - Resistor elements: at most 4.326 V across one element. The **resistor body-to-substrate rating is open**; the peak is 10.000 V.
 
+## Added-device body junctions, by polarity
+
+The table above takes the larger magnitude of the two polarities. The 10 V drain-extension figure is a blocking (reverse) rating and **cannot qualify a forward-biased junction**, so the signed extrema are split here. Forward is drain or source above the n-well (`pfet`), or below the body (`nfet`).
+
+| Device | Pair | Forward peak | Where (forward) | Reverse peak |
+|---|---|---:|---|---:|
+| `xiso` | `db` | 0.784 V | `release`, source attached | 9.969 V |
+| `xiso` | `sb` | 0.000 V | – | 0.000 V |
+| `xnen` | `db` | 0.019 V | `high_cold`, source attached | 10.000 V |
+| `xnen` | `sb` | 0.000 V | – | 0.000 V |
+| `xkp` | `db` | 3.630 V | `high_cold`, source attached | 7.030 V |
+| `xkp` | `sb` | 0.000 V | – | 0.000 V |
+| `xndet` | `db` | 0.000 V | – | 3.630 V |
+| `xndet` | `sb` | 0.000 V | – | 0.000 V |
+| `xngk` | `db` | 0.002 V | `release`, no source | 10.000 V |
+| `xngk` | `sb` | 0.000 V | – | 0.000 V |
+
+**The forward-junction limit of these devices is open**: this repo establishes no forward voltage, injection current or duration limit for them, and no forward peak above is qualified. Junction current was not measured separately from channel current. These are voltage extrema over a transient; they establish neither damage nor safety.
+
 ## Not demonstrated
 
 - **The leg's own devices are not made compliant.** The extracted assembly's 6 V-tier devices still see the 10.0 V rail ([`pump-integration.md`](pump-integration.md)). This circuit only isolates the pump and biases the rail.
-- **Keeper conduction below the trip point.** Until the detector trips, the keeper is on and ties the rail to `VDD` through its on-resistance. A source that is connected and below `VDD` draws current out of `VDD`, and a source ramping above `VDD` pushes current into it. Largest values during the 2-20 µs window (source → rail positive): `nominal` -17.67 / +17.00 mA, `low_line` -10.68 / +14.62 mA, `release` -13.43 / +17.92 mA, `high_cold` -25.54 / +17.49 mA, `high_hot` -16.95 / +16.12 mA. The 50 µA limit is stated at 10.0 V, so this does not enter the verdict. A source parked well away from `VDD` but below the trip point would draw such current continuously.
+- **Source current below 10.0 V.** Largest **transient** source current during the 2-20 µs window, while the source ramps and the circuit is still switching (source → rail positive): `nominal` -17.67 / +17.00 mA, `low_line` -10.68 / +14.62 mA, `release` -13.43 / +17.92 mA, `high_cold` -25.54 / +17.49 mA, `high_hot` -16.95 / +16.12 mA. These are not currents at a held bias, and this record has no settled measurement below 10.0 V, so it makes no statement about continuous conduction there. The 50 µA limit is stated at 10.0 V, so these extrema do not enter the verdict.
 - The isolation switch's **on state** (`EN = 1`, pump delivering) is not simulated, nor is supply sequencing with `VDD` absent.
 - No layout, extraction, mismatch or Monte Carlo of the guard circuit. Nothing here is measured silicon.
 
@@ -71,4 +90,4 @@ Each cell is `worst peak over corners / screening limit applied to that pair`, i
 - `gf180mcuD`, open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 - Backend `batch`, ngspice 47, klt `0.10.0`, job(s) `klt-sim-017e0b9c8a5e`.
 - Per-corner measurements and deck hashes: [`rail-idle-959.json`](rail-idle-959.json). Raw simulator logs: [`rail-idle-959-logs/`](rail-idle-959-logs/).
-- Reproduce: `rail_idle.py render`, `klt sim`, `rail_idle.py collect` (see the script's docstring).
+- Reproduce: `rail_idle.py render`, `klt sim`, `rail_idle.py collect --records-dir` (see the script's docstring).
