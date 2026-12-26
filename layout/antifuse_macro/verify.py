@@ -41,6 +41,7 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from gds_helpers import metal_stack_graph, opens_and_shorts, placed_pins  # noqa: E402
 import array_32x32_macro  # noqa: E402
 import macro_config as mcfg  # noqa: E402
 import macro_views as mviews  # noqa: E402
@@ -261,42 +262,16 @@ def physical_connectivity_probe(vdir: Path, variant: str) -> dict:
     ly = db.Layout()
     ly.read(str(gds_path))
     top = ly.cell(mcfg.MACRO_NAME)
-    dbu = ly.dbu
+    cell_pin_pt = placed_pins(ly, top)
 
-    inst_trans = {inst.cell.name: inst.dtrans for inst in top.each_inst()}
-
-    def cell_pin_pt(cell_name: str, layer: int, pin_name: str) -> tuple[float, float]:
-        cell = ly.cell(cell_name)
-        tr = inst_trans[cell_name]
-        for s in cell.shapes(ly.layer(layer, 10)).each():
-            if s.is_text() and s.text.string == pin_name:
-                pt = tr * db.DPoint(s.text.x * dbu, s.text.y * dbu)
-                return round(pt.x, 3), round(pt.y, 3)
-        raise ValueError(f"Missing pin {cell_name}.{pin_name} on layer {layer}")
-
-    dss = db.DeepShapeStore()
-    graph = db.LayoutToNetlist(dss)
-    conductors = {}
-    metals = (M1, M2, M3, M4, M5)
-    vias = (V1, V2, V3, V4)
-    for lnum in metals:
-        reg = db.Region(top.begin_shapes_rec(ly.layer(lnum, 0)), dss)
-        graph.register(reg, f"metal_{lnum}")
-        graph.connect(reg)
-        conductors[lnum] = reg
-    for i, lnum in enumerate(vias):
-        reg = db.Region(top.begin_shapes_rec(ly.layer(lnum, 0)), dss)
-        graph.register(reg, f"via_{lnum}")
-        graph.connect(reg)
-        graph.connect(conductors[metals[i]], reg)
-        graph.connect(reg, conductors[metals[i + 1]])
-    graph.extract_netlist()
+    store = db.DeepShapeStore()
+    _, _, island = metal_stack_graph(ly, top, store=store)
 
     def net_at(layer: int, x: float, y: float) -> int:
-        net = graph.probe_net(conductors[layer], db.DPoint(x, y))
-        if net is None:
-            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}")
-        return net.cluster_id
+        try:
+            return island(layer, db.DPoint(x, y))
+        except ValueError:
+            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}") from None
 
     array_name = {
         "array_32x32": "array_32x32",
@@ -369,16 +344,7 @@ def physical_connectivity_probe(vdir: Path, variant: str) -> dict:
         else:
             expected_nets[sig] = bpin_pts(sig)
 
-    opens = []
-    cluster_to_net: dict[int, list[str]] = {}
-    for net_name, pts in sorted(expected_nets.items()):
-        cids = [net_at(l, x, y) for l, x, y in pts]
-        if len(set(cids)) != 1:
-            opens.append({"net": net_name, "clusters": cids})
-        else:
-            cluster_to_net.setdefault(cids[0], []).append(net_name)
-
-    shorts = [names for names in cluster_to_net.values() if len(names) > 1]
+    opens, shorts = opens_and_shorts(expected_nets, net_at)
     if opens or shorts:
         raise ValueError(f"Physical connectivity failure on {variant}: opens={opens} shorts={shorts}")
     return {
