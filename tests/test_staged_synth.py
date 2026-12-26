@@ -181,6 +181,15 @@ class StagedSynthTests(unittest.TestCase):
                     if other != build:
                         self.assertEqual(self.pair(other), (OLD_REPORT, OLD_NETLIST), other)
 
+    def test_one_empty_argument_is_the_plain_run(self):
+        # `run_synth.sh "$mode"` with mode unset to '' builds, as with no argument.
+        for build, (parameters_text, ports) in REQUESTED.items():
+            with self.subTest(build=build):
+                result, calls = self.run_synth(build, "", parameters=parameters_text, ports=ports)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(calls), 2, calls)
+                self.assert_new_pair_installed(build, json.loads(parameters_text), ports)
+
     def test_check_and_rerun_only_verify_the_committed_report(self):
         for build in BUILDS:
             for mode, tail in (("--check", ""), ("--rerun", " --rerun")):
@@ -206,7 +215,8 @@ class StagedSynthTests(unittest.TestCase):
     def test_usage(self):
         for build in BUILDS:
             # A second mode after the first is not one of the three either.
-            for args in (("--n9",), ("--check", "--rerun")):
+            for args in (("--n9",), ("--check", "--rerun"), ("", ""), ("", "--check"),
+                         ("--check", "")):
                 with self.subTest(build=build, args=args):
                     result, calls = self.run_synth(build, *args, parameters="{}")
                     self.assertEqual(result.returncode, 2)
