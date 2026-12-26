@@ -89,8 +89,8 @@ class CompactBias(unittest.TestCase):
         self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym w=8u nf=2 l=0.6u", body)
         self.assertIn("Fpeer pl 0 Vpeerpl 20", body)
         self.assertIn("Fcolbl bl 0 Vcolbl 62", body)
-        self.assertIn("Xinhup0 inhhi inh 0 ppolyf_u_2k_6p0 r_width=1u r_length=8u", body)
-        self.assertIn("Xinhdown0 inh inhlo 0 ppolyf_u_2k_6p0 r_width=1u r_length=32u", body)
+        self.assertIn("Xinhup0 inhhi inh 0 ppolyf_u_1k_6p0 r_width=1u r_length=16u", body)
+        self.assertIn("Xinhdown0 inh inhlo 0 ppolyf_u_1k_6p0 r_width=1u r_length=64u", body)
         self.assertIn("511*i(vufeed)+i(vbleeder)", body)
         for line in body.splitlines():
             if not line.startswith("X"):
@@ -99,6 +99,26 @@ class CompactBias(unittest.TestCase):
             pairs = ("ab", "ac", "bc") if "ppolyf" in line else ("ds", "dg", "db", "gs", "gb", "sb")
             for pair in pairs:
                 self.assertIn(name + "_" + pair, limits)
+
+    def test_resistors_match_stock_wafer_option(self):
+        body, _, _ = bias.deck("ff", "tran", VARIANT)
+        self.assertNotIn("ppolyf_u_2k", body)
+        sections = [x for x in body.splitlines() if x.startswith(("Xlim", "Xulim"))]
+        self.assertEqual(len(sections), 6)
+        for line in sections:
+            self.assertIn("ppolyf_u_1k_6p0 r_width=1u r_length=36u", line)
+
+    def test_high_side_is_a_six_volt_cascode(self):
+        body, _, limits = bias.deck("ss", "tran", VARIANT)
+        # The stock shuttle DRC deck cannot pass a 10 V PMOS.
+        self.assertNotIn("pfet_10v0", body)
+        self.assertIn("Xpass mid pg hv hv pfet_06v0", body)
+        self.assertIn("Xcasc top casg mid mid pfet_06v0", body)
+        # Every driver's cascode gate loads the shared bleeder tap.
+        self.assertIn("Fcas cas 0 Vucasg 510", body)
+        for name in ("pass", "casc", "upass", "ucasc"):
+            for pair in ("ds", "dg", "db", "gs", "gb", "sb"):
+                self.assertEqual(limits[f"{name}_{pair}"], 6)
 
     def test_missing_failed_and_nonfinite_corners_stay_in_denominator(self):
         _, request, limits = bias.deck("typical", "dc", VARIANT)
@@ -125,8 +145,9 @@ class CompactBias(unittest.TestCase):
             ("pre_peer_db", 10),
             ("post_bit_gs", 4),
             ("post_lim0_ac", 6),
+            ("post_casc_ds", 6),
             ("bitrev", 4),
-            ("passgdrev", 4),
+            ("shiftgdrev", 4),
         ):
             by_name[metric]["value"] = limit
             self.assertEqual(counts([row]).count("pass"), 1)

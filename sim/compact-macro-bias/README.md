@@ -9,6 +9,9 @@ supplies and how far the intact oxide sits below the pin voltage. It forces
 the filament states. It cannot establish formation probability, safe
 injection current, disturb or read margin.
 
+The linked record predates the 1 kΩ/sq resistors and the 6 V cascode in
+the current generator. It does not describe the current circuit.
+
 ## Reproduce
 
 Use the [pinned gf180mcuD installation](../harness/pdk.py) and `klt`.
@@ -91,6 +94,8 @@ replicated 511 times, treating every other word as if it had the shared
 BL loading. That deliberately includes the 448 words in other column
 groups in the off-driver budget. It is a symmetry estimate. The two
 representative drivers and 510 additional copies load the transient pin.
+The off driver's cascode gate current is copied 510 times too, so that all
+512 gates load the shared VPP/2 tap.
 
 `decode` starts with the requested grid. A missing row, nonconvergence
 diagnostic, failed analysis, missing or nonfinite reading cannot pass.

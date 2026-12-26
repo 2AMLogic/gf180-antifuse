@@ -5,6 +5,12 @@
 The characterization array, splits, Run 3 and the ratified candidate
 definitions stay unchanged. No exception for 6 V overstress is taken.
 
+> **Numbers below are stale. Do not ratify or hand them to #929 or #932.**
+> The circuit in section 1 now uses 1 kΩ/sq resistors and a 6 V PMOS cascode.
+> Sections 2–4, including every voltage, loss, current and corner count, and
+> the linked record still describe the earlier 2 kΩ/sq, 10 V PMOS circuit.
+> The revised circuit's 720-point fleet grid has not been recorded.
+
 **Decision.** Drive the selected word's PL high through a segmented
 ballast. Sink the addressed BL. Use a 10 V drain-extended NMOS for access,
 with its **drain at CN**. Keep the thin-oxide Candidate 1 storage element.
@@ -65,19 +71,29 @@ word. `far` shares neither. Prefix `u` denotes a deselected word driver.
 All 10 V devices use
 two fingers at L = 0.6 µm and W = 8 µm total except `clamp` at 24 µm.
 The 6 V devices use L = 0.7 µm N or 0.55 µm P, W = 4 µm unless stated.
-All resistor sections are `ppolyf_u_2k_6p0`, W = 1 µm. Lengths below are
-in µm. Use the isolated high-Rs poly option with the well at VDD for
-the high-side strings. The low-side strings use VSS. The pinned KLayout
+All resistor sections are `ppolyf_u_1k_6p0`, W = 1 µm, matching the
+[`poly_res=1k` wafer option](run3-macro-1k-and-hv10-pullup-decision.md).
+Lengths below are in µm. Use the isolated high-Rs poly option with the well
+at VDD for the high-side strings. The low-side strings use VSS. The pinned KLayout
 PCell `ppolyf_u_high_Rs_resistor` in `klayout_api_cells/res.py` provides
 the 5/6 V and deep n-well options. Verify terminal C in extraction.
 
 | Function | Connection and sizing |
 |---|---|
-| PL level shift | Three equal 40 sections from VPP to the extended drain of `shift` (10 V N, gate VDD). Its source goes through `switch` (6 V N, gate select) to ground. The first tap PG drives `pass`. Select sinks the chain, giving about VPP/3 of P overdrive. Deselect pulls PG back to its source through the first section. |
-| PL select | `pass` (10 V P, source and well VPP, extended drain TOP), three 18 sections from TOP to PL, `clamp` (10 V N, drain PL) to VSS. |
-| WL | VPP through three 20 sections to the drain of `follow` (10 V N, gate select). Source WL has a 60 section to VSS. The series feed limits charging current when the plate collapses. The bleed damps gate coupling. `read` (6 V P) pulls up from VDD during read. `clear` (24 µm 6 V N) resets WL. |
-| BL | `bllow` or `inhlow` (12 µm 6 V N) returns the line. For inhibit, a 12 µm 6 V P above an 8 section and a 4 µm 6 V N below a 32 section drive the junction of the two resistors. This leaves headroom for negative CN coupling on release. The 6 V N read switch is off during the pulse. |
-| Disconnected VPP | One global string of four 150 sections to VSS discharges the pin. The off gate PG has a DC path to its own source even with the pin disconnected. |
+| PL level shift | Three equal 80 sections from VPP to the extended drain of `shift` (10 V N, gate VDD). Its source goes through `switch` (6 V N, gate select) to ground. The first tap PG drives `pass`. Select sinks the chain, giving about VPP/3 of P overdrive. Deselect pulls PG back to its source through the first section. |
+| PL select | Two series 6 V P, W = 8 µm each. `pass` (source and well VPP, gate PG, drain MID), then `casc` (source and own n-well MID, gate CAS, drain TOP). Three 36 sections from TOP to PL, `clamp` (10 V N, drain PL) to VSS. |
+| WL | VPP through three 40 sections to the drain of `follow` (10 V N, gate select). Source WL has a 120 section to VSS. The series feed limits charging current when the plate collapses. The bleed damps gate coupling. `read` (6 V P) pulls up from VDD during read. `clear` (24 µm 6 V N) resets WL. |
+| BL | `bllow` or `inhlow` (12 µm 6 V N) returns the line. For inhibit, a 12 µm 6 V P above a 16 section and a 4 µm 6 V N below a 64 section drive the junction of the two resistors. This leaves headroom for negative CN coupling on release. The 6 V N read switch is off during the pulse. |
+| Disconnected VPP and CAS | One global string of four 300 sections to VSS discharges the pin. Its middle tap CAS, VPP/2, biases all 512 `casc` gates and draws no DC gate current. The off gate PG has a DC path to its own source even with the pin disconnected. |
+
+**Why a 6 V cascode.** The stock shuttle deck cannot pass a `pfet_10v0_asym`
+(MDN.17 against MDN.10e and MDP.9d, [documented
+here](run3-macro-1k-and-hv10-pullup-decision.md#1-premise-and-operator-ruling)),
+and one 6 V P cannot block VPP. With the driver off, MID rests near CAS plus
+a PMOS threshold and the two devices share the rail. With it on, `casc` has
+about VPP/2 of gate overdrive. Each `casc` n-well is tied to MID, so it is
+separate from the VPP well of `pass`. The cascode has not been drawn or
+run through DRC and LVS.
 
 Drive every logic-controlled gate to VDD or VSS. PG always has a resistive
 drive. With VDD valid, release the read path before releasing the PL clamp,

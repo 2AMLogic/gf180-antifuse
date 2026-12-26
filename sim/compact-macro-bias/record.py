@@ -115,11 +115,15 @@ def render(prov, results, limits, versions, hashes):
             "Capacitance and filament parameters are assumed. No yield or silicon rating claim."
         ),
         "",
-        f"- Run by Loom Builder for #925. UTC start and git revision in ID. Dirty tree = {prov['dirty']}.",
+        f"- Run by Loom agents for #925. UTC start and git revision in ID. Dirty tree = {prov['dirty']}.",
         f"- `{prov['klt']}`, backend `{prov['backend']}`, ngspice {', '.join(versions)}.",
         f"- gf180mcuD at open_pdks `{prov['revision']}`.",
         f"- [Generated bench](../run_experiment.py) SHA-256 `{prov['driver']}`.",
-        "- [Method, assumptions and reproduction](../README.md). Supersedes (none).",
+        (
+            "- [Method, assumptions and reproduction](../README.md). Supersedes "
+            "[20261226-053139-e7c79a2](20261226-053139-e7c79a2.md), "
+            "which modeled 2 kΩ/sq resistors and a 10 V PMOS pass device."
+        ),
         (
             "- Each bench crosses typical, ff, ss, fs, sf with −40, 27, 85, 125 °C, "
             "VDD 3, 3.3, 3.6 V and VPP 8.09, 8.49, 8.5, 8.75 V. Corners below use that order."
