@@ -145,10 +145,12 @@ FE_GMIN = 1e-12
 #: Empirical budgets from the first sharded run: 75 units/job for fe_det (eight
 #: full paths/unit), about 110,000 simulated ns/job for latency and stress.
 #: Round up 225/75, 225*3810/110000 and 135*1602/110000 to get 3, 8 and 2.
-#: At most 75/29/68 units share a job. With 120 s of overhead, fitting the
-#: 3600 s ceiling requires average serial unit times below 46/120/51 s.
 #: The per-unit timeout does not guarantee these rates on the Spot fleet.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 8, "fe_stress": 4}
+#: `fe_lat` uses 4 jobs, not 8. Admission holds 32 vCPU for each launch still
+#: unconfirmed, so 8 launches submitted together ask for 256 of a 224 vCPU
+#: shared budget and were refused (PR #876, 2026-12-26). At most 57 units then
+#: share a `fe_lat` job.
+FE_HOSTS = {"fe_det": 4, "fe_lat": 4, "fe_stress": 4}
 
 
 #: ---- the front end's decks (issue #815) ----
