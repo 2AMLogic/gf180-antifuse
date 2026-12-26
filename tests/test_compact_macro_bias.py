@@ -10,12 +10,41 @@ sys.path.insert(0, str(ROOT / "sim"))
 from harness.modload import load_module
 
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
+record = load_module(ROOT / "sim/compact-macro-bias/record.py", "compact_bias_record")
+VARIANT = "/models/gf180mcuD"
 
 
 class CompactBias(unittest.TestCase):
+    def test_supply_includes_every_idle_driver_and_one_bleeder(self):
+        values = {"s4_feed": 5, "s4_ufeed": 2, "s4_bleeder": 3}
+        self.assertEqual(record.dc_total(values, 4), 5 + 511 * 2 + 3)
+
+    def test_ledger_preserves_failed_and_missing_results(self):
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        results["dc"][0]["status"] = "incomplete"
+        prov = {
+            "run": "test",
+            "dirty": True,
+            "klt": "test",
+            "backend": "local",
+            "revision": "x",
+            "driver": "x",
+            "models": {},
+        }
+        text = record.render(prov, results, limits, [], {})
+        self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
+        self.assertEqual(text.count("missing / missing / missing"), 47)
+        self.assertIn("incomplete / missing / missing | — | — | — | — | — | — | — |", text)
+        self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
+
     def test_paired_libraries_and_cartesian_supplies(self):
         for process in ("typical", "ss", "ff", "sf", "fs"):
-            body, request, _ = bias.deck(process, "dc")
+            body, request, _ = bias.deck(process, "dc", VARIANT)
+            self.assertIn(f'.lib "{VARIANT}/libs.tech/ngspice/', body)
+            self.assertNotIn("$PDK_ROOT", body)
             self.assertIn(f'smbb000149.ngspice" {process}', body)
             corners = request["corners"]
             self.assertEqual(corners["process"][0]["sections"][0], process)
@@ -27,7 +56,7 @@ class CompactBias(unittest.TestCase):
             )
 
     def test_extended_drain_and_six_pairs(self):
-        body, _, limits = bias.deck("ss", "tran")
+        body, _, limits = bias.deck("ss", "tran", VARIANT)
         self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym", body)
         for pair in ("ds", "dg", "db", "gs", "gb", "sb"):
             self.assertIn("bit_" + pair, limits)
@@ -49,7 +78,7 @@ class CompactBias(unittest.TestCase):
                 self.assertIn(name + "_" + pair, limits)
 
     def test_missing_failed_and_nonfinite_corners_stay_in_denominator(self):
-        _, request, limits = bias.deck("typical", "dc")
+        _, request, limits = bias.deck("typical", "dc", VARIANT)
         row = {
             "process": "typical",
             "status": "pass",
@@ -69,7 +98,13 @@ class CompactBias(unittest.TestCase):
         warning = {"severity": "warning", "code": "nonconvergence"}
         self.assertEqual(counts([dict(row, diagnostics=[warning])]).count("pass"), 0)
         by_name = {m["name"]: m for m in row["measurements"]}
-        for metric, limit in (("pre_peer_db", 10), ("post_bit_gs", 4), ("post_lim0_ac", 6), ("bitrev", 4)):
+        for metric, limit in (
+            ("pre_peer_db", 10),
+            ("post_bit_gs", 4),
+            ("post_lim0_ac", 6),
+            ("bitrev", 4),
+            ("passgdrev", 4),
+        ):
             by_name[metric]["value"] = limit
             self.assertEqual(counts([row]).count("pass"), 1)
             by_name[metric]["value"] += 0.001
@@ -81,7 +116,7 @@ class CompactBias(unittest.TestCase):
         self.assertEqual(counts([row]).count("pass"), 0)
 
     def test_reject_overvoltage_and_duplicate_corner(self):
-        _, request, limits = bias.deck("ff", "tran")
+        _, request, limits = bias.deck("ff", "tran", VARIANT)
         row = {
             "process": "ff",
             "status": "pass",

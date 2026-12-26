@@ -65,7 +65,7 @@ def stimulus(kind):
     ]
 
 
-def deck(process, kind):
+def deck(process, kind, variant_dir):
     if kind not in KINDS:
         raise ValueError(kind)
     skew = {"fs": "ff", "sf": "ss"}.get(process, process)
@@ -73,8 +73,9 @@ def deck(process, kind):
     analysis = "dc" if kind == "dc" else "tran"
     lines = [
         f"* Compact macro bias, {process} {kind}",
-        ".include $PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice",
-        f'.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/smbb000149.ngspice" {process}',
+        # klt rewrites absolute paths below the submitter's PDK_ROOT for batch.
+        f'.include "{variant_dir}/libs.tech/ngspice/design.ngspice"',
+        f'.lib "{variant_dir}/libs.tech/ngspice/smbb000149.ngspice" {process}',
         ".options gmin=1e-13 itl1=300 itl2=300 abstol=1e-13 reltol=1e-4 bypass=0"
         if kind == "dc"
         else ".options gmin=1e-13 method=gear itl4=100",
@@ -113,16 +114,16 @@ def deck(process, kind):
         for pair, x, y in (("ds", d, s), ("dg", d, g), ("db", d, b), ("gs", g, s), ("gb", g, b), ("sb", s, b)):
             monitor(f"{name}_{pair}", x, y, (10 if pair.startswith("d") else 4) if hv else 6)
 
+        sign = 1 if model.startswith("p") else -1
         if hv:
-            # A reverse connection cannot use the extended-drain blocking allowance.
-            sign = 1 if model.startswith("p") else -1
-            lines.append(f"B{name}rev {name}rev 0 V='max(0,{sign}*(v({d})-v({s})))'")
-            measure(name + "rev", f"MAX v({name}rev)")
-        if kind != "dc":
-            # Forward junction polarity is different from the absolute blocking limit.
-            sign = 1 if model.startswith("p") else -1
-            lines.append(f"B{name}fwd {name}fwd 0 V='max({sign}*(v({d})-v({b})),{sign}*(v({s})-v({b})))'")
-            measure(name + "fwd", f"MAX v({name}fwd)")
+            # Only the drift direction gets the extended-drain allowance.
+            for suffix, other in (("rev", s), ("gdrev", g)):
+                probe = name + suffix
+                lines.append(f"B{probe} {probe} 0 V='max(0,{sign}*(v({d})-v({other})))'")
+                measure(probe, f"MAX v({probe})")
+        # Forward junction polarity is different from the absolute blocking limit.
+        lines.append(f"B{name}fwd {name}fwd 0 V='max(0,max({sign}*(v({d})-v({b})),{sign}*(v({s})-v({b}))))'")
+        measure(name + "fwd", f"MAX v({name}fwd)")
 
     def chain(prefix, nodes, length, bulk="vdd"):
         for i, (a, b) in enumerate(itertools.pairwise(nodes)):
@@ -246,7 +247,7 @@ def deck(process, kind):
             "supply_v": {"vdd": [x for x, _ in SUPPLIES], "vamp": [y for _, y in SUPPLIES]},
         },
         "measurements": measurements,
-        "options": {"timeout_s": 60, "keep_artifacts": False},
+        "options": {"timeout_s": 60, "keep_artifacts": False, "max_workers": 6},
         "analysis": {"kind": analysis, "args": "vstate 0 7 1" if kind == "dc" else "5n 18.6u"},
     }
     return "\n".join(lines) + "\n", request, limits
@@ -301,6 +302,10 @@ def run(backend):
         "run": rid,
         "backend": backend,
         "revision": paths.revision,
+        "variant_dir": str(paths.variant_dir),
+        "models": {
+            f.name: deck_runner.sha256(f) for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)
+        },
         "dirty": report.git_is_dirty(HERE),
         "driver": deck_runner.sha256(Path(__file__)),
         "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
@@ -309,7 +314,7 @@ def run(backend):
     report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
     failed = False
     for kind, process in itertools.product(KINDS, corners.MOS_CORNERS):
-        body, request, limits = deck(process, kind)
+        body, request, limits = deck(process, kind, paths.variant_dir)
         directory = root / f"{kind}-{process}"
         report.write_once(directory / "body.spice", body)
         path = directory / "request.json"
@@ -327,5 +332,5 @@ def run(backend):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("batch", "local"), default="batch")
+    parser.add_argument("--backend", choices=("batch", "local", "local-parallel"), default="batch")
     sys.exit(run(parser.parse_args().backend))
