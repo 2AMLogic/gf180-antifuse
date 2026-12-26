@@ -255,9 +255,13 @@ the eight die-level density minimums every standalone block reports.
 
 - No measurement. The pad leakage is the PDK diode model's; the switch
   stresses and the floor are schematic-level or lumped-RC readings.
-- **Placement in the demo top**: the block is verified alone. It fits the
-  free 211 x 221 um above the digital macro in `demo_top`'s left column, but
-  is not placed, routed to `BLG_I` and `PROG_EN`, or re-checked there.
+- **Placement in the demo top**: the block is verified alone. Its outline
+  fits the 274 x 147 um band in `demo_top`'s left column above the routes that
+  run just over the post-A2 digital macro (y 369.25 um to the 5 um core
+  margin). That band is not empty: pad routes cross it (six Metal4 risers at
+  x 130.8 to 153.6 um, and Metal5 runs from y 492.4 um), and the block uses
+  Metal4, so placing it needs those routes moved. It is not placed, routed to
+  `BLG_I` and `PROG_EN`, or checked there.
 - The load the seven gates add to `PROG_EN` (seven 1 x 0.28 um NMOS and
   2 x 0.28 um PMOS gates) is not in the digital macro's characterized
   timing.

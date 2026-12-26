@@ -2,9 +2,9 @@
   "area": {
     "budget_um2": 250000,
     "measured_with_array_3x3": {
-      "core_area_um2": 220383,
+      "core_area_um2": 253206,
       "core_outline_um": [
-        423,
+        486,
         521
       ],
       "full_ring_pitch": {
@@ -13,8 +13,8 @@
           104,
           350
         ],
-        "total_mm2": 0.365983,
-        "total_um2": 365983
+        "total_mm2": 0.398806,
+        "total_um2": 398806
       },
       "lef_cell_footprint": {
         "pad_area_um2": 105000,
@@ -22,8 +22,8 @@
           75,
           350
         ],
-        "total_mm2": 0.325383,
-        "total_um2": 325383
+        "total_mm2": 0.358206,
+        "total_um2": 358206
       },
       "within_budget": {
         "full_ring_pitch": false,
@@ -31,10 +31,10 @@
       }
     },
     "pr599_model_with_n3_macro": {
-      "core_area_um2": 80652,
+      "core_area_um2": 120405,
       "core_outline_um": [
-        286,
-        282
+        349,
+        345
       ],
       "full_ring_pitch": {
         "pad_area_um2": 145600,
@@ -42,8 +42,8 @@
           104,
           350
         ],
-        "total_mm2": 0.226252,
-        "total_um2": 226252
+        "total_mm2": 0.266005,
+        "total_um2": 266005
       },
       "lef_cell_footprint": {
         "pad_area_um2": 105000,
@@ -51,8 +51,8 @@
           75,
           350
         ],
-        "total_mm2": 0.185652,
-        "total_um2": 185652
+        "total_mm2": 0.225405,
+        "total_um2": 225405
       },
       "note": "PR #599's placement model with the N = 3 digital macro: the six selector pairs assumed to pack into a 54 x 242 um column. array_3x3 as drawn is not that shape, so this core cannot be built from the committed macro."
     },
@@ -100,19 +100,19 @@
     "source": "issue #633, PR #641: rows 0-2 x columns 0-2 of Region I with their six selector pairs, LVS-matched and physically probed on its own"
   },
   "core": {
-    "core_area_um2": 220383,
+    "core_area_um2": 253206,
     "core_outline_um": [
-      423,
+      486,
       521
     ],
-    "left_column_height_um": 291,
+    "left_column_height_um": 354,
     "right_column_height_um": 511
   },
   "corner_basis": {
     "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
     "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",
     "core_and_pad_area": "Geometry and public template dimensions; PVT-independent.",
-    "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at ss_125C_1v62 (interconnect corner nom). Timing per corner: rtl/characterization/REPORT_N3.md.",
+    "digital_macro_bbox": "Geometry of the committed post-A2 N = 3 route (rtl/pnr/n3/a2), placed mirror_y; PVT-independent. SPEF-annotated STA of that route (rtl/sta/n3/a2, ideal clock, 50 ns) meets setup and hold at all 15 corners: worst setup +2.430 ns at ss_125C_1v62, worst hold +0.338 ns at ff_n40C_5v50, with five first-stage synchronizer endpoints unconstrained. No propagated-clock STA and no gate-level simulation of this route. rtl/characterization/REPORT_N3.md times the pre-A2 route only.",
     "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
     "site_assignment": "Split axes (capacitor geometry) recorded per site below; no averaging across sites."
   },
@@ -242,13 +242,21 @@
     "shared_count": 14,
     "used_physical_pads": 18
   },
+  "digital_isolation": {
+    "note": "isolate_digital.py draws the digital macro's DNWELL and P+ guard ring from the placed wells; the ring's Metal1-Metal5 stack rises in the strap column down to the analog return's Metal5 run. verification.isolation reads the drawn ring back.",
+    "strap_um": [
+      105,
+      81.75
+    ]
+  },
   "digital_macro": {
     "bbox_wh_um": [
-      211.19,
-      211.19
+      274.28,
+      274.28
     ],
     "n": 3,
-    "path": "rtl/pnr/n3/antifuse_digital_top.gds"
+    "orientation": "mirror_y",
+    "path": "rtl/pnr/n3/a2/antifuse_digital_top.gds"
   },
   "legs": {
     "bbox_wh_um": [
@@ -269,9 +277,9 @@
       "RDATA"
     ],
     "rect_um": [
-      39,
+      70,
       5,
-      182.92,
+      213.92,
       73.8
     ],
     "source": "issue #634, PR #650: both legs with their interlocks and join, LVS-matched on their own; routed to the array's selectors in layout/demo_analog (#634)",
@@ -295,8 +303,8 @@
       510.44
     ],
     "digital_n3": [
-      211.19,
-      211.19
+      274.28,
+      274.28
     ],
     "iso_level_shifter": [
       61.72,
@@ -324,25 +332,28 @@
     "No pad cell, clamp or ESD structure: the dedicated sites are bare pads at the template footprint.",
     "No final density fill (#725); the full demo_top LVS request (#723) compares the digital macro, legs and array together on this stream.",
     "Programming yield, read margin and the electrical behavior of anything placed here.",
+    "No propagated-clock STA or gate-level simulation of the post-A2 route: its SPEF-annotated STA uses an ideal clock (corner_basis.digital_macro_bbox).",
+    "bd_detect is an undriven gate input on this top (the D pin of \\u_regs/_1371_, dffrnq_1). The clean ERC result does not cover it: erc.floating_gate checks poly-to-conductor geometry, not that a net has a driver. spec/breakdown-detect-decision.md section 8 records this demo's capture input as tied low; the tie to digital VSS is #946 and is not drawn here.",
+    "No connection for the post-A2 ports bd_detect, pump_en and pump_ready: pins of the placed macro and nothing else here (the front end is #818's; the external F1 configuration has no pump).",
     "PR #599's figures are a citation from its branch, not a ratified sizing."
   ],
   "placement": {
     "array_macro_bbox_target_um": [
-      232,
+      295,
       5
     ],
-    "core_area_um2": 220383,
+    "core_area_um2": 253206,
     "core_outline_um": [
-      423,
+      486,
       521
     ],
     "digital_macro_bbox_target_um": [
       5,
       84
     ],
-    "left_column_height_um": 291,
+    "left_column_height_um": 354,
     "legs_bbox_target_um": [
-      39,
+      70,
       5
     ],
     "right_column_height_um": 511
@@ -353,7 +364,7 @@
       "G2x": "sha256:d7d073c3618336fb3c09dd83d288c19ad857e7bd2121f4cc87d1c711a0e876c6",
       "Gmin": "sha256:a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
       "array_3x3": "sha256:d3339d7dc7dc4a93745da87ffe22a9e46b7aac26c7bed79161432243ab1a8ac9",
-      "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
+      "digital_n3": "sha256:3b732a87aa88c1d2e537656c723422be6eba63dab8022c1bce92556f2aa0c1bf",
       "iso_level_shifter": "sha256:e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
       "iso_pass_gate": "sha256:6c1fbd4dcad6f4b3c9db162d441e1b2c290cbb7a4d5f7ba35785b9cbbef5b4de",
       "legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
@@ -591,11 +602,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.365983,
-          "known_physical_total_um2": 365983,
+          "known_physical_total_mm2": 0.398806,
+          "known_physical_total_um2": 398806,
           "pad_area_um2": 145600,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 0,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 365983
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 398806
         },
         "host_shared_count": 14,
         "includes_pump": false,
@@ -604,11 +615,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.325383,
-          "known_physical_total_um2": 325383,
+          "known_physical_total_mm2": 0.358206,
+          "known_physical_total_um2": 358206,
           "pad_area_um2": 105000,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 0,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 325383
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 358206
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "Selected #636 handoff configuration for 2026-12-16 GDS: bare bonded VPP pad retained (F1), external source only.",
@@ -635,11 +646,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": -36400,
           "known_physical_delta_vs_external_f1_um2": 36400,
-          "known_physical_total_mm2": 0.402383,
-          "known_physical_total_um2": 402383,
+          "known_physical_total_mm2": 0.435206,
+          "known_physical_total_um2": 435206,
           "pad_area_um2": 182000,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 36400,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 402383
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 435206
         },
         "host_shared_count": 14,
         "includes_pump": false,
@@ -648,11 +659,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": -26250,
           "known_physical_delta_vs_external_f1_um2": 26250,
-          "known_physical_total_mm2": 0.351633,
-          "known_physical_total_um2": 351633,
+          "known_physical_total_mm2": 0.384456,
+          "known_physical_total_um2": 384456,
           "pad_area_um2": 131250,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 26250,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 351633
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 384456
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "External F1 with optional dedicated GATE_BIAS pad if WL compliance bias needs independent control.",
@@ -678,11 +689,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.365983,
-          "known_physical_total_um2": 365983,
+          "known_physical_total_mm2": 0.398806,
+          "known_physical_total_um2": 398806,
           "pad_area_um2": 145600,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 787037
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 819860
         },
         "host_shared_count": 14,
         "includes_pump": true,
@@ -691,11 +702,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.325383,
-          "known_physical_total_um2": 325383,
+          "known_physical_total_mm2": 0.358206,
+          "known_physical_total_um2": 358206,
           "pad_area_um2": 105000,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 746437
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 779260
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "Working fallback F1 retains the bonded VPP site and saves ZERO pads; strictly increases total area by A_pump + A_iso + A_route.",
@@ -720,11 +731,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.365983,
-          "known_physical_total_um2": 365983,
+          "known_physical_total_mm2": 0.398806,
+          "known_physical_total_um2": 398806,
           "pad_area_um2": 145600,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 787037
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 819860
         },
         "host_shared_count": 14,
         "includes_pump": true,
@@ -733,11 +744,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.325383,
-          "known_physical_total_um2": 325383,
+          "known_physical_total_mm2": 0.358206,
+          "known_physical_total_um2": 358206,
           "pad_area_um2": 105000,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 421054,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 746437
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 779260
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "F2 probe-only VPP pad charged like a dedicated site (#640 s4.1 default): saves zero area and loses packaged external programming.",
@@ -764,11 +775,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": 36400,
           "known_physical_delta_vs_external_f1_um2": -36400,
-          "known_physical_total_mm2": 0.329583,
-          "known_physical_total_um2": 329583,
+          "known_physical_total_mm2": 0.362406,
+          "known_physical_total_um2": 362406,
           "pad_area_um2": 109200,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 384654,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 750637
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 783460
         },
         "host_shared_count": 14,
         "includes_pump": true,
@@ -777,11 +788,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": 26250,
           "known_physical_delta_vs_external_f1_um2": -26250,
-          "known_physical_total_mm2": 0.299133,
-          "known_physical_total_um2": 299133,
+          "known_physical_total_mm2": 0.331956,
+          "known_physical_total_um2": 331956,
           "pad_area_um2": 78750,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 394804,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 720187
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 753010
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "F2 probe-only VPP pad if host exempts unbonded sites (unconfirmed): pad credit is 36,400 / 26,250 um^2, still an area increase under PR #173's estimate; loses packaged external programming.",
@@ -808,11 +819,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": 36400,
           "known_physical_delta_vs_external_f1_um2": -36400,
-          "known_physical_total_mm2": 0.329583,
-          "known_physical_total_um2": 329583,
+          "known_physical_total_mm2": 0.362406,
+          "known_physical_total_um2": 362406,
           "pad_area_um2": 109200,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 382764,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 748747
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 781570
         },
         "host_shared_count": 14,
         "includes_pump": true,
@@ -821,11 +832,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": 26250,
           "known_physical_delta_vs_external_f1_um2": -26250,
-          "known_physical_total_mm2": 0.299133,
-          "known_physical_total_um2": 299133,
+          "known_physical_total_mm2": 0.331956,
+          "known_physical_total_um2": 331956,
           "pad_area_um2": 78750,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 392914,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 718297
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 751120
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "VPP pad actually omitted (F4): only variant credited with removing the dedicated VPP pad (-36,400 / -26,250 um^2). Still an area increase (+382,764 full / +392,914 LEF) under PR #173's non-physical estimate; no external fallback if pump misses voltage.",
@@ -851,11 +862,11 @@
         "full_ring_pitch": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.365983,
-          "known_physical_total_um2": 365983,
+          "known_physical_total_mm2": 0.398806,
+          "known_physical_total_um2": 398806,
           "pad_area_um2": 145600,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 419164,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 785147
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 817970
         },
         "host_shared_count": 14,
         "includes_pump": true,
@@ -864,11 +875,11 @@
         "lef_cell_footprint": {
           "break_even_pump_plus_iso_plus_route_um2": 0,
           "known_physical_delta_vs_external_f1_um2": 0,
-          "known_physical_total_mm2": 0.325383,
-          "known_physical_total_um2": 325383,
+          "known_physical_total_mm2": 0.358206,
+          "known_physical_total_um2": 358206,
           "pad_area_um2": 105000,
           "provisional_delta_with_pr173_est_and_iso_lb_um2": 419164,
-          "provisional_total_with_pr173_est_and_iso_lb_um2": 744547
+          "provisional_total_with_pr173_est_and_iso_lb_um2": 777370
         },
         "leg_topology": "BL-driven, committed 6 V-tier demo_legs + array_3x3 (same across all rows)",
         "note": "Pump-only (VPP omitted) plus dedicated GATE_BIAS pad: net pad count unchanged (4), total area increases by A_pump + A_route.",
@@ -961,10 +972,29 @@
   "top_cell": "demo_top",
   "verification": {
     "instances": 3,
+    "isolation": {
+      "deep_well_um": [
+        11.5,
+        92.0,
+        272.5,
+        350.0
+      ],
+      "guard_ring_um": [
+        7.7,
+        88.2,
+        276.3,
+        353.8
+      ]
+    },
+    "orientation": {
+      "array_3x3": "none",
+      "digital_n3": "mirror_y",
+      "legs": "none"
+    },
     "top_bbox_um": [
       0,
       -360,
-      423,
+      486,
       521
     ]
   }

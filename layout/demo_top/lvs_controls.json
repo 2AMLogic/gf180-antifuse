@@ -1,7 +1,7 @@
 {
   "schema": "demo-top-lvs-controls/1",
-  "source_gds_sha256": "3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
-  "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+  "source_gds_sha256": "cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be",
+  "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
   "requests": {
     "full": "lvs_request.json",
     "digital": "lvs_digital_request.json",
@@ -9,8 +9,8 @@
   },
   "controls": {
     "open_route": {
-      "fault": "Metal4 46/0 of the routes cell routes__routes minus [118.8, 399.5, 120.8, 400.5] um",
-      "scratch_gds_sha256": "d8d07825e9a69d728c9a27efa69a445be4168fa565d7dde1a89d7d0214e9add7",
+      "fault": "Metal4 46/0 of the routes cell routes__routes minus [139.42, 432.5, 140.5, 433.5] um",
+      "scratch_gds_sha256": "f43246e693f9138c812cd17cb3e5d8e8a2f17855c922a10a53a6f80b9e720e13",
       "endpoint_changes": {
         "removed_groups": [
           [
@@ -38,14 +38,14 @@
           },
           "counts": {
             "nets": {
-              "layout": 2365,
-              "reference": 2364,
-              "matched": 2363
+              "layout": 4179,
+              "reference": 4179,
+              "matched": 4177
             },
             "devices": {
-              "layout": 5132,
-              "reference": 5132,
-              "matched": 5129
+              "layout": 9412,
+              "reference": 9412,
+              "matched": 9409
             },
             "pins": {
               "layout": 16,
@@ -53,8 +53,8 @@
               "matched": 16
             }
           },
-          "layout_sha256": "d8d07825e9a69d728c9a27efa69a445be4168fa565d7dde1a89d7d0214e9add7",
-          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "layout_sha256": "f43246e693f9138c812cd17cb3e5d8e8a2f17855c922a10a53a6f80b9e720e13",
+          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
           "findings": [
             {
               "category": "device.unmatched",
@@ -82,8 +82,8 @@
               "severity": "error",
               "side": "layout",
               "net": {
-                "layout": "\\$1898",
-                "layout_id": 1895,
+                "layout": "\\$2192",
+                "layout_id": 2189,
                 "reference": null,
                 "reference_id": null
               },
@@ -101,14 +101,14 @@
           },
           "counts": {
             "nets": {
-              "layout": 2312,
-              "reference": 2311,
-              "matched": 2330
+              "layout": 4126,
+              "reference": 4126,
+              "matched": 4144
             },
             "devices": {
-              "layout": 5022,
-              "reference": 5022,
-              "matched": 5022
+              "layout": 9302,
+              "reference": 9302,
+              "matched": 9302
             },
             "pins": {
               "layout": 16,
@@ -116,16 +116,16 @@
               "matched": 36
             }
           },
-          "layout_sha256": "d8d07825e9a69d728c9a27efa69a445be4168fa565d7dde1a89d7d0214e9add7",
-          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "layout_sha256": "f43246e693f9138c812cd17cb3e5d8e8a2f17855c922a10a53a6f80b9e720e13",
+          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
           "findings": [
             {
               "category": "net.split",
               "severity": "error",
               "side": "layout",
               "net": {
-                "layout": "\\$1892",
-                "layout_id": 1592,
+                "layout": "\\$2191",
+                "layout_id": 1815,
                 "reference": null,
                 "reference_id": null
               },
@@ -150,9 +150,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 85,
-              "reference": 84,
-              "matched": 106
+              "layout": 88,
+              "reference": 87,
+              "matched": 112
             },
             "devices": {
               "layout": 110,
@@ -162,11 +162,11 @@
             "pins": {
               "layout": 14,
               "reference": 14,
-              "matched": 37
+              "matched": 40
             }
           },
-          "layout_sha256": "d8d07825e9a69d728c9a27efa69a445be4168fa565d7dde1a89d7d0214e9add7",
-          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "layout_sha256": "f43246e693f9138c812cd17cb3e5d8e8a2f17855c922a10a53a6f80b9e720e13",
+          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
           "findings": [
             {
               "category": "net.split",
@@ -174,7 +174,7 @@
               "side": "layout",
               "net": {
                 "layout": "RSEL_0",
-                "layout_id": 91,
+                "layout_id": 90,
                 "reference": null,
                 "reference_id": null
               },
@@ -206,8 +206,8 @@
       }
     },
     "short_returns": {
-      "fault": "Metal5 81/0 bridge [104.75, 81.75, 105.25, 138.5] um in the top cell",
-      "scratch_gds_sha256": "bd94d93b77012c97c7258d45ab6915ee62131c2af8335fa0e28bc0892247614d",
+      "fault": "Metal5 81/0 bridge [[272.75, 81.75, 273.25, 301.97], [262.0, 301.47, 273.25, 301.97]] um in the top cell",
+      "scratch_gds_sha256": "c77e5d5d2e29035dd63d69827a73610553b14419526888e6413b270b3e667cb5",
       "endpoint_changes": {
         "removed_groups": [
           [
@@ -236,24 +236,24 @@
         "full": {
           "request": "lvs_request.json",
           "status": "mismatch",
-          "error_count": 12829,
+          "error_count": 23746,
           "category_error_counts": {
-            "device.unmatched": 9062,
-            "net.merged": 1883,
-            "net.split": 1882,
+            "device.unmatched": 16893,
+            "net.merged": 3426,
+            "net.split": 3425,
             "pin.count": 1,
             "pin.declared_short": 1
           },
           "counts": {
             "nets": {
-              "layout": 2363,
-              "reference": 2364,
-              "matched": 477
+              "layout": 4177,
+              "reference": 4179,
+              "matched": 748
             },
             "devices": {
-              "layout": 5132,
-              "reference": 5132,
-              "matched": 521
+              "layout": 9412,
+              "reference": 9412,
+              "matched": 823
             },
             "pins": {
               "layout": 15,
@@ -261,8 +261,8 @@
               "matched": 16
             }
           },
-          "layout_sha256": "bd94d93b77012c97c7258d45ab6915ee62131c2af8335fa0e28bc0892247614d",
-          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "layout_sha256": "c77e5d5d2e29035dd63d69827a73610553b14419526888e6413b270b3e667cb5",
+          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
           "findings": [
             {
               "category": "net.merged",
@@ -339,14 +339,14 @@
           },
           "counts": {
             "nets": {
-              "layout": 2310,
-              "reference": 2311,
-              "matched": 2329
+              "layout": 4124,
+              "reference": 4126,
+              "matched": 4143
             },
             "devices": {
-              "layout": 5022,
-              "reference": 5022,
-              "matched": 5022
+              "layout": 9302,
+              "reference": 9302,
+              "matched": 9302
             },
             "pins": {
               "layout": 15,
@@ -354,8 +354,8 @@
               "matched": 36
             }
           },
-          "layout_sha256": "bd94d93b77012c97c7258d45ab6915ee62131c2af8335fa0e28bc0892247614d",
-          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "layout_sha256": "c77e5d5d2e29035dd63d69827a73610553b14419526888e6413b270b3e667cb5",
+          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
           "findings": [
             {
               "category": "net.merged",
@@ -410,9 +410,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 83,
-              "reference": 84,
-              "matched": 105
+              "layout": 86,
+              "reference": 87,
+              "matched": 111
             },
             "devices": {
               "layout": 110,
@@ -422,11 +422,11 @@
             "pins": {
               "layout": 14,
               "reference": 14,
-              "matched": 37
+              "matched": 40
             }
           },
-          "layout_sha256": "bd94d93b77012c97c7258d45ab6915ee62131c2af8335fa0e28bc0892247614d",
-          "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
+          "layout_sha256": "c77e5d5d2e29035dd63d69827a73610553b14419526888e6413b270b3e667cb5",
+          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
           "findings": [
             {
               "category": "hints.rejected",
@@ -434,9 +434,9 @@
               "side": "both",
               "net": {
                 "layout": "VSS_ANALOG",
-                "layout_id": 105,
+                "layout_id": 111,
                 "reference": "VSS_ANALOG",
-                "reference_id": 36
+                "reference_id": 39
               },
               "description": "top-level pin 'VSS_ANALOG' is declared on both sides, so options.anchor_top_level_pins asserted that its layout net and its reference net are the same node -- and the comparer did not confirm that pairing. The two sides disagree about what "
             },
@@ -448,7 +448,7 @@
                 "layout": null,
                 "layout_id": null,
                 "reference": "VSS",
-                "reference_id": 52
+                "reference_id": 58
               },
               "description": "reference net has no layout counterpart"
             },

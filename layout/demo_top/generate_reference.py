@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from demo_floorplan import BOUNDARY, PLACED_GDS, TOP  # noqa: E402
 
-N3 = HERE.parents[1] / "rtl/pnr/n3"
+N3 = HERE.parents[1] / "rtl/pnr/n3/a2"  # the post-A2 N = 3 build demo_top places
 LIB = "gf180mcu_fd_sc_mcu7t5v0"
 DIGITAL = "antifuse_digital_top"
 

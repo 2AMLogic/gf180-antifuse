@@ -78,7 +78,17 @@ MATRIX_PITCH = (12, 9)  # Region I routed bit pitch (layout/array_core/regions.p
 SITE_RULE = "checkerboard: (row + col) % 2 == 0 -> Gmin, odd -> G2x; access width held at Amin"
 CELLS = {"Gmin": "layout/cell_candidate1/cell_candidate1.gds",
          "G2x": "layout/cell_candidate1_Amin_G2x/cell_candidate1_Amin_G2x.gds"}
-PLACED_GDS = {"digital_n3": "rtl/pnr/n3/antifuse_digital_top.gds", "legs": LEGS["path"], "array_3x3": ARRAY["path"]}
+PLACED_GDS = {"digital_n3": "rtl/pnr/n3/a2/antifuse_digital_top.gds", "legs": LEGS["path"], "array_3x3": ARRAY["path"]}
+# The post-A2 N = 3 route brings its 24 Metal2 signal pins out on its south edge.
+# The top-level routes leave the macro north, into the empty corridor above it, so
+# the macro is placed mirror_y (gen-compose ``blocks[].orientation``) and every
+# signal pin sits on the macro's north edge. A block named here is mirrored about
+# its own origin before its target places it; the others are placed as drawn.
+PLACED_ORIENTATION = {"digital_n3": "mirror_y"}
+# The column in which the digital well's guard ring rises through Metal1-Metal5
+# to the analog return's Metal5 run in the leg channel (isolate_digital.py);
+# it must stand clear of the macro's own metal at the ring's south edge.
+ISOLATION_STRAP_X_UM = 105
 PLACED_TARGETS = (("digital_n3", "digital_macro_bbox_target_um"), ("array_3x3", "array_macro_bbox_target_um"),
                   ("legs", "legs_bbox_target_um"))
 # inputs of PR #599's compact placement model and #639 isolation lower bound only; nothing places these directly
@@ -121,9 +131,12 @@ BOUNDARY = (
 BOUNDARY_CELL = "boundary__boundary"  # gen-compose names the label block <id>__<cell>
 
 CORNER_BASIS = {
-    "digital_macro_bbox": "Geometry of the committed N = 3 route; that route was optimized at "
-                          "ss_125C_1v62 (interconnect corner nom). Timing per corner: "
-                          "rtl/characterization/REPORT_N3.md.",
+    "digital_macro_bbox": "Geometry of the committed post-A2 N = 3 route (rtl/pnr/n3/a2), placed mirror_y; "
+                          "PVT-independent. SPEF-annotated STA of that route (rtl/sta/n3/a2, ideal clock, 50 ns) "
+                          "meets setup and hold at all 15 corners: worst setup +2.430 ns at ss_125C_1v62, worst "
+                          "hold +0.338 ns at ff_n40C_5v50, with five first-stage synchronizer endpoints "
+                          "unconstrained. No propagated-clock STA and no gate-level simulation of this route. "
+                          "rtl/characterization/REPORT_N3.md times the pre-A2 route only.",
     "array_macro_bbox": "Geometry of the committed array_3x3 stream; PVT-independent.",
     "legs_bbox": "Geometry of the committed demo_legs stream; PVT-independent.",
     "bitcell_selector_bbox": "Geometry of the committed GDS; PVT-independent (PR #599's model inputs).",

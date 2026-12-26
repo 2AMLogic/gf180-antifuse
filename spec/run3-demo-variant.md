@@ -24,7 +24,8 @@ allowance adds 19 µm to the compact model's core height at N = 3.
 [Legs footprint](../layout/demo_legs/footprint.json)
 
 **Host request for the placed BL-driven baseline.** The nine-site core measures
-**423 × 521 µm (220,383 µm²)** with the routed N=3 digital macro, the routed
+**486 × 521 µm (253,206 µm²)** with the routed post-A2 N=3 digital macro
+(`rtl/pnr/n3/a2`, 274.28 µm square), the routed
 legs and the 190.71 × 510.44 µm array with its selectors. The top places
 these blocks and reserves four pad sites. Chip-level routing and signoff are open.
 Issue #595 supplied **about 0.25 mm²** as a starting figure for comparing
@@ -36,17 +37,17 @@ and permission to share pins remain open under #203.
 
 | Basis for four dedicated pads | Pad charge | Host area for placed baseline | Excess over comparison budget |
 | --- | ---: | ---: | ---: |
-| Full ring pitch (104 × 350 µm/site) | 145,600 µm² | **0.365983 mm²** | 115,983 µm² |
-| LEF cell footprint (75 × 350 µm/site) | 105,000 µm² | **0.325383 mm²** | 75,383 µm² |
+| Full ring pitch (104 × 350 µm/site) | 145,600 µm² | **0.398806 mm²** | 148,806 µm² |
+| LEF cell footprint (75 × 350 µm/site) | 105,000 µm² | **0.358206 mm²** | 108,206 µm² |
 
 Full pitch reserves the bond position. LEF charging assumes the host absorbs
 the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
 eight host power pads and shared WL bias. **Defer the area commitment for a
 working program/read path.** The pre-1 nm extracted BL-driven baseline failed
 to program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
-full-pitch pads is 0.262849 mm² using the routed N=32 digital macro and
-0.248241 mm² using the routed N=3 macro. The latter leaves 1,759 µm² for
-omitted circuitry and routing. A commitment requires a verified operating
+full-pitch pads is 0.262849 mm² using the routed pre-A2 N=32 digital macro and
+0.292656 mm² using the placed post-A2 N=3 macro. Both are over the comparison
+figure, by 12,849 and 42,656 µm², before omitted circuitry and routing. A commitment requires a verified operating
 point and a costed placement for that design.
 [Routed program and read results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
 
@@ -115,9 +116,17 @@ worst-case STA `Fmax = 20.26 MHz` at `ss_125C_1v62`, `65.81 MHz` at
 `clk` cycles (`50 ns` to `12.75 µs` at `20 MHz`, reset `0x01`, `0x00`
 rejected), and `READ_STROBE` holds `read_en` for `READ_SETTLE = 8` `clk`
 cycles (`400 ns` at `20 MHz`) before sampling synchronized `sense_in`. The
-routed N=3 macro meets 50 ns on constrained paths at all 15 STA corners
+routed pre-A2 N=3 macro (`rtl/pnr/n3`, which this top no longer places) meets
+50 ns on constrained paths at all 15 STA corners
 (tightest setup slack +3.304 ns at `ss_125C_1v62`). Its nominal SDF run
-passed 21/21 port-level cases. Both routes use ideal-clock STA with four
+passed 21/21 port-level cases. The placed post-A2 N=3 route
+(`rtl/pnr/n3/a2`) meets 50 ns on constrained paths at all 15 corners of its own
+SPEF-annotated, ideal-clock STA (`rtl/sta/n3/a2`): tightest setup slack
++2.430 ns at `ss_125C_1v62` (`Fmax = 21.02 MHz`), tightest hold slack +0.338 ns
+at `ff_n40C_5v50`, with five first-stage synchronizer endpoints unconstrained.
+It has no propagated-clock STA and no gate-level simulation
+([`rtl/README.md`](../rtl/README.md#post-route-sta-of-the-post-a2-n--3-route)).
+Both pre-A2 routes use ideal-clock STA with four
 unconstrained first-stage synchronizer endpoints and partial SDF annotation
 with omitted IOPATH arcs and incomplete timing checks. The pulse width and
 read strobe are experiment controls. End-to-end program time and end-to-end
@@ -179,8 +188,9 @@ the oxide reaches neither initiation nor latch within the pre-A2 12.75 µs
 or the A2 maximum single pulse, 3.27675 ms at 20 MHz (bench plan §12). The
 3.40782 ms figure at the provisional 52 ns ideal-clock estimate is for the
 post-A2 **N=32** route (time-to-breakdown decision §7.4), not for this
-demo: the demo's own A2 route has no STA, so its range stays in cycles
-(65,535) pending its own timing. For a 1.8 V-class domain, 53 ns is a
+demo. The demo's own post-A2 route closes the 50 ns (20 MHz) period under
+ideal-clock STA, so the 3.27675 ms figure is its maximum under that estimate;
+its propagated-clock timing is not run. For a 1.8 V-class domain, 53 ns is a
 planning assumption, not a derived minimum (time-to-breakdown decision
 §7.4). At the same field and quantile, a
 partly damaged cell has `(1 − D₀)` times the fresh-cell time left to
@@ -250,7 +260,7 @@ design pin `f6eeac7d`.
      Only the typical value has a netlist cross-check. Verify the lengthened
      ballast across PVT and measure post-breakdown current in the PL transient. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
      still open) adds tens of `µm²` to the laid-out legs block. The 144 µm-wide
-     block can widen by 90 µm under the N=32 macro or 68 µm under the N=3
+     block can widen by 90 µm under the N=32 macro or 131 µm under the N=3
      macro before core width grows. Any height increase adds to the left column
      one for one. Substituting `A2x`
      (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
@@ -262,25 +272,32 @@ design pin `f6eeac7d`.
 of the three rows takes an `ls_hv10`-footprint driver (62 × 27 µm) beside its
 `ls_hv06`. Each column takes a `pg_n10`-sized inhibit switch (9 × 24 µm).
 Holding the legs, 109 µm-wide right column and spacing fixed, the 233.095 µm
-square N=32 digital macro gives a **363 × 323 µm** core (117,249 µm²).
-The 211.19 µm square N=3 macro gives **341 × 301 µm** (102,641 µm²).
+square pre-A2 N=32 digital macro gives a **363 × 323 µm** core (117,249 µm²).
+The placed 274.28 µm square post-A2 N=3 macro gives **404 × 364 µm**
+(147,056 µm²).
 Four dedicated pads assume shared WL bias. A fifth pad provides separate
 `GATE_BIAS`. The table includes the core and gives the margin against 0.25 mm².
 [Sizing model](../scripts/size_demo_variant.py) · [Sizing report](run3-demo-sizing.json)
 
-| Routed digital macro | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
-| --- | ---: | ---: | ---: |
-| N=32 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
-| N=3 | 4 | 0.248241 mm² (1,759 µm² under) | 0.207641 mm² (42,359 µm² under) |
-| N=32 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
-| N=3 | 5 | 0.284641 mm² (34,641 µm² over) | 0.233891 mm² (16,109 µm² under) |
+| Routed digital macro | Route measured | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
+| --- | --- | ---: | ---: | ---: |
+| N=32 | pre-A2 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
+| N=3 | post-A2 | 4 | 0.292656 mm² (42,656 µm² over) | 0.252056 mm² (2,056 µm² over) |
+| N=32 | pre-A2 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
+| N=3 | post-A2 | 5 | 0.329056 mm² (79,056 µm² over) | 0.278306 mm² (28,306 µm² over) |
 
-The N=3 macro saves 14,608 µm² in this estimate. Its 1,759 µm² of headroom
-with four full-pitch pads is all that remains for ballast changes, the shared
-high-side switch and shifter redesign, independent bias circuitry if needed,
-and detailed routing. Both macro estimates assume selector repacking and the
-present legs footprint. Final area, disturb margin and electrical compliance
-at 8 V remain open.
+The two rows are not a like-for-like N comparison: the N=3 row measures the
+post-A2 route and the N=32 row the pre-A2 route. On these footprints the N=3
+core is 29,807 µm² larger, and no N=3 row is within 0.25 mm² under either pad
+convention. At the placed route's floorplan, no headroom remains for ballast
+changes, the shared high-side switch and shifter redesign, independent bias
+circuitry if needed, or detailed routing. Both macro estimates assume selector
+repacking, the present legs footprint and each route's own P&R floorplan
+density. The N=3 macro is placed at 42.253 % utilization (`rtl/pnr/n3/a2`,
+35 % target), and the compact core's width and height each follow its side µm
+for µm. A denser re-floorplan has not been run; the four-pad LEF row is only
+2,056 µm² over, so its sign is not settled for another floorplan. Final area,
+disturb margin and electrical compliance at 8 V remain open.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
 [Analog legs](leg-design-record.md)
@@ -323,8 +340,8 @@ needs a host-approved site and a suitable electrical rating.
 Without host signal sharing, ten signal/bias/program sites consume 0.364 mm²
 at full pitch or 0.262500 mm² at LEF footprint before power or core. For the
 BL-driven baseline with five pads (including private CS or `GATE_BIAS`),
-the placed 220,383 µm² core plus the pads totals `0.402383 mm²` (152,383 µm² over) at full pitch or
-`0.351633 mm²` (101,633 µm² over) at LEF footprint. The host also owns the
+the placed 253,206 µm² core plus the pads totals `0.435206 mm²` (185,206 µm² over) at full pitch or
+`0.384456 mm²` (134,456 µm² over) at LEF footprint. The host also owns the
 corners, seal, existing frame infrastructure and routes to the block.
 [Region I shifter connections](../design/netlists/band_i.spice) ·
 [Digital ports](../rtl/antifuse_digital_top.v) · [Supply inventory](supply-domains-decision.md) ·
@@ -367,6 +384,10 @@ check; a directory whose name does not identify a variant reports the revision
 as verified and the variant as unverified. The host stamp from `klt env-provenance emit` and local installation
 availability can differ between runs.
 
+The committed report was generated with `klt` 0.9.2 and KLayout 0.30.14:
+`uv run --no-project --python 3.12 --with klayout-tools==0.9.2 --with
+klayout==0.30.14 python3 scripts/size_demo_variant.py`.
+
 ```sh
 python3 -I scripts/size_demo_variant.py --check
 python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
@@ -391,7 +412,7 @@ committed stream. The largest empty region below is the area returned by
 The array contains whitespace, but a 54 × 242 µm column offers only
 13,068 µm² against 16,727.20 µm² of drawn union area in the existing stream.
 Fitting it requires geometry changes. The top measurement includes reservation
-geometry and the pad strip (423 × 881 µm extent), so its utilization cannot
+geometry and the pad strip (486 × 881 µm extent), so its utilization cannot
 establish routing density. [Placement generator](../layout/demo_top/generate_demo_top.py)
 
 - **Measured compact-model inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes

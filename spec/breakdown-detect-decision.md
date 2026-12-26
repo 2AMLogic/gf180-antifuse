@@ -287,9 +287,10 @@ and `manifests/integrator.json`):
    float to the pad voltage when the chains are open; a 3.3 V input pair
    cannot connect. Its latch also kicks back 8.49 to 14.58 mV into a 1 kohm
    source post-layout (its target table); the chains present about 0.3 Mohm.
-4. **It is 20,596 µm² placed** (`manifests/integrator.json`), 11.7 times the
-   compact demo's whole headroom (section 8), for a decision that needs
-   50 mV-class margins and not its 3 mV-class offset.
+4. **It is 20,596 µm² placed** (`manifests/integrator.json`), and the
+   compact demo has no headroom at its placed route's floorplan (section 8),
+   for a decision that needs 50 mV-class margins and not its 3 mV-class
+   offset.
 5. **It is not yet T1** (9 of 11 T1 items met,
    `spec/time-to-breakdown-decision.md` section 5.3; `maturity.rung` is null
    in its integrator manifest).
@@ -505,12 +506,22 @@ target.
 | Standalone frame, all three variants of `layout/run3_standalone/` (`array_32x32`, `region_i`, `demo_top`) | **present** | at most 15,000 µm² | one: `BD_DET` (section 7) | the register exists only in a re-routed A2 macro; until then the detect ends at its pad |
 | Shared Run 3 die (`2AMLogic/gf180-ws-run3`) | decided in that repository; no part of #783 assembles it | at most 15,000 µm², as the prerequisite row | one output pad | **tied low** until the front end is assembled there |
 
-**Why the compact demo does not carry it.** That budget leaves 1,759 µm² for
-omitted circuitry and routing at an assumed 8 V with four full-pitch pads
-(`spec/run3-demo-variant.md`); the block's estimate is seven times that
-before routing, and a fifth pad site costs 104 x 350 µm = 36,400 µm² at full
-pitch (the N = 3 five-pad estimate there is 34,641 µm² over 0.25 mm²). On
-that die the capture is right-censored on every pulse and the bench-side
+**Not yet implemented on the placed compact demo (2026-12-24).** The table
+records the compact demo's capture input as tied low. The `layout/demo_top/`
+stream that places the post-A2 N = 3 macro does not implement the tie: its
+`bd_detect` pin is unconnected, so the `D` pin of `\u_regs/_1371_`
+(`dffrnq_1`) has no driver, and the clean `klt erc` result does not cover that.
+The requirement is unchanged; issue #946 adds the tie to digital `VSS`, and
+the stream is not to be fabricated without it.
+
+**Why the compact demo does not carry it.** At an assumed 8 V with four
+full-pitch pads, the compact estimate on the placed post-A2 N = 3 macro is
+already 42,656 µm² over 0.25 mm², before omitted circuitry and routing
+(`spec/run3-demo-variant.md`), so there is no room for the block on the compact
+demo as this macro is placed today (42.253 % P&R utilization; a denser
+re-floorplan has not been run). A fifth pad site costs 104 x 350 µm =
+36,400 µm² at full pitch (the N = 3 five-pad estimate there is 79,056 µm² over
+0.25 mm²). On that die the capture is right-censored on every pulse and the bench-side
 alternative (OPEN-D4 of `spec/time-to-breakdown-decision.md`) is what
 remains.
 
