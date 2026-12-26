@@ -5,6 +5,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -16,12 +17,13 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness import deck_runner, klt, pdk
+from harness import corners, deck_runner, klt, pdk
 from harness.modload import load_module
 
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
 record = load_module(ROOT / "sim/compact-macro-bias/record.py", "compact_bias_record")
 VARIANT = "/models/gf180mcuD"
+DECKS = len(bias.KINDS) * len(corners.MOS_CORNERS)
 PROV = {
     "run": "test",
     "dirty": True,
@@ -48,11 +50,11 @@ class CompactBias(unittest.TestCase):
         self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
         self.assertEqual(text.count(" / ".join(["missing"] * len(bias.KINDS))), 47)
         self.assertIn(
-            "incomplete / missing / missing / missing / missing / missing"
-            " | — | — | — | — | — | — | — | — |",
+            "incomplete / " + " / ".join(["missing"] * 6)
+            + " | " + " | ".join(["—"] * 12) + " |",
             text,
         )
-        self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
+        self.assertIn("| bit_db | 10 | " + " | ".join(["—"] * 9) + " |", text)
 
     def test_unverified_worker_pdk_is_not_counted(self):
         def env(*states):
@@ -116,13 +118,19 @@ class CompactBias(unittest.TestCase):
         names = [m["name"] for m in request["measurements"]]
         values = dict.fromkeys(names, 0) | {"peak": 2.25e-3}
         results["lossbs"][0].update(status="pass", values=values, over=[])
+        dashes = " | ".join(["—"] * 7)
         text = record.render(PROV, results, limits, [], {})
-        self.assertIn("| — | — | — | — | — | — | — | 2250 |", text)
+        self.assertIn(f"| {dashes} | 2250 | — | — | 0 | — |", text)
         results["lossb"][0].update(
             status="pass", values=values | {"peak": 1e-3}, over=[]
         )
+        results["lossbc"][0].update(
+            status="pass", values=values | {"peak": 1.5e-3}, over=[]
+        )
         text = record.render(PROV, results, limits, [], {})
-        self.assertIn("| — | — | — | — | — | — | 1000 | 2250 |", text)
+        self.assertIn(
+            "| — | — | — | — | — | — | 1000 | 2250 | 1500 | 0 | 0 | 0 |", text
+        )
 
     def test_read_and_idle_current_are_sampled_in_their_intervals(self):
         body, request, _ = bias.deck("ss", "tran", VARIANT)
@@ -231,8 +239,11 @@ class CompactBias(unittest.TestCase):
                 self.assertIn(
                     f"D{p}pwell 0 {p}hv diode_nw2ps_06v0 {bias.PASS_WELL}", body
                 )
-                swapped = kind == "lossbs" and not p
-                model = bias.FCS_MODEL if swapped else "diode_nw2ps_06v0"
+                model = (
+                    bias.MID_WELL_MODELS.get(kind, ("diode_nw2ps_06v0",))[0]
+                    if not p
+                    else "diode_nw2ps_06v0"
+                )
                 self.assertIn(f"D{p}mwell 0 {p}mid {model} {bias.MID_WELL}", body)
                 # Same node as the cascode gate, so Fcas replicates its current.
                 self.assertIn(f"X{p}hold {p}casg {p}mid {p}mid {p}mid pfet_06v0", body)
@@ -247,6 +258,43 @@ class CompactBias(unittest.TestCase):
         got = [x for x in swapped.splitlines()[1:] if x != bias.FCS_CARD]
         self.assertEqual(got, expected)
         self.assertIn(bias.FCS_CARD, swapped.splitlines())
+
+    def test_bound_benches_differ_from_the_reference_by_one_model(self):
+        reference, _, _ = bias.deck("ss", "lossb", VARIANT)
+        for kind, model in (("lossbs", bias.FCS_MODEL), ("lossbc", bias.NOSW_MODEL)):
+            bound, _, _ = bias.deck("ss", kind, VARIANT)
+            expected = reference.replace(
+                "Dmwell 0 mid diode_nw2ps_06v0", f"Dmwell 0 mid {model}"
+            ).splitlines()[1:]
+            card = bias.MID_WELL_MODELS[kind][1]
+            got = [x for x in bound.splitlines()[1:] if x != card]
+            self.assertEqual(got, expected)
+            self.assertEqual(bound.splitlines().count(card), 1)
+
+    def test_a_run_lists_only_the_benches_it_contains(self):
+        results = {}
+        for kind in ("lossb", "lossbs", "lossbc"):
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        prov = PROV | {"benches": list(results)}
+        text = record.render(prov, results, limits, ["47"], {})
+        self.assertEqual(record.benches_of(prov), list(results))
+        self.assertIn("This run contains lossb, lossbs, lossbc. The other benches, dc, tran, loss, lossf, are in an earlier record.", text)
+        self.assertIn(
+            "| Device and pair | Screen V | Supply loss | lossbs sensitivity | lossbc bound"
+            " | Peak corner | Formed-bit worst | Corner |",
+            text,
+        )
+        self.assertIn(
+            "| Process °C VDD VPP | Status | Loss test peak µA | lossbs peak µA | lossbc peak µA"
+            " | mwellfwd stock V | mwellfwd fcs V | mwellfwd cjsw V |",
+            text,
+        )
+        for absent in ("## DC operating points", "## Before breakdown", "## Incomplete corners"):
+            self.assertNotIn(absent, text)
+        # A run without the key predates the bound bench.
+        self.assertNotIn("lossbc", record.benches_of(PROV))
+        self.assertIn("lossbc", record.benches_of(PROV | {"benches": ["lossbc"]}))
 
     def test_cascode_tap_is_compensated_and_wells_are_graded(self):
         body, request, limits = bias.deck("ss", "tran", VARIANT)
@@ -363,7 +411,7 @@ def fleet_report(path, status="match", failed=False):
 class FleetCampaign(unittest.TestCase):
     """The driver with a stubbed fleet, then the reducer on what it staged."""
 
-    def campaign(self, tmp, respond):
+    def campaign(self, tmp, respond, budget=bias.SUBMIT_BUDGET_S, benches=bias.KINDS):
         model = Path(tmp) / "model"
         model.write_text("model")
         paths = SimpleNamespace(
@@ -390,7 +438,7 @@ class FleetCampaign(unittest.TestCase):
             ),
             contextlib.redirect_stdout(output),
         ):
-            code = bias.run()
+            code = bias.run(benches, budget)
         (root,) = (Path(tmp) / ".work").iterdir()
         return code, output.getvalue(), root
 
@@ -434,7 +482,7 @@ class FleetCampaign(unittest.TestCase):
             code, _, _ = self.campaign(tmp, fleet_report)
         self.assertEqual(code, 0)
         self.assertEqual(pool.call_args.args, (bias.IN_FLIGHT,))
-        self.assertEqual(len(self.submitted), 30)
+        self.assertEqual(len(self.submitted), DECKS)
         budgets = []
         for _, options in self.submitted:
             self.assertEqual(options["capacity_wait_s"], 600)
@@ -447,16 +495,13 @@ class FleetCampaign(unittest.TestCase):
 
     def test_a_request_whose_turn_comes_after_the_budget_is_not_sent(self):
         """The run ends within one capacity wait of its budget, not ten."""
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(bias, "SUBMIT_BUDGET_S", -1),
-        ):
-            code, output, root = self.campaign(tmp, fleet_report)
-            self.assertEqual(len(list(root.glob("*/submit-error.json"))), 30)
+        with tempfile.TemporaryDirectory() as tmp:
+            code, output, root = self.campaign(tmp, fleet_report, budget=-1)
+            self.assertEqual(len(list(root.glob("*/submit-error.json"))), DECKS)
             self.assertEqual(len(list(root.glob("*/report.json.gz"))), 0)
         self.assertEqual(code, 1)
         self.assertEqual(self.submitted, [])
-        self.assertEqual(output.count("not sent: submit budget spent"), 30)
+        self.assertEqual(output.count("not sent: submit budget spent"), DECKS)
 
     @contextlib.contextmanager
     def record_cli(self, tmp, staged):
@@ -536,7 +581,7 @@ class FleetCampaign(unittest.TestCase):
             if path.parent.name != "lossb-ss":
                 others.release()
                 return fleet_report(path)
-            for _ in range(29):
+            for _ in range(DECKS - 1):
                 others.acquire()
             raise KeyboardInterrupt
 
@@ -571,7 +616,7 @@ class FleetCampaign(unittest.TestCase):
         def stop_partway(path, text, *args, **kwargs):
             if path.name != torn or "lossb-ss" not in path.parts:
                 return write_text(path, text, *args, **kwargs)
-            for _ in range(29):
+            for _ in range(DECKS - 1):
                 others.acquire()
             write_text(path, text[:100])
             raise KeyboardInterrupt
@@ -592,6 +637,76 @@ class FleetCampaign(unittest.TestCase):
         self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
         self.assertIn("these corners are missing: lossb-ss.", text)
 
+    def test_a_formed_bit_only_run_records_only_its_benches(self):
+        """The second campaign: the three formed-bit benches, nothing else."""
+        formed = ("lossb", "lossbs", "lossbc")
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, root = self.campaign(tmp, fleet_report, benches=formed)
+            loaded = record.load(root)
+            text = record.render(*loaded)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.submitted), len(formed) * len(corners.MOS_CORNERS))
+        self.assertEqual(loaded[0]["benches"], list(formed))
+        self.assertEqual(
+            re.findall(r"^\| (\w+) \| 240 \| 0 \| 0 \| 240 \|", text, re.M),
+            list(formed),
+        )
+        self.assertIn("This run contains lossb, lossbs, lossbc. The other benches, dc, tran, loss, lossf, are in an earlier record.", text)
+        self.assertNotIn("| dc |", text)
+        self.assertIn("## Formed-bit fall: stock card, sensitivity card and bound", text)
+
+    def test_incomplete_corners_name_the_engine_diagnostic(self):
+        _, request, limits = bias.deck("ss", "lossb", VARIANT)
+        row = {
+            "process": "ss",
+            "status": "error",
+            "temperature_c": -40,
+            "supply_v": {"vdd": 3.0, "vamp": 8.09},
+            "measurements": [],
+            "diagnostics": [
+                {"severity": "error", "code": "timestep_too_small", "time_s": 1.0785e-05},
+                {"severity": "error", "code": "measurement"},
+            ],
+        }
+        (decoded,) = [r for r in bias.decode(request, limits, {"corners": [row]}) if r["status"] != "missing"]
+        self.assertEqual(decoded["status"], "incomplete")
+        found = record.diagnostics({"corners": [row]})
+        self.assertEqual(found, {("ss", -40, 3, 8.09): "timestep_too_small at 10.785 µs"})
+        results = {k: bias.decode(request, limits, {"corners": []}) for k in ("lossb", "lossbs", "lossbc")}
+        results["lossb"][0].update(status="incomplete")
+        text = record.render(PROV | {"benches": list(results)}, results, limits, [], {}, {"lossb-ss": found})
+        self.assertIn("| lossb-ss | -40 | timestep_too_small at 10.785 µs | 3/8.09 |", text)
+
+    def test_the_record_brackets_the_stock_well_voltage(self):
+        results = {}
+        for kind in ("lossb", "lossbs", "lossbc"):
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            rows = bias.decode(request, limits, {"corners": []})
+            results[kind] = rows
+            values = dict.fromkeys((m["name"] for m in request["measurements"]), 0.0)
+            values["mwellfwd"] = {"lossb": 0.34, "lossbs": 0.33, "lossbc": 0.35}[kind]
+            rows[0].update(status="pass", values=values, over=[])
+        text = record.render(PROV | {"benches": list(results)}, results, limits, [], {})
+        self.assertIn("| ss -40 | 0.34 (3/8.09) | 0.33 (3/8.09) | 0.35 (3/8.09) | 1 of 12 |", text)
+        self.assertIn("| ss 27 | — | — | — | 0 of 12 |", text)
+        self.assertIn(
+            "| lossbs | 1, 1 of them at -40 °C | 1, up to 10 mV (ss -40 3 8.09) | 0"
+            " | 1, up to 10 mV (ss -40 3 8.09) | 0 | -0.01 (mwellfwd, ss -40 3 8.09) |",
+            text,
+        )
+        self.assertIn(
+            "| lossbc | 1, 1 of them at -40 °C | 0 | 1, up to 10 mV (ss -40 3 8.09)"
+            " | 0 | 1, up to 10 mV (ss -40 3 8.09) | 0.01 (mwellfwd, ss -40 3 8.09) |",
+            text,
+        )
+        # A pair is read in all three benches; its stock corner locates the peak.
+        line = next(x for x in text.splitlines() if x.startswith("| mwell |"))
+        self.assertEqual(
+            line, "| mwell | 10 | 0 | 0 | 0 | ss -40 3 8.09 | 0 | ss -40 3 8.09 |"
+        )
+        row = next(x for x in text.splitlines() if x.startswith("| ss -40 3 8.09 |"))
+        self.assertIn("| 0.34 | 0.33 | 0.35 |", row)
+
     def test_driver_rejects_the_pdk_evidence_the_record_rejects(self):
         for status, passed, expected in (("match", 48, 0), ("mismatch", 0, 1)):
             with tempfile.TemporaryDirectory() as tmp:
@@ -600,9 +715,9 @@ class FleetCampaign(unittest.TestCase):
                 )
                 _, results, *_ = record.load(root)
             self.assertEqual(code, expected, status)
-            self.assertEqual(output.count(f" {passed}/48 within screens"), 30, status)
+            self.assertEqual(output.count(f" {passed}/48 within screens"), DECKS, status)
             counted = sum(r["status"] == "pass" for v in results.values() for r in v)
-            self.assertEqual(counted, passed * 30, status)
+            self.assertEqual(counted, passed * DECKS, status)
 
 
 def installed_pdk():
@@ -638,9 +753,39 @@ class PreSelectEdge(unittest.TestCase):
 
     def test_formed_bit_supply_loss_runs_to_the_end_and_holds(self):
         """``lossb`` aborts at this corner with a timestep error (#965 review)."""
-        self.assert_within_screens("lossbs", 3.6)
+        for kind in ("lossbs", "lossbc"):
+            with self.subTest(kind):
+                row = self.simulated(kind, 3.6)
+                self.assertEqual((row["status"], row.get("over")), ("pass", []))
 
-    def test_fcs_card_matches_the_installed_pdk_card(self):
+    def test_stock_card_aborts_where_the_well_goes_far_enough_forward(self):
+        """Why ``lossbs`` and ``lossbc`` exist, and which side of stock each sits on."""
+        stock = self.simulated("lossb", 3.6)
+        self.assertEqual(stock["status"], "incomplete")
+        for kind, lean in (("lossbs", "low"), ("lossbc", "high")):
+            with self.subTest(kind):
+                self.assertEqual(self.simulated(kind, 3.6)["status"], "pass")
+                # At 27 C all three finish, and the variant sits on its side.
+                warm = self.simulated(kind, 3.3, temp=27, vpp=8.5)
+                reference = self.simulated("lossb", 3.3, temp=27, vpp=8.5)
+                self.assertEqual((warm["status"], reference["status"]), ("pass", "pass"))
+                below = warm["values"]["mwellfwd"] < reference["values"]["mwellfwd"]
+                self.assertEqual(below, lean == "low")
+
+    def test_bound_cards_match_the_installed_pdk_card(self):
+        stock = self.installed_card()
+        for card, changed, value in (
+            (bias.FCS_CARD, "fcs", bias.FCS),
+            (bias.NOSW_CARD, "cjsw", 0),
+        ):
+            got = {
+                k: v.strip("'")
+                for k, v in (x.split("=", 1) for x in card.split()[3:])
+            }
+            self.assertEqual(float(got.pop(changed)), value)
+            self.assertEqual(got, {k: v for k, v in stock.items() if k != changed})
+
+    def installed_card(self):
         text = installed_pdk().sm141064.read_text()
         block = text.split(".model diode_nw2ps_06v0 d\n", 1)[1]
         stock = {}
@@ -649,17 +794,15 @@ class PreSelectEdge(unittest.TestCase):
                 break
             key, value = line[1:].strip().split("=", 1)
             stock[key] = value.strip("'")
-        card = dict(x.split("=", 1) for x in bias.FCS_CARD.split()[3:])
-        card = {k: v.strip("'") for k, v in card.items()}
-        self.assertEqual(float(card.pop("fcs")), bias.FCS)
-        self.assertEqual(card, stock)
+        return stock
 
-    def assert_within_screens(self, kind, vdd):
+    def simulated(self, kind, vdd, temp=-40, vpp=8.75):
+        """One local corner of ``kind`` at SS, as the driver's decoder reads it."""
         paths = installed_pdk()
         body, request, limits = bias.deck("ss", kind, paths.variant_dir, "local")
         request["backend"] = "local"
-        request["corners"]["temperature_c"] = [-40]
-        request["corners"]["supply_v"] = {"vdd": [vdd], "vamp": [8.75]}
+        request["corners"]["temperature_c"] = [temp]
+        request["corners"]["supply_v"] = {"vdd": [vdd], "vamp": [vpp]}
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             (directory / "body.spice").write_text(body)
@@ -670,6 +813,9 @@ class PreSelectEdge(unittest.TestCase):
                 "local",
                 env=bias.sim_env(paths),
             )
-        rows = bias.decode(request, limits, result)
-        (row,) = [r for r in rows if r["status"] != "missing"]
+        (row,) = [r for r in bias.decode(request, limits, result) if r["status"] != "missing"]
+        return row
+
+    def assert_within_screens(self, kind, vdd):
+        row = self.simulated(kind, vdd)
         self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)

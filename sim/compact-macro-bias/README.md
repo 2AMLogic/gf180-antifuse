@@ -2,6 +2,7 @@
 
 [Decision record](../../spec/compact-macro-bias-decision.md) ·
 [Record](records/20261226-154523-aacd2bb.md) ·
+[Formed-bit record](records/20261226-181922-78dff8a.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -10,17 +11,19 @@ supplies and how far the intact oxide sits below the pin voltage. It forces
 the filament states. It cannot establish formation probability, safe
 injection current, disturb or read margin.
 
-The record is the first batch run of the current circuit. The superseded
-record predates the 1 kΩ/sq resistors, the 6 V cascode and the follower
-source resistor in the current generator. It does not describe the current
-circuit.
+The first record covers all six benches of the current circuit. The
+formed-bit record repeats the three formed-bit supply-loss benches over the
+same 240 points, with the stock card, a sensitivity card and a bound. The
+superseded record predates the 1 kΩ/sq resistors, the 6 V cascode and the
+follower source resistor in the current generator. It does not describe the
+current circuit.
 
 The generator now also puts 30 pF from VPP to the CAS tap and 10 pF from CAS
 to VSS, and grades the n-well to substrate junctions of the high-side wells.
 The offline tests include simulated corners of the pre-select rail ramp and of
 supply loss with intact peers, formed peers and a formed addressed bit
-(`lossbs`). They are skipped where klt, ngspice or gf180mcuD is missing.
-The driver runs ngspice with one thread.
+(`lossbs`, `lossbc`). They are skipped where klt, ngspice or gf180mcuD is
+missing. The driver runs ngspice with one thread.
 
 ## Reproduce
 
@@ -32,8 +35,12 @@ python3 -I sim/compact-macro-bias/run_experiment.py
 python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 ```
 
-Set `ID` to the run ID printed by the first command. It sends 30 requests, each with
-`--backend batch --wait-for-capacity 600`, four at a time. A request the fleet
+To run the three formed-bit benches alone, which is what the formed-bit
+record did, add `--benches lossb lossbs lossbc`. A run records the benches it
+contains and its record lists only those.
+
+Set `ID` to the run ID printed by the first command. The full grid sends 35
+requests, each with `--backend batch --wait-for-capacity 600`, four at a time. A request the fleet
 still refuses is submitted again with backoff until 90 minutes after the run
 began, so a request queued behind the others still gets its turn. One refused
 then gets `submit-error.json`, and a request whose turn comes after that is
@@ -43,7 +50,8 @@ own waiting launches held in flight (28 of 30 on 2026-12-26). The driver exits
 nonzero if any request is missing, incomplete or over a screen.
 The second command verifies the driver, regenerated requests, bodies and
 reported netlist hashes, stores the raw files via the configured artifact
-broker and writes a new Markdown record. It refuses changed inputs. Use a
+broker and writes a new Markdown record. It refuses changed inputs, so a run
+is recorded against the tree it was submitted from. Use a
 new ID for a correction. Without `--publish` it prints the record as a
 preview and writes no record, so the same ID can still be published.
 
@@ -81,47 +89,64 @@ Temperatures include the three harness values and 85 °C.
 |---|---|---|
 | `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
 | `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
-| `loss`, `lossf`, `lossb`, `lossbs` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` with one model change, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+| `loss`, `lossf`, `lossb`, `lossbs`, `lossbc` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` and `lossbc` with one model change each, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
 
 Every transient bench raises and drops word select in 200 ns, the fastest
 edge the draft assumes.
 
 ### The formed-bit supply loss at −40 °C
 
-With the stock `diode_nw2ps_06v0` card, `lossb` can abort with a timestep
-error once VPP has fallen and MID has decayed to about −0.3 V. Those corners
-stay in the `lossb` ledger as incomplete. `lossbs` runs the same stimulus and
-keeps the diode on the selected driver's MID well, adding only `fcs=0.95` to
-its card. `fcs` sets the forward bias, as a fraction of the sidewall junction
-potential, where the sidewall depletion capacitance is linearized (default
-0.5). Both benches are planned over all 240 points.
+With the stock `diode_nw2ps_06v0` card, `lossb` aborts with a timestep
+error at the corners where the selected MID well is driven far enough
+forward at −40 °C. It stops once that well's forward voltage reaches the
+sidewall depletion capacitance's linearization point, `fcs` times the
+sidewall potential (0.5 by default). Those corners stay in the `lossb`
+ledger as incomplete, and the record names each with the engine's
+diagnostic. Two benches stand beside `lossb`, each changing only that
+diode's card:
+
+- `lossbs` raises `fcs` to 0.95. The current is the stock one and the
+  capacitance is the stock one or more at every bias.
+- `lossbc` sets the sidewall depletion capacitance `cjsw` to zero. The
+  current is the stock one and the capacitance is below the stock card's at
+  every bias.
+
+The stock capacitance lies between the two. Where the well's forward
+excursion is set by charge sharing, which is the cold regime, it rises as
+capacitance falls: `lossbs` reads it low and `lossbc` bounds it from above.
+Where the diode conducts, that ordering need not hold. So the record does
+not assume it. It compares the three benches on every corner where the stock
+card completes, counts where each ordering holds, and takes the largest
+reading of the three as the sequence's figure.
 
 Local single corners at VPP 8.75 V, with one ngspice thread:
 
-| Process °C VDD | `mwellfwd` V, stock / `fcs` | `casc_ds` V, stock / `fcs` | Peak pin current µA, stock / `fcs` |
+| Process °C VDD | `mwellfwd` V, stock / `fcs` / `cjsw` | `casc_ds` V, stock / `fcs` / `cjsw` | Peak pin current µA, stock / `fcs` / `cjsw` |
 |---|---|---|---|
-| FS 125 3.0 | 0.208249 / 0.184375 | 1.96014 / 1.96014 | 1921.22 / 1921.22 |
-| FF 125 3.6 | 0.146358 / 0.146358 | 1.39420 / 1.39420 | 1865.38 / 1865.38 |
-| typical 27 3.3 | 0.342625 / 0.342178 | 1.88764 / 1.88764 | 2049.15 / 2049.15 |
-| SS −40 3.0 | 0 / 0 | 2.43961 / 2.43961 | 2213.12 / 2213.12 |
+| FS 125 3.0 | 0.208249 / 0.184375 / 0.189523 | 1.96014 / 1.96014 / 1.891 | 1921.22 / 1921.22 / 1921.07 |
+| FF 125 3.6 | 0.146358 / 0.146358 / 0.150647 | 1.39420 / 1.39420 / 1.37858 | 1865.38 / 1865.38 / 1865.24 |
+| typical 27 3.3 | 0.342775 / 0.342327 / 0.352323 | 1.88366 / 1.88366 / 1.88001 | 1992.83 / 1992.83 / 1992.68 |
+| SS −40 3.0 | 0 / 0 / 0.00575424 | 2.43961 / 2.43961 / 2.46020 | 2213.12 / 2213.12 / 2212.95 |
+| SS −40 3.6 | abort / 0.480582 / 0.493075 | — / 2.41127 / 2.44750 | — / 2214.67 / 2214.50 |
 
-The raised `fcs` adds capacitance above the default linearization point, so
-`lossbs` can read `mwellfwd` low: 24 mV at FS 125 °C. It is not an upper
-bound, and at an aborting corner its error is unbounded by these comparisons.
-In a review rerun at SS −40 °C 3.6/8.75 V, `fcs=0.95` / `fcs=0.80` gave
-`mwellfwd` 0.480582 / 0.524801 V and `lim0_bc` 4.08083 / 4.10515 V. Treat
-`lossbs` as a sensitivity measurement. It does not supply the missing `lossb`
-stresses, and the record keeps its peaks in a separate column.
-
-In the recorded grid only the typical process's `lossb` request landed; the
-fleet refused the other four and all five `lossbs` requests within the run's
-budget. Its 36 corners at 27 °C and above are in screen, and all 12 at −40 °C
-abort this way. No `lossbs` corner is recorded, so the sensitivity
-measurement has no grid beside `lossb` yet.
+The two cards differ from the stock card only where the well goes beyond
+the stock linearization point, so they read the same as it at FF, 125 °C
+and SS, −40 °C, 3.0 V. At typical, 27 °C the stock reading lies between
+them. At FS, 125 °C it exceeds both: the raised `fcs` reads `mwellfwd`
+24 mV low there and the `cjsw` card 19 mV low, so neither card bounds the
+stock card everywhere. At SS, −40 °C, 3.6/8.75 V the stock card stops.
+There `fcs = 0.7` and `fcs = 0.9` give `mwellfwd` 0.483149 V and 0.480582 V
+and the `cjsw` card 0.493075 V, so the reading rises as the sidewall
+capacitance falls and the stock card's capacitance lies inside that range.
+Among the other pairs at these corners the largest change is 0.116 V on
+`pass_ds`, against a 6 V screen, and the peak pin current moves by under
+0.01 per cent.
 
 Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.
 `cshunt` of 2e-14 F or more reaches the end, but peak pin current and
 `mwellfwd` then change with its value, so those runs are not a reference.
+Method, integration order, `reltol`, `gmin`, `gshunt`, `noopiter`, `itl4`
+and `abstol` do not reach the end.
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
 are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)
