@@ -400,7 +400,9 @@ Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on 
 
 Forward excursions of the access, pass, clamp and well junctions have no
 qualified limit; the table gives the largest forward voltage the records
-measured for each. Injection needs a pulsed-current, duration, well
+measured for each. A peak named `lossbs` or `lossbc` is the `fcs` card's or
+the `cjsw` card's; where all three complete, those cards differ from the
+stock card by at most 0.147 V on any graded pair (section 6). Injection needs a pulsed-current, duration, well
 resistance and latch-up check that the blocking-voltage class cannot supply.
 
 ## 4. Limiter and the voltage lost before breakdown
