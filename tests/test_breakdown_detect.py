@@ -384,6 +384,16 @@ class Decks(unittest.TestCase):
         with self.assertRaises(KeyError):
             M.fe_deck("fe_typo")
 
+    def test_latency_shards_fit_the_job_budget_and_decks_submit_one_at_a_time(self):
+        units = 225                                     # fe_lat's PVT units
+        unit_ns = M.FE_T0 * 1e9 + M.FE_LAT_STOP_NS
+        self.assertLessEqual(units * unit_ns / M.FE_HOSTS["fe_lat"], 110_000)
+        with mock.patch.object(RE, "run", return_value=0) as run, \
+                mock.patch.object(RE.M.BM, "check_environment", return_value=(self.pdk, None, 0)), \
+                redirect_stdout(StringIO()):
+            self.assertEqual(RE.main([]), 0)
+        self.assertEqual(run.call_args.args[1].workers, 1)
+
     def test_front_end_solver_options_and_shards(self):
         for name in ("fe_det", "fe_lat", "fe_stress"):
             body = self.body(name)
@@ -393,6 +403,11 @@ class Decks(unittest.TestCase):
             deck = M.fe_deck(name)
             req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3])
             self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
+        self.assertIn(".options rshunt=1e13", self.body("fe_det"))
+        self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_det"))
+        self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8", self.body("fe_stress"))
+        self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_stress"))
+        self.assertIn("RPEN_OIB pen_oib_s pen_oib 1", self.body("fe_stress"))
 
     def test_stress_uses_actual_instance_and_ports(self):
         body = self.body("fe_stress").lower()
@@ -407,8 +422,13 @@ class Decks(unittest.TestCase):
         self.assertIsNone(limits["minp", "dg"])
         self.assertIsNone(limits["minp", "sb"])
         self.assertIn("etp_mp_rb_top tp_mp_rb_top 0 xfe_in.mp top_in 1", body)
+        self.assertIn("xfe_oib pen_oib vpp_pad vpp_pad vdd 0 det_oib bd_detect", body)
+        self.assertIn("soib_swp vpp_pad xfe_oib.swp oib_chg 0 oib_sw", body)
+        self.assertIn("etp_oib_mp_rb_top tp_oib_mp_rb_top 0 xfe_oib.mp vpp_pad 1", body)
         names = {m["name"] for m in self.built["fe_stress"][2]}
         self.assertTrue({"max_mp_rb_top", "min_mp_rb_top", "rbp_p2_max", "rbp_s2_p200", "rbp_idle"} <= names)
+        self.assertTrue({"in_pre_rb_top", "in_pre_swp", "oib_pre_vpp", "oib_pre_swp",
+                         "oib_min_sdp_swp", "oib_rbp_min", "oib_rbp_s_p200"} <= names)
         self.assertTrue({"iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd"} <= names)
 
     def test_front_end_stimuli_and_provenance(self):
@@ -427,6 +447,10 @@ class Decks(unittest.TestCase):
             self.assertIn(f"xfe_{tag} pen vpp_pad bl_{tag} vdd 0 det_{tag} bd_detect", lat)
         self.assertIn("sseen vdd seen hfrac 0 high_seen", lat)
         names = {m["name"]: m["spice"] for m in self.built["fe_lat"][2]}
+        self.assertIn("min(2.000000e+05*max(time-1.200000e-06,0), 0.65)", lat)
+        for probe in ("r_cmp_p3250", "r_d_p3250"):
+            self.assertIn("AT=4.450000e-06", names[probe])
+        self.assertGreater(DECKS.stop_of(M.fe_deck("fe_lat")), 4.45e-6)
         for name, node in (("r_vdd", "vdd"), ("r_vpp", "vpp_pad"), ("r_bl", "bl_r")):
             self.assertIn(f"FIND v({node})", names[name])
 
@@ -652,6 +676,49 @@ class Record(unittest.TestCase):
         self.assertIn("fleet job `klt-sim-25aa612ecc7f, older`, runner klt `0.9.0, 0.7.0` "
                       "(`runner_version_check: warn`", status)
 
+    def test_extended_ramp_resolves_large_step_delays_above_the_old_ceiling(self):
+        row = M.Row("fe_lat", "sf", "sf", -40, {"vdd": 3.63, "vpp": 9.85}, "pass",
+                    dict.fromkeys(M.FE_LAT_NAMES, 0.0))
+        for ns in M.FE_RAMP_SAMPLES_NS:
+            row.values[f"r_cmp_{M.ttag(ns)}"] = 3.63 if ns >= 2800 else 0.0
+        for ns in M.FE_LAT_SAMPLE_NS:
+            row.values[f"l_zm3_bd_{M.ttag(ns)}"] = 3.63 if ns >= 51 else 0.0
+        timing, delays = RENDER.timing_rows(row)
+        self.assertAlmostEqual(float(timing[1].split()[0]), 0.559)
+        self.assertEqual(delays[1], "50.8 **MISS** / 1.016")
+        self.assertEqual(delays[-1], "step below measured threshold; no rise by 450 ns after step")
+
+        # A step below the measured trip can still raise the output: keep both observations.
+        for ns in M.FE_LAT_SAMPLE_NS:
+            row.values[f"l_zp3_bd_{M.ttag(ns)}"] = 3.63 if ns >= 425 else 0.0
+        _, below = RENDER.timing_rows(row)
+        self.assertEqual(below[-1], "step below measured threshold; rise 424 ns after step / 8.480 cycles")
+
+        del row.values["r_cmp_p2800"]
+        self.assertFalse(row.has_readings)
+        timing, delays = RENDER.timing_rows(row)
+        self.assertEqual(timing[1], "missing")
+        no_rise = "trip threshold unavailable; no rise by 450 ns after step"
+        self.assertEqual(delays[1], "trip threshold unavailable; rise 50.8 ns after step / 1.016 cycles")
+        self.assertEqual(delays[2:-1], [no_rise] * 5)
+        self.assertEqual(delays[-1], "trip threshold unavailable; rise 424 ns after step / 8.480 cycles")
+
+    def test_original_saved_ramp_uses_its_own_sample_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bdir = root / "fe_lat"
+            bdir.mkdir()
+            body = ".options gmin=1e-12\nBRB_R bl_r 0 V = 'v(vpp_pad) - min(2e5*max(time-1.2e-6,0), 0.52)'\n"
+            (bdir / "body.spice").write_text(body)
+            report = {"status": "pass", "corners": [{"supply_v": {"vdd": 3.63, "vpp": 9.85},
+                      "measurements": [{"name": key, "value": 0.0} for key in M.FE_LAT_052_NAMES]}]}
+            (bdir / "report.json").write_text(json.dumps(report))
+            row, = RE.saved_results(root, ["fe_lat"])["fe_lat"].rows
+            self.assertTrue(row.has_readings)
+            timing, delays = RENDER.timing_rows(row)
+            self.assertEqual(timing[1], "no trip through 0.52 V **MISS**")
+            self.assertEqual(delays[1:], ["trip threshold unavailable; no rise by 450 ns after step"] * 7)
+
     def test_front_end_timing_distinguishes_target_misses_from_absent_readings(self):
         row = M.Row("fe_lat", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_LAT_NAMES, 0.0))
@@ -718,9 +785,17 @@ class Record(unittest.TestCase):
         row = M.Row("fe_stress", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_STRESS_NAMES, 0.0))
         row.values["min_sdp_swp"] = -7.5
-        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100")
+        row.values["oib_pre_vpp"] = 9.85
+        row.values["oib_pre_sdp"] = 9.848
+        row.values["oib_rbp_min"] = -9.78
+        row.values["oib_min_sdp_swp"] = -9.78
+        row.values["oib_max_swp_vss"] = 11.58
+        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100 abstol=1e-8")
         record = RENDER.render(RECORD_ID, {"fe_stress": res}, {**PROV, "decks": ["fe_stress"]}, None)
         self.assertIn("pn 7.5 **MISS** / 6 V", record)
+        self.assertIn("pn 9.78 **MISS** / 6 V", record)
+        self.assertIn("ds 11.58 **MISS** / 10 V", record)
+        self.assertIn("OI-B charged-chain re-enable at 9.85 V", record)
         self.assertIn("rating unknown", record)
         self.assertEqual(list(CMT.mismatches(record)), [])
         self.assertAlmostEqual(RENDER.time_over([(0, -8), (8, 8)], 6), 2)
