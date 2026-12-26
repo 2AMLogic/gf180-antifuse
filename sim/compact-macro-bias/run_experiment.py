@@ -168,8 +168,11 @@ def deck(process, kind):
         mos(p + "low", f"{p} {clear} 0 0", "nfet_06v0", 12)
         lines.append(f"R{p}read ref {p}sense 100k")
         mos(p + "sense", f"{p} rd {p}sense 0", "nfet_06v0")
-    mos("blhigh", "bl vdd vdd vdd", "pfet_06v0", 12)
-    mos("high", "inh nen vdd vdd", "pfet_06v0", 12)
+    for node, enable, enable_b in (("bl", "0", "vdd"), ("inh", "en", "nen")):
+        mos(node + "high", f"{node}hi {enable_b} vdd vdd", "pfet_06v0", 12)
+        chain(node + "up", [node + "hi", node], 8, "0")
+        chain(node + "down", [node, node + "lo"], 32, "0")
+        mos(node + "sink", f"{node}lo {enable} 0 0", "nfet_06v0")
 
     def cell(name, cn, wl, bl, pl, conductance):
         mos(name, f"{cn} {wl} {bl} 0", "nfet_10v0_asym")

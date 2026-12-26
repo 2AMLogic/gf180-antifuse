@@ -37,6 +37,8 @@ class CompactBias(unittest.TestCase):
         self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym w=8u nf=2 l=0.6u", body)
         self.assertIn("Fpeer pl 0 Vpeerpl 20", body)
         self.assertIn("Fcolbl bl 0 Vcolbl 62", body)
+        self.assertIn("Xinhup0 inhhi inh 0 ppolyf_u_2k_6p0 r_width=1u r_length=8u", body)
+        self.assertIn("Xinhdown0 inh inhlo 0 ppolyf_u_2k_6p0 r_width=1u r_length=32u", body)
         self.assertIn("511*i(vufeed)+i(vbleeder)", body)
         for line in body.splitlines():
             if not line.startswith("X"):
