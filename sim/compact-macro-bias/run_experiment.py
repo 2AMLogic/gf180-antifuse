@@ -50,7 +50,7 @@ C_CAS_TOP_PF, C_CAS_BOTTOM_PF = 30, 10
 # Fastest allowed 0 to VDD word-select transition. The follower's gate-drain
 # coupling lifts the last feed resistor above its 6 V screen to the well on a
 # faster rise (6.05 V at 80 ns, SS, -40 C, 3.0/8.75 V). Every transient bench
-# drives this edge; #932 must not exceed it.
+# drives this edge. It is a bench assumption, not yet a driver limit.
 SELECT_EDGE_NS = 200
 SELECT_ON_NS, SELECT_OFF_NS = 7000 + SELECT_EDGE_NS, 11000 + SELECT_EDGE_NS
 
@@ -366,7 +366,7 @@ def deck(process, kind, variant_dir, backend="batch"):
         "options": {
             "timeout_s": 60,
             "keep_artifacts": False,
-            "max_workers": 6,
+            "max_workers": 1,
         },
         "analysis": {
             "kind": analysis,
@@ -446,7 +446,8 @@ def sim_env(paths):
     }
 
 
-def run(backend):
+def run():
+    backend = "batch"  # a shared worker never runs the grid
     paths = pdk.resolve_pdk()
     if paths.variant != "gf180mcuD":
         raise ValueError("The compact deck requires gf180mcuD")
@@ -481,7 +482,7 @@ def run(backend):
             directory / ".work",
             backend,
             env=env,
-            capacity_wait_s=600 if backend == "batch" else None,
+            capacity_wait_s=600,
         )
         deck_runner.persist(directory, "", result, gz=True)
         rows = decode(request, limits, result)
@@ -490,15 +491,12 @@ def run(backend):
         return passed != len(rows) or result["status"] != "pass"
 
     jobs = list(itertools.product(KINDS, corners.MOS_CORNERS))
-    # Fleet requests wait independently. Local runs stay one request at a time.
-    with ThreadPoolExecutor(len(jobs) if backend == "batch" else 1) as pool:
+    # Fleet requests wait independently.
+    with ThreadPoolExecutor(len(jobs)) as pool:
         failed = any(list(pool.map(campaign, jobs)))
     return int(failed)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--backend", choices=("batch", "local", "local-parallel"), default="batch"
-    )
-    sys.exit(run(parser.parse_args().backend))
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    sys.exit(run())

@@ -18,12 +18,10 @@ numbers. They are unchanged here. The ballast is an ideal resistor sized for a
 PLACEHOLDER 500 uA at V_bd. If measured V_bd differs, the findings must be
 re-run, not rescaled.
 
-**Compact macro follow-up (#925).** The [compact bias proposal](compact-macro-bias-decision.md)
-retains PL drive and the Candidate 1 storage oxide. It changes the access
-device to a 10 V LDNMOS with the drain at CN, isolates the plate well and
-sizes a segmented limiter for the shared word and its pump budget. Use its
-separate terminal and leakage tables for the compact macro. The results
-below still describe the original candidates with the 500 µA placeholder.
+**Compact macro follow-up (#925).** A [draft compact bias note](compact-macro-bias-decision.md)
+explores a PL-driven circuit for the compact macro. It has no recorded PVT
+evidence yet and changes nothing here. The results below still describe the
+original candidates with the 500 µA placeholder.
 
 ## Evidence
 

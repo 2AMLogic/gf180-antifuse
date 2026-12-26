@@ -1,7 +1,7 @@
 # Compact macro bias bench
 
-[Proposed circuit and limits](../../spec/compact-macro-bias-decision.md) ·
-[Results](records/20261226-053139-e7c79a2.md) ·
+[Draft circuit and limits](../../spec/compact-macro-bias-decision.md) ·
+[Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
 The bench asks what voltages the surviving devices see, what the pump
@@ -37,14 +37,10 @@ reported netlist hashes, stores the raw files via the configured artifact
 broker and writes a new Markdown record. It refuses changed inputs. Use a
 new ID for a correction.
 
-For a separate local check with ngspice installed, select
-`run_experiment.py --backend local-parallel` (six workers) or
-`--backend local` (serial) explicitly and run `record.py "$ID"`
-without publishing. The record identifies its backend. Bodies, requests and
-compressed reports stay in `.work/<record-id>/<bench>-<process>/` outside Git.
-The first record uses local-parallel. The batch client reported no configured
-provision script and there was no artifact broker. Only the reduced record
-and hashes are checked in.
+The driver only submits to the fleet. If a submission fails, report it; do
+not run the grid on a shared worker. Local simulation is for single-corner
+spot checks with `klt sim --backend local`, as the simulated tests do. The
+superseded record was produced locally before this restriction.
 
 The driver exports `PDK_ROOT` and uses absolute paths underneath it.
 This lets klt rewrite library paths for batch staging. It treats the two
@@ -78,7 +74,7 @@ Temperatures include the three harness values and 85 °C.
 | `loss`, `lossf`, `lossb`, `lossbs` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` with one model change, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
 
 Every transient bench raises and drops word select in 200 ns, the fastest
-edge the proposal allows.
+edge the draft assumes.
 
 ### The formed-bit supply loss at −40 °C
 
