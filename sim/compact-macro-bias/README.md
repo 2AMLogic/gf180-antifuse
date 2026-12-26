@@ -1,6 +1,7 @@
 # Compact macro bias bench
 
-[Draft circuit and limits](../../spec/compact-macro-bias-decision.md) ·
+[Decision record](../../spec/compact-macro-bias-decision.md) ·
+[Record](records/20261226-154523-aacd2bb.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -9,9 +10,10 @@ supplies and how far the intact oxide sits below the pin voltage. It forces
 the filament states. It cannot establish formation probability, safe
 injection current, disturb or read margin.
 
-The linked record predates the 1 kΩ/sq resistors, the 6 V cascode and the
-follower source resistor in the current generator. It does not describe the
-current circuit.
+The record is the first batch run of the current circuit. The superseded
+record predates the 1 kΩ/sq resistors, the 6 V cascode and the follower
+source resistor in the current generator. It does not describe the current
+circuit.
 
 The generator now also puts 30 pF from VPP to the CAS tap and 10 pF from CAS
 to VSS, and grades the n-well to substrate junctions of the high-side wells.
@@ -111,8 +113,11 @@ In a review rerun at SS −40 °C 3.6/8.75 V, `fcs=0.95` / `fcs=0.80` gave
 `lossbs` as a sensitivity measurement. It does not supply the missing `lossb`
 stresses, and the record keeps its peaks in a separate column.
 
-SS −40 °C 3.3 and 3.6 V and FS −40 °C 3 and 3.6 V finish in `lossbs` and pass
-every screen. The full grid has not been run.
+In the recorded grid only the typical process's `lossb` request landed; the
+fleet refused the other four and all five `lossbs` requests within the run's
+budget. Its 36 corners at 27 °C and above are in screen, and all 12 at −40 °C
+abort this way. No `lossbs` corner is recorded, so the sensitivity
+measurement has no grid beside `lossb` yet.
 
 Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.
 `cshunt` of 2e-14 F or more reaches the end, but peak pin current and
