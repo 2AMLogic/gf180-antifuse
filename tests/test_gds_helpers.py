@@ -25,6 +25,9 @@ each kept a copy of both.
 Issue #944: ``OrthogonalEmitter`` and ``escape_array_pins`` are the one
 geometry emitter and array-pin escape of the same two routers, which each kept
 a copy of both. The escape returns (side, x, y, width) in the parent frame.
+Issue #967: ``route_select_channels`` and ``connect_arr_to_m5_trunk`` are the
+one select-channel router and array-pin-to-trunk hookup that follow the
+escape, which the same two routers each kept a copy of.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -526,6 +529,120 @@ class GdsHelpers(unittest.TestCase):
                                       r"Could not escape array pin RSEL_0 at local \(5\.0,5\.0\) in array$")):
             with self.subTest(pins=pins), self.assertRaisesRegex(error, message):
                 self.helpers.escape_array_pins(rt, array, db.DTrans(), pins)
+
+    def route_selects(self, pairs, dig_m4, arr_esc, channel, channel_w, **overrides):
+        """Route ``pairs`` on channels 2.0 um apart from y = 50, with a shelf from (70, 100) and
+        the wrap columns at x = 5 and 190 and y = 110; returns the west wrap x."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        settings = dict(y_chan_base=50.0, y_chan_step=2.0, x_wrap_w=5.0, x_wrap_e=190.0, y_wrap_n=110.0,
+                        wrap_n_step=1.2, shelf_jog_step=1.1, y_shelf_jog=70.0, x_shelf_col=100.0,
+                        reserve_indirect_south=False)
+        return self.helpers.route_select_channels(
+            rt, pairs, dig_m4, arr_esc, channel=channel, channel_w=channel_w, **(settings | overrides))
+
+    def test_route_select_channels_meets_each_escape_side_from_its_riser_channel(self):
+        """Five risers at x = 10..50, 2.0 um apart in y: the south escape 2.0 um from its riser is
+        met on its own column, the one 1.0 um from it jogs at y = 70 to the shelf column at
+        x = 100, the west and east escapes at the wrap columns x = 5 and 190, and the north one
+        at x = 191.8 and y = 110; the channel is 0.42 um Metal3 with Via3 under the risers."""
+        dig_m4 = {f"d{i}": (10.0 * (i + 1), 20.0) for i in range(5)}
+        arr_esc = {"a0": ("S", 12.0, 60.0, 0.5), "a1": ("S", 21.0, 60.0, 0.5), "a2": ("W", -3.0, 100.0, 0.5),
+                   "a3": ("E", 203.0, 100.0, 0.5), "a4": ("N", 150.0, 113.0, 0.5)}
+        pairs = [(f"d{i}", f"a{i}") for i in range(5)]
+        self.assertEqual(self.route_selects(pairs, dig_m4, arr_esc, self.helpers.M3, 0.42), 3.2)
+        self.assertEqual(self.drawn(46), [
+            (4750, 53750, 5250, 100250), (9750, 19750, 10250, 50250), (11750, 49750, 12250, 60250),
+            (19750, 19750, 20250, 52250), (20750, 59750, 21250, 70250), (29750, 19750, 30250, 54250),
+            (39750, 19750, 40250, 56250), (49750, 19750, 50250, 58250), (99750, 51750, 100250, 70250),
+            (149750, 109750, 150250, 113250), (189750, 55750, 190250, 100250), (191550, 57750, 192050, 110250)])
+        self.assertEqual(self.drawn(42), [
+            (4750, 53750, 30250, 54250), (9750, 49750, 12250, 50250), (19750, 51750, 100250, 52250),
+            (20750, 69750, 100250, 70250), (39750, 55750, 190250, 56250), (49750, 57750, 192050, 58250),
+            (149750, 109750, 192050, 110250)])
+        self.assertEqual(self.drawn(81), [(-3250, 99750, 5250, 100250), (189750, 99750, 203250, 100250)])
+        self.assertEqual((self.boxes(40)[0], self.boxes(41)[0]), (14, 2))
+
+    def test_route_select_channels_follows_the_channel_layer_and_its_via(self):
+        """The same five selects on a Metal5 channel draw every riser, drop and stub as before,
+        with the channels, jogs and wrap lines moved from Metal3 to Metal5 and a Via4 in place
+        of each Via3."""
+        dig_m4 = {f"d{i}": (10.0 * (i + 1), 20.0) for i in range(5)}
+        arr_esc = {"a0": ("S", 12.0, 60.0, 0.5), "a1": ("S", 21.0, 60.0, 0.5), "a2": ("W", -3.0, 100.0, 0.5),
+                   "a3": ("E", 203.0, 100.0, 0.5), "a4": ("N", 150.0, 113.0, 0.5)}
+        pairs = [(f"d{i}", f"a{i}") for i in range(5)]
+        self.route_selects(pairs, dig_m4, arr_esc, self.helpers.M3, 0.42)
+        m4, channels, stubs = self.drawn(46), self.drawn(42), self.drawn(81)
+        self.top.clear_shapes()
+        self.assertEqual(self.route_selects(pairs, dig_m4, arr_esc, self.helpers.M5, 0.42), 3.2)
+        self.assertEqual((self.drawn(46), self.boxes(42)[0], self.boxes(40)[0], self.boxes(41)[0]),
+                         (m4, 0, 0, 16))
+        self.assertEqual(self.drawn(81), sorted(channels + stubs))
+
+    def test_route_select_channels_keeps_the_shelf_column_off_the_jogging_south_drop(self):
+        """One jogging south drop at x = 21 with the shelf column search starting at x = 20.5:
+        the 1.1 um rule keeps the column off the riser at x = 20 but, unless the drop is
+        reserved as well, lands it 0.2 um from the drop; reserved, the column lands 1.4 um from it."""
+        for reserve, column in ((False, (21450, 49750, 21950, 70250)), (True, (22650, 49750, 23150, 70250))):
+            with self.subTest(reserve_indirect_south=reserve):
+                self.top.clear_shapes()
+                self.route_selects([("d1", "a1")], {"d1": (20.0, 20.0)}, {"a1": ("S", 21.0, 60.0, 0.5)},
+                                   self.helpers.M3, 0.42, x_shelf_col=20.5, reserve_indirect_south=reserve)
+                self.assertEqual(self.drawn(46), [(19750, 19750, 20250, 50250), (20750, 59750, 21250, 70250), column])
+
+    def test_connect_arr_to_m5_trunk_rises_on_its_own_north_column_or_the_next_detour_column(self):
+        """Each escape on a fresh top with the trunk at y = 200, the claimed north column at
+        x = 10, the jog cursor at 150, the detour cursor at 60 and the west wrap at 10: a north
+        escape clear of the claimed columns rises on its own 0.50 um width and joins them; one
+        that is not, like a south and an east escape, runs to the next detour column, 3.0 um on
+        a call, and rises 1.60 um wide; a west escape rises 4.0 um east of the west wrap. The
+        east escape rises 0.50 um wide at w = 0.5."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        escapes = {"N": ("N", 20.0, 100.0, 0.5), "N jog": ("N", 10.6, 100.0, 0.5), "S": ("S", 80.0, 100.0, 0.5),
+                   "E": ("E", 150.0, 120.0, 0.5), "W": ("W", -3.0, 130.0, 0.5)}
+        for name, x, m4, m5, cursors in (
+            ("N", 20.0, [(19750, 99750, 20250, 200250)], [(19750, 199750, 20250, 200250)],
+             ([(10.0, 1.6), (20.0, 0.5)], [150.0], [60.0])),
+            ("N jog", 60.0, [(10350, 99750, 10850, 150250), (59200, 149200, 60800, 200800)],
+             [(10350, 149750, 60250, 150250), (59750, 199750, 60250, 200250)],
+             ([(10.0, 1.6)], [152.4], [63.0])),
+            ("S", 60.0, [(59200, 95200, 60800, 200800), (79750, 95750, 80250, 100250)],
+             [(59750, 95750, 80250, 96250), (59750, 199750, 60250, 200250)],
+             ([(10.0, 1.6)], [150.0], [63.0])),
+            ("E", 60.0, [(59200, 119200, 60800, 200800)],
+             [(59750, 119750, 150250, 120250), (59750, 199750, 60250, 200250)],
+             ([(10.0, 1.6)], [150.0], [63.0])),
+            ("W", 6.0, [(5200, 129200, 6800, 200800)],
+             [(-3250, 129750, 6250, 130250), (5750, 199750, 6250, 200250)],
+             ([(10.0, 1.6)], [150.0], [60.0])),
+        ):
+            with self.subTest(escape=name):
+                self.top.clear_shapes()
+                north, jog, detour = [(10.0, 1.6)], [150.0], [60.0]
+                xd = self.helpers.connect_arr_to_m5_trunk(
+                    rt, escapes, name, 200.0, north_m4_xs=north, y_north_jog=jog,
+                    x_detour_ref=detour, x_wrap_w=10.0)
+                self.assertEqual((xd, self.drawn(46), self.drawn(81)), (x, m4, m5))
+                self.assertEqual((north, jog, detour), cursors)
+        self.top.clear_shapes()
+        self.helpers.connect_arr_to_m5_trunk(rt, escapes, "E", 200.0, north_m4_xs=[], y_north_jog=[150.0],
+                                             x_detour_ref=[60.0], x_wrap_w=10.0, w=0.5)
+        self.assertEqual(self.drawn(46), [(59750, 119750, 60250, 200250)])
+
+    def test_connect_arr_to_m5_trunk_steps_the_callers_jog_and_detour_cursors_between_calls(self):
+        """Two jogged north escapes past the claimed column at x = 10, off one cursor pair, jog at
+        y = 150.0 and 152.4 and rise at x = 60 and 63."""
+        rt = self.helpers.OrthogonalEmitter(self.layout, self.top)
+        escapes = {"N jog": ("N", 10.6, 100.0, 0.5)}
+        jog, detour = [150.0], [60.0]
+        for _ in range(2):
+            self.helpers.connect_arr_to_m5_trunk(rt, escapes, "N jog", 200.0, north_m4_xs=[(10.0, 1.6)],
+                                                 y_north_jog=jog, x_detour_ref=detour, x_wrap_w=10.0)
+        self.assertEqual((jog, detour), ([154.8], [66.0]))
+        self.assertEqual(self.drawn(81), [
+            (10350, 149750, 60250, 150250), (10350, 152150, 63250, 152650),
+            (59750, 199750, 60250, 200250), (62750, 199750, 63250, 200250)])
+        self.assertEqual(self.drawn(46), [
+            (10350, 99750, 10850, 152650), (59200, 149200, 60800, 200800), (62200, 151600, 63800, 200800)])
 
 
 if __name__ == "__main__":

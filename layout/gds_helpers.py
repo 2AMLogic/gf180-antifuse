@@ -26,6 +26,11 @@ private ``read_subcell_pins`` and 5 nm snap; both are the one copy here.
 Issue #944: the same two routers each kept a private orthogonal geometry
 emitter and ``escape_array_pins``; both are the one copy here, with the
 layer numbers, widths and via dimensions they name.
+Issue #967: the same two routers each kept a private copy of the select-channel
+routing that follows the escape and of the array-pin-to-M5-trunk hookup;
+``route_select_channels`` and ``connect_arr_to_m5_trunk`` are the one copy of
+each, over the channel layer, channel pitch, wrap columns and jog shelf each
+target names.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -426,6 +431,194 @@ def escape_array_pins(
         raise RuntimeError(f"Could not escape array pin {name} at local ({px},{py}) in {array_cell.name}")
 
     return escaped
+
+
+def route_select_channels(
+    rt: OrthogonalEmitter,
+    select_pairs: list[tuple[str, str]],
+    dig_m4: dict[str, tuple[float, float]],
+    arr_esc: dict[str, tuple[str, float, float, float]],
+    *,
+    channel: int,
+    channel_w: float,
+    y_chan_base: float,
+    y_chan_step: float,
+    x_wrap_w: float,
+    x_wrap_e: float,
+    y_wrap_n: float,
+    wrap_n_step: float,
+    shelf_jog_step: float,
+    y_shelf_jog: float,
+    x_shelf_col: float,
+    reserve_indirect_south: bool,
+) -> float:
+    """Route each select riser from ``dig_m4`` to its escaped array pin on one horizontal channel.
+
+    ``select_pairs`` are ``(digital_pin, array_pin)`` in channel order. The
+    ``dig_m4[digital_pin]`` Metal4 riser runs north to channel ``i``, at
+    ``y_chan_base + i * y_chan_step``, and meets ``arr_esc[array_pin]`` there on
+    ``channel`` (Metal3 or Metal5), ``channel_w`` wide, joined to the Metal4
+    risers and drops by Via3 or Via4. A south escape whose column stays 1.1 um
+    clear of every riser and reserved drop is met on its own column; any other
+    south escape rises to the next jog line from ``y_shelf_jog``, stepping by
+    ``shelf_jog_step``, runs on the channel to a column allocated from
+    ``x_shelf_col`` clear of them all, and drops to its channel. A west or an
+    east escape is met at the next wrap column of ``x_wrap_w`` or ``x_wrap_e``,
+    1.8 um apart; a north one also wraps at the next line of ``y_wrap_n``,
+    ``wrap_n_step`` apart, before it runs west to the escape on the channel.
+
+    Returns the west wrap x the escapes have left, for the trunk hookup of a
+    west-escaped supply. ``reserve_indirect_south`` holds the columns of the
+    jogging south escapes as well, whose drops reach up to the jog lines.
+    """
+    channel_via = {M3: rt.via3, M5: rt.via4}[channel]
+    dig_xs = [dig_m4[dpin][0] for dpin, _ in select_pairs]
+    used_drop_xs: list[float] = list(dig_xs)
+    south_direct_xs: set[str] = set()
+    for _dpin, apin in select_pairs:
+        side, ax, _ay, _w = arr_esc[apin]
+        if (
+            side == "S"
+            and all(abs(ax - dx) >= 1.1 for dx in dig_xs)
+            and all(abs(ax - ux) >= 1.1 for ux in used_drop_xs)
+        ):
+            south_direct_xs.add(apin)
+            used_drop_xs.append(ax)
+    if reserve_indirect_south:
+        for _dpin, apin in select_pairs:
+            side, ax, _ay, _w = arr_esc[apin]
+            if side == "S" and apin not in south_direct_xs:
+                used_drop_xs.append(ax)
+
+    def alloc_clear_drop_x() -> float:
+        nonlocal x_shelf_col
+        while any(abs(x_shelf_col - ux) < 1.1 for ux in used_drop_xs):
+            x_shelf_col = snap_grid(x_shelf_col + 1.2)
+        val = x_shelf_col
+        used_drop_xs.append(val)
+        x_shelf_col = snap_grid(x_shelf_col + 1.2)
+        return val
+
+    for idx, (dpin, apin) in enumerate(select_pairs):
+        y_ch = snap_grid(y_chan_base + idx * y_chan_step)
+        dx, dy = dig_m4[dpin]
+        side, ax, ay, _aw = arr_esc[apin]
+        rt.seg(M4, dx, dy, dx, y_ch, M4_W)
+        channel_via(dx, y_ch)
+        if side == "S":
+            if apin in south_direct_xs:
+                rt.seg(channel, dx, y_ch, ax, y_ch, channel_w)
+                channel_via(ax, y_ch)
+                rt.seg(M4, ax, y_ch, ax, ay, M4_W)
+            else:
+                yj = snap_grid(y_shelf_jog)
+                y_shelf_jog = snap_grid(y_shelf_jog + shelf_jog_step)
+                xm = alloc_clear_drop_x()
+                rt.seg(M4, ax, yj, ax, ay, M4_W)
+                channel_via(ax, yj)
+                rt.seg(channel, ax, yj, xm, yj, channel_w)
+                channel_via(xm, yj)
+                rt.seg(M4, xm, y_ch, xm, yj, M4_W)
+                channel_via(xm, y_ch)
+                rt.seg(channel, dx, y_ch, xm, y_ch, channel_w)
+        elif side == "W":
+            xw = snap_grid(x_wrap_w)
+            x_wrap_w = snap_grid(x_wrap_w - 1.8)
+            rt.seg(channel, dx, y_ch, xw, y_ch, channel_w)
+            channel_via(xw, y_ch)
+            rt.seg(M4, xw, y_ch, xw, ay, M4_W)
+            rt.via4(xw, ay)
+            rt.seg(M5, xw, ay, ax, ay, M5_W)
+        elif side == "E":
+            xe = snap_grid(x_wrap_e)
+            x_wrap_e = snap_grid(x_wrap_e + 1.8)
+            rt.seg(channel, dx, y_ch, xe, y_ch, channel_w)
+            channel_via(xe, y_ch)
+            rt.seg(M4, xe, y_ch, xe, ay, M4_W)
+            rt.via4(xe, ay)
+            rt.seg(M5, xe, ay, ax, ay, M5_W)
+        else:
+            xe = snap_grid(x_wrap_e)
+            x_wrap_e = snap_grid(x_wrap_e + 1.8)
+            yn = snap_grid(y_wrap_n)
+            y_wrap_n = snap_grid(y_wrap_n + wrap_n_step)
+            rt.seg(channel, dx, y_ch, xe, y_ch, channel_w)
+            channel_via(xe, y_ch)
+            rt.seg(M4, xe, y_ch, xe, yn, M4_W)
+            channel_via(xe, yn)
+            rt.seg(channel, xe, yn, ax, yn, channel_w)
+            channel_via(ax, yn)
+            rt.seg(M4, ax, yn, ax, ay, M4_W)
+    return x_wrap_w
+
+
+def connect_arr_to_m5_trunk(
+    rt: OrthogonalEmitter,
+    arr_esc: dict[str, tuple[str, float, float, float]],
+    apin: str,
+    y_trunk: float,
+    *,
+    north_m4_xs: list[tuple[float, float]],
+    y_north_jog: list[float],
+    x_detour_ref: list[float],
+    x_wrap_w: float,
+    w: float = SUPPLY_W,
+) -> float:
+    """Join escaped array pin ``apin`` to the horizontal Metal5 trunk at ``y_trunk``.
+
+    Returns the x of the Metal4 column, ``w`` wide, that reaches the trunk. A
+    north escape whose column clears every ``(x, width)`` of ``north_m4_xs``
+    rises on its own escape width and joins the list; any other escape runs on
+    Metal5 to the next detour column of ``x_detour_ref``, 3.0 um on per call,
+    and rises from there. A north one jogs at the next line of ``y_north_jog``,
+    2.4 um on per call, and a south one 4.0 um below its escape. A west escape
+    takes the column 4.0 um east of ``x_wrap_w``, the west wrap x
+    ``route_select_channels`` returns. The jog and detour cursors are
+    one-element lists the caller keeps between its calls.
+    """
+    side, ax, ay, aw = arr_esc[apin]
+    if side == "N":
+        if all(abs(ax - nx) >= (aw + nw) / 2.0 + 0.5 for nx, nw in north_m4_xs):
+            north_m4_xs.append((ax, aw))
+            rt.seg(M4, ax, ay, ax, y_trunk, aw)
+            rt.via4(ax, y_trunk)
+            return ax
+        yj = snap_grid(y_north_jog[0])
+        y_north_jog[0] = snap_grid(y_north_jog[0] + 2.4)
+        xd = snap_grid(x_detour_ref[0])
+        x_detour_ref[0] = snap_grid(x_detour_ref[0] + 3.0)
+        rt.seg(M4, ax, ay, ax, yj, aw)
+        rt.via4(ax, yj)
+        rt.seg(M5, ax, yj, xd, yj, aw)
+        rt.via4(xd, yj)
+        rt.seg(M4, xd, yj, xd, y_trunk, w)
+        rt.via4(xd, y_trunk)
+        return xd
+    if side == "S":
+        xd = snap_grid(x_detour_ref[0])
+        x_detour_ref[0] = snap_grid(x_detour_ref[0] + 3.0)
+        y_s = snap_grid(ay - 4.0)
+        rt.seg(M4, ax, ay, ax, y_s, aw)
+        rt.via4(ax, y_s)
+        rt.seg(M5, ax, y_s, xd, y_s, aw)
+        rt.via4(xd, y_s)
+        rt.seg(M4, xd, y_s, xd, y_trunk, w)
+        rt.via4(xd, y_trunk)
+        return xd
+    if side == "E":
+        xd = snap_grid(x_detour_ref[0])
+        x_detour_ref[0] = snap_grid(x_detour_ref[0] + 3.0)
+        rt.seg(M5, ax, ay, xd, ay, aw)
+        rt.via4(xd, ay)
+        rt.seg(M4, xd, ay, xd, y_trunk, w)
+        rt.via4(xd, y_trunk)
+        return xd
+    xd = snap_grid(x_wrap_w - 4.0)
+    rt.seg(M5, ax, ay, xd, ay, aw)
+    rt.via4(xd, ay)
+    rt.seg(M4, xd, ay, xd, y_trunk, w)
+    rt.via4(xd, y_trunk)
+    return xd
 
 
 def check_stream(expected, generated):

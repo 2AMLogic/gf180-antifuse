@@ -33,8 +33,10 @@ from gds_helpers import (  # noqa: E402
     VIA_CUT,
     VIA_PAD,
     OrthogonalEmitter,
+    connect_arr_to_m5_trunk as m5_trunk_hookup,
     escape_array_pins,
     read_subcell_pins,
+    route_select_channels,
     snap_grid as _r,
 )
 
@@ -456,87 +458,15 @@ def route_chip(
         [(f"row_onehot[{i}]", f"RSEL_{i}") for i in range(n_rows)]
         + [(f"col_onehot[{i}]", f"CSEL_{i}") for i in range(n_cols)]
     )
-    y_chan_base = 1105.0
-    y_chan_step = 3.5
-    x_wrap_w = 552.0
-    x_wrap_e = 1360.0
-    y_wrap_n = 1916.0
-    # Collect all digital riser x coordinates in this variant
-    dig_xs = [dig_m4[dpin][0] for dpin, _ in select_pairs]
-    # Collect all array south-escape x coordinates to avoid M4 drop collisions
-    used_drop_xs: list[float] = list(dig_xs)
-    y_shelf_jog = 1345.0
-    x_shelf_col = 712.0
-
-    def alloc_clear_drop_x() -> float:
-        nonlocal x_shelf_col
-        while any(abs(x_shelf_col - ux) < 1.1 for ux in used_drop_xs):
-            x_shelf_col = _r(x_shelf_col + 1.2)
-        val = x_shelf_col
-        used_drop_xs.append(val)
-        x_shelf_col = _r(x_shelf_col + 1.2)
-        return val
-
-    # First reserve all south-escape x coordinates that sit strictly outside the digital riser band
-    south_direct_xs: set[str] = set()
-    for _dpin, apin in select_pairs:
-        side, ax, _ay, _w = arr_esc[apin]
-        if side == "S" and all(abs(ax - dx) >= 1.1 for dx in dig_xs) and all(abs(ax - ux) >= 1.1 for ux in used_drop_xs):
-            south_direct_xs.add(apin)
-            used_drop_xs.append(ax)
-
-    for idx, (dpin, apin) in enumerate(select_pairs):
-        y_ch = _r(y_chan_base + idx * y_chan_step)
-        dx, dy = dig_m4[dpin]
-        side, ax, ay, _aw = arr_esc[apin]
-        rt.seg(M4, dx, dy, dx, y_ch, M4_W)
-        rt.via4(dx, y_ch)
-        if side == "S":
-            if apin in south_direct_xs:
-                rt.seg(M5, dx, y_ch, ax, y_ch, M5_W)
-                rt.via4(ax, y_ch)
-                rt.seg(M4, ax, y_ch, ax, ay, M4_W)
-            else:
-                # Jog above y_ch (in [1345..1395], strictly above all digital risers <=1332)
-                # to a dedicated collision-free M4 drop column!
-                yj = _r(y_shelf_jog)
-                y_shelf_jog = _r(y_shelf_jog + 1.4)
-                xm = alloc_clear_drop_x()
-                rt.seg(M4, ax, yj, ax, ay, M4_W)
-                rt.via4(ax, yj)
-                rt.seg(M5, ax, yj, xm, yj, M5_W)
-                rt.via4(xm, yj)
-                rt.seg(M4, xm, y_ch, xm, yj, M4_W)
-                rt.via4(xm, y_ch)
-                rt.seg(M5, dx, y_ch, xm, y_ch, M5_W)
-        elif side == "W":
-            xw = _r(x_wrap_w)
-            x_wrap_w = _r(x_wrap_w - 1.8)
-            rt.seg(M5, dx, y_ch, xw, y_ch, M5_W)
-            rt.via4(xw, y_ch)
-            rt.seg(M4, xw, y_ch, xw, ay, M4_W)
-            rt.via4(xw, ay)
-            rt.seg(M5, xw, ay, ax, ay, M5_W)
-        elif side == "E":
-            xe = _r(x_wrap_e)
-            x_wrap_e = _r(x_wrap_e + 1.8)
-            rt.seg(M5, dx, y_ch, xe, y_ch, M5_W)
-            rt.via4(xe, y_ch)
-            rt.seg(M4, xe, y_ch, xe, ay, M4_W)
-            rt.via4(xe, ay)
-            rt.seg(M5, xe, ay, ax, ay, M5_W)
-        else:  # side == "N"
-            xe = _r(x_wrap_e)
-            x_wrap_e = _r(x_wrap_e + 1.8)
-            yn = _r(y_wrap_n)
-            y_wrap_n = _r(y_wrap_n + 1.6)
-            rt.seg(M5, dx, y_ch, xe, y_ch, M5_W)
-            rt.via4(xe, y_ch)
-            rt.seg(M4, xe, y_ch, xe, yn, M4_W)
-            rt.via4(xe, yn)
-            rt.seg(M5, xe, yn, ax, yn, M5_W)
-            rt.via4(ax, yn)
-            rt.seg(M4, ax, yn, ax, ay, M4_W)
+    x_wrap_w = route_select_channels(
+        rt, select_pairs, dig_m4, arr_esc,
+        channel=M5, channel_w=M5_W,
+        y_chan_base=1105.0, y_chan_step=3.5,
+        x_wrap_w=552.0, x_wrap_e=1360.0, y_wrap_n=1916.0,
+        wrap_n_step=1.6, shelf_jog_step=1.4,
+        y_shelf_jog=1345.0, x_shelf_col=712.0,
+        reserve_indirect_south=False,
+    )
 
     # Track North vertical M4 columns already claimed above the array (North pad entries + N-escaped selects)
     north_m4_xs: list[tuple[float, float]] = [
@@ -549,60 +479,14 @@ def route_chip(
             north_m4_xs.append((ax_s, aw_s))
     y_north_jog = [1972.0]  # below 1984 (PLG_III) and above y_wrap_n!
 
-    # Helper to connect any array escaped pin to a horizontal M5 trunk at y_trunk
-    def connect_arr_to_m5_trunk(apin: str, y_trunk: float, x_detour_ref: list[float], w: float = SUPPLY_W) -> float:
-        side, ax, ay, aw = arr_esc[apin]
-        if side == "N":
-            # Keep the escape's own width `aw` so we never widen into an adjacent escape pin!
-            # Also check if `ax` collides with any North pad vertical M4 column above y_north_jog.
-            if all(abs(ax - nx) >= (aw + nw) / 2.0 + 0.5 for nx, nw in north_m4_xs):
-                north_m4_xs.append((ax, aw))
-                rt.seg(M4, ax, ay, ax, y_trunk, aw)
-                rt.via4(ax, y_trunk)
-                return ax
-            # Jog to a clear vertical M4 column in the East bus band!
-            yj = _r(y_north_jog[0])
-            y_north_jog[0] = _r(y_north_jog[0] + 2.4)
-            xd = _r(x_detour_ref[0])
-            x_detour_ref[0] = _r(x_detour_ref[0] + 3.0)
-            rt.seg(M4, ax, ay, ax, yj, aw)
-            rt.via4(ax, yj)
-            rt.seg(M5, ax, yj, xd, yj, aw)
-            rt.via4(xd, yj)
-            rt.seg(M4, xd, yj, xd, y_trunk, w)
-            rt.via4(xd, y_trunk)
-            return xd
-        if side == "S":
-            xd = _r(x_detour_ref[0])
-            x_detour_ref[0] = _r(x_detour_ref[0] + 3.0)
-            y_s = _r(ay - 4.0)
-            rt.seg(M4, ax, ay, ax, y_s, aw)
-            rt.via4(ax, y_s)
-            rt.seg(M5, ax, y_s, xd, y_s, aw)
-            rt.via4(xd, y_s)
-            rt.seg(M4, xd, y_s, xd, y_trunk, w)
-            rt.via4(xd, y_trunk)
-            return xd
-        if side == "E":
-            xd = _r(x_detour_ref[0])
-            x_detour_ref[0] = _r(x_detour_ref[0] + 3.0)
-            rt.seg(M5, ax, ay, xd, ay, aw)
-            rt.via4(xd, ay)
-            rt.seg(M4, xd, ay, xd, y_trunk, w)
-            rt.via4(xd, y_trunk)
-            return xd
-        # side == "W"
-        xd = _r(x_wrap_w - 4.0)
-        rt.seg(M5, ax, ay, xd, ay, aw)
-        rt.via4(xd, ay)
-        rt.seg(M4, xd, ay, xd, y_trunk, w)
-        rt.via4(xd, y_trunk)
-        return xd
-
     # 8. Analog / HV supplies between North pads (N0..N10), demo_legs, and array!
     # West analog riser lanes x = 486, 492, 498, 504, 510 (all clear of digital west lanes 432..474 and wrap lanes!)
     # North horizontal M5 corridor y = 1990..2105 (115 um tall, 6 um pitch — zero overlap!)
     x_east_bus = [1438.0]
+
+    def connect_arr_to_m5_trunk(apin: str, y_trunk: float, w: float = SUPPLY_W) -> float:
+        return m5_trunk_hookup(rt, arr_esc, apin, y_trunk, north_m4_xs=north_m4_xs, y_north_jog=y_north_jog,
+                               x_detour_ref=x_east_bus, x_wrap_w=x_wrap_w, w=w)
 
     # 8a. Legs-only North pads: VPP (N0), VCLAMP (N1), IREF (N4), LEG_VDD (N7)
     for lpin, pad_sig, y_leg_m5, x_w_riser, y_n_m5 in (
@@ -633,7 +517,7 @@ def route_chip(
     rt.via4(x_w_vss, y_leg_vss)
     rt.seg(M4, x_w_vss, y_leg_vss, x_w_vss, y_n_vss, SUPPLY_W)
     rt.via4(x_w_vss, y_n_vss)
-    arr_vss_x = connect_arr_to_m5_trunk("VSS", y_n_vss, x_east_bus, w=SUPPLY_W)
+    arr_vss_x = connect_arr_to_m5_trunk("VSS", y_n_vss, w=SUPPLY_W)
     rt.seg(M5, min(x_w_vss, px, arr_vss_x), y_n_vss, max(x_w_vss, px, arr_vss_x), y_n_vss, SUPPLY_W)
     rt.via4(px, y_n_vss)
     rt.seg(M4, px, y_n_vss, px, py, SUPPLY_W)
@@ -650,7 +534,7 @@ def route_chip(
         ]
     for apin, pad_sig, y_tr in north_arr_specs:
         px, py = entries[pad_sig]["ASIG5V"]
-        ax_t = connect_arr_to_m5_trunk(apin, y_tr, x_east_bus, w=SUPPLY_W)
+        ax_t = connect_arr_to_m5_trunk(apin, y_tr, w=SUPPLY_W)
         rt.seg(M5, min(ax_t, px), y_tr, max(ax_t, px), y_tr, SUPPLY_W)
         rt.via4(px, y_tr)
         rt.seg(M4, px, y_tr, px, py, SUPPLY_W)
@@ -660,7 +544,7 @@ def route_chip(
     blg_pad_x, blg_pad_y = entries["BLG_I_MON"]["ASIG5V"]  # M5 horizontal at x = 1524, y = 2085.35
     y_blg_n = 2036.0
     x_blg_e = 1472.0
-    ax_blg = connect_arr_to_m5_trunk("BLG_I", y_blg_n, x_east_bus, w=SUPPLY_W)
+    ax_blg = connect_arr_to_m5_trunk("BLG_I", y_blg_n, w=SUPPLY_W)
     rt.seg(M5, min(ax_blg, x_blg_e), y_blg_n, max(ax_blg, x_blg_e), y_blg_n, SUPPLY_W)
     rt.via4(x_blg_e, y_blg_n)
     # Connect to East pad E16 (M5 at y = blg_pad_y)
@@ -696,7 +580,7 @@ def route_chip(
         ]
     for apin, pad_sig, y_tr, x_e_col in east_arr_specs:
         px, py = entries[pad_sig]["ASIG5V"]  # M5 at x = 1524
-        ax_t = connect_arr_to_m5_trunk(apin, y_tr, x_east_bus, w=SUPPLY_W)
+        ax_t = connect_arr_to_m5_trunk(apin, y_tr, w=SUPPLY_W)
         rt.seg(M5, min(ax_t, x_e_col), y_tr, max(ax_t, x_e_col), y_tr, SUPPLY_W)
         rt.via4(x_e_col, y_tr)
         rt.seg(M4, x_e_col, min(y_tr, py), x_e_col, max(y_tr, py), SUPPLY_W)
