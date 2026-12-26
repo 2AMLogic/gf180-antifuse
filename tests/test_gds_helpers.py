@@ -25,9 +25,14 @@ each kept a copy of both.
 Issue #944: ``OrthogonalEmitter`` and ``escape_array_pins`` are the one
 geometry emitter and array-pin escape of the same two routers, which each kept
 a copy of both. The escape returns (side, x, y, width) in the parent frame.
+Issue #968: ``metal_stack_graph`` reads a caller-owned DeepShapeStore and a
+slice of the stack for the antifuse_macro and run3_standalone physical
+verifiers, which each kept a copy of that registration, of the placed-pin
+lookup ``placed_pins`` and of the open/short grouping ``opens_and_shorts``.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
+import gc
 import io
 from pathlib import Path
 import struct
@@ -427,6 +432,127 @@ class GdsHelpers(unittest.TestCase):
         conductors[22] = diffusion
         graph.extract_netlist()
         self.assertEqual(island(22, db.Point(500, 1000)), island(34, db.Point(1000, 1800)))
+
+    def test_metal_stack_graph_reads_a_deep_store_like_the_flat_stack_while_the_caller_keeps_it(self):
+        """Two leaves, each Metal1 over Via1 over Metal2, join only through the Via2 and
+        Metal3 bridge of the top cell. The deep graph joins and separates the same
+        points as the flat one; a store the caller frees before its last probe fails
+        inside the netlist."""
+        leaf = self.layout.create_cell("leaf")
+        for layer, box in ((34, (0, 0, 2, 2)), (35, (0.9, 0.9, 1.1, 1.1)), (36, (0, 0, 2, 2))):
+            leaf.shapes(self.layout.layer(layer, 0)).insert(db.DBox(*box))
+        for x in (0, 10):
+            self.top.insert(db.DCellInstArray(leaf.cell_index(), db.DTrans(db.DVector(x, 0))))
+            self.top.shapes(self.layout.layer(38, 0)).insert(db.DBox(x + 0.9, 0.9, x + 1.1, 1.1))
+            self.top.shapes(self.layout.layer(42, 0)).insert(db.DBox(x, 0, x + 2, 2))
+        self.top.shapes(self.layout.layer(42, 0)).insert(db.DBox(0, 0.9, 12, 1.1))
+        self.top.shapes(self.layout.layer(34, 0)).insert(db.DBox(20, 0, 22, 2))
+        _, flat, flat_island = self.helpers.metal_stack_graph(self.layout, self.top)
+        store = db.DeepShapeStore()
+        _, deep, deep_island = self.helpers.metal_stack_graph(self.layout, self.top, store=store)
+        self.assertEqual((flat[42].is_deep(), deep[42].is_deep()), (False, True))
+        self.assertEqual(tuple(deep), self.helpers.METALS)
+        points = ((34, 1.0, 1.0), (36, 11.0, 1.0), (42, 6.0, 1.0), (34, 21.0, 1.0))
+        for islands in (flat_island, deep_island):
+            first, second, bridge, lone = [islands(layer, db.DPoint(x, y)) for layer, x, y in points]
+            self.assertEqual((first == second, first == bridge, first == lone), (True, True, False))
+        self.assertEqual(deep_island(36, db.Point(11000, 1000)), deep_island(42, db.Point(6000, 1000)))
+        with self.assertRaisesRegex(ValueError, "No 42/0 conductor"):
+            deep_island(42, db.DPoint(15.0, 5.0))
+        del store
+        gc.collect()
+        with self.assertRaises(RuntimeError):
+            deep_island(36, db.DPoint(1.0, 1.0))
+
+    def test_metal_stack_graph_slices_the_stack_from_the_metal_named(self):
+        """``first=M2`` registers Metal2..Metal5 and Via2..Via4 only, flat or deep:
+        Metal1 is no conductor of the graph, so a point on it is not a probe."""
+        self.stack()
+        layers = ["metal_36", "metal_42", "metal_46", "metal_81", "via_38", "via_40", "via_41"]
+        store = db.DeepShapeStore()
+        graphs = [self.helpers.metal_stack_graph(self.layout, self.top, first=self.helpers.M2),
+                  self.helpers.metal_stack_graph(self.layout, self.top, store=store, first=self.helpers.M2)]
+        for graph, conductors, island in graphs:
+            with self.subTest(deep=conductors[36].is_deep()):
+                self.assertEqual([graph.layer_name(i) for i in graph.layer_indexes()], layers)
+                self.assertEqual(tuple(conductors), self.helpers.METALS[1:])
+                self.assertEqual(island(36, db.Point(1000, 1000)), island(36, db.Point(1500, 1000)))
+                self.assertNotEqual(island(36, db.Point(1000, 1000)), island(36, db.Point(6000, 1000)))
+                with self.assertRaises(KeyError):
+                    island(34, db.Point(1000, 1000))
+
+    def test_opens_and_shorts_name_the_split_nets_and_the_joined_ones_over_the_stack(self):
+        """A net read on the joined Metal1/Metal2 island and another read on that island
+        alone are a short; a net read on two Metal2 islands is an open, carrying the
+        cluster at each of its points; the lone pad is clean."""
+        self.stack()
+        _, _, island = self.helpers.metal_stack_graph(self.layout, self.top)
+
+        def cluster_at(layer, x, y):
+            return island(layer, db.DPoint(x, y))
+
+        table = {
+            "pad": [(34, 11.0, 1.0)],
+            "split": [(36, 1.0, 1.0), (36, 6.0, 1.0)],
+            "joined": [(34, 1.0, 1.0), (36, 1.0, 1.0)],
+            "alone": [(34, 1.0, 1.0)],
+        }
+        self.assertEqual(self.helpers.opens_and_shorts(table, cluster_at),
+                         ([{"net": "split", "clusters": [cluster_at(36, 1.0, 1.0), cluster_at(36, 6.0, 1.0)]}],
+                          [["alone", "joined"]]))
+        self.assertEqual(self.helpers.opens_and_shorts({"pad": table["pad"], "joined": table["joined"]}, cluster_at),
+                         ([], []))
+
+    def test_opens_and_shorts_read_nets_in_name_order_whatever_their_table_order(self):
+        """Three nets share a cluster, whatever their layers: a short naming them in
+        name order. Each of two nets spans two clusters: an open each, in name order,
+        carrying the cluster under each point in the order given."""
+        table = {
+            "late": [(81, 4.0, 0.0), (81, 5.0, 0.0)],
+            "b": [(36, 0.0, 0.0)],
+            "a": [(36, 1.0, 0.0)],
+            "early": [(42, 2.0, 0.0), (42, 3.0, 0.0)],
+            "z": [(46, 0.0, 1.0)],
+        }
+        clusters = {(36, 0.0, 0.0): 9, (36, 1.0, 0.0): 9, (46, 0.0, 1.0): 9,
+                    (42, 2.0, 0.0): 5, (42, 3.0, 0.0): 4, (81, 4.0, 0.0): 2, (81, 5.0, 0.0): 1}
+
+        def cluster_at(layer, x, y):
+            return clusters[layer, x, y]
+
+        self.assertEqual(self.helpers.opens_and_shorts(table, cluster_at),
+                         ([{"net": "early", "clusters": [5, 4]}, {"net": "late", "clusters": [2, 1]}],
+                          [["a", "b", "z"]]))
+        self.assertEqual(self.helpers.opens_and_shorts({}, cluster_at), ([], []))
+
+    def test_placed_pins_moves_the_first_text_of_a_pin_by_its_cells_last_placement(self):
+        """A quarter turn and a 2 nm shift land (x, y) at (10.002 - y, 20 + x), rounded
+        to three decimals. Of two CLK texts on the layer asked for the first is read; a
+        CLK on another layer, a text on another datatype and a text of a nested cell
+        are not pins of the block, and a block placed again is read at its last
+        placement."""
+        block, inner = self.layout.create_cell("block"), self.layout.create_cell("inner")
+        m2, m5 = self.layout.layer(36, 10), self.layout.layer(81, 10)
+        block.shapes(m2).insert(db.DText("CLK", 1.003, 2.007))
+        block.shapes(m2).insert(db.DText("CLK", 5.0, 5.0))
+        block.shapes(m2).insert(db.DBox(0, 0, 1, 1))
+        block.shapes(m5).insert(db.DText("CLK", 9.0, 9.0))
+        block.shapes(self.layout.layer(36, 5)).insert(db.DText("LABEL", 1.0, 1.0))
+        inner.shapes(m2).insert(db.DText("NESTED", 3.0, 3.0))
+        block.insert(db.DCellInstArray(inner.cell_index(), db.DTrans()))
+        self.top.insert(db.DCellInstArray(
+            block.cell_index(), db.DTrans(db.DTrans.R90, db.DVector(10.002, 20.0))))
+        pin_point = self.helpers.placed_pins(self.layout, self.top)
+        self.assertEqual((pin_point("block", 36, "CLK"), pin_point("block", 81, "CLK")),
+                         ((7.995, 21.003), (1.002, 29.0)))
+        for layer, name in ((36, "LABEL"), (36, "NESTED"), (34, "CLK")):
+            with self.subTest(pin=(layer, name)), self.assertRaisesRegex(
+                    ValueError, f"Missing pin block.{name} on layer {layer}$"):
+                pin_point("block", layer, name)
+        with self.assertRaisesRegex(ValueError, "No inner instance in top$"):
+            pin_point("inner", 36, "NESTED")
+        self.top.insert(db.DCellInstArray(block.cell_index(), db.DTrans(db.DVector(1.0, 2.0))))
+        self.assertEqual(self.helpers.placed_pins(self.layout, self.top)("block", 36, "CLK"), (2.003, 4.007))
 
     def test_emitter_snaps_to_the_grid_and_refuses_a_diagonal_segment(self):
         rt = self.helpers.OrthogonalEmitter(self.layout, self.top)

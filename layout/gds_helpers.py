@@ -25,7 +25,12 @@ read. Issue #897: the macro_routing and standalone_routing routers each kept a
 private ``read_subcell_pins`` and 5 nm snap; both are the one copy here.
 Issue #944: the same two routers each kept a private orthogonal geometry
 emitter and ``escape_array_pins``; both are the one copy here, with the
-layer numbers, widths and via dimensions they name.
+layer numbers, widths and via dimensions they name. Issue #968: the
+antifuse_macro and run3_standalone physical verifiers each kept a copy of
+the stack registration over a hierarchical stream, a placed-pin lookup and
+the open/short grouping; ``metal_stack_graph`` reads a caller's
+DeepShapeStore and a slice of the stack for the first, and ``placed_pins``
+and ``opens_and_shorts`` are the one copy of the other two.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -107,6 +112,29 @@ def read_subcell_pins(cell, layout, trans, layers):
                 pt = trans * db.DPoint(s.text.x * dbu, s.text.y * dbu)
                 pins[s.text.string] = (snap_grid(pt.x), snap_grid(pt.y), layer)
     return pins
+
+
+def placed_pins(layout, top):
+    """``pin_point(cell_name, layer, pin_name) -> (x, y)`` over the cells placed in ``top``.
+
+    A lookup takes the first text of the pin name drawn on the cell itself,
+    on (layer, 10), moves it by the placement of that cell's instance in
+    ``top`` and rounds to three decimals; a cell placed in ``top`` more than
+    once is read at its last placement. A missing pin text raises.
+    """
+    dbu = layout.dbu
+    trans = {inst.cell.name: inst.dtrans for inst in top.each_inst()}
+
+    def pin_point(cell_name, layer, pin_name):
+        if cell_name not in trans:
+            raise ValueError(f"No {cell_name} instance in {top.name}")
+        for s in layout.cell(cell_name).shapes(layout.layer(layer, 10)).each():
+            if s.is_text() and s.text.string == pin_name:
+                pt = trans[cell_name] * db.DPoint(s.text.x * dbu, s.text.y * dbu)
+                return round(pt.x, 3), round(pt.y, 3)
+        raise ValueError(f"Missing pin {cell_name}.{pin_name} on layer {layer}")
+
+    return pin_point
 
 
 def swap_texts(top, layer, a, b, *, reinsert=False):
@@ -458,29 +486,49 @@ def check_stream(expected, generated):
     raise ValueError(f"{expected.name}: hierarchy, shape properties or text differs")
 
 
-def metal_stack_graph(layout, top, *, extract=True):
+def metal_stack_graph(layout, top, *, extract=True, store=None, first=METALS[0]):
     """Register top's metal and via layers in a LayoutToNetlist over the GF180 stack.
 
-    Returns ``(graph, conductors, island)``: ``conductors`` maps a layer number
-    to its merged region and ``island(number, point)`` is the cluster id of the
-    conductor there. A caller that registers device layers passes
-    ``extract=False``, adds them to ``conductors`` and calls
-    ``graph.extract_netlist()`` itself; ``island`` reads the live dict, so it
-    probes those additions too.
+    The stack is read from ``first``, a number of METALS: M1 registers the
+    five metals and four vias, M2 the four metals and three vias the
+    top-level routes are drawn on. Returns ``(graph, conductors, island)``:
+    ``conductors`` maps a layer number to its region and ``island(number,
+    point)`` is the cluster id of the conductor there. A caller that
+    registers device layers passes ``extract=False``, adds them to
+    ``conductors`` and calls ``graph.extract_netlist()`` itself; ``island``
+    reads the live dict, so it probes those additions too.
+
+    The regions are merged flat unless ``store``, a ``db.DeepShapeStore``,
+    is given: then they are deep, and a large hierarchical stream probes in
+    seconds rather than minutes. The netlist borrows the store instead of
+    owning it, so the caller keeps the store alive until it has probed its
+    last point.
     """
-    graph = db.LayoutToNetlist(top.name, layout.dbu)
+    bottom = METALS.index(first)
+    metals, vias = METALS[bottom:], VIAS[bottom:]
+    if store is None:
+        graph = db.LayoutToNetlist(top.name, layout.dbu)
+
+        def region(number):
+            return db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
+    else:
+        graph = db.LayoutToNetlist(store)
+
+        def region(number):
+            return db.Region(top.begin_shapes_rec(layout.layer(number, 0)), store)
+
     conductors = {}
-    for number in METALS:
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
+    for number in metals:
+        layer = region(number)
         graph.register(layer, f"metal_{number}")
         graph.connect(layer)
         conductors[number] = layer
-    for i, number in enumerate(VIAS):
-        layer = db.Region(top.begin_shapes_rec(layout.layer(number, 0))).merged()
+    for lower, number, upper in zip(metals, vias, metals[1:]):
+        layer = region(number)
         graph.register(layer, f"via_{number}")
         graph.connect(layer)
-        graph.connect(conductors[METALS[i]], layer)
-        graph.connect(layer, conductors[METALS[i + 1]])
+        graph.connect(conductors[lower], layer)
+        graph.connect(layer, conductors[upper])
     if extract:
         graph.extract_netlist()
 
@@ -491,3 +539,24 @@ def metal_stack_graph(layout, top, *, extract=True):
         return net.cluster_id
 
     return graph, conductors, island
+
+
+def opens_and_shorts(expected_nets, cluster_at):
+    """The opens and shorts among ``expected_nets``, ``{net: [(layer, x, y), ...]}``.
+
+    ``cluster_at(layer, x, y)`` gives the cluster id of the conductor under a
+    point in um. A net whose points fall on more than one cluster is an open,
+    ``{"net": name, "clusters": [the id at each point]}``; nets that share a
+    cluster are a short, their names listed together. Nets are read in name
+    order, and so are the opens and the shorts.
+    """
+    opens = []
+    cluster_to_net = {}
+    for net_name, pts in sorted(expected_nets.items()):
+        cids = [cluster_at(layer, x, y) for layer, x, y in pts]
+        if len(set(cids)) != 1:
+            opens.append({"net": net_name, "clusters": cids})
+        else:
+            cluster_to_net.setdefault(cids[0], []).append(net_name)
+    shorts = [names for names in cluster_to_net.values() if len(names) > 1]
+    return opens, shorts
