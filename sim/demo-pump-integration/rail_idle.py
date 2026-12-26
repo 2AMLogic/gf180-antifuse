@@ -324,9 +324,15 @@ def rating_statements(res: dict) -> list[str]:
     ]
 
 
+def in_sentinel_order(res: dict) -> dict:
+    """Corners in the experiment's declared order, whatever order the record was loaded in."""
+    return {**{c: res[c] for c in M.SENTINELS if c in res},
+            **{c: res[c] for c in sorted(res) if c not in M.SENTINELS}}
+
+
 def render_markdown(rec: dict) -> str:
     ex = rec["execution"]
-    res = rec["results"]
+    res = in_sentinel_order(rec["results"])
     n = len(res)
     n_src = sum(r["source_verdict"] == "PASS" for r in res.values())
     n_idle = sum(r["idle_verdict"] == "PASS" for r in res.values())

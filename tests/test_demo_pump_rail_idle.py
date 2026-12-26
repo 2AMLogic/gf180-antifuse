@@ -1,4 +1,5 @@
 """Offline unit tests for sim/demo-pump-integration/rail_idle.py (#959)."""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -69,6 +70,56 @@ class RailIdleRatingText(unittest.TestCase):
         self.assertIn("5.398 V (`xkp` `gs`, corner `nominal`, where `VDD` is 3.300 V)", gate)
         self.assertIn("**exceeds**", ri.rating_statements(self.results(10.1, 3.0))[0])
         self.assertIn("is below", ri.rating_statements(self.results(9.0, 3.0))[0])
+
+
+class RailIdleRecord(unittest.TestCase):
+    """The committed five-corner record and what the README states about it."""
+
+    def setUp(self):
+        self.records = ROOT / "sim/demo-pump-integration/records"
+        self.rec = json.loads((self.records / f"{ri.RECORD_STEM}.json").read_text())
+        self.res = self.rec["results"]
+
+    def test_committed_record_matches_renderer_and_provenance(self):
+        self.assertEqual(self.rec["schema"], "demo-pump-rail-idle/1")
+        self.assertEqual((self.records / f"{ri.RECORD_STEM}.md").read_text(), ri.render_markdown(self.rec))
+        self.assertEqual(self.rec["extracted_analog_sha256"], ri.M.sha256_file(ri.M.DL.EXTRACTED))
+        self.assertEqual(self.rec["staged_input_sha256"]["decks/charge_pump_hv.spice"],
+                         ri.M.PUMP_PROVENANCE["sha256"])
+        self.assertEqual(self.rec["execution"]["backend"], "batch")
+        self.assertTrue(self.rec["execution"]["remote_job_id"])
+        self.assertEqual(sorted(self.res), sorted(ri.M.SENTINELS))
+
+    def test_every_corner_is_judged_against_the_limits_as_written(self):
+        i_max = ri.M.WORKING_CONTRACT["backfeed_max_ua"]
+        self.assertEqual(self.rec["limits"]["i_source_max_ua"], i_max)
+        self.assertEqual(self.rec["limits"]["vpp_minus_vdd_min_v"], 0.0)
+        for corner, r in self.res.items():
+            self.assertEqual(r["source_verdict"], "PASS" if abs(r["i_source_ua"]) <= i_max else "FAIL", corner)
+            self.assertEqual(r["idle_verdict"], "PASS" if r["vpp_minus_vdd_v"] >= 0.0 else "FAIL", corner)
+            self.assertEqual(r, {**ri.judge(r["measurements"]), "job_id": r["job_id"],
+                                 "deck_sha256": r["deck_sha256"], "measurements": r["measurements"]}, corner)
+        self.assertEqual({r["source_verdict"] for r in self.res.values()}, {"PASS"})
+        self.assertEqual({r["idle_verdict"] for r in self.res.values()}, {"FAIL"})
+
+    def test_readme_states_the_committed_result(self):
+        readme = " ".join((ROOT / "sim/demo-pump-integration/README.md").read_text().split())
+        self.assertNotIn("No five-corner record is committed yet", readme)
+        self.assertIn(f"`{self.rec['execution']['remote_job_id']}`", readme)
+        self.assertIn("PASS in 5 of 5 corners", readme)
+        self.assertIn("FAIL in 5 of 5 corners", readme)
+        i_src = [r["i_source_ua"] for r in self.res.values()]
+        below = [-r["vpp_minus_vdd_v"] * 1e3 for r in self.res.values()]
+        keeper = [abs(r["measurements"]["u_i_kp"]) * 1e6 for r in self.res.values()]
+        self.assertIn(f"{min(i_src):.2f}–{max(i_src):.2f} µA", readme)
+        self.assertIn(f"{min(below):.2f}–{max(below):.2f} mV", readme)
+        self.assertIn(f"{min(keeper):.1f}–{max(keeper):.1f} µA", readme)
+
+    def test_readme_names_the_corner_whose_keeper_gate_is_over_the_screen(self):
+        readme = " ".join((ROOT / "sim/demo-pump-integration/README.md").read_text().split())
+        gs = {c: r["devices"]["xkp"]["pairs_v"]["gs"] for c, r in self.res.items()}
+        self.assertIn("gs", self.res[max(gs, key=gs.get)]["devices"]["xkp"]["over_limit"])
+        self.assertIn(f"sees {max(gs.values()):.3f} V gate-to-source in `{max(gs, key=gs.get)}`", readme)
 
 
 if __name__ == "__main__":
