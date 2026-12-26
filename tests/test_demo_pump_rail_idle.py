@@ -166,6 +166,15 @@ class RailIdleRecord(unittest.TestCase):
                 self.assertTrue((out / f"{ri.RECORD_STEM}.md").is_file())
                 with self.assertRaisesRegex(ValueError, "append-only"):
                     ri.collect(run, out)
+                # Any one of the three outputs alone blocks collection, leaving it as the only thing there.
+                for name in (f"{ri.RECORD_STEM}.md", f"{ri.RECORD_STEM}.json", f"{ri.RECORD_STEM}-logs"):
+                    partial = Path(tmp) / f"partial-{name}"
+                    partial.mkdir()
+                    (partial / name).write_bytes(b"old evidence\n")
+                    with self.assertRaisesRegex(ValueError, "append-only"):
+                        ri.collect(run, partial)
+                    self.assertEqual((partial / name).read_bytes(), b"old evidence\n")
+                    self.assertEqual([p.name for p in partial.iterdir()], [name])
 
 
 if __name__ == "__main__":

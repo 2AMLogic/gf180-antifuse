@@ -528,8 +528,10 @@ def collect(run_dir: Path, records: Path | None = None) -> dict:
     jobs = RUNNER.batch_unit_jobs(report, list(units.values()))
     records = records or THIS_DIR / "records"
     logs = records / f"{RECORD_STEM}-logs"
-    if (records / f"{RECORD_STEM}.json").exists():
-        raise ValueError("records are append-only; this record already exists")
+    json_path, md_path = records / f"{RECORD_STEM}.json", records / f"{RECORD_STEM}.md"
+    taken = [p.name for p in (json_path, md_path, logs) if p.exists() or p.is_symlink()]
+    if taken:
+        raise ValueError(f"records are append-only; already present in {records}: {', '.join(taken)}")
     results, job_ids, texts = {}, [], {}
     for corner in M.SENTINELS:
         uid = f"rail_idle__{corner}"
@@ -543,9 +545,6 @@ def collect(run_dir: Path, records: Path | None = None) -> dict:
                            "measurements": meas}
         if jobs[uid] not in job_ids:
             job_ids.append(jobs[uid])
-    logs.mkdir(parents=True)
-    for uid, text in texts.items():
-        (logs / f"{uid}.log").write_text(text)
     env = report.get("environment") or {}
     rec = {
         "schema": "demo-pump-rail-idle/1", "issue": 959,
@@ -563,8 +562,12 @@ def collect(run_dir: Path, records: Path | None = None) -> dict:
         },
         "results": results,
     }
-    (records / f"{RECORD_STEM}.json").write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
-    (records / f"{RECORD_STEM}.md").write_text(render_markdown(rec))
+    outputs = {json_path: json.dumps(rec, indent=2, sort_keys=True) + "\n", md_path: render_markdown(rec)}
+    outputs.update({logs / f"{uid}.log": text for uid, text in texts.items()})
+    logs.mkdir(parents=True)
+    for path, text in outputs.items():
+        with path.open("x") as fh:  # exclusive: never replace a record
+            fh.write(text)
     return rec
 
 
