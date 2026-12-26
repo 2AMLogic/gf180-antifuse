@@ -187,3 +187,62 @@ as an experimental variable rather than fixing it to one on-die-generated
 value — not a permanent ruling-out of on-die generation. Re-open per the
 "Reconsideration triggers" above once the measurement campaign this die
 exists to run produces the data this record currently lacks.
+
+## Demo-only amendment (Run 3 nine-bit demo) — Status: proposed
+
+**Status: proposed** — for operator ratification through the normal PR hold
+(`ratification-ee`, `ratification-market`). Not ratified. It amends the
+"Answer" above **for the Run 3 nine-bit demo only**; every ratified line
+above continues to govern the 32 × 32 characterization die, whose `VPP`
+stays bench-supplied through a dedicated pad, and nothing above is relaxed.
+
+- **Generation, demo: on-die, conditionally.** The demo may generate its
+  program voltage on die with a high-voltage variant of the gf180 charge
+  pump, feeding the same `VPP` rail the ratified switching path already
+  expects, so a dedicated program-voltage pad is no longer the demo's only
+  way to program. The
+  requirement the generator must meet — loaded `VPP` of **9.50 V to 9.70 V
+  at the program-leg input (nominal 9.60 V; 9.65 V to 9.85 V, nominal
+  9.75 V, if the assumed 99.9 % spread is covered), clamp ≤ 10.0 V, 0.270 mA
+  for 12.75 µs after breakdown, recovery within 6.4 µs of load release,
+  footprint ≤ 0.030 mm² only if the dedicated `VPP` pad is dropped** — and
+  the exact supplier text are in
+  [`run3-pump-requirement.md`](run3-pump-requirement.md). The range is
+  derived there from the Region I oxide sensitivity points shifted to the
+  shortest legal pulse, plus the leakage drop across the largest ballast and
+  the regulation band; it establishes no silicon programming threshold.
+  The C1 Monte Carlo data show the voltage and pulse-width dependence under
+  assumed kinetics. At the two lower pin edges, the 50 ns transient completes
+  at both fixed quantiles with a 75 fF selected plate-line shunt. At 100 fF
+  only 10/30 upper-target cases complete. The supplier qualifies into 0.1 pF.
+  The hold assumes a controlled 3.3 V WL or equivalent active compliance.
+  At 20 MHz and 1 V switched-load droop the 13.5 pF reservoir costs at
+  least 13,500 or 27,000 µm² depending on the capacitor option.
+  Feasibility of the assembled pump inside the footprint is open.
+- **Why this is a "reconsideration trigger" case, not a reversal.** The
+  trigger "a future test-vehicle iteration scoped as something other than a
+  first-pass characterization die" is met by the demo (a nine-bit
+  addressing test vehicle, #599). The rationale in Evidence 1 and 3 still
+  holds for the 32 × 32 die and is why that die is untouched.
+- **Consequence the ratifier must accept.** The committed program leg
+  (6 V-tier `pfet_06v0` switch and `VPP`-referenced shifter,
+  `spec/leg-design-record.md` §1) tolerates `VPP ≤ 6.0 V`, so the demo
+  envelope and the implemented leg **do not overlap** (gap 3.50 V). The
+  10 V ceiling applies to the oriented extended drain. The existing row
+  shifter exposes its 6 V gate oxide to the full rail. Gate-limited drive
+  and separate drain/body-junction checks are required for the row,
+  shared switch and fallback isolation. Their qualified footprints and the
+  ballast rating (OI-5) remain open.
+- **Switching: unchanged.** On-die, per the ratified "Answer".
+- **Fallback.** Keep a bare `VPP` pad as a bond option so the packaged demo
+  still programs from a bench if the pump misses its voltage; with a
+  probe-only pad or none, an under-voltage pump leaves the packaged demo
+  unable to program. A standard rail-clamped I/O pad is not a fallback.
+  Keeping that pad is **5,952 µm² over budget at full pitch before the pump
+  is added** (34,648 µm² of room under the LEF convention); the 0.030 mm²
+  pump target holds only with the pad dropped. Costs under both #599
+  accounting conventions are in the requirement record §4–§5.
+- **Publication.** Only after explicit operator ratification of the exact
+  supplier text may it be posted to the public supplier tracker; the
+  review dispositions, operator outcome and permalink are recorded in the
+  requirement record §7.
