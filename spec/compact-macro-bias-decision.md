@@ -22,7 +22,7 @@ definitions stay unchanged. No exception for 6 V overstress is taken.
 > selected driver's MID well diode with its zero-bias capacitance, 67 fF
 > ([method](../sim/compact-macro-bias/README.md#grid-and-measurements)).
 > SS and FS −40 °C, 3.6/8.75 V, FS −40 °C 3/8.75 V and SS −40 °C 3.3/8.75 V
-> passed every screen, with results moving under 1 mV between 20 and 70 fF
+> passed every screen, with results moving about 1 mV between 20 and 70 fF
 > at those corners. The full grid of this bench has not been recorded.
 
 **Decision.** Drive the selected word's PL high through a segmented
