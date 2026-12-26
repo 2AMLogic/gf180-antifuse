@@ -3,6 +3,8 @@
 [Decision record](../../spec/compact-macro-bias-decision.md) ·
 [Record](records/20261226-154523-aacd2bb.md) ·
 [Formed-bit record](records/20261226-181922-78dff8a.md) ·
+[Bound record](records/20261226-185040-1a6d61e.md) ·
+[Sensitivity record](records/20261226-193113-0ec9916.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -11,9 +13,10 @@ supplies and how far the intact oxide sits below the pin voltage. It forces
 the filament states. It cannot establish formation probability, safe
 injection current, disturb or read margin.
 
-The first record covers all six benches of the current circuit. The
-formed-bit record repeats the three formed-bit supply-loss benches over the
-same 240 points, with the stock card, a sensitivity card and a bound. The
+The first record covers all six benches of the current circuit. Three
+further records run the formed-bit supply-loss benches over the same 240
+points: the stock card with the sensitivity card, the bound alone, and the
+sensitivity card alone. The
 superseded record predates the 1 kΩ/sq resistors, the 6 V cascode and the
 follower source resistor in the current generator. It does not describe the
 current circuit.
@@ -144,16 +147,18 @@ Among the other pairs at these corners the largest change is 0.116 V on
 
 Over the grid the stock card completes 188 of 240 corners and stops at the
 other 52, all at −40 °C, with `timestep_too_small` 0.25 to 0.33 µs after
-`VPP` has reached zero. The `fcs` card and the `cjsw` card put every graded
-pair in screen wherever they ran; where the stock card completes, the `cjsw`
-card reads the well at or above it at −40, 27 and 85 °C and the `fcs` card
-at or below it, and at 125 °C both read it low. The
+`VPP` has reached zero. The `fcs` card and the `cjsw` card complete all 240
+and put every graded pair in screen. Where the stock card completes, the
+`cjsw` card reads the well at or above it at −40, 27 and 85 °C and the `fcs`
+card at or below it everywhere, and at 125 °C both read it low. The
 [records](records/20261226-181922-78dff8a.md)
-[carry](records/20261226-185040-1a6d61e.md) the counts and each incomplete
-corner's diagnostic. The fleet admitted few launches while they ran, its
-launch reservations holding more vCPU than the shared budget: it refused
-the `fcs` card's `ff` request in the first record, and the bound ran as its
-own campaign, so the first record lists that bench as missing.
+[carry](records/20261226-185040-1a6d61e.md) the
+[counts](records/20261226-193113-0ec9916.md) and each incomplete corner's
+diagnostic. The fleet admitted few launches while they ran, its launch
+reservations holding more vCPU than the shared budget. It refused the `fcs`
+card's `ff` request in the first record, so that card ran again as its own
+campaign; the first record lists the bound bench as missing because its
+requests were not sent before that run's submit budget ran out.
 
 Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.
 `cshunt` of 2e-14 F or more reaches the end, but peak pin current and

@@ -4,14 +4,15 @@
 part 3 of #922 (issue #925). It chooses the bias scheme, the access device,
 the selectors and level shifters of the
 [512 × 22 compact macro](compact-macro-decision.md), sizes the limiter, and
-records what every surviving device sees over PVT. The evidence is three batch
+records what every surviving device sees over PVT. The evidence is four batch
 records made with the [bench](../sim/compact-macro-bias/README.md):
 [`20261226-154523-aacd2bb`](../sim/compact-macro-bias/records/20261226-154523-aacd2bb.md),
 which runs all six benches as first submitted, and
-[`20261226-181922-78dff8a`](../sim/compact-macro-bias/records/20261226-181922-78dff8a.md)
-and [`20261226-185040-1a6d61e`](../sim/compact-macro-bias/records/20261226-185040-1a6d61e.md),
-which run the formed-bit fall over the grid with the stock card, the `fcs`
-sensitivity card and the `cjsw` bound. It relaxes, amends
+[`20261226-181922-78dff8a`](../sim/compact-macro-bias/records/20261226-181922-78dff8a.md),
+[`20261226-185040-1a6d61e`](../sim/compact-macro-bias/records/20261226-185040-1a6d61e.md)
+and [`20261226-193113-0ec9916`](../sim/compact-macro-bias/records/20261226-193113-0ec9916.md),
+which run the formed-bit fall over the grid with the stock card, the `cjsw`
+bound and the `fcs` sensitivity card. It relaxes, amends
 and reinterprets no ratified line of `spec/cell-candidates.md`,
 `spec/architecture.md` or any other record, and takes no exception for 6 V
 overstress. The characterization array, its splits, Run 3 and the ratified
@@ -23,7 +24,7 @@ formation kinetics and the oxide voltage's time dependence (#926), disturb
 (#927), read margin and the sense path beyond the isolation switches (#928),
 layout (#929, #930, #933, #934) and the control circuit (#932).
 
-**Basis.** Statements about this tree were read at `2dd9559` on 2026-12-26;
+**Basis.** Statements about this tree were read at `bfd1c1e` on 2026-12-26;
 re-verify before relying on one. The `VPP` figures are quoted from #922 and
 were not re-checked against the pump repository.
 
@@ -46,7 +47,7 @@ plate shunt and the well areas. Assumed values are not gf180 numbers.
 | Limiter | Three 36-square `ppolyf_u_1k_6p0` sections: 83 to 144 kΩ recorded. At least 105 µA into a short at the lowest | 4 |
 | Loss before breakdown | At 8.5 V and 85 °C, 3.3 to 7.2 µV with intact neighbours and 17.7 to 20.6 µV with 21 formed neighbours, at DC. 1 µs after select the intact oxide is 0.01 to 0.48 V below `VPP`, the worst at ss, −40 °C | 4 |
 | Pump current | 39 to 81 µA at DC before breakdown; 118 to 191 µA over the pulse; 153 to 200 µA peak including the edges | 5 |
-| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. The formed-bit fall is recorded over the grid with the `cjsw` bound, 240 corners in screen, and the `fcs` card, 192; the stock card completes 188 and stops at the other 52, all at −40 °C, with its capacitance between the two cards' | 6 |
+| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. The formed-bit fall is recorded over the grid with the `cjsw` card and the `fcs` card, 240 corners each in screen; the stock card completes 188 and stops at the other 52, all at −40 °C, with its capacitance between the two cards' | 6 |
 | Higher set point | Not covered. At `VDD` = 3.0 V, 9 V on `VPP` uses the whole 6 V screen of the high-side resistor ends | 4 |
 | Word-select edge | Not faster than 200 ns from 0 to `VDD` or back, until #932 shows otherwise. The feed resistor's margin is 0.12 V at that edge | 2, 3, 8 |
 
@@ -184,11 +185,10 @@ formed, the last three differing only in the selected MID well diode's card.
 The method, the reduced array model and every timing are in the
 [bench notes](../sim/compact-macro-bias/README.md). The records keep every
 planned corner in its denominator, with a ledger row per corner. Of the
-1,680 corners, **1,580 are in screen and none is over a screen**. The `dc`,
-`tran`, `loss`, `lossf` and `lossbc` benches are complete. Of the other 100
-corners, 52 are the stock card's `lossb` at −40 °C, where it stops with a
-timestep error, and 48 are the `fcs` card's `ff` request, which the fleet
-refused (section 6).
+1,680 corners, **1,628 are in screen and none is over a screen**. The `dc`,
+`tran`, `loss`, `lossf`, `lossbs` and `lossbc` benches are complete. The
+other 52 are the stock card's `lossb` at −40 °C, where it stops with a
+timestep error (section 6).
 
 | Bench | In screen | Over | Missing or incomplete | Planned |
 |---|---:|---:|---:|---:|
@@ -197,9 +197,9 @@ refused (section 6).
 | loss | 240 | 0 | 0 | 240 |
 | lossf | 240 | 0 | 0 | 240 |
 | lossb | 188 | 0 | 52 | 240 |
-| lossbs | 192 | 0 | 48 | 240 |
+| lossbs | 240 | 0 | 0 | 240 |
 | lossbc | 240 | 0 | 0 | 240 |
-| **All benches** | 1580 | 0 | 100 | 1680 |
+| **All benches** | 1628 | 0 | 52 | 1680 |
 The incomplete corners are named in the records' ledgers, each with the engine's diagnostic. `lossb` is the formed-bit fall (section 6); its incomplete corners are kept in the denominator and not replaced.
 
 ### Terminal pairs
@@ -280,7 +280,7 @@ ends to each other and each end to its well or substrate.
 | blup0 | 6 | 0.999999 | 5 | ac | Pulse | typical 27 3.6 8.75 |
 | bldown0 | 6 | 0.999999 | 5 | ac | Pulse | typical 27 3.6 8.75 |
 | blsink | 6 | 0.999999 | 5 | ds | Pulse | typical 27 3.6 8.75 |
-| inhhigh | 6 | 3.61776 | 2.382 | ds | Formed-bit fall | ff -40 3.6 8.09 (lossbc) |
+| inhhigh | 6 | 3.61776 | 2.382 | ds | Formed-bit fall | ff -40 3.6 8.75 (lossbs) |
 | inhup0 | 6 | 3.58278 | 2.417 | ac | Loss | sf -40 3.6 8.75 |
 | inhdown0 | 6 | 2.95654 | 3.043 | ac | Loss | sf 125 3.6 8.75 |
 | inhsink | 6 | 3.6 | 2.4 | gs | DC pre | typical 85 3.6 8.75 |
@@ -326,7 +326,7 @@ to bulk, 0.386 V under. These 4 V screens are provisional (section 7). Every
 | Probe | Peak V | Bench and corner |
 |---|---:|---|
 | bitfwd V | 0.715847 | lossf ss -40 3.6 8.75 |
-| bitgdrev V | 3.54341 | tran ff -40 3.6 8.75 |
+| bitgdrev V | 3.54342 | lossbs ff -40 3.6 8.09 |
 | bitrev V | 0.728312 | loss ss -40 3 8.75 |
 | blhighfwd V | 0 | dc typical 85 3.6 8.75 |
 | bllowfwd V | 0.0106559 | lossbc sf 125 3.6 8.09 |
@@ -538,7 +538,7 @@ operation with `VDD` absent is not qualified.
 | pl_float V | — | 0.0687843 (ss 125 3 8.75) | 4.58025e-07 (ss 125 3 8.75) | 0.0655907 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) |
 | pl_off V | — | 0.0655902 (ss 125 3 8.75) | 7.44852e-14 (fs 125 3.6 8.75) | 0.0655902 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) |
 | wl_off V | — | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57043 (sf 27 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) |
-| blmax V | — | 0.132405 (ff 125 3.6 8.75) | 0.000902538 (ss 125 3 8.75) | 0.00167446 (ss 125 3 8.49) | 0.0976803 (ff 125 3.6 8.75) | 0.0959345 (fs 125 3.6 8.75) | 0.0976803 (ff 125 3.6 8.75) |
+| blmax V | — | 0.132405 (ff 125 3.6 8.75) | 0.000902538 (ss 125 3 8.75) | 0.00167446 (ss 125 3 8.49) | 0.0976803 (ff 125 3.6 8.75) | 0.0976803 (ff 125 3.6 8.75) | 0.0976803 (ff 125 3.6 8.75) |
 | inhmax V | — | 2.86506 (sf -40 3.6 8.75) | 2.86553 (sf -40 3.6 8.75) | 2.86686 (sf -40 3.6 8.75) | 2.86473 (sf 27 3.6 8.75) | 2.8667 (sf -40 3.6 8.75) | 2.86667 (sf -40 3.6 8.75) |
 Each cell gives the peak over the bench's recorded corners and the corner it occurred at. `float` and `pl_float` are the pin and plate line 1.4 µs after the pin was left floating; `pl_off` and `wl_off` are the plate and word line 80 ns into the run with the pin grounded; `blmax` and `inhmax` are the bit line and inhibited line over the pulse. `peak` in the loss benches is the current the forced 500 ns rail edge drives into the dividers and wells. It is not a pump requirement.
 
@@ -547,12 +547,12 @@ pin rests under 2.2 mV and the plate line under 66 mV; with the pin grounded
 the plate line is under 66 mV and the word line between 2.92 and 3.58 V. The
 largest stress these sequences add is the follower's reverse gate-to-drain
 voltage of 3.85 V (section 3). Over the formed-bit fall with the `cjsw`
-card all 240 corners are in screen and with the `fcs` card all 192 that were
-recorded; none is over a screen.
+card and with the `fcs` card all 240 corners are in screen; none is over a
+screen.
 
-**The formed-bit fall over the grid.** Records `20261226-181922-78dff8a`
-and `20261226-185040-1a6d61e` run the sequence over the 240-point grid
-three ways, each changing only the selected driver's MID well diode: the
+**The formed-bit fall over the grid.** Records `20261226-181922-78dff8a`,
+`20261226-185040-1a6d61e` and `20261226-193113-0ec9916` run the sequence
+over the 240-point grid three ways, each changing only the selected driver's MID well diode: the
 stock card (`lossb`), the stock card with `fcs = 0.95` (`lossbs`) and the
 stock card with `cjsw = 0` (`lossbc`). The stock card completes 188
 corners. At the other 52, all at −40 °C (12 each at typical, ff and fs, 8
@@ -574,12 +574,12 @@ the records give:
 
 | Comparison | Corners | `mwellfwd` below stock | `mwellfwd` above stock | Largest difference |
 |---|---:|---|---|---|
-| `fcs` card less stock card | 152 | 141 | 0 (11 equal) | 25.1 mV low, typical 125 °C 3.3/8.09 V |
+| `fcs` card less stock card | 188 | 153 | 0 (35 equal) | 25.1 mV low, typical 125 °C 3.3/8.09 V |
 | `cjsw` card less stock card | 188 | 40, all at 125 °C | 148 | 22.0 mV low, typical 125 °C 3.0/8.09 V; 17.7 mV high, ss 27 °C 3.0/8.09 V |
 
 At 27 and 85 °C, and on the eight cold corners where the stock card
 completes, the `cjsw` card reads the well at or above the stock card and the
-`fcs` card at or below it. At 125 °C, where the diode conducts, both cards
+`fcs` card at or below it; the `fcs` card never reads above it. At 125 °C, where the diode conducts, both cards
 read low, so neither bounds the stock card there; the stock card completes
 there and its own reading is used. At SS, −40 °C, 3.6/8.75 V, where the
 stock card stops, `fcs = 0.7` and `fcs = 0.9` read `mwellfwd` 0.483149 V and
@@ -602,11 +602,11 @@ organization record). The intact and formed-peer falls, `loss` and
 **What this leaves open.** The stock card's own readings at the 52 cold
 corners where it stops are bracketed, not read. The bracket rests on the
 ordering above, which the records check wherever the stock card completes,
-and on the `fcs` sweep at one stopping corner. The `fcs` card's `ff`
-request was refused by the fleet within its run's budget, so that card has
-192 of 240 corners; the stock card and the `cjsw` card cover ff. A model or
-solver change that lets the stock card finish at −40 °C would replace the
-bracket.
+and on the `fcs` sweep at one stopping corner. A model or solver change
+that lets the stock card finish at −40 °C would replace the bracket. The
+fleet admitted few launches while these ran, its launch reservations holding
+more vCPU than the shared budget, which is why the cards ran as three
+campaigns.
 
 **A forced fast rail edge is a voltage stress test.** The rail rises and
 falls in 500 ns in the loss benches. That shows the devices take the edge; it
@@ -646,8 +646,7 @@ overshoot or operation with `VDD` absent. The sense ports are driven through
 
 - **The stock card's cold formed-bit corners** (follow-up): `lossb` stops at
   52 corners at −40 °C, where the `cjsw` card and the `fcs` card stand in
-  for it. A stock-card run that finishes there replaces the bracket. The
-  `fcs` card's `ff` request, 48 corners, was refused by the fleet.
+  for it. A stock-card run that finishes there replaces the bracket.
 - **Cell pitch and isolation** (#929, #930): the access device differs from
   the one #924's pitch assumes, and the plate needs a per-word deep n-well.
 - **CAS capacitors** (#932): construction, rating, area and extracted value.
@@ -680,8 +679,9 @@ is ratified here.
 
 - #922; #925; #923 to #934. Records
   `sim/compact-macro-bias/records/20261226-154523-aacd2bb.md`,
-  `sim/compact-macro-bias/records/20261226-181922-78dff8a.md` and
-  `sim/compact-macro-bias/records/20261226-185040-1a6d61e.md`; bench
+  `sim/compact-macro-bias/records/20261226-181922-78dff8a.md`,
+  `sim/compact-macro-bias/records/20261226-185040-1a6d61e.md` and
+  `sim/compact-macro-bias/records/20261226-193113-0ec9916.md`; bench
   `sim/compact-macro-bias/README.md` and `run_experiment.py`.
 - `spec/compact-macro-decision.md` sections 2.5, 5 and 7;
   `spec/program-bias-scheme-proposed-decision.md`;
