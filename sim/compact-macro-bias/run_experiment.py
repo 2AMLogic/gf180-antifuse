@@ -7,6 +7,7 @@ import math
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -128,27 +129,33 @@ def deck(process, kind, variant_dir):
     def chain(prefix, nodes, length, bulk="vdd"):
         for i, (a, b) in enumerate(itertools.pairwise(nodes)):
             name = f"{prefix}{i}"
-            lines.append(f"X{name} {a} {b} {bulk} ppolyf_u_2k_6p0 r_width=1u r_length={length}u")
+            lines.append(f"X{name} {a} {b} {bulk} ppolyf_u_1k_6p0 r_width=1u r_length={length}u")
             for pair, x, y in (("ab", a, b), ("ac", a, bulk), ("bc", b, bulk)):
                 monitor(f"{name}_{pair}", x, y, 6)
 
     def word(p, enable, reset, read_b, clear):
-        """One word driver. No VPP-powered logic gate sees a full swing."""
+        """One word driver. No VPP-powered logic gate sees a full swing.
+
+        The high-side switch is two series 6 V PMOS. A 10 V PMOS cannot pass
+        the stock shuttle DRC deck. ``cas`` is the shared VPP/2 tap.
+        """
         rail, pg, sink, pl, wl = [p + n for n in ("hv", "pg", "sink", "pl", "wl")]
         lines.append(f"V{p}feed rail {rail} 0")
         lines.append(f"V{p}bias {rail} {p}bias 0")
-        chain(p + "div", [p + "bias", pg, p + "mid", sink], 40)
+        chain(p + "div", [p + "bias", pg, p + "tap", sink], 80)
         mos(p + "shift", f"{sink} vdd {p}foot 0", "nfet_10v0_asym")
         mos(p + "switch", f"{p}foot {enable} 0 0", "nfet_06v0")
-        mos(p + "pass", f"{p}top {pg} {rail} {rail}", "pfet_10v0_asym")
-        chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 18)
+        mos(p + "pass", f"{p}mid {pg} {rail} {rail}", "pfet_06v0", 8)
+        lines.append(f"V{p}casg cas {p}casg 0")
+        mos(p + "casc", f"{p}top {p}casg {p}mid {p}mid", "pfet_06v0", 8)
+        chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 36)
         lines.append(f"V{p}ball {p}end {pl} 0")
         mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
-        chain(p + "feedr", [rail, p + "f1", p + "f2", p + "f3"], 20)
+        chain(p + "feedr", [rail, p + "f1", p + "f2", p + "f3"], 40)
         mos(p + "follow", f"{p}f3 {enable} {wl} 0", "nfet_10v0_asym")
         mos(p + "read", f"{wl} {read_b} vdd vdd", "pfet_06v0")
         mos(p + "clear", f"{wl} {clear} 0 0", "nfet_06v0", 24)
-        chain(p + "bleed", [wl, "0"], 60, "0")
+        chain(p + "bleed", [wl, "0"], 120, "0")
         lines.extend(
             [
                 f"V{p}well {pl} {p}well 0",
@@ -160,9 +167,11 @@ def deck(process, kind, variant_dir):
 
     # One global discharge path defines the disconnected VPP rail (VDD on).
     lines.append("Vbleeder rail bleeder 0")
-    chain("rail", ["bleeder", "r1", "r2", "r3", "0"], 150)
+    chain("rail", ["bleeder", "r1", "cas", "r3", "0"], 300)
     word("", "en", "reset", "nrd", "clear")
     word("u", "0", "vdd", "vdd", "vdd")
+    # The other 510 cascode gates load the shared tap.
+    lines.append("Fcas cas 0 Vucasg 510")
     # Bit line group. One BL is the return, the other 21 have identical
     # inhibit drivers. All remaining groups hold their BLs low.
     for p, clear in (("bl", "nrd"), ("inh", "gndbl")):
@@ -171,8 +180,8 @@ def deck(process, kind, variant_dir):
         mos(p + "sense", f"{p} rd {p}sense 0", "nfet_06v0")
     for node, enable, enable_b in (("bl", "0", "vdd"), ("inh", "en", "nen")):
         mos(node + "high", f"{node}hi {enable_b} vdd vdd", "pfet_06v0", 12)
-        chain(node + "up", [node + "hi", node], 8, "0")
-        chain(node + "down", [node, node + "lo"], 32, "0")
+        chain(node + "up", [node + "hi", node], 16, "0")
+        chain(node + "down", [node, node + "lo"], 64, "0")
         mos(node + "sink", f"{node}lo {enable} 0 0", "nfet_06v0")
 
     def cell(name, cn, wl, bl, pl, conductance):
@@ -209,7 +218,7 @@ def deck(process, kind, variant_dir):
     ]
     if kind == "dc":
         for i, at in enumerate((0, 2, 4, 6, 1, 3, 5, 7)):
-            for name in ("drop", "ox", "pl", "cn", "cp", "wl", "bl", "inh", "seloss", "pg", "rloss"):
+            for name in ("drop", "ox", "pl", "cn", "cp", "wl", "bl", "inh", "seloss", "pg", "cas", "mid", "rloss"):
                 measure(f"s{i}_{name}", f"FIND v({name}) AT={at}")
             for branch in (
                 "feed",
@@ -312,8 +321,8 @@ def run(backend):
     }
     print(f"Run {rid}", flush=True)
     report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
-    failed = False
-    for kind, process in itertools.product(KINDS, corners.MOS_CORNERS):
+    def campaign(job):
+        kind, process = job
         body, request, limits = deck(process, kind, paths.variant_dir)
         directory = root / f"{kind}-{process}"
         report.write_once(directory / "body.spice", body)
@@ -326,7 +335,12 @@ def run(backend):
         rows = decode(request, limits, result)
         passed = sum(r["status"] == "pass" for r in rows)
         print(f"{directory.name} {passed}/{len(rows)} within screens", flush=True)
-        failed |= passed != len(rows) or result["status"] != "pass"
+        return passed != len(rows) or result["status"] != "pass"
+
+    jobs = list(itertools.product(KINDS, corners.MOS_CORNERS))
+    # Fleet requests wait independently. Local runs stay one request at a time.
+    with ThreadPoolExecutor(len(jobs) if backend == "batch" else 1) as pool:
+        failed = any(list(pool.map(campaign, jobs)))
     return int(failed)
 
 
