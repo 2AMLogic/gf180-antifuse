@@ -27,10 +27,21 @@ KINDS = ("dc", "tran", *LOSS_KINDS)
 # assumed. The macro wells are not drawn.
 PASS_WELL = "area=74.8608p pj=38.02u"
 MID_WELL = "area=149.7216p pj=76.04u"
+# Zero-bias capacitance of MID_WELL (cjo 1.4914e-4 F/m2 bottom, cjsw
+# 5.8719e-10 F/m sidewall). The ``lossb`` bench uses it in place of the selected
+# driver's MID well diode: the diode model aborts ngspice with a timestep error
+# at -40 C while MID decays through about -0.3 V. Without the junction clamp the
+# measured ``mwellfwd`` excursion is an upper bound.
+MID_WELL_CAP = "67f"
 # Capacitive divider across the CAS tap, VPP to CAS and CAS to VSS. The 1.2 Mohm
 # string alone cannot charge 512 cascode gates and MID wells during a rail ramp.
 # The upper value is larger because that load is in parallel with the lower one.
 C_CAS_TOP_PF, C_CAS_BOTTOM_PF = 30, 10
+# Fastest allowed 0 to VDD word-select transition. The follower's gate-drain
+# coupling lifts the last feed resistor above its 6 V screen to the well on a
+# faster rise (6.05 V at 80 ns, SS, -40 C, 3.0/8.75 V). Every transient bench
+# drives this edge; #932 must not exceed it.
+SELECT_EDGE_NS = 200
 
 
 def stimulus(kind):
@@ -64,14 +75,15 @@ def stimulus(kind):
         ".model connect sw(ron=0.01 roff=1e18 vt=0.5 vh=0.1)",
         "Srail drive rail connected 0 connect",
         "Fbank rail 0 Vufeed 510",
-        "Vsel sel 0 PWL(0 0 7u 0 7.12u 1 11u 1 11.12u 0)",
+        f"Vsel sel 0 PWL(0 0 7u 0 {7000 + SELECT_EDGE_NS}n 1 "
+        f"11u 1 {11000 + SELECT_EDGE_NS}n 0)",
         "Ben en 0 V='v(vdd)*v(sel)'",
         "Vr r 0 PWL(0 1 6.75u 1 6.77u 0 11.7u 0 11.72u 1)",
         "Brd rd 0 V='v(vdd)*v(r)'",
-        "Vrst rst 0 PWL(0 1 6.9u 1 6.92u 0 11.2u 0 11.22u 1)",
+        "Vrst rst 0 PWL(0 1 6.9u 1 6.92u 0 11.28u 0 11.3u 1)",
         "Breset reset 0 V='v(vdd)*v(rst)'",
         "Bground gndbl 0 V='v(reset)*(1-v(r))'",
-        "Vearly early 0 PWL(0 1 6.90u 1 6.92u 0 11.125u 0 11.145u 1)",
+        "Vearly early 0 PWL(0 1 6.90u 1 6.92u 0 11.205u 0 11.225u 1)",
         "Bclear clear 0 V='v(vdd)*v(early)*(1-v(r))'",
         "Vused used 0 0" if kind == "loss" else "Vused used 0 1",
         f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / RF_LOW})"
@@ -185,7 +197,11 @@ def deck(process, kind, variant_dir):
         # and draws from the same node as the gate, so Fcas copies both.
         mos(p + "hold", f"{p}casg {p}mid {p}mid {p}mid", "pfet_06v0")
         lines.append(f"D{p}pwell 0 {rail} diode_nw2ps_06v0 {PASS_WELL}")
-        lines.append(f"D{p}mwell 0 {p}mid diode_nw2ps_06v0 {MID_WELL}")
+        lines.append(
+            f"C{p}mwell 0 {p}mid {MID_WELL_CAP}"
+            if kind == "lossb" and not p
+            else f"D{p}mwell 0 {p}mid diode_nw2ps_06v0 {MID_WELL}"
+        )
         chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 36)
         lines.append(f"V{p}ball {p}end {pl} 0")
         mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
