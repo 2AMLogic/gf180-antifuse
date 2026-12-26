@@ -37,7 +37,9 @@ class CompactBias(unittest.TestCase):
         text = record.render(PROV, results, limits, [], {})
         self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
         self.assertEqual(text.count("missing / missing / missing"), 47)
-        self.assertIn("incomplete / missing / missing | — | — | — | — | — | — | — |", text)
+        self.assertIn(
+            "incomplete / missing / missing | — | — | — | — | — | — | — |", text
+        )
         self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
 
     def test_drop_counts_all_peers_and_access_voltage(self):
@@ -45,7 +47,9 @@ class CompactBias(unittest.TestCase):
         for kind in bias.KINDS:
             _, request, limits = bias.deck("ss", kind, VARIANT)
             rows = bias.decode(request, limits, {"corners": []})
-            row = next(r for r in rows if (r["vdd"], r["vpp"], r["temp"]) == (3, 8.5, 85))
+            row = next(
+                r for r in rows if (r["vdd"], r["vpp"], r["temp"]) == (3, 8.5, 85)
+            )
             results[kind] = [row]
             if kind == "dc":
                 values = dict.fromkeys((m["name"] for m in request["measurements"]), 0)
@@ -89,14 +93,22 @@ class CompactBias(unittest.TestCase):
         self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym w=8u nf=2 l=0.6u", body)
         self.assertIn("Fpeer pl 0 Vpeerpl 20", body)
         self.assertIn("Fcolbl bl 0 Vcolbl 62", body)
-        self.assertIn("Xinhup0 inhhi inh 0 ppolyf_u_1k_6p0 r_width=1u r_length=16u", body)
-        self.assertIn("Xinhdown0 inh inhlo 0 ppolyf_u_1k_6p0 r_width=1u r_length=64u", body)
+        self.assertIn(
+            "Xinhup0 inhhi inh 0 ppolyf_u_1k_6p0 r_width=1u r_length=16u", body
+        )
+        self.assertIn(
+            "Xinhdown0 inh inhlo 0 ppolyf_u_1k_6p0 r_width=1u r_length=64u", body
+        )
         self.assertIn("511*i(vufeed)+i(vbleeder)", body)
         for line in body.splitlines():
             if not line.startswith("X"):
                 continue
             name = line.split()[0][1:]
-            pairs = ("ab", "ac", "bc") if "ppolyf" in line else ("ds", "dg", "db", "gs", "gb", "sb")
+            pairs = (
+                ("ab", "ac", "bc")
+                if "ppolyf" in line
+                else ("ds", "dg", "db", "gs", "gb", "sb")
+            )
             for pair in pairs:
                 self.assertIn(name + "_" + pair, limits)
 
@@ -120,6 +132,20 @@ class CompactBias(unittest.TestCase):
             for pair in ("ds", "dg", "db", "gs", "gb", "sb"):
                 self.assertEqual(limits[f"{name}_{pair}"], 6)
 
+    def test_cascode_wells_are_loaded_and_mid_is_held(self):
+        for kind in bias.KINDS:
+            body, _, limits = bias.deck("ss", kind, VARIANT)
+            for p in ("", "u"):
+                self.assertIn(
+                    f"D{p}pwell 0 {p}hv diode_nw2ps_06v0 {bias.PASS_WELL}", body
+                )
+                self.assertIn(
+                    f"D{p}mwell 0 {p}mid diode_nw2ps_06v0 {bias.MID_WELL}", body
+                )
+                # Same node as the cascode gate, so Fcas replicates its current.
+                self.assertIn(f"X{p}hold {p}casg {p}mid {p}mid {p}mid pfet_06v0", body)
+                self.assertEqual(limits[f"{p}hold_ds"], 6)
+
     def test_missing_failed_and_nonfinite_corners_stay_in_denominator(self):
         _, request, limits = bias.deck("typical", "dc", VARIANT)
         row = {
@@ -128,12 +154,15 @@ class CompactBias(unittest.TestCase):
             "temperature_c": -40,
             "supply_v": {"vamp": 8.09, "vdd": 3},
             "measurements": [
-                {"name": m["name"], "value": 0, "status": "pass"} for m in request["measurements"]
+                {"name": m["name"], "value": 0, "status": "pass"}
+                for m in request["measurements"]
             ],
         }
 
         def counts(rows):
-            return [r["status"] for r in bias.decode(request, limits, {"corners": rows})]
+            return [
+                r["status"] for r in bias.decode(request, limits, {"corners": rows})
+            ]
 
         self.assertEqual(len(counts([])), 48)
         self.assertEqual(counts([row]).count("pass"), 1)
@@ -167,9 +196,13 @@ class CompactBias(unittest.TestCase):
             "temperature_c": 85,
             "supply_v": {"vamp": 8.75, "vdd": 3.6},
             "measurements": [
-                {"name": m["name"], "value": 11, "status": "pass"} for m in request["measurements"]
+                {"name": m["name"], "value": 11, "status": "pass"}
+                for m in request["measurements"]
             ],
         }
-        self.assertIn("over", [r["status"] for r in bias.decode(request, limits, {"corners": [row]})])
+        self.assertIn(
+            "over",
+            [r["status"] for r in bias.decode(request, limits, {"corners": [row]})],
+        )
         with self.assertRaises(ValueError):
             bias.decode(request, limits, {"corners": [row, row]})

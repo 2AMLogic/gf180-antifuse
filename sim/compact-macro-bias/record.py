@@ -17,23 +17,32 @@ bench = load_module(HERE / "run_experiment.py", "compact_bias_driver")
 
 def load(root):
     provenance = json.loads((root / "provenance.json").read_text())
-    if provenance["run"] != root.name or provenance["driver"] != deck_runner.sha256(Path(bench.__file__)):
+    if provenance["run"] != root.name or provenance["driver"] != deck_runner.sha256(
+        Path(bench.__file__)
+    ):
         raise ValueError("Run ID or driver changed since submission")
     results = {kind: [] for kind in bench.KINDS}
     versions, hashes = set(), {}
     for kind, process in itertools.product(bench.KINDS, corners.MOS_CORNERS):
         d = root / f"{kind}-{process}"
         body, request, limits = bench.deck(process, kind, provenance["variant_dir"])
-        if (d / "body.spice").read_text() != body or json.loads((d / "request.json").read_text()) != request:
+        if (d / "body.spice").read_text() != body or json.loads(
+            (d / "request.json").read_text()
+        ) != request:
             raise ValueError(f"{d.name} deck changed")
         result = report.read_report(d / "report.json.gz")
         env = result["environment"]
-        if env["backend"]["resolved"] != provenance["backend"] or env.get("netlist_closure_error"):
+        if env["backend"]["resolved"] != provenance["backend"] or env.get(
+            "netlist_closure_error"
+        ):
             raise ValueError(f"{d.name} backend mismatch or unresolved PDK include")
         if env["netlist_sha256"] != deck_runner.sha256(d / "body.spice"):
             raise ValueError(f"{d.name} netlist hash mismatch")
         versions.add(env["engine_version"])
-        hashes[d.name] = (env["netlist_sha256"], deck_runner.sha256(d / "report.json.gz"))
+        hashes[d.name] = (
+            env["netlist_sha256"],
+            deck_runner.sha256(d / "report.json.gz"),
+        )
         results[kind].extend(bench.decode(request, limits, result))
     return provenance, results, limits, sorted(versions), hashes
 
@@ -44,7 +53,11 @@ def corner(row):
 
 def dc_total(values, index):
     prefix = f"s{index}_"
-    return values[prefix + "feed"] + 511 * values[prefix + "ufeed"] + values[prefix + "bleeder"]
+    return (
+        values[prefix + "feed"]
+        + 511 * values[prefix + "ufeed"]
+        + values[prefix + "bleeder"]
+    )
 
 
 def current_table(rows):
@@ -90,7 +103,11 @@ def operating_points(rows):
         ("Inhibit BL V", 0, lambda v: v["s0_inh"]),
         ("Peer CN V", 0, lambda v: v["s0_cp"]),
         ("Peer oxide V", 0, lambda v: v["s0_pl"] - v["s0_cp"]),
-        ("Ballast kΩ", 0, lambda v: v["s0_rloss"] / v["s0_ball"] / 1000 if v["s0_ball"] else None),
+        (
+            "Ballast kΩ",
+            0,
+            lambda v: v["s0_rloss"] / v["s0_ball"] / 1000 if v["s0_ball"] else None,
+        ),
         ("Peer CN V", 21, lambda v: v["s4_cp"]),
         ("Selected driver µA", 21, lambda v: v["s4_feed"] * 1e6),
         ("PG divider µA", 21, lambda v: v["s4_bias"] * 1e6),
@@ -135,7 +152,9 @@ def render(prov, results, limits, versions, hashes):
     for name, rows in results.items():
         ok = sum(r["status"] == "pass" for r in rows)
         over = sum(r["status"] == "over" for r in rows)
-        lines.append(f"| {name} | {ok} | {over} | {len(rows) - ok - over} | {len(rows)} |")
+        lines.append(
+            f"| {name} | {ok} | {over} | {len(rows) - ok - over} | {len(rows)} |"
+        )
     valid = {kind: [r for r in rows if "values" in r] for kind, rows in results.items()}
     lines += [
         "",
@@ -152,9 +171,17 @@ def render(prov, results, limits, versions, hashes):
     ]
     for name, limit in limits.items():
         peaks = []
-        for kind, prefix in (("dc", "pre_"), ("dc", "post_"), ("tran", ""), ("loss", "")):
+        for kind, prefix in (
+            ("dc", "pre_"),
+            ("dc", "post_"),
+            ("tran", ""),
+            ("loss", ""),
+        ):
             peaks.append(
-                max(((r["values"][prefix + name], corner(r)) for r in valid[kind]), default=(-1, "—"))
+                max(
+                    ((r["values"][prefix + name], corner(r)) for r in valid[kind]),
+                    default=(-1, "—"),
+                )
             )
         cells = " | ".join(f"{v:.6g}" if v >= 0 else "—" for v, _ in peaks)
         lines.append(f"| {name} | {limit} | {cells} | {max(peaks)[1]} |")
@@ -172,7 +199,13 @@ def render(prov, results, limits, versions, hashes):
         "| Metric | DC | Pulse | Supply loss |",
         "|---|---|---|---|",
     ]
-    probes = {k for rows in valid.values() for r in rows for k in r["values"] if k.endswith(("rev", "fwd"))}
+    probes = {
+        k
+        for rows in valid.values()
+        for r in rows
+        for k in r["values"]
+        if k.endswith(("rev", "fwd"))
+    }
     for name in [
         *sorted(probes),
         "peak",
@@ -190,7 +223,11 @@ def render(prov, results, limits, versions, hashes):
         scale, unit = (1e6, "µA") if name in ("peak", "program", "idle") else (1, "V")
         cells = []
         for kind in bench.KINDS:
-            data = [(r["values"][name] * scale, corner(r)) for r in valid[kind] if name in r["values"]]
+            data = [
+                (r["values"][name] * scale, corner(r))
+                for r in valid[kind]
+                if name in r["values"]
+            ]
             cells.append("{:.6g} ({})".format(*max(data)) if data else "—")
         lines.append(f"| {name} {unit} | " + " | ".join(cells) + " |")
     lines += current_table(valid["dc"])
@@ -216,11 +253,23 @@ def render(prov, results, limits, versions, hashes):
             continue
         for index, count in ((0, 0), (4, 21)):
             prefix = f"s{index}_"
-            m = {k[len(prefix) :]: v for k, v in r["values"].items() if k.startswith(prefix)}
+            m = {
+                k[len(prefix) :]: v
+                for k, v in r["values"].items()
+                if k.startswith(prefix)
+            }
             current = m["ball"]
             residual = current - m["well"] - m["bitpl"] - 21 * m["peerpl"]
-            fields = [1e12 * x for x in (m["bitpl"], m["peerpl"], m["well"], residual, current)]
-            fields.extend([m[k] / current / 1000 if current else None for k in ("seloss", "rloss")])
+            fields = [
+                1e12 * x
+                for x in (m["bitpl"], m["peerpl"], m["well"], residual, current)
+            ]
+            fields.extend(
+                [
+                    m[k] / current / 1000 if current else None
+                    for k in ("seloss", "rloss")
+                ]
+            )
             fields.append((m["drop"] + m["cn"]) * 1e6)
             lines.append(
                 f"| {r['process']} | {r['vdd']} | {count} | "
@@ -249,7 +298,10 @@ def render(prov, results, limits, versions, hashes):
         data = []
         if dc:
             data += [(dc[f"s{i}_drop"] + dc[f"s{i}_cn"]) * 1e6 for i in (0, 4)]
-            data += [max(dc_total(dc, i) for i in indices) * 1e6 for indices in ((0, 4), (1, 2, 3, 5, 6, 7))]
+            data += [
+                max(dc_total(dc, i) for i in indices) * 1e6
+                for indices in ((0, 4), (1, 2, 3, 5, 6, 7))
+            ]
         else:
             data += [None] * 4
         data += [
@@ -284,7 +336,11 @@ def render(prov, results, limits, versions, hashes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id")
-    parser.add_argument("--publish", action="store_true", help="Store raw files via the configured broker")
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Store raw files via the configured broker",
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]+", args.run_id):
         parser.error("expected a record ID")
@@ -294,11 +350,17 @@ def main():
         parser.error(f"record already exists at {path}")
     content = render(*load(root))
     if args.publish:
-        objects = evidence_store.publish_run(HERE.name, root.name, root, HERE.parents[1])
+        objects = evidence_store.publish_run(
+            HERE.name, root.name, root, HERE.parents[1]
+        )
         manifest = evidence_store.manifest_path(HERE.parents[1], HERE.name, root.name)
-        content += f"\n[Stored objects](../../../{manifest.relative_to(HERE.parents[1])})\n\n"
+        content += (
+            f"\n[Stored objects](../../../{manifest.relative_to(HERE.parents[1])})\n\n"
+        )
         content += "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
-        content += "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
+        content += "".join(
+            f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects
+        )
     report.write_once(path, content)
 
 

@@ -19,6 +19,11 @@ SUPPLIES = list(itertools.product((3.0, 3.3, 3.6), (8.09, 8.49, 8.5, 8.75)))
 # (median 10k, ln sigma 0.7). No yield or kinetics inferred.
 RF_LOW = 1e4 * math.exp(-2.1)
 KINDS = ("dc", "tran", "loss")
+# n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
+# layer 21/0). The cascode well also holds the MID clamp: two such wells are
+# assumed. The macro wells are not drawn.
+PASS_WELL = "area=74.8608p pj=38.02u"
+MID_WELL = "area=149.7216p pj=76.04u"
 
 
 def stimulus(kind):
@@ -62,7 +67,9 @@ def stimulus(kind):
         "Vearly early 0 PWL(0 1 6.90u 1 6.92u 0 11.125u 0 11.145u 1)",
         "Bclear clear 0 V='v(vdd)*v(early)*(1-v(r))'",
         "Vused used 0 1" if kind == "tran" else "Vused used 0 0",
-        f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / RF_LOW})" if kind == "tran" else "Vgfil gfil 0 0",
+        f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / RF_LOW})"
+        if kind == "tran"
+        else "Vgfil gfil 0 0",
     ]
 
 
@@ -91,7 +98,9 @@ def deck(process, kind, variant_dir):
     measurements = []
 
     def measure(name, expr, unit="V"):
-        measurements.append({"name": name, "spice": f".meas {analysis} {name} {expr}", "unit": unit})
+        measurements.append(
+            {"name": name, "spice": f".meas {analysis} {name} {expr}", "unit": unit}
+        )
 
     def monitor(name, a, b, limit):
         limits[name] = limit
@@ -120,23 +129,31 @@ def deck(process, kind, variant_dir):
             ("gb", g, b),
             ("sb", s, b),
         ):
-            monitor(f"{name}_{pair}", x, y, (10 if pair.startswith("d") else 4) if hv else 6)
+            monitor(
+                f"{name}_{pair}", x, y, (10 if pair.startswith("d") else 4) if hv else 6
+            )
 
         sign = 1 if model.startswith("p") else -1
         if hv:
             # Only the drift direction gets the extended-drain allowance.
             for suffix, other in (("rev", s), ("gdrev", g)):
                 probe = name + suffix
-                lines.append(f"B{probe} {probe} 0 V='max(0,{sign}*(v({d})-v({other})))'")
+                lines.append(
+                    f"B{probe} {probe} 0 V='max(0,{sign}*(v({d})-v({other})))'"
+                )
                 measure(probe, f"MAX v({probe})")
         # Forward junction polarity is different from the absolute blocking limit.
-        lines.append(f"B{name}fwd {name}fwd 0 V='max(0,max({sign}*(v({d})-v({b})),{sign}*(v({s})-v({b}))))'")
+        lines.append(
+            f"B{name}fwd {name}fwd 0 V='max(0,max({sign}*(v({d})-v({b})),{sign}*(v({s})-v({b}))))'"
+        )
         measure(name + "fwd", f"MAX v({name}fwd)")
 
     def chain(prefix, nodes, length, bulk="vdd"):
         for i, (a, b) in enumerate(itertools.pairwise(nodes)):
             name = f"{prefix}{i}"
-            lines.append(f"X{name} {a} {b} {bulk} ppolyf_u_1k_6p0 r_width=1u r_length={length}u")
+            lines.append(
+                f"X{name} {a} {b} {bulk} ppolyf_u_1k_6p0 r_width=1u r_length={length}u"
+            )
             for pair, x, y in (("ab", a, b), ("ac", a, bulk), ("bc", b, bulk)):
                 monitor(f"{name}_{pair}", x, y, 6)
 
@@ -155,6 +172,12 @@ def deck(process, kind, variant_dir):
         mos(p + "pass", f"{p}mid {pg} {rail} {rail}", "pfet_06v0", 8)
         lines.append(f"V{p}casg cas {p}casg 0")
         mos(p + "casc", f"{p}top {p}casg {p}mid {p}mid", "pfet_06v0", 8)
+        # Off PMOS leakage cannot charge the MID well during a rail ramp. This
+        # diode-connected PMOS in the same well holds MID near the shared tap
+        # and draws from the same node as the gate, so Fcas copies both.
+        mos(p + "hold", f"{p}casg {p}mid {p}mid {p}mid", "pfet_06v0")
+        lines.append(f"D{p}pwell 0 {rail} diode_nw2ps_06v0 {PASS_WELL}")
+        lines.append(f"D{p}mwell 0 {p}mid diode_nw2ps_06v0 {MID_WELL}")
         chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 36)
         lines.append(f"V{p}ball {p}end {pl} 0")
         mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
@@ -201,10 +224,22 @@ def deck(process, kind, variant_dir):
     cell("peer", "cp", "pwl", "inh", "peerpl", "v(used)*1e-4")
     # Copy the currents at shared terminals, including displacement currents.
     lines.extend(
-        ["Vpeerpl pl peerpl 0", "Fpeer pl 0 Vpeerpl 20", "Vpeerwl wl pwl 0", "Fpeerwl wl 0 Vpeerwl 20"]
+        [
+            "Vpeerpl pl peerpl 0",
+            "Fpeer pl 0 Vpeerpl 20",
+            "Vpeerwl wl pwl 0",
+            "Fpeerwl wl 0 Vpeerwl 20",
+        ]
     )
     cell("col", "colcn", "uwl", "colbl", "upl", "1e-4" if kind != "loss" else "0")
-    cell("other", "othercn", "otherwl", "otherbl", "otherpl", "1e-4" if kind != "loss" else "0")
+    cell(
+        "other",
+        "othercn",
+        "otherwl",
+        "otherbl",
+        "otherpl",
+        "1e-4" if kind != "loss" else "0",
+    )
     lines.extend(
         [
             "Votherpl upl otherpl 0",
@@ -274,11 +309,17 @@ def deck(process, kind, variant_dir):
         "corners": {
             "process": [{"name": process, "sections": sections}],
             "temperature_c": [*corners.TEMPS_C, 85],
-            "supply_v": {"vdd": [x for x, _ in SUPPLIES], "vamp": [y for _, y in SUPPLIES]},
+            "supply_v": {
+                "vdd": [x for x, _ in SUPPLIES],
+                "vamp": [y for _, y in SUPPLIES],
+            },
         },
         "measurements": measurements,
         "options": {"timeout_s": 60, "keep_artifacts": False, "max_workers": 6},
-        "analysis": {"kind": analysis, "args": "vstate 0 7 1" if kind == "dc" else "5n 18.6u"},
+        "analysis": {
+            "kind": analysis,
+            "args": "vstate 0 7 1" if kind == "dc" else "5n 18.6u",
+        },
     }
     return "\n".join(lines) + "\n", request, limits
 
@@ -287,23 +328,39 @@ def decode(request, limits, result):
     grid = request["corners"]
     proc = grid["process"][0]["name"]
     rows = {
-        (proc, t, v, a): {"process": proc, "temp": t, "vdd": v, "vpp": a, "status": "missing"}
+        (proc, t, v, a): {
+            "process": proc,
+            "temp": t,
+            "vdd": v,
+            "vpp": a,
+            "status": "missing",
+        }
         for t in grid["temperature_c"]
         for v, a in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])
     }
     expected = {m["name"] for m in request["measurements"]}
     seen = set()
     for c in result["corners"]:
-        key = (c["process"], c["temperature_c"], c["supply_v"]["vdd"], c["supply_v"]["vamp"])
+        key = (
+            c["process"],
+            c["temperature_c"],
+            c["supply_v"]["vdd"],
+            c["supply_v"]["vamp"],
+        )
         if key in seen or key not in rows:
             raise ValueError(f"duplicate or unplanned corner {key}")
         seen.add(key)
         values = {
             m["name"]: m["value"]
             for m in c.get("measurements") or []
-            if m["status"] == "pass" and m.get("value") is not None and math.isfinite(m["value"])
+            if m["status"] == "pass"
+            and m.get("value") is not None
+            and math.isfinite(m["value"])
         }
-        bad = any(d["code"] == "nonconvergence" or d["severity"] == "error" for d in c.get("diagnostics", []))
+        bad = any(
+            d["code"] == "nonconvergence" or d["severity"] == "error"
+            for d in c.get("diagnostics", [])
+        )
         if (
             bad
             or c["status"] != "pass"
@@ -314,7 +371,10 @@ def decode(request, limits, result):
             continue
         prefixes = ("pre_", "post_") if request["analysis"]["kind"] == "dc" else ("",)
         over = [
-            pref + name for pref in prefixes for name, limit in limits.items() if values[pref + name] > limit
+            pref + name
+            for pref in prefixes
+            for name, limit in limits.items()
+            if values[pref + name] > limit
         ]
         over.extend(k for k, v in values.items() if k.endswith("rev") and v > 4)
         rows[key].update(status="over" if over else "pass", values=values, over=over)
@@ -334,7 +394,8 @@ def run(backend):
         "revision": paths.revision,
         "variant_dir": str(paths.variant_dir),
         "models": {
-            f.name: deck_runner.sha256(f) for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)
+            f.name: deck_runner.sha256(f)
+            for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)
         },
         "dirty": report.git_is_dirty(HERE),
         "driver": deck_runner.sha256(Path(__file__)),
@@ -351,7 +412,11 @@ def run(backend):
         path = directory / "request.json"
         report.write_once(path, json.dumps(request, indent=2))
         result = klt.run_klt_or_exit(
-            path, directory / ".work", backend, env=env, capacity_wait_s=600 if backend == "batch" else None
+            path,
+            directory / ".work",
+            backend,
+            env=env,
+            capacity_wait_s=600 if backend == "batch" else None,
         )
         deck_runner.persist(directory, "", result, gz=True)
         rows = decode(request, limits, result)
@@ -368,5 +433,7 @@ def run(backend):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("batch", "local", "local-parallel"), default="batch")
+    parser.add_argument(
+        "--backend", choices=("batch", "local", "local-parallel"), default="batch"
+    )
     sys.exit(run(parser.parse_args().backend))
