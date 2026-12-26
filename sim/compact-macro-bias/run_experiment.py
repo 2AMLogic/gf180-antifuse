@@ -112,7 +112,14 @@ def deck(process, kind, variant_dir):
             else f"w={w}u ad={w * 0.3:g}p as={w * 0.3:g}p pd={2 * (w + 0.3):g}u ps={2 * (w + 0.3):g}u"
         )
         lines.append(f"X{name} {pins} {model} {geometry} l={length}u")
-        for pair, x, y in (("ds", d, s), ("dg", d, g), ("db", d, b), ("gs", g, s), ("gb", g, b), ("sb", s, b)):
+        for pair, x, y in (
+            ("ds", d, s),
+            ("dg", d, g),
+            ("db", d, b),
+            ("gs", g, s),
+            ("gb", g, b),
+            ("sb", s, b),
+        ):
             monitor(f"{name}_{pair}", x, y, (10 if pair.startswith("d") else 4) if hv else 6)
 
         sign = 1 if model.startswith("p") else -1
@@ -218,7 +225,21 @@ def deck(process, kind, variant_dir):
     ]
     if kind == "dc":
         for i, at in enumerate((0, 2, 4, 6, 1, 3, 5, 7)):
-            for name in ("drop", "ox", "pl", "cn", "cp", "wl", "bl", "inh", "seloss", "pg", "cas", "mid", "rloss"):
+            for name in (
+                "drop",
+                "ox",
+                "pl",
+                "cn",
+                "cp",
+                "wl",
+                "bl",
+                "inh",
+                "seloss",
+                "pg",
+                "cas",
+                "mid",
+                "rloss",
+            ):
                 measure(f"s{i}_{name}", f"FIND v({name}) AT={at}")
             for branch in (
                 "feed",
@@ -321,6 +342,7 @@ def run(backend):
     }
     print(f"Run {rid}", flush=True)
     report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
+
     def campaign(job):
         kind, process = job
         body, request, limits = deck(process, kind, paths.variant_dir)

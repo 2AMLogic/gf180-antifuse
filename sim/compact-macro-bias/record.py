@@ -153,7 +153,9 @@ def render(prov, results, limits, versions, hashes):
     for name, limit in limits.items():
         peaks = []
         for kind, prefix in (("dc", "pre_"), ("dc", "post_"), ("tran", ""), ("loss", "")):
-            peaks.append(max(((r["values"][prefix + name], corner(r)) for r in valid[kind]), default=(-1, "—")))
+            peaks.append(
+                max(((r["values"][prefix + name], corner(r)) for r in valid[kind]), default=(-1, "—"))
+            )
         cells = " | ".join(f"{v:.6g}" if v >= 0 else "—" for v, _ in peaks)
         lines.append(f"| {name} | {limit} | {cells} | {max(peaks)[1]} |")
     lines += [
