@@ -1,5 +1,7 @@
 """Offline checks for the compact macro rating and drop experiment."""
 
+import contextlib
+import io
 import json
 import math
 import shutil
@@ -7,10 +9,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness import klt, pdk
+from harness import deck_runner, klt, pdk
 from harness.modload import load_module
 
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
@@ -43,7 +47,7 @@ class CompactBias(unittest.TestCase):
         self.assertEqual(text.count(" / ".join(["missing"] * len(bias.KINDS))), 47)
         self.assertIn(
             "incomplete / missing / missing / missing / missing / missing"
-            " | — | — | — | — | — | — | — |",
+            " | — | — | — | — | — | — | — | — |",
             text,
         )
         self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
@@ -56,11 +60,12 @@ class CompactBias(unittest.TestCase):
             ]
             return {"remote": {"fleet": fleet}}
 
-        self.assertEqual(record.worker_pdk(env("match", "match")), "match")
-        self.assertEqual(record.worker_pdk(env("match", "mismatch")), "mismatch")
-        self.assertEqual(record.worker_pdk(env("not_comparable")), "not_comparable")
+        self.assertEqual(bias.worker_pdk(env("match", "match")), "match")
+        self.assertEqual(bias.worker_pdk(env("match", "mismatch")), "mismatch")
+        self.assertEqual(bias.worker_pdk(env("not_comparable")), "not_comparable")
+        self.assertEqual(bias.worker_pdk({"remote": {"fleet": [None]}}), "missing")
         for absent in ({}, {"remote": {}}, {"remote": {"worker_environment": {}}}):
-            self.assertEqual(record.worker_pdk(absent), "missing")
+            self.assertEqual(bias.worker_pdk(absent), "missing")
 
         results = {}
         for kind in bias.KINDS:
@@ -71,7 +76,7 @@ class CompactBias(unittest.TestCase):
             results[kind] = bias.decode(request, limits, {"corners": []})
         row = results["lossb"][0]
         row.update(status="pass", values={}, over=[])
-        results["lossb"] = record.unverified(results["lossb"], "mismatch")
+        results["lossb"] = bias.unverified(results["lossb"], "mismatch")
         text = record.render(PROV, results, limits, [], {})
         self.assertIn("| lossb | 0 | 0 | 48 | 48 |", text)
         self.assertIn("lossb-ss (mismatch)", text)
@@ -100,6 +105,35 @@ class CompactBias(unittest.TestCase):
         text = record.render(PROV, results, limits, [], {})
         # 50 - 3 - 21 × 2 = 5 pA at the clamp, and 6 + 2 = 8 µV lost at the oxide.
         self.assertIn("| ss | 3.0 | 21 | 0 | 2 | 3 | 5 | 50 | 20 | 100 | 8 |", text)
+
+    def test_sensitivity_peak_stays_out_of_the_stock_supply_loss_peak(self):
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        names = [m["name"] for m in request["measurements"]]
+        values = dict.fromkeys(names, 0) | {"peak": 2.25e-3}
+        results["lossbs"][0].update(status="pass", values=values, over=[])
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| — | — | — | — | — | — | — | 2250 |", text)
+        results["lossb"][0].update(
+            status="pass", values=values | {"peak": 1e-3}, over=[]
+        )
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| — | — | — | — | — | — | 1000 | 2250 |", text)
+
+    def test_read_and_idle_current_are_sampled_in_their_intervals(self):
+        body, request, _ = bias.deck("ss", "tran", VARIANT)
+        cards = {m["name"]: m["spice"] for m in request["measurements"]}
+        self.assertIn("Vr r 0 PWL(0 1 6.75u 1 6.77u 0 ", body)
+        self.assertIn("Vearly early 0 PWL(0 1 6.90u 1 ", body)
+        self.assertTrue(cards["read_current"].endswith("AT=6.7u"))
+        self.assertTrue(cards["idle"].endswith("AT=6.87u"))
+        for kind in bias.LOSS_KINDS:
+            names = {
+                m["name"] for m in bias.deck("ss", kind, VARIANT)[1]["measurements"]
+            }
+            self.assertFalse(names & {"read_current", "idle"})
 
     def test_paired_libraries_and_cartesian_supplies(self):
         for process in ("typical", "ss", "ff", "sf", "fs"):
@@ -286,6 +320,96 @@ class CompactBias(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             bias.decode(request, limits, {"corners": [row, row]})
+
+
+def fleet_report(path, status="match", failed=False):
+    """A synthetic batch report for one staged request, every value zero."""
+    request = json.loads(path.read_text())
+    grid = request["corners"]
+    measurements = [
+        {
+            "name": m["name"],
+            "value": None if failed else 0,
+            "status": "error" if failed else "pass",
+        }
+        for m in request["measurements"]
+    ]
+    rows = [
+        {
+            "process": grid["process"][0]["name"],
+            "temperature_c": temp,
+            "supply_v": {"vdd": vdd, "vamp": vpp},
+            "status": "error" if failed else "pass",
+            "measurements": measurements,
+        }
+        for temp in grid["temperature_c"]
+        for vdd, vpp in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])
+    ]
+    worker = {"worker_environment": {"pdk_stamp_comparison": {"status": status}}}
+    return {
+        "status": "error" if failed else "pass",
+        "environment": {
+            "backend": {"resolved": "batch"},
+            "netlist_sha256": deck_runner.sha256(path.parent / "body.spice"),
+            "engine_version": None if failed else "47",
+            "remote": {"fleet": [None if failed else worker]},
+        },
+        "corners": rows,
+    }
+
+
+class FleetCampaign(unittest.TestCase):
+    """The driver with a stubbed fleet, then the reducer on what it staged."""
+
+    def campaign(self, tmp, respond):
+        model = Path(tmp) / "model"
+        model.write_text("model")
+        paths = SimpleNamespace(
+            variant="gf180mcuD",
+            variant_dir=Path(VARIANT),
+            revision="x",
+            design_ngspice=model,
+            sm141064=model,
+            smbb000149=model,
+        )
+        output = io.StringIO()
+        with (
+            mock.patch.object(bias, "HERE", Path(tmp)),
+            mock.patch.object(bias.pdk, "resolve_pdk", return_value=paths),
+            mock.patch.object(bias.subprocess, "check_output", return_value="klt"),
+            mock.patch.object(
+                bias.klt, "run_klt_or_exit", lambda path, *a, **k: respond(path)
+            ),
+            contextlib.redirect_stdout(output),
+        ):
+            code = bias.run()
+        (root,) = (Path(tmp) / ".work").iterdir()
+        return code, output.getvalue(), root
+
+    def test_a_failed_job_does_not_block_the_ledger(self):
+        def respond(path):
+            return fleet_report(path, failed=path.parent.name == "lossb-ss")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, root = self.campaign(tmp, respond)
+            loaded = record.load(root)
+        self.assertEqual(code, 1)
+        self.assertEqual(loaded[3], ["47"])
+        text = record.render(*loaded)
+        self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
+        self.assertIn("lossb-ss (missing)", text)
+
+    def test_driver_rejects_the_pdk_evidence_the_record_rejects(self):
+        for status, passed, expected in (("match", 48, 0), ("mismatch", 0, 1)):
+            with tempfile.TemporaryDirectory() as tmp:
+                code, output, root = self.campaign(
+                    tmp, lambda path, status=status: fleet_report(path, status)
+                )
+                _, results, *_ = record.load(root)
+            self.assertEqual(code, expected, status)
+            self.assertEqual(output.count(f" {passed}/48 within screens"), 30, status)
+            counted = sum(r["status"] == "pass" for v in results.values() for r in v)
+            self.assertEqual(counted, passed * 30, status)
 
 
 def installed_pdk():

@@ -21,7 +21,8 @@ RF_LOW = 1e4 * math.exp(-2.1)
 # The three loss sequences drop VPP with intact cells, with 21 formed peers on
 # the plate, and with the addressed bit formed as well. ``lossbs`` repeats the
 # last one with FCS_CARD, because ``lossb`` does not finish at every corner.
-LOSS_KINDS = ("loss", "lossf", "lossb", "lossbs")
+STOCK_LOSS_KINDS = ("loss", "lossf", "lossb")
+LOSS_KINDS = (*STOCK_LOSS_KINDS, "lossbs")
 KINDS = ("dc", "tran", *LOSS_KINDS)
 # n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
 # layer 21/0). The cascode well also holds the MID clamp: two such wells are
@@ -348,7 +349,11 @@ def deck(process, kind, variant_dir, backend="batch"):
         measure("pl_float", "FIND v(pl) AT=18.5u")
         measure("pl_off", "FIND v(pl) AT=80n")
         measure("wl_off", "FIND v(wl) AT=80n")
-        measure("idle", "FIND v(total) AT=6.7u", "A")
+        if kind == "tran":
+            # VPP is still 0 V here in the loss benches. rd is asserted to 6.75 us;
+            # by 6.87 us it is released, reset holds and select is still low.
+            measure("read_current", "FIND v(total) AT=6.7u", "A")
+            measure("idle", "FIND v(total) AT=6.87u", "A")
     request = {
         "netlist": "body.spice",
         "engine": "ngspice",
@@ -436,6 +441,40 @@ def decode(request, limits, result):
     return list(rows.values())
 
 
+def worker_pdk(env):
+    """``match``, or why a batch report does not show the worker ran the submitter's PDK.
+
+    Every shard must match. A report without the worker's comparison, or a shard
+    that never launched (``None``), is ``missing``.
+    """
+    remote = env.get("remote") or {}
+    for entry in remote.get("fleet") or [remote]:
+        worker = (entry or {}).get("worker_environment") or {}
+        status = (worker.get("pdk_stamp_comparison") or {}).get("status", "missing")
+        if status != "match":
+            return status
+    return "match"
+
+
+def unverified(rows, state):
+    """Keep every corner planned, but drop the values of an unverified worker."""
+    return [
+        {k: v for k, v in r.items() if k not in ("values", "over")}
+        | {"status": "unverified", "worker_pdk": state}
+        for r in rows
+    ]
+
+
+def grade(request, limits, result, backend):
+    """Corner rows as both the driver and the record count them."""
+    rows = decode(request, limits, result)
+    if backend == "batch":
+        state = worker_pdk(result["environment"])
+        if state != "match":
+            return unverified(rows, state)
+    return rows
+
+
 def sim_env(paths):
     """One ngspice thread. Extra threads stall the transients on a loaded host."""
     return {
@@ -485,7 +524,7 @@ def run():
             capacity_wait_s=600,
         )
         deck_runner.persist(directory, "", result, gz=True)
-        rows = decode(request, limits, result)
+        rows = grade(request, limits, result, backend)
         passed = sum(r["status"] == "pass" for r in rows)
         print(f"{directory.name} {passed}/{len(rows)} within screens", flush=True)
         return passed != len(rows) or result["status"] != "pass"

@@ -53,7 +53,7 @@ Run the offline checks with
 
 Batch requests set `require_pdk_match`, and `record.py` counts a batch job's
 corners only if every worker reports that its PDK stamp matches the
-submitter's. Other jobs stay in the denominator as incomplete and are named in
+submitter's. The driver's printed counts and exit status apply the same rule. Other jobs stay in the denominator as incomplete and are named in
 the record. Stamp equality shows the same PDK build, not a byte comparison of
 the model files.
 
@@ -123,7 +123,9 @@ The transient starts with VDD on. A bench switch (10 mΩ on, 10¹⁸ Ω off)
 disconnects VPP twice while reading, at about 0.1–0.4 µs and after
 18.1 µs. `float` and `pl_float` sample the pin and PL at 18.5 µs.
 `pl_off` and `wl_off` sample them with the pin grounded at 80 ns.
-`idle` samples pin current at 6.7 µs. `peak` covers the whole run,
+In `tran`, `read_current` samples pin current at 6.7 µs, while `rd` is
+asserted, and `idle` at 6.87 µs, with read released, reset asserted and
+select low. The loss benches take neither, as VPP is still 0 V then. `peak` covers the whole run,
 `program` just 7–11 µs. The two isolated sense ports each see a 1 V
 Thevenin test source through 100 kΩ. `blmax`, `inhmax`, `blsensemax`
 and `inhsensemax` cover the program interval. The source levels and

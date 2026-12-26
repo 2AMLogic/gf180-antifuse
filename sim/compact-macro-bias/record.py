@@ -15,29 +15,6 @@ from harness.modload import load_module
 bench = load_module(HERE / "run_experiment.py", "compact_bias_driver")
 
 
-def worker_pdk(env):
-    """``match``, or why a batch report does not show the worker ran the submitter's PDK.
-
-    Every shard must match. A report without the worker's comparison is ``missing``.
-    """
-    remote = env.get("remote") or {}
-    for entry in remote.get("fleet") or [remote]:
-        worker = entry.get("worker_environment") or {}
-        status = (worker.get("pdk_stamp_comparison") or {}).get("status", "missing")
-        if status != "match":
-            return status
-    return "match"
-
-
-def unverified(rows, state):
-    """Keep every corner planned, but drop the values of an unverified worker."""
-    return [
-        {k: v for k, v in r.items() if k not in ("values", "over")}
-        | {"status": "unverified", "worker_pdk": state}
-        for r in rows
-    ]
-
-
 def load(root):
     provenance = json.loads((root / "provenance.json").read_text())
     if provenance["run"] != root.name or provenance["driver"] != deck_runner.sha256(
@@ -63,14 +40,14 @@ def load(root):
             raise ValueError(f"{d.name} backend mismatch or unresolved PDK include")
         if env["netlist_sha256"] != deck_runner.sha256(d / "body.spice"):
             raise ValueError(f"{d.name} netlist hash mismatch")
-        versions.add(env["engine_version"])
+        # A failed or unlaunched job reports no engine; its corners are not counted.
+        if env.get("engine_version"):
+            versions.add(env["engine_version"])
         hashes[d.name] = (
             env["netlist_sha256"],
             deck_runner.sha256(d / "report.json.gz"),
         )
-        rows = bench.decode(request, limits, result)
-        if provenance["backend"] == "batch" and (state := worker_pdk(env)) != "match":
-            rows = unverified(rows, state)
+        rows = bench.grade(request, limits, result, provenance["backend"])
         results[kind].extend(rows)
     return provenance, results, limits, sorted(versions), hashes
 
@@ -161,7 +138,7 @@ def render(prov, results, limits, versions, hashes):
         ),
         "",
         f"- Run by Loom agents for #925. UTC start and git revision in ID. Dirty tree = {prov['dirty']}.",
-        f"- `{prov['klt']}`, backend `{prov['backend']}`, ngspice {', '.join(versions)}.",
+        f"- `{prov['klt']}`, backend `{prov['backend']}`, ngspice {', '.join(versions) or 'not reported'}.",
         f"- gf180mcuD at open_pdks `{prov['revision']}`.",
         f"- [Generated bench](../run_experiment.py) SHA-256 `{prov['driver']}`.",
         (
@@ -220,7 +197,7 @@ def render(prov, results, limits, versions, hashes):
             (("dc",), "pre_"),
             (("dc",), "post_"),
             (("tran",), ""),
-            (tuple(k for k in bench.LOSS_KINDS if k != "lossbs"), ""),
+            (bench.STOCK_LOSS_KINDS, ""),
             (("lossbs",), ""),
         ):
             peaks.append(
@@ -266,6 +243,7 @@ def render(prov, results, limits, versions, hashes):
         *sorted(probes),
         "peak",
         "program",
+        "read_current",
         "idle",
         "float",
         "pl_float",
@@ -276,7 +254,11 @@ def render(prov, results, limits, versions, hashes):
         "blsensemax",
         "inhsensemax",
     ]:
-        scale, unit = (1e6, "µA") if name in ("peak", "program", "idle") else (1, "V")
+        scale, unit = (
+            (1e6, "µA")
+            if name in ("peak", "program", "read_current", "idle")
+            else (1, "V")
+        )
         cells = []
         for kind in bench.KINDS:
             data = [
@@ -338,20 +320,22 @@ def render(prov, results, limits, versions, hashes):
         "",
         (
             "Status in DC / pulse / loss / lossf / lossb / lossbs order. Loss test peak is the highest "
-            "of the four loss sequences with complete measurements. DC losses are VPP − PL + CN with 0 and 21 formed peers. "
+            "of the stock-diode sequences (loss, lossf, lossb) with complete measurements; "
+            "the lossbs sensitivity peak has its own column. DC losses are VPP − PL + CN with 0 and 21 formed peers. "
             "DC currents are the highest pre and post values across patterns. Pulse V is oxide voltage "
             "1 µs after select begins. Peaks are macro VPP currents over the entire transient."
         ),
         "",
         (
             "| Process °C VDD VPP | Status | Loss 0 µV | Loss 21 µV | DC pre µA | DC post µA | "
-            "Pulse V | Pulse peak µA | Loss test peak µA |"
+            "Pulse V | Pulse peak µA | Loss test peak µA | lossbs sensitivity µA |"
         ),
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for group in zip(*(results[k] for k in bench.KINDS), strict=True):
-        dc, pulse, *losses = (r.get("values") for r in group)
-        loss = [v["peak"] for v in losses if v]
+        values = {k: r.get("values") for k, r in zip(bench.KINDS, group, strict=True)}
+        dc, pulse, sensitivity = (values[k] for k in ("dc", "tran", "lossbs"))
+        loss = [values[k]["peak"] for k in bench.STOCK_LOSS_KINDS if values[k]]
         fields = [corner(group[0]), " / ".join(r["status"] for r in group)]
         data = []
         if dc:
@@ -366,6 +350,7 @@ def render(prov, results, limits, versions, hashes):
             pulse["pulse"] if pulse else None,
             pulse["peak"] * 1e6 if pulse else None,
             max(loss) * 1e6 if loss else None,
+            sensitivity["peak"] * 1e6 if sensitivity else None,
         ]
         fields += ["—" if x is None else f"{x:.6g}" for x in data]
         lines.append("| " + " | ".join(fields) + " |")
