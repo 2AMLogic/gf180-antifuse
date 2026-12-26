@@ -31,7 +31,14 @@ python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 ```
 
 Set `ID` to the run ID printed by the first command. It sends 30 requests, each with
-`--backend batch --wait-for-capacity 600`. A submission error stops the run.
+`--backend batch --wait-for-capacity 600`, four at a time. A request the fleet
+still refuses is submitted again with backoff until 90 minutes after the run
+began, so a request queued behind the others still gets its turn. One refused
+then gets `submit-error.json`, and a request whose turn comes after that is
+not sent at all, so the run ends within one capacity wait of its budget.
+Thirty at once were refused for the vCPU their
+own waiting launches held in flight (28 of 30 on 2026-12-26). The driver exits
+nonzero if any request is missing, incomplete or over a screen.
 The second command verifies the driver, regenerated requests, bodies and
 reported netlist hashes, stores the raw files via the configured artifact
 broker and writes a new Markdown record. It refuses changed inputs. Use a

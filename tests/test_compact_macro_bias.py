@@ -375,12 +375,18 @@ class FleetCampaign(unittest.TestCase):
             smbb000149=model,
         )
         output = io.StringIO()
+        self.submitted = []
         with (
             mock.patch.object(bias, "HERE", Path(tmp)),
             mock.patch.object(bias.pdk, "resolve_pdk", return_value=paths),
             mock.patch.object(bias.subprocess, "check_output", return_value="klt"),
             mock.patch.object(
-                bias.klt, "run_klt", lambda path, *a, **k: (respond(path), "diag")
+                bias.klt,
+                "run_klt",
+                lambda path, *a, **k: (
+                    self.submitted.append((path.parent.name, k)) or respond(path),
+                    "diag",
+                ),
             ),
             contextlib.redirect_stdout(output),
         ):
@@ -417,6 +423,40 @@ class FleetCampaign(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
             self.assertIn("these corners are missing: lossb-ss.", text)
+
+    def test_few_requests_wait_at_a_time_within_one_budget(self):
+        """Thirty at once were refused for the vCPU their own waits held."""
+        real = bias.ThreadPoolExecutor
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(bias, "ThreadPoolExecutor", wraps=real) as pool,
+        ):
+            code, _, _ = self.campaign(tmp, fleet_report)
+        self.assertEqual(code, 0)
+        self.assertEqual(pool.call_args.args, (bias.IN_FLIGHT,))
+        self.assertEqual(len(self.submitted), 30)
+        budgets = []
+        for _, options in self.submitted:
+            self.assertEqual(options["capacity_wait_s"], 600)
+            retry = options["retry"]
+            self.assertTrue(retry.backoff)
+            budgets.append(retry.budget_s)
+        self.assertEqual(budgets, sorted(budgets, reverse=True))
+        self.assertGreater(budgets[0], 0)
+        self.assertLessEqual(budgets[-1], bias.SUBMIT_BUDGET_S)
+
+    def test_a_request_whose_turn_comes_after_the_budget_is_not_sent(self):
+        """The run ends within one capacity wait of its budget, not ten."""
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(bias, "SUBMIT_BUDGET_S", -1),
+        ):
+            code, output, root = self.campaign(tmp, fleet_report)
+            self.assertEqual(len(list(root.glob("*/submit-error.json"))), 30)
+            self.assertEqual(len(list(root.glob("*/report.json.gz"))), 0)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.submitted, [])
+        self.assertEqual(output.count("not sent: submit budget spent"), 30)
 
     @contextlib.contextmanager
     def record_cli(self, tmp, staged):

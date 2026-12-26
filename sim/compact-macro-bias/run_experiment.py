@@ -7,6 +7,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -54,6 +55,13 @@ C_CAS_TOP_PF, C_CAS_BOTTOM_PF = 30, 10
 # drives this edge. It is a bench assumption, not yet a driver limit.
 SELECT_EDGE_NS = 200
 SELECT_ON_NS, SELECT_OFF_NS = 7000 + SELECT_EDGE_NS, 11000 + SELECT_EDGE_NS
+# The fleet admits a launch only while the vCPU running, in flight and
+# unconfirmed stays within its shared budget, and a waiting request holds 32
+# vCPU in flight. Thirty at once refused 28 of their own number on 2026-12-26,
+# so a few wait at a time. A request still refused after its capacity wait is
+# submitted again, until this many seconds after the run began.
+IN_FLIGHT = 4
+SUBMIT_BUDGET_S = 5400
 
 
 def stimulus(kind):
@@ -514,6 +522,7 @@ def run():
     }
     print(f"Run {rid}", flush=True)
     report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
+    deadline = time.monotonic() + SUBMIT_BUDGET_S
 
     def campaign(job):
         kind, process = job
@@ -522,12 +531,27 @@ def run():
         report.write_once(directory / "body.spice", body)
         path = directory / "request.json"
         report.write_once(path, json.dumps(request, indent=2))
+        if time.monotonic() > deadline:
+            failure = {
+                "error": None,
+                "diagnostic": "submit budget spent before this request was sent",
+            }
+            report.write_once(directory / SUBMIT_ERROR, json.dumps(failure, indent=2))
+            print(f"{directory.name} not sent: submit budget spent", flush=True)
+            return True
         result, diagnostic = klt.run_klt(
             path,
             directory / ".work",
             backend,
             env=env,
             capacity_wait_s=600,
+            retry=klt.RetryPolicy(
+                max_submits=10_000,
+                base_s=60,
+                max_s=600,
+                budget_s=max(0.0, deadline - time.monotonic()),
+                backoff=True,
+            ),
         )
         if result is None or klt.error_of(result):
             # Keep the refusal, so the record can count these corners as missing.
@@ -544,8 +568,8 @@ def run():
         return passed != len(rows) or result["status"] != "pass"
 
     jobs = list(itertools.product(KINDS, corners.MOS_CORNERS))
-    # Fleet requests wait independently.
-    with ThreadPoolExecutor(len(jobs)) as pool:
+    # A few fleet requests wait at a time; the rest take a slot as one frees.
+    with ThreadPoolExecutor(min(len(jobs), IN_FLIGHT)) as pool:
         failed = any(list(pool.map(campaign, jobs)))
     return int(failed)
 
