@@ -9,13 +9,14 @@ supplies and how far the intact oxide sits below the pin voltage. It forces
 the filament states. It cannot establish formation probability, safe
 injection current, disturb or read margin.
 
-The linked record predates the 1 kΩ/sq resistors and the 6 V cascode in
-the current generator. It does not describe the current circuit.
+The linked record predates the 1 kΩ/sq resistors, the 6 V cascode and the
+follower source resistor in the current generator. It does not describe the
+current circuit.
 
 The generator now also puts 30 pF from VPP to the CAS tap and 10 pF from CAS
 to VSS, and grades the n-well to substrate junctions of the high-side wells.
-The offline tests include one simulated corner of the pre-select rail ramp and
-of supply loss. It is skipped where klt, ngspice or gf180mcuD is missing.
+The offline tests include simulated corners of the pre-select rail ramp and of
+supply loss with intact and formed peers. They are skipped where klt, ngspice or gf180mcuD is missing.
 The driver runs ngspice with one thread.
 
 ## Reproduce
@@ -28,7 +29,7 @@ python3 -I sim/compact-macro-bias/run_experiment.py
 python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 ```
 
-Set `ID` to the run ID printed by the first command. It sends 15 requests, each with
+Set `ID` to the run ID printed by the first command. It sends 25 requests, each with
 `--backend batch --wait-for-capacity 600`. A submission error stops the run.
 The second command verifies the driver, regenerated requests, bodies and
 reported netlist hashes, stores the raw files via the configured artifact
@@ -55,7 +56,7 @@ Run the offline checks with
 
 ## Grid and measurements
 
-Each bench covers 5 processes × 4 temperatures × 3 logic supplies × 4
+Each of the five benches covers 5 processes × 4 temperatures × 3 logic supplies × 4
 pump settings = 240 points. The two supplies are **zipped** by klt, so
 the generator first builds all 12 pairs. One body per process selects
 the same MOS section in `smbb000149` as in `sm141064`. As in
@@ -67,7 +68,7 @@ Temperatures include the three harness values and 85 °C.
 |---|---|---|
 | `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
 | `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
-| `loss` | Same logic with intact cells on the shared lines. VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+| `loss`, `lossf`, `lossb` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
 are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)

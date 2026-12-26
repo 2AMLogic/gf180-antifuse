@@ -171,15 +171,19 @@ def render(prov, results, limits, versions, hashes):
     ]
     for name, limit in limits.items():
         peaks = []
-        for kind, prefix in (
-            ("dc", "pre_"),
-            ("dc", "post_"),
-            ("tran", ""),
-            ("loss", ""),
+        for kinds, prefix in (
+            (("dc",), "pre_"),
+            (("dc",), "post_"),
+            (("tran",), ""),
+            (bench.LOSS_KINDS, ""),
         ):
             peaks.append(
                 max(
-                    ((r["values"][prefix + name], corner(r)) for r in valid[kind]),
+                    (
+                        (r["values"][prefix + name], corner(r))
+                        for kind in kinds
+                        for r in valid[kind]
+                    ),
                     default=(-1, "—"),
                 )
             )
@@ -196,8 +200,13 @@ def render(prov, results, limits, versions, hashes):
             "the peak followed by its corner. See the method for timing."
         ),
         "",
-        "| Metric | DC | Pulse | Supply loss |",
-        "|---|---|---|---|",
+        (
+            "Loss is with intact cells, lossf with 21 formed peers and lossb with "
+            "the addressed bit formed too."
+        ),
+        "",
+        "| Metric | " + " | ".join(bench.KINDS) + " |",
+        "|---" * (len(bench.KINDS) + 1) + "|",
     ]
     probes = {
         k
@@ -281,7 +290,8 @@ def render(prov, results, limits, versions, hashes):
         "## Corner ledger",
         "",
         (
-            "Status in DC / pulse / loss order. DC losses are VPP − PL + CN with 0 and 21 formed peers. "
+            "Status in DC / pulse / loss / lossf / lossb order. Loss test peak is the highest "
+            "of the three loss sequences with complete measurements. DC losses are VPP − PL + CN with 0 and 21 formed peers. "
             "DC currents are the highest pre and post values across patterns. Pulse V is oxide voltage "
             "1 µs after select begins. Peaks are macro VPP currents over the entire transient."
         ),
@@ -293,7 +303,8 @@ def render(prov, results, limits, versions, hashes):
         "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for group in zip(*(results[k] for k in bench.KINDS), strict=True):
-        dc, pulse, loss = (r.get("values") for r in group)
+        dc, pulse, *losses = (r.get("values") for r in group)
+        loss = [v["peak"] for v in losses if v]
         fields = [corner(group[0]), " / ".join(r["status"] for r in group)]
         data = []
         if dc:
@@ -307,7 +318,7 @@ def render(prov, results, limits, versions, hashes):
         data += [
             pulse["pulse"] if pulse else None,
             pulse["peak"] * 1e6 if pulse else None,
-            loss["peak"] * 1e6 if loss else None,
+            max(loss) * 1e6 if loss else None,
         ]
         fields += ["—" if x is None else f"{x:.6g}" for x in data]
         lines.append("| " + " | ".join(fields) + " |")

@@ -18,7 +18,10 @@ SUPPLIES = list(itertools.product((3.0, 3.3, 3.6), (8.09, 8.49, 8.5, 8.75)))
 # State index in the DC sweep. Filament resistance from breakdown_params.spice
 # (median 10k, ln sigma 0.7). No yield or kinetics inferred.
 RF_LOW = 1e4 * math.exp(-2.1)
-KINDS = ("dc", "tran", "loss")
+# The three loss sequences drop VPP with intact cells, with 21 formed peers on
+# the plate, and with the addressed bit formed as well.
+LOSS_KINDS = ("loss", "lossf", "lossb")
+KINDS = ("dc", "tran", *LOSS_KINDS)
 # n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
 # layer 21/0). The cascode well also holds the MID clamp: two such wells are
 # assumed. The macro wells are not drawn.
@@ -70,10 +73,10 @@ def stimulus(kind):
         "Bground gndbl 0 V='v(reset)*(1-v(r))'",
         "Vearly early 0 PWL(0 1 6.90u 1 6.92u 0 11.125u 0 11.145u 1)",
         "Bclear clear 0 V='v(vdd)*v(early)*(1-v(r))'",
-        "Vused used 0 1" if kind == "tran" else "Vused used 0 0",
+        "Vused used 0 0" if kind == "loss" else "Vused used 0 1",
         f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / RF_LOW})"
         if kind == "tran"
-        else "Vgfil gfil 0 0",
+        else f"Vgfil gfil 0 {1 / RF_LOW if kind == 'lossb' else 0}",
     ]
 
 
@@ -168,6 +171,7 @@ def deck(process, kind, variant_dir):
         the stock shuttle DRC deck. ``cas`` is the shared VPP/2 tap.
         """
         rail, pg, sink, pl, wl = [p + n for n in ("hv", "pg", "sink", "pl", "wl")]
+        fs = p + "fs"
         lines.append(f"V{p}feed rail {rail} 0")
         lines.append(f"V{p}bias {rail} {p}bias 0")
         chain(p + "div", [p + "bias", pg, p + "tap", sink], 80)
@@ -186,10 +190,14 @@ def deck(process, kind, variant_dir):
         lines.append(f"V{p}ball {p}end {pl} 0")
         mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
         chain(p + "feedr", [rail, p + "f1", p + "f2", p + "f3"], 40)
-        mos(p + "follow", f"{p}f3 {enable} {wl} 0", "nfet_10v0_asym")
+        mos(p + "follow", f"{p}f3 {enable} {fs} 0", "nfet_10v0_asym")
+        # Falling VPP couples WL below ground through formed peers. The series
+        # resistor and the bleeder on the follower side keep that excursion off
+        # the follower's gate. No DC current flows in the resistor when driven.
+        chain(p + "iso", [fs, wl], 80)
         mos(p + "read", f"{wl} {read_b} vdd vdd", "pfet_06v0")
         mos(p + "clear", f"{wl} {clear} 0 0", "nfet_06v0", 24)
-        chain(p + "bleed", [wl, "0"], 120, "0")
+        chain(p + "bleed", [fs, "0"], 120, "0")
         lines.extend(
             [
                 f"V{p}well {pl} {p}well 0",
@@ -246,14 +254,14 @@ def deck(process, kind, variant_dir):
             "Fpeerwl wl 0 Vpeerwl 20",
         ]
     )
-    cell("col", "colcn", "uwl", "colbl", "upl", "1e-4" if kind != "loss" else "0")
+    cell("col", "colcn", "uwl", "colbl", "upl", "0" if kind in LOSS_KINDS else "1e-4")
     cell(
         "other",
         "othercn",
         "otherwl",
         "otherbl",
         "otherpl",
-        "1e-4" if kind != "loss" else "0",
+        "0" if kind in LOSS_KINDS else "1e-4",
     )
     lines.extend(
         [

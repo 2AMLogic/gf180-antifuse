@@ -10,15 +10,17 @@ definitions stay unchanged. No exception for 6 V overstress is taken.
 > capacitors on its CAS tap.
 > Sections 2–4, including every voltage, loss, current and corner count, and
 > the linked record still describe the earlier 2 kΩ/sq, 10 V PMOS circuit.
-> The revised circuit's 720-point fleet grid has not been recorded: the fleet
-> refused run `20261226-082301-2cb2101` for lack of vCPU capacity.
+> The revised circuit's fleet grid, now 1200 points in five benches, has not
+> been recorded.
 >
-> Local single-corner spot checks of the current circuit passed every screen:
-> DC, pulse and supply loss at typical 27 °C 3.3/8.09 V and FF 125 °C
-> 3.6/8.75 V, and all three at SS −40 °C 3/8.75 V. They are not a PVT result.
-> In the first two and the SS DC run, the added n-well junctions reached
-> 8.75 V reverse (10 V provisional screen) and at most 31 mV forward (no
-> qualified limit).
+> Local single-corner spot checks passed every screen for the pulse and for
+> supply loss with 21 formed peers at SS and FS −40 °C and FF 125 °C, all
+> 3.6/8.75 V. They are not a PVT result.
+>
+> **Open: supply loss after the addressed bit has formed** (`lossb`). It
+> passed at FF 125 °C 3.6/8.75 V and SS −40 °C 3/8.09 V. ngspice aborted with
+> a timestep error at SS and FS −40 °C, 3.6/8.75 V, so those corners have no
+> voltage result.
 
 **Decision.** Drive the selected word's PL high through a segmented
 ballast. Sink the addressed BL. Use a 10 V drain-extended NMOS for access,
@@ -91,7 +93,7 @@ the 5/6 V and deep n-well options. Verify terminal C in extraction.
 |---|---|
 | PL level shift | Three equal 80 sections from VPP to the extended drain of `shift` (10 V N, gate VDD). Its source goes through `switch` (6 V N, gate select) to ground. The first tap PG drives `pass`. Select sinks the chain, giving about VPP/3 of P overdrive. Deselect pulls PG back to its source through the first section. |
 | PL select | Two series 6 V P, W = 8 µm each. `pass` (source and well VPP, gate PG, drain MID), then `casc` (source and own n-well MID, gate CAS, drain TOP). Three 36 sections from TOP to PL, `clamp` (10 V N, drain PL) to VSS. |
-| WL | VPP through three 40 sections to the drain of `follow` (10 V N, gate select). Source WL has a 120 section to VSS. The series feed limits charging current when the plate collapses. The bleed damps gate coupling. `read` (6 V P) pulls up from VDD during read. `clear` (24 µm 6 V N) resets WL. |
+| WL | VPP through three 40 sections to the drain of `follow` (10 V N, gate select). The source has a 120 section to VSS and an 80 section to WL (well at VDD). The series feed limits charging current when the plate collapses. The source section and bleed keep a negative WL excursion off the follower gate. `read` (6 V P) pulls up from VDD during read. `clear` (24 µm 6 V N) resets WL. |
 | BL | `bllow` or `inhlow` (12 µm 6 V N) returns the line. For inhibit, a 12 µm 6 V P above a 16 section and a 4 µm 6 V N below a 64 section drive the junction of the two resistors. This leaves headroom for negative CN coupling on release. The 6 V N read switch is off during the pulse. |
 | Disconnected VPP and CAS | One global string of four 300 sections to VSS discharges the pin. Its middle tap CAS, VPP/2, biases all 512 `casc` gates and draws no DC gate current. One global capacitive divider, 30 pF from VPP to CAS and 10 pF from CAS to VSS, lets CAS follow the rail edges. The off gate PG has a DC path to its own source even with the pin disconnected. |
 
@@ -115,6 +117,14 @@ rating, area and extracted value are open for #932.
 Each `casc` n-well is tied to MID, so it is
 separate from the VPP well of `pass`. The cascode has not been drawn or
 run through DRC and LVS.
+
+**Why the follower source resistor.** When VPP falls during a request with
+formed peers on the plate, coupling pulls WL below ground. With the follower
+source on WL, SS, −40 °C, 3.6/8.75 V put 4.085 V on its gate against the 4 V
+screen. With the 80 section the same probe gives 3.853 V gate–source and
+3.852 V reverse gate–drain. No DC current flows in the section while the word
+line is driven. A heavier WL bleed or a shorter feed also cleared the screen,
+but cost programming current or raised the pulse peak above 250 µA.
 
 Drive every logic-controlled gate to VDD or VSS. PG always has a resistive
 drive. With VDD valid, release the read path before releasing the PL clamp,

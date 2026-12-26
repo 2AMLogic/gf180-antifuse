@@ -40,9 +40,10 @@ class CompactBias(unittest.TestCase):
         results["dc"][0]["status"] = "incomplete"
         text = record.render(PROV, results, limits, [], {})
         self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
-        self.assertEqual(text.count("missing / missing / missing"), 47)
+        self.assertEqual(text.count(" / ".join(["missing"] * len(bias.KINDS))), 47)
         self.assertIn(
-            "incomplete / missing / missing | — | — | — | — | — | — | — |", text
+            "incomplete / missing / missing / missing / missing | — | — | — | — | — | — | — |",
+            text,
         )
         self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
 
@@ -85,6 +86,27 @@ class CompactBias(unittest.TestCase):
                 zip(supply["vdd"], supply["vamp"]),
                 [(v, p) for v in (3, 3.3, 3.6) for p in (8.09, 8.49, 8.5, 8.75)],
             )
+
+    def test_loss_sequences_cover_each_formation_state(self):
+        for kind, used, formed in (
+            ("loss", 0, False),
+            ("lossf", 1, False),
+            ("lossb", 1, True),
+        ):
+            body, _, _ = bias.deck("ss", kind, VARIANT)
+            self.assertIn(f"Vused used 0 {used}\n", body)
+            conductance = 1 / bias.RF_LOW if formed else 0
+            self.assertIn(f"Vgfil gfil 0 {conductance}\n", body)
+            self.assertIn("Vramp ramp 0 PWL(0 0 7.25u", body)
+
+    def test_follower_is_isolated_from_the_word_line(self):
+        body, _, limits = bias.deck("ss", "lossf", VARIANT)
+        for p in ("", "u"):
+            self.assertIn(f"X{p}follow {p}f3 ", body)
+            self.assertIn(f" {p}fs 0 nfet_10v0_asym", body)
+            self.assertIn(f"X{p}iso0 {p}fs {p}wl vdd ppolyf_u_1k_6p0", body)
+            self.assertIn(f"X{p}bleed0 {p}fs 0 0 ppolyf_u_1k_6p0", body)
+            self.assertEqual(limits[f"{p}follow_gs"], 4)
 
     def test_extended_drain_and_six_pairs(self):
         body, _, limits = bias.deck("ss", "tran", VARIANT)
@@ -240,22 +262,28 @@ class PreSelectEdge(unittest.TestCase):
     """One simulated corner. The rail ramps to 8.75 V while select is low."""
 
     def test_six_volt_pairs_hold_through_both_rail_sequences(self):
-        paths = installed_pdk()
         for kind in ("tran", "loss"):
-            body, request, limits = bias.deck("ss", kind, paths.variant_dir)
-            request["backend"] = "local"
-            request["corners"]["temperature_c"] = [-40]
-            request["corners"]["supply_v"] = {"vdd": [3.0], "vamp": [8.75]}
-            with tempfile.TemporaryDirectory() as tmp:
-                directory = Path(tmp)
-                (directory / "body.spice").write_text(body)
-                (directory / "request.json").write_text(json.dumps(request))
-                result = klt.run_klt_or_exit(
-                    directory / "request.json",
-                    directory / ".work",
-                    "local",
-                    env=bias.sim_env(paths),
-                )
-            rows = bias.decode(request, limits, result)
-            (row,) = [r for r in rows if r["status"] != "missing"]
-            self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)
+            self.assert_within_screens(kind, 3.0)
+
+    def test_follower_holds_when_vpp_falls_with_formed_peers(self):
+        self.assert_within_screens("lossf", 3.6)
+
+    def assert_within_screens(self, kind, vdd):
+        paths = installed_pdk()
+        body, request, limits = bias.deck("ss", kind, paths.variant_dir)
+        request["backend"] = "local"
+        request["corners"]["temperature_c"] = [-40]
+        request["corners"]["supply_v"] = {"vdd": [vdd], "vamp": [8.75]}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "body.spice").write_text(body)
+            (directory / "request.json").write_text(json.dumps(request))
+            result = klt.run_klt_or_exit(
+                directory / "request.json",
+                directory / ".work",
+                "local",
+                env=bias.sim_env(paths),
+            )
+        rows = bias.decode(request, limits, result)
+        (row,) = [r for r in rows if r["status"] != "missing"]
+        self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)
