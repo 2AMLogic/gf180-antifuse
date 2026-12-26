@@ -1,207 +1,559 @@
-# Draft: compact macro programming bias (evidence pending)
+# Decision Record (PROPOSED): Compact Macro Programming Bias, Limiter and Pre-Breakdown Drop
 
-**Status** DRAFT, 2026-12-26. **Not submitted for ratification.** Work toward
-part 3 of #922 (#925, still open). It concerns only the
-[512 × 22 compact macro](compact-macro-decision.md). The characterization
-array, splits, Run 3 and the ratified candidate definitions stay unchanged.
-No exception for 6 V overstress is taken.
+**Status**: PROPOSED, for operator ratification. Design-stage decision record,
+part 3 of #922 (issue #925). It chooses the bias scheme, the access device,
+the selectors and level shifters of the
+[512 × 22 compact macro](compact-macro-decision.md), sizes the limiter, and
+records what every surviving device sees over PVT. The evidence is one batch
+record, [`20261226-154523-aacd2bb`](../sim/compact-macro-bias/records/20261226-154523-aacd2bb.md),
+made with the [bench](../sim/compact-macro-bias/README.md). It relaxes, amends
+and reinterprets no ratified line of `spec/cell-candidates.md`,
+`spec/architecture.md` or any other record, and takes no exception for 6 V
+overstress. The characterization array, its splits, Run 3 and the ratified
+candidate definitions are unchanged. #926 to #932 build against it.
+**Date**: 2026-12-26
+**Scope**: Bias scheme, device flavors and sizes in the program path, the
+limiter, and the supply current the pump must give. Not decided here: yield,
+formation kinetics and the oxide voltage's time dependence (#926), disturb
+(#927), read margin and the sense path beyond the isolation switches (#928),
+layout (#929, #930, #933, #934) and the control circuit (#932).
 
-**No PVT evidence exists for the circuit below.** Nothing here is an input to
-#929 or #932, and no dimension, limit or edge rate is handed to them. Voltages
-quoted in section 1 are local single-corner probes used to choose the circuit.
-The only [checked-in record](../sim/compact-macro-bias/records/20261226-053139-e7c79a2.md)
-is of an earlier circuit (2 kΩ/sq resistors, a 10 V PMOS switch) and supports
-no statement here.
+**Basis.** Statements about this tree were read at `aacd2bb1` on 2026-12-26;
+re-verify before relying on one. The `VPP` figures are quoted from #922 and
+were not re-checked against the pump repository.
 
-Before this can be proposed:
+**Kinds of figure in this record.** A **recorded** value is the record's
+extreme over the grid of section 3, with its corner. A **quoted** value is
+#922's. A **derived** value is arithmetic on those. A **target** is a bound a
+later part is measured against. An **assumed** value is a bench input: the
+[filament medians, spread and completion time](../design/breakdown/breakdown_params.spice),
+the drawn 1.232 fF area proxy for the capacitor, the ideal CAS capacitors, the
+plate shunt and the well areas. Assumed values are not gf180 numbers.
 
-- the six-bench, 1440-point batch grid on the current circuit, recorded;
-- terminal-pair tables, the 8.5 V / 85 °C intact-cell loss and the pump
-  budget written from that record;
-- the formed-bit supply loss (`lossb`) established at −40 °C. With the stock
-  well diode some corners abort with a timestep error, so their terminal
-  stresses are **not established**. `lossbs` raises one capacitance parameter
-  as a sensitivity measurement and can read well forward voltage low
-  ([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)).
-  It needs the full grid beside `lossb`, compared corner by corner.
+## 1. Answer
 
-**Candidate approach.** Drive the selected word's PL high through a segmented
-ballast. Sink the addressed BL. Use a 10 V drain-extended NMOS for access,
-with its **drain at CN**. Keep the thin-oxide Candidate 1 storage element.
-An already formed bit on that PL can put 8.75 V on CN while the addressed
-bit is still intact. Limiting current in the addressed bit alone cannot
-protect a 6 V neighbour.
+| Item | Decision | Section |
+|---|---|---|
+| Scheme | PL-driven. The selected word's plate line rises to `VPP` through a segmented ballast; its word line is driven by a source follower; the addressed BL is sunk and the other 21 BLs of the word sit at a divider from `VDD`. Plate lines are cut per word, so `VPP` reaches one word's 22 cells | 2 |
+| Access device | `nfet_10v0_asym`, 8/0.6 µm in two fingers, drain at CN, on the Candidate 1 thin-oxide capacitor. No 6 V device carries `VPP` alone | 2, 3 |
+| Selectors and level shifters | 6 V devices only, with a 10 V drain-extended NMOS wherever a `VDD`-driven gate sits above `VPP`/2. The high-side switch is two series 6 V PMOS on a shared `VPP`/2 tap. Every gate has a DC drive, on or off | 2 |
+| Ratings | Every graded terminal pair stays inside its screen at every recorded corner: 284 pairs on 69 devices, before and after breakdown, selected and unselected | 3 |
+| Limiter | Three 36-square `ppolyf_u_1k_6p0` sections: 83 to 144 kΩ recorded. At least 105 µA into a short at the lowest | 4 |
+| Loss before breakdown | At 8.5 V and 85 °C, 3.3 to 7.2 µV with intact neighbours and 17.7 to 20.6 µV with 21 formed neighbours, at DC. 1 µs after select the intact oxide is 0.01 to 0.48 V below `VPP`, the worst at ss, −40 °C | 4 |
+| Pump current | 39 to 81 µA at DC before breakdown; 118 to 191 µA over the pulse; 153 to 200 µA peak including the edges | 5 |
+| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. The formed-bit fall is recorded for the typical process only, and its −40 °C corners do not converge; `lossbs` was not run | 6 |
+| Higher set point | Not covered. At `VDD` = 3.0 V, 9 V on `VPP` uses the whole 6 V screen of the high-side resistor ends | 4 |
+| Word-select edge | Not faster than 200 ns from 0 to `VDD` or back, until #932 shows otherwise. The feed resistor's margin is 0.12 V at that edge | 2, 3, 8 |
 
-## 1. Array and drive
+## 2. Array and drive
 
 Keep the 64 × 176 organization, two blocks of 88, each with 64 local row
-pre-drivers. Each row selects one of four independent final WL/PL drivers
-per block. There are 512 final drivers. Never connect two words' plates.
-Use 176 BL returns, inhibit networks and isolated read taps. Decode and
-latch the address in VDD logic per [the protocol](compact-macro-decision.md#4-control-protocol).
+pre-drivers. Each row selects one of four independent final WL/PL drivers per
+block, so there are 512 final drivers. Never connect two words' plates. Use
+176 BL returns, inhibit networks and isolated read taps. Decode and latch the
+address in `VDD` logic per [the protocol](compact-macro-decision.md#4-control-protocol).
 
 | Operation | PL | WL | BL | VB |
 |---|---|---|---|---|
-| Addressed bit | Ballasted VPP | Source follower enabled | Pulled to VSS | VSS |
-| Other 21 in word | Same | Same | Switched divider from VDD | VSS |
+| Addressed bit | Ballasted `VPP` | Source follower enabled | Pulled to VSS | VSS |
+| Other 21 in word | Same | Same | Switched divider from `VDD` | VSS |
 | Other 63 on addressed BL | Clamped low | Low | Same return | VSS |
 | Other rows on inhibited columns | Clamped low | Low | Same divider | VSS |
 | Other seven column groups | Clamped low | Low | Low | VSS |
-| Read | Clamped low | Selected word pulled up from VDD | Its 22 BLs connected to separate sense inputs | VSS |
+| Read | Clamped low | Selected word pulled up from `VDD` | Its 22 BLs connected to separate sense inputs | VSS |
 | Idle | Clamped low | Low | Low | VSS |
+
+So the class that shares `VPP` with the addressed cell is the first of
+[section 2.5 of the organization record](compact-macro-decision.md#25-shared-lines-and-a-programming-session):
+21 cells per word. #927 reports their disturb on its own.
 
 ### Cell and pitch implications (not yet a handoff)
 
-Use `cap_nmos_03v3` W/L = 1/0.28 µm, gate CN. The access
-`nfet_10v0_asym` is 8/0.6 µm total, two 4 µm fingers, gate WL, sources BL,
-bulk VB. Route the centre drift drain to CN. The [two-finger PCell
-precedent](../layout/README.md#sourcedrain-assignment-deliberate) faces
-the opposite way in Candidate 2. Do not exchange D and S on this device.
+Use `cap_nmos_03v3` W/L = 1/0.28 µm, gate CN. The access `nfet_10v0_asym`
+is 8/0.6 µm total, two 4 µm fingers, gate WL, sources BL, bulk VB. Route the
+centre drift drain to CN. The [two-finger PCell precedent](../layout/README.md#sourcedrain-assignment-deliberate)
+faces the opposite way in Candidate 2. Do not exchange D and S on this device.
 
-The [#924 pitch](../layout/compact_cell_pitch/README.md) of
-7.315 × 3.905 µm and its 0.322 mm² estimate would **no longer apply** if this circuit is adopted.
-Besides the access change, the original cell straps the capacitor
-diffusions to PL but its tap to VB. For positive PL, isolate the capacitor
-p-well in a deep n-well per word, tie both wells and both diffusions to
-PL, and keep the access bulk at VSS. This avoids putting the programming
-voltage across a 3.3 V diffusion-to-substrate junction. The deep-well
-junction to substrate now sees PL. No shared tap across words or to VB.
-Re-establish the pitch, area, well isolation, native DRC and LVS.
-An isolated plate that cannot be built and verified this way reopens this
-decision. No size or design-rule exception is assumed.
+The [#924 pitch](../layout/compact_cell_pitch/README.md) of 7.315 × 3.905 µm
+and its 0.322 mm² estimate assume the 6.0 V Minimum access device and would
+**no longer apply** if this circuit is adopted; #929 has been told. Besides
+the access change, the original cell straps the capacitor diffusions to PL
+but its tap to VB. For positive PL, isolate the capacitor p-well in a deep
+n-well per word, tie both wells and both diffusions to PL, and keep the
+access bulk at VSS. This avoids putting the programming voltage across a
+3.3 V diffusion-to-substrate junction. The deep-well junction to substrate
+now sees PL. No shared tap across words or to VB. Re-establish the pitch,
+area, well isolation, native DRC and LVS. An isolated plate that cannot be
+built and verified this way reopens this decision. No size or design-rule
+exception is assumed.
 
 ### Driver circuit
 
 The names match the [bench generator](../sim/compact-macro-bias/run_experiment.py).
-Access instances `bit` and `peer` share the active word. `col` and
-`other` share the return and inhibit BLs respectively, with a different
-word. `far` shares neither. Prefix `u` denotes a deselected word driver.
-All 10 V devices use
-two fingers at L = 0.6 µm and W = 8 µm total except `clamp` at 24 µm.
-The 6 V devices use L = 0.7 µm N or 0.55 µm P, W = 4 µm unless stated.
-All resistor sections are `ppolyf_u_1k_6p0`, W = 1 µm, matching the
+Access instances `bit` and `peer` share the active word. `col` and `other`
+share the return and inhibit BLs respectively, with a different word. `far`
+shares neither. Prefix `u` denotes a deselected word driver. All 10 V devices
+use two fingers at L = 0.6 µm and W = 8 µm total except `clamp` at 24 µm. The
+6 V devices use L = 0.7 µm N or 0.55 µm P, W = 4 µm unless stated. All
+resistor sections are `ppolyf_u_1k_6p0`, W = 1 µm, matching the
 [`poly_res=1k` wafer option](run3-macro-1k-and-hv10-pullup-decision.md).
 Lengths below are in µm. Use the isolated high-Rs poly option with the well
-at VDD for the high-side strings. The low-side strings use VSS. The pinned KLayout
-PCell `ppolyf_u_high_Rs_resistor` in `klayout_api_cells/res.py` provides
-the 5/6 V and deep n-well options. Verify terminal C in extraction.
+at `VDD` for the high-side strings. The low-side strings use VSS. The pinned
+KLayout PCell `ppolyf_u_high_Rs_resistor` in `klayout_api_cells/res.py`
+provides the 5/6 V and deep n-well options. Verify terminal C in extraction.
 
 | Function | Connection and sizing |
 |---|---|
-| PL level shift | Three equal 80 sections from VPP to the extended drain of `shift` (10 V N, gate VDD). Its source goes through `switch` (6 V N, gate select) to ground. The first tap PG drives `pass`. Select sinks the chain, giving about VPP/3 of P overdrive. Deselect pulls PG back to its source through the first section. |
-| PL select | Two series 6 V P, W = 8 µm each. `pass` (source and well VPP, gate PG, drain MID), then `casc` (source and own n-well MID, gate CAS, drain TOP). Three 36 sections from TOP to PL, `clamp` (10 V N, drain PL) to VSS. |
-| WL | VPP through three 40 sections to the drain of `follow` (10 V N, gate select). The source has a 120 section to VSS and an 80 section to WL (well at VDD). The series feed limits charging current when the plate collapses. The source section and bleed keep a negative WL excursion off the follower gate. `read` (6 V P) pulls up from VDD during read. `clear` (24 µm 6 V N) resets WL. |
+| PL level shift | Three equal 80 sections from `VPP` to the extended drain of `shift` (10 V N, gate `VDD`). Its source goes through `switch` (6 V N, gate select) to ground. The first tap PG drives `pass`. Select sinks the chain, giving about `VPP`/3 of P overdrive. Deselect pulls PG back to its source through the first section. |
+| PL select | Two series 6 V P, W = 8 µm each. `pass` (source and well `VPP`, gate PG, drain MID), then `casc` (source and own n-well MID, gate CAS, drain TOP). Three 36 sections from TOP to PL, `clamp` (10 V N, drain PL) to VSS. |
+| WL | `VPP` through three 40 sections to the drain of `follow` (10 V N, gate select). The source has a 120 section to VSS and an 80 section to WL (well at `VDD`). The series feed limits charging current when the plate collapses. The source section and bleed keep a negative WL excursion off the follower gate. `read` (6 V P) pulls up from `VDD` during read. `clear` (24 µm 6 V N) resets WL. |
 | BL | `bllow` or `inhlow` (12 µm 6 V N) returns the line. For inhibit, a 12 µm 6 V P above a 16 section and a 4 µm 6 V N below a 64 section drive the junction of the two resistors. This leaves headroom for negative CN coupling on release. The 6 V N read switch is off during the pulse. |
-| Disconnected VPP and CAS | One global string of four 300 sections to VSS discharges the pin. Its middle tap CAS, VPP/2, biases all 512 `casc` gates and draws no DC gate current. One global capacitive divider, 30 pF from VPP to CAS and 10 pF from CAS to VSS, lets CAS follow the rail edges. The off gate PG has a DC path to its own source even with the pin disconnected. |
+| Disconnected `VPP` and CAS | One global string of four 300 sections to VSS discharges the pin. Its middle tap CAS, `VPP`/2, biases all 512 `casc` gates and draws no DC gate current. One global capacitive divider, 30 pF from `VPP` to CAS and 10 pF from CAS to VSS, lets CAS follow the rail edges. The off gate PG has a DC path to its own source even with the pin disconnected. |
 
 **Why a 6 V cascode.** The stock shuttle deck cannot pass a `pfet_10v0_asym`
-(MDN.17 against MDN.10e and MDP.9d, [documented
-here](run3-macro-1k-and-hv10-pullup-decision.md#1-premise-and-operator-ruling)),
-and one 6 V P cannot block VPP. With the driver off, MID rests near CAS plus
+(MDN.17 against MDN.10e and MDP.9d, [documented here](run3-macro-1k-and-hv10-pullup-decision.md#1-premise-and-operator-ruling)),
+and one 6 V P cannot block `VPP`. With the driver off, MID rests near CAS plus
 a PMOS threshold and the two devices share the rail. With it on, `casc` has
-about VPP/2 of gate overdrive. `hold`, a diode-connected 6 V P (W = 4 µm)
-in the MID well, charges MID from CAS.
+about `VPP`/2 of gate overdrive. `hold`, a diode-connected 6 V P (W = 4 µm)
+in the MID well, charges MID from CAS. The record gives `pass` and `casc`
+drain-to-source peaks of 5.10 V and 5.37 V against 6 V.
 
 **Why the CAS capacitors.** The resistor string alone cannot charge 512
 cascode gates and MID wells during a rail ramp. CAS then lags, and at SS,
 −40 °C the deselected pass device saw 7.57 V on a 6 µs ramp before select.
 The upper capacitor is larger because the driver load sits in parallel with
-the lower one. Single-corner probes at SS, −40 °C, 3/8.75 V also stayed
-inside every screen at 20/5 pF and 40/20 pF. Both are ideal capacitors in the
-bench, with a 6 V screen each. Their construction (for example stock MIM),
-rating, area and extracted value are open for #932.
+the lower one. Both are ideal capacitors in the bench, with a 6 V screen each.
+Their construction (for example stock MIM), rating, area and extracted value
+are open for #932.
 
-Each `casc` n-well is tied to MID, so it is
-separate from the VPP well of `pass`. The cascode has not been drawn or
-run through DRC and LVS.
+Each `casc` n-well is tied to MID, so it is separate from the `VPP` well of
+`pass`. The cascode has not been drawn or run through DRC and LVS.
 
-**Why the follower source resistor.** When VPP falls during a request with
+**Why the follower source resistor.** When `VPP` falls during a request with
 formed peers on the plate, coupling pulls WL below ground. With the follower
 source on WL, SS, −40 °C, 3.6/8.75 V put 4.085 V on its gate against the 4 V
-screen. With the 80 section the same probe gives 3.853 V gate–source and
-3.852 V reverse gate–drain. While the follower drives the word line, the
-section carries no DC load current. During read the WL pull-up drives a DC
-path through the section and the 120-square bleeder, which is a VDD load: a
-settled probe at SS, −40 °C, VDD 3.6 V, VPP 8.75 V gave WL 3.57036 V, FS
-2.14141 V and 13.4408 µA from WL to FS. A heavier WL bleed or a shorter feed also cleared the screen,
-but cost programming current or raised the pulse peak above 250 µA.
+screen. With the 80 section the follower's reverse gate-to-drain peak is
+3.85 V over the grid, at ss, −40 °C, 3.6/8.75 V while `VPP` falls with formed
+peers on the plate (section 3). While the follower drives the word line,
+the section carries no DC load current. During read the WL pull-up drives a
+DC path through the section and the 120-square bleeder, which is a `VDD`
+load: a settled probe at SS, −40 °C, `VDD` 3.6 V, `VPP` 8.75 V gave WL
+3.57036 V, FS 2.14141 V and 13.4408 µA from WL to FS. A heavier WL bleed or
+a shorter feed also cleared the screen, but cost programming current or
+raised the pulse peak above 250 µA.
 
 **Word-select edge assumed by the benches.** The final word-select node, which
-drives the `shift` path and the `follow` gate, does not cross 0 to VDD (or back) in
-less than **200 ns** in any bench. That is at most
-18 V/µs at VDD = 3.6 V for a linear edge. A faster rise
-couples through the follower's gate–drain capacitance and lifts the last feed
-resistor further above its well. At SS, −40 °C, VDD 3.0 V, VPP 8.75 V that
-resistor end-to-well voltage is 6.47 V with a 20 ns rise, 6.05 V with 80 ns,
-5.96 V with 120 ns and 5.88 V with 200 ns, against the 6 V screen. The margin
-at 200 ns is 0.12 V at that one corner. Whether 200 ns is a sufficient limit
-over PVT is not established. A limit, if adopted, would belong in the
-pre-driver: the pad-side controller cannot be relied on to provide it.
+drives the `shift` path and the `follow` gate, does not cross 0 to `VDD` (or
+back) in less than **200 ns** in any bench. That is at most 18 V/µs at
+`VDD` = 3.6 V for a linear edge. A faster rise couples through the
+follower's gate–drain capacitance and lifts the last feed resistor further
+above its well. At SS, −40 °C, `VDD` 3.0 V, `VPP` 8.75 V that end-to-well
+voltage is 6.47 V with a 20 ns rise, 6.05 V with 80 ns, 5.96 V with 120 ns
+and 5.88 V with 200 ns, against the 6 V screen. Over the grid the margin at
+200 ns is 0.12 V (section 3). Whether 200 ns is a sufficient limit over PVT
+is established only for the edges the benches drive. A limit, if adopted,
+belongs in the pre-driver: the pad-side controller cannot be relied on to
+provide it.
 
-Drive every logic-controlled gate to VDD or VSS. PG always has a resistive
-drive. With VDD valid, release the read path before releasing the PL clamp,
+Drive every logic-controlled gate to `VDD` or VSS. PG always has a resistive
+drive. With `VDD` valid, release the read path before releasing the PL clamp,
 then assert bit inhibit and word select. On release turn select off, clear
 WL, then clamp PL and restore BL idle levels. Keep BUSY high until these
-settle. Keep PL clamped throughout read, even when VPP is at zero. This
-avoids tying a VDD-driven read switch drain directly to a VPP well.
-The [test timings](../sim/compact-macro-bias/README.md) exercise this
-order. A driver would also have to implement non-overlap and be checked for
-actual slew and recovery.
-#928 owns the read circuit beyond the isolation switches.
+settle. Keep PL clamped throughout read, even when `VPP` is at zero. This
+avoids tying a `VDD`-driven read switch drain directly to a `VPP` well. The
+[test timings](../sim/compact-macro-bias/README.md) exercise this order. A
+driver would also have to implement non-overlap and be checked for actual
+slew and recovery. #928 owns the read circuit beyond the isolation switches.
 
-## 2. Limiter and intact cell loss
+## 3. What every device sees over PVT
 
-The [parent supply figures](compact-macro-decision.md#5-vpp) give
-8.09–8.75 V at **250 µA**. The 10 µA observation covers just one corner.
-The design target is 110 µA from the ballast into a short, reserving current
-for the drivers and leakage. This needs at least 8.75 V / 110 µA = 79.55 kΩ.
-Three 36-square sections of 1 kΩ/sq poly give 108 kΩ by nominal sheet
-resistance. The modelled range over PVT, and so whether the target is met at
-every corner, is **not recorded**. Segmentation reduces the drop per section.
-Both ends relative to the well are tested separately.
+The grid is six benches over typical, ff, ss, fs and sf at −40, 27, 85 and
+125 °C, `VDD` 3.0, 3.3 and 3.6 V, and `VPP` 8.09, 8.49, 8.5 and 8.75 V:
+240 corners per bench, 1,440 in all. The `dc` bench holds the rails and sweeps
+the cell states: intact neighbours and the addressed cell intact, then three
+filament resistances, each with intact and with 21 formed neighbours. Its
+pre and post columns are before and after breakdown. The `tran` bench reads,
+pulses for 4 µs and reads again through the rail edges. Four loss benches
+drop `VPP` with intact cells, with formed peers and with the addressed bit
+formed. The method, the reduced array model and every timing are in the
+[bench notes](../sim/compact-macro-bias/README.md). The record keeps every
+planned corner in its denominator, with a ledger row per corner. Of the
+1,440 corners, **996 are in screen and none is over a screen**. The `dc`,
+`tran`, `loss` and `lossf` benches are complete. The other 444 corners are
+in `lossb` and `lossbs`: the fleet refused those requests within the run's
+budget, and the one `lossb` request that landed does not converge at
+−40 °C (section 6).
 
-The loss is **VPP − (PL − CN) = Iball × (Rswitch + Rlim) + CN**. The bench
-measures both drops directly before dividing by current. Its value at 8.5 V
-and 85 °C for this circuit is **not recorded**.
+| Bench | In screen | Over | Missing or incomplete | Planned |
+|---|---:|---:|---:|---:|
+| dc | 240 | 0 | 0 | 240 |
+| tran | 240 | 0 | 0 | 240 |
+| loss | 240 | 0 | 0 | 240 |
+| lossf | 240 | 0 | 0 | 240 |
+| lossb | 36 | 0 | 204 | 240 |
+| lossbs | 0 | 0 | 240 | 240 |
+| **All benches** | 996 | 0 | 444 | 1440 |
 
-Model limits that will apply to it: the intact oxide is a capacitor only,
-with no DC tunnelling law; the LDMOS models disable gate tunnelling; the DC
-solver has 0.1 pA absolute tolerance and `gmin` = 10⁻¹³ S. No measured
-high-field capacitor leakage, layout leakage or pump source resistance is
-available here. A short pulse also loses charging time (#926).
+The incomplete corners are named in the record's ledger. `lossb` is the formed-bit fall (section 6); its incomplete corners are kept in the denominator and not replaced.
 
-## 3. Supply budget and open questions
+### Terminal pairs
 
-The macro estimate is the selected driver's pin current plus 511 times
-the idle driver's pin current plus the single rail bleeder. This counts
-all 512 PL switches and WL feeds, including the off-state devices.
-It uses the same off-driver load for all words. The [reduced array
-model](../sim/compact-macro-bias/README.md#counting-devices) documents
-that approximation. #931 must repeat with extraction. **No budget is recorded
-for this circuit.**
+Every pair of every device, as an absolute voltage, against the screen of
+section 7. The table gives each device's worst pair over the record's
+columns: DC before and after breakdown, the pulse including read, idle and
+the edges, and the stock-diode supply-loss sequences. The `lossbs` column of
+the record is left out here because it changes one diode parameter. The
+record's own table has all 284 pairs. Prefix `u` is the deselected driver;
+`bit`, `peer`, `col`, `other` and `far` are the access devices of the
+addressed cell, a formed neighbour, a cell on the return, a cell on an
+inhibited column and a cell sharing no line. A resistor's pairs are its two
+ends to each other and each end to its well or substrate.
 
-- The ballast limits the VPP path only. After PL collapses, inhibited
-  columns can feed it from VDD through formed peers, and stored charge
-  bypasses the DC limit during formation. Keep these currents separate in
-  any compliance or filament study.
-- A forced fast rail edge is a voltage stress test. It does not show that
-  the pump maintains the imposed rail under that load.
-- The oxide voltage is time dependent after select (#926).
-- Shared-PL dose on intact peers and disturb over 21 pulses or retries are
-  for #927. A disturb failure reopens inhibition and segmentation.
+| Device | Screen V | Worst pair V | Margin V | Pair | Column | Corner |
+|---|---:|---:|---:|---|---|---|
+| rail0 | 6 | 5.75 | 0.25 | rail0_ac | DC pre | typical 85 3 8.75 |
+| rail1 | 6 | 5.646 | 0.3544 | rail1_bc | Loss | sf 125 3.6 8.75 |
+| rail2 | 6 | 5.646 | 0.3544 | rail2_ac | Loss | sf 125 3.6 8.75 |
+| rail3 | 6 | 4.621 | 1.379 | rail3_ac | Loss | sf 125 3.6 8.75 |
+| castop | 6 | 4.73 | 1.27 | castop | Loss | sf 125 3 8.75 |
+| casbot | 6 | 4.618 | 1.382 | casbot | Loss | fs -40 3.6 8.75 |
+| div0 | 6 | 5.75 | 0.2499 | div0_bc | Pulse | ss 85 3 8.75 |
+| div1 | 6 | 5.75 | 0.2499 | div1_ac | Pulse | ss 85 3 8.75 |
+| div2 | 6 | 5.75 | 0.25 | div2_ac | Pulse | ss 85 3 8.75 |
+| shift | 10 | 8.75 | 1.25 | shift_db | Pulse | ss -40 3 8.75 |
+| switch | 6 | 3.6 | 2.4 | switch_dg | Loss | typical 85 3.6 8.75 |
+| pass | 6 | 5.103 | 0.8968 | pass_ds | Pulse | ss 27 3.6 8.75 |
+| casc | 6 | 5.372 | 0.6283 | casc_ds | Pulse | typical -40 3.6 8.75 |
+| hold | 6 | 4.73 | 1.27 | hold_ds | Loss | sf 125 3 8.75 |
+| lim0 | 6 | 5.75 | 0.25 | lim0_ac | DC pre | typical 85 3 8.75 |
+| lim1 | 6 | 5.75 | 0.25 | lim1_ac | DC pre | typical 85 3 8.75 |
+| lim2 | 6 | 5.75 | 0.25 | lim2_ac | DC pre | typical 85 3 8.75 |
+| clamp | 10 | 8.75 | 1.25 | clamp_ds | DC pre | typical 85 3.6 8.75 |
+| feedr0 | 6 | 5.794 | 0.2065 | feedr0_bc | Pulse | ss -40 3 8.75 |
+| feedr1 | 6 | 5.837 | 0.163 | feedr1_bc | Pulse | ss -40 3 8.75 |
+| feedr2 | 6 | 5.881 | 0.1195 | feedr2_bc | Pulse | ss -40 3 8.75 |
+| follow | 10 | 8.906 | 1.094 | follow_db | Pulse | ss -40 3.6 8.75 |
+| iso0 | 6 | 4.19 | 1.81 | iso0_bc | Loss | ss -40 3.6 8.75 |
+| read | 6 | 4.19 | 1.81 | read_ds | Loss | ss -40 3.6 8.75 |
+| clear | 6 | 3.651 | 2.349 | clear_dg | Loss | ss 85 3.6 8.75 |
+| bleed0 | 6 | 2.27 | 3.73 | bleed0_ab | Loss | fs 125 3.6 8.75 |
+| isolation | 10 | 8.75 | 1.25 | isolation | DC pre | typical 85 3.6 8.75 |
+| pwell | 10 | 8.75 | 1.25 | pwell | DC pre | typical 85 3.6 8.75 |
+| mwell | 10 | 8.75 | 1.25 | mwell | DC pre | typical 85 3.6 8.75 |
+| udiv0 | 6 | 5.75 | 0.25 | udiv0_ac | DC pre | typical 85 3 8.75 |
+| udiv1 | 6 | 5.75 | 0.25 | udiv1_ac | DC pre | typical 85 3 8.75 |
+| udiv2 | 6 | 5.75 | 0.25 | udiv2_ac | DC pre | typical 85 3 8.75 |
+| ushift | 10 | 8.75 | 1.25 | ushift_db | DC pre | typical 85 3.6 8.75 |
+| uswitch | 6 | 2.845 | 3.155 | uswitch_ds | DC pre | fs 27 3.6 8.75 |
+| upass | 6 | 5.154 | 0.8461 | upass_ds | Loss | ss 27 3.6 8.75 |
+| ucasc | 6 | 4.614 | 1.386 | ucasc_dg | Loss | fs -40 3.6 8.75 |
+| uhold | 6 | 2.033 | 3.967 | uhold_ds | Loss | sf 125 3 8.75 |
+| ulim0 | 6 | 3.641 | 2.359 | ulim0_ac | Loss | ss -40 3.6 8.75 |
+| ulim1 | 6 | 3.628 | 2.372 | ulim1_ac | Loss | ss -40 3.6 8.75 |
+| ulim2 | 6 | 3.614 | 2.386 | ulim2_ac | Loss | ss -40 3.6 8.75 |
+| uclamp | 10 | 3.602 | 6.398 | uclamp_dg | Pulse | ss 125 3.6 8.75 |
+| ufeedr0 | 6 | 5.751 | 0.2494 | ufeedr0_bc | Loss | ff 125 3 8.75 |
+| ufeedr1 | 6 | 5.751 | 0.2488 | ufeedr1_bc | Loss | ff 125 3 8.75 |
+| ufeedr2 | 6 | 5.752 | 0.2483 | ufeedr2_bc | Loss | ff 125 3 8.75 |
+| ufollow | 10 | 8.762 | 1.238 | ufollow_ds | Pulse | sf 125 3.6 8.75 |
+| uiso0 | 6 | 3.626 | 2.374 | uiso0_bc | Loss | sf 125 3.6 8.75 |
+| uread | 6 | 3.626 | 2.374 | uread_ds | Loss | sf 125 3.6 8.75 |
+| uclear | 6 | 3.626 | 2.374 | uclear_dg | Loss | sf 125 3.6 8.75 |
+| ubleed0 | 6 | 0.01315 | 5.987 | ubleed0_ab | Loss | sf 125 3.6 8.09 |
+| uisolation | 10 | 0.002453 | 9.998 | uisolation | Pulse | sf 125 3.6 8.75 |
+| upwell | 10 | 8.75 | 1.25 | upwell | DC pre | typical 85 3.6 8.75 |
+| umwell | 10 | 4.35 | 5.65 | umwell | DC pre | ff 85 3.6 8.75 |
+| bllow | 6 | 3.601 | 2.399 | bllow_dg | Loss | ss 125 3.6 8.75 |
+| blsense | 6 | 3.6 | 2.4 | blsense_gb | Pulse | typical 85 3.6 8.75 |
+| inhlow | 6 | 3.6 | 2.4 | inhlow_dg | Loss | ss -40 3.6 8.75 |
+| inhsense | 6 | 3.6 | 2.4 | inhsense_gb | Pulse | typical 85 3.6 8.75 |
+| blhigh | 6 | 3.61 | 2.39 | blhigh_ds | Loss | typical 125 3.6 8.75 |
+| blup0 | 6 | 1 | 5 | blup0_ac | Pulse | typical 27 3.6 8.75 |
+| bldown0 | 6 | 1 | 5 | bldown0_ac | Pulse | typical 27 3.6 8.75 |
+| blsink | 6 | 1 | 5 | blsink_ds | Pulse | typical 27 3.6 8.75 |
+| inhhigh | 6 | 3.617 | 2.383 | inhhigh_ds | Pulse | ff 27 3.6 8.09 |
+| inhup0 | 6 | 3.583 | 2.417 | inhup0_ac | Loss | sf -40 3.6 8.75 |
+| inhdown0 | 6 | 2.957 | 3.043 | inhdown0_ac | Loss | sf 125 3.6 8.75 |
+| inhsink | 6 | 3.6 | 2.4 | inhsink_gs | DC pre | typical 85 3.6 8.75 |
+| bit | 10 | 8.211 | 1.789 | bit_db | Pulse | ss -40 3 8.75 |
+| peer | 10 | 8.75 | 1.25 | peer_db | DC pre | typical 27 3.6 8.75 |
+| col | 10 | 1 | 9 | col_ds | Pulse | typical 27 3.6 8.75 |
+| other | 10 | 2.957 | 7.043 | other_gs | Loss | sf 125 3.6 8.75 |
+| far | 10 | 4.219e-18 | 10 | far_ds | Loss | fs 85 3 8.75 |
 
-**Higher set point.** A rail above 8.75 V, including any higher setting
-from [gf180-charge-pump#369](https://github.com/2AMLogic/gf180-charge-pump/issues/369),
-is **not covered**. At minimum VDD even 9 V on a resistor end would
-already use its entire 6 V screen to the well.
+**Reading the margins.** Three things set the tightest ones, and none is a
+switching device:
 
-## 4. Device limits and supply transitions
+- **`VPP` less `VDD` across a resistor end to its well.** Every high-side
+  string with its well at `VDD` sees this: 5.75 V at 8.75 and 3.0 V, 0.25 V
+  under the screen. It is set by the supply range, not by the circuit, and
+  it is what an unfiltered `VPP` ripple or a higher set point would spend.
+- **The select edge across the last feed resistor.** The follower's
+  gate–drain coupling puts 5.88 V on it at SS, −40 °C, 3.0/8.75 V with the
+  200 ns edge, 0.12 V under the screen. A slower edge or a shorter feed
+  buys margin at the cost the previous section names.
+- **The cascode sharing the rail.** `casc` sees 5.37 V and `pass` 5.10 V
+  drain to source. With the driver off they share `VPP` within a threshold.
+
+Every 10 V drain pair peaks at 8.91 V (`follow`, drain to bulk, on the
+pulse), 1.09 V under its screen. The 4 V gate and reverse screens of the
+drain-extended devices are next.
+
+### Direction and junctions
+
+| Probe | Peak V | Bench and corner |
+|---|---:|---|
+| bitfwd V | 0.7158 | lossf ss -40 3.6 8.75 |
+| bitgdrev V | 3.543 | tran ff -40 3.6 8.75 |
+| bitrev V | 0.7283 | loss ss -40 3 8.75 |
+| blhighfwd V | 0 | tran typical 85 3.6 8.75 |
+| bllowfwd V | 0.01026 | lossb typical 125 3.6 8.75 |
+| blsensefwd V | 0.01026 | lossb typical 125 3.6 8.75 |
+| blsinkfwd V | 0.009246 | lossb typical 85 3.6 8.75 |
+| cascfwd V | 0.2245 | lossf ss -40 3.6 8.75 |
+| clampfwd V | 0.4104 | tran sf -40 3.6 8.09 |
+| clampgdrev V | 3.731 | lossf ss 125 3.6 8.75 |
+| clamprev V | 0.4104 | tran sf -40 3.6 8.09 |
+| clearfwd V | 0.5962 | lossf ss -40 3 8.75 |
+| colfwd V | 0.01924 | loss sf 125 3.6 8.09 |
+| colgdrev V | 0.003247 | tran sf 125 3.6 8.09 |
+| colrev V | 1 | tran typical 27 3.6 8.75 |
+| farfwd V | 4.219e-18 | lossf fs 85 3 8.75 |
+| fargdrev V | 4.219e-18 | lossf fs 85 3 8.75 |
+| farrev V | 4.219e-18 | lossf fs 85 3 8.75 |
+| followfwd V | 0.3021 | lossf ss -40 3.6 8.75 |
+| followgdrev V | 3.852 | lossf ss -40 3.6 8.75 |
+| followrev V | 2.174 | loss sf -40 3.6 8.75 |
+| holdfwd V | 0.721 | loss ss -40 3.6 8.75 |
+| inhhighfwd V | 0 | tran typical 85 3.6 8.75 |
+| inhlowfwd V | 0.01581 | tran sf 85 3.6 8.75 |
+| inhsensefwd V | 0.01581 | tran sf 85 3.6 8.75 |
+| inhsinkfwd V | 0.02014 | tran ff 27 3.6 8.09 |
+| mwellfwd V | 0.3443 | lossb typical 27 3.6 8.09 |
+| otherfwd V | 0.01921 | loss sf 125 3.6 8.09 |
+| othergdrev V | 0.003247 | tran sf 125 3.6 8.09 |
+| otherrev V | 2.956 | lossf sf 125 3.6 8.75 |
+| passfwd V | 0.8523 | lossf ss -40 3 8.75 |
+| peerfwd V | 0.7014 | loss ss -40 3.6 8.75 |
+| peergdrev V | 3.462 | tran sf -40 3.6 8.75 |
+| peerrev V | 3.414 | loss sf -40 3.6 8.09 |
+| pwellfwd V | 6.111e-09 | lossf fs -40 3.6 8.09 |
+| readfwd V | 0.09506 | tran ss -40 3 8.75 |
+| shiftfwd V | 0.006154 | lossf ss -40 3.6 8.75 |
+| shiftgdrev V | 3.606 | lossf ss -40 3.6 8.75 |
+| shiftrev V | 0.2374 | tran fs 85 3.6 8.75 |
+| switchfwd V | 0.006154 | lossf ss -40 3.6 8.75 |
+| ucascfwd V | 0.002693 | tran fs 125 3.6 8.09 |
+| uclampfwd V | 0.001643 | tran ss 125 3.6 8.75 |
+| uclampgdrev V | 3.602 | tran ss 125 3.6 8.75 |
+| uclamprev V | 0.001643 | tran ss 125 3.6 8.75 |
+| uclearfwd V | 0.02647 | loss sf 125 3.6 8.09 |
+| ufollowfwd V | 0.01315 | loss sf 125 3.6 8.09 |
+| ufollowgdrev V | 0.001252 | loss ff 85 3 8.75 |
+| ufollowrev V | 0.001897 | loss sf 125 3.6 8.75 |
+| uholdfwd V | 0.7199 | loss ss -40 3.6 8.75 |
+| umwellfwd V | 0.04194 | lossf ss -40 3.6 8.75 |
+| upassfwd V | 0.004772 | lossf fs -40 3.6 8.09 |
+| upwellfwd V | 6.111e-09 | lossf fs -40 3.6 8.09 |
+| ureadfwd V | 0 | tran typical 85 3.6 8.75 |
+| ushiftfwd V | 6.797e-08 | lossf fs -40 3.6 8.09 |
+| ushiftgdrev V | 3.6 | tran typical 85 3.6 8.75 |
+| ushiftrev V | 0.3289 | loss fs 125 3.6 8.75 |
+| uswitchfwd V | 6.797e-08 | lossf fs -40 3.6 8.09 |
+
+Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on the drain-extended devices, both against the 4 V screen, and the largest forward junction voltage per MOS and well (`fwd`), over every bench including `lossbs`. `dc` rows are before and after breakdown.
+
+
+Forward excursions of the access, pass, clamp and well junctions have no
+qualified limit; the table gives the largest forward voltage the record
+measured for each. Injection needs a pulsed-current, duration, well
+resistance and latch-up check that the blocking-voltage class cannot supply.
+
+## 4. Limiter and the voltage lost before breakdown
+
+**Size.** Three 36-square sections of 1 kΩ/sq poly, 108 kΩ by nominal sheet
+resistance. Recorded over the grid the operating-point resistance, drop
+divided by ballast current with an intact cell, is **83.2 kΩ at fs, 125 °C,
+3.0/8.09 V and 144.0 kΩ at ss, −40 °C, 3.6/8.75 V**. The design target is
+110 µA from the ballast into a short, reserving current for the drivers and
+leakage inside the parent's 250 µA. That needs at least 8.75 V / 110 µA =
+79.55 kΩ, so the target is met at every recorded corner, and the ballast's
+DC current stays at or below 94.2 µA with the −3σ filament (1.225 kΩ).
+Segmentation into three sections keeps each end within 0.25 V of its screen
+(section 3). Both ends relative to the well are tested separately.
+
+**What the limiter does not limit.** After PL collapses, the inhibited
+columns can feed the addressed bit from `VDD` through formed peers, and the
+plate's stored charge bypasses the DC limit while the filament forms. With
+21 formed neighbours the addressed filament draws up to 371 µA at ff, −40 °C,
+3.6/8.75 V at −3σ, against 52 µA at +3σ and 106 µA at the median. Keep these
+currents separate in any compliance or filament study (#926).
+
+**Steady loss at 8.5 V and 85 °C.** The loss is `VPP` − (PL − CN). The `dc`
+bench measures both drops before dividing by current, so the table lists
+each leakage term with its source. The selected intact cell carries no DC
+current in the model: its oxide is a capacitor and the LDMOS models disable
+gate tunnelling, so its reading is the solver's zero. The peer current is per
+formed neighbour, multiplied by 21 in the balance. The well current is the
+plate's deep n-well to substrate. The clamp current is the residual, which
+leaves PL through the PL clamp's off-state drain.
+
+| Process | VDD | Formed peers | Selected pA | Peer pA | Well pA | Clamp pA | Ballast pA | Switch kΩ | Limiter kΩ | Cell loss µV |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| typical | 3.0 | 0 | 2.77556e-05 | 0 | 9.80812 | 20.6112 | 30.4193 | 3.10217 | 106.387 | 3.33173 |
+| typical | 3.0 | 21 | 0 | 6.24611 | 9.80812 | 20.6106 | 161.587 | 2.94748 | 106.388 | 17.6683 |
+| typical | 3.3 | 0 | 0 | 0 | 9.80812 | 20.6112 | 30.4193 | 3.10106 | 106.387 | 3.33164 |
+| typical | 3.3 | 21 | 0 | 6.24597 | 9.80812 | 20.6105 | 161.584 | 2.94647 | 106.388 | 17.6678 |
+| typical | 3.6 | 0 | 0 | 0 | 9.80812 | 20.6111 | 30.4192 | 3.10022 | 106.388 | 3.33158 |
+| typical | 3.6 | 21 | 0 | 6.24584 | 9.80812 | 20.6112 | 161.582 | 2.94567 | 106.387 | 17.6673 |
+| ff | 3.0 | 0 | 2.77556e-05 | 0 | 11.1518 | 70.7698 | 81.9216 | 2.49861 | 85.1816 | 7.19268 |
+| ff | 3.0 | 21 | 0 | 6.24634 | 11.1518 | 70.7701 | 213.095 | 2.44366 | 85.1813 | 18.6823 |
+| ff | 3.3 | 0 | -2.77556e-05 | 0 | 11.1518 | 70.7697 | 81.9215 | 2.49789 | 85.1817 | 7.19203 |
+| ff | 3.3 | 21 | -2.77556e-05 | 6.24613 | 11.1518 | 70.7695 | 213.09 | 2.44297 | 85.1818 | 18.6811 |
+| ff | 3.6 | 0 | 0 | 0 | 11.1518 | 70.7698 | 81.9216 | 2.49733 | 85.1816 | 7.19153 |
+| ff | 3.6 | 21 | 0 | 6.24598 | 11.1518 | 70.7696 | 213.087 | 2.44243 | 85.1816 | 18.6802 |
+| ss | 3.0 | 0 | 0 | 0 | 8.4644 | 17.1923 | 25.6567 | 3.90327 | 127.594 | 3.3743 |
+| ss | 3.0 | 21 | 0 | 6.24595 | 8.4644 | 17.1927 | 156.822 | 3.68888 | 127.593 | 20.5884 |
+| ss | 3.3 | 0 | 0 | 0 | 8.4644 | 17.1923 | 25.6567 | 3.90148 | 127.594 | 3.37424 |
+| ss | 3.3 | 21 | -2.77556e-05 | 6.24585 | 8.4644 | 17.1918 | 156.819 | 3.68726 | 127.594 | 20.5879 |
+| ss | 3.6 | 0 | -2.77556e-05 | 0 | 8.4644 | 17.1923 | 25.6567 | 3.90011 | 127.594 | 3.37422 |
+| ss | 3.6 | 21 | 0 | 6.24576 | 8.4644 | 17.1926 | 156.818 | 3.68597 | 127.593 | 20.5874 |
+| fs | 3.0 | 0 | 0 | 0 | 11.1518 | 57.122 | 68.2738 | 3.46193 | 85.1816 | 6.05675 |
+| fs | 3.0 | 21 | 0 | 6.24603 | 11.1518 | 57.1216 | 199.44 | 3.39486 | 85.182 | 17.6704 |
+| fs | 3.3 | 0 | 2.77556e-05 | 0 | 11.1518 | 57.122 | 68.2738 | 3.4606 | 85.1816 | 6.05635 |
+| fs | 3.3 | 21 | 0 | 6.2459 | 11.1518 | 57.1223 | 199.438 | 3.39354 | 85.1814 | 17.6696 |
+| fs | 3.6 | 0 | 0 | 0 | 11.1518 | 57.122 | 68.2738 | 3.45956 | 85.1816 | 6.05605 |
+| fs | 3.6 | 21 | -2.77556e-05 | 6.24579 | 11.1518 | 57.1216 | 199.435 | 3.39242 | 85.1816 | 17.669 |
+| sf | 3.0 | 0 | -2.77556e-05 | 0 | 8.4644 | 17.2831 | 25.7475 | 2.77729 | 127.594 | 3.35779 |
+| sf | 3.0 | 21 | 0 | 6.24618 | 8.4644 | 17.2828 | 156.917 | 2.59615 | 127.594 | 20.4301 |
+| sf | 3.3 | 0 | -2.77556e-05 | 0 | 8.4644 | 17.2831 | 25.7475 | 2.77634 | 127.593 | 3.35775 |
+| sf | 3.3 | 21 | 0 | 6.24603 | 8.4644 | 17.283 | 156.914 | 2.59526 | 127.593 | 20.4296 |
+| sf | 3.6 | 0 | 2.77556e-05 | 0 | 8.4644 | 17.2831 | 25.7475 | 2.77561 | 127.594 | 3.35773 |
+| sf | 3.6 | 21 | 0 | 6.2459 | 8.4644 | 17.2827 | 156.911 | 2.59464 | 127.594 | 20.429 |
+
+Over the whole grid the steady loss is 0.16 to 126 µV with intact neighbours
+and 1.6 to 326 µV with 21 formed neighbours. The formed neighbours raise it
+by the peer current through the same 85 to 128 kΩ, not by a lower resistance.
+Switch resistance, `pass` and `casc` together, is 2.44 to 5.01 kΩ.
+
+**Loss 1 µs after select.** The steady figures are leakage times resistance,
+and they are small because the model has no oxide leakage. The `tran` bench
+samples the intact oxide voltage 1 µs after select begins, with 21 formed
+neighbours and before formation: **7.66 to 8.74 V, so 0.01 to 0.48 V below
+`VPP`**. The largest loss is at ss, −40 °C, 3.0/8.75 V; ss and sf lose up to
+0.48 V and 0.41 V, typical at most 0.16 V, and ff and fs under 0.04 V. The DC
+solution at the same state has PL
+within a µV of `VPP`, so this is not the limiter: it is the intact cell's
+floating CN still settling through its own access device, 1.232 fF against a
+megaohm-scale on-resistance where `VDD` and WL are lowest. The protocol
+allows a 1 µs pulse, and at that width the oxide has not reached `VPP` at the
+slow corners. How that trades against formation is #926's.
+
+**Model limits on the loss.** No measured high-field capacitor leakage,
+layout leakage or pump source resistance is available here. The DC solver
+uses a 0.1 pA absolute tolerance and `gmin` = 10⁻¹³ S. A short pulse also
+loses charging time.
+
+**Higher set point.** A rail above 8.75 V, including any higher setting from
+[gf180-charge-pump#369](https://github.com/2AMLogic/gf180-charge-pump/issues/369),
+is **not covered**. At `VDD` = 3.0 V even 9 V on `VPP` would already use the
+entire 6 V screen of the high-side resistor ends to their wells, and the
+limiter would need re-sizing for the current target.
+
+## 5. Supply budget
+
+The macro estimate is the selected driver's pin current plus 511 times the
+idle driver's pin current plus the single rail bleeder. This counts all 512
+PL switches and WL feeds, including the off-state devices, and the CAS
+divider's charging current behind the bleeder. It uses the same off-driver
+load for all words. The [reduced array model](../sim/compact-macro-bias/README.md#counting-devices)
+documents that approximation. #931 must repeat it with extraction.
+
+| Load | Recorded | Where |
+|---|---:|---|
+| Steady `VPP` current before breakdown, whole macro | 39.0 to 80.9 µA | ss −40 °C 3.0/8.09 to ff 125 °C 3.6/8.75 |
+| of which the PL level-shift divider of the selected driver | 25.3 to 47.0 µA | same corners |
+| of which the rail bleeder and CAS divider | 5.1 to 9.5 µA | |
+| of which one idle driver, before its 511 copies | 0.004 to 0.75 nA | |
+| `VPP` current over the 4 µs pulse, neighbours formed | 118 to 191 µA | sf 125 °C 3.0/8.09 to ff 125 °C 3.6/8.75 |
+| `VPP` peak over the whole transient, edges included | 153 to 200 µA | ff −40 °C 3.0/8.09 to ss 125 °C 3.6/8.75 |
+| `VPP` current while reading | 6.1 to 11.4 µA | sf −40 °C 3.0/8.09 to ff 125 °C 3.6/8.75 |
+| `VPP` current idle between requests | 5.7 to 10.8 µA | same corners |
+
+The steady figure is within the parent's 250 µA at 8.09 to 8.75 V. The
+10 µA observation covers just one corner and is below every figure here, so
+the pump must be specified by its 250 µA curve for this macro. The pulse
+figure is the ballast into the −3σ filament plus the dividers; the filament
+current that the inhibited columns supply from `VDD` is not in it.
+
+## 6. Ratings with `VPP` off or ramping
+
+The parent record asks that with `VPP` at 0 V, floating, or anywhere up to
+the top of its range, every device of the read path and the idle program path
+stay within rating. The benches start with `VDD` on and `VPP` at zero, read
+while the pin rises, program, and read again while it falls and after it is
+left floating. A bench switch disconnects the pin twice more while reading.
+The transient starts from a discharged pin and does not measure the decay of
+a fully charged disconnected supply. `VDD` first and `VDD` last is assumed;
+operation with `VDD` absent is not qualified.
+
+| Probe | dc | tran | loss | lossf | lossb | lossbs |
+|---|---|---|---|---|---|---|
+| peak µA | — | 199.954 (ss 125 3.6 8.75) | 2309.53 (ss 125 3.6 8.75) | 2309.57 (ss 125 3.6 8.75) | 2095.45 (typical 125 3.6 8.75) | — |
+| float V | — | 0.00267858 (ff 85 3 8.75) | 0.00212724 (fs -40 3 8.75) | 0.00212716 (fs -40 3 8.75) | 0.00149739 (typical 85 3 8.75) | — |
+| pl_float V | — | 0.0687843 (ss 125 3 8.75) | 4.58025e-07 (ss 125 3 8.75) | 0.0655907 (ss 125 3 8.75) | 0.0551439 (typical 125 3 8.75) | — |
+| pl_off V | — | 0.0655902 (ss 125 3 8.75) | 7.44852e-14 (fs 125 3.6 8.75) | 0.0655902 (ss 125 3 8.75) | 0.0551436 (typical 125 3 8.75) | — |
+| wl_off V | — | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.55979 (typical 27 3.6 8.75) | — |
+| blmax V | — | 0.132405 (ff 125 3.6 8.75) | 0.000902538 (ss 125 3 8.75) | 0.00167446 (ss 125 3 8.49) | 0.0765319 (typical 125 3.6 8.75) | — |
+| inhmax V | — | 2.86506 (sf -40 3.6 8.75) | 2.86553 (sf -40 3.6 8.75) | 2.86686 (sf -40 3.6 8.75) | 2.85703 (typical 27 3.6 8.75) | — |
+
+Each cell gives the peak over the bench's recorded corners and the corner it occurred at. `float` and `pl_float` are the pin and plate line 1.4 µs after the pin was left floating; `pl_off` and `wl_off` are the plate and word line 80 ns into the run with the pin grounded; `blmax` and `inhmax` are the bit line and inhibited line over the pulse. `peak` in the loss benches is the current the forced 500 ns rail edge drives into the dividers and wells. It is not a pump requirement.
+
+Over `loss` and `lossf`, all 480 corners are in screen. Left floating, the
+pin rests under 2.2 mV and the plate line under 66 mV; with the pin grounded
+the plate line is under 66 mV and the word line between 2.92 and 3.58 V. The
+largest stress these sequences add is the follower's reverse gate-to-drain
+voltage of 3.85 V (section 3).
+
+**The formed-bit supply loss at −40 °C.** Only the typical process's `lossb`
+request landed; the fleet refused the other four, and all five `lossbs`
+requests, before the run's budget ran out. In the one that did, the 36
+corners at 27 °C and above are in screen, and all 12 at −40 °C abort with
+`timestep_too_small` just after `VPP` has fallen, once MID has decayed to
+about −0.3 V. They stay in the `lossb` ledger as incomplete, so their
+stresses are **not established** by that bench, and the formed-bit fall at
+the other four processes is not recorded at all.
+
+`lossbs` repeats the stimulus with `fcs = 0.95` on the selected driver's MID
+well diode and is meant to stand beside `lossb` as a sensitivity measurement.
+Local single corners of it finish and pass every screen
+([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)),
+but none is in this record. The raised `fcs` adds sidewall capacitance above
+the default linearization point, so its well forward voltage can read low:
+24 mV at FS, 125 °C, and at an aborting corner its error is unbounded by
+these comparisons. Treat `lossbs` as a sensitivity measurement beside
+`lossb`, never as its replacement. Solver options were also tried on the
+stock card at SS, −40 °C, 3.6/8.75 V: `cshunt` of 2e-14 F or more reaches the
+end, but the peak pin current and well forward voltage then change with its
+value, so those runs are not a reference.
+
+**What this leaves open.** The formed-bit fall is a corner of the protocol:
+`VPP` may be removed during a pulse (section 5 of the organization record).
+Until `lossb` and `lossbs` are recorded over the grid, the devices' ratings
+in that sequence rest on the typical process at 27 °C and above. The intact
+and formed-peer falls, `loss` and `lossf`, are complete and in screen.
+
+**A forced fast rail edge is a voltage stress test.** The rail rises and
+falls in 500 ns in the loss benches. That shows the devices take the edge; it
+does not show that the pump maintains the imposed rail under that load.
+
+## 7. Device limits
 
 Treat all readings as terminal voltages. The [device inventory](cell-candidates.md)
-establishes voltage classes. [OI-A](breakdown-detect-decision.md) notes
-the 13.98 nm gate oxide in the 10 V NMOS model. Extending the drain to
-block 10 V does nothing to establish a 10 V gate rating. These are the
-screens the bench grades, not results.
+establishes voltage classes. [OI-A](breakdown-detect-decision.md) notes the
+13.98 nm gate oxide in the 10 V NMOS model. Extending the drain to block
+10 V does nothing to establish a 10 V gate rating. These are the screens the
+bench grades against.
 
 | Devices | Pairs | Screen used | Basis and remaining checks |
 |---|---|---|---|
@@ -209,7 +561,7 @@ screens the bench grades, not results.
 | Same | Reverse DS and DG, GS, GB, SB | 4 V | Provisional design ceiling near the logic swing. Confirm reverse operation, source junction and both gate limits before signoff. |
 | `nfet_06v0`, `pfet_06v0` | DS, DG, DB, GS, GB, SB | 6 V | Nameplate for all six magnitudes. Includes both BL networks and the WL read path. |
 | `ppolyf_u_1k_6p0` | AB, AC, BC | 6 V | A and B are ends, C is the underlying well or substrate. Area designation only, including to C by assumption. Confirm construction and lifetime limits per [OI-5](supply-domains-decision.md). |
-| Plate, VPP and MID wells | Deep n-well or n-well to substrate | 10 V reverse | Provisional. Forward voltage is probed and has no qualified limit. Check isolation in layout. |
+| Plate, `VPP` and MID wells | Deep n-well or n-well to substrate | 10 V reverse | Provisional. Forward voltage is probed and has no qualified limit. Check isolation in layout. |
 
 The only intended oxide breakdown is at the addressed storage capacitor.
 Its two diffusions and p-well are shorted, as are the p-well and deep
@@ -221,10 +573,53 @@ surviving-device screens, including for the peers whose dose #927 owns.
 junctions need pulsed current, duration, well resistance and latch-up checks.
 The blocking-voltage class cannot qualify them.
 
-Use VDD first and remove it last. With VDD on, the off drivers stay
-defined throughout a VPP ramp. The clamp holds PL near VSS during read.
-The benches start the floating pin from a discharged state and do not measure
-the decay of a fully charged disconnected supply. They drive the sense ports
-through 100 kΩ from 1 V; read margin and timing are for #928. The voltage
-screens do not qualify arbitrary edge rates, local wiring overshoot or
-operation with VDD absent.
+The voltage screens do not qualify arbitrary edge rates, local wiring
+overshoot or operation with `VDD` absent. The sense ports are driven through
+100 kΩ from 1 V as stimuli; read margin and timing are for #928.
+
+## 8. Open items handed on
+
+- **The formed-bit fall over the grid** (#925, or a follow-up): `lossb` at
+  the four missing processes and `lossbs` everywhere, beside the −40 °C
+  convergence of the stock card.
+- **Cell pitch and isolation** (#929, #930): the access device differs from
+  the one #924's pitch assumes, and the plate needs a per-word deep n-well.
+- **CAS capacitors** (#932): construction, rating, area and extracted value.
+  The bench uses ideal 30 pF and 10 pF.
+- **Word-select edge** (#932): a 200 ns limit, or a measured slew with the
+  feed resistor's margin re-read against it.
+- **Oxide voltage against time** (#926): the 1 µs loss of section 4, and the
+  currents the inhibited columns supply after collapse.
+- **Disturb** (#927): the dose on the 21 intact peers, whose oxide sees
+  6.46 to 8.17 V at DC in this bench. A disturb failure reopens inhibition
+  and segmentation.
+- **Extracted supply current** (#931): repeat section 5 with extraction.
+- **Pump source resistance and `VPP` ripple**: not modelled; they spend the
+  0.25 V margin of the high-side resistor ends first.
+- **Forward injection and latch-up**: section 3's forward voltages have no
+  qualified limit.
+
+## Decision
+
+Propose for ratification: the PL-driven scheme, the `nfet_10v0_asym` access
+device at 8/0.6 µm with its drain at CN, the 6 V selectors and level
+shifters with the 10 V drain-extended NMOS of section 2; the three-section
+108 kΩ limiter; the screens of section 7; and the 200 ns word-select edge as
+a limit on #932 until it shows otherwise. A higher `VPP` set point than
+8.75 V is outside this record. The formed-bit fall over the grid is the
+evidence it still lacks (section 6). Nothing is ratified here.
+
+## References
+
+- #922; #925; #923 to #934. Record
+  `sim/compact-macro-bias/records/20261226-154523-aacd2bb.md`; bench
+  `sim/compact-macro-bias/README.md` and `run_experiment.py`.
+- `spec/compact-macro-decision.md` sections 2.5, 5 and 7;
+  `spec/program-bias-scheme-proposed-decision.md`;
+  `spec/run3-macro-1k-and-hv10-pullup-decision.md`;
+  `spec/breakdown-detect-decision.md` (OI-A);
+  `spec/supply-domains-decision.md` (OI-5).
+- `design/breakdown/breakdown_params.spice`;
+  `layout/compact_cell_pitch/README.md` (#924);
+  `layout/cell_candidate1/pex/README.md`.
+- `2AMLogic/gf180-charge-pump` #369 (public gf180 canary; set point only).
