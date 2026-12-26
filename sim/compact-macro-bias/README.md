@@ -35,7 +35,8 @@ Set `ID` to the run ID printed by the first command. It sends 30 requests, each 
 The second command verifies the driver, regenerated requests, bodies and
 reported netlist hashes, stores the raw files via the configured artifact
 broker and writes a new Markdown record. It refuses changed inputs. Use a
-new ID for a correction.
+new ID for a correction. Without `--publish` it prints the record as a
+preview and writes no record, so the same ID can still be published.
 
 The driver only submits to the fleet. If a submission fails, report it; do
 not run the grid on a shared worker. Local simulation is for single-corner
@@ -136,6 +137,13 @@ edge times are stimuli for the later driver and sense designs.
 A submission that returns no report leaves `submit-error.json` in its deck
 directory, and the driver exits nonzero. The record counts that request's
 corners as missing and keeps the others.
+
+If the driver process is terminated while requests are outstanding, those
+deck directories have neither a saved report nor `submit-error.json`, and
+`record.py` refuses the run. Once the driver has ended, run
+`record.py <ID> --finalize-stopped --publish`. It keeps the completed reports,
+marks each outstanding request so its corners count as missing, and publishes
+under the same ID. It submits nothing.
 
 If `record.py <ID> --publish` stops after the manifest is written but before
 the record is, run it again. It fetches the stored inputs named by the

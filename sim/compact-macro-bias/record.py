@@ -15,17 +15,65 @@ from harness import corners, deck_runner, evidence_store, report
 from harness.modload import load_module
 
 bench = load_module(HERE / "run_experiment.py", "compact_bias_driver")
+#: The driver writes this after a report is completely saved.
+REPORT_DIGEST = "report.json.sha256"
 
 
-def load(root):
+def decks():
+    return itertools.product(bench.KINDS, corners.MOS_CORNERS)
+
+
+def read_provenance(root):
     provenance = json.loads((root / "provenance.json").read_text())
     if provenance["run"] != root.name or provenance["driver"] != deck_runner.sha256(
         Path(bench.__file__)
     ):
         raise ValueError("Run ID or driver changed since submission")
+    return provenance
+
+
+def outstanding(d):
+    """No complete report and no recorded submission failure."""
+    return not ((d / REPORT_DIGEST).is_file() or (d / bench.SUBMIT_ERROR).is_file())
+
+
+def finalize_stopped(root):
+    """Give up on the requests a stopped driver never got a report for.
+
+    Each gets a ``submit-error.json``, so its corners count as missing, along
+    with any input the driver had not yet staged. Reports that did land are
+    left alone. Only for a run whose driver process has ended.
+    """
+    provenance = read_provenance(root)
+    for kind, process in decks():
+        d = root / f"{kind}-{process}"
+        if not outstanding(d):
+            continue
+        body, request, _ = bench.deck(
+            process, kind, provenance["variant_dir"], provenance["backend"]
+        )
+        inputs = (
+            ("body.spice", body),
+            ("request.json", json.dumps(request, indent=2)),
+        )
+        for name, text in inputs:
+            if not (d / name).exists():
+                report.write_once(d / name, text)
+        failure = {"error": None, "diagnostic": "collection stopped before a report"}
+        report.write_once(d / bench.SUBMIT_ERROR, json.dumps(failure, indent=2))
+
+
+def load(root):
+    provenance = read_provenance(root)
+    waiting = [f"{k}-{p}" for k, p in decks() if outstanding(root / f"{k}-{p}")]
+    if waiting:
+        raise ValueError(
+            f"no report yet for {', '.join(waiting)}. If the driver process has "
+            "ended, rerun with --finalize-stopped to count them as missing."
+        )
     results = {kind: [] for kind in bench.KINDS}
     versions, hashes = set(), {}
-    for kind, process in itertools.product(bench.KINDS, corners.MOS_CORNERS):
+    for kind, process in decks():
         d = root / f"{kind}-{process}"
         body, request, limits = bench.deck(
             process, kind, provenance["variant_dir"], provenance["backend"]
@@ -35,7 +83,7 @@ def load(root):
         ) != request:
             raise ValueError(f"{d.name} deck changed")
         failure = d / bench.SUBMIT_ERROR
-        if failure.is_file() and not (d / "report.json.gz").exists():
+        if failure.is_file() and not (d / REPORT_DIGEST).is_file():
             # No report: every planned corner stays in the ledger as missing.
             hashes[d.name] = (
                 deck_runner.sha256(d / "body.spice"),
@@ -401,7 +449,12 @@ def main():
     parser.add_argument(
         "--publish",
         action="store_true",
-        help="Store raw files via the configured broker",
+        help="Store raw files via the configured broker and write the record",
+    )
+    parser.add_argument(
+        "--finalize-stopped",
+        action="store_true",
+        help="The driver has ended: count requests without a report as missing",
     )
     args = parser.parse_args()
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]+", args.run_id):
@@ -416,10 +469,16 @@ def main():
         # An earlier publication stored the run but did not finish the record.
         content = recover(args.run_id, repo_root)
     else:
+        if args.finalize_stopped:
+            finalize_stopped(root)
         content = render(*load(root))
-        if args.publish:
-            objects = evidence_store.publish_run(HERE.name, root.name, root, repo_root)
-            content += stored_objects(manifest, repo_root, objects)
+        if not args.publish:
+            # A record names archived evidence, so a preview installs nothing.
+            sys.stdout.write(content)
+            print(f"Preview only; {path.name} is written by --publish", file=sys.stderr)
+            return
+        objects = evidence_store.publish_run(HERE.name, root.name, root, repo_root)
+        content += stored_objects(manifest, repo_root, objects)
     write_record(path, content)
 
 
@@ -438,10 +497,15 @@ def recover(run_id, repo_root):
     or submitted.
     """
     manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
+    files = (
+        "body.spice",
+        "request.json",
+        "report.json.gz",
+        REPORT_DIGEST,
+        bench.SUBMIT_ERROR,
+    )
     names = {"provenance.json"} | {
-        f"{kind}-{process}/{name}"
-        for kind, process in itertools.product(bench.KINDS, corners.MOS_CORNERS)
-        for name in ("body.spice", "request.json", "report.json.gz", bench.SUBMIT_ERROR)
+        f"{kind}-{process}/{name}" for kind, process in decks() for name in files
     }
     with tempfile.TemporaryDirectory() as tmp:
         root = evidence_store.fetch_run(
