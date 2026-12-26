@@ -44,9 +44,13 @@ from pathlib import Path
 import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
+LAYOUT_DIR = HERE.parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(HERE))
+for _p in (str(LAYOUT_DIR), str(HERE)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
+from gds_helpers import import_cell, place_bbox_origin  # noqa: E402
 import pad_config as cfg  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 import region_i_macro  # noqa: E402
@@ -65,37 +69,6 @@ ARRAY_3X3_REF = ROOT / "layout/array_3x3/reference.spice"
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def import_cell(dst_layout: db.Layout, src_path: Path, src_top_name: str, dst_name: str) -> db.Cell:
-    """Import ``src_top_name`` from ``src_path`` into ``dst_layout`` (KLayout ``copy_tree`` scales across DBU)."""
-    src_ly = db.Layout()
-    src_ly.read(str(src_path))
-    src_cell = src_ly.cell(src_top_name)
-    if src_cell is None:
-        raise ValueError(f"Cell {src_top_name} not found in {src_path}")
-    src_box = src_cell.dbbox()
-    dst_cell = dst_layout.create_cell(dst_name)
-    dst_cell.copy_tree(src_cell)
-    dst_box = dst_cell.dbbox()
-    if (
-        abs(dst_box.width() - src_box.width()) > 0.005
-        or abs(dst_box.height() - src_box.height()) > 0.005
-    ):
-        raise ValueError(
-            f"DBU scale mismatch importing {src_top_name}: src={src_box} dst={dst_box}"
-        )
-    return dst_cell
-
-
-def place_bbox_origin(top: db.Cell, cell: db.Cell, target_xy: tuple[float, float], dbu: float) -> db.DTrans:
-    """Place ``cell`` so its bounding box lower-left lands at ``target_xy`` (um)."""
-    b = cell.dbbox()
-    dx = round(target_xy[0] - b.left, 3)
-    dy = round(target_xy[1] - b.bottom, 3)
-    trans = db.DTrans(dx, dy)
-    top.insert(db.DCellInstArray(cell.cell_index(), trans))
-    return trans
 
 
 def verify_non_overlapping(bboxes: dict[str, list[float]]) -> None:
@@ -151,9 +124,9 @@ def generate_variant(variant: str, out_dir: Path, pad_meta: dict) -> tuple[str, 
     top.insert(db.DCellInstArray(cadc_cell.cell_index(), db.DTrans(cfg.CURRENT_ADC_SITE_UM[0], cfg.CURRENT_ADC_SITE_UM[1])))
 
     # 4. Place digital, legs, and swappable array macro
-    digital_trans = place_bbox_origin(top, digital_cell, cfg.DIGITAL_ORIGIN_UM, layout.dbu)
-    legs_trans = place_bbox_origin(top, legs_cell, cfg.LEGS_ORIGIN_UM, layout.dbu)
-    array_trans = place_bbox_origin(top, array_cell, cfg.VARIANT_ARRAY_ORIGIN_UM[variant], layout.dbu)
+    digital_trans = place_bbox_origin(top, digital_cell, cfg.DIGITAL_ORIGIN_UM)
+    legs_trans = place_bbox_origin(top, legs_cell, cfg.LEGS_ORIGIN_UM)
+    array_trans = place_bbox_origin(top, array_cell, cfg.VARIANT_ARRAY_ORIGIN_UM[variant])
 
     # 5. Route the complete integrated die
     rt = routing.Router(layout, top)

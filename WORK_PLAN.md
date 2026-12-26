@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-11T20:57:57Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T16:02:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -21,20 +21,20 @@ _None._
 - **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS *(held)*
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(held)*
-- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(held)*
+- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#203**: Antifuse breakdown test chip for the confirmed shared wafer.space Run 3 full slot (GDS 2026-12-16)
-- **#754**: MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question *(held)*
+- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#901**: Close the EE and market findings on the demo pump integration record
+- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -47,12 +47,13 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
+- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#945**: feat(layout): place demo_top on the post-A2 N = 3 digital macro
 
 ## Approved (Awaiting Merge)
 
@@ -67,24 +68,27 @@ Issues carrying `loom:curated`.
 - **#12**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
 - **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)* *(held)*
 - **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)* *(held)*
-- **#754**: MDN.10d on the rotated Region II access transistors: back the orientation control and settle the orientation question *(curated)* *(held)*
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT *(curated)*
 - **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level *(curated)* *(held)*
 - **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS *(curated)* *(held)*
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(curated)* *(held)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
-- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)* *(held)*
+- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)*
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
+- **#901**: Close the EE and market findings on the demo pump integration record *(curated)*
+- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#560**: Draw each Run 3 top-edge power pad in a single strip *(hermit)* *(held)*
+- **#935**: Retire the re-export facade on the simulation runners that only tests import *(hermit)* *(held)*
 
 ## Epics
 
 - **#10**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence tiers) *(held)*
 - **#203**: Antifuse breakdown test chip for the confirmed shared wafer.space Run 3 full slot (GDS 2026-12-16)
 - **#783**: Breakdown-detect front end for the program leg: the die has no signal to time a breakdown
+- **#922**: Compact antifuse macro: 11,264 cells (512 × 22), one cell type, pad-free
 
 ## Backlog Balance
 
@@ -92,13 +96,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 7 |
-| Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 6 |
-| PRs awaiting review | 0 |
+| Important | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 16 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 11 |
-| Architect / Hermit proposals | 1 |
-| Active epics | 3 |
+| Curated | 12 |
+| Architect / Hermit proposals | 2 |
+| Active epics | 4 |
 <!-- guide:plan-body:end -->

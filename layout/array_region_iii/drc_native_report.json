@@ -6,9 +6,6 @@
   },
   "deck": "~/.ciel/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
   "engine": "klayout",
-  "environment": {
-    "klayout_binary": "/Applications/KLayout/klayout.app/Contents/MacOS/klayout"
-  },
   "dbu_um": 0.001,
   "status": "violations",
   "violation_count": 8,
@@ -804,26 +801,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -837,26 +834,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -870,26 +867,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -903,26 +900,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -936,26 +933,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -969,26 +966,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -1002,26 +999,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     },
@@ -1035,26 +1032,26 @@
       "source_path": null,
       "bbox": {
         "left": -3250,
-        "bottom": -2020,
-        "right": 116100,
+        "bottom": -1310,
+        "right": 115310,
         "top": 285250
       },
       "polygon": [
         [
           -3250,
-          -2020
+          -1310
         ],
         [
           -3250,
           285250
         ],
         [
-          116100,
+          115310,
           285250
         ],
         [
-          116100,
-          -2020
+          115310,
+          -1310
         ]
       ]
     }
@@ -1067,10 +1064,7 @@
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu.drc",
@@ -1087,7 +1081,7 @@
       }
     },
     "input": {
-      "content_hash": "sha256:ced0a029c226ce460b42be600370e691791f3c08c4a818a9fe0269227ce13860",
+      "content_hash": "sha256:9e5e7e43474da50d9e6e77061becfb40dab9e3e0f89ecc4da2686b39a9c1eb62",
       "role": "layout"
     },
     "klayout_version_mismatch": true

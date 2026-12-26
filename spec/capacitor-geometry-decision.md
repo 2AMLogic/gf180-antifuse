@@ -239,17 +239,24 @@ composed-cell consequence.
   valid as structure evidence only.** They say nothing about the
   process-minimum device, and this record does not re-run them; a re-run
   mints a new append-only record under `sim/array-slice-bench/records/`.
-- **`spec/run3-test-chip-floorplan.md`'s measured per-instance area goes
-  stale.** Its core-area budget cites, as **Measured**,
+- **`spec/run3-test-chip-floorplan.md`'s measured per-instance area went
+  stale; #905 corrected it.** Its core-area budget cited, as **Measured**,
   `C1 Gmin/Amin instance | 35.9 (8.36 x 4.30)` um^2 from
   `klt stats layout/cell_candidate1/cell_candidate1.gds` bbox
-  (-1.23,-1.23)-(7.13,3.07) — taken at the 0.42 um floor. With W = 1.0 um
-  and the measured "+y only, by exactly (W - 0.42)" growth law (#296's law,
-  independently confirmed at the 2x level by both curator probes), the cell
-  height becomes 4.88 um at Minimum and 5.88 um at 2x, so the per-instance
-  area is ~40.8 um^2 at Minimum. **That figure is derived, not re-measured
-  on a composed cell.** Re-measuring on the composed cell and re-budgeting
-  the floorplan is #296's, once it implements this record in `layout/`.
+  (-1.23,-1.23)-(7.13,3.07) — the floorplan's 2026-10-29 measurement at
+  the 0.42 um floor, reproduced by the same command at this record's base
+  `af86a376` (2026-11-15). With W = 1.0 um and the measured "+y only, by
+  exactly (W - 0.42)" growth law (#296's law, independently confirmed at
+  the 2x level by both curator probes), the cell height becomes 4.88 um at
+  Minimum and 5.88 um at 2x, so the per-instance area is ~40.8 um^2 at
+  Minimum — a **projection** made 2026-11-15 from that law, not a
+  measurement on a composed cell (the stream did measure 8.36 x 4.88 =
+  40.7968 um^2 immediately before `f09fd583`). The standalone stream was last
+  regenerated in `f09fd583` (2026-12-10); re-measured on it at `c53b913c`
+  (2026-12-21), the top-cell bbox is (-1.23,-1.31)-(7.21,3.65) = 8.44 x
+  4.96 um = 41.8624 um^2, and the floorplan's core-area budget now carries
+  that measured row with the 2x and 10x estimates re-derived from it
+  (#905; provenance below).
 - **The 2x level's doglegged `CN` strap is required here but not drawn
   here.** The measurement above fixes the constraint (no single
   rectangle at W_CAP = 2.0 um with `W_ACC` = 0.42 um) and the realisation
@@ -317,3 +324,8 @@ composed-cell consequence.
   point-table shims — the spans live in the shared point modules named
   above, and -0.07..0.93 (W = 0.84) was only ever recorded on the
   candidate-1 side. Attribution fix only; no measured value changed.
+- C1 standalone top-cell bbox re-measured 2026-12-21 at `c53b913c` for
+  #905: host `klt stats` (dev build `0.10.10.dev246`) and KLayout
+  `0.30.13` (`Layout.read` + `top_cell().dbbox()`) agree on
+  (-1.23,-1.31)-(7.21,3.65), 8.44 x 4.96 um; `klt stats` on the historical
+  streams gives 8.36 x 4.30 at `af86a376` and 8.36 x 4.88 at `f09fd583^`.

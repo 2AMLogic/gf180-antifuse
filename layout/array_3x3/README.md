@@ -1,6 +1,6 @@
 # 3 × 3 Region I demo array with its selectors
 
-The 190.63 × 510.36 µm macro is the Run 3 nine-bit demo array of
+The 190.71 × 510.44 µm macro is the Run 3 nine-bit demo array of
 [`design/netlists/array_3x3.spice`](../../design/netlists/array_3x3.spice):
 rows 0–2 and columns 0–2 of the 32 × 32 array, all in Region I, with the three
 row and three column selection pairs around them. It is drawn by the same two
@@ -79,23 +79,23 @@ behaviour are not claimed here. This is geometry and connectivity only.
 
 PR #599 sizes the nine-bit demo into a 308 × 304 µm core (93,632 µm²), which
 also holds the 233.095 µm digital macro and a reserve for the analog legs.
-The routed array and selectors measure 190.63 × 510.36 µm (97,290 µm²),
-bounding box x 66.75–257.38 µm, y 18.77–529.13 µm, on the 0.001 µm GDS grid.
+The routed array and selectors measure 190.71 × 510.44 µm (97,346 µm²),
+bounding box x 66.75–257.46 µm, y 18.69–529.13 µm, on the 0.001 µm GDS grid.
 
 | | Width | Height |
 | --- | ---: | ---: |
 | PR #599 core | 308 µm | 304 µm |
-| Measured array and selectors | 190.63 µm | 510.36 µm |
-| Difference | −117.37 µm | +206.36 µm |
+| Measured array and selectors | 190.71 µm | 510.44 µm |
+| Difference | −117.29 µm | +206.44 µm |
 
-The macro is narrower and taller than the core it must fit: 117.37 µm narrower,
-206.36 µm taller, and 3,658 µm² (3.9 %) larger in area than the whole core
+The macro is narrower and taller than the core it must fit: 117.29 µm narrower,
+206.44 µm taller, and 3,714 µm² (4.0 %) larger in area than the whole core
 allowance, before the digital macro or the legs are placed. The cause is the
 selector placement, which this stream inherits unchanged from the 32 × 32
 generator: one 80 µm strip per selection pair (`ls_hv06` 41.78 × 23.59 µm over
 `pg_n06` 6.96 × 29.84 µm) in a single bank, with the routing channel above.
 PR #599 assumed those six pairs pack into a 54 µm column 242 µm tall. The cell
-matrix itself matches the proposal's 12 × 9 µm pitch (34.38 × 25.48 µm
+matrix itself matches the proposal's 12 × 9 µm pitch (34.46 × 25.56 µm
 including the body spine and landing overhang). The sizing record is not
 edited here; the measured outline above is the input for its correction.
 
@@ -105,11 +105,11 @@ Public pins are Metal5 (81/10) text at these coordinates in µm:
 
 | Pin | x | y | Pin | x | y |
 | --- | ---: | ---: | --- | ---: | ---: |
-| `RSEL_0` | 228.13 | 518.88 | `CSEL_0` | 198.13 | 506.38 |
-| `RSEL_1` | 238.13 | 520.13 | `CSEL_1` | 208.13 | 507.63 |
-| `RSEL_2` | 248.13 | 521.38 | `CSEL_2` | 218.13 | 508.88 |
-| `BLG_I` | 204.13 | 493.88 | `PLG_I` | 236.13 | 510.13 |
-| `VDDH_I` | 203.13 | 522.63 | `VDDL` | 199.13 | 523.88 |
+| `RSEL_0` | 228.21 | 518.88 | `CSEL_0` | 198.21 | 506.38 |
+| `RSEL_1` | 238.21 | 520.13 | `CSEL_1` | 208.21 | 507.63 |
+| `RSEL_2` | 248.21 | 521.38 | `CSEL_2` | 218.21 | 508.88 |
+| `BLG_I` | 204.21 | 493.88 | `PLG_I` | 236.21 | 510.13 |
+| `VDDH_I` | 203.21 | 522.63 | `VDDL` | 199.21 | 523.88 |
 | `VSS` | 77.00 | 525.13 | | | |
 
 The global bit and plate buses keep the Region I names `BLG_I` and `PLG_I`.
@@ -119,10 +119,10 @@ logic supplies. The program leg (#634) attaches to `BLG_I`, `PLG_I`, `VDDH_I`
 and `VSS`; the digital macro (#635) drives the selects and supplies `VDDL`.
 [`demo_analog`](../demo_analog/README.md) is that attachment drawn: the legs
 beside this macro, `BLG_I` and `VSS` joined, `PLG_I` returned to `VSS`, with
-this frame mapped as (x + 87.17, y - 18.77).
+this frame mapped as (x + 87.17, y - 18.69).
 Cell (`row`, `col`) sits at x = 80 + 12·col, y = 20 + 9·row µm. Each column's
-level shifter is at (116.13, 20 + 80·col) with its pass gate 38 µm above it;
-row `r`'s pair is at (116.13, 260 + 80·r) and the same offset. The outline
+level shifter is at (116.21, 20 + 80·col) with its pass gate 38 µm above it;
+row `r`'s pair is at (116.21, 260 + 80·r) and the same offset. The outline
 above is what the assembled top (#635) must place; nothing here is placed
 against the pad frame.
 

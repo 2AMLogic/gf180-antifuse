@@ -148,9 +148,9 @@ and add: `stress_V`, `width_code`, `read_every_k`, `pulses_to_bd` (or `N_max`),
 compliance column carries the design's on-die limit as a recorded value or
 `design_fixed`. A cell that breaks during `VPP` settling or ramp-up is kept as
 `settling` and treated as left-censored at the first pulse, never dropped
-(OPEN-Y1). `scripts/check_measurements.py` does not yet know this quantity;
-making the fields normative needs a follow-up there plus a
-`measurements/TEMPLATE.md` section (OPEN-T5). Not done in this record.
+(OPEN-Y1). `scripts/check_measurements.py` checks these fields and
+`measurements/TEMPLATE-tddb.md` carries them (OPEN-T5); the fields remain
+proposed, not normative.
 
 ## 3. Cell budget and cost (Wanted item 1)
 
@@ -484,9 +484,11 @@ per fraction pair per candidate for a 0.116 zero-failure bound.
   nothing here picks a candidate.
 - **OPEN-T4: neighbour class and placement map** for the *adjacent* soak cells
   (layout-stage).
-- **OPEN-T5: record-format extension.** Add `tddb` quantity and the §2 fields to
-  `measurements/TEMPLATE.md` and `scripts/check_measurements.py` (follow-up,
-  not in this record).
+- **OPEN-T5: record-format extension.** Added by #953:
+  [`measurements/TEMPLATE-tddb.md`](../measurements/TEMPLATE-tddb.md) (a separate
+  template, not a section of `TEMPLATE.md`) and the `tddb` rules of
+  `scripts/check_measurements.py`. This checks a Proposed format and ratifies
+  nothing.
 - **OPEN-T6: pulsed-vs-continuous equivalence** (§2). Tested inside the array by
   the multi-width check; it can reject pulsed/continuous equivalence but cannot
   prove equality with true DC stress. The only planned DC venue is the probed

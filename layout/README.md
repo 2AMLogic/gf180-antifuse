@@ -4,6 +4,8 @@ The [Region I array core](array_region_i/README.md) routes all 352 Candidate 1 b
 
 The [3 × 3 demo array](array_3x3/README.md) draws rows 0–2 and columns 0–2 of the same array with their three row and three column selection pairs, from the same generators (#633).
 
+The [Candidate 1 cell pitch study](compact_cell_pitch/README.md) tiles `cell_candidate1` at candidate pitches on the native deck and finds the smallest clean one, 7.315 × 3.905 µm = 28.565 µm² per cell with and without the Region I wiring (#924).
+
 The Run 3 demo's [program and read legs](demo_legs/README.md) are drawn from the committed leg schematics as one routed block with a single `VPP` pin, verified on both LVS decks, measured against the PR #599 allowance and extracted for the [post-layout record](../sim/demo-legs-post-layout/README.md). The [routed analog assembly](demo_analog/README.md) places that block beside the 3 × 3 array and connects the legs' `BLG_I` to the array's `BLG_I`, the legs' `VSS` to the array's `VSS`, and the array's `PLG_I` plate return to `VSS` on Metal5: probed physically, LVS-matched pin for pin, DRC on both decks, and extracted for the post-layout record.
 The demo's [bit-line test path](test_path/README.md) is drawn from its committed schematic as one
 routed block (issue #781): seven `nfet_06v0` switches between the Region I bit-line bus and
@@ -37,13 +39,12 @@ implements 320 Candidate 3 cells in columns 22–31, including the two
 0.84 µm access variants. [Region II](array_region_ii/README.md) implements the
 remaining 352 cells with all four asymmetric-access geometry splits.
 
-The December 13 freeze pins the 12 array cell masters to the copies in
-`array_core/pinned_cells/`. Each is the byte stream from
-`layout/<cell>/<cell>.gds` at commit `d8a254a3`. Regions I–III, the two
-addressed arrays, the MDN.10d orientation control and the demo's cell area
-model use this generation. Its Candidate 3 access-ring padding is 1.29 µm.
-The post-freeze array migration and the new `2.analog` attestation are
-tracked in [#858](https://github.com/2AMLogic/gf180-antifuse/issues/858).
+The 12 array cell masters come directly from the 1 nm streams in
+`layout/<cell>/<cell>.gds` (with 0.5 µm Candidate 3 access-ring padding).
+Regions I–III, the compact 32 × 32 array, the 3 × 3 array, the demo tops, the
+downstream macros, the MDN.10d orientation control and the demo sizing model all
+build on this 1 nm generation (#858). The pre-migration `array_core/pinned_cells/`
+copies have been removed.
 
 ## Standalone streams on the 1 nm grid
 
@@ -441,10 +442,10 @@ axis is measured rather than asserted. Bounding boxes are `klt stats`.
 
 | Cell | Access W x L (drawn) | Access W (extracted) | Capacitor W x L (drawn) | Capacitor area (extracted) | `klt stats` bbox |
 |---|---|---|---|---|---|
-| `cell_candidate1/` (`C1_Amin_Gmin`) | 0.42 x 0.70 um | 0.42 um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.23)-(7.13,3.65), 8.36 x 4.88 um = 40.80 um2 |
-| `cell_candidate1_Amin_G2x/` | 0.42 x 0.70 um | 0.42 um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.23)-(7.13,4.65), 8.36 x 5.88 um = 49.16 um2 |
-| `cell_candidate1_A2x_Gmin/` | **0.84** x 0.70 um | **0.84** um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.23)-(7.13,3.65), 8.36 x 4.88 um = 40.80 um2 |
-| `cell_candidate1_A2x_G2x/` | **0.84** x 0.70 um | **0.84** um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.23)-(7.13,4.65), 8.36 x 5.88 um = 49.16 um2 |
+| `cell_candidate1/` (`C1_Amin_Gmin`) | 0.42 x 0.70 um | 0.42 um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.31)-(7.21,3.65), 8.44 x 4.96 um = 41.86 um2 |
+| `cell_candidate1_Amin_G2x/` | 0.42 x 0.70 um | 0.42 um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.31)-(7.21,4.65), 8.44 x 5.96 um = 50.30 um2 |
+| `cell_candidate1_A2x_Gmin/` | **0.84** x 0.70 um | **0.84** um | 1.0 x 0.28 um | 0.28 um2 | (-1.23,-1.31)-(7.21,3.65), 8.44 x 4.96 um = 41.86 um2 |
+| `cell_candidate1_A2x_G2x/` | **0.84** x 0.70 um | **0.84** um | **2.0** x 0.28 um | **0.56** um2 | (-1.23,-1.31)-(7.21,4.65), 8.44 x 5.96 um = 50.30 um2 |
 
 The two split axes move independently and each by exactly 2, which is the point
 of the grid: extracted capacitor area is 0.56 / 0.28 = **2.000** across the
@@ -459,7 +460,7 @@ expected rather than a mistake: growing a device width moves that block's
 1.0, 4.65 at 2.0), and the cell top is set by the taller of the two blocks. So
 the x pitch `DX = 4.2` carries over unchanged from `cell_candidate1/` at every
 point -- and is **proved** by each cell's own DRC report, not inferred from the
-block extents. 40.80 / 49.16 um2 sit under the floorplan's 72 um2 estimate row
+block extents. 41.86 / 50.30 um2 sit under the floorplan's 72 um2 estimate row
 for these instances; re-budgeting that row from the measured numbers is the
 floorplan record's follow-up, not this pass.
 
@@ -704,18 +705,22 @@ generator's raised `ring_padding_um` 1.29 (see the ring-padding bullet below).
     `cell_candidate3_A2x_G2x` at 1.02-1.23 um.
   - Clean of every cell-level rule (only the die-level density rules
     remain): 0.43-1.40 um on both Amin points, 0.47-1.40 um on `A2x_Gmin`,
-    and 0.40-1.01 plus 1.24-1.40 um on `A2x_G2x`. The committed 1.29 um is
-    clean at every point; so is the generator's **0.5 um default**, the
-    smallest padding clean at every split point and the floor of the range
-    the ruling names -- the value this record proposes for the ruling's
-    step 2.
+    and 0.40-1.01 plus 1.24-1.40 um on `A2x_G2x`. These are the rows the
+    record marks `qualifies`. All four points share 0.47-1.01 and
+    1.24-1.40 um, so the smallest tested padding that qualifies at every
+    split point is **0.47 um**, set by `A2x_Gmin`. The committed 1.29 um
+    qualifies at every point; so does the generator's **0.5 um default**,
+    0.03 um above that minimum. 0.5 um is the adopted default, not the
+    sweep's minimum: the operator's bridge ruling of 2026-12-07 on #448
+    selected `RING_PAD_ACC` = 0.5 um for the standalone regeneration
+    ([ruling](https://github.com/2AMLogic/gf180-antifuse/issues/448#issuecomment-7498925230);
+    follow-up of 2026-12-21 in `spec/klt-0.10.0-mv-marker-decision.md`).
   - The density counts move with the cell size: `cell_candidate3` reports
     `M1.4` from 0.92 um up (metal1 coverage diluted by the grown bbox) and
     `DCF.1b` from 1.31 um; at 0.5 um it is down to the four rules every
     standalone cell has.
 
-  The standalone streams use 0.5 µm. The array generators read the
-  pre-regeneration masters in `array_core/pinned_cells/` until #858.
+  The standalone streams and array generators all use 0.5 µm (#858).
 - **Pitch.** The first placement at 4.2 um (candidate 1's pitch) violated
   `nwell.space.1` and `nplus.space.1`; the committed cell used 4.8 um. With
   the raised acc-ring padding the access ring moves out on all four sides by

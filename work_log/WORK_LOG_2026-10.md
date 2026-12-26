@@ -2,6 +2,111 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-24
+
+- **PR #170**: chore(sim): remove unused ngspice deck runner
+- **Issue #169** (closed): Remove sim/harness/runner.py: unused ngspice deck runner
+- **PR #168**: docs: update README sim rows for klt campaign path
+- **Issue #167** (closed): README sim status table still lists removed --check-env / local grid command
+- **PR #166**: refactor(sim): retire legacy local-ngspice grid driver
+- **Issue #158** (closed): Retire legacy local-ngspice grid driver in cell-device-characterization (superseded by klt campaign)
+
+### 2026-10-23
+
+- **PR #163**: feat(sim): publish evidence manifests from five more sim runners
+- **Issue #160** (closed): Wire publish_for_runner into the remaining five sim runners
+- **PR #161**: feat(sim): wire evidence publishing into two runners and add live klt manifest
+- **PR #157**: feat(sim): add publish_run helper for storing whole run directories
+- **PR #154**: verification: port-only cocotb suite for SPI register block with mutation evidence
+- **Issue #153** (closed): Live verification of artifact-store evidence writer (real klt put/verify) and runner wiring
+- **Issue #151** (closed): verification: port-only cocotb suite for antifuse_spi_regs run through klt functional-verification (T1 items 5/7/9 groundwork, digital partition)
+- **Issue #149** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
+- **PR #152**: feat: store new sim evidence via klt artifact, commit only manifests
+- **PR #155**: rtl: add one-hot row/column decoder, digital top and synth report
+- **Issue #150** (closed): rtl: global row/column one-hot decoders per architecture §1.1, with exhaustive bench and klt synthesize report (T1 item 1, digital partition)
+
+### 2026-10-22
+
+- **PR #146**: docs: remove stale #84 auditor-worker handoff record
+- **Issue #135** (closed): Remove docs/auditor-worker-handoff.md: stale, unreferenced record for closed #84
+- **PR #142**: fix(layout): add MOS-cap marker so candidate-1 LVS matches; cite 4.analog
+- **Issue #140** (closed): T1 item 4 (analog): klt lvs on candidate 1 now runs but reports mismatch; resolve and cite 4.analog
+- **PR #141**: feat: cite klt erc envelope as 11.analog and record the missing LVS half
+- **Issue #120** (closed): T1 item 11 (analog): run klt erc on first bitcell and cite as 11.analog
+- **PR #138**: docs: add klt erc supply spec and gap table for item 11
+- **Issue #119** (closed): T1 item 11 (analog): klt erc supply spec from the supply-domain decision record, then cite ERC with item 4's LVS
+
+### 2026-10-21
+
+- **PR #133**: sim: add Candidate 3 gate/well-drive program-bias benches and record
+- **Issue #129** (closed): Candidate 3 gate/well-drive program-bias bench
+- **PR #131**: docs: sourced gate-oxide V_bd per candidate and test-structure plan
+- **Issue #128** (closed): Source V_bd per candidate from primary data and plan a test structure
+- **PR #94**: design: program bias scheme vs access-device ratings; PROPOSED decision record (#90)
+- **Issue #90** (closed): design: program-leg access-device overstress at assumed V_bd; Candidate 2 not programmable via BL-driven leg
+- **PR #88**: sim: Candidate 2 klt campaign via version-matched client; regenerate signoff (#63)
+- **Issue #63** (closed): sim: express the PVT corner campaign as a klt sim request and cite it in the signoff manifest
+
+### 2026-10-20
+
+- **PR #85**: layout: first drawn candidate-1 bitcell with klt drc (T1 2.analog, 3.analog); LVS blocked upstream
+- **Issue #59** (closed): layout: first drawn bitcell (candidate 1) with klt drc and klt lvs (T1 items 2, 3, 4, analog partition)
+- **PR #122**: rtl: synthesize antifuse_spi_regs with klt and record the netlist and report
+- **Issue #60** (closed): rtl: synthesize antifuse_spi_regs against gf180mcu std cells and cite the netlist in the signoff manifest
+- **PR #61**: feat: SPI register file RTL, bench and decision record
+- **Issue #58** (closed): design: SPI slave register file RTL and bench per architecture §5 (T1 items 1 and 9, digital partition)
+- **PR #92**: design+sim: Candidate 3 read bias (n-well tied to read rail) with PVT evidence
+- **Issue #75** (closed): design: Candidate 3 read bias -- placeholder WL=0 V cannot read a programmed cell (I_prog_min undefined)
+
+### 2026-10-17
+
+- **PR #116**: refactor(sim): share number-parsing, formatting and git helpers in sim/harness
+- **Issue #114** (closed): Consolidate duplicated SPICE-number and record-format helpers into sim/harness
+- **PR #113**: refactor(design): share xschem emitter between array and leg generators
+- **PR #112**: refactor(sim): share one klt sim submit helper across run scripts
+- **Issue #111** (closed): Consolidate four divergent run_klt wrappers in sim/ scripts into sim/harness
+- **Issue #110** (closed): Consolidate duplicated xschem emitter code in gen_array.py and gen_leg_schematics.py
+
+### 2026-10-16
+
+- **PR #108**: sim: integrated program-to-read transition and stress bench with first fleet record
+- **Issue #73** (closed): sim: integrated program-to-read transition and voltage-stress bench
+- **PR #105**: sim: full-band addressing-stage leakage per region at read bias
+- **Issue #70** (closed): design: quantify full-band addressing leakage in the sense-margin budget
+- **PR #103**: sim: mismatch Monte Carlo for read-leg sense mirror against I_ref
+- **PR #96**: sim: PVT record for program/read legs from fleet batch run
+- **PR #69**: design: N=32 array, local HV pass-gate stage and level shifters as xschem sources + slice bench (#64)
+- **Issue #102** (closed): sim: mismatch Monte Carlo for read-leg sense mirror vs I_ref
+- **Issue #65** (closed): design: program leg (ballast + current limit) and read leg (sense amp + I_ref) schematics with worst-case margin bench
+- **Issue #64** (closed): design: capture the N=32 array, local HV pass-gate MUX and level shifters as xschem sources (analog partition)
+
+### 2026-10-15
+
+- **PR #100**: feat: pin open_pdks f6eeac7d and fail visibly on PDK revision mismatch
+- **PR #93**: sim: program/read-leg PVT evidence from the batch fleet (#65)
+- **Issue #98** (closed): Re-pin open_pdks to f6eeac7 and make PDK search verify the pinned revision (ciel 2.6.1)
+- **PR #91**: sim: programming-yield Monte Carlo campaign, yield-vs-condition per grid region (#66)
+- **PR #89**: sim: converge the breakdown-event transient at every PVT corner (#74)
+- **PR #83**: docs: README spec table and reproduction section
+- **PR #68**: design: program leg + read leg schematics, benches, ballast record (#65)
+- **Issue #79** (closed): docs: README spec table and reproduction section for T1 item 10
+- **Issue #74** (closed): sim: breakdown-event transient fails to converge at some PVT corners (cell-breakdown-model trigger bench)
+- **Issue #66** (closed): sim: programming-yield Monte Carlo campaign, yield-vs-condition per grid region (T1 item 6)
+
+### 2026-10-13
+
+- **PR #87**: docs: Auditor worker deployment discovery and handoff (#84)
+- **PR #82**: spec: measurement matrix and extraction protocol for yield, read margin and retention
+- **PR #81**: sim: reproducible per-split device characterization report (#72)
+- **PR #80**: spec: supply-domain inventory decision record
+- **PR #76**: design: behavioral breakdown-augmented cell model and single-cell bench (#62)
+- **PR #67**: sim: express the PVT corner campaign as klt sim requests (#63)
+- **Issue #84** (closed): Auditor Capability Request: klt unavailable for signoff verification
+- **Issue #78** (closed): spec: measurement matrix and extraction protocol for yield, read margin and retention per grid region
+- **Issue #77** (closed): spec: supply-domain inventory (net, voltage class, region, owner) for T1 item 11
+- **Issue #72** (closed): sim: reproducible per-split characterization report for T1 item 8
+- **Issue #62** (closed): design: behavioral breakdown-augmented model for the three antifuse cell candidates
+
 ### 2026-10-09
 
 - **Issue #71** (closed): Auditor Capability Request: Python 3 unavailable for simulation runner smoke checks

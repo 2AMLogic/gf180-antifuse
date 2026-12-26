@@ -26,6 +26,8 @@ sim/build/
 # synthesis / P&R scratch
 flow/build/
 rtl/synth/.klt/
+# rtl/synth/staged_synth.sh staging; removed on exit, left only by a killed run
+rtl/synth/**/.stage.*/
 # N = 3 (nine-bit demo) flow scratch, under rtl/synth/n3, rtl/pnr/n3, rtl/sta/n3
 rtl/synth/n3/.klt/
 rtl/pnr/n3/.klt/
@@ -34,6 +36,9 @@ rtl/sta/n3/.klt/
 rtl/synth/a2/.klt/
 rtl/pnr/a2/.klt/
 rtl/sta/a2/.klt/
+# post-A2 N = 3 flow scratch, under rtl/synth/n3/a2 and rtl/pnr/n3/a2
+rtl/synth/n3/a2/.klt/
+rtl/pnr/n3/a2/.klt/
 # local klt install, created by the setup script
 .venv/
 # >>> loom-managed (do not edit) >>>

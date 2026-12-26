@@ -1,0 +1,2286 @@
+{
+ "environment": {
+  "cell_gds": "layout/cell_candidate1/cell_candidate1.gds",
+  "cell_gds_sha256": "a706d8278b69c690ac9df4bbde2ceab3227fc3f83b994e330bf4d5d915497eeb",
+  "deck": "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+  "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+  "deck_vars": {
+   "decks": "all",
+   "threads": "1"
+  },
+  "die_level_rules": [
+   "DCF.1b",
+   "DCF.1d",
+   "PL.8",
+   "M1.4",
+   "M2.4",
+   "M3.4",
+   "M4.4",
+   "M5.4",
+   "MT30.7",
+   "MT.3"
+  ],
+  "generator_klayout": "0.30.13",
+  "host": {
+   "machine": "x86_64",
+   "os": "Ubuntu 24.04.5 LTS",
+   "package": "klayout 0.30.12-1 amd64",
+   "release": "7.0.0-44-generic",
+   "system": "Linux"
+  },
+  "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+  "klayout_cli": "0.30.12",
+  "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "tile": "layout/compact_cell_pitch/tile.py",
+  "variant": "D"
+ },
+ "schema": "gf180-antifuse.c1-pitch-sweep/1",
+ "series": {
+  "body": {
+   "clean": [
+    "body-wired-5.20"
+   ],
+   "failed": [
+    "body-wired-5.10"
+   ]
+  },
+  "control": {
+   "clean": [
+    "control-none",
+    "control-region-i",
+    "control-wired"
+   ],
+   "failed": []
+  },
+  "min": {
+   "clean": [
+    "min-none-7.315-3.905",
+    "min-wired-7.315-3.905"
+   ],
+   "failed": [
+    "min-none-7.31-3.905",
+    "min-none-7.315-3.90",
+    "min-wired-7.31-3.905",
+    "min-wired-7.315-3.90"
+   ]
+  },
+  "x-acc": {
+   "clean": [
+    "x-acc-none-7.48",
+    "x-acc-wired-7.48"
+   ],
+   "failed": [
+    "x-acc-none-7.46",
+    "x-acc-wired-7.46"
+   ]
+  },
+  "x-cap": {
+   "clean": [
+    "x-cap-none-7.46",
+    "x-cap-wired-7.46"
+   ],
+   "failed": [
+    "x-cap-none-7.44",
+    "x-cap-wired-7.44"
+   ]
+  },
+  "x-split": {
+   "clean": [
+    "x-split-none-7.315-a0.290",
+    "x-split-none-7.32-a0.285",
+    "x-split-wired-7.315-a0.290",
+    "x-split-wired-7.32-a0.285"
+   ],
+   "failed": [
+    "x-split-none-7.315-a0.285",
+    "x-split-none-7.315-a0.295",
+    "x-split-none-7.31-a0.290",
+    "x-split-none-7.31-a0.300",
+    "x-split-wired-7.315-a0.285",
+    "x-split-wired-7.315-a0.295",
+    "x-split-wired-7.31-a0.290",
+    "x-split-wired-7.31-a0.300"
+   ]
+  },
+  "y": {
+   "clean": [
+    "y-none-3.905",
+    "y-none-4.90",
+    "y-wired-3.905",
+    "y-wired-4.70",
+    "y-wired-5.00"
+   ],
+   "failed": [
+    "y-none-3.90",
+    "y-wired-3.90",
+    "y-wired-4.80",
+    "y-wired-4.90"
+   ]
+  }
+ },
+ "tiles": {
+  "body-wired-5.10": {
+   "body_y_um": 4.55,
+   "cell_area_um2": 38.862,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/body-wired-5.10.gds",
+   "gds_sha256": "79861880ec59eab25f527ee0a28b1d2ae2420e8ce07a06c9d399540557c22bba",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "body-wired-5.10",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 90,
+    "drawn_rule_counts": {
+     "M2.2a c1_pitch_tile": 90
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/body-wired-5.10.log.gz",
+     "sha256": "37d40971ae42bf51ff94d1fbc21a039ab24fcffb998c83b257ee092701013434"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/body-wired-5.10.lyrdb.gz",
+     "sha256": "74e2256fe7b2ae82296e8e1a42642de966e8ef18fc689c2d162fd8f46dba1857"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.2a": 90,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 96
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 5.1,
+   "rows": 6,
+   "series": "body",
+   "wiring": "region_i"
+  },
+  "body-wired-5.20": {
+   "body_y_um": 4.55,
+   "cell_area_um2": 39.624,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/body-wired-5.20.gds",
+   "gds_sha256": "add5c4aabbcfcd99fd1634b9c7a4ae9bbae7c371a8a8c1a2218a8c66f9143978",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "body-wired-5.20",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/body-wired-5.20.log.gz",
+     "sha256": "22c283c27a2516e4170a7187c76e5da5368946178974364b4903426b09b0feab"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/body-wired-5.20.lyrdb.gz",
+     "sha256": "3aca36f2e8d7658c488185dad83779236e560c2f81855883f23f65ea0a7f126a"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 5.2,
+   "rows": 6,
+   "series": "body",
+   "wiring": "region_i"
+  },
+  "control-none": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 43.434,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/control-none.gds",
+   "gds_sha256": "1f089ffe74305b0cc9b1f74ec281914ad981cf43dac93508c457641c7730d389",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "control-none",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.9,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/control-none.log.gz",
+     "sha256": "bac2b6670d671df0ba13ad20d2b97967997e1489a7b0e2e3063f05b856b7c6cf"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/control-none.lyrdb.gz",
+     "sha256": "914ee986582098455e9cc1c7a852d6246e6e944fefb65b8e6a85f346c9ff28d0"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "control",
+   "wiring": "none"
+  },
+  "control-region-i": {
+   "body_y_um": 4.55,
+   "cell_area_um2": 43.434,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/control-region-i.gds",
+   "gds_sha256": "ebe3527dd20b68bd519c11bd95d958fa412aff627786c92d159014254b387714",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "control-region-i",
+   "native_drc": {
+    "declared_categories": 771,
+    "die_level_rule_counts": {
+     "DCF.1b": 1,
+     "M1.4": 1,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 3.3,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/control-region-i.log.gz",
+     "sha256": "d3ef7ea64ccf37de65e2e7dca4ce845767e55cd83e33174d5a311db3ffaa3d53"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/control-region-i.lyrdb.gz",
+     "sha256": "dcfef1ce0239c8bcc1378dd04a4d5a81fb22582eff9b3e8b5343cd98d593c7e2"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DCF.1b": 1,
+     "M1.4": 1,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 8
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "control",
+   "wiring": "region_i"
+  },
+  "control-wired": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 43.434,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/control-wired.gds",
+   "gds_sha256": "78e306ab787c54bd6bf86b6db7615263fc89324a2080d4f266175c30734531f2",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "control-wired",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 3.0,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/control-wired.log.gz",
+     "sha256": "494e5ca9287825ce78a0de73e12d97add12907b3df0b6d61742452b2a1ef3701"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/control-wired.lyrdb.gz",
+     "sha256": "c6c2f370af8534c5a7049b86bf72cfee9f3aa8b4d5c3be35940800c9040f5020"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "control",
+   "wiring": "region_i"
+  },
+  "min-none-7.31-3.905": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 28.54555,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/min-none-7.31-3.905.gds",
+   "gds_sha256": "9c8fd8dc428dd7b2c9fb75c01d8a37d136c97a469a662ba052201d12ace3c6ef",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.33,
+   "name": "min-none-7.31-3.905",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 24,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24
+    },
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/min-none-7.31-3.905.log.gz",
+     "sha256": "89ea69a89ba69cdf9a06b12cc2327ffa92c7201a1b9077c4eb72158e37f12564"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/min-none-7.31-3.905.lyrdb.gz",
+     "sha256": "f6f28a1d142398df39f6f3ce25e83fe703ae7d088f56513d1156abd7a677ebeb"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1
+    },
+    "total_markers": 30
+   },
+   "pitch_x_um": 7.31,
+   "pitch_y_um": 3.905,
+   "rows": 6,
+   "series": "min",
+   "wiring": "none"
+  },
+  "min-none-7.315-3.90": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 28.5285,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/min-none-7.315-3.90.gds",
+   "gds_sha256": "b2e66f2c1a3f7f7090f1afc8824fa185ebece6008a5a7518000569181e73e56a",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.32,
+   "name": "min-none-7.315-3.90",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 4,
+    "drawn_rule_counts": {
+     "PP.12 c1_pitch_tile": 4
+    },
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/min-none-7.315-3.90.log.gz",
+     "sha256": "ae6ac363cd82abaedfdb67af0b9dd01e7627cfe1455695fade11709a9ef45916"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/min-none-7.315-3.90.lyrdb.gz",
+     "sha256": "43bda58af9916e9f5a5e1b36a5b54c2b3bd2349b75955779cc5e133da677ce6a"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1,
+     "PP.12": 4
+    },
+    "total_markers": 10
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 3.9,
+   "rows": 6,
+   "series": "min",
+   "wiring": "none"
+  },
+  "min-none-7.315-3.905": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 28.565075,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/min-none-7.315-3.905.gds",
+   "gds_sha256": "42306dc2032b5e2a97cf741f6efdcd199e0e51fb1d31c28fcbab762e76b127e6",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.32,
+   "name": "min-none-7.315-3.905",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/min-none-7.315-3.905.log.gz",
+     "sha256": "f82543e515917bc03b36aa8a2bc05696855f89e300d5579a9ac54f33e427d40a"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/min-none-7.315-3.905.lyrdb.gz",
+     "sha256": "335e7b7cfc3d2880bce14a36f1960fafa4e69bcc929f1868a225cc763b34b1c6"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 3.905,
+   "rows": 6,
+   "series": "min",
+   "wiring": "none"
+  },
+  "min-wired-7.31-3.905": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 28.54555,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/min-wired-7.31-3.905.gds",
+   "gds_sha256": "3708e106678a5c0f17cfe2ecbb7855d6488c100ed67e7d119691dd2fa4896596",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.33,
+   "name": "min-wired-7.31-3.905",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 24,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24
+    },
+    "elapsed_deck_s": 2.9,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/min-wired-7.31-3.905.log.gz",
+     "sha256": "dd144f402b189c0df13c951e089a525be2660fdef5d5fc8675d99dd61cf1be7b"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/min-wired-7.31-3.905.lyrdb.gz",
+     "sha256": "b42e30dd17cadbed78fce59a9b6011165f8713751811e697463207ed30c3a2c0"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1
+    },
+    "total_markers": 30
+   },
+   "pitch_x_um": 7.31,
+   "pitch_y_um": 3.905,
+   "rows": 6,
+   "series": "min",
+   "wiring": "region_i"
+  },
+  "min-wired-7.315-3.90": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 28.5285,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/min-wired-7.315-3.90.gds",
+   "gds_sha256": "fdecd8f589b05a015ac92f5deffa784a38311509ffb350d36426a0f12bd59871",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.32,
+   "name": "min-wired-7.315-3.90",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 4,
+    "drawn_rule_counts": {
+     "PP.12 c1_pitch_tile": 4
+    },
+    "elapsed_deck_s": 2.9,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/min-wired-7.315-3.90.log.gz",
+     "sha256": "f173bb4fc1a9dc55b507304b2888aca0c3394fd9347025145eaa8480d93ab84b"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/min-wired-7.315-3.90.lyrdb.gz",
+     "sha256": "abc89a8268b60259d5871a152f8ab22d3b324440623b646c21fcd1e127b1ae8d"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1,
+     "PP.12": 4
+    },
+    "total_markers": 10
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 3.9,
+   "rows": 6,
+   "series": "min",
+   "wiring": "region_i"
+  },
+  "min-wired-7.315-3.905": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 28.565075,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/min-wired-7.315-3.905.gds",
+   "gds_sha256": "d4261d78b5a1f16f50d092335bfbc5ed7c9bf6336756f01de3a1bf7147d5d4e0",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.32,
+   "name": "min-wired-7.315-3.905",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/min-wired-7.315-3.905.log.gz",
+     "sha256": "3cb359b0c844fdf2c75f89c51d4cc50478f7dc8e40196b22bf012c93dcea329c"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/min-wired-7.315-3.905.lyrdb.gz",
+     "sha256": "33aa163fa71f00d9ee6c01217a09e456762f2e33642dc3a7e79457ad860826a0"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 3.905,
+   "rows": 6,
+   "series": "min",
+   "wiring": "region_i"
+  },
+  "x-acc-none-7.46": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.522,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-acc-none-7.46.gds",
+   "gds_sha256": "496d8da9ca8e43922cc57c09ea1564163bfb736f2ddda75f04f721d956304698",
+   "interlock_acc_um": 0.32,
+   "interlock_cap_um": 0.0,
+   "name": "x-acc-none-7.46",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 38,
+    "drawn_rule_counts": {
+     "DF.3a_MV c1_pitch_tile": 36,
+     "DF.3a_MV cell_candidate1:m90": 1,
+     "DF.3a_MV cell_candidate1:r0": 1
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-acc-none-7.46.log.gz",
+     "sha256": "c76d8c2f97db293afba635fa2cf2ab9a6ff93d9e90e09207dff17a80fe366e16"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-acc-none-7.46.lyrdb.gz",
+     "sha256": "81d85e45949c60cda73ee232c338fbe6046009ce19d36b51fb82c77bbbe91d0e"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DF.3a_MV": 38,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 44
+   },
+   "pitch_x_um": 7.46,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-acc",
+   "wiring": "none"
+  },
+  "x-acc-none-7.48": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.636,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-acc-none-7.48.gds",
+   "gds_sha256": "98903d01a82111a677dbf97a6df4eb962820534ac0346fb2619852b65e5c0035",
+   "interlock_acc_um": 0.28,
+   "interlock_cap_um": 0.0,
+   "name": "x-acc-none-7.48",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-acc-none-7.48.log.gz",
+     "sha256": "9e1a61049ddd993e4c66edbb393aad04db62e2d54cf1b7585f5896458ebbc230"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-acc-none-7.48.lyrdb.gz",
+     "sha256": "69c42179f146cc1a4adec378777812b1373beb768c6a99f4ae5ee96c4ae473a5"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.48,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-acc",
+   "wiring": "none"
+  },
+  "x-acc-wired-7.46": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.522,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-acc-wired-7.46.gds",
+   "gds_sha256": "e02b07431ddc329e91cecaa01834f19413b270aa91b84779a2c1a3612a9128f1",
+   "interlock_acc_um": 0.32,
+   "interlock_cap_um": 0.0,
+   "name": "x-acc-wired-7.46",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 38,
+    "drawn_rule_counts": {
+     "DF.3a_MV c1_pitch_tile": 36,
+     "DF.3a_MV cell_candidate1:m90": 1,
+     "DF.3a_MV cell_candidate1:r0": 1
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-acc-wired-7.46.log.gz",
+     "sha256": "cd51401d42fcdae2a55ea326f812716e097d3be6fc0fc68c75fe1a3c9f8d00bd"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-acc-wired-7.46.lyrdb.gz",
+     "sha256": "7dc46e9d6948f07bc9bb48672d38567ef8509dc5b3790662de040bf47117732e"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DF.3a_MV": 38,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 44
+   },
+   "pitch_x_um": 7.46,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-acc",
+   "wiring": "region_i"
+  },
+  "x-acc-wired-7.48": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.636,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-acc-wired-7.48.gds",
+   "gds_sha256": "d579b0e47b54ab20a4e5bcfc6ecdbb1695c22b087fe0c86dbb8bdcad166e3e40",
+   "interlock_acc_um": 0.28,
+   "interlock_cap_um": 0.0,
+   "name": "x-acc-wired-7.48",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.9,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-acc-wired-7.48.log.gz",
+     "sha256": "713ed4b7ff40fad257370309c04688f8dea471a5e54aa954b2c4896a86bcc99b"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-acc-wired-7.48.lyrdb.gz",
+     "sha256": "7a31e127c88c63980b51e0c6b3c7e843d95d78801c1be814837007ac673b8722"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.48,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-acc",
+   "wiring": "region_i"
+  },
+  "x-cap-none-7.44": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.408,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-cap-none-7.44.gds",
+   "gds_sha256": "1d49f4a622d1abe09896ed5f6879182d223024bdba91c4f4223c65580d4afc5a",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.36,
+   "name": "x-cap-none-7.44",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 72,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24,
+     "PP.3a c1_pitch_tile": 48
+    },
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-cap-none-7.44.log.gz",
+     "sha256": "6b84d69c218c77a632cd18248b02fb32732071d3d0d0473af873e80b7f34ea36"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-cap-none-7.44.lyrdb.gz",
+     "sha256": "66c4fed7cb59263eb324a8b83c083b9697f154954bbb0aa12d4304d43dc0244c"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1,
+     "PP.3a": 48
+    },
+    "total_markers": 78
+   },
+   "pitch_x_um": 7.44,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-cap",
+   "wiring": "none"
+  },
+  "x-cap-none-7.46": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.522,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-cap-none-7.46.gds",
+   "gds_sha256": "924f812aecaecca1eb6f507a5370a2ce3bd67f4069999fc73c2491a7a47e9eb4",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.32,
+   "name": "x-cap-none-7.46",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-cap-none-7.46.log.gz",
+     "sha256": "e9be6e76e6a71684aec36d91b36af90f0772b91633344920b3e0e251aad0e1e0"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-cap-none-7.46.lyrdb.gz",
+     "sha256": "3c185cb11a91a01a05e594e401a4326cc2f387f51a6ef419a2a8465ec88a33a4"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.46,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-cap",
+   "wiring": "none"
+  },
+  "x-cap-wired-7.44": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.408,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-cap-wired-7.44.gds",
+   "gds_sha256": "869427a76d2c4f2a9e39c29a44bbb58582a1be4df881e2457bbbd8fb856d4119",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.36,
+   "name": "x-cap-wired-7.44",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 72,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24,
+     "PP.3a c1_pitch_tile": 48
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-cap-wired-7.44.log.gz",
+     "sha256": "d99a01ae8baeb6568496ccc577dcf22a7c46ca36b99b80e12fca32a8a9a53509"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-cap-wired-7.44.lyrdb.gz",
+     "sha256": "5738f68156ad9613044c2f48dff94c0dab8acfdf302e39de779beff6c1b332eb"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1,
+     "PP.3a": 48
+    },
+    "total_markers": 78
+   },
+   "pitch_x_um": 7.44,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-cap",
+   "wiring": "region_i"
+  },
+  "x-cap-wired-7.46": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 42.522,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-cap-wired-7.46.gds",
+   "gds_sha256": "1c1bffe5f9e0ff6af70f3a35f95615bfa3625ec13ebc5903d7c7e65b9d411540",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.32,
+   "name": "x-cap-wired-7.46",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-cap-wired-7.46.log.gz",
+     "sha256": "9772ac43e6aa0ed28a9ea5a91baddf384cc0f3a900c9960bf4256972a7f08270"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-cap-wired-7.46.lyrdb.gz",
+     "sha256": "1a630e3ee6979c8d714f917615f10aaeaf9c61367770c01dc49baa476c036557"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.46,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-cap",
+   "wiring": "region_i"
+  },
+  "x-split-none-7.31-a0.290": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.667,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-none-7.31-a0.290.gds",
+   "gds_sha256": "e8a0fcf7a885fa97d8cdeee6adadcccd6286b663d4533ca0a79369c84112e646",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.33,
+   "name": "x-split-none-7.31-a0.290",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 24,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-none-7.31-a0.290.log.gz",
+     "sha256": "2dc8bfc454249314b7699c568ce398625478984f714a01cb30d607900b7ab032"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-none-7.31-a0.290.lyrdb.gz",
+     "sha256": "a3b3e7385a4e5a7fccfec1bcea455535451f29cd78131ac9ae7fb5b7e207f4cf"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1
+    },
+    "total_markers": 30
+   },
+   "pitch_x_um": 7.31,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "none"
+  },
+  "x-split-none-7.31-a0.300": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.667,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-none-7.31-a0.300.gds",
+   "gds_sha256": "23173bf68bf189489d5bdb89b25e6cd393dc0b3ff209cebc9b36da5af26e743f",
+   "interlock_acc_um": 0.3,
+   "interlock_cap_um": 0.32,
+   "name": "x-split-none-7.31-a0.300",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 38,
+    "drawn_rule_counts": {
+     "DF.3a_MV c1_pitch_tile": 36,
+     "DF.3a_MV cell_candidate1:m90": 1,
+     "DF.3a_MV cell_candidate1:r0": 1
+    },
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-none-7.31-a0.300.log.gz",
+     "sha256": "5e77b57a590ee7bbd3894ed4b49646e8a47ee8c70f646c3928dac2fea8dd6947"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-none-7.31-a0.300.lyrdb.gz",
+     "sha256": "32af8cac72631f2f6f269478840f08b57d0e93a40fddab4f631489fcc164b430"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DF.3a_MV": 38,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 44
+   },
+   "pitch_x_um": 7.31,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "none"
+  },
+  "x-split-none-7.315-a0.285": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.6955,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-none-7.315-a0.285.gds",
+   "gds_sha256": "db698741f3e336a93a29f22ef90ebec5eb1b97e2860a151fd115cb53c06e2494",
+   "interlock_acc_um": 0.285,
+   "interlock_cap_um": 0.325,
+   "name": "x-split-none-7.315-a0.285",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 24,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-none-7.315-a0.285.log.gz",
+     "sha256": "378921b6f1f6665951c6188395de377d6c8ec01cc7ce852c2c822c72eb6344d1"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-none-7.315-a0.285.lyrdb.gz",
+     "sha256": "d36e1708794a6d8e69844e6c80194a6f7627beeee0b1f46219bf692e341cd9df"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1
+    },
+    "total_markers": 30
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "none"
+  },
+  "x-split-none-7.315-a0.290": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.6955,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-split-none-7.315-a0.290.gds",
+   "gds_sha256": "876b3d3a3cc3777573c7fb6fdc7b512e7b8db288703273dbf6e887ff0357ce5a",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.32,
+   "name": "x-split-none-7.315-a0.290",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-none-7.315-a0.290.log.gz",
+     "sha256": "1d1e72df36daf04e055327fdc0d0b95d6eced95c1e1e79804bd66b51ccda4a61"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-none-7.315-a0.290.lyrdb.gz",
+     "sha256": "cb76c87abff4db515fa9f5d8d4c285770d35ec8e3b2e50ade5e3f8c02b2fd1d0"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "none"
+  },
+  "x-split-none-7.315-a0.295": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.6955,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-none-7.315-a0.295.gds",
+   "gds_sha256": "062cf4de55782645a9972b4d91e792e3b4156b36910e3b05a303d1d26549b6b5",
+   "interlock_acc_um": 0.295,
+   "interlock_cap_um": 0.315,
+   "name": "x-split-none-7.315-a0.295",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 38,
+    "drawn_rule_counts": {
+     "DF.3a_MV c1_pitch_tile": 36,
+     "DF.3a_MV cell_candidate1:m90": 1,
+     "DF.3a_MV cell_candidate1:r0": 1
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-none-7.315-a0.295.log.gz",
+     "sha256": "b5abf9d44d0a38fda002747d4b9187d4cc89c3d2b5314b5b381392e0f1dffaf2"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-none-7.315-a0.295.lyrdb.gz",
+     "sha256": "80d4ceeb24e6612346e7958cf4602bb2908b6f2d47e259e0e0b47cc1e1f7c25a"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DF.3a_MV": 38,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 44
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "none"
+  },
+  "x-split-none-7.32-a0.285": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.724,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-split-none-7.32-a0.285.gds",
+   "gds_sha256": "6299be7e2e89a691a5cb440b8205befcf30b8cb013d479570f8a61825270a302",
+   "interlock_acc_um": 0.285,
+   "interlock_cap_um": 0.315,
+   "name": "x-split-none-7.32-a0.285",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-none-7.32-a0.285.log.gz",
+     "sha256": "eb71d42861a773e94fa92aece2a0277b2bde050992a06e65d855a3cccc04502b"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-none-7.32-a0.285.lyrdb.gz",
+     "sha256": "fa80d60f5b306a835365e09deef2952cbb28209ff7745776d58cf8e88a8e3817"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.32,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "none"
+  },
+  "x-split-wired-7.31-a0.290": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.667,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-wired-7.31-a0.290.gds",
+   "gds_sha256": "41caaa05a505cbd7649bc08632bd4d281a20c15c26102e0b05267c8e6f39c2c1",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.33,
+   "name": "x-split-wired-7.31-a0.290",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 24,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-wired-7.31-a0.290.log.gz",
+     "sha256": "5b80ecf6844826e5c1bf6b5ffcd923a3cdb71b6031e7cb3715ec6c8c1acc5004"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-wired-7.31-a0.290.lyrdb.gz",
+     "sha256": "f13c272d043bb6fdc3c28883d668c3cd182cca0284362eca5839b31b7690bcb5"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1
+    },
+    "total_markers": 30
+   },
+   "pitch_x_um": 7.31,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "region_i"
+  },
+  "x-split-wired-7.31-a0.300": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.667,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-wired-7.31-a0.300.gds",
+   "gds_sha256": "6aed22509d36f7a051f306b477496c0fc6549a8a11a54a553dce32fa721a6ad5",
+   "interlock_acc_um": 0.3,
+   "interlock_cap_um": 0.32,
+   "name": "x-split-wired-7.31-a0.300",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 38,
+    "drawn_rule_counts": {
+     "DF.3a_MV c1_pitch_tile": 36,
+     "DF.3a_MV cell_candidate1:m90": 1,
+     "DF.3a_MV cell_candidate1:r0": 1
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-wired-7.31-a0.300.log.gz",
+     "sha256": "f229a29a58cc6f8700cdc8df6f1cb0ecb9115843405605e335213a7853f1168c"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-wired-7.31-a0.300.lyrdb.gz",
+     "sha256": "b7a209a409379297be16674474dcab0b346cebcae673d8936dbc42a292b139de"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DF.3a_MV": 38,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 44
+   },
+   "pitch_x_um": 7.31,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "region_i"
+  },
+  "x-split-wired-7.315-a0.285": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.6955,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-wired-7.315-a0.285.gds",
+   "gds_sha256": "5dfe90707b6d0d29a5eeadbad39e7ab89731ed32e84b30feef8f0829aa4f6027",
+   "interlock_acc_um": 0.285,
+   "interlock_cap_um": 0.325,
+   "name": "x-split-wired-7.315-a0.285",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 24,
+    "drawn_rule_counts": {
+     "NP.3cii c1_pitch_tile": 24
+    },
+    "elapsed_deck_s": 3.0,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-wired-7.315-a0.285.log.gz",
+     "sha256": "a71b0dd73a2b54a6cae4ea89ad8ce7c2da016576ab828141ccba2de26004bbdd"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-wired-7.315-a0.285.lyrdb.gz",
+     "sha256": "59c0e34105282e9e004fad15bc10e30b080c6b6526ddc1775f1f8d89ae41ec1a"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "NP.3cii": 24,
+     "PL.8": 1
+    },
+    "total_markers": 30
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "region_i"
+  },
+  "x-split-wired-7.315-a0.290": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.6955,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-split-wired-7.315-a0.290.gds",
+   "gds_sha256": "44acbdf43e2081eba52e72abfa053f127d0adb57e5f432eb23aa686186f37dde",
+   "interlock_acc_um": 0.29,
+   "interlock_cap_um": 0.32,
+   "name": "x-split-wired-7.315-a0.290",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-wired-7.315-a0.290.log.gz",
+     "sha256": "f98ff68508bf1efe19b593597acd30c5cf01cb4f50ee91fa5fbcea81516754a1"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-wired-7.315-a0.290.lyrdb.gz",
+     "sha256": "5629a41a177e25c7f700ed12ac75ab891d2f693954a3e9e10151c9910f4730dc"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "region_i"
+  },
+  "x-split-wired-7.315-a0.295": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.6955,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/x-split-wired-7.315-a0.295.gds",
+   "gds_sha256": "1e41a352cb2e8432e232b8689701cfe8750f8d31d11b9bc3c2fbbca124924657",
+   "interlock_acc_um": 0.295,
+   "interlock_cap_um": 0.315,
+   "name": "x-split-wired-7.315-a0.295",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 38,
+    "drawn_rule_counts": {
+     "DF.3a_MV c1_pitch_tile": 36,
+     "DF.3a_MV cell_candidate1:m90": 1,
+     "DF.3a_MV cell_candidate1:r0": 1
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-wired-7.315-a0.295.log.gz",
+     "sha256": "673ff083f67d4f110a072bca38a87d8d1d298f045bae799faa017578aa468d19"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-wired-7.315-a0.295.lyrdb.gz",
+     "sha256": "471d21abbabbc2645e352ad95a7408b9b4d2ff8b7099e29ca32f01a41273bcb4"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "DF.3a_MV": 38,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 44
+   },
+   "pitch_x_um": 7.315,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "region_i"
+  },
+  "x-split-wired-7.32-a0.285": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 41.724,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/x-split-wired-7.32-a0.285.gds",
+   "gds_sha256": "c7a2a819122d70cafc90c9131f633e829b2b6f94febc17e0c66c1b5576f0fd99",
+   "interlock_acc_um": 0.285,
+   "interlock_cap_um": 0.315,
+   "name": "x-split-wired-7.32-a0.285",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/x-split-wired-7.32-a0.285.log.gz",
+     "sha256": "5dbe1fd744bcd880a45c571ac333ca825683d9805d91d9ef2e1487baeaf75489"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/x-split-wired-7.32-a0.285.lyrdb.gz",
+     "sha256": "857766bdac6483c3c923fdbb9fed6d1c93d66249723c3bb5a4cbedf26c47ae2f"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.32,
+   "pitch_y_um": 5.7,
+   "rows": 6,
+   "series": "x-split",
+   "wiring": "region_i"
+  },
+  "y-none-3.90": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 29.718,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/y-none-3.90.gds",
+   "gds_sha256": "cc04f7006768ecaf39a2286ba7fa0129a1a7c2e45d3b03d7bf90c47c112c7720",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-none-3.90",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 4,
+    "drawn_rule_counts": {
+     "PP.12 c1_pitch_tile": 4
+    },
+    "elapsed_deck_s": 2.6,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-none-3.90.log.gz",
+     "sha256": "9339e4d2ec8d37248d32b196cbc11033f9756d2ef354bf9ba1b95bc59bdd8c6e"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-none-3.90.lyrdb.gz",
+     "sha256": "c6041297c1e15947d121c7c564927da70f98011a0c4f5a3727d4b1300b32f96e"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1,
+     "PP.12": 4
+    },
+    "total_markers": 10
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 3.9,
+   "rows": 6,
+   "series": "y",
+   "wiring": "none"
+  },
+  "y-none-3.905": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 29.7561,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/y-none-3.905.gds",
+   "gds_sha256": "a3dee37a347e34ac88378c840433ff3c71592900f8ac83916064f0f91b18655f",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-none-3.905",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-none-3.905.log.gz",
+     "sha256": "5497f31d8e0b4cfcb5e532483f804dce439f592af9cd34b7e378490fe34396ff"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-none-3.905.lyrdb.gz",
+     "sha256": "f7328cb392bb69894cc3ea7f31f54cfc7192bd831bb14b34bb752ad89c78cc03"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 3.905,
+   "rows": 6,
+   "series": "y",
+   "wiring": "none"
+  },
+  "y-none-4.90": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 37.338,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/y-none-4.90.gds",
+   "gds_sha256": "5cd8d52a1e1ecbe8b5f6fb359463f1d3dba62067d7c3bd91dfa6df62d03c01d8",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-none-4.90",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.7,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-none-4.90.log.gz",
+     "sha256": "004f6d5005561a83200a7c4bd37dd5759e4b8ca27b28c253437e5442b083bce5"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-none-4.90.lyrdb.gz",
+     "sha256": "1ca39818853b93852f1e7c516f7154ba885691e7d9d3574e9884560fa5ffb5da"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 4.9,
+   "rows": 6,
+   "series": "y",
+   "wiring": "none"
+  },
+  "y-wired-3.90": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 29.718,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/y-wired-3.90.gds",
+   "gds_sha256": "ec66d8f9cb32441227b1c08aeb2fd2aa809bc93a38c99947485ea68068cedd68",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-wired-3.90",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 4,
+    "drawn_rule_counts": {
+     "PP.12 c1_pitch_tile": 4
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-wired-3.90.log.gz",
+     "sha256": "f7abed1a89db3274878547ab01991b2f8b8d3830e2bee3899b0704ff084750d8"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-wired-3.90.lyrdb.gz",
+     "sha256": "060ce0ce2b5d26adf2af2653ac4a475a6d00bedce23d5c14a9831f845d715bbc"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1,
+     "PP.12": 4
+    },
+    "total_markers": 10
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 3.9,
+   "rows": 6,
+   "series": "y",
+   "wiring": "region_i"
+  },
+  "y-wired-3.905": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 29.7561,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/y-wired-3.905.gds",
+   "gds_sha256": "025f36dec7828ec6f04602da8781540e629db74bba2080f663d25d32c50d7453",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-wired-3.905",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-wired-3.905.log.gz",
+     "sha256": "f0960757556b1adfa55aeafac4b27eb30655e08c8696c90d685a32ea1190fffc"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-wired-3.905.lyrdb.gz",
+     "sha256": "c23d70e6a756cfc152915d3a796a501ad2210cb803480980f7274bb513bc9666"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 3.905,
+   "rows": 6,
+   "series": "y",
+   "wiring": "region_i"
+  },
+  "y-wired-4.70": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 35.814,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/y-wired-4.70.gds",
+   "gds_sha256": "0b58102a3274e0b625bf65b16583e736887b5c3f0c6eea2881cde67e27fa7748",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-wired-4.70",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.9,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-wired-4.70.log.gz",
+     "sha256": "980bb2b5abb1a8384b6ec43c651ce6ecb09013c99b68f8b142a2c442ddb00a37"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-wired-4.70.lyrdb.gz",
+     "sha256": "6502e9baebaf082f099e20bb6ee7fb77398648463d23527bdee172a729c594eb"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 4.7,
+   "rows": 6,
+   "series": "y",
+   "wiring": "region_i"
+  },
+  "y-wired-4.80": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 36.576,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/y-wired-4.80.gds",
+   "gds_sha256": "5b3672efb37b810610a59f5e657b63b36f916c4862c0f52d287805ba1d8a3cad",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-wired-4.80",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 50,
+    "drawn_rule_counts": {
+     "M1.2a c1_pitch_tile": 50
+    },
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-wired-4.80.log.gz",
+     "sha256": "719c24ab5d733b8da5895ded2b7dbbaa48a0754e9b00f93a0775aa6d2466fa77"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-wired-4.80.lyrdb.gz",
+     "sha256": "84368255afb271eece56279c3b9cd86a700ff4da92d0adba749f8fd048adb4df"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M1.2a": 50,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 56
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 4.8,
+   "rows": 6,
+   "series": "y",
+   "wiring": "region_i"
+  },
+  "y-wired-4.90": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 37.338,
+   "clean": false,
+   "columns": 6,
+   "gds": "tiles/y-wired-4.90.gds",
+   "gds_sha256": "3e21d7bb8727a0589df28ea4804dc6654b358a801e89b6d685c1d9b9f178513c",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-wired-4.90",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 50,
+    "drawn_rule_counts": {
+     "M1.2a c1_pitch_tile": 50
+    },
+    "elapsed_deck_s": 2.9,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-wired-4.90.log.gz",
+     "sha256": "6f436607f414729f84d3f0a56f0fbdc3d5b84b340c125cd47d36a59f49e824a2"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-wired-4.90.lyrdb.gz",
+     "sha256": "f774e9d51de62d0455e4c94a63191da4fdc6fdd51cc9d6e6c89142855296e58d"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M1.2a": 50,
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 56
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 4.9,
+   "rows": 6,
+   "series": "y",
+   "wiring": "region_i"
+  },
+  "y-wired-5.00": {
+   "body_y_um": 3.05,
+   "cell_area_um2": 38.1,
+   "clean": true,
+   "columns": 6,
+   "gds": "tiles/y-wired-5.00.gds",
+   "gds_sha256": "ef3349810aee323a39a24825ebc923092b23ee1dbcd8d0d46a26c308429f4a58",
+   "interlock_acc_um": 0.0,
+   "interlock_cap_um": 0.0,
+   "name": "y-wired-5.00",
+   "native_drc": {
+    "declared_categories": 769,
+    "die_level_rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "drawn_markers": 0,
+    "drawn_rule_counts": {},
+    "elapsed_deck_s": 2.8,
+    "exit_status": 0,
+    "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+    "log": {
+     "file": "drc/y-wired-5.00.log.gz",
+     "sha256": "5ebaea4eae23985207a8d7523032b25dfec81f3480eb169f7f6cab77daa44cec"
+    },
+    "pcell_class_markers": 0,
+    "pcell_class_rule_counts": {},
+    "report": {
+     "file": "drc/y-wired-5.00.lyrdb.gz",
+     "sha256": "496afbf2c5819b1257341e78a5838cc1d20838c5cbb72c2d6d57f41d81d4f364"
+    },
+    "ruby_version": "3.2.3",
+    "rule_counts": {
+     "M2.4": 1,
+     "M3.4": 1,
+     "M4.4": 1,
+     "M5.4": 1,
+     "MT.3": 1,
+     "PL.8": 1
+    },
+    "total_markers": 6
+   },
+   "pitch_x_um": 7.62,
+   "pitch_y_um": 5.0,
+   "rows": 6,
+   "series": "y",
+   "wiring": "region_i"
+  }
+ }
+}

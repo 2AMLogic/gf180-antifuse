@@ -8,8 +8,8 @@ uses the model files from the PDK installation verified by the script.
 
 - klayout-tools `0.9.2.dev111+g978f7464fae1`, ngspice 47
 - PDK `gf180mcuD`, open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` verified from `SOURCES`
-- Extracted analog SHA-256 `91e923aff4d9cbd0cbc23e3b8184d55eeb1d9959d653afe07abd271239bae872`
-- Archived [batch record](../sim/demo-pump-integration/records/pump-integration.json)
+- Extracted analog SHA-256 `91e923aff4d9cbd0cbc23e3b8184d55eeb1d9959d653afe07abd271239bae872` from commit `d1ed1105a2837b90ccb2e48c238b02ca787f4c94`
+- Archived [batch record](../sim/demo-pump-integration/records/pre-1nm-91e923af.json)
   SHA-256 `15374d550036545ab6a4b37d3a2d2b04bf54b6be5748353950a955afba8fc0c8`
 
 - `ride` replays `ext_vpp9p6_ride_b1m_vbd9`.

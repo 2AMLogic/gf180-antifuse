@@ -7,10 +7,10 @@ VDDH_III connects both N-wells of every cell. Each of the four geometry
 splits occurs 80 times. The two new masters pair a 0.84 µm access width with
 capacitor widths of 1.0 and 2.0 µm. [Array schematic](../../design/netlists/array_32x32.spice)
 
-The 119.35 × 287.27 µm macro uses a 12 × 9 µm pitch. Bit lines run on Metal4,
+The 118.56 × 286.56 µm macro uses a 12 × 9 µm pitch. Bit lines run on Metal4,
 word lines on Metal3 and plate lines on Metal5. The Metal2 well buses join
-a Metal4 spine. The GDS uses the native deck's 0.001 µm grid. The checker
-compares each imported mask to the original 0.0005 µm leaf stream.
+a Metal4 spine. The GDS uses the native deck's 0.001 µm grid, matching its 1 nm
+leaf streams, and the checker compares each imported mask against its source cell.
 
 ## Measured results
 

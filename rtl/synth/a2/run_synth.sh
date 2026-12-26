@@ -20,20 +20,9 @@ case "${1:-}" in
   "") ;;
   *) echo "usage: $0 [--check|--rerun]" >&2; exit 2 ;;
 esac
-$KLT synthesize "$REQ" "${PDK_ARGS[@]}" --format json > "$REPORT.tmp"
-python3 -I - "$REPORT.tmp" <<'PY'
-import json, re, shutil, sys
-r = json.load(open(sys.argv[1]))
-assert r["parameters"] == {}, r["parameters"]
-dst = "rtl/synth/a2/antifuse_digital_top_synth.v"
-shutil.copyfile(r["netlist_path"]["path"], dst)
-# The mapped top must carry the post-#639 / post-A2 interface; the pre-A2
-# netlist in rtl/synth/ has none of these three ports.
-top = re.search(r"^module antifuse_digital_top\s*\(([^)]*)\)", open(dst).read(), re.M)
-assert top, "top module declaration not found in the mapped netlist"
-ports = {p.strip() for p in top.group(1).split(",")}
-missing = {"bd_detect", "pump_en", "pump_ready"} - ports
-assert not missing, f"mapped netlist lacks post-A2 ports {sorted(missing)}"
-PY
-mv "$REPORT.tmp" "$REPORT"
-$KLT env-provenance lint-envelope "$REPORT"
+# The new report must be at the default parameters and pass the envelope lint,
+# and the mapped top must carry the post-#639 / post-A2 interface (the pre-A2
+# netlist in rtl/synth/ has none of these three ports), before the report and
+# the netlist copy replace the committed pair; a rejected run changes neither.
+KLT_CMD=$KLT exec rtl/synth/staged_synth.sh "$D" --parameters '{}' \
+  --port bd_detect --port pump_en --port pump_ready

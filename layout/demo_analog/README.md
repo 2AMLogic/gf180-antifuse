@@ -11,9 +11,9 @@ connections; nothing inside either block is redrawn.
 
 | Net | From | To | How |
 |---|---|---|---|
-| `BLG_I` | the legs' shared bit-line pin | the array's `BLG_I` channel, west end (x = 204.13 in the array) | one Metal5 riser from the leg pin and one run east |
+| `BLG_I` | the legs' shared bit-line pin | the array's `BLG_I` channel, west end (x = 204.21 in the array) | one Metal5 riser from the leg pin and one run east |
 | `VSS` | the legs' `VSS` pin | the array's `VSS` channel, west end (the body spine, x = 77.00 in the array) | one riser and one run east |
-| `PLG_I` | the array's `PLG_I` channel (the selected row's plate return) | the array's `VSS` channel | one riser at the channel's east end (x = 256.13), clear of every other channel |
+| `PLG_I` | the array's `PLG_I` channel (the selected row's plate return) | the array's `VSS` channel | one riser at the channel's east end (x = 256.21), clear of every other channel |
 
 `BLG_I` stays a pin of the assembly so the shared line can be observed and
 held; `PLG_I` does not, it is VSS inside the assembly. The interlocks, the
@@ -31,14 +31,14 @@ the pin's Via3.
 
 | Block | Offset (um) | Bounding box (um) | Size (um) | Area (um^2) |
 |---|---|---:|---|---:|
-| `demo_legs` | (-0.79, 401.27) | 0 .. 143.92, 401.27 .. 470.07 | 143.92 x 68.80 | 9,901.7 |
-| `array_3x3` | (87.17, -18.77) | 153.92 .. 344.55, 0 .. 510.36 | 190.63 x 510.36 | 97,289.9 |
-| `demo_analog` | -- | 0 .. 344.55, 0 .. 510.36 | 344.55 x 510.36 | 175,844.5 |
+| `demo_legs` | (-0.79, 401.35) | 0 .. 143.92, 401.35 .. 470.15 | 143.92 x 68.80 | 9,901.7 |
+| `array_3x3` | (87.17, -18.69) | 153.92 .. 344.63, 0 .. 510.44 | 190.71 x 510.44 | 97,346.0 |
+| `demo_analog` | -- | 0 .. 344.63, 0 .. 510.44 | 344.63 x 510.44 | 175,912.9 |
 
 The array's coordinates in its own README map to this frame as
-(x + 87.17, y - 18.77). The three connections are 0.5 um Metal5 (81/0) runs
+(x + 87.17, y - 18.69). The three connections are 0.5 um Metal5 (81/0) runs
 in the gap and over the array's own channel region; they add no block area of
-their own. The 68,652.9 um^2 between the blocks' areas and the assembly's box
+their own. The 68,665.2 um^2 between the blocks' areas and the assembly's box
 is the empty space above and below the legs beside the array, a consequence of
 placing the legs beside the array rather than under the digital macro where
 [`demo_top`](../demo_top/README.md) puts them; it is not routing area.
@@ -51,15 +51,15 @@ relative to the array.
 
 | Pin | x | y | Pin | x | y |
 |---|---:|---:|---|---:|---:|
-| `PROG_EN` | 4.64 | 472.57 | `VPP` | 19.64 | 472.57 |
-| `READ_EN` | 7.64 | 472.57 | `VCLAMP` | 22.64 | 472.57 |
-| `VDD` | 10.64 | 472.57 | `IREF` | 25.64 | 472.57 |
-| `VSS` | 164.17 | 506.36 | `RDATA` | 28.64 | 472.57 |
-| `BLG_I` | 291.30 | 475.11 | `VDDL` | 286.30 | 505.11 |
-| `CSEL_0` | 285.30 | 487.61 | `VDDH_I` | 290.30 | 503.86 |
-| `CSEL_1` | 295.30 | 488.86 | `RSEL_0` | 315.30 | 500.11 |
-| `CSEL_2` | 305.30 | 490.11 | `RSEL_1` | 325.30 | 501.36 |
-| | | | `RSEL_2` | 335.30 | 502.61 |
+| `PROG_EN` | 4.64 | 472.65 | `VPP` | 19.64 | 472.65 |
+| `READ_EN` | 7.64 | 472.65 | `VCLAMP` | 22.64 | 472.65 |
+| `VDD` | 10.64 | 472.65 | `IREF` | 25.64 | 472.65 |
+| `VSS` | 164.17 | 506.44 | `RDATA` | 28.64 | 472.65 |
+| `BLG_I` | 291.38 | 475.19 | `VDDL` | 286.38 | 505.19 |
+| `CSEL_0` | 285.38 | 487.69 | `VDDH_I` | 290.38 | 503.94 |
+| `CSEL_1` | 295.38 | 488.94 | `RSEL_0` | 315.38 | 500.19 |
+| `CSEL_2` | 305.38 | 490.19 | `RSEL_1` | 325.38 | 501.44 |
+| | | | `RSEL_2` | 335.38 | 502.69 |
 
 `outline.json` carries the same numbers with the routing segments and the
 input hashes.
@@ -86,8 +86,9 @@ fifty cards and the array's sixty, fingers separate), 70 nets, 422 series-R
 and 753 C cards (lumped series R per net terminal, net-to-substrate and
 vertical-overlap coupling C), `body_bias: biased`. The nine MOS capacitors
 come out as linear `C` cards (4.4 fF/um^2 x W x L); the post-layout decks
-re-bind them to the PDK model. The post-layout record is
-[`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md).
+re-bind them to the PDK model. The 45-corner, 6 V program and read study used
+the pre-1 nm extraction (`91e923af…`).
+[`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md)
 
 ## VPP device-limit gap against the #640 working contract (#639)
 
@@ -101,14 +102,26 @@ is open (OI-5).
 
 Under the working contract (PR #640 @ `cf2ff73d`, 2026-12-02 operator ruling),
 the proposed light-load `VPP` envelope at this block's single `VPP` Metal5 pin
-(`(19.64, 472.57)` µm) is **9.50–9.70 V** (9.60 V nominal, clamp ≤ 10.0 V).
-That interval does **not** overlap the implemented 6.0 V switch and shifter
-rating (gap ≥ 3.50 V). Driving this routed assembly above 6.0 V from **either**
-an on-die pump or an external F1 supply over-stresses `XMSW`, `XMLSP1/2`,
-`XMLSN1/2`, and `read_leg` `XMSW` beyond 6.0 V and `XMCL` beyond 3.3 V; a
-10 V clamp on `VPP` does not establish device compliance. Additionally, with
-6 V-safe selector bias (`VDDH_I = VDD`), `pg_n06` threshold-drops `BL_1` below
-3 V so the cell cannot break down. Device-compliant programming at the working
+(`(19.64, 472.65)` µm) is **9.50–9.70 V** (9.60 V nominal, clamp ≤ 10.0 V).
+Across all five sentinel corners, the forced hookup runs at external
+9.60 V and with the candidate pump each recorded terminal-pair peaks above
+6.0 V on `XMSW`, `XMLSP1/2`, `XMLSN1/2` and `read_leg.XMSW`. The six
+devices' worst-pair peaks span 9.63–10.65 V in the external runs and
+8.35–10.22 V in the pump runs. The onset voltage for each device remains
+unmeasured. `XMCL` drain-to-body
+(`leg_mx_cl_db`) exceeds the 3.3 V comparison threshold only at some biases and
+corners: with `ride` drive it does so at nominal (3.48 V at external 9.60 V),
+`high_cold` and `high_hot` (up to 4.03 V) but not at `low_line` or `release`; with
+`VDDH_I = VDD` drive it does so only at `high_hot` (3.50 V external; 3.51 V pump),
+and nominal reaches 2.89 V. The reverse-junction rating of `XMCL` remains open. A
+10 V clamp on `VPP` does not establish device compliance. With external
+`VPP = 9.60 V` and `VDDH_I = VDD`, the selected `pg_n06` passes less than 3 V
+to `BL_1` in all five corners. At 2.15 µs in `high_cold`, its common drain
+node `BLG_I` measures 9.60 V relative to `VSS`, above the 6 V drain-to-body
+limit. Using nominal gate levels at this corner gives an estimated 5.97 V
+drain-to-gate on selected column 1 (`X$71`, gate at 3.63 V) and 9.60 V on
+unselected columns 0 and 2 (`X$68` and `X$74`, gates at 0 V). The bench
+samples only `BLG_I` for these estimates. Device-compliant programming at the working
 contract voltage requires a 10 V-tier leg/selector redesign (out of scope for
 #639); per-corner terminal-pair evidence for both supplies is recorded in
 [`sim/demo-pump-integration/`](../../sim/demo-pump-integration/README.md).

@@ -129,8 +129,8 @@ class CheckMacroPortsTests(unittest.TestCase):
     def write(self, name, text):
         (self.build / name).write_text(text)
 
-    def check(self):
-        return subprocess.run([sys.executable, "-I", str(SCRIPT), str(self.build)],
+    def check(self, *selectors):
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), str(self.build), *selectors],
                               cwd=self.tmp, env=dict(os.environ), capture_output=True, text=True)
 
     def test_a_build_with_the_port_at_every_view_passes(self):
@@ -234,10 +234,34 @@ class CheckMacroPortsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("antifuse_digital_top.lef", result.stdout)
 
+    def test_the_selectors_choose_the_build_directory(self):
+        names = ("antifuse_digital_top.def", "antifuse_digital_top.lef",
+                 "antifuse_digital_top.pnr.report.json", "antifuse_digital_top_routed.v")
+        texts = {name: (self.build / name).read_text() for name in names}
+        for name in names:
+            (self.build / name).unlink()
+        for selectors in (("--a2",), ("--n3", "--a2")):
+            with self.subTest(selectors=selectors):
+                build = self.build.joinpath(*(s[2:] for s in selectors))
+                build.mkdir(parents=True)
+                for name, text in texts.items():
+                    (build / name).write_text(text)
+                result = self.check(*selectors)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("bd_detect: input in LEF, DEF and routed netlist", result.stdout)
+        # Neither selected build is the one in rtl/pnr itself.
+        result = self.check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing", result.stdout)
+
     def test_usage(self):
-        result = subprocess.run([sys.executable, "-I", str(SCRIPT)], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("usage", result.stderr.lower())
+        for args in ([], [str(self.build), "--n9"], [str(self.build), "--a2", "--n3"],
+                     [str(self.build), "--n3", "--n3"], [str(self.build), "--a2", "--a2"]):
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, "-I", str(SCRIPT), *args],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("usage", result.stderr.lower())
 
 
 if __name__ == "__main__":

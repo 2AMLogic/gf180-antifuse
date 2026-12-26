@@ -24,6 +24,7 @@ THIS_DIR = Path(__file__).resolve().parent
 SIM_DIR = THIS_DIR.parent
 
 sys.path.insert(0, str(SIM_DIR))
+from harness import klt as K  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
 M = sys.modules.get("sim_bd_model") or load_module(THIS_DIR / "model.py", "sim_bd_model")
@@ -125,8 +126,8 @@ def deck_status(name: str, results: dict) -> str:
     if res.unconverged:
         text += (f" **{len(res.unconverged)} unit(s) did not converge and are not evidence**: "
                  f"{', '.join(res.unconverged[:6])}{' ...' if len(res.unconverged) > 6 else ''}.")
-    shards = [s for j in res.jobs for s in (((j.get("remote") or {}).get("fleet") or [j.get("remote")]) if j.get("remote") else [])]
-    older = any(isinstance(s, dict) and s.get("runner_compatibility") == "mismatch" for s in shards)
+    older = any(job.get("runner_compatibility") == "mismatch"
+                for report in res.jobs for job in K.remote_jobs(report.get("remote")))
     return (text + f" fleet job `{jobs}`, runner klt `{versions}`"
             + (" (`runner_version_check: warn`, as every committed experiment: the requests use only `.meas` cards, "
                "DC-source supply sweeps and process bundles)." if older else "."))

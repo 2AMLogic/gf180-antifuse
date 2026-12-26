@@ -15,6 +15,10 @@ from harness.modload import load_module
 from harness.pdk import resolve_pdk
 
 
+# The OI-11 limits cite this batch and the extraction committed with it.
+ARCHIVE = ROOT / "sim/demo-pump-integration/records/pre-1nm-91e923af.json"
+ARCHIVE_COMMIT = "d1ed1105a2837b90ccb2e48c238b02ca787f4c94"
+
 CASES = {
     "ride": "ext_vpp9p6_ride_b1m_vbd9",
     "vdd": "ext_vpp9p6_vdd_b1m_vbd9",
@@ -72,7 +76,7 @@ def main():
     driver = load_module(
         ROOT / "sim/demo-pump-integration/run_experiment.py", "oi11_replay_driver"
     )
-    archive = json.loads(driver.RECORD_JSON.read_text())
+    archive = json.loads(ARCHIVE.read_text())
     pdk = resolve_pdk()
     if pdk.variant != driver.PDK_VARIANT:
         raise SystemExit(f"expected {driver.PDK_VARIANT}, found {pdk.variant}")
@@ -80,13 +84,18 @@ def main():
     if not re.search(r"\bngspice-47\b", version):
         raise SystemExit("expected ngspice 47")
 
-    extracted, nodes = driver.M.DL.extracted_text((1, 1))
-    analog_sha = driver.sha256_file(driver.M.DL.EXTRACTED)
-    if analog_sha != archive["extracted_analog_sha256"]:
-        raise SystemExit("extracted analog netlist differs from the archived input")
-
     with TemporaryDirectory(prefix="oi11-replay-") as tmp:
-        klt_version, measurements = replay(driver, pdk, extracted, nodes, Path(tmp))
+        scratch = Path(tmp)
+        source = scratch / "archived-analog.spice"
+        netlist = driver.DL.EXTRACTED.relative_to(ROOT)
+        source.write_bytes(subprocess.check_output(
+            ["git", "show", f"{ARCHIVE_COMMIT}:{netlist}"], cwd=ROOT,
+        ))
+        analog_sha = driver.sha256_file(source)
+        if analog_sha != archive["extracted_analog_sha256"]:
+            raise SystemExit("extracted analog netlist differs from the archived input")
+        extracted, nodes = driver.DL.extracted_text((1, 1), source=source)
+        klt_version, measurements = replay(driver, pdk, extracted, nodes, scratch)
 
     print("# OI-11 pinned 9.60 V stress replay\n")
     print("Run `python3 scripts/replay_oi11_stress.py` from the repository root")
@@ -96,9 +105,9 @@ def main():
     print("uses the model files from the PDK installation verified by the script.\n")
     print(f"- klayout-tools `{klt_version}`, ngspice 47")
     print(f"- PDK `{pdk.variant}`, open_pdks `{pdk.revision}` verified from `SOURCES`")
-    print(f"- Extracted analog SHA-256 `{analog_sha}`")
-    print("- Archived [batch record](../sim/demo-pump-integration/records/pump-integration.json)")
-    print(f"  SHA-256 `{driver.sha256_file(driver.RECORD_JSON)}`\n")
+    print(f"- Extracted analog SHA-256 `{analog_sha}` from commit `{ARCHIVE_COMMIT}`")
+    print(f"- Archived [batch record](../{ARCHIVE.relative_to(ROOT)})")
+    print(f"  SHA-256 `{driver.sha256_file(ARCHIVE)}`\n")
     for case, bench in CASES.items():
         print(f"- `{case}` replays `{bench}`.")
     print()

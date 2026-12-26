@@ -89,16 +89,16 @@ class StageFleetRegenTests(unittest.TestCase):
         self.assertEqual(record["variant"], "gf180mcuD")
         self.assertIn("libs.tech/klayout/tech/drc", record["excluded"])
         self.assertIn("open_pdks f6eeac7dad", sources)
-        self.assertIn("--script rtl/regen_digital.sh --shard='' --shard=--n3", result.stdout)
+        self.assertIn("--script rtl/regen_digital.sh --shard=--a2 --shard='--n3 --a2'", result.stdout)
         self.assertIn("--pip uv", result.stdout)
         self.assertIn("--wait-for-capacity 600", result.stdout)
         self.assertIn("--issue 820", result.stdout)
         self.assertIn("--image-profile heavy", result.stdout)
 
     def test_a_shard_argument_is_passed_through(self):
-        result = self.run_script("--shard=--n3")
+        result = self.run_script("--shard=--n3 --a2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("--script rtl/regen_digital.sh --shard=--n3 ", result.stdout)
+        self.assertIn("--script rtl/regen_digital.sh --shard='--n3 --a2' ", result.stdout)
 
     def test_the_tarball_is_cut_at_the_named_commit(self):
         # Self-contained: a throwaway two-commit repo, so the case does not

@@ -131,7 +131,10 @@ during either inhibit. The local leg interlock also holds the read
 switch off when `PROG_EN` is high.
 
 The switch's source remains connected to the bit line while the switch
-is off. With a 6.0 V pad, the extracted simulation gives a peak
+is off. The voltage figures and the device ordering in the rest of this
+section use the pre-1 nm extraction (`91e923af…`). They have not been
+recomputed on the current 1 nm extraction (`23cfc2f2…`); that replay is
+#901. With a 6.0 V pad, the extracted simulation gives a peak
 gate-to-source voltage magnitude above the campaign's 6.0 V design limit on
 each of the five read-switch fingers, and a source-to-bulk stress over 6 V
 on all five (a junction rather than oxide stress). At a 9.60 V pad bias,
@@ -157,7 +160,7 @@ are stated once in
 transient at the sense amplifier and silicon lifetime remain open to
 qualification.
 [Per-finger results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md?plain=1#L334-L338)
-· [Extracted 9.60 V results](../sim/demo-pump-integration/records/pump-integration.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
+· [Extracted 9.60 V results](../sim/demo-pump-integration/records/pre-1nm-91e923af.md#leg-and-cell-terminal-pair-peaks-worst-sentinel-corner-per-bench)
 
 ### 1.3 Row and column dimensions are symmetric
 
@@ -507,6 +510,11 @@ sequence's self-clearing strobes.
 - `spec/cell-candidates.md` — ratified cell candidates this record's
   per-region MUX/access-device pairing is built on, and the source of the
   post-breakdown-model gap this record works around in §4.
+- `spec/compact-macro-decision.md` — the compact antifuse macro of #922 has
+  its own record. Its organization, port list and control protocol are
+  decided there, not here: this record stays the architecture of the
+  characterization die, and none of its requirements, its register map or
+  its `READ_EN` rule changes.
 - GlobalFoundries gf180mcu open PDK (`open_pdks`, locally checked out at
   `~/.ciel/gf180mcuD`) — `gf180mcu_fd_sc_mcu7t5v0` standard-cell library
   (global decode logic), `gf180mcu_fd_io` (SPI pads), `ppolyf_u_2k_6p0`
