@@ -384,6 +384,16 @@ class Decks(unittest.TestCase):
         with self.assertRaises(KeyError):
             M.fe_deck("fe_typo")
 
+    def test_latency_shards_fit_the_job_budget_and_decks_submit_one_at_a_time(self):
+        units = 225                                     # fe_lat's PVT units
+        unit_ns = M.FE_T0 * 1e9 + M.FE_LAT_STOP_NS
+        self.assertLessEqual(units * unit_ns / M.FE_HOSTS["fe_lat"], 110_000)
+        with mock.patch.object(RE, "run", return_value=0) as run, \
+                mock.patch.object(RE.M.BM, "check_environment", return_value=(self.pdk, None, 0)), \
+                redirect_stdout(StringIO()):
+            self.assertEqual(RE.main([]), 0)
+        self.assertEqual(run.call_args.args[1].workers, 1)
+
     def test_front_end_solver_options_and_shards(self):
         for name in ("fe_det", "fe_lat", "fe_stress"):
             body = self.body(name)

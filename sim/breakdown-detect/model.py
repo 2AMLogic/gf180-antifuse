@@ -144,13 +144,14 @@ GMIN = 1e-13
 FE_GMIN = 1e-12
 #: Empirical budgets from the first sharded run: 75 units/job for fe_det (eight
 #: full paths/unit), about 110,000 simulated ns/job for latency and stress.
-#: Round up 225/75, 225*3810/110000 and 135*1602/110000 to get 3, 8 and 2.
-#: The per-unit timeout does not guarantee these rates on the Spot fleet.
-#: `fe_lat` uses 4 jobs, not 8. Admission holds 32 vCPU for each launch still
-#: unconfirmed, so 8 launches submitted together ask for 256 of a 224 vCPU
-#: shared budget and were refused (PR #876, 2026-12-26). At most 57 units then
-#: share a `fe_lat` job.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 4, "fe_stress": 4}
+#: A fe_lat unit is 4460 ns, so 225*4460/110000 = 9.1 gives 10 jobs (at most
+#: 23 units each). fe_det needs 225/75 = 3 and fe_stress 135*1602/110000 = 2;
+#: both use 4. At most 57/23/34 units share a job. With 120 s of overhead,
+#: fitting the 3600 s ceiling requires average serial unit times below
+#: 61/151/102 s. The per-unit timeout does not guarantee these rates on the
+#: Spot fleet. A shard refused by the shared vCPU budget waits for capacity
+#: (`capacity_wait_s`); submit one deck at a time so the decks do not compete.
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4}
 
 
 #: ---- the front end's decks (issue #815) ----

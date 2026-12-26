@@ -20,11 +20,11 @@ Run the three front-end decks together on a batch worker with access to the
 artifact store. The runner writes a new record ID for each campaign.
 
 ```sh
-python3 sim/breakdown-detect/run_experiment.py --only fe_det,fe_lat,fe_stress --workers 1
+python3 sim/breakdown-detect/run_experiment.py --only fe_det,fe_lat,fe_stress
 ```
 
-`--workers 1` submits one deck at a time. Without it the three decks' jobs are
-requested together and can exceed the shared fleet vCPU budget.
+The runner submits one deck at a time (`--workers` defaults to 1), so the three
+decks' jobs do not compete for the shared fleet vCPU budget.
 
 `fe_det` attaches the generated `bd_detect` to all eight committed path
 copies. `fe_lat` applies the ramp, seven independent post-blank steps and a

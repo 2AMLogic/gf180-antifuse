@@ -271,7 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--corner", default=None, metavar="PROCESS:TEMP", help="--probe corner (default: first process, 27 C)")
     ap.add_argument("--point", type=int, default=0, metavar="N", help="--probe supply setting (0 first, -1 last)")
     ap.add_argument("--only", default=None, metavar="DECK,...", help="submit only these decks")
-    ap.add_argument("--workers", type=int, default=4, help="concurrent fleet submits (never local simulation)")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="concurrent deck submits to the fleet (never local simulation)")
     ap.add_argument("--note", default=None, help="free-text run note carried into the record")
     ap.add_argument("--resume", default=None, metavar="RECORD_ID")
     ap.add_argument("--defer", action="store_true",
