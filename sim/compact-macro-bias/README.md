@@ -16,7 +16,7 @@ current circuit.
 The generator now also puts 30 pF from VPP to the CAS tap and 10 pF from CAS
 to VSS, and grades the n-well to substrate junctions of the high-side wells.
 The offline tests include simulated corners of the pre-select rail ramp and of
-supply loss with intact and formed peers. They are skipped where klt, ngspice or gf180mcuD is missing.
+supply loss with intact peers, formed peers and a formed addressed bit. They are skipped where klt, ngspice or gf180mcuD is missing.
 The driver runs ngspice with one thread.
 
 ## Reproduce
@@ -69,6 +69,15 @@ Temperatures include the three harness values and 85 °C.
 | `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
 | `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
 | `loss`, `lossf`, `lossb` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+
+Every transient bench raises and drops word select in 200 ns, the fastest
+edge the proposal allows. `lossb` replaces the selected driver's MID well
+diode with its zero-bias capacitance, 67 fF: with the diode, ngspice aborts
+with a timestep error at −40 °C once VPP has fallen and MID has decayed to
+about −0.3 V. Without the clamp, `mwellfwd` in that bench is an upper bound.
+At FF 125 °C 3.6/8.75 V and SS −40 °C 3/8.09 V, where both models finish, peak
+pin current agrees within 0.1 µA and pair maxima within 50 mV. All other
+benches keep the diode.
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
 are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)

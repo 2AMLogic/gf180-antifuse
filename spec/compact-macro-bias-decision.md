@@ -13,14 +13,17 @@ definitions stay unchanged. No exception for 6 V overstress is taken.
 > The revised circuit's fleet grid, now 1200 points in five benches, has not
 > been recorded.
 >
-> Local single-corner spot checks passed every screen for the pulse and for
-> supply loss with 21 formed peers at SS and FS −40 °C and FF 125 °C, all
+> Local single-corner spot checks passed every screen for the pulse with the
+> 200 ns select edge at SS −40 °C 3/8.75 V and at FF 125 °C and FS −40 °C
 > 3.6/8.75 V. They are not a PVT result.
 >
-> **Open: supply loss after the addressed bit has formed** (`lossb`). It
-> passed at FF 125 °C 3.6/8.75 V and SS −40 °C 3/8.09 V. ngspice aborted with
-> a timestep error at SS and FS −40 °C, 3.6/8.75 V, so those corners have no
-> voltage result.
+> **Supply loss after the addressed bit has formed** (`lossb`). The corners
+> that aborted with a timestep error now finish: the bench replaces the
+> selected driver's MID well diode with its zero-bias capacitance, 67 fF
+> ([method](../sim/compact-macro-bias/README.md#grid-and-measurements)).
+> SS and FS −40 °C, 3.6/8.75 V, FS −40 °C 3/8.75 V and SS −40 °C 3.3/8.75 V
+> passed every screen, with results moving under 1 mV between 20 and 70 fF
+> at those corners. The full grid of this bench has not been recorded.
 
 **Decision.** Drive the selected word's PL high through a segmented
 ballast. Sink the addressed BL. Use a 10 V drain-extended NMOS for access,
@@ -125,6 +128,18 @@ screen. With the 80 section the same probe gives 3.853 V gate–source and
 3.852 V reverse gate–drain. No DC current flows in the section while the word
 line is driven. A heavier WL bleed or a shorter feed also cleared the screen,
 but cost programming current or raised the pulse peak above 250 µA.
+
+**Word-select slew limit for #932.** The final word-select node, which drives
+the `shift` path and the `follow` gate, must not cross 0 to VDD (or back) in
+less than **200 ns**, over all process, temperature and supply corners. That
+is at most 18 V/µs at VDD = 3.6 V for a linear edge; a driver with a
+nonlinear edge must keep its peak slope under the same figure. A faster rise
+couples through the follower's gate–drain capacitance and lifts the last feed
+resistor further above its well. At SS, −40 °C, VDD 3.0 V, VPP 8.75 V that
+resistor end-to-well voltage is 6.47 V with a 20 ns rise, 6.05 V with 80 ns,
+5.96 V with 120 ns and 5.88 V with 200 ns, against the 6 V screen. The margin
+at the limit is 0.12 V. The benches drive the 200 ns edge. The limit belongs
+in the pre-driver: the pad-side controller cannot be relied on to provide it.
 
 Drive every logic-controlled gate to VDD or VSS. PG always has a resistive
 drive. With VDD valid, release the read path before releasing the PL clamp,

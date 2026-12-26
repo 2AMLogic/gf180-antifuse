@@ -257,16 +257,31 @@ def installed_pdk():
     return paths if tools and paths.variant == "gf180mcuD" else None
 
 
+class SelectEdge(unittest.TestCase):
+    """Deck text only, so it runs without the simulator."""
+
+    def test_every_transient_bench_drives_the_fastest_allowed_edge(self):
+        self.assertGreaterEqual(bias.SELECT_EDGE_NS, 200)
+        for kind in ("tran", *bias.LOSS_KINDS):
+            body, _, _ = bias.deck("ss", kind, Path("/pdk"))
+            self.assertIn("PWL(0 0 7u 0 7200n 1 11u 1 11200n 0)", body, kind)
+
+
 @unittest.skipUnless(installed_pdk(), "needs klt, ngspice and gf180mcuD")
 class PreSelectEdge(unittest.TestCase):
     """One simulated corner. The rail ramps to 8.75 V while select is low."""
 
     def test_six_volt_pairs_hold_through_both_rail_sequences(self):
+        """``tran`` here is also the worst corner for the word-select edge."""
         for kind in ("tran", "loss"):
             self.assert_within_screens(kind, 3.0)
 
     def test_follower_holds_when_vpp_falls_with_formed_peers(self):
         self.assert_within_screens("lossf", 3.6)
+
+    def test_formed_bit_supply_loss_runs_to_the_end_and_holds(self):
+        """The corner that aborted with a timestep error (#965 review)."""
+        self.assert_within_screens("lossb", 3.6)
 
     def assert_within_screens(self, kind, vdd):
         paths = installed_pdk()
