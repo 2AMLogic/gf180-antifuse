@@ -11,8 +11,8 @@ which runs all six benches as first submitted, and
 [`20261226-181922-78dff8a`](../sim/compact-macro-bias/records/20261226-181922-78dff8a.md),
 [`20261226-185040-1a6d61e`](../sim/compact-macro-bias/records/20261226-185040-1a6d61e.md)
 and [`20261226-193113-0ec9916`](../sim/compact-macro-bias/records/20261226-193113-0ec9916.md),
-which run the formed-bit fall over the grid with the stock card, the `cjsw`
-bound and the `fcs` sensitivity card. It relaxes, amends
+which run the formed-bit fall over the grid with the stock card and two
+modified cards, `cjsw` and `fcs`. It relaxes, amends
 and reinterprets no ratified line of `spec/cell-candidates.md`,
 `spec/architecture.md` or any other record, and takes no exception for 6 V
 overstress. The characterization array, its splits, Run 3 and the ratified
@@ -43,11 +43,11 @@ plate shunt and the well areas. Assumed values are not gf180 numbers.
 | Scheme | PL-driven. The selected word's plate line rises to `VPP` through a segmented ballast; its word line is driven by a source follower; the addressed BL is sunk and the other 21 BLs of the word sit at a divider from `VDD`. Plate lines are cut per word, so `VPP` reaches one word's 22 cells | 2 |
 | Access device | `nfet_10v0_asym`, 8/0.6 µm in two fingers, drain at CN, on the Candidate 1 thin-oxide capacitor. No 6 V device carries `VPP` alone | 2, 3 |
 | Selectors and level shifters | 6 V devices only, with a 10 V drain-extended NMOS wherever a `VDD`-driven gate sits above `VPP`/2. The high-side switch is two series 6 V PMOS on a shared `VPP`/2 tap. Every gate has a DC drive, on or off | 2 |
-| Ratings | Every graded terminal pair stays inside its screen at every recorded corner: 284 pairs on 69 devices, before and after breakdown, selected and unselected, and through the formed-bit fall, read with the stock card where it completes and with the `cjsw` bound where it stops. The tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen | 3 |
+| Ratings | Every graded terminal pair stays inside its screen at every corner the stock card completes: 284 pairs on 69 devices, before and after breakdown, selected and unselected. **Unresolved:** the stock card's formed-bit fall at 52 corners at −40 °C, so no margin in this record is established for it there; two modified cards stay in screen at those corners, which is sensitivity evidence, not a bound. Over the completed corners the tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen | 3, 6 |
 | Limiter | Three 36-square `ppolyf_u_1k_6p0` sections: 83 to 144 kΩ recorded. At least 105 µA into a short at the lowest | 4 |
 | Loss before breakdown | At 8.5 V and 85 °C, 3.3 to 7.2 µV with intact neighbours and 17.7 to 20.6 µV with 21 formed neighbours, at DC. 1 µs after select the intact oxide is 0.01 to 0.48 V below `VPP`, the worst at ss, −40 °C | 4 |
 | Pump current | 39 to 81 µA at DC before breakdown; 118 to 191 µA over the pulse; 153 to 200 µA peak including the edges | 5 |
-| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. The formed-bit fall is recorded over the grid with the `cjsw` card and the `fcs` card, 240 corners each in screen; the stock card completes 188 and stops at the other 52, all at −40 °C, with its capacitance between the two cards' | 6 |
+| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. With the addressed bit formed, the stock card completes 188 of 240 corners in screen and stops at the other 52, all at −40 °C. **The stock stress there is unresolved** and #925 stays open for it. The `cjsw` and `fcs` cards are in screen at all 240 | 6 |
 | Higher set point | Not covered. At `VDD` = 3.0 V, 9 V on `VPP` uses the whole 6 V screen of the high-side resistor ends | 4 |
 | Word-select edge | Not faster than 200 ns from 0 to `VDD` or back, until #932 shows otherwise. The feed resistor's margin is 0.12 V at that edge | 2, 3, 8 |
 
@@ -208,11 +208,14 @@ Every pair of every device, as an absolute voltage, against the screen of
 section 7. The table gives, over the records' columns, the pair of each
 device that comes closest to its screen: DC before and after breakdown, the
 pulse including read, idle and the edges, the stock-diode supply-loss
-sequences and the formed-bit fall.
-The formed-bit column takes the largest reading of the stock card, the `fcs`
-sensitivity card and the `cjsw` bound, and names the bench in its corner; it
-stands for the sequence where the stock card stops (section 6). The records'
-own tables have all 284 pairs. Prefix `u` is the deselected driver;
+sequences and the formed-bit fall. On a drain-extended device the reverse
+drain-to-source (`rev`) and gate-to-drain (`gdrev`) screens count as pairs
+here too.
+The formed-bit column takes the largest reading of the stock card and the
+`fcs` and `cjsw` sensitivity cards, and names the bench in its corner. **It
+does not stand for the stock card at the 52 corners where that card stops, so
+the stock margins of this table are unresolved for the formed-bit fall there**
+(section 6). The records' own tables have all 284 pairs. Prefix `u` is the deselected driver;
 `bit`, `peer`, `col`, `other` and `far` are the access devices of the
 addressed cell, a formed neighbour, a cell on the return, a cell on an
 inhibited column and a cell sharing no line. A resistor's pairs are its two
@@ -237,7 +240,7 @@ ends to each other and each end to its well or substrate.
 | lim0 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
 | lim1 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
 | lim2 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
-| clamp | 4 | 3.6 | 0.4 | gs | Pulse | typical 85 3.6 8.75 |
+| clamp | 4 | 3.74099 | 0.259 | gdrev | Formed-bit fall | ss 85 3.6 8.75 (lossb) |
 | feedr0 | 6 | 5.79351 | 0.2065 | bc | Pulse | ss -40 3 8.75 |
 | feedr1 | 6 | 5.83701 | 0.163 | bc | Pulse | ss -40 3 8.75 |
 | feedr2 | 6 | 5.88052 | 0.1195 | bc | Pulse | ss -40 3 8.75 |
@@ -260,7 +263,7 @@ ends to each other and each end to its well or substrate.
 | ulim0 | 6 | 3.64128 | 2.359 | ac | Loss | ss -40 3.6 8.75 |
 | ulim1 | 6 | 3.62753 | 2.372 | ac | Loss | ss -40 3.6 8.75 |
 | ulim2 | 6 | 3.61379 | 2.386 | ac | Loss | ss -40 3.6 8.75 |
-| uclamp | 4 | 3.6 | 0.4 | gs | DC pre | typical 85 3.6 8.75 |
+| uclamp | 4 | 3.60164 | 0.3984 | gdrev | Pulse | ss 125 3.6 8.75 |
 | ufeedr0 | 6 | 5.7506 | 0.2494 | bc | Loss | ff 125 3 8.75 |
 | ufeedr1 | 6 | 5.75118 | 0.2488 | bc | Loss | ff 125 3 8.75 |
 | ufeedr2 | 6 | 5.75173 | 0.2483 | bc | Loss | ff 125 3 8.75 |
@@ -304,26 +307,30 @@ and none is a switching device:
   buys margin at the cost the previous section names.
 - **The cascode sharing the rail.** `casc` sees 5.37 V and `pass` 5.10 V
   drain to source. With the driver off they share `VPP` within a threshold.
-- **The formed-bit fall.** It sets the worst pair of eight devices, `rail1`,
-  `rail2`, `rail3`, `casbot`, `ucasc`, `uhold`, `blhigh` and `inhhigh`, and
-  raises no device's worst pair by more than 0.5 mV over the first record's
-  figure. The smallest margin among them is 0.354 V, on the ends of the rail
-  string to their well at sf, 125 °C, 3.6/8.75 V. The one reading the fall
-  changes is the selected MID well's forward voltage: 0.494 V at ss, −40 °C,
-  3.6/8.09 V, against 0.344 V in the first record.
+- **The formed-bit fall.** It sets the worst pair of nine devices, `rail1`,
+  `rail2`, `rail3`, `casbot`, `clamp`, `ucasc`, `uhold`, `blhigh` and
+  `inhhigh`. It raises `clamp`'s worst screened pair, gate to drain reversed,
+  by 9.98 mV over the first record's figure (3.74099 against 3.73101 V,
+  leaving 0.259 V), and none of the other eight by more than 0.5 mV. The
+  smallest 6 V margin among them is 0.354 V, on the ends of the rail string to
+  their well at sf, 125 °C, 3.6/8.75 V. It also raises the selected MID well's
+  forward voltage, which has no screen, to 0.494 V at ss, −40 °C, 3.6/8.09 V
+  (`cjsw` card), against 0.344 V in the first record. All of these are over
+  completed corners; the stock card's stopped corners are not among them.
 
 The tightest 4 V margin is the second smallest in the table: the follower's
 gate to source reaches 3.853 V at ss, −40 °C, 3.6/8.75 V while `VPP` falls
 with formed peers, 0.147 V under its screen. That is the 3.6 V select drive
 on a source pulled below ground. `shift`, `clamp`, `ushift` and `uclamp`
-reach 3.6 V gate to source, 0.4 V under, and `bit` and `peer` 3.614 V gate
-to bulk, 0.386 V under. These 4 V screens are provisional (section 7). Every
+reach 3.6 V gate to source, but the clamps come closer to their screen gate
+to drain reversed: `clamp` 0.259 V under and `uclamp` 0.398 V under. `bit`
+and `peer` reach 3.614 V gate to bulk, 0.386 V under. These 4 V screens are provisional (section 7). Every
 10 V drain pair peaks at 8.91 V (`follow`, drain to bulk, on the pulse),
 1.09 V under its screen.
 
 ### Direction and junctions
 
-| Probe | Peak V | Bench and corner |
+| Probe | Peak | Bench and corner |
 |---|---:|---|
 | bitfwd V | 0.715847 | lossf ss -40 3.6 8.75 |
 | bitgdrev V | 3.54342 | lossbs ff -40 3.6 8.09 |
@@ -382,10 +389,10 @@ to bulk, 0.386 V under. These 4 V screens are provisional (section 7). Every
 | ushiftgdrev V | 3.6 | tran typical 85 3.6 8.75 |
 | ushiftrev V | 0.328863 | loss fs 125 3.6 8.75 |
 | uswitchfwd V | 7.02561e-08 | lossbc ss -40 3 8.75 |
-| peak V | 2309.57 | lossf ss 125 3.6 8.75 |
-| program V | 2309.57 | lossf ss 125 3.6 8.75 |
-| read_current V | 11.3845 | tran ff 125 3.6 8.75 |
-| idle V | 10.8114 | tran ff 125 3.6 8.75 |
+| peak µA | 2309.57 | lossf ss 125 3.6 8.75 |
+| program µA | 2309.57 | lossf ss 125 3.6 8.75 |
+| read_current µA | 11.3845 | tran ff 125 3.6 8.75 |
+| idle µA | 10.8114 | tran ff 125 3.6 8.75 |
 | float V | 0.00267858 | tran ff 85 3 8.75 |
 | pl_float V | 0.0687843 | tran ss 125 3 8.75 |
 | pl_off V | 0.0687838 | lossb ss 125 3 8.09 |
@@ -400,7 +407,7 @@ Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on 
 
 Forward excursions of the access, pass, clamp and well junctions have no
 qualified limit; the table gives the largest forward voltage the records
-measured for each. A peak named `lossbs` or `lossbc` is the `fcs` card's or
+measured for each. The four current probes are in µA; every other row is V. A peak named `lossbs` or `lossbc` is the `fcs` card's or
 the `cjsw` card's; where all three complete, those cards differ from the
 stock card by at most 0.147 V on any graded pair (section 6). Injection needs a pulsed-current, duration, well
 resistance and latch-up check that the blocking-voltage class cannot supply.
@@ -549,8 +556,9 @@ pin rests under 2.2 mV and the plate line under 66 mV; with the pin grounded
 the plate line is under 66 mV and the word line between 2.92 and 3.58 V. The
 largest stress these sequences add is the follower's reverse gate-to-drain
 voltage of 3.85 V (section 3). Over the formed-bit fall with the `cjsw`
-card and with the `fcs` card all 240 corners are in screen; none is over a
-screen.
+card and with the `fcs` card all 240 corners are in screen. Neither stands for
+the stock card at the 52 corners where it stops; the stock stress there is
+unresolved (below).
 
 **The formed-bit fall over the grid.** Records `20261226-181922-78dff8a`,
 `20261226-185040-1a6d61e` and `20261226-193113-0ec9916` run the sequence
@@ -567,48 +575,49 @@ ledger as incomplete. Solver options do not reach the end, and `cshunt`
 reaches it only by changing the readings with its value
 ([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)).
 
-**The two cards bracket the stock capacitance at every bias.** `fcs = 0.95`
-gives the stock capacitance or more and `cjsw = 0` less than it, and both
-keep the stock current. Where the well's excursion is set by charge sharing
-it rises as capacitance falls, so the `fcs` card reads it low and the `cjsw`
-card bounds it from above. Over the corners where the stock card completes,
-the records give:
+**The two cards are sensitivity evidence, not a bound.** `fcs = 0.95` and
+`cjsw = 0` keep the stock current and change the sidewall capacitance. Their
+differential capacitances lie above and below the stock card's, but that does
+not order the charge, or the voltages in the coupled circuit. A single diode
+with the `MID_WELL` geometry, driven by a source at ss, −40 °C
+([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)),
+holds 21.816 fC at 0.29 V forward with the stock card, 20.620 fC with `fcs`
+and 6.302 fC with `cjsw`: the stock charge exceeds both. From 0.28675 to
+0.28700 V the stock charge steps by 1.215 fC, the `fcs` card's by 0.0194 fC.
+That step is at the stock linearization point, where the stock runs stop.
+None of the eight cold corners the stock card completes drives the well
+forward (`mwellfwd` = 0), so they do not test the cards in this regime.
+
+Over the corners where the stock card completes, the records give:
 
 | Comparison | Corners | `mwellfwd` below stock | `mwellfwd` above stock | Largest difference |
 |---|---:|---|---|---|
 | `fcs` card less stock card | 188 | 153 | 0 (35 equal) | 25.1 mV low, typical 125 °C 3.3/8.09 V |
 | `cjsw` card less stock card | 188 | 40, all at 125 °C | 148 | 22.0 mV low, typical 125 °C 3.0/8.09 V; 17.7 mV high, ss 27 °C 3.0/8.09 V |
 
-At 27 and 85 °C, and on the eight cold corners where the stock card
-completes, the `cjsw` card reads the well at or above the stock card and the
-`fcs` card at or below it; the `fcs` card never reads above it. At 125 °C, where the diode conducts, both cards
-read low, so neither bounds the stock card there; the stock card completes
-there and its own reading is used. At SS, −40 °C, 3.6/8.75 V, where the
-stock card stops, `fcs = 0.7` and `fcs = 0.9` read `mwellfwd` 0.483149 V and
-0.480582 V and `cjsw = 0` 0.493075 V: the reading rises as the sidewall
-capacitance falls, across the stock card's place between them. The largest
-`mwellfwd` over the grid is 0.494 V at ss, −40 °C, 3.6/8.09 V (`cjsw` card)
-and 0.481 V at ss, −40 °C, 3.3/8.09 V (`fcs` card). Among graded pairs the
+At SS, −40 °C, 3.6/8.75 V, where the stock card stops, `fcs = 0.7` and
+`fcs = 0.9` read `mwellfwd` 0.483149 V and 0.480582 V and `cjsw = 0`
+0.493075 V. All three are modified cards. The largest `mwellfwd` over the grid
+is 0.494 V at ss, −40 °C, 3.6/8.09 V (`cjsw` card) and 0.481 V at ss, −40 °C,
+3.3/8.09 V (`fcs` card). Over completed corners, among graded pairs the
 `cjsw` card differs from the stock card by at most 0.147 V (`pass_db`, sf,
 27 °C, 3.0/8.75 V) and the `fcs` card by at most 0.016 V; the peak pin
-current is 2309.4 to 2309.6 µA in all three.
+current is 2309.4 to 2309.6 µA in all three. The first formed-bit record's
+comparison table is reduced again in
+[`20261226-181922-78dff8a-corrected`](../sim/compact-macro-bias/records/20261226-181922-78dff8a-corrected.md):
+the original reported the smallest rather than the largest difference in each
+direction.
 
-**The figure for the sequence** is the largest reading of the three benches
-per pair, which section 3's table takes as its formed-bit column. It sets
-the worst pair of eight devices and raises no device's worst pair by more
-than 0.5 mV over the first record's figure. The formed-bit fall is a corner
-of the protocol: `VPP` may be removed during a pulse (section 5 of the
-organization record). The intact and formed-peer falls, `loss` and
-`lossf`, are complete and in screen.
-
-**What this leaves open.** The stock card's own readings at the 52 cold
-corners where it stops are bracketed, not read. The bracket rests on the
-ordering above, which the records check wherever the stock card completes,
-and on the `fcs` sweep at one stopping corner. A model or solver change
-that lets the stock card finish at −40 °C would replace the bracket. The
-fleet admitted few launches while these ran, its launch reservations holding
-more vCPU than the shared budget, which is why the cards ran as three
-campaigns.
+**What this leaves open.** The stock card's stress at the 52 cold corners
+where it stops is **unresolved**, for every screened pair. No margin of
+section 3 is established for the formed-bit fall there, and #925 stays open.
+Closing it needs stock-card results that finish there, or a reproducible
+conservative bound that accounts for the charge step above and for the peak
+voltage across each pair. The fall is a corner of the protocol: `VPP` may be
+removed during a pulse (section 5 of the organization record). The intact and
+formed-peer falls, `loss` and `lossf`, are complete and in screen. The fleet
+admitted few launches while these ran, its launch reservations holding more
+vCPU than the shared budget, which is why the cards ran as three campaigns.
 
 **A forced fast rail edge is a voltage stress test.** The rail rises and
 falls in 500 ns in the loss benches. That shows the devices take the edge; it
@@ -646,9 +655,10 @@ overshoot or operation with `VDD` absent. The sense ports are driven through
 
 ## 8. Open items handed on
 
-- **The stock card's cold formed-bit corners** (follow-up): `lossb` stops at
-  52 corners at −40 °C, where the `cjsw` card and the `fcs` card stand in
-  for it. A stock-card run that finishes there replaces the bracket.
+- **The stock card's cold formed-bit corners** (#925, open): `lossb` stops at
+  52 corners at −40 °C, so the stock stress there is unresolved. The `cjsw`
+  and `fcs` cards are sensitivity evidence only. A stock-card run that
+  finishes there, or a reproducible conservative bound, closes it.
 - **Cell pitch and isolation** (#929, #930): the access device differs from
   the one #924's pitch assumes, and the plate needs a per-word deep n-well.
 - **CAS capacitors** (#932): construction, rating, area and extracted value.
@@ -673,9 +683,9 @@ device at 8/0.6 µm with its drain at CN, the 6 V selectors and level
 shifters with the 10 V drain-extended NMOS of section 2; the three-section
 108 kΩ limiter; the screens of section 7; and the 200 ns word-select edge as
 a limit on #932 until it shows otherwise. A higher `VPP` set point than
-8.75 V is outside this record. The stock card's own readings at the 52 cold
-formed-bit corners are still bracketed rather than read (section 6). Nothing
-is ratified here.
+8.75 V is outside this record. The proposal does not cover the stock card's
+stress in the formed-bit fall at the 52 cold corners, which is unresolved
+(section 6). Nothing is ratified here.
 
 ## References
 

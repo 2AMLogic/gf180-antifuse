@@ -3,8 +3,9 @@
 [Decision record](../../spec/compact-macro-bias-decision.md) ·
 [Record](records/20261226-154523-aacd2bb.md) ·
 [Formed-bit record](records/20261226-181922-78dff8a.md) ·
-[Bound record](records/20261226-185040-1a6d61e.md) ·
-[Sensitivity record](records/20261226-193113-0ec9916.md) ·
+[Corrected reduction](records/20261226-181922-78dff8a-corrected.md) ·
+[`cjsw` record](records/20261226-185040-1a6d61e.md) ·
+[`fcs` record](records/20261226-193113-0ec9916.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -15,8 +16,8 @@ injection current, disturb or read margin.
 
 The first record covers all six benches of the current circuit. Three
 further records run the formed-bit supply-loss benches over the same 240
-points: the stock card with the sensitivity card, the bound alone, and the
-sensitivity card alone. The
+points: the stock card with the `fcs` card, the `cjsw` card alone, and the
+`fcs` card alone. The
 superseded record predates the 1 kΩ/sq resistors, the 6 V cascode and the
 follower source resistor in the current generator. It does not describe the
 current circuit.
@@ -39,7 +40,7 @@ python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 ```
 
 To run the three formed-bit benches alone, which is what the formed-bit
-record did, add `--benches lossb lossbs lossbc`. A run records the benches it
+record did, add `--benches lossb lossbs lossbc`. Each bench may be named once. A run records the benches it
 contains and its record lists only those.
 
 Set `ID` to the run ID printed by the first command. The full grid sends 35
@@ -57,6 +58,9 @@ broker and writes a new Markdown record. It refuses changed inputs, so a run
 is recorded against the tree it was submitted from. Use a
 new ID for a correction. Without `--publish` it prints the record as a
 preview and writes no record, so the same ID can still be published.
+`record.py <ID> --correction` reduces a stored run again, from its manifest,
+into `records/<ID>-corrected.md` and leaves the record as it was. It too
+refuses a run whose generator has since changed.
 
 The driver only submits to the fleet. If a submission fails, report it; do
 not run the grid on a shared worker. Local simulation is for single-corner
@@ -108,19 +112,22 @@ ledger as incomplete, and the record names each with the engine's
 diagnostic. Two benches stand beside `lossb`, each changing only that
 diode's card:
 
-- `lossbs` raises `fcs` to 0.95. The current is the stock one and the
-  capacitance is the stock one or more at every bias.
+- `lossbs` raises `fcs` to 0.95. The current is the stock one.
 - `lossbc` sets the sidewall depletion capacitance `cjsw` to zero. The
-  current is the stock one and the capacitance is below the stock card's at
-  every bias.
+  current is the stock one.
 
-The stock capacitance lies between the two. Where the well's forward
-excursion is set by charge sharing, which is the cold regime, it rises as
-capacitance falls: `lossbs` reads it low and `lossbc` bounds it from above.
-Where the diode conducts, that ordering need not hold. So the record does
-not assume it. It compares the three benches on every corner where the stock
-card completes, counts where each ordering holds, and takes the largest
-reading of the three as the sequence's figure.
+Both are sensitivity measurements. Neither bounds the stock card. Their
+differential capacitances lie above and below the stock card's, but that does
+not order the charge or the voltages in the coupled circuit. To see it, drive
+one diode of the `MID_WELL` geometry from a voltage source with each card in
+turn, in ngspice 47 with `sm141064.ngspice` section `diode_ss` at −40 °C:
+`.dc V1 0.28675 0.29 0.00025`, `save @d1[charge]`. At 0.29 V the stock, `fcs`
+and `cjsw` cards hold 21.816, 20.620 and 6.302 fC, so the stock charge
+exceeds both. From 0.28675 to 0.28700 V the stock charge steps by 1.215 fC
+and the `fcs` card's by 0.0194 fC. The stock stress at the corners where
+`lossb` stops is therefore unresolved. The record compares the three benches
+on every corner where the stock card completes and reports the largest reading
+of the three per pair.
 
 Local single corners at VPP 8.75 V, with one ngspice thread:
 
@@ -136,11 +143,10 @@ The two cards differ from the stock card only where the well goes beyond
 the stock linearization point, so they read the same as it at FF, 125 °C
 and SS, −40 °C, 3.0 V. At typical, 27 °C the stock reading lies between
 them. At FS, 125 °C it exceeds both: the raised `fcs` reads `mwellfwd`
-24 mV low there and the `cjsw` card 19 mV low, so neither card bounds the
-stock card everywhere. At SS, −40 °C, 3.6/8.75 V the stock card stops.
-There `fcs = 0.7` and `fcs = 0.9` give `mwellfwd` 0.483149 V and 0.480582 V
-and the `cjsw` card 0.493075 V, so the reading rises as the sidewall
-capacitance falls and the stock card's capacitance lies inside that range.
+24 mV low there and the `cjsw` card 19 mV low. At SS, −40 °C, 3.6/8.75 V the
+stock card stops. There `fcs = 0.7` and `fcs = 0.9` give `mwellfwd`
+0.483149 V and 0.480582 V and the `cjsw` card 0.493075 V, all from modified
+cards.
 Among the other pairs at these corners the largest change is 0.116 V on
 `pass_ds`, against a 6 V screen, and the peak pin current moves by under
 0.01 per cent.
@@ -157,7 +163,7 @@ card at or below it everywhere, and at 125 °C both read it low. The
 diagnostic. The fleet admitted few launches while they ran, its launch
 reservations holding more vCPU than the shared budget. It refused the `fcs`
 card's `ff` request in the first record, so that card ran again as its own
-campaign; the first record lists the bound bench as missing because its
+campaign; the first record lists the `cjsw` bench as missing because its
 requests were not sent before that run's submit budget ran out.
 
 Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.

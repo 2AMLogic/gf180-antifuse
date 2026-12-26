@@ -281,7 +281,7 @@ class CompactBias(unittest.TestCase):
         self.assertEqual(record.benches_of(prov), list(results))
         self.assertIn("This run contains lossb, lossbs, lossbc. The other benches, dc, tran, loss, lossf, are in an earlier record.", text)
         self.assertIn(
-            "| Device and pair | Screen V | Supply loss | lossbs sensitivity | lossbc bound"
+            "| Device and pair | Screen V | Supply loss | lossbs sensitivity | lossbc sensitivity"
             " | Peak corner | Formed-bit worst | Corner |",
             text,
         )
@@ -370,6 +370,63 @@ class CompactBias(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             bias.decode(request, limits, {"corners": [row, row]})
+
+
+def formed_rows(kinds, readings):
+    """One complete corner per entry of ``readings`` in each bench."""
+    results = {}
+    for i, kind in enumerate(kinds):
+        _, request, limits = bias.deck("ss", kind, VARIANT)
+        results[kind] = bias.decode(request, limits, {"corners": []})
+        names = [m["name"] for m in request["measurements"]]
+        for row, reading in zip(results[kind], readings):
+            values = dict.fromkeys(names, 0) | reading[i]
+            row.update(status="pass", values=values, over=[])
+    return results, limits
+
+
+class Reduction(unittest.TestCase):
+    def test_each_direction_reports_its_largest_difference_and_ties(self):
+        # Stock and variant well voltages: two below, two above, one equal.
+        pairs = ((0.3, 0.299), (0.3, 0.275), (0.3, 0.302), (0.3, 0.31), (0.3, 0.3))
+        results, limits = formed_rows(
+            ("lossb", "lossbs"),
+            [({"mwellfwd": a}, {"mwellfwd": b}) for a, b in pairs],
+        )
+        text = "\n".join(record.formed_bit_tables(results))
+        row = next(x for x in text.splitlines() if x.startswith("| lossbs | 5"))
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        self.assertTrue(cells[2].startswith("2, up to 25 mV ("), cells[2])
+        self.assertTrue(cells[3].startswith("2, up to 10 mV ("), cells[3])
+        self.assertEqual(cells[4], "1")
+
+    def test_current_probes_use_a_microampere_cutoff(self):
+        results, _ = formed_rows(
+            ("lossb", "lossbs"),
+            [({"peak": 2e-4, "read_current": 5e-7}, {"peak": 3e-4, "read_current": 5e-6})],
+        )
+        text = "\n".join(record.formed_bit_tables(results))
+        self.assertIn("0.5 (peak, ", text)
+
+    def test_a_repeated_bench_is_rejected_before_launch_and_reduction(self):
+        with mock.patch.object(klt, "run_klt") as launch:
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                bias.run(["lossbc", "lossbc"])
+        launch.assert_not_called()
+        for benches in (["lossbc", "lossbc"], ["nope"], []):
+            with self.assertRaisesRegex(ValueError, "Invalid bench selection"):
+                record.benches_of({"benches": benches})
+
+    def test_diagnostic_supplies_are_read_by_name(self):
+        corner = {
+            "process": "ss",
+            "temperature_c": -40,
+            "supply_v": {"vamp": 8.75, "vdd": 3.6},
+            "status": "error",
+        }
+        self.assertEqual(
+            list(record.diagnostics({"corners": [corner]})), [("ss", -40, 3.6, 8.75)]
+        )
 
 
 def fleet_report(path, status="match", failed=False):
@@ -653,7 +710,7 @@ class FleetCampaign(unittest.TestCase):
         )
         self.assertIn("This run contains lossb, lossbs, lossbc. The other benches, dc, tran, loss, lossf, are in an earlier record.", text)
         self.assertNotIn("| dc |", text)
-        self.assertIn("## Formed-bit fall: stock card, sensitivity card and bound", text)
+        self.assertIn("## Formed-bit fall: stock card and sensitivity cards", text)
 
     def test_incomplete_corners_name_the_engine_diagnostic(self):
         _, request, limits = bias.deck("ss", "lossb", VARIANT)
@@ -677,7 +734,7 @@ class FleetCampaign(unittest.TestCase):
         text = record.render(PROV | {"benches": list(results)}, results, limits, [], {}, {"lossb-ss": found})
         self.assertIn("| lossb-ss | -40 | timestep_too_small at 10.785 µs | 3/8.09 |", text)
 
-    def test_the_record_brackets_the_stock_well_voltage(self):
+    def test_the_record_compares_the_stock_well_voltage_with_each_card(self):
         results = {}
         for kind in ("lossb", "lossbs", "lossbc"):
             _, request, limits = bias.deck("ss", kind, VARIANT)
@@ -690,13 +747,13 @@ class FleetCampaign(unittest.TestCase):
         self.assertIn("| ss -40 | 0.34 (3/8.09) | 0.33 (3/8.09) | 0.35 (3/8.09) | 1 of 12 |", text)
         self.assertIn("| ss 27 | — | — | — | 0 of 12 |", text)
         self.assertIn(
-            "| lossbs | 1, 1 of them at -40 °C | 1, up to 10 mV (ss -40 3 8.09) | 0"
-            " | 1, up to 10 mV (ss -40 3 8.09) | 0 | -0.01 (mwellfwd, ss -40 3 8.09) |",
+            "| lossbs | 1, 1 of them at -40 °C | 1, up to 10 mV (ss -40 3 8.09) | 0 | 0"
+            " | 1, up to 10 mV (ss -40 3 8.09) | 0 | 0 | -0.01 (mwellfwd, ss -40 3 8.09) |",
             text,
         )
         self.assertIn(
-            "| lossbc | 1, 1 of them at -40 °C | 0 | 1, up to 10 mV (ss -40 3 8.09)"
-            " | 0 | 1, up to 10 mV (ss -40 3 8.09) | 0.01 (mwellfwd, ss -40 3 8.09) |",
+            "| lossbc | 1, 1 of them at -40 °C | 0 | 1, up to 10 mV (ss -40 3 8.09) | 0"
+            " | 0 | 1, up to 10 mV (ss -40 3 8.09) | 0 | 0.01 (mwellfwd, ss -40 3 8.09) |",
             text,
         )
         # A pair is read in all three benches; its stock corner locates the peak.

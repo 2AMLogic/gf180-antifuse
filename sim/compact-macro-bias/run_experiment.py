@@ -34,8 +34,9 @@ MID_WELL = "area=149.7216p pj=76.04u"
 # The parameters of the gf180mcuD ``diode_nw2ps_06v0`` card. With the stock
 # card ngspice can abort with a timestep error at -40 C, once the selected
 # MID well's forward voltage reaches the sidewall capacitance's linearization
-# point, ``fcs`` times the sidewall potential (default 0.5). Two cards bound
-# the stock capacitance at every bias.
+# point, ``fcs`` times the sidewall potential (default 0.5). Two modified cards
+# show the sensitivity to that capacitance. Neither bounds the stock card: the
+# order of their differential capacitances does not order their charge.
 STOCK_CARD = (
     "level=3 bv=14 n=1 eg=1.1763 ik=100000 ikr=0"
     " is='1.6119e-006*jsa' jsw='2e-012*jsa' rs='2e-010*rsa'"
@@ -52,15 +53,12 @@ def stock_card(**changes):
     return " ".join(f"{k}={v}" for k, v in params.items())
 
 
-# The linearization point raised: more sidewall capacitance than the stock
-# card at every bias. A sensitivity measurement that can read the well's
-# forward excursion low, not an upper bound.
+# The linearization point raised: more differential sidewall capacitance than
+# the stock card beyond the stock point.
 FCS_MODEL = "nw2ps_fcs"
 FCS = 0.95
 FCS_CARD = f".model {FCS_MODEL} d {stock_card(fcs=FCS)}"
-# The same current without sidewall depletion capacitance: less capacitance
-# than the stock card at every bias, so the forward excursion it reports
-# bounds the stock card's from above.
+# The same current without sidewall depletion capacitance.
 NOSW_MODEL = "nw2ps_nosw"
 NOSW_CARD = f".model {NOSW_MODEL} d {stock_card(cjsw=0)}"
 # The selected driver's MID well diode in each formed-bit bench. Every other
@@ -520,7 +518,16 @@ def sim_env(paths):
     }
 
 
+def check_benches(benches):
+    """A bench named twice would stage one directory twice and count it twice."""
+    benches = list(benches)
+    if not benches or len(set(benches)) != len(benches) or set(benches) - set(KINDS):
+        raise ValueError(f"benches must be distinct names from {KINDS}: {benches}")
+    return benches
+
+
 def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S):
+    benches = check_benches(benches)
     backend = "batch"  # a shared worker never runs the grid
     paths = pdk.resolve_pdk()
     if paths.variant != "gf180mcuD":
@@ -531,7 +538,7 @@ def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S):
     provenance = {
         "run": rid,
         "backend": backend,
-        "benches": list(benches),
+        "benches": benches,
         "revision": paths.revision,
         "variant_dir": str(paths.variant_dir),
         "models": {
@@ -612,4 +619,8 @@ if __name__ == "__main__":
         help=f"Seconds after the run begins until requests stop being sent; default {SUBMIT_BUDGET_S}",
     )
     args = parser.parse_args()
+    try:
+        check_benches(args.benches)
+    except ValueError as exc:
+        parser.error(str(exc))
     sys.exit(run(args.benches, args.submit_budget))

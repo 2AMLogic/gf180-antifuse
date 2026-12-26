@@ -25,7 +25,13 @@ def decks():
 
 def benches_of(provenance):
     """The benches a run contains. A run without the key predates ``lossbc``."""
-    return list(provenance.get("benches") or (k for k in bench.KINDS if k != "lossbc"))
+    if "benches" not in provenance:
+        return [k for k in bench.KINDS if k != "lossbc"]
+    benches = list(provenance["benches"])
+    if not benches or len(set(benches)) != len(benches) or set(benches) - set(bench.KINDS):
+        # A repeated bench would count its corners twice in the denominator.
+        raise ValueError(f"Invalid bench selection in provenance: {benches}")
+    return benches
 
 
 def run_decks(provenance):
@@ -97,7 +103,8 @@ def diagnostics(result):
         text = d.get("code") or c["status"]
         if d.get("time_s") is not None:
             text += f" at {d['time_s'] * 1e6:g} µs"
-        out[(c["process"], c["temperature_c"], *c["supply_v"].values())] = text
+        supply = c["supply_v"]
+        out[(c["process"], c["temperature_c"], supply["vdd"], supply["vamp"])] = text
     return out
 
 
@@ -227,6 +234,8 @@ def operating_points(rows):
 
 #: The formed-bit fall benches and what the selected MID well diode is in each.
 FORMED_BIT = ("lossb", "lossbs", "lossbc")
+#: Probes read in amperes; the others compared between the cards are volts.
+CURRENT_PROBES = ("peak", "program", "read_current", "idle")
 WELL_CARD = {"lossb": "stock", "lossbs": "fcs", "lossbc": "cjsw"}
 COLUMN_LABEL = {
     "dc": "DC", "tran": "Pulse", "loss": "Loss", "lossf": "lossf",
@@ -242,7 +251,7 @@ def peak_columns(results):
         ("Pulse", ("tran",), ""),
         ("Supply loss", bench.STOCK_LOSS_KINDS, ""),
         ("lossbs sensitivity", ("lossbs",), ""),
-        ("lossbc bound", ("lossbc",), ""),
+        ("lossbc sensitivity", ("lossbc",), ""),
     ]
     return [c for c in columns if any(k in results for k in c[1])]
 
@@ -326,17 +335,16 @@ def render(prov, results, limits, versions, hashes, failures=None):
         (
             "Maximum absolute V per pair. DC includes both neighbour patterns before formation and all "
             "three filament resistances afterwards. Transient columns include read, idle and the edges. "
-            "Supply loss takes the stock-diode benches only; lossbs, with one diode parameter changed, "
-            "is a sensitivity measurement in its own column, and lossbc, with the sidewall depletion "
-            "capacitance of the selected MID well diode removed, brackets it from below in its own. "
-            "The last two columns give the largest reading of the formed-bit benches, which stands "
-            "for the sequence where the stock card stops, and that corner. "
+            "Supply loss takes the stock-diode benches only; lossbs and lossbc, each with one "
+            "parameter of the selected MID well diode changed, are sensitivity measurements in "
+            "their own columns. The last two columns give the largest reading of the formed-bit "
+            "benches and that corner. It does not stand for the stock card where that card stops. "
             "A dash means no complete measurement."
         ),
         "",
     ]
     columns = peak_columns(results)
-    stock = [c for c in columns if c[0] not in ("lossbs sensitivity", "lossbc bound")]
+    stock = [c for c in columns if c[0] not in ("lossbs sensitivity", "lossbc sensitivity")]
     lines.append(
         "| Device and pair | Screen V | "
         + " | ".join(c[0] for c in columns)
@@ -545,20 +553,17 @@ def formed_bit_tables(results):
     stock = valid.get("lossb", {})
     lines = [
         "",
-        "## Formed-bit fall: stock card, sensitivity card and bound",
+        "## Formed-bit fall: stock card and sensitivity cards",
         "",
         (
             "`lossb` uses the stock `diode_nw2ps_06v0` card for the selected driver's MID well. "
             "At −40 °C it can stop with a timestep error once that well's forward voltage "
             "reaches the sidewall capacitance's linearization point. `lossbs` keeps the "
-            "stock current and raises the point, which adds sidewall capacitance at every "
-            "bias. `lossbc` keeps the stock current and removes the sidewall depletion "
-            "capacitance, so its capacitance is below the stock card's at every bias. The "
-            "stock capacitance lies between the two. Where the well's forward excursion is "
-            "set by charge sharing, which is the cold regime, it rises as capacitance falls: "
-            "`lossbs` reads it low and `lossbc` bounds it from above. Where the diode "
-            "conducts, that ordering need not hold, and the stock card's own reading stands. "
-            "The largest reading of the three benches is the record's figure for the sequence."
+            "stock current and raises `fcs`; `lossbc` keeps the stock current and removes "
+            "the sidewall depletion capacitance. Both are sensitivity measurements. Neither "
+            "bounds the stock card: the ordering of the cards' differential capacitances does "
+            "not order their charge or the voltages in the coupled circuit. Where the stock "
+            "card stops, its stress is unresolved."
         ),
         "",
         (
@@ -567,7 +572,7 @@ def formed_bit_tables(results):
             "complete corners among the twelve."
         ),
         "",
-        "| Process °C | Stock card V | fcs sensitivity V | cjsw bound V | Stock card complete |",
+        "| Process °C | Stock card V | fcs sensitivity V | cjsw sensitivity V | Stock card complete |",
         "|---|---:|---:|---:|---:|",
     ]
     for process in corners.MOS_CORNERS:
@@ -593,24 +598,32 @@ def formed_bit_tables(results):
         (
             "Differences from the stock card over the corners where the stock card "
             "and the variant both complete. A difference is the variant less the stock "
-            "card; below and above count the well's forward excursion, the column pair "
-            "giving the count and its largest amount with a corner. The relative difference "
-            "is taken over probes whose stock reading is at least 1 mV or 1 µA."
+            "card. Below, above and equal count the well's forward voltage, with the largest "
+            "difference in each strict direction and its corner. The relative difference "
+            "is taken over probes whose stock reading is at least 1 mV, or 1 µA for current probes."
         ),
         "",
         (
             "| Variant | Corners compared | Well forward below stock, all | Well forward above stock, all | "
-            "Below stock, −40 °C | Above stock, −40 °C | Largest difference, any probe | Largest relative difference |"
+            "Equal, all | Below stock, −40 °C | Above stock, −40 °C | Equal, −40 °C | "
+            "Largest difference, any probe | Largest relative difference |"
         ),
-        "|---|---:|---|---|---|---|---|---|",
+        "|---|---:|---|---|---:|---|---|---:|---|---|",
     ]
 
-    def span(group, sign):
+    def span(group):
         """How many, and the largest amount with its corner."""
         if not group:
             return "0"
-        worst = max(group, key=lambda d: sign * d[0])
+        worst = max(group, key=lambda d: abs(d[0]))
         return f"{len(group)}, up to {abs(worst[0]) * 1e3:.4g} mV ({corner_key(worst[2])})"
+
+    def directions(group):
+        return (
+            span([d for d in group if d[0] < 0]),
+            span([d for d in group if d[0] > 0]),
+            str(sum(d[0] == 0 for d in group)),
+        )
 
     for variant in FORMED_BIT[1:]:
         if variant not in valid:
@@ -621,16 +634,14 @@ def formed_bit_tables(results):
         cold = [d for d in wells if d[2][1] == corners.TEMPS_C[0]]
         any_ = max(found, key=lambda d: abs(d[0]), default=None)
         relative = max(
-            (d for d in found if abs(d[3]) >= 1e-3),
+            (d for d in found if abs(d[3]) >= (1e-6 if d[1] in CURRENT_PROBES else 1e-3)),
             key=lambda d: abs(d[0]) / abs(d[3]),
             default=None,
         )
         cells = [
             f"{len(common)}, {len(cold)} of them at {corners.TEMPS_C[0]:g} °C",
-            span([d for d in wells if d[0] < 0], 1),
-            span([d for d in wells if d[0] >= 0], -1),
-            span([d for d in cold if d[0] < 0], 1),
-            span([d for d in cold if d[0] >= 0], -1),
+            *directions(wells),
+            *directions(cold),
             "—" if any_ is None else f"{any_[0]:.4g} ({any_[1]}, {corner_key(any_[2])})",
             "—" if relative is None else f"{relative[0] / relative[3]:.4g} ({relative[1]}, {corner_key(relative[2])})",
         ]
@@ -682,7 +693,7 @@ def ledger(results):
             f"Status in {' / '.join(kinds)} order. "
             + (
                 "Loss test peak is the highest of the stock-diode sequences with complete "
-                "measurements; the lossbs sensitivity peak, the lossbc bound peak and the "
+                "measurements; the lossbs sensitivity peak, the lossbc sensitivity peak and the "
                 "selected MID well's forward voltage in each formed-bit bench have their own columns. "
                 "DC losses are VPP − PL + CN with 0 and 21 formed peers. DC currents are the "
                 "highest pre and post values across patterns. Pulse V is oxide voltage 1 µs after "
@@ -760,14 +771,29 @@ def main():
         action="store_true",
         help="The driver has ended: count requests without a report as missing",
     )
+    parser.add_argument(
+        "--correction",
+        action="store_true",
+        help="Reduce a stored run again into records/<id>-corrected.md; the record stays",
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]+", args.run_id):
         parser.error("expected a record ID")
     root = HERE / ".work" / args.run_id
     path = HERE / "records" / (args.run_id + ".md")
+    repo_root = HERE.parents[1]
+    if args.correction:
+        note = (
+            f"Corrected reduction of the stored data of [{args.run_id}]({path.name}), "
+            "which is kept unchanged. No simulation was run.\n\n"
+        )
+        title, body = recover(args.run_id, repo_root).split("\n\n", 1)
+        report.write_once(
+            path.with_name(f"{args.run_id}-corrected.md"), f"{title}\n\n{note}{body}"
+        )
+        return
     if path.exists():
         parser.error(f"record already exists at {path}")
-    repo_root = HERE.parents[1]
     manifest = evidence_store.manifest_path(repo_root, HERE.name, args.run_id)
     if manifest.is_file():
         # An earlier publication stored the run but did not finish the record.
