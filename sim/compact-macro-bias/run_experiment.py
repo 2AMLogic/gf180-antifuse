@@ -42,6 +42,7 @@ C_CAS_TOP_PF, C_CAS_BOTTOM_PF = 30, 10
 # faster rise (6.05 V at 80 ns, SS, -40 C, 3.0/8.75 V). Every transient bench
 # drives this edge; #932 must not exceed it.
 SELECT_EDGE_NS = 200
+SELECT_ON_NS, SELECT_OFF_NS = 7000 + SELECT_EDGE_NS, 11000 + SELECT_EDGE_NS
 
 
 def stimulus(kind):
@@ -75,8 +76,7 @@ def stimulus(kind):
         ".model connect sw(ron=0.01 roff=1e18 vt=0.5 vh=0.1)",
         "Srail drive rail connected 0 connect",
         "Fbank rail 0 Vufeed 510",
-        f"Vsel sel 0 PWL(0 0 7u 0 {7000 + SELECT_EDGE_NS}n 1 "
-        f"11u 1 {11000 + SELECT_EDGE_NS}n 0)",
+        f"Vsel sel 0 PWL(0 0 7u 0 {SELECT_ON_NS}n 1 11u 1 {SELECT_OFF_NS}n 0)",
         "Ben en 0 V='v(vdd)*v(sel)'",
         "Vr r 0 PWL(0 1 6.75u 1 6.77u 0 11.7u 0 11.72u 1)",
         "Brd rd 0 V='v(vdd)*v(r)'",
