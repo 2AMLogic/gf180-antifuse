@@ -702,8 +702,11 @@ class FleetCampaign(unittest.TestCase):
         # A pair is read in all three benches; its stock corner locates the peak.
         line = next(x for x in text.splitlines() if x.startswith("| mwell |"))
         self.assertEqual(
-            line, "| mwell | 10 | 0 | 0 | 0 | ss -40 3 8.09 | 0 | ss -40 3 8.09 |"
+            line,
+            "| mwell | 10 | 0 | 0 | 0 | ss -40 3 8.09 | 0 | ss -40 3 8.09 (lossb) |",
         )
+        line = next(x for x in text.splitlines() if x.startswith("| pass_ds |"))
+        self.assertTrue(line.endswith("| 0 | ss -40 3 8.09 (lossb) |"), line)
         row = next(x for x in text.splitlines() if x.startswith("| ss -40 3 8.09 |"))
         self.assertIn("| 0.34 | 0.33 | 0.35 |", row)
 

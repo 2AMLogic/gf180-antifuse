@@ -359,11 +359,21 @@ def render(prov, results, limits, versions, hashes, failures=None):
         peaks = [worst(b, pre, name) for _, b, pre in columns]
         cells = " | ".join(f"{v:.6g}" if v >= 0 else "—" for v, _ in peaks)
         stock_peak = max(peaks[: len(stock)]) if stock else (-1, "—")
-        formed = max(worst((k,), "", name) for k in FORMED_BIT if k in kinds)
+        # First-wins on a tie, so a tie reads as the stock bench.
+        formed = max(
+            (
+                (v, f"{c} ({k})")
+                for k in FORMED_BIT
+                if k in kinds
+                for v, c in [worst((k,), "", name)]
+            ),
+            key=lambda x: x[0],
+            default=(-1, "—"),
+        )
         lines.append(
             f"| {name} | {limit} | {cells} | {stock_peak[1]} | "
             + (f"{formed[0]:.6g}" if formed[0] >= 0 else "—")
-            + f" | {formed[1]} |"
+            + f" | {formed[1] if formed[0] >= 0 else '—'} |"
         )
     lines += [
         "",
