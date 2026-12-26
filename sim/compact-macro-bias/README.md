@@ -1,6 +1,7 @@
 # Compact macro bias bench
 
 [Proposed circuit and limits](../../spec/compact-macro-bias-decision.md) ·
+[Results](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
 The bench asks what voltages the surviving devices see, what the pump
@@ -30,7 +31,7 @@ For a separate local check with ngspice installed, select
 `--backend local` (serial) explicitly and run `record.py "$ID"`
 without publishing. The record identifies its backend. Bodies, requests and
 compressed reports stay in `.work/<record-id>/<bench>-<process>/` outside Git.
-The first record uses this mode. The batch client reported no configured
+The first record uses local-parallel. The batch client reported no configured
 provision script and there was no artifact broker. Only the reduced record
 and hashes are checked in.
 
@@ -99,5 +100,5 @@ include complete over-limit rows. The ledger keeps every planned point
 and gives per-bench denominators. `fwd` reports the larger forward
 junction voltage (sign reversed for NMOS). Suffixes `rev` and `gdrev`
 give reverse DS and DG excursions on a drain-extended MOS.
-Only quantities with explicit screens
-are graded. Forward-injection limits remain open.
+Only quantities with explicit screens are graded. Forward-injection
+limits remain open.

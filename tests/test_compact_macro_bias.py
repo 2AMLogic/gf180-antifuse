@@ -12,6 +12,15 @@ from harness.modload import load_module
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
 record = load_module(ROOT / "sim/compact-macro-bias/record.py", "compact_bias_record")
 VARIANT = "/models/gf180mcuD"
+PROV = {
+    "run": "test",
+    "dirty": True,
+    "klt": "test",
+    "backend": "local",
+    "revision": "x",
+    "driver": "x",
+    "models": {},
+}
 
 
 class CompactBias(unittest.TestCase):
@@ -25,20 +34,34 @@ class CompactBias(unittest.TestCase):
             _, request, limits = bias.deck("ss", kind, VARIANT)
             results[kind] = bias.decode(request, limits, {"corners": []})
         results["dc"][0]["status"] = "incomplete"
-        prov = {
-            "run": "test",
-            "dirty": True,
-            "klt": "test",
-            "backend": "local",
-            "revision": "x",
-            "driver": "x",
-            "models": {},
-        }
-        text = record.render(prov, results, limits, [], {})
+        text = record.render(PROV, results, limits, [], {})
         self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
         self.assertEqual(text.count("missing / missing / missing"), 47)
         self.assertIn("incomplete / missing / missing | — | — | — | — | — | — | — |", text)
         self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
+
+    def test_drop_counts_all_peers_and_access_voltage(self):
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            rows = bias.decode(request, limits, {"corners": []})
+            row = next(r for r in rows if (r["vdd"], r["vpp"], r["temp"]) == (3, 8.5, 85))
+            results[kind] = [row]
+            if kind == "dc":
+                values = dict.fromkeys((m["name"] for m in request["measurements"]), 0)
+                values.update(
+                    s4_well=3e-12,
+                    s4_peerpl=2e-12,
+                    s4_ball=50e-12,
+                    s4_seloss=1e-6,
+                    s4_rloss=5e-6,
+                    s4_drop=6e-6,
+                    s4_cn=2e-6,
+                )
+                row.update(values=values, status="pass")
+        text = record.render(PROV, results, limits, [], {})
+        # 50 - 3 - 21 × 2 = 5 pA at the clamp, and 6 + 2 = 8 µV lost at the oxide.
+        self.assertIn("| ss | 3.0 | 21 | 0 | 2 | 3 | 5 | 50 | 20 | 100 | 8 |", text)
 
     def test_paired_libraries_and_cartesian_supplies(self):
         for process in ("typical", "ss", "ff", "sf", "fs"):

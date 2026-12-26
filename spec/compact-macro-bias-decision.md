@@ -12,7 +12,7 @@ An already formed bit on that PL can put 8.75 V on CN while the addressed
 bit is still intact. Limiting current in the addressed bit alone cannot
 protect a 6 V neighbour.
 
-**Scope of the evidence.** The [circuit bench](../sim/compact-macro-bias/README.md)
+**Scope of the evidence.** The [circuit record](../sim/compact-macro-bias/records/20261226-053139-e7c79a2.md)
 covers the voltage screens below. It uses assumed filament and capacitance
 values. Foundry qualification of the asymmetric gates, junctions and
 isolated passives remains open. This is a schematic proposal for the
@@ -59,12 +59,17 @@ decision. No size or design-rule exception is assumed.
 ### Drivers for #932
 
 The names match the [bench generator](../sim/compact-macro-bias/run_experiment.py).
-Prefix `u` denotes the equivalent deselected word. All 10 V devices use
+Access instances `bit` and `peer` share the active word. `col` and
+`other` share the return and inhibit BLs respectively, with a different
+word. `far` shares neither. Prefix `u` denotes a deselected word driver.
+All 10 V devices use
 two fingers at L = 0.6 µm and W = 8 µm total except `clamp` at 24 µm.
 The 6 V devices use L = 0.7 µm N or 0.55 µm P, W = 4 µm unless stated.
 All resistor sections are `ppolyf_u_2k_6p0`, W = 1 µm. Lengths below are
 in µm. Use the isolated high-Rs poly option with the well at VDD for
-the high-side strings. The low-side strings use VSS.
+the high-side strings. The low-side strings use VSS. The pinned KLayout
+PCell `ppolyf_u_high_Rs_resistor` in `klayout_api_cells/res.py` provides
+the 5/6 V and deep n-well options. Verify terminal C in extraction.
 
 | Function | Connection and sizing |
 |---|---|
@@ -102,7 +107,7 @@ measures both drops directly before dividing by current. Subtracting two
 rounded 8.5 V readings would lose the result. At **8.5 V and 85 °C**,
 the worst modeled loss is **20.21 µV** (SS, VDD = 3.0 V, 21 formed peers).
 With all peers intact the sweep gives 3.26–7.03 µV. With 21 formed
-it gives 17.30–20.21 µV. The full breakdown by process and VDD
+it gives 17.30–20.21 µV. The [full breakdown by process and VDD](../sim/compact-macro-bias/records/20261226-053139-e7c79a2.md#before-breakdown-at-85-v-85-c)
 retains both loads.
 
 | Contribution at the worst loss point | Current | Model or measurement |
@@ -139,7 +144,7 @@ that approximation. #931 must repeat with extraction.
   VPP 8.75 V, the active branch takes 74.44 µA (49.31 µA in the gate
   divider), the idle drivers 511 × 0.689 nA, the global bleed 9.98 µA.
 - DC after formation peaks at 188.28 µA at the same corner. The largest
-  ballast current is 103.50 µA. The load table
+  ballast current is 103.50 µA. The [load table](../sim/compact-macro-bias/records/20261226-053139-e7c79a2.md#steady-loads)
   separates the three assumed filament values.
 - The ballast limits the VPP path only. After PL collapses, inhibited
   columns can feed it from VDD through formed peers. At FF, −40 °C,
@@ -147,6 +152,17 @@ that approximation. #931 must repeat with extraction.
   including 21 × 14.02 µA from peers in addition to 76.75 µA from VPP.
   Stored charge also bypasses the DC limit during formation. Use these
   separate currents in any compliance or filament study.
+- With a 6 µs rail rise before select, the idle sample reaches 10.54 µA.
+  The peak is **238.88 µA** during programming (FF, 125 °C, 3.6/8.75 V).
+  That leaves only 11.12 µA to 250 µA. With a forced 0.5 µs rail rise
+  during the request, the peak reaches **2.18 mA** (SS, 125 °C,
+  3.6/8.75 V). This voltage-source stress test exceeds the quoted load.
+  Do not infer the pump maintains the imposed rail in this test. Include
+  its impedance and slew in #932.
+- At 1 µs into select, **24 of the 60** pulse points at 8.09 V are
+  below the assumed 8 V breakdown reference. The minimum is **7.718 V**
+  at SS, −40 °C, VDD 3 V. Use the time-dependent oxide voltage in #926.
+  That count is a charging observation, with no statistical yield meaning.
 - #927 must examine the shared-PL dose. Before formation the inhibited
   BL is 2.34–2.86 V and the intact peer CN is 0.58–1.64 V in DC.
   Its oxide can still see **8.17 V** (SS, −40 °C, 3/8.75 V). These
@@ -180,9 +196,45 @@ n-well. Their differential is zero. The voltage across the intact storage
 oxide is a programming or disturb stimulus. It is excluded from the
 surviving-device screens, including for the peers whose dose #927 owns.
 
+### Voltage evidence
+
+The [terminal tables](../sim/compact-macro-bias/records/20261226-053139-e7c79a2.md#terminal-peaks)
+are the pair-by-pair appendix to this decision. They cover 248 magnitudes,
+including the two representative well junctions. The DC columns separate
+the intact addressed bit from three formed states. Both include intact
+and formed peer loads. The transient columns cover a pulse with forced
+formation and a supply interruption with intact cells. The [direction
+table](../sim/compact-macro-bias/records/20261226-053139-e7c79a2.md#direction-and-supply-transitions)
+checks reverse excursions separately. All three benches returned **240/240**
+complete points within the numerical screens.
+
+| Quantity | Peak V | Limiting case |
+|---|---:|---|
+| Addressed access DB | 3.416 DC after, 8.265 transient | CN rises abruptly at formation, SS −40 °C, 3/8.75 V for the transient |
+| Inhibited access DB | 8.750 | A formed peer follows PL while the selected cell remains intact |
+| High-side pass DS and DB | 9.373 | SS −40 °C, 3.6/8.75 V, during the pulse sequence. The falling drain can go below ground. |
+| High-side pass GS and GB | 2.917 | FS −40 °C, 3.6/8.75 V |
+| Level shift GS | 3.659 | FS −40 °C, 3.6/8.75 V, rail interruption |
+| Reverse DS and DG | 3.602 and 3.729 | WL follower during rail interruption and clamp during normal sequencing, respectively |
+| Any 6 V transistor | 3.799 | WL read switch DS, FS −40 °C, 3.6/8.09 V, rail interruption |
+| Resistor end to end | 3.707 | Bottom section of PG divider, SF −40 °C, 3.6/8.75 V |
+| Resistor end to well | 5.976 | `feedr2`, SS −40 °C, 3/8.75 V. Only 24 mV of headroom to the assumed screen. Recheck extracted wiring and pump ripple. |
+
+**Injection remains open.** In the normal sequence the addressed access
+junction reaches 0.676 V forward (SS, −40 °C, 3.6/8.75 V). When the rail
+falls during the request the pass drain-to-well junction reaches **0.765 V**
+forward (SS, −40 °C, 3/8.75 V). The PL junction shares the clamp DB
+nodes. Its forward excursion is included in `clampfwd`. Require pulsed
+current, duration, well resistance and latch-up checks before accepting
+these transitions. The blocking-voltage class cannot qualify them.
+
 Use VDD first and remove it last. With VDD on, the off drivers stay
 defined throughout a VPP ramp. The clamp holds PL near VSS during read.
-The bench drives the sense ports through 100 kΩ from 1 V. Check actual
-read margin and timing in #928. Neither a successful voltage screen nor
-a static current estimate qualifies forward junction injection, arbitrary
-edge rates, local wiring overshoot or operation with VDD absent.
+In the pulse bench PL reaches at most 65.6 mV at the grounded-pin
+sample and 68.8 mV at the disconnected sample after the fall. The
+floating pin itself is then at most 2.33 mV. These tests start the float
+from a discharged pin. They do not measure the decay time of a fully
+charged disconnected supply. The bench drives the sense ports through
+100 kΩ from 1 V. Check actual read margin and timing in #928. The voltage
+screens do not qualify arbitrary edge rates, local wiring overshoot or
+operation with VDD absent.
