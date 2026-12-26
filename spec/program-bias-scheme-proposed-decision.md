@@ -18,6 +18,11 @@ numbers. They are unchanged here. The ballast is an ideal resistor sized for a
 PLACEHOLDER 500 uA at V_bd. If measured V_bd differs, the findings must be
 re-run, not rescaled.
 
+**Compact macro follow-up (#925).** A [draft compact bias note](compact-macro-bias-decision.md)
+explores a PL-driven circuit for the compact macro. It has no recorded PVT
+evidence yet and changes nothing here. The results below still describe the
+original candidates with the 500 µA placeholder.
+
 ## Evidence
 
 All under `sim/program-bias-scheme/` (README there lists benches and limits).

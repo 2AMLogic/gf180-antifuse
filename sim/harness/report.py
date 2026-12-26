@@ -13,9 +13,11 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterable
 from datetime import datetime, timezone
@@ -71,11 +73,17 @@ def allocate_record_id(experiment_dir: Path, repo_root: Path | None = None) -> s
 
 
 def write_once(path: Path, content: str) -> None:
-    """Write content to path, refusing to overwrite an existing file."""
+    """Install the whole file or none of it, never over an existing one.
+
+    A process stopped partway through leaves ``path`` absent, never truncated.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         raise FileExistsError(f"refusing to overwrite existing evidence file: {path}")
-    path.write_text(content)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        draft = Path(tmp) / path.name
+        draft.write_text(content)
+        os.link(draft, path)
 
 
 def git_out(repo_root: Path, *args: str) -> str:
