@@ -15,6 +15,29 @@ from harness.modload import load_module
 bench = load_module(HERE / "run_experiment.py", "compact_bias_driver")
 
 
+def worker_pdk(env):
+    """``match``, or why a batch report does not show the worker ran the submitter's PDK.
+
+    Every shard must match. A report without the worker's comparison is ``missing``.
+    """
+    remote = env.get("remote") or {}
+    for entry in remote.get("fleet") or [remote]:
+        worker = entry.get("worker_environment") or {}
+        status = (worker.get("pdk_stamp_comparison") or {}).get("status", "missing")
+        if status != "match":
+            return status
+    return "match"
+
+
+def unverified(rows, state):
+    """Keep every corner planned, but drop the values of an unverified worker."""
+    return [
+        {k: v for k, v in r.items() if k not in ("values", "over")}
+        | {"status": "unverified", "worker_pdk": state}
+        for r in rows
+    ]
+
+
 def load(root):
     provenance = json.loads((root / "provenance.json").read_text())
     if provenance["run"] != root.name or provenance["driver"] != deck_runner.sha256(
@@ -25,7 +48,9 @@ def load(root):
     versions, hashes = set(), {}
     for kind, process in itertools.product(bench.KINDS, corners.MOS_CORNERS):
         d = root / f"{kind}-{process}"
-        body, request, limits = bench.deck(process, kind, provenance["variant_dir"])
+        body, request, limits = bench.deck(
+            process, kind, provenance["variant_dir"], provenance["backend"]
+        )
         if (d / "body.spice").read_text() != body or json.loads(
             (d / "request.json").read_text()
         ) != request:
@@ -43,7 +68,10 @@ def load(root):
             env["netlist_sha256"],
             deck_runner.sha256(d / "report.json.gz"),
         )
-        results[kind].extend(bench.decode(request, limits, result))
+        rows = bench.decode(request, limits, result)
+        if provenance["backend"] == "batch" and (state := worker_pdk(env)) != "match":
+            rows = unverified(rows, state)
+        results[kind].extend(rows)
     return provenance, results, limits, sorted(versions), hashes
 
 
@@ -155,6 +183,21 @@ def render(prov, results, limits, versions, hashes):
         lines.append(
             f"| {name} | {ok} | {over} | {len(rows) - ok - over} | {len(rows)} |"
         )
+    jobs = sorted(
+        {
+            f"{kind}-{r['process']} ({r['worker_pdk']})"
+            for kind, rows in results.items()
+            for r in rows
+            if "worker_pdk" in r
+        }
+    )
+    if jobs:
+        lines += [
+            "",
+            "Not counted, because the worker's PDK was not shown to match the revision above: "
+            + ", ".join(jobs)
+            + ".",
+        ]
     valid = {kind: [r for r in rows if "values" in r] for kind, rows in results.items()}
     lines += [
         "",
@@ -163,11 +206,13 @@ def render(prov, results, limits, versions, hashes):
         (
             "Maximum absolute V per pair. DC includes both neighbour patterns before formation and all "
             "three filament resistances afterwards. Transient columns include read, idle and the edges. "
-            "The last column locates the largest of the four. A dash means no complete measurement."
+            "Supply loss takes the stock-diode benches only; lossbs, with one diode parameter changed, "
+            "is a sensitivity measurement in its own column. The last column locates the largest "
+            "stock-diode peak. A dash means no complete measurement."
         ),
         "",
-        "| Device and pair | Screen V | DC pre | DC post | Pulse | Supply loss | Peak corner |",
-        "|---|---:|---:|---:|---:|---:|---|",
+        "| Device and pair | Screen V | DC pre | DC post | Pulse | Supply loss | lossbs sensitivity | Peak corner |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for name, limit in limits.items():
         peaks = []
@@ -175,7 +220,8 @@ def render(prov, results, limits, versions, hashes):
             (("dc",), "pre_"),
             (("dc",), "post_"),
             (("tran",), ""),
-            (bench.LOSS_KINDS, ""),
+            (tuple(k for k in bench.LOSS_KINDS if k != "lossbs"), ""),
+            (("lossbs",), ""),
         ):
             peaks.append(
                 max(
@@ -188,7 +234,7 @@ def render(prov, results, limits, versions, hashes):
                 )
             )
         cells = " | ".join(f"{v:.6g}" if v >= 0 else "—" for v, _ in peaks)
-        lines.append(f"| {name} | {limit} | {cells} | {max(peaks)[1]} |")
+        lines.append(f"| {name} | {limit} | {cells} | {max(peaks[:4])[1]} |")
     lines += [
         "",
         "## Direction and supply transitions",

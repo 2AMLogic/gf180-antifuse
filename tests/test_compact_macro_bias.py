@@ -48,6 +48,34 @@ class CompactBias(unittest.TestCase):
         )
         self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
 
+    def test_unverified_worker_pdk_is_not_counted(self):
+        def env(*states):
+            fleet = [
+                {"worker_environment": {"pdk_stamp_comparison": {"status": x}}}
+                for x in states
+            ]
+            return {"remote": {"fleet": fleet}}
+
+        self.assertEqual(record.worker_pdk(env("match", "match")), "match")
+        self.assertEqual(record.worker_pdk(env("match", "mismatch")), "mismatch")
+        self.assertEqual(record.worker_pdk(env("not_comparable")), "not_comparable")
+        for absent in ({}, {"remote": {}}, {"remote": {"worker_environment": {}}}):
+            self.assertEqual(record.worker_pdk(absent), "missing")
+
+        results = {}
+        for kind in bias.KINDS:
+            _, request, limits = bias.deck("ss", kind, VARIANT)
+            self.assertIs(request["options"]["require_pdk_match"], True)
+            local = bias.deck("ss", kind, VARIANT, "local")[1]
+            self.assertNotIn("require_pdk_match", local["options"])
+            results[kind] = bias.decode(request, limits, {"corners": []})
+        row = results["lossb"][0]
+        row.update(status="pass", values={}, over=[])
+        results["lossb"] = record.unverified(results["lossb"], "mismatch")
+        text = record.render(PROV, results, limits, [], {})
+        self.assertIn("| lossb | 0 | 0 | 48 | 48 |", text)
+        self.assertIn("lossb-ss (mismatch)", text)
+
     def test_drop_counts_all_peers_and_access_voltage(self):
         results = {}
         for kind in bias.KINDS:
@@ -311,7 +339,7 @@ class PreSelectEdge(unittest.TestCase):
 
     def assert_within_screens(self, kind, vdd):
         paths = installed_pdk()
-        body, request, limits = bias.deck("ss", kind, paths.variant_dir)
+        body, request, limits = bias.deck("ss", kind, paths.variant_dir, "local")
         request["backend"] = "local"
         request["corners"]["temperature_c"] = [-40]
         request["corners"]["supply_v"] = {"vdd": [vdd], "vamp": [8.75]}

@@ -102,7 +102,7 @@ def stimulus(kind):
     ]
 
 
-def deck(process, kind, variant_dir):
+def deck(process, kind, variant_dir, backend="batch"):
     if kind not in KINDS:
         raise ValueError(kind)
     skew = {"fs": "ff", "sf": "ss"}.get(process, process)
@@ -363,12 +363,19 @@ def deck(process, kind, variant_dir):
             },
         },
         "measurements": measurements,
-        "options": {"timeout_s": 60, "keep_artifacts": False, "max_workers": 6},
+        "options": {
+            "timeout_s": 60,
+            "keep_artifacts": False,
+            "max_workers": 6,
+        },
         "analysis": {
             "kind": analysis,
             "args": "vstate 0 7 1" if kind == "dc" else "5n 18.6u",
         },
     }
+    if backend == "batch":
+        # klt refuses the option elsewhere; local runs use the submitter's models.
+        request["options"]["require_pdk_match"] = True
     return "\n".join(lines) + "\n", request, limits
 
 
@@ -464,7 +471,7 @@ def run(backend):
 
     def campaign(job):
         kind, process = job
-        body, request, limits = deck(process, kind, paths.variant_dir)
+        body, request, limits = deck(process, kind, paths.variant_dir, backend)
         directory = root / f"{kind}-{process}"
         report.write_once(directory / "body.spice", body)
         path = directory / "request.json"

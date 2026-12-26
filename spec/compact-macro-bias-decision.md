@@ -19,8 +19,9 @@ definitions stay unchanged. No exception for 6 V overstress is taken.
 >
 > **Supply loss after the addressed bit has formed** (`lossb`). With the
 > stock well diode some −40 °C corners abort with a timestep error, and have
-> no reference result. A second bench, `lossbs`, keeps the diode and raises
-> one capacitance parameter. SS −40 °C 3.3 and 3.6/8.75 V and FS −40 °C 3 and
+> no reference result, so their terminal stresses are **not established**. A
+> second bench, `lossbs`, keeps the diode and raises one capacitance parameter
+> as a sensitivity measurement. SS −40 °C 3.3 and 3.6/8.75 V and FS −40 °C 3 and
 > 3.6/8.75 V finish there and pass every screen. It can read well forward
 > voltage low, by 24 mV where compared
 > ([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)).

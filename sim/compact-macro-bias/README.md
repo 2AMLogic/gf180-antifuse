@@ -55,6 +55,12 @@ fetch the raw files. The broker removes the staged copies after storage.
 Run the offline checks with
 `python3 -I -m unittest discover -s tests -p test_compact_macro_bias.py`.
 
+Batch requests set `require_pdk_match`, and `record.py` counts a batch job's
+corners only if every worker reports that its PDK stamp matches the
+submitter's. Other jobs stay in the denominator as incomplete and are named in
+the record. Stamp equality shows the same PDK build, not a byte comparison of
+the model files.
+
 ## Grid and measurements
 
 Each of the six benches covers 5 processes × 4 temperatures × 3 logic supplies × 4
@@ -95,10 +101,18 @@ Local single corners at VPP 8.75 V, with one ngspice thread:
 
 The raised `fcs` adds capacitance above the default linearization point, so
 `lossbs` can read `mwellfwd` low: 24 mV at FS 125 °C. It is not an upper
-bound. Read `lossb` wherever it finishes and `lossbs` for the rest, with that
-difference in mind. No reference exists at the aborting corners. SS −40 °C
-3.3 and 3.6 V and FS −40 °C 3 and 3.6 V finish in `lossbs` and pass every
-screen, with `mwellfwd` 0.42–0.48 V. The full grid has not been run.
+bound, and at an aborting corner its error is unbounded by these comparisons.
+In a review rerun at SS −40 °C 3.6/8.75 V, `fcs=0.95` / `fcs=0.80` gave
+`mwellfwd` 0.480582 / 0.524801 V and `lim0_bc` 4.08083 / 4.10515 V. Treat
+`lossbs` as a sensitivity measurement. It does not supply the missing `lossb`
+stresses, and the record keeps its peaks in a separate column.
+
+SS −40 °C 3.3 and 3.6 V and FS −40 °C 3 and 3.6 V finish in `lossbs` and pass
+every screen. The full grid has not been run.
+
+Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.
+`cshunt` of 2e-14 F or more reaches the end, but peak pin current and
+`mwellfwd` then change with its value, so those runs are not a reference.
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
 are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)
