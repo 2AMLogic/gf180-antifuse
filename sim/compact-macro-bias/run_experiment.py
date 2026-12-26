@@ -19,20 +19,30 @@ SUPPLIES = list(itertools.product((3.0, 3.3, 3.6), (8.09, 8.49, 8.5, 8.75)))
 # (median 10k, ln sigma 0.7). No yield or kinetics inferred.
 RF_LOW = 1e4 * math.exp(-2.1)
 # The three loss sequences drop VPP with intact cells, with 21 formed peers on
-# the plate, and with the addressed bit formed as well.
-LOSS_KINDS = ("loss", "lossf", "lossb")
+# the plate, and with the addressed bit formed as well. ``lossbs`` repeats the
+# last one with FCS_CARD, because ``lossb`` does not finish at every corner.
+LOSS_KINDS = ("loss", "lossf", "lossb", "lossbs")
 KINDS = ("dc", "tran", *LOSS_KINDS)
 # n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
 # layer 21/0). The cascode well also holds the MID clamp: two such wells are
 # assumed. The macro wells are not drawn.
 PASS_WELL = "area=74.8608p pj=38.02u"
 MID_WELL = "area=149.7216p pj=76.04u"
-# Zero-bias capacitance of MID_WELL (cjo 1.4914e-4 F/m2 bottom, cjsw
-# 5.8719e-10 F/m sidewall). The ``lossb`` bench uses it in place of the selected
-# driver's MID well diode: the diode model aborts ngspice with a timestep error
-# at -40 C while MID decays through about -0.3 V. Without the junction clamp the
-# measured ``mwellfwd`` excursion is an upper bound.
-MID_WELL_CAP = "67f"
+# The gf180mcuD ``diode_nw2ps_06v0`` card with one parameter added, ``fcs``, the
+# forward-bias point where the sidewall depletion capacitance is linearized
+# (default 0.5). ``lossbs`` uses it for the selected driver's MID well. With the
+# stock card ngspice can abort with a timestep error at -40 C while MID decays
+# through about -0.3 V. Raising ``fcs`` adds sidewall capacitance above the
+# default point, so ``mwellfwd`` can read low: see the README comparison.
+FCS_MODEL = "nw2ps_fcs"
+FCS = 0.95
+FCS_CARD = (
+    f".model {FCS_MODEL} d level=3 bv=14 n=1 eg=1.1763 ik=100000 ikr=0"
+    " is='1.6119e-006*jsa' jsw='2e-012*jsa' rs='2e-010*rsa'"
+    " cjo='0.00014914*cja' cjsw='5.8719e-010*cjswa' mj=0.30525 mjsw=0.21757"
+    " pb=0.43905 php=0.48991 cta=0.0028626 ctp=0.00091707 tlev=1 tlevc=1"
+    f" tpb=0.0024779 tphp=0.00125 tref=25 trs=0 xti=3 fcs={FCS}"
+)
 # Capacitive divider across the CAS tap, VPP to CAS and CAS to VSS. The 1.2 Mohm
 # string alone cannot charge 512 cascode gates and MID wells during a rail ramp.
 # The upper value is larger because that load is in parallel with the lower one.
@@ -88,7 +98,7 @@ def stimulus(kind):
         "Vused used 0 0" if kind == "loss" else "Vused used 0 1",
         f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / RF_LOW})"
         if kind == "tran"
-        else f"Vgfil gfil 0 {1 / RF_LOW if kind == 'lossb' else 0}",
+        else f"Vgfil gfil 0 {1 / RF_LOW if kind.startswith('lossb') else 0}",
     ]
 
 
@@ -197,11 +207,8 @@ def deck(process, kind, variant_dir):
         # and draws from the same node as the gate, so Fcas copies both.
         mos(p + "hold", f"{p}casg {p}mid {p}mid {p}mid", "pfet_06v0")
         lines.append(f"D{p}pwell 0 {rail} diode_nw2ps_06v0 {PASS_WELL}")
-        lines.append(
-            f"C{p}mwell 0 {p}mid {MID_WELL_CAP}"
-            if kind == "lossb" and not p
-            else f"D{p}mwell 0 {p}mid diode_nw2ps_06v0 {MID_WELL}"
-        )
+        model = FCS_MODEL if kind == "lossbs" and not p else "diode_nw2ps_06v0"
+        lines.append(f"D{p}mwell 0 {p}mid {model} {MID_WELL}")
         chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 36)
         lines.append(f"V{p}ball {p}end {pl} 0")
         mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
@@ -229,6 +236,8 @@ def deck(process, kind, variant_dir):
             lines.append(f"B{probe} {probe} 0 V='max(0,-v({node}))'")
             measure(probe, f"MAX v({probe})")
 
+    if kind == "lossbs":
+        lines.append(FCS_CARD)
     # One global discharge path defines the disconnected VPP rail (VDD on).
     lines.append("Vbleeder rail bleeder 0")
     chain("rail", ["bleeder", "r1", "cas", "r3", "0"], 300)

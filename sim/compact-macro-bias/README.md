@@ -16,7 +16,8 @@ current circuit.
 The generator now also puts 30 pF from VPP to the CAS tap and 10 pF from CAS
 to VSS, and grades the n-well to substrate junctions of the high-side wells.
 The offline tests include simulated corners of the pre-select rail ramp and of
-supply loss with intact peers, formed peers and a formed addressed bit. They are skipped where klt, ngspice or gf180mcuD is missing.
+supply loss with intact peers, formed peers and a formed addressed bit
+(`lossbs`). They are skipped where klt, ngspice or gf180mcuD is missing.
 The driver runs ngspice with one thread.
 
 ## Reproduce
@@ -29,7 +30,7 @@ python3 -I sim/compact-macro-bias/run_experiment.py
 python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 ```
 
-Set `ID` to the run ID printed by the first command. It sends 25 requests, each with
+Set `ID` to the run ID printed by the first command. It sends 30 requests, each with
 `--backend batch --wait-for-capacity 600`. A submission error stops the run.
 The second command verifies the driver, regenerated requests, bodies and
 reported netlist hashes, stores the raw files via the configured artifact
@@ -56,7 +57,7 @@ Run the offline checks with
 
 ## Grid and measurements
 
-Each of the five benches covers 5 processes × 4 temperatures × 3 logic supplies × 4
+Each of the six benches covers 5 processes × 4 temperatures × 3 logic supplies × 4
 pump settings = 240 points. The two supplies are **zipped** by klt, so
 the generator first builds all 12 pairs. One body per process selects
 the same MOS section in `smbb000149` as in `sm141064`. As in
@@ -68,16 +69,36 @@ Temperatures include the three harness values and 85 °C.
 |---|---|---|
 | `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
 | `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
-| `loss`, `lossf`, `lossb` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+| `loss`, `lossf`, `lossb`, `lossbs` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` with one model change, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
 
 Every transient bench raises and drops word select in 200 ns, the fastest
-edge the proposal allows. `lossb` replaces the selected driver's MID well
-diode with its zero-bias capacitance, 67 fF: with the diode, ngspice aborts
-with a timestep error at −40 °C once VPP has fallen and MID has decayed to
-about −0.3 V. Without the clamp, `mwellfwd` in that bench is an upper bound.
-At FF 125 °C 3.6/8.75 V and SS −40 °C 3/8.09 V, where both models finish, peak
-pin current agrees within 0.1 µA and pair maxima within 50 mV. All other
-benches keep the diode.
+edge the proposal allows.
+
+### The formed-bit supply loss at −40 °C
+
+With the stock `diode_nw2ps_06v0` card, `lossb` can abort with a timestep
+error once VPP has fallen and MID has decayed to about −0.3 V. Those corners
+stay in the `lossb` ledger as incomplete. `lossbs` runs the same stimulus and
+keeps the diode on the selected driver's MID well, adding only `fcs=0.95` to
+its card. `fcs` sets the forward bias, as a fraction of the sidewall junction
+potential, where the sidewall depletion capacitance is linearized (default
+0.5). Both benches are planned over all 240 points.
+
+Local single corners at VPP 8.75 V, with one ngspice thread:
+
+| Process °C VDD | `mwellfwd` V, stock / `fcs` | `casc_ds` V, stock / `fcs` | Peak pin current µA, stock / `fcs` |
+|---|---|---|---|
+| FS 125 3.0 | 0.208249 / 0.184375 | 1.96014 / 1.96014 | 1921.22 / 1921.22 |
+| FF 125 3.6 | 0.146358 / 0.146358 | 1.39420 / 1.39420 | 1865.38 / 1865.38 |
+| typical 27 3.3 | 0.342625 / 0.342178 | 1.88764 / 1.88764 | 2049.15 / 2049.15 |
+| SS −40 3.0 | 0 / 0 | 2.43961 / 2.43961 | 2213.12 / 2213.12 |
+
+The raised `fcs` adds capacitance above the default linearization point, so
+`lossbs` can read `mwellfwd` low: 24 mV at FS 125 °C. It is not an upper
+bound. Read `lossb` wherever it finishes and `lossbs` for the rest, with that
+difference in mind. No reference exists at the aborting corners. SS −40 °C
+3.3 and 3.6 V and FS −40 °C 3 and 3.6 V finish in `lossbs` and pass every
+screen, with `mwellfwd` 0.42–0.48 V. The full grid has not been run.
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
 are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)

@@ -42,7 +42,8 @@ class CompactBias(unittest.TestCase):
         self.assertIn("| dc | 0 | 0 | 48 | 48 |", text)
         self.assertEqual(text.count(" / ".join(["missing"] * len(bias.KINDS))), 47)
         self.assertIn(
-            "incomplete / missing / missing / missing / missing | — | — | — | — | — | — | — |",
+            "incomplete / missing / missing / missing / missing / missing"
+            " | — | — | — | — | — | — | — |",
             text,
         )
         self.assertIn("| bit_db | 10 | — | — | — | — | — |", text)
@@ -92,6 +93,7 @@ class CompactBias(unittest.TestCase):
             ("loss", 0, False),
             ("lossf", 1, False),
             ("lossb", 1, True),
+            ("lossbs", 1, True),
         ):
             body, _, _ = bias.deck("ss", kind, VARIANT)
             self.assertIn(f"Vused used 0 {used}\n", body)
@@ -165,12 +167,22 @@ class CompactBias(unittest.TestCase):
                 self.assertIn(
                     f"D{p}pwell 0 {p}hv diode_nw2ps_06v0 {bias.PASS_WELL}", body
                 )
-                self.assertIn(
-                    f"D{p}mwell 0 {p}mid diode_nw2ps_06v0 {bias.MID_WELL}", body
-                )
+                swapped = kind == "lossbs" and not p
+                model = bias.FCS_MODEL if swapped else "diode_nw2ps_06v0"
+                self.assertIn(f"D{p}mwell 0 {p}mid {model} {bias.MID_WELL}", body)
                 # Same node as the cascode gate, so Fcas replicates its current.
                 self.assertIn(f"X{p}hold {p}casg {p}mid {p}mid {p}mid pfet_06v0", body)
                 self.assertEqual(limits[f"{p}hold_ds"], 6)
+
+    def test_converged_bench_differs_from_the_reference_by_one_model(self):
+        reference, _, _ = bias.deck("ss", "lossb", VARIANT)
+        swapped, _, _ = bias.deck("ss", "lossbs", VARIANT)
+        expected = reference.replace(
+            "Dmwell 0 mid diode_nw2ps_06v0", f"Dmwell 0 mid {bias.FCS_MODEL}"
+        ).splitlines()[1:]
+        got = [x for x in swapped.splitlines()[1:] if x != bias.FCS_CARD]
+        self.assertEqual(got, expected)
+        self.assertIn(bias.FCS_CARD, swapped.splitlines())
 
     def test_cascode_tap_is_compensated_and_wells_are_graded(self):
         body, request, limits = bias.deck("ss", "tran", VARIANT)
@@ -181,7 +193,7 @@ class CompactBias(unittest.TestCase):
             self.assertEqual(limits[name], 6)
         # Every explicit well junction has a graded reverse and a forward probe.
         for line in body.splitlines():
-            if line.startswith("D") and "diode_nw2ps" in line:
+            if line.startswith("D") and "nw2ps" in line:
                 well = line.split()[0][1:]
                 self.assertEqual(limits[well], 10)
                 self.assertLessEqual({well, well + "fwd"}, names)
@@ -280,8 +292,22 @@ class PreSelectEdge(unittest.TestCase):
         self.assert_within_screens("lossf", 3.6)
 
     def test_formed_bit_supply_loss_runs_to_the_end_and_holds(self):
-        """The corner that aborted with a timestep error (#965 review)."""
-        self.assert_within_screens("lossb", 3.6)
+        """``lossb`` aborts at this corner with a timestep error (#965 review)."""
+        self.assert_within_screens("lossbs", 3.6)
+
+    def test_fcs_card_matches_the_installed_pdk_card(self):
+        text = installed_pdk().sm141064.read_text()
+        block = text.split(".model diode_nw2ps_06v0 d\n", 1)[1]
+        stock = {}
+        for line in block.splitlines():
+            if not line.startswith("+"):
+                break
+            key, value = line[1:].strip().split("=", 1)
+            stock[key] = value.strip("'")
+        card = dict(x.split("=", 1) for x in bias.FCS_CARD.split()[3:])
+        card = {k: v.strip("'") for k, v in card.items()}
+        self.assertEqual(float(card.pop("fcs")), bias.FCS)
+        self.assertEqual(card, stock)
 
     def assert_within_screens(self, kind, vdd):
         paths = installed_pdk()

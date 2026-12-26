@@ -10,20 +10,21 @@ definitions stay unchanged. No exception for 6 V overstress is taken.
 > capacitors on its CAS tap.
 > Sections 2–4, including every voltage, loss, current and corner count, and
 > the linked record still describe the earlier 2 kΩ/sq, 10 V PMOS circuit.
-> The revised circuit's fleet grid, now 1200 points in five benches, has not
+> The revised circuit's fleet grid, now 1440 points in six benches, has not
 > been recorded.
 >
 > Local single-corner spot checks passed every screen for the pulse with the
 > 200 ns select edge at SS −40 °C 3/8.75 V and at FF 125 °C and FS −40 °C
 > 3.6/8.75 V. They are not a PVT result.
 >
-> **Supply loss after the addressed bit has formed** (`lossb`). The corners
-> that aborted with a timestep error now finish: the bench replaces the
-> selected driver's MID well diode with its zero-bias capacitance, 67 fF
-> ([method](../sim/compact-macro-bias/README.md#grid-and-measurements)).
-> SS and FS −40 °C, 3.6/8.75 V, FS −40 °C 3/8.75 V and SS −40 °C 3.3/8.75 V
-> passed every screen, with results moving about 1 mV between 20 and 70 fF
-> at those corners. The full grid of this bench has not been recorded.
+> **Supply loss after the addressed bit has formed** (`lossb`). With the
+> stock well diode some −40 °C corners abort with a timestep error, and have
+> no reference result. A second bench, `lossbs`, keeps the diode and raises
+> one capacitance parameter. SS −40 °C 3.3 and 3.6/8.75 V and FS −40 °C 3 and
+> 3.6/8.75 V finish there and pass every screen. It can read well forward
+> voltage low, by 24 mV where compared
+> ([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)).
+> The full grid of neither bench has been recorded.
 
 **Decision.** Drive the selected word's PL high through a segmented
 ballast. Sink the addressed BL. Use a 10 V drain-extended NMOS for access,

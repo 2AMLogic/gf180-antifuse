@@ -202,7 +202,8 @@ def render(prov, results, limits, versions, hashes):
         "",
         (
             "Loss is with intact cells, lossf with 21 formed peers and lossb with "
-            "the addressed bit formed too."
+            "the addressed bit formed too. lossbs repeats lossb with fcs added to the "
+            "selected MID well diode; incomplete lossb corners stay in the ledger."
         ),
         "",
         "| Metric | " + " | ".join(bench.KINDS) + " |",
@@ -290,8 +291,8 @@ def render(prov, results, limits, versions, hashes):
         "## Corner ledger",
         "",
         (
-            "Status in DC / pulse / loss / lossf / lossb order. Loss test peak is the highest "
-            "of the three loss sequences with complete measurements. DC losses are VPP − PL + CN with 0 and 21 formed peers. "
+            "Status in DC / pulse / loss / lossf / lossb / lossbs order. Loss test peak is the highest "
+            "of the four loss sequences with complete measurements. DC losses are VPP − PL + CN with 0 and 21 formed peers. "
             "DC currents are the highest pre and post values across patterns. Pulse V is oxide voltage "
             "1 µs after select begins. Peaks are macro VPP currents over the entire transient."
         ),
