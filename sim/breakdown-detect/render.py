@@ -834,7 +834,7 @@ def front_end_sections(results):
            "rshunt references floating nodes to ground (1e13 Ω draws about 1 pA per node at the pad bound). "
            "abstol defaults to 1e-12 A when omitted; `fe_stress` uses 1e-8 A with C-infinity 10 ps enable "
            "edges so idle unselected-cell moscap internal branches do not collapse the timestep. "
-           "When omitted, cshunt defaults to 0 F and reltol to 1e-3.", "",
+           "When omitted, cshunt defaults to 0 F and reltol to 1e-3. An abstol of 1e-8 A is 10 nA: do not read a supply current below that level, and no solver-sensitivity control is implied by this record.", "",
            table(["Deck", "ngspice options"], [[f"`{name}`", f"`{results[name].solver_options}`"]
                                               for name in M.FE_DECKS if name in results]), ""]
     lat = results.get("fe_lat")

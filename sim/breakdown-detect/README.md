@@ -73,6 +73,10 @@ carrying all expected readings and zero engine diagnostics. Key findings against
 - **Quiescent current (`fe_stress`)**: `VPP` off (≤0.0416 µA vs ≤0.1 µA),
   `VDD` off (≤0.0885 µA vs ≤1.0 µA), and `VPP` on (≤12.52 µA vs ≤15 µA) pass
   135/135; `VDD` on reaches 284.1 µA (52/135 miss ≤50 µA).
+  **Resolution limit:** this deck ran at abstol = 1e-8 A (10 nA), which is
+  24 % of the 0.0416 µA `VPP`-off reading and 11 % of the 0.0885 µA `VDD`-off
+  reading. Do not read either below the 10 nA level; abstol is a convergence
+  tolerance, not a verified error bound.
 - **Device stress & OI-B at 9.85 V (`fe_stress`)**: on the committed intact 3x3
   path (`xfe_in`), first-enable transients (OI-C) drive `RTP1` to 8.163 V and
   `RTN1` to 7.352 V across their 6.0 V bodies, and 3.3 V stages see capacitive
@@ -84,6 +88,12 @@ carrying all expected readings and zero engine diagnostics. Key findings against
   9.841 V (>6 V for up to 23.96 ns), `XMXSWP`/`XMXSWN` drains bootstrap to
   11.892 V / 11.873 V (>10.0 V rating), and `XMINP`/`XMINN` reach 9.851 V
   gate-to-bulk (OI-A unstated gate-oxide rating).
+
+**The published stress deck has no solver-sensitivity control.** The effect of
+abstol = 1e-8 A on its currents, idle node voltages (`in_pre_*`, `oib_pre_*`)
+and rating verdicts is unmeasured. A local single-corner comparison against
+abstol = 1e-12 A did not finish within 900 s for either setting. The control
+below is for the earlier PWL deck and does not cover this one.
 
 A single-corner control used ngspice 47, the typical bundle, 27 °C,
 VDD = 3.30 V and VPP = 9.85 V. From revision `fb9a3a345` (the PWL stress deck), run
