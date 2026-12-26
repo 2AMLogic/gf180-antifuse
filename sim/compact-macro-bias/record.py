@@ -3,7 +3,6 @@
 import argparse
 import itertools
 import json
-import os
 import re
 import sys
 import tempfile
@@ -472,14 +471,17 @@ def main():
         if args.finalize_stopped:
             finalize_stopped(root)
         content = render(*load(root))
-        if not args.publish:
-            # A record names archived evidence, so a preview installs nothing.
-            sys.stdout.write(content)
-            print(f"Preview only; {path.name} is written by --publish", file=sys.stderr)
-            return
-        objects = evidence_store.publish_run(HERE.name, root.name, root, repo_root)
-        content += stored_objects(manifest, repo_root, objects)
-    write_record(path, content)
+        if args.publish:
+            objects = evidence_store.publish_run(
+                HERE.name, root.name, root, repo_root
+            )
+            content += stored_objects(manifest, repo_root, objects)
+    if not args.publish:
+        # Only --publish installs the append-only record.
+        sys.stdout.write(content)
+        print(f"Preview only; {path.name} is written by --publish", file=sys.stderr)
+        return
+    report.write_once(path, content)
 
 
 def stored_objects(manifest, repo_root, objects):
@@ -514,15 +516,6 @@ def recover(run_id, repo_root):
         content = render(*load(root))
     objects = json.loads(manifest.read_text())["entries"]
     return content + stored_objects(manifest, repo_root, objects)
-
-
-def write_record(path, content):
-    """Install the whole record or none of it, never over an existing one."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
-        draft = Path(tmp) / path.name
-        draft.write_text(content)
-        os.link(draft, path)
 
 
 if __name__ == "__main__":

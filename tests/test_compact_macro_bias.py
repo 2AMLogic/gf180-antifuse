@@ -473,16 +473,19 @@ class FleetCampaign(unittest.TestCase):
             _, _, staged = self.campaign(tmp, fleet_report)
             with self.record_cli(tmp, staged) as (root, path, run):
                 with (
-                    mock.patch.object(record.os, "link", side_effect=OSError),
+                    mock.patch.object(record.report.os, "link", side_effect=OSError),
                     self.assertRaises(OSError),
                 ):
                     run("--publish")
                 self.assertFalse(path.exists())
                 self.assertFalse((root / "provenance.json").exists())
                 with mock.patch.object(record.evidence_store, "publish_run") as upload:
+                    preview = run()
+                    self.assertFalse(path.exists())
                     run("--publish")
                 upload.assert_not_called()
                 text = path.read_text()
+        self.assertEqual(text, preview)
         self.assertIn("| lossb | 240 | 0 | 0 | 240 |", text)
         self.assertIn("| provenance.json |", text)
 
@@ -515,6 +518,39 @@ class FleetCampaign(unittest.TestCase):
         self.assertTrue(text.startswith(preview))
         self.assertIn("these corners are missing: lossb-ss.", text)
         self.assertIn("| lossb-ss/submit-error.json |", text)
+
+    def test_a_run_stopped_while_staging_an_input_can_still_be_published(self):
+        for torn in ("body.spice", "request.json"):
+            with self.subTest(torn), tempfile.TemporaryDirectory() as tmp:
+                self.publish_after_torn_input(tmp, torn)
+
+    def publish_after_torn_input(self, tmp, torn):
+        others = threading.Semaphore(0)
+        write_text = Path.write_text
+
+        def stop_partway(path, text, *args, **kwargs):
+            if path.name != torn or "lossb-ss" not in path.parts:
+                return write_text(path, text, *args, **kwargs)
+            for _ in range(29):
+                others.acquire()
+            write_text(path, text[:100])
+            raise KeyboardInterrupt
+
+        def respond(path):
+            others.release()
+            return fleet_report(path)
+
+        with (
+            mock.patch.object(Path, "write_text", stop_partway),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.campaign(tmp, respond)
+        (staged,) = (Path(tmp) / ".work").iterdir()
+        with self.record_cli(tmp, staged) as (_, path, run):
+            run("--finalize-stopped", "--publish")
+            text = path.read_text()
+        self.assertIn("| lossb | 192 | 0 | 48 | 240 |", text)
+        self.assertIn("these corners are missing: lossb-ss.", text)
 
     def test_driver_rejects_the_pdk_evidence_the_record_rejects(self):
         for status, passed, expected in (("match", 48, 0), ("mismatch", 0, 1)):
