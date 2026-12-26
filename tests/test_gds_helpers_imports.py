@@ -28,6 +28,11 @@ Issue #944: the same two routers bind the orthogonal geometry emitter
 ``Router``, which adds the pad halo's Metal2 step-ups), the array-pin escape
 ``escape_array_pins`` and the stack numbers, widths and via dimensions they
 name, which each kept a private copy of.
+Issue #967: the same two routers bind the select-channel router
+``route_select_channels`` and the array-pin-to-trunk hookup
+``connect_arr_to_m5_trunk`` (as its ``m5_trunk_hookup``, behind a local
+wrapper of the helper's name that closes over the router's cursors), which
+each kept a private copy of.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -62,11 +67,11 @@ SCRIPTS = (
     (LAYOUT / "antifuse_macro/generate.py", None, ("check_stream", "import_cell", "place_bbox_origin", "write_gds")),
     (LAYOUT / "run3_standalone/generate.py", None, ("import_cell", "place_bbox_origin")),
     (LAYOUT / "antifuse_macro/macro_routing.py", LAYOUT / "antifuse_macro",
-     (*ROUTER_STACK, "OrthogonalEmitter as MacroRouter", "escape_array_pins",
-      "read_subcell_pins", "snap_grid as _r")),
+     (*ROUTER_STACK, "OrthogonalEmitter as MacroRouter", "connect_arr_to_m5_trunk as m5_trunk_hookup",
+      "escape_array_pins", "read_subcell_pins", "route_select_channels", "snap_grid as _r")),
     (LAYOUT / "run3_standalone/standalone_routing.py", LAYOUT / "run3_standalone",
-     (*ROUTER_STACK, "OrthogonalEmitter as Router.__base__", "escape_array_pins",
-      "read_subcell_pins", "snap_grid as _r")),
+     (*ROUTER_STACK, "OrthogonalEmitter as Router.__base__", "connect_arr_to_m5_trunk as m5_trunk_hookup",
+      "escape_array_pins", "read_subcell_pins", "route_select_channels", "snap_grid as _r")),
     (ARRAY / "generate.py", None, ("read_top_pins", "sort_instances_yx", "wire as box_wire", "write_gds")),
     (ARRAY / "density/build.py", None, ("write_gds",)),
     (ARRAY / "check.py", None, ("METALS", "metal_stack_graph", "write_gds")),

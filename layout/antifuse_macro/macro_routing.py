@@ -36,8 +36,10 @@ from gds_helpers import (  # noqa: E402
     VIA_CUT,
     VIA_PAD,
     OrthogonalEmitter as MacroRouter,
+    connect_arr_to_m5_trunk as m5_trunk_hookup,
     escape_array_pins,
     read_subcell_pins,
+    route_select_channels,
     snap_grid as _r,
 )
 
@@ -245,90 +247,15 @@ def route_macro(
         [(f"row_onehot[{i}]", f"RSEL_{i}") for i in range(n_rows)]
         + [(f"col_onehot[{i}]", f"CSEL_{i}") for i in range(n_cols)]
     )
-    y_chan_base = 512.000
-    y_chan_step = 1.800
-    x_wrap_w = 68.000
-    x_wrap_e = 830.000
-    y_wrap_n = 1118.000
-    dig_xs = [dig_m4[dpin][0] for dpin, _ in select_pairs]
-    used_drop_xs: list[float] = list(dig_xs)
-    y_shelf_jog = 530.000 if variant == "demo_top" else 632.000
-    x_shelf_col = 228.000
-
-    def alloc_clear_drop_x() -> float:
-        nonlocal x_shelf_col
-        while any(abs(x_shelf_col - ux) < 1.1 for ux in used_drop_xs):
-            x_shelf_col = _r(x_shelf_col + 1.2)
-        val = x_shelf_col
-        used_drop_xs.append(val)
-        x_shelf_col = _r(x_shelf_col + 1.2)
-        return val
-
-    south_direct_xs: set[str] = set()
-    for _dpin, apin in select_pairs:
-        side, ax, _ay, _w = arr_esc[apin]
-        if (
-            side == "S"
-            and all(abs(ax - dx) >= 1.1 for dx in dig_xs)
-            and all(abs(ax - ux) >= 1.1 for ux in used_drop_xs)
-        ):
-            south_direct_xs.add(apin)
-            used_drop_xs.append(ax)
-    for _dpin, apin in select_pairs:
-        side, ax, _ay, _w = arr_esc[apin]
-        if side == "S" and apin not in south_direct_xs:
-            used_drop_xs.append(ax)
-
-    for idx, (dpin, apin) in enumerate(select_pairs):
-        y_ch = _r(y_chan_base + idx * y_chan_step)
-        dx, dy = dig_m4[dpin]
-        side, ax, ay, _aw = arr_esc[apin]
-        rt.seg(M4, dx, dy, dx, y_ch, M4_W)
-        rt.via3(dx, y_ch)
-        if side == "S":
-            if apin in south_direct_xs:
-                rt.seg(M3, dx, y_ch, ax, y_ch, M3_W)
-                rt.via3(ax, y_ch)
-                rt.seg(M4, ax, y_ch, ax, ay, M4_W)
-            else:
-                yj = _r(y_shelf_jog)
-                y_shelf_jog = _r(y_shelf_jog + 1.1)
-                xm = alloc_clear_drop_x()
-                rt.seg(M4, ax, yj, ax, ay, M4_W)
-                rt.via3(ax, yj)
-                rt.seg(M3, ax, yj, xm, yj, M3_W)
-                rt.via3(xm, yj)
-                rt.seg(M4, xm, y_ch, xm, yj, M4_W)
-                rt.via3(xm, y_ch)
-                rt.seg(M3, dx, y_ch, xm, y_ch, M3_W)
-        elif side == "W":
-            xw = _r(x_wrap_w)
-            x_wrap_w = _r(x_wrap_w - 1.8)
-            rt.seg(M3, dx, y_ch, xw, y_ch, M3_W)
-            rt.via3(xw, y_ch)
-            rt.seg(M4, xw, y_ch, xw, ay, M4_W)
-            rt.via4(xw, ay)
-            rt.seg(M5, xw, ay, ax, ay, M5_W)
-        elif side == "E":
-            xe = _r(x_wrap_e)
-            x_wrap_e = _r(x_wrap_e + 1.8)
-            rt.seg(M3, dx, y_ch, xe, y_ch, M3_W)
-            rt.via3(xe, y_ch)
-            rt.seg(M4, xe, y_ch, xe, ay, M4_W)
-            rt.via4(xe, ay)
-            rt.seg(M5, xe, ay, ax, ay, M5_W)
-        else:
-            xe = _r(x_wrap_e)
-            x_wrap_e = _r(x_wrap_e + 1.8)
-            yn = _r(y_wrap_n)
-            y_wrap_n = _r(y_wrap_n + 1.2)
-            rt.seg(M3, dx, y_ch, xe, y_ch, M3_W)
-            rt.via3(xe, y_ch)
-            rt.seg(M4, xe, y_ch, xe, yn, M4_W)
-            rt.via3(xe, yn)
-            rt.seg(M3, xe, yn, ax, yn, M3_W)
-            rt.via3(ax, yn)
-            rt.seg(M4, ax, yn, ax, ay, M4_W)
+    x_wrap_w = route_select_channels(
+        rt, select_pairs, dig_m4, arr_esc,
+        channel=M3, channel_w=M3_W,
+        y_chan_base=512.000, y_chan_step=1.800,
+        x_wrap_w=68.000, x_wrap_e=830.000, y_wrap_n=1118.000,
+        wrap_n_step=1.2, shelf_jog_step=1.1,
+        y_shelf_jog=530.000 if variant == "demo_top" else 632.000, x_shelf_col=228.000,
+        reserve_indirect_south=True,
+    )
 
     # 9. Array supplies & global buses -> East M5 pins and North M4 pins.
     north_m4_xs: list[tuple[float, float]] = [
@@ -343,49 +270,8 @@ def route_macro(
     x_detour_ref = [846.000]
 
     def connect_arr_to_m5_trunk(apin: str, y_trunk: float, w: float = SUPPLY_W) -> float:
-        side, ax, ay, aw = arr_esc[apin]
-        if side == "N":
-            if all(abs(ax - nx) >= (aw + nw) / 2.0 + 0.5 for nx, nw in north_m4_xs):
-                north_m4_xs.append((ax, aw))
-                rt.seg(M4, ax, ay, ax, y_trunk, aw)
-                rt.via4(ax, y_trunk)
-                return ax
-            yj = _r(y_north_jog[0])
-            y_north_jog[0] = _r(y_north_jog[0] + 2.4)
-            xd = _r(x_detour_ref[0])
-            x_detour_ref[0] = _r(x_detour_ref[0] + 3.0)
-            rt.seg(M4, ax, ay, ax, yj, aw)
-            rt.via4(ax, yj)
-            rt.seg(M5, ax, yj, xd, yj, aw)
-            rt.via4(xd, yj)
-            rt.seg(M4, xd, yj, xd, y_trunk, w)
-            rt.via4(xd, y_trunk)
-            return xd
-        if side == "S":
-            xd = _r(x_detour_ref[0])
-            x_detour_ref[0] = _r(x_detour_ref[0] + 3.0)
-            y_s = _r(ay - 4.0)
-            rt.seg(M4, ax, ay, ax, y_s, aw)
-            rt.via4(ax, y_s)
-            rt.seg(M5, ax, y_s, xd, y_s, aw)
-            rt.via4(xd, y_s)
-            rt.seg(M4, xd, y_s, xd, y_trunk, w)
-            rt.via4(xd, y_trunk)
-            return xd
-        if side == "E":
-            xd = _r(x_detour_ref[0])
-            x_detour_ref[0] = _r(x_detour_ref[0] + 3.0)
-            rt.seg(M5, ax, ay, xd, ay, aw)
-            rt.via4(xd, ay)
-            rt.seg(M4, xd, ay, xd, y_trunk, w)
-            rt.via4(xd, y_trunk)
-            return xd
-        xd = _r(x_wrap_w - 4.0)
-        rt.seg(M5, ax, ay, xd, ay, aw)
-        rt.via4(xd, ay)
-        rt.seg(M4, xd, ay, xd, y_trunk, w)
-        rt.via4(xd, y_trunk)
-        return xd
+        return m5_trunk_hookup(rt, arr_esc, apin, y_trunk, north_m4_xs=north_m4_xs, y_north_jog=y_north_jog,
+                               x_detour_ref=x_detour_ref, x_wrap_w=x_wrap_w, w=w)
 
     # 9a. VSS_ANALOG (joins demo_legs.VSS + array.VSS + East pin at y = 432.000 via x = 860.000)
     lx_vss, ly_vss = legs_m4["VSS"]
