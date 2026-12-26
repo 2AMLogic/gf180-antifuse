@@ -676,13 +676,22 @@ class Record(unittest.TestCase):
         timing, delays = RENDER.timing_rows(row)
         self.assertAlmostEqual(float(timing[1].split()[0]), 0.559)
         self.assertEqual(delays[1], "50.8 **MISS** / 1.016")
-        self.assertEqual(delays[-1], "step below measured threshold")
+        self.assertEqual(delays[-1], "step below measured threshold; no rise by 450 ns after step")
+
+        # A step below the measured trip can still raise the output: keep both observations.
+        for ns in M.FE_LAT_SAMPLE_NS:
+            row.values[f"l_zp3_bd_{M.ttag(ns)}"] = 3.63 if ns >= 425 else 0.0
+        _, below = RENDER.timing_rows(row)
+        self.assertEqual(below[-1], "step below measured threshold; rise 424 ns after step / 8.480 cycles")
 
         del row.values["r_cmp_p2800"]
         self.assertFalse(row.has_readings)
         timing, delays = RENDER.timing_rows(row)
         self.assertEqual(timing[1], "missing")
-        self.assertEqual(delays[1:], ["trip threshold unavailable"] * 7)
+        no_rise = "trip threshold unavailable; no rise by 450 ns after step"
+        self.assertEqual(delays[1], "trip threshold unavailable; rise 50.8 ns after step / 1.016 cycles")
+        self.assertEqual(delays[2:-1], [no_rise] * 5)
+        self.assertEqual(delays[-1], "trip threshold unavailable; rise 424 ns after step / 8.480 cycles")
 
     def test_original_saved_ramp_uses_its_own_sample_window(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -698,7 +707,7 @@ class Record(unittest.TestCase):
             self.assertTrue(row.has_readings)
             timing, delays = RENDER.timing_rows(row)
             self.assertEqual(timing[1], "no trip through 0.52 V **MISS**")
-            self.assertEqual(delays[1:], ["trip threshold unavailable"] * 7)
+            self.assertEqual(delays[1:], ["trip threshold unavailable; no rise by 450 ns after step"] * 7)
 
     def test_front_end_timing_distinguishes_target_misses_from_absent_readings(self):
         row = M.Row("fe_lat", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",

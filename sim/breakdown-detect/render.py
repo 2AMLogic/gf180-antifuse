@@ -613,14 +613,16 @@ def timing_rows(row):
             delay = "missing"
         elif trace[0][1] > M.BD_LOW_V:
             delay = "not low before step"
-        elif trip is None:
-            delay = "trip threshold unavailable"
-        elif level < trip:
-            delay = "step below measured threshold"
         else:
-            rise = crossing(trace, high)
-            if rise is None:
-                window = M.FE_LAT_SAMPLE_NS[-1]
+            rise = crossing(trace, high)          # ns after the step
+            window = M.FE_LAT_SAMPLE_NS[-1]
+            if trip is None or level < trip:
+                # No threshold-relative delay, but the output trace is still an observation.
+                reason = "trip threshold unavailable" if trip is None else "step below measured threshold"
+                seen = (f"no rise by {window:g} ns after step" if rise is None else
+                        f"rise {rise:.4g} ns after step / {rise * 1e-9 / M.CLK:.3f} cycles")
+                delay = f"{reason}; {seen}"
+            elif rise is None:
                 delay = f"no rise by {window:g} ns ({window * 1e-9 / M.CLK:g} cycles) **MISS**"
             else:
                 ns = rise - M.TRP_PS * 1e-3 * trip / level
@@ -848,7 +850,9 @@ def front_end_sections(results):
                 "post-blank latency uses ideal sources on RB_TOP and BL. Each drop step takes 10 ps. "
                 "The delay starts at the measured trip voltage and ends at 0.8 VDD. Times are "
                 "interpolated between samples. A complete trace without a qualifying edge is "
-                "labeled separately from missing measurements.", "",
+                "labeled separately from missing measurements. Where the step is below the measured "
+                "trip, or no trip was measured, the delay from the trip is unavailable and the cell "
+                "gives the output's rise from the start of the step, or says that none was seen.", "",
                 "In the assertion test, a testbench switch remembers the first 0.8 VDD rise and "
                 "withdraws the 0.6 V input. The width ends at the falling high threshold or is "
                 "bounded below by PROG_EN falling at 450 ns. "
