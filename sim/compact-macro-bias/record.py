@@ -540,8 +540,9 @@ def formed_bit_tables(results):
     valid = {
         k: {key(r): r["values"] for r in results.get(k, []) if "values" in r}
         for k in FORMED_BIT
+        if k in results
     }
-    stock = valid["lossb"]
+    stock = valid.get("lossb", {})
     lines = [
         "",
         "## Formed-bit fall: stock card, sensitivity card and bound",
@@ -573,6 +574,9 @@ def formed_bit_tables(results):
         for temp in (*corners.TEMPS_C[:1], 27, 85, 125):
             cells = []
             for k in FORMED_BIT:
+                if k not in valid:
+                    cells.append("—")
+                    continue
                 data = max(
                     ((v["mwellfwd"], r) for r, v in valid[k].items() if r[:2] == (process, temp)),
                     key=lambda x: x[0],
@@ -580,8 +584,10 @@ def formed_bit_tables(results):
                 )
                 cells.append("—" if data is None else f"{data[0]:.6g} ({data[1][2]:g}/{data[1][3]:g})")
             complete = sum(r[:2] == (process, temp) for r in stock)
-            cells.append(f"{complete} of 12")
+            cells.append(f"{complete} of 12" if "lossb" in valid else "not in this run")
             lines.append(f"| {process} {temp} | " + " | ".join(cells) + " |")
+    if "lossb" not in valid:
+        return lines
     lines += [
         "",
         (
