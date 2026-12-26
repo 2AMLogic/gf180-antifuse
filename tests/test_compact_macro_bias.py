@@ -1,0 +1,94 @@
+"""Offline checks for the compact macro rating and drop experiment."""
+
+import math
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "sim"))
+from harness.modload import load_module
+
+bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
+
+
+class CompactBias(unittest.TestCase):
+    def test_paired_libraries_and_cartesian_supplies(self):
+        for process in ("typical", "ss", "ff", "sf", "fs"):
+            body, request, _ = bias.deck(process, "dc")
+            self.assertIn(f'smbb000149.ngspice" {process}', body)
+            corners = request["corners"]
+            self.assertEqual(corners["process"][0]["sections"][0], process)
+            self.assertEqual(set(corners["temperature_c"]), {-40, 27, 85, 125})
+            supply = corners["supply_v"]
+            self.assertCountEqual(
+                zip(supply["vdd"], supply["vamp"]),
+                [(v, p) for v in (3, 3.3, 3.6) for p in (8.09, 8.49, 8.5, 8.75)],
+            )
+
+    def test_extended_drain_and_six_pairs(self):
+        body, _, limits = bias.deck("ss", "tran")
+        self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym", body)
+        for pair in ("ds", "dg", "db", "gs", "gb", "sb"):
+            self.assertIn("bit_" + pair, limits)
+        self.assertLess(limits["bit_gs"], limits["bit_ds"])
+        self.assertLess(limits["bit_gb"], limits["bit_db"])
+        self.assertIn("diode_dw2ps", body)
+        self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym w=8u nf=2 l=0.6u", body)
+        self.assertIn("Fpeer pl 0 Vpeerpl 20", body)
+        self.assertIn("Fcolbl bl 0 Vcolbl 62", body)
+        self.assertIn("511*i(vufeed)+i(vbleeder)", body)
+        for line in body.splitlines():
+            if not line.startswith("X"):
+                continue
+            name = line.split()[0][1:]
+            pairs = ("ab", "ac", "bc") if "ppolyf" in line else ("ds", "dg", "db", "gs", "gb", "sb")
+            for pair in pairs:
+                self.assertIn(name + "_" + pair, limits)
+
+    def test_missing_failed_and_nonfinite_corners_stay_in_denominator(self):
+        _, request, limits = bias.deck("typical", "dc")
+        row = {
+            "process": "typical",
+            "status": "pass",
+            "temperature_c": -40,
+            "supply_v": {"vamp": 8.09, "vdd": 3},
+            "measurements": [
+                {"name": m["name"], "value": 0, "status": "pass"} for m in request["measurements"]
+            ],
+        }
+
+        def counts(rows):
+            return [r["status"] for r in bias.decode(request, limits, {"corners": rows})]
+
+        self.assertEqual(len(counts([])), 48)
+        self.assertEqual(counts([row]).count("pass"), 1)
+        self.assertEqual(counts([dict(row, status="error")]).count("pass"), 0)
+        warning = {"severity": "warning", "code": "nonconvergence"}
+        self.assertEqual(counts([dict(row, diagnostics=[warning])]).count("pass"), 0)
+        by_name = {m["name"]: m for m in row["measurements"]}
+        for metric, limit in (("pre_peer_db", 10), ("post_bit_gs", 4), ("post_lim0_ac", 6), ("bitrev", 4)):
+            by_name[metric]["value"] = limit
+            self.assertEqual(counts([row]).count("pass"), 1)
+            by_name[metric]["value"] += 0.001
+            self.assertEqual(counts([row]).count("over"), 1)
+            by_name[metric]["value"] = 0
+        row["measurements"][0]["value"] = math.nan
+        self.assertEqual(counts([row]).count("pass"), 0)
+        row["measurements"].pop(0)
+        self.assertEqual(counts([row]).count("pass"), 0)
+
+    def test_reject_overvoltage_and_duplicate_corner(self):
+        _, request, limits = bias.deck("ff", "tran")
+        row = {
+            "process": "ff",
+            "status": "pass",
+            "temperature_c": 85,
+            "supply_v": {"vamp": 8.75, "vdd": 3.6},
+            "measurements": [
+                {"name": m["name"], "value": 11, "status": "pass"} for m in request["measurements"]
+            ],
+        }
+        self.assertIn("over", [r["status"] for r in bias.decode(request, limits, {"corners": [row]})])
+        with self.assertRaises(ValueError):
+            bias.decode(request, limits, {"corners": [row, row]})

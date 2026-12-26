@@ -1,0 +1,328 @@
+"""Compact macro PL drive. Generate, measure and grade the #925 PVT grid."""
+
+import argparse
+import itertools
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from harness import corners, deck_runner, klt, pdk, report
+
+SUPPLIES = list(itertools.product((3.0, 3.3, 3.6), (8.09, 8.49, 8.5, 8.75)))
+# State index in the DC sweep. Filament resistance from breakdown_params.spice
+# (median 10k, ln sigma 0.7). No yield or kinetics inferred.
+RF_LOW = 1e4 * math.exp(-2.1)
+KINDS = ("dc", "tran", "loss")
+
+
+def stimulus(kind):
+    if kind == "dc":
+        return [
+            "Vstate state 0 DC 0",
+            ".nodeset v(wl)=1.6 v(cp)=1 v(pl)=8.5 v(pg)=5.6 v(top)=8.5 v(inh)=3.3",
+            "+ v(sink)=0.1 v(upg)=8.5 v(umid)=8.5 v(usink)=8.5 v(utop)=0 v(upl)=0 v(bl)=0 v(cn)=0",
+            "Erail rail 0 amp 0 1",
+            "Evdd vdd 0 pin 0 1",
+            "Eprog en 0 vdd 0 1",
+            "Vread rd 0 0",
+            "Vreset reset 0 0",
+            "Vground gndbl 0 0",
+            "Vearly clear 0 0",
+            "Bcode code 0 V='floor(v(state)/2)'",
+            "Bused used 0 V='v(state)-2*v(code)'",
+            "Bgfil gfil 0 V='v(code)<0.5 ? 0 : 1e-4*exp(2.1*(v(code)-2))'",
+        ]
+    return [
+        # Read while VPP rises from zero. Release the clamps before programming,
+        # then form the filament, turn off and read on the falling rail.
+        "Evdd vdd 0 pin 0 1",
+        (
+            "Vramp ramp 0 PWL(0 0 500n 0 6.5u 1 12u 1 18u 0)"
+            if kind == "tran"
+            else "Vramp ramp 0 PWL(0 0 7.25u 0 7.75u 1 10u 1 10.5u 0)"
+        ),
+        "Bdrive drive 0 V='v(amp)*v(ramp)'",
+        "Vconnect connected 0 PWL(0 1 100n 1 110n 0 400n 0 410n 1 18.1u 1 18.11u 0)",
+        ".model connect sw(ron=0.01 roff=1e18 vt=0.5 vh=0.1)",
+        "Srail drive rail connected 0 connect",
+        "Fbank rail 0 Vufeed 510",
+        "Vsel sel 0 PWL(0 0 7u 0 7.12u 1 11u 1 11.12u 0)",
+        "Ben en 0 V='v(vdd)*v(sel)'",
+        "Vr r 0 PWL(0 1 6.75u 1 6.77u 0 11.7u 0 11.72u 1)",
+        "Brd rd 0 V='v(vdd)*v(r)'",
+        "Vrst rst 0 PWL(0 1 6.9u 1 6.92u 0 11.2u 0 11.22u 1)",
+        "Breset reset 0 V='v(vdd)*v(rst)'",
+        "Bground gndbl 0 V='v(reset)*(1-v(r))'",
+        "Vearly early 0 PWL(0 1 6.90u 1 6.92u 0 11.125u 0 11.145u 1)",
+        "Bclear clear 0 V='v(vdd)*v(early)*(1-v(r))'",
+        "Vused used 0 1" if kind == "tran" else "Vused used 0 0",
+        f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / RF_LOW})" if kind == "tran" else "Vgfil gfil 0 0",
+    ]
+
+
+def deck(process, kind):
+    if kind not in KINDS:
+        raise ValueError(kind)
+    skew = {"fs": "ff", "sf": "ss"}.get(process, process)
+    sections = [process, f"moscap_{skew}", f"res_{skew}", f"diode_{skew}"]
+    analysis = "dc" if kind == "dc" else "tran"
+    lines = [
+        f"* Compact macro bias, {process} {kind}",
+        ".include $PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice",
+        f'.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/smbb000149.ngspice" {process}',
+        ".options gmin=1e-13 itl1=300 itl2=300 abstol=1e-13 reltol=1e-4 bypass=0"
+        if kind == "dc"
+        else ".options gmin=1e-13 method=gear itl4=100",
+        "Vdd pin 0 DC 3.3",
+        "Vamp amp 0 DC 8.5",
+        *stimulus(kind),
+        "Bnen nen 0 V='v(vdd)-v(en)'",
+        "Bnrd nrd 0 V='v(vdd)-v(rd)'",
+        "Vsense ref 0 1",
+    ]
+    limits = {}
+    measurements = []
+
+    def measure(name, expr, unit="V"):
+        measurements.append({"name": name, "spice": f".meas {analysis} {name} {expr}", "unit": unit})
+
+    def monitor(name, a, b, limit):
+        limits[name] = limit
+        lines.append(f"B{name} {name} 0 V='abs(v({a})-v({b}))'")
+        if kind == "dc":
+            measure("pre_" + name, f"MAX v({name}) FROM=0 TO=1")
+            measure("post_" + name, f"MAX v({name}) FROM=2 TO=7")
+        else:
+            measure(name, f"MAX v({name})")
+
+    def mos(name, pins, model, w=4):
+        d, g, s, b = pins.split()
+        hv = "10v0" in model
+        length = 0.6 if hv else (0.7 if model.startswith("n") else 0.55)
+        geometry = (
+            f"w={max(w, 8)}u nf=2"
+            if hv
+            else f"w={w}u ad={w * 0.3:g}p as={w * 0.3:g}p pd={2 * (w + 0.3):g}u ps={2 * (w + 0.3):g}u"
+        )
+        lines.append(f"X{name} {pins} {model} {geometry} l={length}u")
+        for pair, x, y in (("ds", d, s), ("dg", d, g), ("db", d, b), ("gs", g, s), ("gb", g, b), ("sb", s, b)):
+            monitor(f"{name}_{pair}", x, y, (10 if pair.startswith("d") else 4) if hv else 6)
+
+        if hv:
+            # A reverse connection cannot use the extended-drain blocking allowance.
+            sign = 1 if model.startswith("p") else -1
+            lines.append(f"B{name}rev {name}rev 0 V='max(0,{sign}*(v({d})-v({s})))'")
+            measure(name + "rev", f"MAX v({name}rev)")
+        if kind != "dc":
+            # Forward junction polarity is different from the absolute blocking limit.
+            sign = 1 if model.startswith("p") else -1
+            lines.append(f"B{name}fwd {name}fwd 0 V='max({sign}*(v({d})-v({b})),{sign}*(v({s})-v({b})))'")
+            measure(name + "fwd", f"MAX v({name}fwd)")
+
+    def chain(prefix, nodes, length, bulk="vdd"):
+        for i, (a, b) in enumerate(itertools.pairwise(nodes)):
+            name = f"{prefix}{i}"
+            lines.append(f"X{name} {a} {b} {bulk} ppolyf_u_2k_6p0 r_width=1u r_length={length}u")
+            for pair, x, y in (("ab", a, b), ("ac", a, bulk), ("bc", b, bulk)):
+                monitor(f"{name}_{pair}", x, y, 6)
+
+    def word(p, enable, reset, read_b, clear):
+        """One word driver. No VPP-powered logic gate sees a full swing."""
+        rail, pg, sink, pl, wl = [p + n for n in ("hv", "pg", "sink", "pl", "wl")]
+        lines.append(f"V{p}feed rail {rail} 0")
+        lines.append(f"V{p}bias {rail} {p}bias 0")
+        chain(p + "div", [p + "bias", pg, p + "mid", sink], 40)
+        mos(p + "shift", f"{sink} vdd {p}foot 0", "nfet_10v0_asym")
+        mos(p + "switch", f"{p}foot {enable} 0 0", "nfet_06v0")
+        mos(p + "pass", f"{p}top {pg} {rail} {rail}", "pfet_10v0_asym")
+        chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 18)
+        lines.append(f"V{p}ball {p}end {pl} 0")
+        mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
+        chain(p + "feedr", [rail, p + "f1", p + "f2", p + "f3"], 20)
+        mos(p + "follow", f"{p}f3 {enable} {wl} 0", "nfet_10v0_asym")
+        mos(p + "read", f"{wl} {read_b} vdd vdd", "pfet_06v0")
+        mos(p + "clear", f"{wl} {clear} 0 0", "nfet_06v0", 24)
+        chain(p + "bleed", [wl, "0"], 60, "0")
+        lines.extend(
+            [
+                f"V{p}well {pl} {p}well 0",
+                f"D{p}well 0 {p}well diode_dw2ps area=1n pj=400u",
+                f"C{p}line {pl} 0 100f",
+            ]
+        )
+        monitor(p + "isolation", pl, "0", 10)
+
+    # One global discharge path defines the disconnected VPP rail (VDD on).
+    lines.append("Vbleeder rail bleeder 0")
+    chain("rail", ["bleeder", "r1", "r2", "r3", "0"], 150)
+    word("", "en", "reset", "nrd", "clear")
+    word("u", "0", "vdd", "vdd", "vdd")
+    # Bit line group. One BL is the return, the other 21 have identical
+    # inhibit drivers. All remaining groups hold their BLs low.
+    for p, clear in (("bl", "nrd"), ("inh", "gndbl")):
+        mos(p + "low", f"{p} {clear} 0 0", "nfet_06v0", 12)
+        lines.append(f"R{p}read ref {p}sense 100k")
+        mos(p + "sense", f"{p} rd {p}sense 0", "nfet_06v0")
+    mos("blhigh", "bl vdd vdd vdd", "pfet_06v0", 12)
+    mos("high", "inh nen vdd vdd", "pfet_06v0", 12)
+
+    def cell(name, cn, wl, bl, pl, conductance):
+        mos(name, f"{cn} {wl} {bl} 0", "nfet_10v0_asym")
+        lines.append(f"C{name} {cn} {pl} 1.232f")
+        lines.append(f"BF{name} {pl} {cn} I='({conductance})*(v({pl})-v({cn}))'")
+
+    cell("bit", "cn", "wl", "bl", "plate", "v(gfil)")
+    lines.append("Vbitpl pl plate 0")
+    cell("peer", "cp", "pwl", "inh", "peerpl", "v(used)*1e-4")
+    # Copy the currents at shared terminals, including displacement currents.
+    lines.extend(
+        ["Vpeerpl pl peerpl 0", "Fpeer pl 0 Vpeerpl 20", "Vpeerwl wl pwl 0", "Fpeerwl wl 0 Vpeerwl 20"]
+    )
+    cell("col", "colcn", "uwl", "colbl", "upl", "1e-4" if kind != "loss" else "0")
+    cell("other", "othercn", "otherwl", "otherbl", "otherpl", "1e-4" if kind != "loss" else "0")
+    lines.extend(
+        [
+            "Votherpl upl otherpl 0",
+            "Fother upl 0 Votherpl 20",
+            "Votherwl uwl otherwl 0",
+            "Fotherwl uwl 0 Votherwl 20",
+        ]
+    )
+    for n, bl in (("col", "bl"), ("other", "inh")):
+        lines.extend([f"V{n}bl {bl} {n}bl 0", f"F{n}bl {bl} 0 V{n}bl 62"])
+    cell("far", "farcn", "0", "0", "0", "1e-4")
+
+    lines += [
+        "Bdrop drop 0 V='v(rail)-v(pl)'",
+        "Box ox 0 V='v(pl)-v(cn)'",
+        "Bseloss seloss 0 V='v(rail)-v(top)'",
+        "Brloss rloss 0 V='v(top)-v(pl)'",
+    ]
+    if kind == "dc":
+        for i, at in enumerate((0, 2, 4, 6, 1, 3, 5, 7)):
+            for name in ("drop", "ox", "pl", "cn", "cp", "wl", "bl", "inh", "seloss", "pg", "rloss"):
+                measure(f"s{i}_{name}", f"FIND v({name}) AT={at}")
+            for branch in (
+                "feed",
+                "ufeed",
+                "bleeder",
+                "bias",
+                "well",
+                "ball",
+                "bitpl",
+                "peerpl",
+                "colbl",
+                "otherbl",
+            ):
+                measure(f"s{i}_{branch}", f"FIND i(v{branch}) AT={at}", "A")
+    else:
+        lines.append("Btotal total 0 V='i(vfeed)+511*i(vufeed)+i(vbleeder)'")
+        measure("peak", "MAX v(total)", "A")
+        measure("program", "MAX v(total) FROM=7u TO=11u", "A")
+        for node in ("bl", "inh", "blsense", "inhsense"):
+            measure(node + "max", f"MAX v({node}) FROM=7u TO=11u")
+        measure("pulse", "FIND v(ox) AT=8u")
+        measure("float", "FIND v(rail) AT=18.5u")
+        measure("pl_float", "FIND v(pl) AT=18.5u")
+        measure("pl_off", "FIND v(pl) AT=80n")
+        measure("wl_off", "FIND v(wl) AT=80n")
+        measure("idle", "FIND v(total) AT=6.7u", "A")
+    request = {
+        "netlist": "body.spice",
+        "engine": "ngspice",
+        "backend": "batch",
+        "models": {"pdk": "gf180mcuD", "lib": "libs.tech/ngspice/sm141064.ngspice"},
+        "corners": {
+            "process": [{"name": process, "sections": sections}],
+            "temperature_c": [*corners.TEMPS_C, 85],
+            "supply_v": {"vdd": [x for x, _ in SUPPLIES], "vamp": [y for _, y in SUPPLIES]},
+        },
+        "measurements": measurements,
+        "options": {"timeout_s": 60, "keep_artifacts": False},
+        "analysis": {"kind": analysis, "args": "vstate 0 7 1" if kind == "dc" else "5n 18.6u"},
+    }
+    return "\n".join(lines) + "\n", request, limits
+
+
+def decode(request, limits, result):
+    grid = request["corners"]
+    proc = grid["process"][0]["name"]
+    rows = {
+        (proc, t, v, a): {"process": proc, "temp": t, "vdd": v, "vpp": a, "status": "missing"}
+        for t in grid["temperature_c"]
+        for v, a in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])
+    }
+    expected = {m["name"] for m in request["measurements"]}
+    seen = set()
+    for c in result["corners"]:
+        key = (c["process"], c["temperature_c"], c["supply_v"]["vdd"], c["supply_v"]["vamp"])
+        if key in seen or key not in rows:
+            raise ValueError(f"duplicate or unplanned corner {key}")
+        seen.add(key)
+        values = {
+            m["name"]: m["value"]
+            for m in c.get("measurements") or []
+            if m["status"] == "pass" and m.get("value") is not None and math.isfinite(m["value"])
+        }
+        bad = any(d["code"] == "nonconvergence" or d["severity"] == "error" for d in c.get("diagnostics", []))
+        if (
+            bad
+            or c["status"] != "pass"
+            or values.keys() != expected
+            or len(c.get("measurements") or []) != len(expected)
+        ):
+            rows[key].update(status="incomplete")
+            continue
+        prefixes = ("pre_", "post_") if request["analysis"]["kind"] == "dc" else ("",)
+        over = [
+            pref + name for pref in prefixes for name, limit in limits.items() if values[pref + name] > limit
+        ]
+        over.extend(k for k, v in values.items() if k.endswith("rev") and v > 4)
+        rows[key].update(status="over" if over else "pass", values=values, over=over)
+    return list(rows.values())
+
+
+def run(backend):
+    paths = pdk.resolve_pdk()
+    if paths.variant != "gf180mcuD":
+        raise ValueError("The compact deck requires gf180mcuD")
+    env = {**os.environ, "PDK_ROOT": str(paths.variant_dir.parent)}
+    rid = report.allocate_record_id(HERE, HERE)
+    root = HERE / ".work" / rid
+    provenance = {
+        "run": rid,
+        "backend": backend,
+        "revision": paths.revision,
+        "dirty": report.git_is_dirty(HERE),
+        "driver": deck_runner.sha256(Path(__file__)),
+        "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
+    }
+    print(f"Run {rid}", flush=True)
+    report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
+    failed = False
+    for kind, process in itertools.product(KINDS, corners.MOS_CORNERS):
+        body, request, limits = deck(process, kind)
+        directory = root / f"{kind}-{process}"
+        report.write_once(directory / "body.spice", body)
+        path = directory / "request.json"
+        report.write_once(path, json.dumps(request, indent=2))
+        result = klt.run_klt_or_exit(
+            path, directory / ".work", backend, env=env, capacity_wait_s=600 if backend == "batch" else None
+        )
+        deck_runner.persist(directory, "", result, gz=True)
+        rows = decode(request, limits, result)
+        passed = sum(r["status"] == "pass" for r in rows)
+        print(f"{directory.name} {passed}/{len(rows)} within screens", flush=True)
+        failed |= passed != len(rows) or result["status"] != "pass"
+    return int(failed)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("batch", "local"), default="batch")
+    sys.exit(run(parser.parse_args().backend))
