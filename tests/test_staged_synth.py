@@ -3,8 +3,10 @@ rtl/synth/n3/a2/run_synth.sh replace a build's synthesis report and mapped
 netlist as a pair, through rtl/synth/staged_synth.sh (issue #913). When the
 parameter check, the port check or the envelope lint rejects a run, both
 previous files stay byte for byte; an accepted run installs both new ones in
-that build's directory. A stand-in for klt emits the report and the netlist
-each case asks for.
+that build's directory. The wrappers' --check and --rerun are the same step's
+(issue #972): klt's verification of the committed report alone, on klt's exit
+status, before anything is staged. A stand-in for klt emits the report and the
+netlist each case asks for.
 """
 
 import json
@@ -24,16 +26,18 @@ REQUESTED = {"n3": ('{"N": 3}', "clk"), "a2": ("{}", A2_PORTS),
 OLD_REPORT = b'{"previous": "report"}\n'
 OLD_NETLIST = b"// previous netlist\n"
 
-# One call per log line. `synthesize` writes a mapped netlist declaring
-# $STUB_PORTS into the request directory's scratch and prints a report carrying
-# $STUB_PARAMETERS; $STUB_NETLIST_PATH overrides the netlist path the report
-# names. `lint-envelope` keeps a copy of the file it was given and exits
-# $STUB_LINT_RC. (STUB_ names: the step's own shell variables stay out of it.)
+# One call per log line. A `synthesize` carrying `--check` is a verification:
+# it exits $STUB_CHECK_RC and writes nothing. Any other `synthesize` writes a
+# mapped netlist declaring $STUB_PORTS into the request directory's scratch and
+# prints a report carrying $STUB_PARAMETERS; $STUB_NETLIST_PATH overrides the
+# netlist path the report names. `lint-envelope` keeps a copy of the file it
+# was given and exits $STUB_LINT_RC. (STUB_ names: the step's own shell
+# variables stay out of it.)
 KLT_STUB = r"""#!/bin/sh
 echo "$*" >> "$KLT_LOG"
 case "$1" in
   synthesize)
-    case " $* " in *" --check "*) exit 0 ;; esac
+    case " $* " in *" --check "*) exit "${STUB_CHECK_RC:-0}" ;; esac
     scratch=$(dirname "$2")/.klt/synthesize/run-new
     mkdir -p "$scratch"
     echo "module antifuse_digital_top($STUB_PORTS); endmodule" > "$scratch/out.v"
@@ -92,6 +96,9 @@ class StagedSynthTests(unittest.TestCase):
                          sorted([".klt", f"{TOP}.synth.json", f"{TOP}.synth.report.json",
                                  f"{TOP}_synth.v", "run_synth.sh"]
                                 + (["a2"] if build == "n3" else [])))
+
+    def assert_nothing_staged(self, build):
+        self.assertFalse(list((self.root / "rtl/synth" / build).glob(".stage.*")))
 
     def assert_new_pair_installed(self, build, parameters, ports):
         report, netlist = self.pair(build)
@@ -184,25 +191,41 @@ class StagedSynthTests(unittest.TestCase):
                         f"synthesize rtl/synth/{build}/{TOP}.synth.json --pdk gf180mcuD "
                         f"--check rtl/synth/{build}/{TOP}.synth.report.json{tail}"])
                     self.assertEqual(self.pair(build), (OLD_REPORT, OLD_NETLIST))
+                    self.assert_nothing_staged(build)
+
+    def test_check_and_rerun_exit_with_klts_status(self):
+        for build in BUILDS:
+            for mode in ("--check", "--rerun"):
+                with self.subTest(build=build, mode=mode):
+                    result, calls = self.run_synth(build, mode, parameters="{}", STUB_CHECK_RC="7")
+                    self.assertEqual(result.returncode, 7, result.stderr)
+                    self.assertEqual(len(calls), 1, calls)
+                    self.assertEqual(self.pair(build), (OLD_REPORT, OLD_NETLIST))
+                    self.assert_nothing_staged(build)
 
     def test_usage(self):
         for build in BUILDS:
-            with self.subTest(build=build):
-                result, calls = self.run_synth(build, "--n9", parameters="{}")
-                self.assertEqual(result.returncode, 2)
-                self.assertEqual(calls, [])
-                self.assertEqual(self.pair(build), (OLD_REPORT, OLD_NETLIST))
+            # A second mode after the first is not one of the three either.
+            for args in (("--n9",), ("--check", "--rerun")):
+                with self.subTest(build=build, args=args):
+                    result, calls = self.run_synth(build, *args, parameters="{}")
+                    self.assertEqual(result.returncode, 2)
+                    # The diagnostic names the launcher that was invoked.
+                    self.assertIn(f"usage: {self.root}/rtl/synth/{build}/run_synth.sh "
+                                  "[--check|--rerun]", result.stderr)
+                    self.assertEqual(calls, [])
+                    self.assertEqual(self.pair(build), (OLD_REPORT, OLD_NETLIST))
 
     def test_the_shared_step_refuses_arguments_it_does_not_know_before_synthesizing(self):
         self.log.write_text("")
         env = dict(os.environ, KLT_CMD=str(self.klt), KLT_LOG=str(self.log))
         # An empty or blank value would drop the check its option asks for, so it is
-        # refused too (issue #916). The stub completes a run here, so one that got
-        # past the refusal would replace the pair.
+        # refused too (issue #916), as is a second mode after the first. The stub
+        # completes a run here, so one that got past the refusal would replace the pair.
         env.update(LINTED=str(self.linted), STUB_PARAMETERS='{"N": 17}', STUB_PORTS="clk")
         for args in (["rtl/synth/n3", "--ports", "clk"], ["rtl/synth/n3", "--parameters"], [],
                      ["rtl/synth/n3", "--parameters", ""], ["rtl/synth/n3", "--port", ""],
-                     ["rtl/synth/n3", "--port", " "]):
+                     ["rtl/synth/n3", "--port", " "], ["rtl/synth/n3", "--check", "--rerun"]):
             with self.subTest(args=args):
                 result = subprocess.run([str(self.root / "rtl/synth/staged_synth.sh"), *args],
                                         cwd=self.tmp, env=env, capture_output=True, text=True)
@@ -210,6 +233,24 @@ class StagedSynthTests(unittest.TestCase):
                 self.assertIn("usage:", result.stderr)
         self.assertEqual(self.log.read_text(), "")
         self.assertEqual(self.pair("n3"), (OLD_REPORT, OLD_NETLIST))
+
+    def test_the_shared_step_verifies_the_committed_report_on_its_own(self):
+        # Called the way a launcher calls it: the mode, then the build's checks,
+        # which a verification accepts and does not run.
+        for mode, tail in (("--check", ""), ("--rerun", " --rerun")):
+            with self.subTest(mode=mode):
+                self.log.write_text("")
+                env = dict(os.environ, KLT_CMD=str(self.klt), KLT_LOG=str(self.log))
+                result = subprocess.run(
+                    [str(self.root / "rtl/synth/staged_synth.sh"), "rtl/synth/n3/a2", mode,
+                     "--parameters", '{"N": 3}', "--port", "bd_detect"],
+                    cwd=self.tmp, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.log.read_text().splitlines(), [
+                    f"synthesize rtl/synth/n3/a2/{TOP}.synth.json --pdk gf180mcuD "
+                    f"--check rtl/synth/n3/a2/{TOP}.synth.report.json{tail}"])
+                self.assertEqual(self.pair("n3/a2"), (OLD_REPORT, OLD_NETLIST))
+                self.assert_nothing_staged("n3/a2")
 
     def test_the_shared_step_needs_the_callers_klt_command(self):
         env = {k: v for k, v in os.environ.items() if k != "KLT_CMD"}

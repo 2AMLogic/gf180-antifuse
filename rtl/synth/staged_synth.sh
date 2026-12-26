@@ -2,8 +2,9 @@
 # One klt synthesize run of antifuse_digital_top whose report and mapped
 # netlist replace a build's committed pair together or not at all (issue #913).
 # The step every build shares: rtl/synth/n3/run_synth.sh,
-# rtl/synth/a2/run_synth.sh and the N = 32 branch of rtl/regen_digital.sh.
-#   KLT_CMD=<klt command> rtl/synth/staged_synth.sh <dir>
+# rtl/synth/a2/run_synth.sh and rtl/synth/n3/a2/run_synth.sh, each of which
+# passes its build directory, its checks and its selected mode (issue #972).
+#   KLT_CMD=<klt command> rtl/synth/staged_synth.sh <dir> [--check|--rerun]
 #       [--parameters <json>] [--port <name>]...
 # <dir> (from the repo root) holds antifuse_digital_top.synth.json and the
 # pair. The new report and a copy of the netlist it names are staged in a
@@ -15,17 +16,24 @@
 # rejects, or whose synthesis fails, exits non-zero with that step's status and
 # leaves both previous files byte for byte, so the place-and-route request
 # that reads the netlist by path never meets half of a rejected run.
+#   --check              klt's cheap provenance check of the committed report
+#   --rerun              a full re-run klt diffs against the committed report
+# A verification is klt's alone, on the committed pair, and exits with klt's
+# status before anything is staged.
 # The caller passes its own klt pin in KLT_CMD; this step carries none.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 usage() {
-  echo "usage: KLT_CMD=<klt command> $0 <dir> [--parameters <json>] [--port <name>]..." >&2
+  echo "usage: KLT_CMD=<klt command> $0 <dir> [--check|--rerun]" \
+       "[--parameters <json>] [--port <name>]..." >&2
   exit 2
 }
 [ -n "${KLT_CMD:-}" ] || { echo "$0: KLT_CMD is not set" >&2; usage; }
 KLT=$KLT_CMD
 [ $# -ge 1 ] || usage
 D=$1; shift
+MODE=
+case "${1:-}" in --check|--rerun) MODE=$1; shift ;; esac
 PARAMETERS=
 PORTS=
 while [ $# -gt 0 ]; do
@@ -40,11 +48,17 @@ while [ $# -gt 0 ]; do
   shift 2
 done
 TOP=antifuse_digital_top
+REQ=$D/$TOP.synth.json
+COMMITTED=$D/$TOP.synth.report.json
+case "$MODE" in
+  --check) exec $KLT synthesize "$REQ" --pdk gf180mcuD --check "$COMMITTED" ;;
+  --rerun) exec $KLT synthesize "$REQ" --pdk gf180mcuD --check "$COMMITTED" --rerun ;;
+esac
 STAGE=$(mktemp -d "$D/.stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 REPORT=$STAGE/$TOP.synth.report.json
 NETLIST=$STAGE/${TOP}_synth.v
-$KLT synthesize "$D/$TOP.synth.json" --pdk gf180mcuD --format json > "$REPORT"
+$KLT synthesize "$REQ" --pdk gf180mcuD --format json > "$REPORT"
 # shellcheck disable=SC2086  # one argument per required port
 python3 -I - "$REPORT" "$NETLIST" "$PARAMETERS" $PORTS <<'PY'
 import json, re, shutil, sys
