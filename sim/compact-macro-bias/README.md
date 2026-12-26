@@ -12,6 +12,12 @@ injection current, disturb or read margin.
 The linked record predates the 1 kΩ/sq resistors and the 6 V cascode in
 the current generator. It does not describe the current circuit.
 
+The generator now also puts 30 pF from VPP to the CAS tap and 10 pF from CAS
+to VSS, and grades the n-well to substrate junctions of the high-side wells.
+The offline tests include one simulated corner of the pre-select rail ramp and
+of supply loss. It is skipped where klt, ngspice or gf180mcuD is missing.
+The driver runs ngspice with one thread.
+
 ## Reproduce
 
 Use the [pinned gf180mcuD installation](../harness/pdk.py) and `klt`.

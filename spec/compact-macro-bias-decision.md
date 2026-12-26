@@ -6,10 +6,19 @@ The characterization array, splits, Run 3 and the ratified candidate
 definitions stay unchanged. No exception for 6 V overstress is taken.
 
 > **Numbers below are stale. Do not ratify or hand them to #929 or #932.**
-> The circuit in section 1 now uses 1 kΩ/sq resistors and a 6 V PMOS cascode.
+> The circuit in section 1 now uses 1 kΩ/sq resistors, a 6 V PMOS cascode and
+> capacitors on its CAS tap.
 > Sections 2–4, including every voltage, loss, current and corner count, and
 > the linked record still describe the earlier 2 kΩ/sq, 10 V PMOS circuit.
-> The revised circuit's 720-point fleet grid has not been recorded.
+> The revised circuit's 720-point fleet grid has not been recorded: the fleet
+> refused run `20261226-082301-2cb2101` for lack of vCPU capacity.
+>
+> Local single-corner spot checks of the current circuit passed every screen:
+> DC, pulse and supply loss at typical 27 °C 3.3/8.09 V and FF 125 °C
+> 3.6/8.75 V, and all three at SS −40 °C 3/8.75 V. They are not a PVT result.
+> In the first two and the SS DC run, the added n-well junctions reached
+> 8.75 V reverse (10 V provisional screen) and at most 31 mV forward (no
+> qualified limit).
 
 **Decision.** Drive the selected word's PL high through a segmented
 ballast. Sink the addressed BL. Use a 10 V drain-extended NMOS for access,
@@ -84,14 +93,26 @@ the 5/6 V and deep n-well options. Verify terminal C in extraction.
 | PL select | Two series 6 V P, W = 8 µm each. `pass` (source and well VPP, gate PG, drain MID), then `casc` (source and own n-well MID, gate CAS, drain TOP). Three 36 sections from TOP to PL, `clamp` (10 V N, drain PL) to VSS. |
 | WL | VPP through three 40 sections to the drain of `follow` (10 V N, gate select). Source WL has a 120 section to VSS. The series feed limits charging current when the plate collapses. The bleed damps gate coupling. `read` (6 V P) pulls up from VDD during read. `clear` (24 µm 6 V N) resets WL. |
 | BL | `bllow` or `inhlow` (12 µm 6 V N) returns the line. For inhibit, a 12 µm 6 V P above a 16 section and a 4 µm 6 V N below a 64 section drive the junction of the two resistors. This leaves headroom for negative CN coupling on release. The 6 V N read switch is off during the pulse. |
-| Disconnected VPP and CAS | One global string of four 300 sections to VSS discharges the pin. Its middle tap CAS, VPP/2, biases all 512 `casc` gates and draws no DC gate current. The off gate PG has a DC path to its own source even with the pin disconnected. |
+| Disconnected VPP and CAS | One global string of four 300 sections to VSS discharges the pin. Its middle tap CAS, VPP/2, biases all 512 `casc` gates and draws no DC gate current. One global capacitive divider, 30 pF from VPP to CAS and 10 pF from CAS to VSS, lets CAS follow the rail edges. The off gate PG has a DC path to its own source even with the pin disconnected. |
 
 **Why a 6 V cascode.** The stock shuttle deck cannot pass a `pfet_10v0_asym`
 (MDN.17 against MDN.10e and MDP.9d, [documented
 here](run3-macro-1k-and-hv10-pullup-decision.md#1-premise-and-operator-ruling)),
 and one 6 V P cannot block VPP. With the driver off, MID rests near CAS plus
 a PMOS threshold and the two devices share the rail. With it on, `casc` has
-about VPP/2 of gate overdrive. Each `casc` n-well is tied to MID, so it is
+about VPP/2 of gate overdrive. `hold`, a diode-connected 6 V P (W = 4 µm)
+in the MID well, charges MID from CAS.
+
+**Why the CAS capacitors.** The resistor string alone cannot charge 512
+cascode gates and MID wells during a rail ramp. CAS then lags, and at SS,
+−40 °C the deselected pass device saw 7.57 V on a 6 µs ramp before select.
+The upper capacitor is larger because the driver load sits in parallel with
+the lower one. Single-corner probes at SS, −40 °C, 3/8.75 V also stayed
+inside every screen at 20/5 pF and 40/20 pF. Both are ideal capacitors in the
+bench, with a 6 V screen each. Their construction (for example stock MIM),
+rating, area and extracted value are open for #932.
+
+Each `casc` n-well is tied to MID, so it is
 separate from the VPP well of `pass`. The cascode has not been drawn or
 run through DRC and LVS.
 
