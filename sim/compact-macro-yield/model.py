@@ -175,12 +175,13 @@ class Corner:
         return f"{self.process} {self.temp:g} {self.vdd:g} {self.vpp:g}"
 
 
-def corner_seed(corner: Corner) -> int:
-    """A distinct Monte Carlo seed per corner, so corners are independent samples."""
-    from harness import corners as C
+def corner_seed(corner: Corner) -> str:
+    """A distinct Monte Carlo seed per corner, so corners are independent samples.
 
-    key = (C.MOS_CORNERS.index(corner.process), corner.temp, corner.vdd, corner.vpp)
-    return MC_SEED + 1000 * key[0] + 10 * key[1] + int(round(key[2] * 10)) * 100 + int(round(key[3] * 100))
+    A string of the base seed and every corner field: no two corners can give
+    the same one, and ``random.Random`` seeds from a string deterministically.
+    """
+    return f"{MC_SEED}/{corner.process}/{corner.temp:g}/{corner.vdd:g}/{corner.vpp:g}"
 
 
 def draws(corner: Corner, beta: float, n: int = MC_N) -> list[float]:

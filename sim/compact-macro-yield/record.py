@@ -298,23 +298,8 @@ def damage_at(curve, width, e0_case, beta, gamma_dec):
     return base + (width - last) * M.rate(curve.v_ss, m)
 
 
-def fmt_p(p):
-    if p is None:
-        return "—"
-    if p >= 0.9999995:
-        return "> 99.9999 %"
-    if p >= 0.9999:
-        return f"{p * 100:.4f} %"
-    if p >= 0.99:
-        return f"{p * 100:.3f} %"
-    if p >= 0.1:
-        return f"{p * 100:.2f} %"
-    if p >= 1e-4:
-        return f"{p * 100:.4g} %"
-    return f"{p:.2g}"
-
-
 def fmt_p_mantissa(p):
+    """A probability as a number of per cent, at every magnitude; the unit is the caller's."""
     if p is None:
         return "—"
     if p >= 0.9999995:
@@ -327,7 +312,12 @@ def fmt_p_mantissa(p):
         return f"{p * 100:.2f}"
     if p >= 1e-4:
         return f"{p * 100:.4g}"
-    return f"{p:.2g}"
+    return f"{p * 100:.2g}"
+
+
+def fmt_p(p):
+    """A probability in per cent, with the sign."""
+    return "—" if p is None else f"{fmt_p_mantissa(p)} %"
 
 
 def fmt(x, digits=4):
@@ -484,7 +474,7 @@ def yield_rows(curve_map, e0_case, beta, gamma_dec):
 
 
 def yield_table(curve_map, e0_case, beta, gamma_dec, title):
-    out = [f"**{title}**", "", "| Pin V | " + " | ".join(WIDTH_LABELS) + " |",
+    out = [f"**{title}** Per cent.", "", "| Pin V | " + " | ".join(WIDTH_LABELS) + " |",
            "|---|" + "---|" * len(WIDTHS)]
     for vpp, cells in yield_rows(curve_map, e0_case, beta, gamma_dec):
         out.append(f"| {vpp:g} V | " + " | ".join(fmt_p_mantissa(c["worst"]) for c in cells) + " |")
@@ -707,7 +697,7 @@ def render(provenance, results, versions, hashes, warnings, P):
         "| Model area | 1 µm² (`A0`), the committed cell capacitor default | assumed |",
         "| Oxide capacitor | 1.232 fF, ideal, no oxide leakage | assumed |",
         "| Word-select edge | 200 ns, the parent's fastest assumed | assumed |",
-        f"| Monte Carlo | {M.MC_N} draws per corner and shape, seed {M.MC_SEED} + corner | numerical |",
+        f"| Monte Carlo | {M.MC_N} draws per corner and shape, seeded from {M.MC_SEED} and the corner's process, temperature, VDD and VPP | numerical |",
         "",
         "The damage is `af_breakdown`'s E-model rate for the median instance, `exp(min(γ(E − E_bd), x_max))/t_ref` "
         "with `E = V_ox/t_ox`, integrated in the deck over the simulated oxide voltage `PL − CN`, without the "

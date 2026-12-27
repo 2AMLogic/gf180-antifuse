@@ -253,11 +253,28 @@ class Model(unittest.TestCase):
             M.extend(10.0, 8.75, 0.5, m)
         a, b = M.Corner("ss", -40, 3.0, 8.75), M.Corner("ff", 125, 3.6, 8.09)
         self.assertNotEqual(M.corner_seed(a), M.corner_seed(b))
+        grid = [M.Corner(p, t, v, pin) for p in record.corners.MOS_CORNERS
+                for t in bench.bench.GRID_TEMPS_C for v, pin in bench.SUPPLIES]
+        self.assertEqual(len(grid), 180)
+        self.assertEqual(len({M.corner_seed(c) for c in grid}), len(grid))
+        for beta in M.BETAS:
+            self.assertEqual(len({tuple(M.draws(c, beta)) for c in grid}), len(grid))
         self.assertEqual(M.draws(a, 1.5), M.draws(a, 1.5))
         self.assertEqual(M.mc_frequency([0.5, 2.0], 1.0), (1, 2))
         self.assertEqual(M.mc_frequency([0.5], None), (0, 0))
         tqs = M.draws(a, 1.5)
         self.assertAlmostEqual(sum(t <= 1 for t in tqs) / len(tqs), 0.5, delta=0.05)
+
+
+class Formatting(unittest.TestCase):
+    def test_probabilities_are_per_cent_at_every_magnitude(self):
+        for p in (8.8e-10, 7.2e-05, 9.999e-05, 1e-4, 1.0001e-4, 2.267e-3, 0.5, 0.995, 0.99995):
+            self.assertAlmostEqual(float(record.fmt_p_mantissa(p)) / (100 * p), 1.0, delta=0.05)
+            self.assertEqual(record.fmt_p(p), record.fmt_p_mantissa(p) + " %")
+        self.assertEqual(record.fmt_p(8.8e-10), "8.8e-08 %")
+        self.assertEqual(record.fmt_p(7.2e-05), "0.0072 %")
+        self.assertEqual(record.fmt_p(1.0), "> 99.9999 %")
+        self.assertEqual((record.fmt_p(None), record.fmt_p_mantissa(None)), ("—", "—"))
 
 
 class Record(unittest.TestCase):
@@ -400,7 +417,7 @@ class Record(unittest.TestCase):
         self.assertEqual(record.fmt_p(1.0), "> 99.9999 %")
         self.assertEqual(record.fmt_p_mantissa(1.0), "> 99.9999")
         self.assertEqual(record.fmt_p(0.005), "0.5 %")
-        self.assertEqual(record.fmt_p(1e-7), "1e-07")
+        self.assertEqual(record.fmt_p(1e-7), "1e-05 %")
         self.assertEqual(record.fmt_p_mantissa(0.9999), "99.9900")
         self.assertIn("> 99.9999 %", text)
         self.assertNotIn("100.0000 %", text)

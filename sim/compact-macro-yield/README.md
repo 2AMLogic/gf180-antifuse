@@ -46,7 +46,7 @@ the worst corner of each pin unless stated:
   seconds; variant B needs minutes at 8.09 V, beyond the 100 s interface.
 - **Monte Carlo against the model.** Over the 16 cells where the pooled mean
   lies between 2 % and 98 %, the frequency differs from the model by at most
-  0.005. Beyond that band the tail figures are the model's: 60,000 zero-failure
+  0.002. Beyond that band the tail figures are the model's: 60,000 zero-failure
   trials bound a lower limit at 99.9936 %, and 99.99 % needs about 38,400 per
   cell.
 - **Initiation against completion.** The `model` bench shows the plate
