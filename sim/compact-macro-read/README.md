@@ -63,6 +63,9 @@ through a copy of `MNO` at `VDD`, outside the netlisted blocks.
 
 ## Record
 
+**Superseded figures:** this record is of the old bench (see the top of this
+file). None of its figures is evidence for the bank as committed.
+
 [`20261227-144411-b5fac88`](records/20261227-144411-b5fac88.md) is complete:
 `dist` 120/120, `read` 120/120 and the Monte Carlo 300/300 in margin, none
 over a screen, none incomplete. The trip point lies at 5.08σ to 5.93σ of the
@@ -98,6 +101,16 @@ which carries no prefix. The driver's hash is in the run's provenance, so
 `record.py` refuses to re-render this run from the store; its record and
 manifest stand as published. A new run grades in the driver and records
 under its own ID.
+
+## Open: the `read` transient's run time
+
+The current `read` deck is too slow for `TRAN_TIMEOUT_S` (240 s a corner). A
+local probe of one corner (ss, −40 °C, 3.0/8.5 V; `ngspice` 47, one thread, on
+a host at load 22 on 8 cores, about half a core obtained) advanced through the
+first read edge to 2 µs of 44.5 µs in about 3 minutes of wall time and 2 CPU
+minutes, and was stopped there. It did not stall in that window; whether the
+rest converges is not established. Reducing the run time, or justifying a
+longer limit, comes before the next campaign.
 
 ## Reproduce
 

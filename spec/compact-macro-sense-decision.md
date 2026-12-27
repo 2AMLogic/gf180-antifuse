@@ -53,12 +53,12 @@ the stock PDK models' own parameters. Assumed values are not gf180 numbers.
 |---|---|---|
 | Scheme | Current threshold. Each bit line is driven by a source follower at about 1 V and its current, mirrored from the pull-up, is compared with a reference current at a high-impedance node; `DO` = 1 when `I_bit > I_ref` | 2 |
 | Reference | A replica of the front end whose cell is a 600 kΩ resistor (`R_REF`, 600 squares of 1 kΩ/sq poly), so the trip point is the filament resistance `R_REF` to first order and the clamp voltage cancels. Clamp bias is a divider across `VDD`. Supplies `VDD` and `VSS` only; no `IREF`, `VCLAMP` or test pin | 2 |
-| Trip point | Recorded 5.08σ to 5.93σ of the assumed filament distribution (349 to 635 kΩ), lowest at fs, 125 °C, 3.0 V. Mismatch Monte Carlo moves it by ±0.06σ (1σ) | 4 |
-| Margins | The 3.75σ filament (one cell in 11,264) draws ×2.17 the trip current at the least corner; the unprogrammed leakage with 63 formed neighbours is at most 2.42 nA against a reference of at least 619 nA, ×738 | 4 |
-| `t_RD` | Recorded 1.38 µs to 4.96 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target. 512 words at the slowest corner take 4.84 ms with the controller's 4.5 µs, against 10 ms | 5 |
-| Ratings | Every pair of every sense device stays within 3.664 V of its 6 V screen while the array programs, `VPP` ramps and falls, and the pin floats | 6 |
-| `VPP` | The same word with `VPP` off, on, falling and floating: `DO` agrees at the 60 corners that drive `VPP` | 5 |
-| Read disturb | On the assumed oxide model, 1.05 × 10⁻¹¹ units of damage over ten years of continuous read at the highest read voltage, 1.198 V. Retention is an assumption: ten years at 85 °C with no drift model | 7 |
+| Trip point | **Superseded, old bench:** Recorded 5.08σ to 5.93σ of the assumed filament distribution (349 to 635 kΩ), lowest at fs, 125 °C, 3.0 V. Mismatch Monte Carlo moves it by ±0.06σ (1σ) | 4 |
+| Margins | **Superseded, old bench:** The 3.75σ filament (one cell in 11,264) draws ×2.17 the trip current at the least corner; the unprogrammed leakage with 63 formed neighbours is at most 2.42 nA against a reference of at least 619 nA, ×738. With all eight columns loaded, a single-corner review probe (ff, 125 °C, 3.6/0 V; not a record) found 4.062 nA, not 2.422 nA, and 546× at that corner, so ×738 is not a minimum | 4 |
+| `t_RD` | **Superseded, old bench:** Recorded 1.38 µs to 4.96 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target. 512 words at the slowest corner take 4.84 ms with the controller's 4.5 µs, against 10 ms | 5 |
+| Ratings | **Superseded, old bench:** Every pair of every sense device stays within 3.664 V of its 6 V screen while the array programs, `VPP` ramps and falls, and the pin floats | 6 |
+| `VPP` | **Superseded, old bench:** The same word with `VPP` off, on, falling and floating: `DO` agrees at the 60 corners that drive `VPP` | 5 |
+| Read disturb | **Superseded, old bench:** On the assumed oxide model, 1.05 × 10⁻¹¹ units of damage over ten years of continuous read at the highest read voltage, 1.198 V. Retention is an assumption: ten years at 85 °C with no drift model | 7 |
 | Organization | One sense path per bit position behind the select: 22 slices, each wired to the isolation switches of the eight columns at its bit position, the switch gate being `RD` and the column-group select | 2 |
 
 ## 2. The circuit
@@ -106,6 +106,10 @@ be 176 slices. The switch gate is `RD` and the column-group select, which
 
 ## 3. What was run
 
+> **Superseded figures.** The counts below are the old bench's run.
+> No figure here is evidence for `compact_sense.spice` as committed; see
+> "Evidence pending" above.
+
 The grid is typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C, `VDD` 3.0,
 3.3 and 3.6 V zipped with `VPP` at 0 V (off) and 8.5 V (on): 120 corners a
 bench. Two benches: `dist`, a DC sweep of the addressed filament from intact
@@ -126,6 +130,13 @@ sampled; its process spread is in the `res_*` corners.
 Every planned corner is in the record's ledger with its readings.
 
 ## 4. Margins
+
+> **Superseded figures.** The table and its reading are from the old bench, without the seven
+> disabled column switches per sense input. Leakage is higher with them (4.062 nA
+> against 2.422 nA at ff, 125 °C, 3.6/0 V in a review probe, not a record), so
+> `I_leak` and `I_ref / I_leak` are optimistic.
+> No figure here is evidence for `compact_sense.spice` as committed; see
+> "Evidence pending" above.
 
 The trip point is read as the σ of the assumed log-normal at which `DO`
 falls; 3.75σ is the one-sided quantile of one cell in 11,264.
@@ -171,6 +182,11 @@ margins above include it.
 
 ## 5. Read time
 
+> **Superseded figures.** The figures are from the old bench: two slices, not the 22-slice bank's
+> public `RDY`, and no read started with the pin floating.
+> No figure here is evidence for `compact_sense.spice` as committed; see
+> "Evidence pending" above.
+
 `t_RD` here is the accepted `RD` edge to `RDY` rising, the sense path's share
 of the organization record's 15 µs; the DOUT latch and `BUSY` add their own
 delay and are #932's.
@@ -183,9 +199,11 @@ delay and are #932's.
 | 512 words at the slowest corner, with the controller's 4.5 µs | 4.84 ms | ss −40 °C 3/0 V |
 | Against 10 ms | within, ×2.1 | |
 
-The decision itself is made within about 0.5 µs of the edge at every corner
-(`DO` when `RDY` rises equals `DO` at the end of the window at 120 of 120);
-the timer accounts for nearly all of `t_RD`. The
+On the old bench `DO` when `RDY` rises equals `DO` at the end of the window
+at 120 of 120. Its suggestion that a decision settles within about 0.5 µs of
+the edge does not hold for the bank and is withdrawn: at ss, −40 °C,
+3.0/8.5 V a review probe found the intact output still at 3.0 V at 0.5 µs and
+low by 1 µs. The
 same word reads alike with `VPP` off and on at 60 of 60 corners that drive it
 (the other 60 hold it at 0 V throughout), and the formed bit reads programmed
 through the `VPP` fall and with the pin floating at 60 of 60. The pin rests at up to 24 mV when left floating. The timer's
@@ -194,6 +212,10 @@ corner and is not adopted until #931 repeats the figure with extracted
 capacitances.
 
 ## 6. Sense devices within their ratings
+
+> **Superseded figures.** The voltages are from the old bench's transient.
+> No figure here is evidence for `compact_sense.spice` as committed; see
+> "Evidence pending" above.
 
 Over the `read` transient (read, 4 µs pulse with the word selected and the
 plate at `VPP`, release, `VPP` fall, pin floating), every pair of every device
@@ -251,7 +273,8 @@ quantile, not the circuit: `R_REF` is the one number to change, and 600
 squares (600 kΩ, a 349 kΩ trip at the lowest corner)
 leaves 211 kΩ to the 138 kΩ 3.75σ cell.
 - **SI-2: the stressed-unprogrammed tail.** `I_leak` is the stock model's
-figure for unstressed junctions. The margin is ×738; the tail that would
+figure for unstressed junctions. The margin's grid minimum is to be
+re-measured (the old bench's ×738 omits the column load); the tail that would
 consume it is not modelled.
 - **SI-3: `R_REF`'s intra-die mismatch** is disabled in the PDK; its process
 spread is in the corners. #931 should size it from the extracted resistor.
