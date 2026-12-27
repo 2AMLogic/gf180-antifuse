@@ -40,10 +40,16 @@ def mismatches(text):
         # A bare line of dashes can underline a heading.
         if header and "|" in row and "-" in row:
             delimiter = cells(row)
-            if all(DELIMITER_CELL.fullmatch(cell.strip()) for cell in delimiter):
-                width = len(cells(header))
+            valid = [bool(DELIMITER_CELL.fullmatch(c.strip())) for c in delimiter]
+            width = len(cells(header))
+            if all(valid):
                 if width != len(delimiter):
                     yield lineno - 1, width, len(delimiter)
+            elif any(valid) and all(
+                ok or not cell.strip() for ok, cell in zip(valid, delimiter)
+            ):
+                # An empty cell, as from a doubled outer pipe: not a table at all.
+                yield lineno - 1, width, len(delimiter)
         header = row
 
 

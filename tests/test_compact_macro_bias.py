@@ -22,6 +22,7 @@ from harness.modload import load_module
 
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
 record = load_module(ROOT / "sim/compact-macro-bias/record.py", "compact_bias_record")
+table_mismatches = load_module(ROOT / "scripts/check_markdown_tables.py", "markdown_tables").mismatches
 VARIANT = "/models/gf180mcuD"
 DECKS = len(bias.KINDS) * len(corners.MOS_CORNERS)
 PROV = {
@@ -119,9 +120,9 @@ class CompactBias(unittest.TestCase):
         names = [m["name"] for m in request["measurements"]]
         values = dict.fromkeys(names, 0) | {"peak": 2.25e-3}
         results["lossbs"][0].update(status="pass", values=values, over=[])
-        dashes = " | ".join(["—"] * 7)
+        dashes = " | ".join(["—"] * 9)
         text = record.render(PROV, results, limits, [], {})
-        self.assertIn(f"| {dashes} | 2250 | — | — | — | — | 0 | — | — |", text)
+        self.assertIn(f"| {dashes} | 2250 | — | — | — | — | — | — | 0 | — | — |", text)
         results["lossb"][0].update(
             status="pass", values=values | {"peak": 1e-3}, over=[]
         )
@@ -130,7 +131,7 @@ class CompactBias(unittest.TestCase):
         )
         text = record.render(PROV, results, limits, [], {})
         self.assertIn(
-            "| — | — | — | — | — | — | 1000 | 2250 | 1500 | — | — | 0 | 0 | 0 | — |",
+            "| — | — | — | — | — | — | 1000 | — | — | 2250 | 1500 | — | — | 0 | — | — | 0 | 0 | — |",
             text,
         )
 
@@ -295,6 +296,29 @@ class CompactBias(unittest.TestCase):
         # Short of the 0.2868 V step, and above the 15.43 mV the step spans on the diode.
         self.assertTrue(0.2868 - 0.005 <= bias.WELL_HOLD_V < 0.2868, bias.WELL_HOLD_V)
 
+    def test_tolerance_benches_are_the_stock_bench_under_a_relaxed_tolerance(self):
+        reference, request, limits = bias.deck("ss", "lossb", VARIANT)
+        options = ".options gmin=1e-13 method=gear itl4=100"
+        self.assertEqual(set(bias.TOLERANCE_KINDS), set(bias.STEP_TOLERANCE))
+        for kind in bias.TOLERANCE_KINDS:
+            body, got, got_limits = bias.deck("ss", kind, VARIANT)
+            expected = reference.replace(
+                "* Compact macro bias, ss lossb", f"* Compact macro bias, ss {kind}"
+            ).replace(options, f"{options} {bias.STEP_TOLERANCE[kind]}").replace(
+                "Vsense ref 0 1", "Vsense ref 0 1\n.nodeset v(othercn)=0 v(colcn)=0"
+            )
+            self.assertEqual(body, expected)
+            self.assertEqual(got["measurements"], request["measurements"])
+            self.assertEqual(got["analysis"], request["analysis"])
+            self.assertEqual(got_limits, limits)
+            self.assertIn("vntol=1e-2", bias.STEP_TOLERANCE[kind])
+        self.assertNotIn(".nodeset", reference)
+        for kind in ("lossbs", "lossbc", bias.HELD_KIND):
+            self.assertNotIn(".nodeset", bias.deck("ss", kind, VARIANT)[0])
+        # The formed bit is formed, and the stock card is the selected well's.
+        self.assertTrue(all(k.startswith("lossb") for k in bias.TOLERANCE_KINDS))
+        self.assertNotIn(bias.TOLERANCE_KINDS[0], bias.STOCK_LOSS_KINDS)
+
     def test_temperatures_select_a_subset_of_the_grid_in_its_order(self):
         self.assertEqual(bias.check_temperatures(None), list(bias.GRID_TEMPS_C))
         self.assertEqual(bias.check_temperatures([85, -40]), [-40, 85])
@@ -314,7 +338,7 @@ class CompactBias(unittest.TestCase):
         self.assertEqual(record.benches_of(prov), list(results))
         self.assertIn(
             "This run contains lossb, lossbs, lossbc. The other benches, dc, tran, loss, lossf, "
-            "lossbp, are in an earlier record.",
+            "lossbt, lossbx, lossbp, are in an earlier record.",
             text,
         )
         self.assertIn(
@@ -541,7 +565,7 @@ class StockReconciliation(unittest.TestCase):
         )
         self.assertIn("| Direct stock card | 1 | 1 | 0 |", text)
         self.assertIn("| Unresolved | 239 | — | — |", text)
-        self.assertIn("1 are direct and 239 are unresolved", text)
+        self.assertIn("1 are direct, 0 are step tolerance and 239 are unresolved", text)
         ledger = text.split("## Unresolved corners")[1]
         for k in record.grid_corners()[1:]:
             self.assertIn(f"| {record.corner_key(k)} |", ledger)
@@ -549,6 +573,96 @@ class StockReconciliation(unittest.TestCase):
         for k, held_cells in ((fcs_only, "| — | — | — |"), (neither, "| — | — | — | — | — |")):
             line = next(x for x in ledger.splitlines() if x.startswith(f"| {record.corner_key(k)} |"))
             self.assertTrue(line.endswith(held_cells), line)
+
+
+    def test_a_corner_the_stock_card_completes_under_the_relaxed_tolerance_is_provisional(self):
+        _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
+        direct, stepped, both, neither = record.grid_corners()[:4]
+        stock = {direct: self.readings(), both: self.readings()}
+        first = {stepped: self.readings(mwellfwd=0.4), both: self.readings(mwellfwd=0.45), direct: self.readings()}
+        second = {stepped: self.readings(mwellfwd=0.401), both: self.readings(mwellfwd=0.45)}
+        rows = record.reconcile(stock, limits, {"lossbt": first, "lossbx": second})
+        found = {r["corner"]: r for r in rows}
+        self.assertEqual(found[direct]["evidence"], record.DIRECT)
+        self.assertEqual(found[both]["evidence"], record.DIRECT)
+        self.assertEqual(found[stepped]["evidence"], record.TOLERANCE)
+        self.assertEqual(found[stepped]["kinds"], ["lossbt", "lossbx"])
+        self.assertAlmostEqual(found[stepped]["agree"], 0.001)
+        self.assertEqual(found[stepped]["values"]["mwellfwd"], 0.4)
+        self.assertNotIn("values", found[neither])
+        over = record.reconcile({}, limits, {"lossbx": {direct: self.readings(shift_gs=4.5)}})
+        self.assertEqual(over[0]["evidence"], record.TOLERANCE)
+        self.assertEqual(over[0]["kinds"], ["lossbx"])
+        self.assertEqual(over[0]["over"], ["shift_gs"])
+        self.assertEqual(over[0]["agree"], 0)
+
+        def landed(found):
+            return [
+                {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "status": "pass", "values": v}
+                for k, v in found.items()
+            ]
+
+        text = record.reconciled_render(
+            PROV, ["47"], limits, landed({stepped: self.readings(mwellfwd=0.41)}),
+            landed({stepped: self.readings(mwhold=0.5e-6)}), stock, rows,
+            tolerance={"lossbt": first, "lossbx": second},
+            cjsw=landed({stepped: self.readings(mwellfwd=0.43)}),
+        )
+        self.assertIn("| Direct stock card | 2 | 2 | 0 |", text)
+        self.assertIn("| Stock card, step tolerance | 1 | 1 | 0 |", text)
+        self.assertIn("| Unresolved | 237 | — | — |", text)
+        self.assertIn("| **All planned** | 240 | 3 | 0 |", text)
+        self.assertIn("2 are direct, 1 are step tolerance and 237 are unresolved", text)
+        line = next(x for x in text.splitlines() if x.startswith("| shift_gs |"))
+        self.assertTrue(line.endswith(f"| 0.5 | {record.corner_key(direct)} | 0.5 | {record.corner_key(stepped)} | 3.5 | direct |"), line)
+        self.assertIn("largest difference 0.001 V, mwellfwd", text)
+        head, delimiter = text.split("## Step-tolerance corners")[1].strip().split("\n\n")[1].split("\n")[:2]
+        self.assertEqual(delimiter.count("|"), head.count("|"))
+        self.assertEqual(
+            record.voltages({"peak": 1, "shift_gs": 2, "only": 3}, {"peak": 4, "shift_gs": 5}),
+            ["shift_gs"],
+        )
+        self.assertIn("| Step-tolerance well forward voltage below the fcs card | 1 | 1; by at most 10 mV, at ", text)
+        self.assertIn("| Step-tolerance well forward voltage below the cjsw card | 1 | 1; by at most 30 mV, at ", text)
+        ledger = text.split("## Step-tolerance corners")[1]
+        self.assertIn(f"| {record.corner_key(stepped)} | shift_gs | 0.5 | 3.5 | 0.4 | 0.401 | 0.41 | 0.43 | 0.001 |", ledger)
+
+    def test_tolerance_pairs_may_complete_different_corners(self):
+        _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
+        only_bx, only_bt = record.grid_corners()[:2]
+        tolerance = {
+            "lossbt": {only_bt: self.readings(mwellfwd=0.4)},
+            "lossbx": {only_bx: self.readings(mwellfwd=0.3)},
+        }
+        card = [
+            {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "status": "pass",
+             "values": self.readings(mwellfwd=0.41)}
+            for k in (only_bx, only_bt)
+        ]
+        rows = record.reconcile({}, limits, tolerance)
+        text = record.reconciled_render(
+            PROV, ["47"], limits, card, [], {}, rows, tolerance=tolerance, cjsw=card
+        )
+        self.assertIn("| Step-tolerance well forward voltage below the fcs card | 2 | 2; by at most 110 mV", text)
+        ledger = text.split("## Step-tolerance corners")[1]
+        for k, cells in ((only_bx, "| — | 0.3 | 0.41 | 0.41 | — |"), (only_bt, "| 0.4 | — | 0.41 | 0.41 | — |")):
+            line = next(x for x in ledger.splitlines() if x.startswith(f"| {record.corner_key(k)} |"))
+            self.assertTrue(line.endswith(cells), line)
+        self.assertEqual(list(table_mismatches(text)), [])
+
+    def test_a_reconciliation_without_a_tolerance_bench_has_well_formed_tables(self):
+        _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
+        corner = record.grid_corners()[0]
+        held = [{
+            "process": corner[0], "temp": corner[1], "vdd": corner[2], "vpp": corner[3],
+            "status": "pass", "values": self.readings(mwhold=0.5e-6),
+        }]
+        text = record.reconciled_render(
+            PROV, ["47"], limits, [], held, {}, record.reconcile({}, limits)
+        )
+        self.assertIn("| Process °C | Stock card V | fcs card V |", text)
+        self.assertNotIn("()", text)
+        self.assertEqual(list(table_mismatches(text)), [])
 
 
 class FleetCampaign(unittest.TestCase):
@@ -796,7 +910,7 @@ class FleetCampaign(unittest.TestCase):
         )
         self.assertIn(
             "This run contains lossb, lossbs, lossbc. The other benches, dc, tran, loss, lossf, "
-            "lossbp, are in an earlier record.",
+            "lossbt, lossbx, lossbp, are in an earlier record.",
             text,
         )
         self.assertNotIn("| dc |", text)
@@ -831,11 +945,15 @@ class FleetCampaign(unittest.TestCase):
             rows = bias.decode(request, limits, {"corners": []})
             results[kind] = rows
             values = dict.fromkeys((m["name"] for m in request["measurements"]), 0.0)
-            values["mwellfwd"] = {"lossb": 0.34, "lossbs": 0.33, "lossbc": 0.35, "lossbp": 0.28}[kind]
+            values["mwellfwd"] = {
+                "lossb": 0.34, "lossbt": 0.339, "lossbx": 0.339, "lossbs": 0.33,
+                "lossbc": 0.35, "lossbp": 0.28,
+            }[kind]
             rows[0].update(status="pass", values=values, over=[])
         text = record.render(PROV | {"benches": list(results)}, results, limits, [], {})
         self.assertIn(
-            "| ss -40 | 0.34 (3/8.09) | 0.33 (3/8.09) | 0.35 (3/8.09) | 0.28 (3/8.09) | 1 of 12 |",
+            "| ss -40 | 0.34 (3/8.09) | 0.339 (3/8.09) | 0.339 (3/8.09) | 0.33 (3/8.09) | "
+            "0.35 (3/8.09) | 0.28 (3/8.09) | 1 of 12 |",
             text,
         )
         # A temperature no bench has a reading at is not listed.
@@ -859,12 +977,12 @@ class FleetCampaign(unittest.TestCase):
         line = next(x for x in text.splitlines() if x.startswith("| mwell |"))
         self.assertEqual(
             line,
-            "| mwell | 10 | 0 | 0 | 0 | 0 | ss -40 3 8.09 | 0 | ss -40 3 8.09 (lossb) |",
+            "| mwell | 10 | 0 | 0 | 0 | 0 | 0 | 0 | ss -40 3 8.09 | 0 | ss -40 3 8.09 (lossb) |",
         )
         line = next(x for x in text.splitlines() if x.startswith("| pass_ds |"))
         self.assertTrue(line.endswith("| 0 | ss -40 3 8.09 (lossb) |"), line)
         row = next(x for x in text.splitlines() if x.startswith("| ss -40 3 8.09 |"))
-        self.assertIn("| 0.34 | 0.33 | 0.35 | 0.28 |", row)
+        self.assertIn("| 0.34 | 0.339 | 0.339 | 0.33 | 0.35 | 0.28 |", row)
 
     def test_driver_rejects_the_pdk_evidence_the_record_rejects(self):
         for status, passed, expected in (("match", 48, 0), ("mismatch", 0, 1)):
@@ -1055,6 +1173,32 @@ class PreSelectEdge(unittest.TestCase):
         self.assertEqual(held["values"]["mwhold"], 0)
         for probe, value in stock["values"].items():
             self.assertAlmostEqual(held["values"][probe], value, places=9, msg=probe)
+
+    def test_the_stock_card_crosses_its_step_under_the_relaxed_tolerance(self):
+        """``lossb`` stops at this corner; the same card finishes with ``lossbt`` and ``lossbx``."""
+        stock = self.simulated("lossb", 3.6)
+        self.assertEqual(stock["status"], "incomplete")
+        readings = {}
+        for kind in bias.TOLERANCE_KINDS:
+            row = self.simulated(kind, 3.6)
+            self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)
+            readings[kind] = row["values"]
+        low, high = (self.simulated(kind, 3.6)["values"]["mwellfwd"] for kind in ("lossbs", "lossbc"))
+        for kind, values in readings.items():
+            self.assertTrue(low - 1e-3 <= values["mwellfwd"] <= high, (kind, values["mwellfwd"]))
+        for probe, value in readings["lossbt"].items():
+            self.assertAlmostEqual(readings["lossbx"][probe], value, delta=1e-3, msg=probe)
+        # Where the stock card completes at the default tolerance, the relaxed one repeats it.
+        completed = self.simulated("lossb", 3.0, vpp=8.09)
+        self.assertEqual(completed["status"], "pass")
+        for kind in bias.TOLERANCE_KINDS:
+            row = self.simulated(kind, 3.0, vpp=8.09)
+            self.assertEqual((row["status"], row.get("over")), ("pass", []), kind)
+            self.assertEqual(row["values"]["mwellfwd"], completed["values"]["mwellfwd"])
+            self.assertLess(
+                max(abs(row["values"][p] - completed["values"][p]) for p in completed["values"]),
+                0.2,
+            )
 
     def test_the_stock_card_charge_step_changes_sign_with_temperature(self):
         """Up 1.2 fC at 0.28685 V and -40 C, down 1.0 fC at 0.245 V and 27 C."""

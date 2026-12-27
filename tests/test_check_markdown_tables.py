@@ -48,6 +48,15 @@ class MarkdownTableTests(unittest.TestCase):
             ],
         )
 
+    def test_reports_a_delimiter_row_with_an_empty_cell(self):
+        self.track("a.md", "| A | B |\n|---|---:||\n\n| A | B |\n|---||\n")
+        result = self.check_tables()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(
+            (result.stdout + result.stderr).splitlines(),
+            ["a.md:1 header=2 delim=3", "a.md:4 header=2 delim=2"],
+        )
+
     def test_matching_tables_and_tracked_markdown_only(self):
         self.track(
             "valid.md",
