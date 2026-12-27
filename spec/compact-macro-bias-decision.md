@@ -90,9 +90,15 @@ faces the opposite way in Candidate 2. Do not exchange D and S on this device.
 
 The [#924 pitch](../layout/compact_cell_pitch/README.md) of 7.315 × 3.905 µm
 and its 0.322 mm² estimate assume the 6.0 V Minimum access device and would
-**no longer apply** if this circuit is adopted; #929 has been told. Besides
-the access change, the original cell straps the capacitor diffusions to PL
-but its tap to VB. For positive PL, isolate the capacitor p-well in a deep
+**no longer apply** if this circuit is adopted; #929 has been told. The
+array of this cell is drawn and measured (#929,
+[`layout/compact_macro_array/README.md`](../layout/compact_macro_array/README.md)):
+**6.3 × 25.3 µm per cell, 173.4 µm² per bit, a 1203.87 × 1622.81 µm outline
+and 1.954 mm²**, which exceeds the organization record's section 6 outline in
+both directions. The row pitch is set by MDN.14 (6.0 µm from the access
+device's drift region to any deep n-well), LPW.3 and DN.2b, not by wiring.
+Besides the access change, the original cell straps the capacitor diffusions
+to PL but its tap to VB. For positive PL, isolate the capacitor p-well in a deep
 n-well per word, tie both wells and both diffusions to PL, and keep the
 access bulk at VSS. This avoids putting the programming voltage across a
 3.3 V diffusion-to-substrate junction. The deep-well junction to substrate
@@ -710,8 +716,12 @@ overshoot or operation with `VDD` absent. The sense ports are driven through
   under the step tolerance, in screen, with the relaxation's 0.11 V effect on a
   stiff peak measured; those margins are provisional until a default-tolerance
   run finishes there or the operator accepts the tolerance.
-- **Cell pitch and isolation** (#929, #930): the access device differs from
-  the one #924's pitch assumes, and the plate needs a per-word deep n-well.
+- **Cell pitch and isolation** (#929, #930): #929 measured the pitch of
+  this cell with its per-word deep n-well at 6.3 × 25.3 µm (173.4 µm² per
+  bit, 1.954 mm² for the array), outside the organization record's outline,
+  and drew and verified the isolation on the stock decks (native DRC clean on
+  the array's own geometry, native LVS matched, one plate net per word).
+  Whether the outline moves or the cell shrinks is open for #930.
 - **CAS capacitors** (#932): construction, rating, area and extracted value.
   The bench uses ideal 30 pF and 10 pF.
 - **Word-select edge** (#932): a 200 ns limit, or a measured slew with the

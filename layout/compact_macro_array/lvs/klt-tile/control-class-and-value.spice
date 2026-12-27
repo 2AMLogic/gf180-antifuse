@@ -1,0 +1,32 @@
+.subckt compact_cell BL WL PL VB
+M1 CN WL BL VB nfet L=0.6U W=8U
+C1 CN PL 1.232f cap_nmos_03v3_dn
+.ends
+.subckt compact_word B0 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 WL PL VB
+Xc_0 B0 WL PL VB compact_cell
+Xc_1 B1 WL PL VB compact_cell
+Xc_2 B2 WL PL VB compact_cell
+Xc_3 B3 WL PL VB compact_cell
+Xc_4 B4 WL PL VB compact_cell
+Xc_5 B5 WL PL VB compact_cell
+Xc_6 B6 WL PL VB compact_cell
+Xc_7 B7 WL PL VB compact_cell
+Xc_8 B8 WL PL VB compact_cell
+Xc_9 B9 WL PL VB compact_cell
+Xc_10 B10 WL PL VB compact_cell
+Xc_11 B11 WL PL VB compact_cell
+Xc_12 B12 WL PL VB compact_cell
+Xc_13 B13 WL PL VB compact_cell
+Xc_14 B14 WL PL VB compact_cell
+Xc_15 B15 WL PL VB compact_cell
+Xc_16 B16 WL PL VB compact_cell
+Xc_17 B17 WL PL VB compact_cell
+Xc_18 B18 WL PL VB compact_cell
+Xc_19 B19 WL PL VB compact_cell
+Xc_20 B20 WL PL VB compact_cell
+Xc_21 B21 WL PL VB compact_cell
+.ends
+.subckt compact_array WL_0_0 PL_0_0 WL_0_1 PL_0_1 BL_0 BL_1 BL_2 BL_3 BL_4 BL_5 BL_6 BL_7 BL_8 BL_9 BL_10 BL_11 BL_12 BL_13 BL_14 BL_15 BL_16 BL_17 BL_18 BL_19 BL_20 BL_21 BL_22 BL_23 BL_24 BL_25 BL_26 BL_27 BL_28 BL_29 BL_30 BL_31 BL_32 BL_33 BL_34 BL_35 BL_36 BL_37 BL_38 BL_39 BL_40 BL_41 BL_42 BL_43 VB
+Xw_0_0 BL_0 BL_1 BL_2 BL_3 BL_4 BL_5 BL_6 BL_7 BL_8 BL_9 BL_10 BL_11 BL_12 BL_13 BL_14 BL_15 BL_16 BL_17 BL_18 BL_19 BL_20 BL_21 WL_0_0 PL_0_0 VB compact_word
+Xw_0_1 BL_22 BL_23 BL_24 BL_25 BL_26 BL_27 BL_28 BL_29 BL_30 BL_31 BL_32 BL_33 BL_34 BL_35 BL_36 BL_37 BL_38 BL_39 BL_40 BL_41 BL_42 BL_43 WL_0_1 PL_0_1 VB compact_word
+.ends

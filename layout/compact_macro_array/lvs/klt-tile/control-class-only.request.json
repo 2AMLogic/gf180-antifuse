@@ -1,0 +1,16 @@
+{
+  "layout": {
+    "file": "compact_array.gds",
+    "deck": "gf180mcu",
+    "top": "compact_array"
+  },
+  "reference": {
+    "netlist": "control-class-only.spice",
+    "top": "compact_array"
+  },
+  "options": {
+    "combine_devices": true,
+    "flatten_layout": true,
+    "flatten_reference": true
+  }
+}

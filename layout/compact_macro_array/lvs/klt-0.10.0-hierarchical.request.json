@@ -1,0 +1,16 @@
+{
+  "layout": {
+    "file": "../compact_array.gds",
+    "deck": "gf180mcu",
+    "top": "compact_array"
+  },
+  "reference": {
+    "netlist": "klt-reference.spice",
+    "form": "subckt-call",
+    "deck": "gf180mcu",
+    "top": "compact_array"
+  },
+  "options": {
+    "combine_devices": true
+  }
+}
