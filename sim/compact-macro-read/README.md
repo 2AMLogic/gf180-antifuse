@@ -32,6 +32,10 @@ the assumed constants of `design/breakdown/breakdown_params.spice`.
   drop from 20 copies to 19 to make room for it.
 - `read-intact`: the `read` transient with all 20 peers and the intact peer
   intact, for the dependence of read time on word contents.
+- `read-cold`, `read-cold-tail`: the first read from powered idle. `VDD`
+  ramps in 2 µs and `VPP` after it with `RD` low; `RD` rises at 22 µs with a
+  15 µs window and again after 4.5 µs low. Peers intact; the addressed bit is
+  intact or formed at 3.75σ.
 - `dist`, the worst unprogrammed pattern: the addressed bit and 21 formed
   peers (bit 1 and the 20 slices that follow it), with no intact peer.
 
@@ -56,6 +60,11 @@ reasons; `design/compact_macro/gen_compact_sense.py` emits the sources and
 | `read` | Read with `VPP` off (2 to 9 µs), `VPP` ramping, read with it on (12.5 to 19.5 µs), a 4 µs program pulse that forms the bit at its +3.75σ filament, read through the `VPP` fall and with the pin disconnected (25.5 to 36 µs), then a read started with the pin floating (37 to 44 µs); 44.5 µs | `t_RD` per read (`RD` at 1.5 V to `RDY` at 1.5 V); `DO` of the bit and of a formed peer when `RDY` rises and at the end of each window; `V_BL`, `PL`, `I_bit`, `I_ref`; the bit line's approach at 0.5, 1, 2 and 3 µs; the pin when floating; every pair of every device of the slices for bits 0, 1 and 2 (the three distinct stimuli) and of the reference |
 | `read-intact` | as `read`, the word's peers intact | as `read`; the peers must read unprogrammed |
 | `dist` MC | `dist` at three points with `.param sw_stat_mismatch=1`: typical 27 °C 3.3 V, ss −40 °C 3.0 V, ff 125 °C 3.6/8.5 V; `monte_carlo` {n = 100, seed = 20261227, vary = "mismatch"} | the same readings per sample |
+
+`t_RD` of `read` and `read-intact` is with the reference already conditioned,
+since those runs start with `RD` high. The records below give the limiter's
+current into a short as "at least 105 µA"; it can be as low as 59.8 µA (see the
+decision record's correction).
 
 Each bench crosses typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C with
 `VDD` 3.0, 3.3 and 3.6 V zipped with `VPP` 0 V and 8.5 V: 120 corners each.

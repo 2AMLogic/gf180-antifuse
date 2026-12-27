@@ -46,7 +46,7 @@ the stock PDK models' own parameters. Assumed values are not gf180 numbers.
 | Reference | A replica of the front end whose cell is a 600 kΩ resistor (`R_REF`, 600 squares of 1 kΩ/sq poly), so the trip point is the filament resistance `R_REF` to first order and the clamp voltage cancels. Clamp bias is a divider across `VDD`. Supplies `VDD` and `VSS` only; no `IREF`, `VCLAMP` or test pin | 2 |
 | Trip point | Recorded 5.08σ to 5.93σ of the assumed filament distribution (349 to 635 kΩ), lowest at fs, 125 °C, 3.0 V. Mismatch Monte Carlo moves it by up to ±0.07σ (1σ) | 4 |
 | Margins | The 3.75σ filament (one cell in 11,264) draws ×2.29 the input current at the trip at the least corner, with formed peers at 10 kΩ; the unprogrammed leakage with 63 formed neighbours is at most 4.06 nA, the trip current ×428 the leakage at the least corner | 4 |
-| `t_RD` | Recorded 1.47 µs to 5.35 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target, over two word patterns (20 peers formed, all peers intact). 512 words at the slowest recorded read take 5.04 ms with the controller's 4.5 µs, against 10 ms | 5 |
+| `t_RD` | First read from powered idle 8.01 µs at ss, −40 °C, 3.0 V (local probe; grid not yet recorded), 512 words at that time 6.41 ms. Conditioned reference: recorded 1.47 µs to 5.35 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target, over two word patterns (20 peers formed, all peers intact). 512 words at the slowest recorded read take 5.04 ms with the controller's 4.5 µs, against 10 ms | 5 |
 | Ratings | Every pair of every sense device stays within 3.648 V of its 6 V screen while the array programs, `VPP` ramps and falls, and the pin floats | 6 |
 | `VPP` | The same word with `VPP` off, on, falling, floating, and read after floating: decisions hold at the 60 corners that drive `VPP` | 5 |
 | Read disturb | On the assumed oxide model, at most 1.88 × 10⁻⁹ units of damage over ten years of continuous read, at an argued 1.8 V bound on the intact cell's oxide voltage. Retention is an assumption: ten years at 85 °C with no drift model | 7 |
@@ -163,10 +163,18 @@ corner. This is arithmetic on an assumed spread, not a measured yield.
 
 **The compliance behind the distribution.** The filament median, spread and
 shape are assumed and do not depend on the limiter. They are quoted at the
-bias record's limiter, 83 to 144 kΩ and at least 105 µA into a short, with up
+bias record's limiter, 83 to 144 kΩ, which gives **as little as 59.8 µA into a
+short** (**derived** from a review probe, not a record: ss, −40 °C, 3.6/8.75 V,
+word selected, peers intact), with up
 to 371 µA reaching the addressed filament when 21 neighbours are formed; the
 first bit formed in a word has no formed neighbours and draws the limiter's
 current alone. The earlier 10 µA compliance warning does not apply.
+
+**Correction.** Earlier text here, and section 6 of the records
+`20261227-144411-b5fac88`, `20261227-201923-5ab9ce7` and
+`20261227-211800-754c3a3`, gave "at least 105 µA into a short". That is the
+low-resistance end of the limiter and not a minimum over PVT. The records are
+left as published; read their sentence with this correction.
 
 **The worst data pattern.** Formed neighbours leak more than intact ones:
 their CN sits at the plate through the filament, so their off access devices
@@ -181,6 +189,17 @@ clamp's on-resistance; the margins above include it.
 `t_RD` here is the accepted `RD` edge to `RDY` rising, the sense path's share
 of the organization record's 15 µs; the DOUT latch and `BUSY` add their own
 delay and are #932's.
+
+**First read from powered idle.** The `t_RD` figures from the two records below
+are of a reference already conditioned: their runs start with `RD` high. From
+powered idle the first read is slower. **Derived** from local single-corner
+probes, not a record (ss, −40 °C, `VDD` 3.0 V, `RD` low for 20 µs after the
+supply ramp, peers intact): 8.01 µs for the first read of an intact bit and
+7.98 µs of a 3.75σ bit (`VPP` 8.5 V), then 5.34 and 5.31 µs after 4.5 µs with
+`RD` low. Charging every word the first-read time, 512 × (8.01 + 4.5) µs =
+6.41 ms, against 10 ms. The bench's `read-cold` and `read-cold-tail` carry
+this over the grid; until their record is published, the grid bound on the
+first read is **not established**.
 
 **Word contents.** Delay depends on what the selected word holds. Two
 patterns are timed over the whole grid: 20 formed peers with one intact peer
@@ -197,7 +216,7 @@ word; the 15 µs target leaves ×2.8.
 | `t_RD`, greatest, 20 formed peers | 5.10 µs | ss −40 °C 3/8.5 V |
 | `t_RD`, greatest, all peers intact | 5.35 µs | ss −40 °C 3/8.5 V |
 | Against the 15 µs target | ×2.8 | |
-| 512 words at the slowest read, with the controller's 4.5 µs | 5.04 ms | ss −40 °C 3/8.5 V |
+| 512 words at the slowest conditioned-reference read, with the controller's 4.5 µs | 5.04 ms | ss −40 °C 3/8.5 V |
 | Against 10 ms | within, ×1.98 | |
 
 `DO` when `RDY` rises agrees with `DO` at the end of each window at 120 of
