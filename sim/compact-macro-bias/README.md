@@ -11,7 +11,7 @@
 [Step-tolerance record](records/20261227-054122-53c2bd3.md) ·
 [Stock-card reconciliation](records/20261227-054122-53c2bd3-reconciled.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
-[Generator](run_experiment.py)
+[Generator](run_experiment.py) · [Programming yield against width, built on this bench](../compact-macro-yield/README.md)
 
 The bench asks what voltages the surviving devices see, what the pump
 supplies and how far the intact oxide sits below the pin voltage. It forces
