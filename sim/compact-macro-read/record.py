@@ -306,7 +306,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "The trip point is the filament resistance at which DO falls, read in σ of the assumed "
             "log-normal (median 10 kΩ, ln σ 0.7). `I_leak` is the intact bit's current with 63 formed "
             "neighbours on its bit line and 21 on its word, the worst data pattern for an unprogrammed "
-            "bit; `I_ref` the reference current; `V_BL` the intact bit's bit-line voltage.", ""]
+            "bit; `I_ref` the reference current; `V_BL` the intact bit's bit-line voltage. The 21 formed neighbours "
+            "are each at the 10 kΩ median; every trip point and programmed margin below is conditional on that "
+            "peer resistance, which this run does not vary.", ""]
     ok = graded(dist)
     if ok:
         lo_s, hi_s = extrema(ok, "strip")
@@ -359,7 +361,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "`t_RD` is the accepted `RD` edge (1.5 V) to the bank's `RDY` port rising (1.5 V), 22 slices "
             "loading it, the formed bit at the 3.75σ filament: the sense path's share of "
             "the organization record's 15 µs, the DOUT latch and `BUSY` being #932's. Each read window "
-            "is 7 µs; DO is read when `RDY` rises and at the window's end, and must agree.", ""]
+            "is 7 µs; DO is read when `RDY` rises and at the window's end, and must agree. The word has one "
+            "pattern, 20 formed peers at 10 kΩ and one intact peer. Delay depends on word contents and no "
+            "intact-peer word is timed over PVT, so the figures below bound this pattern only, not the array.", ""]
     rok = graded(read)
     if rok:
         on = [r for r in rok if r["vpp"] > 0]
@@ -374,8 +378,8 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             f"| `t_RD`, least over the four reads and the grid | {fmt_t(tmin[0])} | {corner(tmin[1])}, read {tmin[2]} |",
             f"| `t_RD`, greatest over the four reads and the grid | {fmt_t(tmax[0])} | {corner(tmax[1])}, read {tmax[2]} |",
             f"| Against 15 µs | ×{fmt(bench.T_RD_LIMIT / tmax[0], 3)} margin | |",
-            f"| 512 words at the slowest corner, `t_RD` + the controller's 4.5 µs | {512 * (t_w + 4.5e-6) * 1e3:.4g} ms | {corner(worst)} |",
-            f"| Against 10 ms | {'within' if 512 * (t_w + 4.5e-6) <= 10e-3 else 'OVER'} | |",
+            f"| 512 words, each as the bench's pattern, at the slowest corner, `t_RD` + the controller's 4.5 µs | {512 * (t_w + 4.5e-6) * 1e3:.4g} ms | {corner(worst)} |",
+            f"| Against 10 ms, for that pattern | {'within' if 512 * (t_w + 4.5e-6) <= 10e-3 else 'OVER'} | |",
             "",
             "The same word with `VPP` off (read 1) and on (read 2): DO agrees at "
             f"{sum(1 for r in on if abs(r['values']['do0_1'] - r['values']['do0_2']) < 0.5)}/{len(on)} corners "

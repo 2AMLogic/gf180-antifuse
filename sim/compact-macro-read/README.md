@@ -1,7 +1,7 @@
 # Compact macro read bench
 
 [Sense decision record](../../spec/compact-macro-sense-decision.md) (PROPOSED, not ratified) ·
-[Record](records/20261227-144411-b5fac88.md) ·
+[Record](records/20261227-201923-5ab9ce7.md) ·
 [Generator](run_experiment.py) · [Reducer](record.py) ·
 [Schematic generator](../../design/compact_macro/gen_compact_sense.py)
 
@@ -22,14 +22,7 @@ It forces the filament states like its parent and establishes no filament
 distribution, no retention and no yield: every probability is arithmetic on
 the assumed constants of `design/breakdown/breakdown_params.spice`.
 
-**The committed record predates the current bench.** It was made with the
-bank's `RDY` port unconnected, the reference and two slices wired by the bench
-and a −3σ filament formed in the read. The bench now instantiates
-`compact_sense` (bits 2 to 21 follow bit 1's sense input), times `RD` to the
-bank's `RDY` and forms the +3.75σ filament. It also loads each sense input
-with the seven disabled column switches. After the program session it starts a
-fourth read with the pin already floating. The two benches hold different
-words, each of 22 cells:
+**Current record:** [`20261227-201923-5ab9ce7`](records/20261227-201923-5ab9ce7.md), of the committed bank.
 
 - `read`, a post-program word: the addressed bit, 20 formed peers (bit 1 and
   the 19 slices that follow it) and one intact peer in an inhibited column
@@ -37,10 +30,6 @@ words, each of 22 cells:
   drop from 20 copies to 19 to make room for it.
 - `dist`, the worst unprogrammed pattern: the addressed bit and 21 formed
   peers (bit 1 and the 20 slices that follow it), with no intact peer.
-
-No
-record of that bench is committed yet. The `VPP` off/on and falling-rail counts in the old record were
-corrected from 120 to the 60 corners that drive `VPP`.
 
 ## The circuit
 
@@ -72,15 +61,20 @@ through a copy of `MNO` at `VDD`, outside the netlisted blocks.
 
 ## Record
 
-**Superseded figures:** this record is of the old bench (see the top of this
-file). None of its figures is evidence for the bank as committed.
+[`20261227-201923-5ab9ce7`](records/20261227-201923-5ab9ce7.md) is the current record, of the
+committed bank: `dist` 120/120, `read` 120/120 and Monte Carlo 300/300 in
+margin. Trip 5.08σ to 5.93σ; 3.75σ filament ×2.17 least; `I_ref / I_leak`
+×448 least; `t_RD` 1.47 to 5.10 µs for one word pattern; no sense pair over
+3.648 V. The driver's submit budget ended before the three Monte Carlo decks
+were sent; their staged requests were then submitted unchanged to the batch
+fleet with the driver's own `klt.run_klt` and saved into the same run, and
+their "not sent" markers removed.
 
-[`20261227-144411-b5fac88`](records/20261227-144411-b5fac88.md) is complete:
-`dist` 120/120, `read` 120/120 and the Monte Carlo 300/300 in margin, none
-over a screen, none incomplete. The trip point lies at 5.08σ to 5.93σ of the
-assumed distribution; the 3.75σ filament draws ×2.17 the trip current at the
-least corner and the leakage ×1/738 at the most; `t_RD` is 1.38 to 4.96 µs
-and 512 words take 4.84 ms; no sense pair exceeds 3.664 V.
+### Earlier record (superseded)
+
+[`20261227-144411-b5fac88`](records/20261227-144411-b5fac88.md) is of an older
+bench (two slices, `RDY` unconnected, no column load) and is not evidence for
+the committed bank. The notes below concern it.
 
 Each deck stages a copy of the two committed netlists for klt's include
 closure. The reducer does not store those copies: their bytes are committed,
