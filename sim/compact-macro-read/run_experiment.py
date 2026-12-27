@@ -80,14 +80,16 @@ T_RD_LIMIT = 15e-6
 #: is the bias record's. The DOUT latch and BUSY are #932's.
 #: The MIM capacitor has no screen: it sits between RD and VSS.
 SCREENS = {"nfet_06v0": 6.0, "pfet_06v0": 6.0, "ppolyf_u_1k_6p0": 6.0, "cap_mim_2f0_m2m3_noshield": None}
-KINDS = ("read", "dist")
+#: ``read`` and ``read-intact`` are the same transient with the selected
+#: word's 20 peers formed or intact: the read time depends on word contents.
+KINDS = ("read", "read-intact", "dist")
 #: Mismatch Monte Carlo (klt ``monte_carlo``, vary=mismatch): the reference
 #: and comparison spread at three PVT points: nominal, slow cold low, fast hot
 #: high with ``VPP`` on.
 MC_POINTS = (("typical", 27, 3.3, 0.0), ("ss", -40, 3.0, 0.0), ("ff", 125, 3.6, 8.5))
 MC_N, MC_SEED = 100, 20261227
 # The fleet admits a few launches at a time (the parent's finding).
-IN_FLIGHT = 4
+IN_FLIGHT = 10
 SUBMIT_BUDGET_S = 5400
 TRAN_TIMEOUT_S = 240
 
@@ -96,7 +98,7 @@ def pwl(points):
     return "PWL(" + " ".join(f"{t:g}u {v:g}" for t, v in points) + ")"
 
 
-def read_stimulus():
+def read_stimulus(peers_intact=False):
     """Idle, then read with ``VPP`` off, read with it on, program, read through its fall."""
     return [
         "Evdd vdd 0 pin 0 1",
@@ -119,7 +121,7 @@ def read_stimulus():
         "Bground gndbl 0 V='v(reset)*(1-v(r))'",
         "Vearly early 0 " + pwl([(0, 1), (R2_OFF + 0.15, 1), (R2_OFF + 0.17, 0), (CLEAR_AT - 0.02, 0), (CLEAR_AT, 1)]),
         "Bclear clear 0 V='v(vdd)*v(early)*(1-v(r))'",
-        "Vused used 0 1",
+        f"Vused used 0 {0 if peers_intact else 1}",
         f"Vgfil gfil 0 {pwl([(0, 0), (FORM_AT, 0), (FORM_AT + 0.01, 1 / RF_TAIL)])}",
     ]
 
@@ -213,7 +215,8 @@ PATHS = {"Xs0": "Xbank.Xs_0", "Xs1": "Xbank.Xs_1", "Xs2": "Xbank.Xs_2", "Xref": 
 OFF_COLUMNS = 7
 TAPS = ("blsense", "inhsense", "intsense")
 #: Monitored instances whose stimulus is distinct, per bench.
-MONITORED = {"read": ("Xs0", "Xs1", "Xs2", "Xref"), "dist": ("Xs0", "Xs1", "Xref")}
+MONITORED = {"read": ("Xs0", "Xs1", "Xs2", "Xref"), "read-intact": ("Xs0", "Xs1", "Xs2", "Xref"),
+             "dist": ("Xs0", "Xs1", "Xref")}
 #: Columns of the word the parent copies from its one formed peer.
 PEER_COPIES = 20
 #: The parent's replica sources: the peer's plate and word-line currents, and
@@ -302,7 +305,7 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
     )
     lines = body.splitlines()
     replace_block(lines, bench.stimulus("dc" if analysis == "dc" else "tran"),
-                  dist_stimulus() if analysis == "dc" else read_stimulus())
+                  dist_stimulus() if analysis == "dc" else read_stimulus(kind == "read-intact"))
     for source in TEST_SOURCES:
         replace_block(lines, [source], [])
     if mc:
@@ -324,7 +327,7 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
     lines.insert(i + 1, f'.lib "{variant_dir}/libs.tech/ngspice/sm141064.ngspice" mimcap_{skew}')
     # Relative includes resolve beside the netlist; the off-host stager ships them.
     lines += [f'.include "{sub}.spice"' for sub in NETLISTS]
-    intact = kind == "read"
+    intact = analysis == "tran"
     if intact:
         for source in REPLICAS:
             replace_block(lines, [f"{source} {PEER_COPIES}"], [f"{source} {PEER_COPIES - 1}"])
@@ -364,8 +367,12 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             measure(f"do_{sigma:g}", f"FIND v(do0) AT={sigma:g}")
         measure("do1", "FIND v(do1) AT=-1")
         measure("strip", f"WHEN v(do0)={EDGE_V:g} FALL=1", "sigma")
+        # The bit current at that crossing: the current margins are to this.
+        measure("ibit_trip", f"FIND i(vsin0) WHEN v(do0)={EDGE_V:g} FALL=1", "A")
         request["analysis"] = {"kind": "dc", "args": f"vstate {SWEEP[0]} {SWEEP[1]} {SWEEP[2]}"}
     else:
+        # The word pattern of the deck, read back: 1 formed peers, 0 intact.
+        measure("used", f"FIND v(used) AT={R1_ON:g}u")
         for k, (edge, end) in enumerate(zip(RD_EDGES, READ_ENDS), start=1):
             measure(f"trd_{k}", f"TRIG v(rd) VAL={EDGE_V:g} RISE={k} TARG v(rdy) VAL={EDGE_V:g} RISE={k}", "s")
             measure(f"do0_rdy_{k}", f"FIND v(do0) WHEN v(rdy)={EDGE_V:g} RISE={k}")
@@ -433,8 +440,12 @@ def electrical_checks(analysis, v):
                     or any(v[f"do2_{k}"] > 1.0 or v[f"do2_rdy_{k}"] > 1.0 for k in READS_PER_RUN))]
         checks += [("formed bit read as unprogrammed",
                     any(v[n] < 2.0 for n in ("do0_3", "do0_3a", "do0_rdy_3", "do0_4", "do0_rdy_4")))]
-        checks += [("formed peer read as unprogrammed",
-                    any(v[f"do1_{k}"] < 2.0 or v[f"do1_rdy_{k}"] < 2.0 for k in READS_PER_RUN))]
+        if v["used"] > 0.5:
+            checks += [("formed peer read as unprogrammed",
+                        any(v[f"do1_{k}"] < 2.0 or v[f"do1_rdy_{k}"] < 2.0 for k in READS_PER_RUN))]
+        else:
+            checks += [("intact peer read as programmed",
+                        any(v[f"do1_{k}"] > 1.0 or v[f"do1_rdy_{k}"] > 1.0 for k in READS_PER_RUN))]
         checks += [("decision changed between RDY and the end of the read",
                     any(abs(v[f"do{b}_rdy_{k}"] - v[f"do{b}_{k}"]) > 0.5
                         for b in (0, 1, 2) for k in READS_PER_RUN))]
@@ -526,7 +537,7 @@ def run(kinds=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None, mc=True
         "run": rid,
         "backend": backend,
         "benches": kinds,
-        "mc": bool(mc),
+        "mc": bool(mc and "dist" in kinds),
         "temperatures_c": temperatures,
         "revision": paths.revision,
         "variant_dir": str(paths.variant_dir),
@@ -579,7 +590,7 @@ def run(kinds=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None, mc=True
         return passed != len(rows) or result["status"] != "pass"
 
     jobs = [(kind, process, None) for kind in kinds for process in corners.MOS_CORNERS]
-    if mc:
+    if mc and "dist" in kinds:
         jobs += [("dist", point[0], point) for point in MC_POINTS]
     with ThreadPoolExecutor(min(len(jobs), IN_FLIGHT)) as pool:
         failed = any(list(pool.map(campaign, jobs)))

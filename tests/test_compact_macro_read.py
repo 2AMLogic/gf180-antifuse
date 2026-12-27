@@ -103,7 +103,7 @@ class Decks(unittest.TestCase):
             bank = one(body, "Xbank ").split()
             self.assertEqual(bank[1:-1], [f"sin{b}" for b in range(22)] + ["vdd", "0", "rd"]
                              + [f"do{b}" for b in range(22)] + ["rdy"], kind)
-            read = kind == "read"
+            read = kind != "dist"
             self.assertEqual(len(lines(body, "Ecopy")), 19 if read else 20, kind)
             # The word is 22 cells: the addressed bit, the formed peer, its
             # copies and, in the read, the intact peer.
