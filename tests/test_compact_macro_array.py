@@ -227,6 +227,11 @@ class TestStream(unittest.TestCase):
         # each word's guard ring and 22 device rings are one Metal1 polygon once strapped: 512 of them
         self.assertEqual(rings.count(), WORDS)
         self.assertTrue((rings - vb1).is_empty(), (rings - vb1).count())
+        # and each P+ ring outside a deep n-well has its own cuts up into that conductor
+        taps = (self.layer(22).merged() & self.layer(31).merged()) - self.layer(12).merged()
+        self.assertEqual(taps.count(), WORDS * (1 + BITS))
+        untied = taps - taps.interacting(self.layer(33).merged() & vb1)
+        self.assertTrue(untied.is_empty(), untied.count())
 
     def plate_taps(self):
         """(n-well tap contacts, p-well tap contacts) per word, each inside its tap's implanted diffusion."""
