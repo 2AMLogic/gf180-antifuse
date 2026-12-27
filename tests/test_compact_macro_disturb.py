@@ -320,6 +320,28 @@ class Record(unittest.TestCase):
         self.assertIn("dc_l10 moves", text)
         self.assertIn("not compared (no corner paired with stock): dc_g12, dc_g14, dc_l100", text)
 
+    def test_a_failed_upload_still_writes_the_record(self):
+        store = record.evidence_store
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "record.md"
+            with mock.patch.object(store, "publish_run", side_effect=store.EvidenceStoreError("down")):
+                with self.assertRaises(store.EvidenceStoreError):
+                    record.publish("body\n", path, "id", Path(td), Path(td))
+            self.assertEqual(path.read_text(), "body\n" + record.NOT_STORED)
+
+    def test_a_cleanup_failure_does_not_claim_the_files_are_unstored(self):
+        store = record.evidence_store
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "record.md"
+            with mock.patch.object(store, "publish_run", side_effect=store.EvidenceCleanupError("left")):
+                with self.assertRaises(store.EvidenceCleanupError):
+                    record.publish("body\n", path, "id", Path(td), Path(td))
+            self.assertFalse(path.exists())
+
+    def test_a_probability_next_to_one_is_not_printed_as_one_minus_zero(self):
+        self.assertEqual(record.fmt_p(1 - 1e-12), "≈ 1")
+        self.assertEqual(record.fmt_p(1 - 3e-7), "1 − 3e-07")
+
     def test_measured_corners_render_tables_with_consistent_columns(self):
         results = {}
         for kind in bench.KINDS:

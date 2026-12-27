@@ -147,7 +147,16 @@ minutes after the run began. The reducer verifies the drivers, regenerates
 every deck and request, checks the reported netlist hashes, counts a batch
 job's corners only when every worker's PDK stamp matches the submitter's,
 stores the raw files through the configured artifact broker and writes the
-record once. Without `--publish` it prints a preview.
+record once. If the upload fails it still writes the record, ending in a
+"Raw files not stored" footer in place of the object table, and exits nonzero.
+A reducer that is killed during the upload writes nothing. Without `--publish`
+it prints a preview.
+
+Record `20261227-115531-1406cf1` was not produced that way. Its upload did not
+finish within the session, at a time when the reducer wrote no record without a
+stored upload, and its "Raw files not stored" footer was added by hand. That
+footer is not reducer output. The run has no manifest, so its deck and report
+hashes cannot be checked against stored files.
 
 The driver only submits. A single corner may be run locally with
 `klt sim --backend local`; a shared worker never runs the grid.

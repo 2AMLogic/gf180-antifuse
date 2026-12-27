@@ -196,9 +196,8 @@ def fmt_p(p):
     if p >= 1:
         return "1"
     if p >= 0.999999:
-        return f"1 − {fmt(1 - p, 3)}"
-    if p >= 0.01:
-        return f"{p:.3g}"
+        # Closer to 1 than the noise floor, the difference would print as zero.
+        return "≈ 1" if 1 - p < NOISE else f"1 − {fmt(1 - p, 3)}"
     return f"{p:.3g}"
 
 
@@ -639,7 +638,7 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
             f"{fmt(w176['values']['peer_dmg_end'])}, a disturb probability of "
             f"{fmt_p(p_disturb(low['values']['peer_dmg_end'], beta))} to 1 per peer per such pulse. The same "
             f"model gives the addressed bit a damage of at least {fmt(extrema(results['p176_intact'], 'bit_dmg_end')[0]['values']['bit_dmg_end'])} "
-            f"by then, so a bit that takes the whole pulse is not an instance of this model: that state is the "
+            f"by the end of the pulse, so a bit that takes the whole pulse is not an instance of this model: that state is the "
             f"protocol's allowance, not a prediction.",
         ]
     if m176:
@@ -675,7 +674,7 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
         "leaves requirement 3 of #922 unmet for this scheme under the assumed constants. Nothing "
         "here changes the bias scheme, the breakdown constants or the ratified spec; the "
         "characterization array's breakdown data and the soak condition proposed in "
-        "`spec/tddb-weibull-plan-proposed.md` section 5 are what would show whether the constants "
+        "`spec/tddb-weibull-plan-proposed.md` section 5.1 are what would show whether the constants "
         "are wrong by enough to clear the class.",
         "",
         "What the record does not establish: where a real floating CN settles over a second is "
@@ -733,12 +732,37 @@ def dc_reading(results):
     return ["Reading. " + "; ".join(parts) + ".", ""]
 
 
+NOT_STORED = (
+    "\n**Raw files not stored.** The upload to the artifact store failed, so this record has no "
+    "stored-objects manifest; the deck and report hashes above cannot be checked against stored files.\n"
+)
+
+
 def stored_objects(manifest, repo_root, objects):
     return (
         f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
         "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
         + "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
     )
+
+
+def publish(content, path, run_id, root, repo_root):
+    """Store the raw files and write the record once, stored or not.
+
+    When the store refuses the upload the record is still written, with a footer
+    saying so, and the error is raised again. A failure after the manifest
+    landed means the files are stored, so it is left to the caller. A reducer
+    killed during the upload writes nothing.
+    """
+    try:
+        objects = evidence_store.publish_run(HERE.name, run_id, root, repo_root)
+    except evidence_store.EvidenceCleanupError:
+        raise
+    except evidence_store.EvidenceStoreError:
+        report.write_once(path, content + NOT_STORED)
+        raise
+    manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
+    report.write_once(path, content + stored_objects(manifest, repo_root, objects))
 
 
 def main():
@@ -767,11 +791,16 @@ def main():
     if args.stock_run:
         other = load(HERE / ".work" / args.stock_run, paths, stopped=args.finalize_stopped)
         joined = (args.stock_run, other[1]["p176_intact"])
-    content = render(*load(root, paths, stopped=args.finalize_stopped), params(), joined=joined)
+    loaded = load(root, paths, stopped=args.finalize_stopped)
+    if joined:
+        # Corner-by-corner comparison needs one PDK, klt and engine.
+        differ = [k for k in ("revision", "klt") if other[0][k] != loaded[0][k]]
+        differ += ["engine version"] if other[2] != loaded[2] else []
+        if differ:
+            parser.error(f"--stock-run {args.stock_run} differs in {', '.join(differ)}")
+    content = render(*loaded, params(), joined=joined)
     if args.publish:
-        objects = evidence_store.publish_run(HERE.name, args.run_id, root, repo_root)
-        content += stored_objects(evidence_store.manifest_path(repo_root, HERE.name, args.run_id), repo_root, objects)
-        report.write_once(path, content)
+        publish(content, path, args.run_id, root, repo_root)
     else:
         sys.stdout.write(content)
         print(f"Preview only; {path.name} is written by --publish", file=sys.stderr)
