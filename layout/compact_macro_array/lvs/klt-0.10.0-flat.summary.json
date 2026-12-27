@@ -11,11 +11,7 @@
   "net.unmatched": 23552,
   "topology": 2
  },
- "cause": [
-  "the KLT deck extracts a capacitor inside a deep n-well as its own class, cap_nmos_03v3_dn, while the PDK models and the schematic name cap_nmos_03v3: 11,264 unmatched on each side (the native deck's default names it cap_nmos_03v3 and matches)",
-  "the KLT deck extracts the nfet_10v0_asym PCell as the class nfet; the reference card, with its area and perimeter expressions, reads as NFET: 11,264 unmatched on each side",
-  "with no device paired, 23,552 net comparisons are unmatched in turn; the counts on both sides agree (22,528 devices, 12,465 nets, 1,201 pins)"
- ],
+ "confirmed_causes": [],
  "counts": {
   "devices": {
    "layout": 22528,
@@ -33,6 +29,7 @@
    "reference": 1201
   }
  },
+ "diagnosis": "No cause is confirmed for this full-array run. The two-word controls in klt-tile/ isolate the capacitor class and value on a routed tile, where every access FET pairs; they do not explain why no device paired here.",
  "error_count": 68610,
  "mismatch_count": 68615,
  "mismatch_tally": {
@@ -50,6 +47,12 @@
   "topology reference CAP_NMOS_03V3": 1,
   "topology.flattened reference": 1
  },
+ "observed": [
+  "stream b59b579d (before the VB return was routed), not the committed stream",
+  "11,264 unmatched cap_nmos_03v3_dn (layout) and 11,264 unmatched CAP_NMOS_03V3 (reference)",
+  "11,264 unmatched nfet (layout) and 11,264 unmatched NFET (reference)",
+  "no device paired; 23,552 net comparisons unmatched; both sides count 22,528 devices, 12,465 nets, 1,201 pins"
+ ],
  "schema": "gf180-antifuse.klt-lvs-summary/1",
  "status": "mismatch",
  "tool": {
