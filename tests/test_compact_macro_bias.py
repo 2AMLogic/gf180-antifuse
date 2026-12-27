@@ -614,7 +614,13 @@ class StockReconciliation(unittest.TestCase):
         self.assertIn("2 are direct, 1 are step tolerance and 237 are unresolved", text)
         line = next(x for x in text.splitlines() if x.startswith("| shift_gs |"))
         self.assertTrue(line.endswith(f"| 0.5 | {record.corner_key(direct)} | 0.5 | {record.corner_key(stepped)} | 3.5 | direct |"), line)
-        self.assertIn("largest difference 0.001, mwellfwd", text)
+        self.assertIn("largest difference 0.001 V, mwellfwd", text)
+        head, delimiter = text.split("## Step-tolerance corners")[1].strip().split("\n\n")[1].split("\n")[:2]
+        self.assertEqual(delimiter.count("|"), head.count("|"))
+        self.assertEqual(
+            record.voltages({"peak": 1, "shift_gs": 2, "only": 3}, {"peak": 4, "shift_gs": 5}),
+            ["shift_gs"],
+        )
         self.assertIn(f"| Step-tolerance well forward voltage below the fcs card | 1 | 1;", text)
         self.assertIn(f"| Step-tolerance well forward voltage below the cjsw card | 1 | 1;", text)
         ledger = text.split("## Step-tolerance corners")[1]

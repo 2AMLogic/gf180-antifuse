@@ -181,20 +181,22 @@ slew and recovery. #928 owns the read circuit beyond the isolation switches.
 
 ## 3. What every device sees over PVT
 
-The grid is seven benches over typical, ff, ss, fs and sf at −40, 27, 85 and
-125 °C, `VDD` 3.0, 3.3 and 3.6 V, and `VPP` 8.09, 8.49, 8.5 and 8.75 V:
-240 corners per bench, 1,680 in all. The `dc` bench holds the rails and sweeps
+The grid is typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C, `VDD` 3.0,
+3.3 and 3.6 V, and `VPP` 8.09, 8.49, 8.5 and 8.75 V: 240 corners. Ten benches
+run on it. Seven cover all 240 corners and three, `lossbp`, `lossbt` and
+`lossbx`, cover only the 60 corners at −40 °C, so 1,860 corners are planned in
+all. The `dc` bench holds the rails and sweeps
 the cell states: intact neighbours and the addressed cell intact, then three
 filament resistances, each with intact and with 21 formed neighbours. Its
 pre and post columns are before and after breakdown. The `tran` bench reads,
-pulses for 4 µs and reads again through the rail edges. Seven loss benches
+pulses for 4 µs and reads again through the rail edges. Eight loss benches
 drop `VPP` with intact cells, with formed peers and with the addressed bit
 formed: the stock card, two modified cards, the held well and the stock card
 again under two relaxed convergence tolerances. The method, the reduced array
 model and every timing are in the
 [bench notes](../sim/compact-macro-bias/README.md). The records keep every
 planned corner in its denominator, with a ledger row per corner. Of the
-1,680 corners, **1,628 are in screen and none is over a screen**. The `dc`,
+1,860 planned corners, **1,808 are in screen and none is over a screen**. The `dc`,
 `tran`, `loss`, `lossf`, `lossbs` and `lossbc` benches are complete. The
 other 52 are the stock card's `lossb` at −40 °C, where it stops with a
 timestep error (section 6); the two step-tolerance benches complete the 60
@@ -212,7 +214,8 @@ cold corners each, all in screen, and cover those 52.
 | lossbp (−40 °C) | 60 | 0 | 0 | 60 |
 | lossbt (−40 °C) | 60 | 0 | 0 | 60 |
 | lossbx (−40 °C) | 60 | 0 | 0 | 60 |
-| **All benches** | 1748 | 0 | 52 | 1800 |
+| **All benches** | 1808 | 0 | 52 | 1860 |
+
 The incomplete corners are named in the records' ledgers, each with the engine's diagnostic. `lossb` is the formed-bit fall (section 6); its incomplete corners are kept in the denominator and not replaced. `lossbt` and `lossbx` are the same card and circuit under a relaxed convergence tolerance (section 6); they complete the 52 and are provisional there.
 
 ### Terminal pairs

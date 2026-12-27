@@ -1028,7 +1028,8 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
             "Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on the "
             "drain-extended devices, the largest forward junction voltage per MOS and well "
             "(`fwd`, no qualified limit), and the pin-current and supply probes, each over the "
-            "direct and the step-tolerance corners. Currents are in µA."
+            "direct and the step-tolerance corners. Currents are in µA. "
+            "Step-tolerance current readings are not resolved below the relaxed `abstol`."
         ),
         "",
         "| Probe | Direct | Corner | Step tolerance | Corner |",
@@ -1106,6 +1107,11 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
     return "\n".join(lines) + "\n"
 
 
+def voltages(a, b):
+    """The voltage probes two readings share, in the first one's order."""
+    return [p for p in a if p in b and p not in CURRENT_PROBES]
+
+
 def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, stepped):
     """What the relaxed tolerance does, and where the stock card's step-tolerance reading sits."""
     kinds = [k for k in bench.TOLERANCE_KINDS if k in tolerance]
@@ -1114,7 +1120,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
     for a, b in pairs:
         common = sorted(tolerance[a].keys() & tolerance[b].keys())
         found = max(
-            ((abs(tolerance[a][k][p] - tolerance[b][k][p]), p, k) for k in common for p in tolerance[a][k]),
+            ((abs(tolerance[a][k][p] - tolerance[b][k][p]), p, k) for k in common for p in voltages(tolerance[a][k], tolerance[b][k])),
             key=lambda x: x[0],
             default=None,
         )
@@ -1122,7 +1128,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             f"| Two tolerance pairs, `{a}` against `{b}` | {len(common)} | "
             + (
                 f"identical on every probe" if found and found[0] == 0
-                else f"largest difference {found[0]:.6g}, {found[1]} at {corner_key(found[2])}"
+                else f"largest difference {found[0]:.6g} V, {found[1]} at {corner_key(found[2])}"
                 if found else "—"
             )
             + " |"
@@ -1131,7 +1137,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
     for k in kinds:
         common = sorted(stock_rows.keys() & tolerance[k].keys())
         found = max(
-            ((abs(tolerance[k][c][p] - stock_rows[c][p]), p, c) for c in common for p in stock_rows[c]),
+            ((abs(tolerance[k][c][p] - stock_rows[c][p]), p, c) for c in common for p in voltages(tolerance[k][c], stock_rows[c])),
             key=lambda x: x[0],
             default=None,
         )
@@ -1154,7 +1160,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             (
                 (abs(tolerance[kinds[0]][k][p] - source[k][p]), p, k)
                 for k in common
-                for p in tolerance[kinds[0]][k]
+                for p in voltages(tolerance[kinds[0]][k], source[k])
             ),
             key=lambda x: x[0],
             default=None,
@@ -1163,7 +1169,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             f"| Step-tolerance well forward voltage below the {name} card | {len(common)} | "
             + f"{below}; "
             + (
-                f"largest difference on any probe {found[0]:.6g}, {found[1]} at {corner_key(found[2])}"
+                f"largest difference on any voltage probe {found[0]:.6g} V, {found[1]} at {corner_key(found[2])}"
                 if found else "—"
             )
             + " |"
@@ -1184,7 +1190,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             "| Process °C VDD VPP | Limiting pair | V | Margin V | "
             + " | ".join(f"mwellfwd {k} V" for k in kinds)
             + " | mwellfwd fcs V | mwellfwd cjsw V | Tolerance pairs differ by |",
-            "|---|---|---:|---:|" + "---:|" * (len(kinds) + 3) + "|",
+            "|---|---|---:|---:|" + "---:|" * (len(kinds) + 3),
         ]
         for r in stepped:
             k = r["corner"]
