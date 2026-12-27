@@ -1,0 +1,25 @@
+{
+ "category_error_counts": {},
+ "counts": {
+  "devices": {
+   "layout": 88,
+   "matched": 88,
+   "reference": 88
+  },
+  "nets": {
+   "layout": 93,
+   "matched": 93,
+   "reference": 93
+  },
+  "pins": {
+   "layout": 49,
+   "matched": 49,
+   "reference": 49
+  }
+ },
+ "error_count": 0,
+ "klt": "0.10.0",
+ "layout_sha256": "aa2a9340c63d3bccc40b97b77ea27b675131e9d90a508e8573eebf34fbdaa6df",
+ "reference_sha256": "eb228b61510c4f2635c54ff051837a8268034737590754e6a3d039280ecda8b8",
+ "status": "match"
+}

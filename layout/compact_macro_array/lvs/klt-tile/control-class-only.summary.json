@@ -1,0 +1,29 @@
+{
+ "category_error_counts": {
+  "device.unmatched": 88,
+  "net.merged": 2,
+  "net.split": 2
+ },
+ "counts": {
+  "devices": {
+   "layout": 88,
+   "matched": 44,
+   "reference": 88
+  },
+  "nets": {
+   "layout": 93,
+   "matched": 47,
+   "reference": 93
+  },
+  "pins": {
+   "layout": 49,
+   "matched": 51,
+   "reference": 49
+  }
+ },
+ "error_count": 92,
+ "klt": "0.10.0",
+ "layout_sha256": "aa2a9340c63d3bccc40b97b77ea27b675131e9d90a508e8573eebf34fbdaa6df",
+ "reference_sha256": "f3d4a028ba54bca178f3b1bec81a97e1708db34d64c42570d4d319ea6207ae6d",
+ "status": "mismatch"
+}

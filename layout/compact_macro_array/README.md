@@ -63,7 +63,7 @@ Against the figures the issue names:
 **The outline is exceeded and that is a result, not a slip.** The array
 needs 15 % more width and 24 % more height than the reserve, in the best of
 its three placements: as drawn, the two 88-column blocks side by side. Stacked
-as the record's section 6 words it, the blocks would be 616 × 3246 µm. Three
+as the record's section 6 words it, the blocks would be 602 × 3246 µm. Three
 stock-deck rules set the row pitch, and none of them is a wiring rule:
 
 - **MDN.14** keeps the PCell's MVSD marker (its drift region) 6.0 µm from any
@@ -142,31 +142,52 @@ committed schematic netlists translated card by card to CDL. [Record](lvs/result
   chain reaches the `VB` return on metal. The deep n-well to substrate
   junction is not a device the deck extracts.
 
-**`klt lvs` (the released KLayout Tools 0.10.0 deck) is a mismatch, and not a
-layout finding.** With both hierarchies kept, 5 errors: three on circuit
-pairing (the layout's `compact_word` cell holds the PCell, the capacitor and
-the wiring as leaf cells rather than `compact_cell` subcircuits, so the word
-does not align with the schematic's; the hierarchy finding itself is a
-warning) and two on capacitor classes the deck does not map, and 0 of the
-layout's 22,528 devices and 0 of its 12,465 nets compared. The extraction
-itself reads 22,528 devices and 12,465 nets, the native deck's figures.
-Both `klt lvs` runs were made on the stream before the `VB` return was
-routed (SHA-256 `b59b579d…`) and were not repeated on the committed one:
-the causes they name are deck naming, which the return does not touch.
-[Report](lvs/klt-0.10.0-hierarchical.json) · [Request](lvs/klt-0.10.0-hierarchical.request.json)
+**`klt lvs` (the released KLayout Tools 0.10.0 deck) does not match, on any
+run made so far.** The native verdict above is the one claimed. What was
+observed and what was tested are kept apart here.
 
-**With both sides flattened, `klt lvs` 0.10.0 is again a mismatch, and again
-a deck-naming one.** Both sides count the same (22,528 devices, 12,465 nets,
-1,201 pins) but 0 devices pair: 68,610 errors. The KLT deck extracts a
+*Observed on the full array.* Both runs were made on the stream before the
+`VB` return was routed (SHA-256 `b59b579d…`); the full array has not been
+rerun on the committed stream, so there is no full-array `klt lvs` count for it.
+
+- Hierarchies kept: 5 errors (three on circuit pairing, two on capacitor
+  classes the deck does not map), 0 of 22,528 devices and 0 of 12,465 nets
+  compared. The hierarchy finding itself is a warning.
+  [Report](lvs/klt-0.10.0-hierarchical.json) · [Request](lvs/klt-0.10.0-hierarchical.request.json)
+- Both sides flattened: 68,610 errors, 0 devices paired, both sides counting
+  22,528 / 12,465 / 1,201. About 40 minutes, mostly extraction.
+  [Summary](lvs/klt-0.10.0-flat.summary.json) · [Report](lvs/klt-0.10.0-flat.json.gz) · [Request](lvs/klt-0.10.0-flat.request.json)
+
+*Tested by control, on a routed two-word tile* (`--rows 1 --groups 2` from the
+committed generator, the released flat request, the matching two-word
+reference; 88 devices, 93 nets, 49 pins):
+
+| Reference | Result | Devices paired | Errors | Record |
+| --- | --- | ---: | ---: | --- |
+| As released | mismatch | 44 of 88 (every access FET) | 94, 88 of them unmatched capacitor entries | [summary](lvs/klt-tile/released.summary.json) |
+| Capacitor class renamed to `cap_nmos_03v3_dn`, value left at 0 F | mismatch | 44 of 88 | 92 | [summary](lvs/klt-tile/control-class-only.summary.json) |
+| Class renamed and value set to the extracted 1.232 fF | **match** | 88 of 88 (93 nets, 49 pins) | 0 | [summary](lvs/klt-tile/control-class-and-value.summary.json) |
+
+So on the tile the mismatch is the capacitor card alone: the deck extracts a
 capacitor inside a deep n-well as its own class, `cap_nmos_03v3_dn`, where the
-PDK models and the schematic say `cap_nmos_03v3` (the native deck's default
-folds the deep-well capacitor into `cap_nmos_03v3`, which is why it matches),
-and it extracts the access PCell as `nfet` where the reference card, with its
-area and perimeter expressions, reads as `NFET`: 11,264 unmatched on each
-side for each cause, and 23,552 nets unmatched in their wake. About 40
-minutes, most of it in extraction. Nothing in the mismatch points at the
-geometry; the native verdict above is the one claimed.
-[Summary](lvs/klt-0.10.0-flat.summary.json) · [Report](lvs/klt-0.10.0-flat.json.gz) · [Request](lvs/klt-0.10.0-flat.request.json)
+PDK models and the schematic say `cap_nmos_03v3`, and the converted reference
+carries a 0 F placeholder for its value. The access devices pair with the
+original FET cards; the `nfet`/`NFET` capitalization in the report is not a
+cause. The controls are diagnostic edits of the reference, not a verdict on the
+schematic, and a two-word tile does not show that nothing else differs on the
+full array. The full-array flat result is not explained by this control, since
+there no device paired at all.
+
+Reproduce the tile runs from the repository root:
+
+```sh
+uv run --no-project --script layout/compact_macro_array/generate.py \
+  --rows 1 --groups 2 --output layout/compact_macro_array/lvs/klt-tile
+cd layout/compact_macro_array/lvs/klt-tile
+for r in released control-class-only control-class-and-value; do
+  uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 klt lvs "$r.request.json" --format json > "/tmp/$r.json"
+done
+```
 
 ## Toolchain
 
@@ -199,7 +220,7 @@ geometry; the native verdict above is the one claimed.
   way) is not met on the stock decks; whether the isolation holds voltage is
   a device question for the bias record's screens, not a layout verdict.
 
-Reproduce the `klt lvs` cross-checks from `layout/compact_macro_array/lvs/`,
+Reproduce the full-array `klt lvs` cross-checks from `layout/compact_macro_array/lvs/`,
 where the requests resolve the committed stream and the committed
 concatenation of the three schematic netlists (about 40 minutes each, most of
 it extraction):
@@ -218,7 +239,7 @@ uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 klt lvs klt-0.10.0-hier
 | `native_lvs.py` | Translates the committed netlists to CDL, runs the native deck, reads every circuit pair |
 | `compact_array.gds` | The committed stream, top cell `compact_array` |
 | `drc/` | `drc.json`, the raw database and the log |
-| `lvs/` | `result.json`, the cross-reference, the reference CDL, the extracted netlist and the logs; the two `klt lvs` requests, their reports and `klt-reference.spice` |
+| `lvs/` | `result.json`, the cross-reference, the reference CDL, the extracted netlist and the logs; the two `klt lvs` requests, their reports and `klt-reference.spice`; `klt-tile/`, the two-word controls |
 | `tests/test_compact_macro_array.py` | Re-derives every verdict from the committed records and the stream |
 
 From the repository root with the pinned `open_pdks` install and a standalone

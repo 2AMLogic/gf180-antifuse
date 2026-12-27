@@ -50,14 +50,29 @@ def read(name: str) -> str:
 
 
 def subckt(text: str, name: str):
-    """(ports, body lines) of `.subckt name ...`; the body lines are comment-free."""
-    lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("*")]
-    head = next((ln for ln in lines if ln.split()[:2] == [".subckt", name]), None)
-    if head is None:
-        fail(f"{name}.spice: no .subckt {name}")
+    """(ports, cards) of the one `.subckt name ... .ends` a netlist file holds. Comment lines are
+    dropped and `+` continuations joined; anything else outside that block, a second block or an
+    unterminated one is a failure, so no card of the file goes unread."""
+    cards = []
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("*"):
+            continue
+        if ln.startswith("+") and cards:
+            cards[-1] += " " + ln[1:]
+        else:
+            cards.append(ln)
+    words = [c.lower().split() for c in cards]
+    heads = [i for i, w in enumerate(words) if w[0] == ".subckt"]
+    ends = [i for i, w in enumerate(words) if w[0] == ".ends"]
+    if len(heads) != 1 or len(ends) != 1 or words[heads[0]][1:2] != [name]:
+        fail(f"{name}.spice: expected exactly one .subckt {name} ... .ends")
         return [], []
-    end = next(i for i, ln in enumerate(lines) if ln.startswith(".ends"))
-    return head.split()[2:], lines[1:end]
+    head, end = heads[0], ends[0]
+    stray = cards[:head] + cards[end + 1:]
+    if stray:
+        fail(f"{name}.spice: cards outside .subckt {name}: {[c[:80] for c in stray[:3]]}")
+    return cards[head].split()[2:], cards[head + 1:end]
 
 
 def fields(line: str) -> list[str]:
@@ -100,15 +115,19 @@ def spec_sizes():
 
 
 def devices(body):
-    """Every device card of a subcircuit body, classified by the model it names, and any
-    other card that is neither a device nor a subcircuit call."""
+    """Every card of a subcircuit body: each `X` card (either case) classified by the model or
+    subcircuit it names, and every other card kept as "other", which each level rejects."""
     found = defaultdict(list)
     for ln in body:
         f = fields(ln)
-        if not f or not f[0].startswith("X"):
+        if not f[0].lower().startswith("x"):
             found["other"].append(ln)
         else:
-            found[next((t for t in f if t.startswith(("nfet_", "pfet_", "cap_"))), f[-1])].append(f)
+            model = next((t for t in f[1:] if t.lower().startswith(("nfet_", "pfet_", "cap_"))), None)
+            if model is None:
+                model = [t for t in f[1:] if "=" not in t][-1:]
+                model = model[0] if model else f[0]
+            found[model.lower()].append(f)
     return found
 
 
@@ -116,7 +135,6 @@ def check_cell(sizes):
     ports, body = subckt(read(CELL), CELL)
     if ports != ["BL", "WL", "PL", "VB"]:
         fail(f"{CELL}: ports {ports} != ['BL', 'WL', 'PL', 'VB']")
-    body = [ln for ln in body if not ln.startswith((".subckt", ".ends", "*.iopin", "*.ipin", "*.opin"))]
     found = devices(body)
     if found["other"]:
         fail(f"{CELL}: cards that are neither devices nor calls: {found['other'][:2]}")
@@ -149,7 +167,7 @@ def check_word(bits: int):
     expected_ports = [f"B{b}" for b in range(bits)] + ["WL", "PL", "VB"]
     if ports != expected_ports:
         fail(f"{WORD}: ports {ports} != {expected_ports}")
-    found = devices([ln for ln in body if not ln.startswith((".subckt", ".ends", "*."))])
+    found = devices(body)
     calls = found.get(CELL, [])
     others = {k: len(v) for k, v in found.items() if k != CELL}
     if len(calls) != bits or others:
@@ -170,11 +188,15 @@ def elaborate(rows: int, columns: int, bits: int):
     if ports != [p for pair in zip(wl_ports, pl_ports) for p in pair] + bl_ports + ["VB"]:
         fail(f"{ARRAY}: ports are not the {len(wl_ports)} WL, {len(pl_ports)} PL, {len(bl_ports)} BL and VB "
              f"in record order (found {len(ports)} ports)")
+    found = devices(body)
+    others = [f[:80] if isinstance(f, str) else " ".join(f)[:80]
+              for kind, cards in found.items() if kind != WORD for f in cards]
+    if others:
+        fail(f"{ARRAY}: cards that are not {WORD} instances: {others[:3]}")
     calls = {}
-    for ln in body:
-        if not ln.startswith("X"):
-            continue
-        c = fields(ln)
+    for c in found.get(WORD, []):
+        if c[0].lower() in {n.lower() for n in calls}:
+            fail(f"{ARRAY}: instance name {c[0]} is used twice")
         calls[c[0]] = c[1:]
     sites = []
     seen_words = set()
@@ -239,7 +261,6 @@ def main() -> int:
                 fail(f"{ARRAY}: word ({r}, {g}): cells on {w} and on {p} differ")
             if wl.get(w) and {c for _, c in wl[w]} != set(range(bits * g, bits * g + bits)):
                 fail(f"{ARRAY}: word ({r}, {g}) is not on columns {bits * g}..{bits * g + bits - 1}")
-    cells = rows * columns
     if not failures:
         acc, cap = sizes["acc"], sizes["cap"]
         um = lambda tok: tok.rstrip("u").rstrip("0").rstrip(".") if "." in tok else tok.rstrip("u")

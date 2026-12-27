@@ -109,8 +109,9 @@ def main(argv=None):
         parser.error("set PDK_ROOT or pass --pdk-root")
     native = Path(args.pdk_root).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
     work = args.output.resolve()
-    if (work / "result.json").exists():
-        parser.error(f"{work / 'result.json'} exists; records are append-only")
+    if work.exists() and any(work.iterdir()):
+        # A database or log left by an earlier or interrupted run must never be read as this one's.
+        parser.error(f"{work} is not empty; each run needs a fresh directory and records are append-only")
     work.mkdir(parents=True, exist_ok=True)
     cdl_path = work / "reference.cdl"
     cdl_path.write_text(reference())
@@ -121,7 +122,10 @@ def main(argv=None):
             "--combine", "--purge", "--purge_nets"]
     with (work / "run.log").open("w") as log:
         subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
-    db_path = work / f"{TOP}.lvsdb"
+    # The deck names its database after the input file, up to the first dot (run_lvs.py).
+    db_path = work / f"{layout.name.split('.')[0]}.lvsdb"
+    if not db_path.is_file():
+        raise SystemExit(f"the deck wrote no {db_path.name}; see {work / 'run.log'}")
     circuits = read_xref(db_path)
     top = [c for c in circuits if c["layout"] in (TOP, TOP + " ($top)") or c["schematic"] == TOP]
     matched = all(c["status"] == "Match" and not c["pin_name_differences"] for c in circuits)

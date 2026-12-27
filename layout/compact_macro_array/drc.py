@@ -88,7 +88,7 @@ def placements(gds, name):
     def count(cell, multiplicity):
         total = 0
         for inst in cell.each_inst():
-            n = multiplicity * (inst.multiplicity if hasattr(inst, "multiplicity") else 1)
+            n = multiplicity * inst.size()   # 1 for a plain reference, rows x columns for an array one
             total += n if inst.cell.name == name else count(inst.cell, n)
         return total
 
