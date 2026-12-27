@@ -2,9 +2,8 @@
 
 [Bias decision record](../../spec/compact-macro-bias-decision.md) (PROPOSED, not ratified) ·
 [Organization record](../../spec/compact-macro-decision.md) ·
-[Record](records/20261227-092729-a41fee0.md) ·
-[64 × 128 record](records/20261227-102555-a41fee0.md) ·
-[Model and formed record](records/20261227-103607-a41fee0.md) ·
+[Record](records/20261227-115531-1406cf1.md) ·
+[DC record](records/20261227-115817-1406cf1.md) ·
 [Generator](run_experiment.py) · [Reducer](record.py)
 
 The bench asks what an unselected cell's oxide sees during a programming
@@ -19,31 +18,37 @@ rate, and nothing here relaxes the bias scheme, the constants or the spec.
 
 ## Records
 
-The fleet stayed at its shared vCPU budget while the first record ran, so
-its requests were refused or never sent, and two further runs carry the
-decks it could not send. Each record is complete for what it holds and
-names every corner it does not:
+Two records carry the current circuit. Each is complete for what it holds and
+names every corner it does not; the fleet's shared vCPU budget and the time
+limit of the run left the rest unsent.
 
 | Record | Holds |
 |---|---|
-| [`20261227-092729-a41fee0`](records/20261227-092729-a41fee0.md) | `p176_intact` 60/60, `p176_model` 36/60, `p176_formed` 12/60; every other deck missing |
-| [`20261227-103607-a41fee0`](records/20261227-103607-a41fee0.md) | `p176_model` 60/60 and `p176_formed` 60/60 |
-| [`20261227-102555-a41fee0`](records/20261227-102555-a41fee0.md) | `p128_intact` 60/60, `p128_model` 47/60 (one deck refused, one corner incomplete), `p128_formed` 12/60; the DC and gmin benches not sent |
+| [`20261227-115531-1406cf1`](records/20261227-115531-1406cf1.md) | `p176_intact` 60/60, `p176_model` 60/60, `p176_formed` 46/60, `p128_intact` 48/60; `p128_model` and `p128_formed` not measured |
+| [`20261227-115817-1406cf1`](records/20261227-115817-1406cf1.md) | `dc` 106/240, `dc_g12` 105/240 paired with stock, `dc_l10` 50/240 paired with stock; `dc_g14`, `dc_a14`, `dc_l100` and the transient gmin variants not measured |
 
-Over the three, the same-word class is measured at every transient corner
-of both organizations in `intact` and `model`, and of the 64 × 176
-organization in `formed`. The DC sensitivity benches and the transient gmin
-variants were not run: the gmin sensitivity is unmeasured, and the
-sensitivity of the DC point to gmin and to the access device's junction
-leakage is unmeasured. Those decks are generated, tested offline and listed
-in every record's denominator; a later run needs only
-`--benches p176_intact_g12 p176_intact_g14 dc dc_g12 dc_g14 dc_a14 dc_l10 dc_l100`.
+Not established: the 64 × 128 array with a bit that forms, the effect of
+solver tolerance, of junction leakage ×100 and of gmin on the transient.
+Paired DC results cover only the corners counted above. A later run needs
+`--benches p128_model p128_formed p176_formed p128_intact p176_intact p176_intact_g12 p176_intact_g14 dc dc_g14 dc_a14 dc_l10 dc_l100`.
+
+The three earlier records
+([092729](records/20261227-092729-a41fee0.md),
+[102555](records/20261227-102555-a41fee0.md),
+[103607](records/20261227-103607-a41fee0.md)) are **superseded** and kept as
+append-only evidence. Their circuit left a filament across the off-row
+witnesses, added one load to the selected word and started the damage
+integrators above zero, so their class, dose and probability figures should
+not be used.
 
 ## Classes and organizations
 
 Each observed class is one intact cell with its own oxide capacitor and a
-damage integrator, placed beside the parent's instances so the parent's line
-loading is unchanged:
+damage integrator. It sees its class's word line, bit line and plate voltages
+through unity-gain copies, so it adds no load to the parent's lines and the
+selected word keeps exactly 21 or 127 peers. In `formed` the same-word
+witness instead sits on the lines themselves as one of those peers, with one
+fewer formed:
 
 | Class | Shares with the addressed bit | Lines during the pulse |
 |---|---|---|
@@ -106,7 +111,8 @@ temperature laws stay the PDK's.
 Oxide voltage is `|plate − CN|` of the observed cell, as a behavioural
 probe. Damage is the E-model rate of the median instance,
 `exp(min(γ(E − E_bd), x_max))/t_ref` with `E = V_ox/t_ox`, integrated on a
-1 F capacitor from the start of the run; it has the parent's 10¹⁵ Ω DC path
+1 F capacitor from 1 to 2 ns after the start of the run (the rate is gated off
+in the operating point, so the integrator starts at zero); it has the parent's 10¹⁵ Ω DC path
 and so no decay on any simulated time scale. The DC benches carry the oxide
 probes only: a source equal to the exponential of a floating node's voltage
 makes the DC operating point fall back to the solver's transient one, and the

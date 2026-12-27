@@ -319,7 +319,7 @@ def time_table(row, kind, P, cls="peer"):
     return "\n".join(out), v
 
 
-def render(provenance, results, versions, hashes, warnings, P):
+def render(provenance, results, versions, hashes, warnings, P, joined=None):
     beta = P["bd_beta=value"]
     out = [
         f"# Compact disturb record `{provenance['run']}`",
@@ -582,6 +582,9 @@ def render(provenance, results, versions, hashes, warnings, P):
         "|---|---|---|---|---|---:|",
     ]
     stock_t = rows_by(results, "p176_intact")
+    if not stock_t and joined:
+        stock_t = {key(r): r for r in joined[1]}
+        out.insert(-2, f"Stock rows are `p176_intact` of run `{joined[0]}` (same driver), joined here.\n")
     for kind in ("p176_intact", "p176_intact_g12", "p176_intact_g14"):
         rows = results.get(kind, [])
         a, b = extrema(rows, "peer_ox_end")
@@ -743,6 +746,10 @@ def main():
     parser.add_argument("run_id")
     parser.add_argument("--publish", action="store_true", help="Store raw files via the configured broker and write the record")
     parser.add_argument(
+        "--stock-run",
+        help="Run ID whose p176_intact is the stock of this run's transient gmin variants",
+    )
+    parser.add_argument(
         "--finalize-stopped",
         action="store_true",
         help="The driver has ended: count requests without a report as missing",
@@ -756,7 +763,11 @@ def main():
     if path.exists():
         parser.error(f"record already exists at {path}")
     paths = pdk.resolve_pdk()
-    content = render(*load(root, paths, stopped=args.finalize_stopped), params())
+    joined = None
+    if args.stock_run:
+        other = load(HERE / ".work" / args.stock_run, paths, stopped=args.finalize_stopped)
+        joined = (args.stock_run, other[1]["p176_intact"])
+    content = render(*load(root, paths, stopped=args.finalize_stopped), params(), joined=joined)
     if args.publish:
         objects = evidence_store.publish_run(HERE.name, args.run_id, root, repo_root)
         content += stored_objects(evidence_store.manifest_path(repo_root, HERE.name, args.run_id), repo_root, objects)

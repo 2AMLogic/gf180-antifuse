@@ -420,15 +420,15 @@ The fractions above are placeholders set before any bias scheme existed. The
 [proposed compact bias](compact-macro-bias-decision.md) (PROPOSED, not ratified)
 raises the selected word's plate line to `VPP`, so each of the 21 unselected
 cells of that word has `VPP` on one terminal of its off access device and a
-floating plate for the whole pulse. Its [disturb record](../sim/compact-macro-disturb/records/20261227-092729-a41fee0.md)
-puts the unselected cell's oxide at 6.35 to 8.18 V during a pulse, over a grid
-that includes 85 and 125 °C, with the worst corner at ss, −40 °C, 3.0 V,
-8.75 V (the [64 × 128 record](../sim/compact-macro-disturb/records/20261227-102555-a41fee0.md)
-agrees). Under the assumed constants of `design/breakdown/breakdown_params.spice`
-that oxide accumulates a damage of 1.7 to 4.4 × 10⁶ in one 1 s pulse when the
-addressed bit does not form, and 7.8 × 10⁻⁶ to 1.1 × 10⁻² per pulse in the
-macro, 1.2 × 10⁻⁵ to 2.1 × 10⁻² in the array, when it forms under the same
-model. Neither fraction of §5 reaches that condition. This
+floating plate for the whole pulse. Its [disturb record](../sim/compact-macro-disturb/records/20261227-115531-1406cf1.md)
+puts the unselected cell's oxide at up to 8.18 V during a pulse (ss, −40 °C,
+3.0 V, 8.75 V), over a grid that includes 85 and 125 °C. Under the assumed
+constants of `design/breakdown/breakdown_params.spice`, in the macro, that
+oxide accumulates a damage of 1.7 to 4.3 × 10⁶ in one 1 s pulse when the
+addressed bit does not form, and 7.8 × 10⁻⁷ to 5.9 × 10⁻³ per pulse when it
+forms under the same model. The 64 × 128 array is measured only for the pulse
+that does not take, at 48 of 60 corners (no ss corner). Neither fraction of §5
+reaches that condition. This
 subsection proposes the neighbour condition itself as a soak; it ratifies
 nothing and changes the cell budget of §3 not at all.
 
@@ -437,15 +437,15 @@ nothing and changes the cell budget of §3 not at all.
 | Voltage | the plate line at `VPP` with every access device of the word off: a program request that selects a word and no bit (`B` = 22 to 31), so all 22 cells sit at the neighbour's oxide voltage, 0.4 to 2.4 V below `VPP` over the record's grid. The stress is the oxide voltage, not the fraction: this is the neighbour's real bias, not an overstress screen |
 | Pulse width | 1 s, the first pulse of the protocol |
 | Pulse count | 21 per cell in the 512 × 22 macro (one per other bit of the word) and 127 in requirement 3's 64 × 128 array: the cumulative length of the first-pulse exposure, 21 s and 127 s. The retry ladder would make it 2,331 s per cell; that length is stated, not proposed |
-| Neighbour class | same word: shared plate line and word line (OPEN-T4's *adjacent*, line-sharing sense). The same-column and inhibited-column classes see under 10⁻³ V in the record and need no soak |
+| Neighbour class | same word: shared plate line and word line (OPEN-T4's *adjacent*, line-sharing sense). The same-column and inhibited-column classes see under 0.06 V in the record and need no soak |
 | Sample count | every cell of a macro before any bit is programmed, 11,264; or 22 cells per word on a test structure, in which case 21 cells per word are neighbours of the addressed one once it is programmed |
 | Result | `k` failures of `n` with the two-sided 95 % Clopper-Pearson interval, as in §5. A read-1 after the soak is a disturbed cell; the §2 access-path caveat applies |
 
-Upper bound on the per-cell disturb probability at zero failures, 1 − 0.05^(1/n):
+Upper end of the two-sided 95 % Clopper-Pearson interval on the per-cell disturb probability at zero failures, 1 − 0.025^(1/n):
 
 | Cells soaked (`n`) | 21 | 22 | 127 | 11,264 |
 |---|---:|---:|---:|---:|
-| Upper bound | 0.133 | 0.154 | 0.023 | 2.7 × 10⁻⁴ |
+| Upper bound | 0.161 | 0.154 | 0.029 | 3.3 × 10⁻⁴ |
 
 What the soak shows. The assumed model gives every soaked cell a damage of
 at least 36 over 21 s at the least damaging corner of the record (1.7 per
