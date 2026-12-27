@@ -158,14 +158,24 @@ def main(argv=None):
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     record_path = out / "drc.json"
-    if record_path.exists():
-        parser.error(f"{record_path} exists; records are append-only")
-    with tempfile.TemporaryDirectory(prefix="compact-array-drc-") as tmp:
-        record = measure(args.gds.resolve(), args.klayout_binary,
-                         Path(args.pdk_root).resolve() / DECK, Path(tmp))
-        for name in ("native.lyrdb.gz", "native.log.gz"):
-            shutil.copy(Path(tmp) / name, out / name)
-    record_path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    claim = out / ".claim"
+    # The claim is taken before the existence check and held until the record is published,
+    # so two runs aimed at one directory cannot overwrite each other.
+    try:
+        claim.open("x").close()
+    except FileExistsError:
+        parser.error(f"{claim} exists: another run owns this directory (remove it only if that run is dead)")
+    try:
+        if record_path.exists():
+            parser.error(f"{record_path} exists; records are append-only")
+        with tempfile.TemporaryDirectory(prefix="compact-array-drc-") as tmp:
+            record = measure(args.gds.resolve(), args.klayout_binary,
+                             Path(args.pdk_root).resolve() / DECK, Path(tmp))
+            for name in ("native.lyrdb.gz", "native.log.gz"):
+                shutil.copy(Path(tmp) / name, out / name)
+        record_path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    finally:
+        claim.unlink()
     print(f"{args.gds.name}: {record['total_markers']} markers in {record['elapsed_deck_s']} s: "
           f"drawn {record['drawn_rule_counts']}, PCell-class {record['pcell_class_rule_counts']}, "
           f"die-level {record['die_level_rule_counts']}")

@@ -170,6 +170,28 @@ class TestNativeLvsRun(unittest.TestCase):
         self.assertEqual(stop.exception.code, 2)
         run.assert_not_called()
 
+    def test_a_second_run_that_also_saw_an_empty_directory_is_refused(self):
+        out = self.tmp / "out"
+        layout = self.tmp / "partial.gds"
+        layout.write_bytes(b"x")
+        calls = []
+
+        class Stop(Exception):
+            pass
+
+        def deck(argv, **kwargs):
+            calls.append(argv)
+            # A second caller that passed the emptiness check before this one wrote anything.
+            with mock.patch.object(Path, "iterdir", lambda self: iter(())), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                self.run_main(out, layout)
+            self.assertEqual(stop.exception.code, 2)
+            raise Stop
+
+        with mock.patch.object(self.lvs.subprocess, "run", deck), self.assertRaises(Stop):
+            self.run_main(out, layout)
+        self.assertEqual(len(calls), 1)
+
     def test_the_database_is_named_after_the_input(self):
         partial = self.tmp / "partial.gds"
         partial.write_bytes(b"x")
@@ -441,6 +463,30 @@ class TestStream(unittest.TestCase):
             path = Path(tmp) / "array.gds"
             layout.write(str(path))
             self.assertEqual(drc.placements(path, PCELL), 44)
+
+    def test_drc_runs_aimed_at_one_directory_do_not_overwrite_each_other(self):
+        drc = load("compact_drc_claim", DIR / "drc.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            argv = ["--gds", str(GDS), "--output", str(out), "--pdk-root", tmp, "--klayout-binary", "klayout"]
+
+            def measure(gds, binary, deck_file, work):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                    drc.main(argv)
+                self.assertEqual(stop.exception.code, 2)
+                for name in ("native.lyrdb.gz", "native.log.gz"):
+                    (work / name).write_bytes(b"first")
+                return dict.fromkeys(("total_markers", "elapsed_deck_s", "drawn_rule_counts",
+                                      "pcell_class_rule_counts", "die_level_rule_counts"), 0)
+
+            with mock.patch.object(drc, "measure", side_effect=measure) as run, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(drc.main(argv), 0)
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    drc.main(argv)
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual((out / "native.log.gz").read_bytes(), b"first")
+            self.assertFalse((out / ".claim").exists())
 
     def test_drc_record_names_the_copy_the_deck_read(self):
         drc = load("compact_drc_record", DIR / "drc.py")

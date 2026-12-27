@@ -120,6 +120,12 @@ def main(argv=None):
         # A database or log left by an earlier or interrupted run must never be read as this one's.
         parser.error(f"{work} is not empty; each run needs a fresh directory and records are append-only")
     work.mkdir(parents=True, exist_ok=True)
+    # Two callers can both find the directory empty; exclusive creation lets only one of them
+    # write to it. The claim stays, so the directory is never reused.
+    try:
+        (work / ".claim").open("x").close()
+    except FileExistsError:
+        parser.error(f"{work} is claimed by another run; each run needs its own directory")
     # Everything recorded about an input comes from the bytes captured here, which are the
     # bytes the deck reads: either source may be regenerated while the deck runs.
     sources = netlist_sources()
