@@ -241,8 +241,6 @@ def operating_points(rows):
 
 #: The formed-bit fall benches and what the selected MID well diode is in each.
 FORMED_BIT = ("lossb", *bench.TOLERANCE_KINDS, *bench.SENSITIVITY_KINDS, bench.HELD_KIND)
-#: Benches shown in their own peak column, apart from the stock-diode columns.
-SIDE_COLUMNS = (*bench.SENSITIVITY_KINDS, bench.HELD_KIND)
 #: Probes read in amperes; the others compared between the cards are volts.
 CURRENT_PROBES = ("peak", "program", "read_current", "idle")
 WELL_CARD = {
@@ -252,11 +250,13 @@ WELL_CARD = {
     "lossbc": "cjsw",
     bench.HELD_KIND: "held",
 }
-COLUMN_LABEL = {
-    "dc": "DC", "tran": "Pulse", "loss": "Loss", "lossf": "lossf",
-    "lossb": "lossb", **{k: k for k in bench.TOLERANCE_KINDS},
-    "lossbs": "lossbs", "lossbc": "lossbc",
-    bench.HELD_KIND: bench.HELD_KIND,
+#: Heading of each formed-bit bench's well forward voltage column, in FORMED_BIT order.
+FORMED_HEADING = {
+    "lossb": "Stock card",
+    **{k: f"{k} stock tolerance" for k in bench.TOLERANCE_KINDS},
+    "lossbs": "fcs sensitivity",
+    "lossbc": "cjsw sensitivity",
+    bench.HELD_KIND: "held",
 }
 
 
@@ -591,6 +591,7 @@ def formed_bit_tables(results):
         if k in results
     }
     stock = valid.get("lossb", {})
+    headings = [f"{FORMED_HEADING[k]} V" for k in FORMED_BIT]
     lines = [
         "",
         "## Formed-bit fall: stock card and sensitivity cards",
@@ -616,8 +617,8 @@ def formed_bit_tables(results):
             "complete corners among the twelve."
         ),
         "",
-        "| Process °C | Stock card V | fcs sensitivity V | cjsw sensitivity V | held V | Stock card complete |",
-        "|---|---:|---:|---:|---:|---|",
+        "| Process °C | " + " | ".join(headings) + " | Stock card complete |",
+        "|---" + "|---:" * len(headings) + "|---|",
     ]
     for process in corners.MOS_CORNERS:
         for temp in bench.GRID_TEMPS_C:
@@ -1049,6 +1050,14 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
                  f"{b[0] * scale:.6g}" if b else "—", corner_key(b[1]) if b else "—"]
             ) + " |"
         )
+    wells = [
+        ("Stock card", stock_rows),
+        *((k, tolerance[k]) for k in kinds),
+        ("fcs card", fcs_rows),
+        ("cjsw card", cjsw_rows),
+        ("Held", held_rows),
+    ]
+    heading = ["Process °C", *(f"{label} V" for label, _ in wells), "Clamp µA", "Stock unresolved"]
     lines += [
         "",
         "## The selected MID well's forward voltage",
@@ -1059,16 +1068,13 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
             "completes, and the held bench's peak clamp current."
         ),
         "",
-        "| Process °C | Stock card V | "
-        + "".join(f"{k} V | " for k in kinds)
-        + "fcs card V | cjsw card V | Held V | Clamp µA | Stock unresolved |",
-        "|---|---:|" + "---:|" * (len(kinds) + 4) + "---:|",
+        "| " + " | ".join(heading) + " |",
+        "|---" + "|---:" * (len(heading) - 1) + "|",
     ]
-    sources = [stock_rows, *(tolerance[k] for k in kinds), fcs_rows, cjsw_rows, held_rows]
     for process in corners.MOS_CORNERS:
         for temp in sorted(bench.GRID_TEMPS_C):
             cells = []
-            for source in sources:
+            for _, source in wells:
                 data = max(
                     ((v["mwellfwd"], k) for k, v in source.items() if k[:2] == (process, temp)),
                     key=lambda x: x[0],
@@ -1184,6 +1190,11 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             + " |"
         )
     if stepped:
+        heading = [
+            "Process °C VDD VPP", "Limiting pair", "V", "Margin V",
+            *(f"mwellfwd {k} V" for k in kinds),
+            "mwellfwd fcs V", "mwellfwd cjsw V", "Tolerance pairs differ by",
+        ]
         lines += [
             "",
             "## Step-tolerance corners",
@@ -1196,10 +1207,8 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
                 "tolerance pairs. These margins are provisional."
             ),
             "",
-            "| Process °C VDD VPP | Limiting pair | V | Margin V | "
-            + " | ".join(f"mwellfwd {k} V" for k in kinds)
-            + " | mwellfwd fcs V | mwellfwd cjsw V | Tolerance pairs differ by |",
-            "|---|---|---:|---:|" + "---:|" * (len(kinds) + 3),
+            "| " + " | ".join(heading) + " |",
+            "|---|---|" + "---:|" * (len(heading) - 2),
         ]
         for r in stepped:
             k = r["corner"]
