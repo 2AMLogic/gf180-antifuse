@@ -23,6 +23,14 @@ inhibit drivers and the plate clamp (the bias record), the decoders and
 control (#932), the bit-line capacitance (#929, #931), yield (#926),
 programming disturb (#927) and filament retention, which no record models.
 
+**Evidence pending.** The record cited here was made before the bank's `RDY`
+port was connected: it wires the reference and two slices itself and forms a
+−3σ filament in the read transient. Its `t_RD`, read-decision and terminal
+figures are therefore not evidence for the 22-slice bank's public ports, and
+`compact_sense.spice` as it now stands has no PVT record. A new run of the
+bench, which instantiates the bank and forms the +3.75σ filament, must replace
+those figures before ratification.
+
 **Basis.** Statements about this tree were read at `b5fac88` on 2026-12-27;
 re-verify before relying on one.
 
@@ -45,7 +53,7 @@ the stock PDK models' own parameters. Assumed values are not gf180 numbers.
 | Margins | The 3.75σ filament (one cell in 11,264) draws ×2.17 the trip current at the least corner; the unprogrammed leakage with 63 formed neighbours is at most 2.42 nA against a reference of at least 619 nA, ×738 | 4 |
 | `t_RD` | Recorded 1.38 µs to 4.96 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target. 512 words at the slowest corner take 4.84 ms with the controller's 4.5 µs, against 10 ms | 5 |
 | Ratings | Every pair of every sense device stays within 3.664 V of its 6 V screen while the array programs, `VPP` ramps and falls, and the pin floats | 6 |
-| `VPP` | The same word with `VPP` off, on, falling and floating: `DO` agrees at 120 of 120 corners | 5 |
+| `VPP` | The same word with `VPP` off, on, falling and floating: `DO` agrees at the 60 corners that drive `VPP` | 5 |
 | Read disturb | On the assumed oxide model, 1.05 × 10⁻¹¹ units of damage over ten years of continuous read at the highest read voltage, 1.198 V. Retention is an assumption: ten years at 85 °C with no drift model | 7 |
 | Organization | One sense path per bit position behind the select: 22 slices, each wired to the isolation switches of the eight columns at its bit position, the switch gate being `RD` and the column-group select | 2 |
 
@@ -67,9 +75,10 @@ Every device is a 6 V one at `VDD` or below; no terminal of the block sees
 
 **Why a current threshold with a replica reference.** A voltage-mode read
 would discharge the bit line through the filament: with the assumed 300 fF and
-the 349 kΩ tail that is a 105 µs time constant, seven times the `t_RD` target.
-Driving the bit line and comparing currents makes the response the follower's,
-not the filament's. Making the reference a replica of the front end with a
+the 349 kΩ trip that is a 0.105 µs time constant, well inside the 15 µs
+target, so speed does not rule it out. It would need a sampling instant and a
+voltage reference; the current comparison needs neither, holds the bit line at
+a bounded voltage and makes the response the follower's, not the filament's. Making the reference a replica of the front end with a
 resistor in place of the cell puts the trip at `R_f + R_acc = R_REF`: the clamp
 voltage, the follower's threshold and the switch's on-resistance cancel to
 first order, and the comparison is between two resistors. The clamp voltage
@@ -119,9 +128,9 @@ falls; 3.75σ is the one-sided quantile of one cell in 11,264.
 
 | Figure | Recorded | Corner |
 |---|---|---|
-| Trip point, σ of the filament distribution | 5.075 to 5.929 | lowest at fs 125 °C 3/0 V, highest at ss −40 °C 3/0 V |
+| Trip point, σ of the filament distribution | 5.075 to 5.929 | lowest at fs 125 °C 3/0 V, highest at ss −40 °C 3.6/0 V |
 | Trip point as filament resistance | 349 kΩ to 635 kΩ | |
-| Current of the 3.75σ filament | 2.21 µA to 4.88 µA | ss −40 °C 3/0 V to fs 125 °C 3/0 V |
+| Current of the 3.75σ filament | 2.21 µA to 4.88 µA | ss −40 °C 3/0 V to ff 125 °C 3.6/0 V |
 | Margin of that filament to the trip, in current | ×2.17 least | fs 125 °C 3/0 V |
 | Margin of that filament to the trip, in σ | 1.33 least | fs 125 °C 3/0 V |
 | Unprogrammed leakage, 63 formed neighbours | 3.9 pA to 2.42 nA | ss −40 °C to ff 125 °C 3.6/0 V |
@@ -132,7 +141,7 @@ falls; 3.75σ is the one-sided quantile of one cell in 11,264.
 
 **Reading the margins.** The two sides are not symmetric and are not meant
 to be. The programmed side is a spread that the assumed distribution puts at
-×11 per σ; the unprogrammed side is a leakage the stock model makes small.
+×2.0 per σ; the unprogrammed side is a leakage the stock model makes small.
 The trip is placed where the assumed tail clears with a factor of two in
 current at the worst corner and the leakage is three orders below the
 reference. Under the assumed distribution a programmed cell reads
@@ -173,9 +182,9 @@ delay and are #932's.
 The decision itself is made within about 0.5 µs of the edge at every corner
 (`DO` when `RDY` rises equals `DO` at the end of the window at 120 of 120);
 the timer accounts for nearly all of `t_RD`. The
-same word reads alike with `VPP` off and on at 120 of 120 corners, and the
-formed bit reads programmed through the `VPP` fall and with the pin floating
-at 120 of 120. The pin rests at up to 24 mV when left floating. The timer's
+same word reads alike with `VPP` off and on at 60 of 60 corners that drive it
+(the other 60 hold it at 0 V throughout), and the formed bit reads programmed
+through the `VPP` fall and with the pin floating at 60 of 60. The pin rests at up to 24 mV when left floating. The timer's
 inverter trips near 0.47 `VDD`; a weaker `PMOS` in it would shorten the slow
 corner and is not adopted until #931 repeats the figure with extracted
 capacitances.
@@ -235,7 +244,8 @@ record sets none of them.
 - **SI-1: filament tail beyond the model.** The trip is placed by an assumed
 spread. A measured spread with a heavier tail moves the trip point's
 quantile, not the circuit: `R_REF` is the one number to change, and 600
-squares leaves 240 kΩ to the 3.75σ cell at the lowest corner.
+squares (600 kΩ, a 349 kΩ trip at the lowest corner)
+leaves 211 kΩ to the 138 kΩ 3.75σ cell.
 - **SI-2: the stressed-unprogrammed tail.** `I_leak` is the stock model's
 figure for unstressed junctions. The margin is ×738; the tail that would
 consume it is not modelled.

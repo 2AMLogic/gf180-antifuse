@@ -22,6 +22,14 @@ It forces the filament states like its parent and establishes no filament
 distribution, no retention and no yield: every probability is arithmetic on
 the assumed constants of `design/breakdown/breakdown_params.spice`.
 
+**The committed record predates the current bench.** It was made with the
+bank's `RDY` port unconnected, the reference and two slices wired by the bench
+and a −3σ filament formed in the read. The bench now instantiates
+`compact_sense` (bits 2 to 21 follow bit 1's sense input), times `RD` to the
+bank's `RDY` and forms the +3.75σ filament. No record of that bench is
+committed yet. The `VPP` off/on and falling-rail counts in the old record were
+corrected from 120 to the 60 corners that drive `VPP`.
+
 ## The circuit
 
 Per bit, a source follower holds the sense input at `VCLAMP − Vgs`, about
