@@ -38,6 +38,10 @@ the stack registration ``metal_stack_graph``, the placed-pin lookup
 ``placed_pins`` and the open/short grouping ``opens_and_shorts``, which each
 kept a private copy of; the standalone verifier reads klayout.rdb too, so
 the stub covers that module as well.
+Issue #976: the routers no longer bind the via dimensions (``VIA_CUT``,
+``VIA_PAD``), nor Via2 in the macro router; none of the three was read
+there. Each is asserted absent instead ("!helper"), so a router that binds
+one again, as a dead import or a private copy, still fails.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -51,14 +55,16 @@ ARRAY = LAYOUT / "array_32x32"
 CORE = LAYOUT / "array_core"
 HELPERS = LAYOUT / "gds_helpers.py"
 
-# The stack numbers, widths and via dimensions the shared emitter and escape name.
-ROUTER_STACK = ("M2", "VIA2", "M3", "VIA3", "M4", "VIA4", "M5",
-                "M4_W", "M5_W", "SUPPLY_W", "VIA_CUT", "VIA_PAD")
+# The stack numbers and widths the shared emitter and escape name; the standalone
+# router alone still names Via2, for the via arrays of its pad halo.
+ROUTER_STACK = ("M2", "M3", "VIA3", "VIA4", "M4", "M5",
+                "M4_W", "M5_W", "SUPPLY_W")
 
 # (script, the directory a launcher puts on sys.path before the script runs, the
 # shared names the script binds; "helper as alias" where a script keeps its own
-# wrapper of the same name, or "helper as Class.attr" where the name is reached
-# through the script's own class)
+# wrapper of the same name, "helper as Class.attr" where the name is reached
+# through the script's own class, "!helper" for a shared name the script must
+# not bind at all)
 SCRIPTS = (
     (LAYOUT / "array_addressing/generate.py", None, ("add_leaf", "check_stream", "via", "wire", "write_gds")),
     (LAYOUT / "demo_legs/generate.py", None, ("add_leaf", "check_stream", "read_top_pins",
@@ -72,10 +78,12 @@ SCRIPTS = (
     (LAYOUT / "antifuse_macro/generate.py", None, ("check_stream", "import_cell", "place_bbox_origin", "write_gds")),
     (LAYOUT / "run3_standalone/generate.py", None, ("import_cell", "place_bbox_origin")),
     (LAYOUT / "antifuse_macro/macro_routing.py", LAYOUT / "antifuse_macro",
-     (*ROUTER_STACK, "OrthogonalEmitter as MacroRouter", "connect_arr_to_m5_trunk as m5_trunk_hookup",
+     (*ROUTER_STACK, "!VIA2", "!VIA_CUT", "!VIA_PAD",
+      "OrthogonalEmitter as MacroRouter", "connect_arr_to_m5_trunk as m5_trunk_hookup",
       "escape_array_pins", "read_subcell_pins", "route_select_channels", "snap_grid as _r")),
     (LAYOUT / "run3_standalone/standalone_routing.py", LAYOUT / "run3_standalone",
-     (*ROUTER_STACK, "OrthogonalEmitter as Router.__base__", "connect_arr_to_m5_trunk as m5_trunk_hookup",
+     (*ROUTER_STACK, "VIA2", "!VIA_CUT", "!VIA_PAD",
+      "OrthogonalEmitter as Router.__base__", "connect_arr_to_m5_trunk as m5_trunk_hookup",
       "escape_array_pins", "read_subcell_pins", "route_select_channels", "snap_grid as _r")),
     (LAYOUT / "antifuse_macro/verify.py", None, ("metal_stack_graph", "opens_and_shorts", "placed_pins")),
     (LAYOUT / "run3_standalone/verify.py", None, ("metal_stack_graph", "opens_and_shorts", "placed_pins")),
@@ -101,6 +109,9 @@ script = load_module(sys.argv[2], "gds_helpers_import_smoke")
 helpers = sys.modules["gds_helpers"]
 assert Path(helpers.__file__).resolve() == Path(sys.argv[4]), helpers.__file__
 for name in sys.argv[5:]:
+    if name.startswith("!"):
+        assert not hasattr(script, name[1:]), f"{name[1:]} is bound"
+        continue
     helper, _, alias = name.partition(" as ")
     bound = script
     for part in (alias or helper).split("."):

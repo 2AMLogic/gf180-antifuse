@@ -160,7 +160,6 @@ def blk_cox() -> str:
     rows = []
     for label, vals in COX.items():
         tox = [EPS_R * EPS0 / (v * 1e-3) for v in vals]
-        n = 2 if label.startswith("thick") else 1
         v1 = [V_OFF + t * E0 for t in tox]  # median field at TREF is E0 by definition
         rows.append([label, "/".join(g(v) for v in vals), "/".join(g(t * 1e9) for t in tox), "/".join(g(v) for v in v1)])
     return table(["Oxide", "Cox min/typ/max (fF/um^2)", "tox = eps_r*eps0/Cox (nm)", "median V_bd(1 us) = V_off + E0*tox, E0 held fixed (V)"], rows)

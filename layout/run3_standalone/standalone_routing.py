@@ -30,8 +30,6 @@ from gds_helpers import (  # noqa: E402
     VIA2,
     VIA3,
     VIA4,
-    VIA_CUT,
-    VIA_PAD,
     OrthogonalEmitter,
     connect_arr_to_m5_trunk as m5_trunk_hookup,
     escape_array_pins,
