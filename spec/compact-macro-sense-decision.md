@@ -25,11 +25,15 @@ programming disturb (#927) and filament retention, which no record models.
 
 **Evidence pending.** The record cited here was made before the bank's `RDY`
 port was connected: it wires the reference and two slices itself and forms a
-−3σ filament in the read transient. Its `t_RD`, read-decision and terminal
+−3σ filament in the read transient. It also leaves out the seven disabled
+column switches on each sense input, so its leakage and margin figures are low
+on load, and it starts no read with `VPP` already floating. Its `t_RD`, read-decision and terminal
 figures are therefore not evidence for the 22-slice bank's public ports, and
 `compact_sense.spice` as it now stands has no PVT record. A new run of the
-bench, which instantiates the bank and forms the +3.75σ filament, must replace
-those figures before ratification.
+bench, which instantiates the bank, loads all eight columns, forms the +3.75σ
+filament and reads after the rail floats, must replace those figures before
+ratification. The statement that a decision settles within about 0.5 µs is
+not supported for the bank either.
 
 **Basis.** Statements about this tree were read at `b5fac88` on 2026-12-27;
 re-verify before relying on one.

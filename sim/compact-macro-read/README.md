@@ -26,8 +26,11 @@ the assumed constants of `design/breakdown/breakdown_params.spice`.
 bank's `RDY` port unconnected, the reference and two slices wired by the bench
 and a −3σ filament formed in the read. The bench now instantiates
 `compact_sense` (bits 2 to 21 follow bit 1's sense input), times `RD` to the
-bank's `RDY` and forms the +3.75σ filament. No record of that bench is
-committed yet. The `VPP` off/on and falling-rail counts in the old record were
+bank's `RDY` and forms the +3.75σ filament. It also loads each sense input
+with the seven disabled column switches, adds an inhibited column with an
+intact cell to the addressed word (bit 2; bits 3 to 21 follow bit 1) and, after
+the program session, starts a fourth read with the pin already floating. No
+record of that bench is committed yet. The `VPP` off/on and falling-rail counts in the old record were
 corrected from 120 to the 60 corners that drive `VPP`.
 
 ## The circuit
@@ -48,7 +51,7 @@ reasons; `design/compact_macro/gen_compact_sense.py` emits the sources and
 | Bench | Stimulus | What is measured |
 |---|---|---|
 | `dist` | DC sweep of the addressed filament from intact (below −0.5σ) to 6.5σ in 0.05σ steps; the array in its read state with 63 formed neighbours on the bit line and 21 on the word, the worst unprogrammed pattern | `strip`, the σ at which `DO` falls; `I_leak` and `I_ref` at intact; `DO` and the current at 0, 2, 3, 3.5, 3.75, 4, 4.5, 5, 5.5 and 6σ; `V_BL`, `VCLAMP`, `CSR`, `PL`; every pair of every sense device |
-| `read` | Read with `VPP` off (2 to 9 µs), `VPP` ramping, read with it on (12.5 to 19.5 µs), a 4 µs program pulse that forms the bit at its −3σ filament, read through the `VPP` fall and with the pin disconnected (25.5 to 36 µs); 36.5 µs | `t_RD` per read (`RD` at 1.5 V to `RDY` at 1.5 V); `DO` of the bit and of a formed peer when `RDY` rises and at the end of each window; `V_BL`, `PL`, `I_bit`, `I_ref`; the bit line's approach at 0.5, 1, 2 and 3 µs; the pin when floating; every pair of every sense device |
+| `read` | Read with `VPP` off (2 to 9 µs), `VPP` ramping, read with it on (12.5 to 19.5 µs), a 4 µs program pulse that forms the bit at its +3.75σ filament, read through the `VPP` fall and with the pin disconnected (25.5 to 36 µs), then a read started with the pin floating (37 to 44 µs); 44.5 µs | `t_RD` per read (`RD` at 1.5 V to `RDY` at 1.5 V); `DO` of the bit and of a formed peer when `RDY` rises and at the end of each window; `V_BL`, `PL`, `I_bit`, `I_ref`; the bit line's approach at 0.5, 1, 2 and 3 µs; the pin when floating; every pair of every sense device |
 | `dist` MC | `dist` at three points with `.param sw_stat_mismatch=1`: typical 27 °C 3.3 V, ss −40 °C 3.0 V, ff 125 °C 3.6/8.5 V; `monte_carlo` {n = 100, seed = 20261227, vary = "mismatch"} | the same readings per sample |
 
 Both benches cross typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C with
@@ -132,7 +135,9 @@ The simulated ones are skipped where klt, ngspice or gf180mcuD is missing.
 
 A missing row, nonconvergence diagnostic, failed analysis, missing or
 nonfinite reading cannot pass. A repeated or unplanned corner invalidates the
-report. Every planned corner stays in the ledger. Only the sense devices'
+report. Every planned corner stays in the ledger. A run
+that lacks any planned corner or sample in margin says its claim is not
+established and supersedes nothing. Only the sense devices'
 pairs are graded, against 6 V; the MIM capacitor has no screen. The PDK's
 resistor mismatch is disabled, so the Monte Carlo samples MOS mismatch only.
 
