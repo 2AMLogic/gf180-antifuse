@@ -240,18 +240,22 @@ def operating_points(rows):
 
 
 #: The formed-bit fall benches and what the selected MID well diode is in each.
-FORMED_BIT = ("lossb", *bench.SENSITIVITY_KINDS, bench.HELD_KIND)
+FORMED_BIT = ("lossb", *bench.TOLERANCE_KINDS, *bench.SENSITIVITY_KINDS, bench.HELD_KIND)
+#: Benches shown in their own peak column, apart from the stock-diode columns.
+SIDE_COLUMNS = (*bench.SENSITIVITY_KINDS, bench.HELD_KIND)
 #: Probes read in amperes; the others compared between the cards are volts.
 CURRENT_PROBES = ("peak", "program", "read_current", "idle")
 WELL_CARD = {
     "lossb": "stock",
+    **{k: f"stock {bench.STEP_TOLERANCE[k]}" for k in bench.TOLERANCE_KINDS},
     "lossbs": "fcs",
     "lossbc": "cjsw",
     bench.HELD_KIND: "held",
 }
 COLUMN_LABEL = {
     "dc": "DC", "tran": "Pulse", "loss": "Loss", "lossf": "lossf",
-    "lossb": "lossb", "lossbs": "lossbs", "lossbc": "lossbc",
+    "lossb": "lossb", **{k: k for k in bench.TOLERANCE_KINDS},
+    "lossbs": "lossbs", "lossbc": "lossbc",
     bench.HELD_KIND: bench.HELD_KIND,
 }
 
@@ -263,6 +267,7 @@ def peak_columns(results):
         ("DC post", ("dc",), "post_"),
         ("Pulse", ("tran",), ""),
         ("Supply loss", bench.STOCK_LOSS_KINDS, ""),
+        *[(f"{k} stock tolerance", (k,), "") for k in bench.TOLERANCE_KINDS],
         ("lossbs sensitivity", ("lossbs",), ""),
         ("lossbc sensitivity", ("lossbc",), ""),
         (f"{bench.HELD_KIND} held", (bench.HELD_KIND,), ""),
@@ -363,14 +368,22 @@ def render(prov, results, limits, versions, hashes, failures=None):
             "Supply loss takes the stock-diode benches only; lossbs and lossbc, each with one "
             "parameter of the selected MID well diode changed, are sensitivity measurements in "
             "their own columns, and lossbp is the stock card with that well held short of the "
-            "card's charge step. The last two columns give the largest reading of the formed-bit "
-            "benches and that corner. It does not stand for the stock card where that card stops. "
+            "card's charge step. The stock-tolerance columns are the stock card unchanged, with "
+            "only the solver's convergence tolerances relaxed so the transient crosses that step; "
+            "they are the stock card where it completes at the default tolerance to within the "
+            "tolerance, and provisional elsewhere. The last two columns give the largest reading of "
+            "the formed-bit benches and that corner. It does not stand for the stock card where "
+            "that card stops and no tolerance bench completes. "
             "A dash means no complete measurement."
         ),
         "",
     ]
     columns = peak_columns(results)
-    stock = [c for c in columns if c[0] not in ("lossbs sensitivity", "lossbc sensitivity", f"{bench.HELD_KIND} held")]
+    stock = [
+        c for c in columns
+        if c[0] not in ("lossbs sensitivity", "lossbc sensitivity", f"{bench.HELD_KIND} held")
+        and not c[0].endswith(" stock tolerance")
+    ]
     lines.append(
         "| Device and pair | Screen V | "
         + " | ".join(c[0] for c in columns)
@@ -591,8 +604,10 @@ def formed_bit_tables(results):
             "measurements: the ordering of the cards' differential capacitances does not order "
             "their charge or the voltages in the coupled circuit. `lossbp` keeps the stock card "
             "and holds that well 2 mV short of the step, so it is a different circuit once the "
-            "clamp acts. It is a sensitivity measurement too: where the stock card stops, its "
-            "stress is unresolved."
+            "clamp acts. It is a sensitivity measurement too. `lossbt` and `lossbx` keep the "
+            "stock card and the circuit and relax only the solver's convergence tolerances, so "
+            "the transient crosses the step; where the stock card completes at the default "
+            "tolerance they repeat it to within the tolerance, and elsewhere they are provisional."
         ),
         "",
         (
@@ -749,7 +764,7 @@ def ledger(results):
         header += ["Pulse V", "Pulse peak µA"]
     if any(k in results for k in bench.STOCK_LOSS_KINDS):
         header += ["Loss test peak µA"]
-    for k in (*bench.SENSITIVITY_KINDS, bench.HELD_KIND):
+    for k in (*bench.TOLERANCE_KINDS, *bench.SENSITIVITY_KINDS, bench.HELD_KIND):
         if k in results:
             header += [f"{k} peak µA"]
     if bench.HELD_KIND in results:
@@ -785,7 +800,7 @@ def ledger(results):
             ]
         if any(k in results for k in bench.STOCK_LOSS_KINDS):
             data.append(max(loss) * 1e6 if loss else None)
-        for k in (*bench.SENSITIVITY_KINDS, bench.HELD_KIND):
+        for k in (*bench.TOLERANCE_KINDS, *bench.SENSITIVITY_KINDS, bench.HELD_KIND):
             if k in results:
                 data.append(values[k]["peak"] * 1e6 if values.get(k) else None)
         if bench.HELD_KIND in results:
@@ -800,8 +815,14 @@ def ledger(results):
 
 #: Published runs read beside this run: the stock card's complete corners and
 #: the fcs card's grid. Each is re-graded as its own record graded it.
-LANDED = {"lossb": "20261226-181922-78dff8a", "lossbs": "20261226-193113-0ec9916"}
-HELD, FCS, STOCK = bench.HELD_KIND, "lossbs", "lossb"
+LANDED = {
+    "lossb": "20261226-181922-78dff8a",
+    "lossbs": "20261226-193113-0ec9916",
+    "lossbc": "20261226-185040-1a6d61e",
+}
+HELD, FCS, CJSW, STOCK = bench.HELD_KIND, "lossbs", "lossbc", "lossb"
+#: Direct evidence, the stock card under the relaxed tolerance, or neither.
+DIRECT, TOLERANCE, UNRESOLVED = "direct", "tolerance", "unresolved"
 
 
 def grid_corners():
@@ -821,21 +842,47 @@ def screens(values, limits):
     return found
 
 
-def reconcile(stock, limits):
+def reconcile(stock, limits, tolerance=None):
     """The stock card's formed-bit fall over the grid, one row per planned corner.
 
-    ``stock`` maps a corner to its readings. A corner is ``direct`` where the
-    stock card completes and ``unresolved`` where it does not: a modified card
-    or a clamped well is not a reading of the stock card, nor a bound on it.
+    ``stock`` maps a corner to its readings at the default tolerance and
+    ``tolerance`` maps a step-tolerance bench to ``{corner: readings}``. A
+    corner is ``direct`` where the stock card completes at the default
+    tolerance, ``tolerance`` where a stock-tolerance bench completes it, and
+    ``unresolved`` where neither does: a modified card or a clamped well is
+    not a reading of the stock card. A tolerance row carries the readings of
+    the first tolerance bench that completes it, the benches that did and the
+    largest difference between two of them over the probes they share.
     """
+    tolerance = tolerance or {}
     rows = []
     for k in grid_corners():
         values = stock.get(k)
-        if values is None:
-            rows.append({"corner": k, "evidence": "unresolved"})
+        if values is not None:
+            over = [p for p, limit in screens(values, limits).items() if values[p] > limit]
+            rows.append({"corner": k, "evidence": DIRECT, "values": values, "over": over})
             continue
+        found = [(kind, readings[k]) for kind, readings in tolerance.items() if k in readings]
+        if not found:
+            rows.append({"corner": k, "evidence": UNRESOLVED})
+            continue
+        values = found[0][1]
         over = [p for p, limit in screens(values, limits).items() if values[p] > limit]
-        rows.append({"corner": k, "evidence": "direct", "values": values, "over": over})
+        rows.append({
+            "corner": k,
+            "evidence": TOLERANCE,
+            "values": values,
+            "over": over,
+            "kinds": [kind for kind, _ in found],
+            "agree": max(
+                (
+                    abs(a[p] - b[p])
+                    for (_, a), (_, b) in itertools.combinations(found, 2)
+                    for p in a.keys() & b.keys()
+                ),
+                default=0.0,
+            ),
+        })
     return rows
 
 
@@ -881,94 +928,122 @@ def limiting_pair(values, limits):
     )
 
 
-def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows):
-    """The record of the stock card's formed-bit fall: direct, else unresolved."""
-    direct = [r for r in rows if r["evidence"] == "direct"]
-    unresolved = [r for r in rows if r["evidence"] == "unresolved"]
+def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, tolerance=None, cjsw=None):
+    """The record of the stock card's formed-bit fall: direct, tolerance or unresolved.
+
+    ``rows`` comes from :func:`reconcile`. ``tolerance`` maps each tolerance
+    bench to ``{corner: readings}``, read beside the fcs and cjsw cards.
+    """
+    tolerance = tolerance or {}
+    cjsw_rows = readings(cjsw or [])
+    direct = [r for r in rows if r["evidence"] == DIRECT]
+    stepped = [r for r in rows if r["evidence"] == TOLERANCE]
+    unresolved = [r for r in rows if r["evidence"] == UNRESOLVED]
     fcs_rows = readings(fcs)
     held_rows = readings(held)
     over = sum(bool(r["over"]) for r in direct)
+    stepped_over = sum(bool(r["over"]) for r in stepped)
+    kinds = [k for k in bench.TOLERANCE_KINDS if k in tolerance]
     lines = [
         f"# Formed-bit fall: stock card over the grid, with `{prov['run']}`",
         "",
         (
             "The stock `diode_nw2ps_06v0` card of the selected MID well stops with a timestep "
-            "error at some corners in ngspice 47. This record lists the corners where the "
-            "stock card completes and those where it is unresolved, over the whole 240-point "
-            "grid. The fcs card and the held bench are shown beside an unresolved corner as "
-            "sensitivity readings; neither bounds the stock card. Schematic voltage screens "
-            "only; no yield or silicon rating claim."
+            "error at some cold corners in ngspice 47, at the sidewall capacitance's "
+            "linearization point, where the card's charge steps. This record lists every corner "
+            "of the 240-point grid as direct, where the stock card completes at the default "
+            "tolerance; as step tolerance, where the same card and circuit complete with only "
+            "the solver's convergence tolerances relaxed ("
+            + "; ".join(f"`{k}` {bench.STEP_TOLERANCE[k]}" for k in kinds)
+            + "); or as unresolved. The fcs and cjsw cards and the held bench are shown beside "
+            "each step-tolerance corner as sensitivity readings. Schematic voltage screens only; "
+            "no yield or silicon rating claim."
         ),
         "",
-        f"- Run by Loom agents for #925. The held bench `{HELD}` is run `{prov['run']}`, "
+        f"- Run by Loom agents for #925. The step-tolerance benches are run `{prov['run']}`, "
         f"dirty tree = {prov['dirty']}, ngspice {', '.join(versions) or 'not reported'}.",
         f"- Landed reports, re-graded: stock card `{STOCK}` in `{LANDED[STOCK]}`; "
-        f"fcs card `{FCS}` in `{LANDED[FCS]}`.",
+        f"fcs card `{FCS}` in `{LANDED[FCS]}`; cjsw card `{CJSW}` in `{LANDED[CJSW]}`.",
         f"- gf180mcuD at open_pdks `{prov['revision']}`; `{prov['klt']}`, backend `{prov['backend']}`.",
         f"- [Generated bench](../run_experiment.py) SHA-256 `{prov['driver']}`. "
-        "[Method](../README.md#the-stock-cards-charge-step).",
+        "[Method](../README.md#the-formed-bit-supply-loss-at-40-c).",
         "",
         "## Coverage",
         "",
         "| Evidence | Corners | In screen | Over |",
         "|---|---:|---:|---:|",
         f"| Direct stock card | {len(direct)} | {len(direct) - over} | {over} |",
+        f"| Stock card, step tolerance | {len(stepped)} | {len(stepped) - stepped_over} | {stepped_over} |",
         f"| Unresolved | {len(unresolved)} | — | — |",
-        f"| **All planned** | {len(rows)} | {len(direct) - over} | {over} |",
+        f"| **All planned** | {len(rows)} | "
+        f"{len(direct) - over + len(stepped) - stepped_over} | {over + stepped_over} |",
         "",
         (
-            f"Of {len(rows)} planned corners, {len(direct)} are direct and {len(unresolved)} "
-            "are unresolved. Every unresolved corner is in the ledger below."
+            f"Of {len(rows)} planned corners, {len(direct)} are direct, {len(stepped)} are "
+            f"step tolerance and {len(unresolved)} are unresolved. The step-tolerance margins "
+            "are provisional: they are the stock card's, read under a relaxed convergence "
+            "tolerance whose effect on a completed corner the checks below measure."
         ),
         "",
-        "## Terminal pairs over the direct corners",
+        "## Terminal pairs over the stock card's corners",
         "",
         (
-            "Every screened pair, the largest stock-card reading over the direct corners and "
-            "the corner it occurred at. Margin is the screen less the reading. These maxima do "
-            "not cover the unresolved corners."
+            "Every screened pair, the largest direct stock-card reading over the direct corners "
+            "and the largest step-tolerance reading over the step-tolerance corners, each with "
+            "the corner it occurred at. Margin is the screen less the larger of the two over "
+            "the corners each kind of evidence covers; a pair without step-tolerance corners "
+            "has no such reading. The unresolved corners, if any, are not covered."
         ),
         "",
-        "| Pair | Screen V | Worst V | Margin V | Corner |",
-        "|---|---:|---:|---:|---|",
+        "| Pair | Screen V | Direct V | Corner | Step tolerance V | Corner | Margin V | Evidence |",
+        "|---|---:|---:|---|---:|---|---:|---|",
     ]
 
-    def worst(name):
+    def worst(group, name):
         return max(
-            ((r["values"][name], r["corner"]) for r in direct if name in r["values"]),
+            ((r["values"][name], r["corner"]) for r in group if name in r.get("values", {})),
             key=lambda x: x[0],
             default=None,
         )
 
     for name, limit in limits.items():
-        found = worst(name)
-        if found:
-            lines.append(
-                f"| {name} | {limit:g} | {found[0]:.6g} | {limit - found[0]:.4g} | "
-                f"{corner_key(found[1])} |"
-            )
-        else:
-            lines.append(f"| {name} | {limit:g} | — | — | — |")
+        a, b = worst(direct, name), worst(stepped, name)
+        found = [x for x in (a, b) if x]
+        top = max(found, key=lambda x: x[0]) if found else None
+        cells = [
+            f"{limit:g}",
+            f"{a[0]:.6g}" if a else "—",
+            corner_key(a[1]) if a else "—",
+            f"{b[0]:.6g}" if b else "—",
+            corner_key(b[1]) if b else "—",
+            f"{limit - top[0]:.4g}" if top else "—",
+            (DIRECT if top is a else TOLERANCE) if top else "—",
+        ]
+        lines.append("| " + name + " | " + " | ".join(cells) + " |")
     lines += [
         "",
-        "## Direction and junctions over the direct corners",
+        "## Direction and junctions over the stock card's corners",
         "",
         (
             "Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on the "
             "drain-extended devices, the largest forward junction voltage per MOS and well "
-            "(`fwd`, no qualified limit), and the pin-current and supply probes. Currents are "
-            "in µA."
+            "(`fwd`, no qualified limit), and the pin-current and supply probes, each over the "
+            "direct and the step-tolerance corners. Currents are in µA."
         ),
         "",
-        "| Probe | Worst | Corner |",
-        "|---|---:|---|",
+        "| Probe | Direct | Corner | Step tolerance | Corner |",
+        "|---|---:|---|---:|---|",
     ]
-    probes = sorted({p for r in direct for p in r["values"] if p.endswith(("rev", "fwd"))})
+    probes = sorted({p for r in rows for p in r.get("values", {}) if p.endswith(("rev", "fwd"))})
     for name in [*probes, "peak", "float", "pl_float", "pl_off", "wl_off", "blmax", "inhmax"]:
-        found = worst(name)
-        if found:
-            scale = 1e6 if name in CURRENT_PROBES else 1
-            lines.append(f"| {name} | {found[0] * scale:.6g} | {corner_key(found[1])} |")
+        a, b = worst(direct, name), worst(stepped, name)
+        scale = 1e6 if name in CURRENT_PROBES else 1
+        lines.append(
+            f"| {name} | " + " | ".join(
+                [f"{a[0] * scale:.6g}" if a else "—", corner_key(a[1]) if a else "—",
+                 f"{b[0] * scale:.6g}" if b else "—", corner_key(b[1]) if b else "—"]
+            ) + " |"
+        )
     lines += [
         "",
         "## The selected MID well's forward voltage",
@@ -979,13 +1054,16 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows):
             "completes, and the held bench's peak clamp current."
         ),
         "",
-        "| Process °C | Stock card V | fcs card V | Held V | Clamp µA | Stock unresolved |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Process °C | Stock card V | "
+        + " | ".join(f"{k} V" for k in kinds)
+        + " | fcs card V | cjsw card V | Held V | Clamp µA | Stock unresolved |",
+        "|---|---:|" + "---:|" * (len(kinds) + 4) + "---:|",
     ]
+    sources = [stock_rows, *(tolerance[k] for k in kinds), fcs_rows, cjsw_rows, held_rows]
     for process in corners.MOS_CORNERS:
         for temp in sorted(bench.GRID_TEMPS_C):
             cells = []
-            for source in (stock_rows, fcs_rows, held_rows):
+            for source in sources:
                 data = max(
                     ((v["mwellfwd"], k) for k, v in source.items() if k[:2] == (process, temp)),
                     key=lambda x: x[0],
@@ -999,71 +1077,127 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows):
             cells.append("—" if clamp is None else f"{clamp:.6g}")
             cells.append(str(sum(r["corner"][:2] == (process, temp) for r in unresolved)))
             lines.append(f"| {process} {temp:g} | " + " | ".join(cells) + " |")
-    common = sorted(stock_rows.keys() & fcs_rows.keys())
-    excess = max(
-        (
-            (stock_rows[k][p] - fcs_rows[k][p], p, k)
-            for k in common
-            for p in stock_rows[k]
-            if p not in CURRENT_PROBES
-        ),
-        key=lambda x: x[0],
-        default=None,
-    )
-    checked = sorted(stock_rows.keys() & held_rows.keys())
-    beside = max(
-        (
-            (abs(held_rows[k][p] - stock_rows[k][p]), p, k)
-            for k in checked
-            for p in stock_rows[k]
-        ),
-        key=lambda x: x[0],
-        default=None,
-    )
-    lines += [
-        "",
-        "## Checks",
-        "",
-        "| Check | Corners | Result |",
-        "|---|---:|---|",
-        f"| Stock card above the fcs card, any probe read in volts | {len(common)} | "
-        + (
-            f"largest {excess[0]:.6g} V, {excess[1]} at {corner_key(excess[2])}"
-            if excess and excess[0] > 0
-            else "none"
-        )
-        + " |",
-        f"| Held bench beside a direct stock corner | {len(checked)} | "
-        + (
-            f"largest difference {beside[0]:.6g} V, {beside[1]} at {corner_key(beside[2])}"
-            if beside and beside[0] > 1e-12
-            else "identical on every probe" + (f" to within {beside[0]:.3g} V" if beside else "")
-        )
-        + " |",
-        "",
-        "## Unresolved corners",
-        "",
-        (
-            "Every corner without a completed stock-card transient. Each column pair is that "
-            "bench's screened pair with the least margin and its reading, `—` where the bench "
-            "has no complete reading. These are not stock-card results or bounds."
-        ),
-        "",
-        "| Process °C VDD VPP | fcs limiting pair | fcs V | Held limiting pair | Held V | Clamp µA |",
-        "|---|---|---:|---|---:|---:|",
-    ]
-    for r in unresolved:
-        k = r["corner"]
-        cells = [corner_key(k)]
-        for source in (fcs_rows, held_rows):
-            if k in source:
-                name = limiting_pair(source[k], limits)[0]
-                cells += [name, f"{source[k][name]:.6g}"]
-            else:
-                cells += ["—", "—"]
-        cells.append(f"{held_rows[k]['mwhold'] * 1e6:.6g}" if k in held_rows else "—")
-        lines.append("| " + " | ".join(cells) + " |")
+    lines += tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, stepped)
+    if unresolved:
+        lines += [
+            "",
+            "## Unresolved corners",
+            "",
+            (
+                "Every corner without a completed stock-card transient at either tolerance. Each "
+                "column pair is that bench's screened pair with the least margin and its reading. "
+                "These are not stock-card results."
+            ),
+            "",
+            "| Process °C VDD VPP | fcs limiting pair | fcs V | Held limiting pair | Held V | Clamp µA |",
+            "|---|---|---:|---|---:|---:|",
+        ]
+        for r in unresolved:
+            k = r["corner"]
+            cells = [corner_key(k)]
+            for source in (fcs_rows, held_rows):
+                if k in source:
+                    name = limiting_pair(source[k], limits)[0]
+                    cells += [name, f"{source[k][name]:.6g}"]
+                else:
+                    cells += ["—", "—"]
+            cells.append(f"{held_rows[k]['mwhold'] * 1e6:.6g}" if k in held_rows else "—")
+            lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
+
+
+def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, stepped):
+    """What the relaxed tolerance does, and where the stock card's step-tolerance reading sits."""
+    kinds = [k for k in bench.TOLERANCE_KINDS if k in tolerance]
+    lines = ["", "## Checks", "", "| Check | Corners | Result |", "|---|---:|---|"]
+    pairs = list(itertools.combinations(kinds, 2))
+    for a, b in pairs:
+        common = sorted(tolerance[a].keys() & tolerance[b].keys())
+        found = max(
+            ((abs(tolerance[a][k][p] - tolerance[b][k][p]), p, k) for k in common for p in tolerance[a][k]),
+            key=lambda x: x[0],
+            default=None,
+        )
+        lines.append(
+            f"| Two tolerance pairs, `{a}` against `{b}` | {len(common)} | "
+            + (
+                f"identical on every probe" if found and found[0] == 0
+                else f"largest difference {found[0]:.6g}, {found[1]} at {corner_key(found[2])}"
+                if found else "—"
+            )
+            + " |"
+        )
+    # The tolerance's effect where the default-tolerance stock card completes.
+    for k in kinds:
+        common = sorted(stock_rows.keys() & tolerance[k].keys())
+        found = max(
+            ((abs(tolerance[k][c][p] - stock_rows[c][p]), p, c) for c in common for p in stock_rows[c]),
+            key=lambda x: x[0],
+            default=None,
+        )
+        lines.append(
+            f"| `{k}` against the direct stock card | {len(common)} | "
+            + (
+                f"largest difference {found[0]:.6g} V, {found[1]} at {corner_key(found[2])}"
+                if found else "—"
+            )
+            + " |"
+        )
+    # Where the stock card stops: between the two sensitivity cards on the well?
+    keys = [r["corner"] for r in stepped]
+    for name, source in (("fcs", fcs_rows), ("cjsw", cjsw_rows)):
+        common = [k for k in keys if k in source]
+        below = sum(
+            tolerance[kinds[0]][k]["mwellfwd"] < source[k]["mwellfwd"] for k in common
+        )
+        found = max(
+            (
+                (abs(tolerance[kinds[0]][k][p] - source[k][p]), p, k)
+                for k in common
+                for p in tolerance[kinds[0]][k]
+            ),
+            key=lambda x: x[0],
+            default=None,
+        )
+        lines.append(
+            f"| Step-tolerance well forward voltage below the {name} card | {len(common)} | "
+            + f"{below}; "
+            + (
+                f"largest difference on any probe {found[0]:.6g}, {found[1]} at {corner_key(found[2])}"
+                if found else "—"
+            )
+            + " |"
+        )
+    if stepped:
+        lines += [
+            "",
+            "## Step-tolerance corners",
+            "",
+            (
+                "Every corner the stock card completes only under the relaxed tolerance. Each "
+                "row gives that bench's screened pair with the least margin and its reading, its "
+                "margin, the selected MID well's forward voltage under each tolerance pair and "
+                "under the two sensitivity cards, and the largest difference between the "
+                "tolerance pairs. These margins are provisional."
+            ),
+            "",
+            "| Process °C VDD VPP | Limiting pair | V | Margin V | "
+            + " | ".join(f"mwellfwd {k} V" for k in kinds)
+            + " | mwellfwd fcs V | mwellfwd cjsw V | Tolerance pairs differ by |",
+            "|---|---|---:|---:|" + "---:|" * (len(kinds) + 3) + "|",
+        ]
+        for r in stepped:
+            k = r["corner"]
+            name, margin = limiting_pair(r["values"], limits)
+            cells = [
+                corner_key(k), name, f"{r['values'][name]:.6g}", f"{margin:.4g}",
+                *[f"{tolerance[kind][k]['mwellfwd']:.6g}" for kind in kinds],
+                f"{fcs_rows[k]['mwellfwd']:.6g}" if k in fcs_rows else "—",
+                f"{cjsw_rows[k]['mwellfwd']:.6g}" if k in cjsw_rows else "—",
+                f"{r['agree']:.3g}",
+            ]
+            lines.append("| " + " | ".join(cells) + " |")
+    return lines
 
 
 def main():
@@ -1105,12 +1239,14 @@ def main():
             parser.error(f"publish {path.name} before reconciling it")
         loaded = load(root) if (root / "provenance.json").is_file() else stored_run(args.run_id, repo_root)[0]
         prov, results, limits, versions, _, _ = loaded
-        if HELD not in results:
-            parser.error(f"run {args.run_id} contains no {HELD} bench")
+        tolerance = {k: readings(results[k]) for k in bench.TOLERANCE_KINDS if k in results}
+        if HELD not in results and not tolerance:
+            parser.error(f"run {args.run_id} contains neither {HELD} nor a tolerance bench")
         landed = landed_rows(repo_root)
         stock = readings(landed[STOCK])
         content = reconciled_render(
-            prov, versions, limits, landed[FCS], results[HELD], stock, reconcile(stock, limits)
+            prov, versions, limits, landed[FCS], results.get(HELD, []), stock,
+            reconcile(stock, limits, tolerance), tolerance=tolerance, cjsw=landed.get(CJSW),
         )
         output = path.with_name(f"{path.stem}-reconciled.md")
         if not args.publish:

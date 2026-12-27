@@ -14,22 +14,26 @@ and [`20261226-193113-0ec9916`](../sim/compact-macro-bias/records/20261226-19311
 which run the formed-bit fall over the grid with the stock card and two
 modified cards, `cjsw` and `fcs`, and
 [`20261226-215345-c614bdd`](../sim/compact-macro-bias/records/20261226-215345-c614bdd.md),
-which runs the held bench at −40 °C. The
-[reconciliation](../sim/compact-macro-bias/records/20261226-215345-c614bdd-reconciled.md)
-lists the stock card's direct and unresolved corners. It relaxes, amends
+which runs the held bench at −40 °C, and
+[`20261227-054122-53c2bd3`](../sim/compact-macro-bias/records/20261227-054122-53c2bd3.md),
+which runs the stock card itself at −40 °C under two relaxed convergence
+tolerances. The
+[reconciliation](../sim/compact-macro-bias/records/20261227-054122-53c2bd3-reconciled.md)
+lists every corner as direct, step tolerance or unresolved. It relaxes, amends
 and reinterprets no ratified line of `spec/cell-candidates.md`,
 `spec/architecture.md` or any other record, and takes no exception for 6 V
 overstress. The characterization array, its splits, Run 3 and the ratified
 candidate definitions are unchanged. #926 to #932 build against it.
-**Date**: 2026-12-26
+**Date**: 2026-12-26, amended 2026-12-27 with the step-tolerance record
 **Scope**: Bias scheme, device flavors and sizes in the program path, the
 limiter, and the supply current the pump must give. Not decided here: yield,
 formation kinetics and the oxide voltage's time dependence (#926), disturb
 (#927), read margin and the sense path beyond the isolation switches (#928),
 layout (#929, #930, #933, #934) and the control circuit (#932).
 
-**Basis.** Statements about this tree were read at `bfd1c1e` on 2026-12-26;
-re-verify before relying on one. The `VPP` figures are quoted from #922 and
+**Basis.** Statements about this tree were read at `bfd1c1e` on 2026-12-26, and
+those of the amendment at `53c2bd3` on 2026-12-27; re-verify before relying
+on one. The `VPP` figures are quoted from #922 and
 were not re-checked against the pump repository.
 
 **Kinds of figure in this record.** A **recorded** value is the record's
@@ -47,11 +51,11 @@ plate shunt and the well areas. Assumed values are not gf180 numbers.
 | Scheme | PL-driven. The selected word's plate line rises to `VPP` through a segmented ballast; its word line is driven by a source follower; the addressed BL is sunk and the other 21 BLs of the word sit at a divider from `VDD`. Plate lines are cut per word, so `VPP` reaches one word's 22 cells | 2 |
 | Access device | `nfet_10v0_asym`, 8/0.6 µm in two fingers, drain at CN, on the Candidate 1 thin-oxide capacitor. No 6 V device carries `VPP` alone | 2, 3 |
 | Selectors and level shifters | 6 V devices only, with a 10 V drain-extended NMOS wherever a `VDD`-driven gate sits above `VPP`/2. The high-side switch is two series 6 V PMOS on a shared `VPP`/2 tap. Every gate has a DC drive, on or off | 2 |
-| Ratings | Every graded terminal pair stays inside its screen at every corner the stock card completes: 284 pairs on 69 devices, before and after breakdown, selected and unselected. **Unresolved:** the stock card's formed-bit fall at 52 corners at −40 °C, so no margin in this record is established for it there; two modified cards stay in screen at those corners, which is sensitivity evidence, not a bound. Over the completed corners the tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen | 3, 6 |
+| Ratings | Every graded terminal pair stays inside its screen at every corner: 284 pairs on 69 devices, before and after breakdown, selected and unselected. The stock card's formed-bit fall is direct at 188 corners and completes at the other 52, all at −40 °C, only under a relaxed convergence tolerance, so the margins there are provisional; the relaxation moves a stiff peak by up to 0.11 V. Over the direct corners the tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen; among the 52 the least is 0.25 V | 3, 6 |
 | Limiter | Three 36-square `ppolyf_u_1k_6p0` sections: 83 to 144 kΩ recorded. At least 105 µA into a short at the lowest | 4 |
 | Loss before breakdown | At 8.5 V and 85 °C, 3.3 to 7.2 µV with intact neighbours and 17.7 to 20.6 µV with 21 formed neighbours, at DC. 1 µs after select the intact oxide is 0.01 to 0.48 V below `VPP`, the worst at ss, −40 °C | 4 |
 | Pump current | 39 to 81 µA at DC before breakdown; 118 to 191 µA over the pulse; 153 to 200 µA peak including the edges | 5 |
-| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. With the addressed bit formed, the stock card completes 188 of 240 corners in screen and stops at the other 52, all at −40 °C. **The stock stress there is unresolved** and #925 stays open for it. The `cjsw` and `fcs` cards are in screen at all 240 | 6 |
+| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. With the addressed bit formed, the stock card completes 188 of 240 corners in screen at the default tolerance and the other 52, all at −40 °C, in screen under the step tolerance; those 52 are provisional. The `cjsw` and `fcs` cards are in screen at all 240 | 6 |
 | Higher set point | Not covered. At `VDD` = 3.0 V, 9 V on `VPP` uses the whole 6 V screen of the high-side resistor ends | 4 |
 | Word-select edge | Not faster than 200 ns from 0 to `VDD` or back, until #932 shows otherwise. The feed resistor's margin is 0.12 V at that edge | 2, 3, 8 |
 
@@ -183,16 +187,18 @@ The grid is seven benches over typical, ff, ss, fs and sf at −40, 27, 85 and
 the cell states: intact neighbours and the addressed cell intact, then three
 filament resistances, each with intact and with 21 formed neighbours. Its
 pre and post columns are before and after breakdown. The `tran` bench reads,
-pulses for 4 µs and reads again through the rail edges. Five loss benches
+pulses for 4 µs and reads again through the rail edges. Seven loss benches
 drop `VPP` with intact cells, with formed peers and with the addressed bit
-formed, the last three differing only in the selected MID well diode's card.
-The method, the reduced array model and every timing are in the
+formed: the stock card, two modified cards, the held well and the stock card
+again under two relaxed convergence tolerances. The method, the reduced array
+model and every timing are in the
 [bench notes](../sim/compact-macro-bias/README.md). The records keep every
 planned corner in its denominator, with a ledger row per corner. Of the
 1,680 corners, **1,628 are in screen and none is over a screen**. The `dc`,
 `tran`, `loss`, `lossf`, `lossbs` and `lossbc` benches are complete. The
 other 52 are the stock card's `lossb` at −40 °C, where it stops with a
-timestep error (section 6).
+timestep error (section 6); the two step-tolerance benches complete the 60
+cold corners each, all in screen, and cover those 52.
 
 | Bench | In screen | Over | Missing or incomplete | Planned |
 |---|---:|---:|---:|---:|
@@ -203,8 +209,11 @@ timestep error (section 6).
 | lossb | 188 | 0 | 52 | 240 |
 | lossbs | 240 | 0 | 0 | 240 |
 | lossbc | 240 | 0 | 0 | 240 |
-| **All benches** | 1628 | 0 | 52 | 1680 |
-The incomplete corners are named in the records' ledgers, each with the engine's diagnostic. `lossb` is the formed-bit fall (section 6); its incomplete corners are kept in the denominator and not replaced.
+| lossbp (−40 °C) | 60 | 0 | 0 | 60 |
+| lossbt (−40 °C) | 60 | 0 | 0 | 60 |
+| lossbx (−40 °C) | 60 | 0 | 0 | 60 |
+| **All benches** | 1748 | 0 | 52 | 1800 |
+The incomplete corners are named in the records' ledgers, each with the engine's diagnostic. `lossb` is the formed-bit fall (section 6); its incomplete corners are kept in the denominator and not replaced. `lossbt` and `lossbx` are the same card and circuit under a relaxed convergence tolerance (section 6); they complete the 52 and are provisional there.
 
 ### Terminal pairs
 
@@ -216,10 +225,13 @@ sequences and the formed-bit fall. On a drain-extended device the reverse
 drain-to-source (`rev`) and gate-to-drain (`gdrev`) screens count as pairs
 here too.
 The formed-bit column takes the largest reading of the stock card and the
-`fcs` and `cjsw` sensitivity cards, and names the bench in its corner. **It
-does not stand for the stock card at the 52 corners where that card stops, so
-the stock margins of this table are unresolved for the formed-bit fall there**
-(section 6). The records' own tables have all 284 pairs. Prefix `u` is the deselected driver;
+`fcs` and `cjsw` sensitivity cards, and names the bench in its corner. It
+does not include the 52 corners where the stock card stops at the default
+tolerance and completes only under the step tolerance (section 6). Over those
+corners 70 of the 284 pairs read higher than their direct maximum, by at most
+0.133 V (`inhup0_ab`), and the least margin is 0.25 V; the
+[reconciliation](../sim/compact-macro-bias/records/20261227-054122-53c2bd3-reconciled.md)
+lists every pair with both maxima. Those margins are provisional. The records' own tables have all 284 pairs. Prefix `u` is the deselected driver;
 `bit`, `peer`, `col`, `other` and `far` are the access devices of the
 addressed cell, a formed neighbour, a cell on the return, a cell on an
 inhibited column and a cell sharing no line. A resistor's pairs are its two
@@ -561,8 +573,8 @@ the plate line is under 66 mV and the word line between 2.92 and 3.58 V. The
 largest stress these sequences add is the follower's reverse gate-to-drain
 voltage of 3.85 V (section 3). Over the formed-bit fall with the `cjsw`
 card and with the `fcs` card all 240 corners are in screen. Neither stands for
-the stock card at the 52 corners where it stops; the stock stress there is
-unresolved (below).
+the stock card at the 52 corners where it stops; there the stock card is read
+under the step tolerance (below).
 
 **The formed-bit fall over the grid.** Records `20261226-181922-78dff8a`,
 `20261226-185040-1a6d61e` and `20261226-193113-0ec9916` run the sequence
@@ -626,16 +638,29 @@ comparison table is reduced again in
 the original reported the smallest rather than the largest difference in each
 direction.
 
-**What this leaves open.** Of the 240 corners, 188 are direct stock-card
-results and 52 are unresolved
-([reconciliation](../sim/compact-macro-bias/records/20261226-215345-c614bdd-reconciled.md)).
-The stock card's stress at the 52 cold corners
-where it stops is **unresolved**, for every screened pair. No margin of
-section 3 is established for the formed-bit fall there, and #925 stays open.
-Closing it needs stock-card results that finish there, or a reproducible
-conservative bound that accounts for the charge step above and for the peak
-voltage across each pair. The fall is a corner of the protocol: `VPP` may be
-removed during a pulse (section 5 of the organization record). The intact and
+**The stock card under the step tolerance.** Of the 240 corners, 188 are
+direct stock-card results and 52 are the stock card's under a relaxed
+convergence tolerance
+([reconciliation](../sim/compact-macro-bias/records/20261227-054122-53c2bd3-reconciled.md)).
+The step defeats the Newton iteration, not the circuit: the stock card and the
+`fcs` card give the same voltages below the step, and no method, order or
+tolerance tried lets ngspice cross it except the convergence test itself. With
+`vntol` = 10 mV and `abstol` 10 or 100 µA the iteration is declared converged
+across the step and the same card, circuit and stimulus run to the end
+([method](../sim/compact-macro-bias/README.md#the-stock-card-under-the-step-tolerance)).
+Over the 60 cold corners two such tolerance pairs agree to 0.28 mV. At the 52
+corners every pair is in screen, the stock card's well voltage is below the
+`fcs` card's in all 52, by at most 1.5 mV, and the largest is 0.4812 V at ss,
+−40 °C, 3.6/8.09 V. **These margins are provisional.** At the eight cold corners
+where the stock card completes at the default tolerance the relaxed benches
+repeat it to within 0.11 V on every probe; the largest difference, `casc_ds` at
+ss, −40 °C, 3.0/8.75 V, is on a pair that peaks before the step, where the
+`fcs` card at the default tolerance is the stock card's reading. Among the 52
+the least margin is 0.25 V, on the ends of the unselected rail string to their
+well at ff, −40 °C, 3.0/8.75 V, which the supply range sets; the next is
+0.37 V on the access gates at ff, −40 °C, 3.6/8.09 V. The fall is a corner of
+the protocol: `VPP` may be removed during a pulse (section 5 of the
+organization record). The intact and
 formed-peer falls, `loss` and `lossf`, are complete and in screen. The fleet
 admitted few launches while these ran, its launch reservations holding more
 vCPU than the shared budget, which is why the cards ran as three campaigns.
@@ -676,10 +701,11 @@ overshoot or operation with `VDD` absent. The sense ports are driven through
 
 ## 8. Open items handed on
 
-- **The stock card's cold formed-bit corners** (#925, open): `lossb` stops at
-  52 corners at −40 °C, so the stock stress there is unresolved. The `cjsw`
-  and `fcs` cards are sensitivity evidence only. A stock-card run that
-  finishes there, or a reproducible conservative bound, closes it.
+- **The stock card's cold formed-bit corners** (#925): `lossb` stops at 52
+  corners at −40 °C at the default tolerance. The same card completes them
+  under the step tolerance, in screen, with the relaxation's 0.11 V effect on a
+  stiff peak measured; those margins are provisional until a default-tolerance
+  run finishes there or the operator accepts the tolerance.
 - **Cell pitch and isolation** (#929, #930): the access device differs from
   the one #924's pitch assumes, and the plate needs a per-word deep n-well.
 - **CAS capacitors** (#932): construction, rating, area and extracted value.
@@ -704,17 +730,18 @@ device at 8/0.6 µm with its drain at CN, the 6 V selectors and level
 shifters with the 10 V drain-extended NMOS of section 2; the three-section
 108 kΩ limiter; the screens of section 7; and the 200 ns word-select edge as
 a limit on #932 until it shows otherwise. A higher `VPP` set point than
-8.75 V is outside this record. The proposal does not cover the stock card's
-stress in the formed-bit fall at the 52 cold corners, which is unresolved
-(section 6). Nothing is ratified here.
+8.75 V is outside this record. The stock card's stress in the formed-bit fall
+at the 52 cold corners is covered only under the step tolerance and is
+provisional there (section 6). Nothing is ratified here.
 
 ## References
 
 - #922; #925; #923 to #934. Records
   `sim/compact-macro-bias/records/20261226-154523-aacd2bb.md`,
   `sim/compact-macro-bias/records/20261226-181922-78dff8a.md`,
-  `sim/compact-macro-bias/records/20261226-185040-1a6d61e.md` and
-  `sim/compact-macro-bias/records/20261226-193113-0ec9916.md`; bench
+  `sim/compact-macro-bias/records/20261226-185040-1a6d61e.md`,
+  `sim/compact-macro-bias/records/20261226-193113-0ec9916.md` and
+  `sim/compact-macro-bias/records/20261227-054122-53c2bd3.md`; bench
   `sim/compact-macro-bias/README.md` and `run_experiment.py`.
 - `spec/compact-macro-decision.md` sections 2.5, 5 and 7;
   `spec/program-bias-scheme-proposed-decision.md`;

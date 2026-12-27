@@ -7,7 +7,9 @@
 [`cjsw` record](records/20261226-185040-1a6d61e.md) ·
 [`fcs` record](records/20261226-193113-0ec9916.md) ·
 [Held record](records/20261226-215345-c614bdd.md) ·
-[Stock-card reconciliation](records/20261226-215345-c614bdd-reconciled.md) ·
+[First reconciliation](records/20261226-215345-c614bdd-reconciled.md) ·
+[Step-tolerance record](records/20261227-054122-53c2bd3.md) ·
+[Stock-card reconciliation](records/20261227-054122-53c2bd3-reconciled.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -19,9 +21,11 @@ injection current, disturb or read margin.
 The first record covers all six benches of the current circuit. Three
 further records run the formed-bit supply-loss benches over the same 240
 points: the stock card with the `fcs` card, the `cjsw` card alone, and the
-`fcs` card alone. A fifth runs the held bench `lossbp` at −40 °C only, and
-its companion [reconciliation](records/20261226-215345-c614bdd-reconciled.md)
-lists the stock card's direct and unresolved corners over the whole grid. The
+`fcs` card alone. A fifth runs the held bench `lossbp` at −40 °C only. A sixth runs the
+stock card itself at −40 °C under two relaxed convergence tolerances
+(`lossbt`, `lossbx`), and its
+[reconciliation](records/20261227-054122-53c2bd3-reconciled.md) lists every
+corner of the grid as direct, step tolerance or unresolved. The
 superseded record predates the 1 kΩ/sq resistors, the 6 V cascode and the
 follower source resistor in the current generator. It does not describe the
 current circuit.
@@ -55,10 +59,17 @@ python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 python3 -I sim/compact-macro-bias/record.py "$ID" --reconcile --publish
 ```
 
-The third command reconciles that run with the landed stock and `fcs`
-reports, fetched from the artifact store and graded again, into
+The third command reconciles that run with the landed stock, `fcs` and
+`cjsw` reports, fetched from the artifact store and graded again, into
 `records/<ID>-reconciled.md`. It needs the run's record published first and never
-writes over either.
+writes over either. A run with the step-tolerance benches in place of the held
+bench is reconciled the same way:
+
+```sh
+python3 -I sim/compact-macro-bias/run_experiment.py --benches lossbt lossbx --temperatures -40
+python3 -I sim/compact-macro-bias/record.py "$ID" --publish
+python3 -I sim/compact-macro-bias/record.py "$ID" --reconcile --publish
+```
 
 Set `ID` to the run ID printed by the first command. The default run sends 40
 requests, the held bench at every temperature included, each with
@@ -114,7 +125,7 @@ Temperatures include the three harness values and 85 °C.
 |---|---|---|
 | `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
 | `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
-| `loss`, `lossf`, `lossb`, `lossbs`, `lossbc`, `lossbp` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` and `lossbc` with one model change each, and as `lossbp` with the stock card and the well held short of its charge step, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+| `loss`, `lossf`, `lossb`, `lossbs`, `lossbc`, `lossbp`, `lossbt`, `lossbx` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` and `lossbc` with one model change each, as `lossbp` with the stock card and the well held short of its charge step, and as `lossbt` and `lossbx` with the stock card and circuit unchanged under a relaxed convergence tolerance, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
 
 Every transient bench raises and drops word select in 200 ns, the fastest
 edge the draft assumes.
@@ -173,15 +184,52 @@ demonstrated peak limit from the clamped run, the `fcs` run, or either with an
 added voltage allowance.
 
 `record.py <ID> --reconcile` writes the
-[reconciliation](records/20261226-215345-c614bdd-reconciled.md): a corner is
-direct where the stock card completes and unresolved otherwise. Over the grid
-188 are direct and in screen and 52 are unresolved, all at −40 °C. Its ledger
+reconciliation: a corner is direct where the stock card completes at the
+default tolerance, step tolerance where it completes under the relaxed one
+(below), and unresolved otherwise. The [first](records/20261226-215345-c614bdd-reconciled.md),
+with the held bench, has 188 direct and 52 unresolved corners. The
+[second](records/20261227-054122-53c2bd3-reconciled.md), with the step-tolerance
+benches, has 188 direct, 52 step tolerance and none unresolved. Each ledger
 shows the `fcs` and held readings beside each unresolved corner.
 
 The comments in `run_experiment.py` about the step vanishing by 0 °C, and its
 `STEP_ALLOWANCE_V` constant with the bound it mentions, are superseded by this
-section. The file is left byte-identical because `record.py` checks its hash
-to replay run `20261226-215345-c614bdd`; nothing reads the constant.
+section; nothing reads the constant. The file has since gained the two
+step-tolerance benches, so `record.py`, which checks the driver's hash, no
+longer replays run `20261226-215345-c614bdd` from the store; its record and
+reconciliation stand as published.
+
+#### The stock card under the step tolerance
+
+The step defeats the Newton iteration, not the circuit. Below 0.2868 V the
+stock card and the `fcs` card give the same node voltages to the printed
+digit, and at the step ngspice cuts the timestep until it is 6 × 10⁻²¹ s.
+No method, order or tolerance of those tried lets it cross except the
+convergence test itself: with `vntol = 1e-2` V and `abstol = 1e-5` or `1e-4` A
+the iteration is declared converged across the step and the transient runs to
+its end. `lossbt` and `lossbx` are `lossb` with that change and nothing else,
+the same card, circuit, stimulus and measurements, plus a `.nodeset` that
+starts the two floating capacitor nodes of the open cells at zero, because
+under the relaxed tolerance the first operating point left `othercn` at 15 V
+at ff and put `other_db` over its screen. Each runs the 60 cold corners, the 8
+where the stock card completes and the 52 where it stops.
+
+What the relaxation costs is measured in the reconciliation. At the eight
+corners where the stock card completes at the default tolerance, the relaxed
+benches repeat it to within 0.11 V on every probe. The largest difference is
+`casc_ds`, 2.41 V against 2.30 V at ss, −40 °C, 3.0/8.75 V, a pair that peaks
+during the pulse, before the step, where the stock card is the `fcs` card. So a
+pair that peaks before the step is read by the `fcs` card at the default
+tolerance, which is the stock card's there; the relaxed bench supplies what
+comes after. The two tolerance pairs agree to 0.28 mV over the 60 corners. At
+the 52 corners the stock card's well voltage is below the `fcs` card's in all
+52, by at most 1.5 mV, and below the `cjsw` card's; 0.4812 V at ss, −40 °C,
+3.6/8.09 V is the largest. Seventy of the 284 pairs have their grid maximum
+at a step-tolerance corner, by at most 0.133 V over the direct maximum
+(`inhup0_ab`). The least margin among them is 0.25 V, on `udiv2_bc` at ff,
+−40 °C, 3.0/8.75 V, which the supply range sets. These margins are
+provisional: the stock card's own, read under a tolerance whose effect on a
+stiff peak is 0.11 V.
 
 Local single corners at VPP 8.75 V, with one ngspice thread:
 
@@ -211,9 +259,10 @@ Among the other pairs at these corners the largest change is 0.116 V on
 `pass_ds`, against a 6 V screen, and the peak pin current moves by under
 0.01 per cent.
 
-Over the grid the stock card completes 188 of 240 corners and stops at the
-other 52, all at −40 °C, with `timestep_too_small` 0.25 to 0.33 µs after
-`VPP` has reached zero. The `fcs` card and the `cjsw` card complete all 240
+Over the grid the stock card completes 188 of 240 corners at the default
+tolerance and stops at the other 52, all at −40 °C, with `timestep_too_small`
+0.25 to 0.33 µs after `VPP` has reached zero; under the step tolerance it
+completes all 60 cold corners, in screen. The `fcs` card and the `cjsw` card complete all 240
 and put every graded pair in screen. Where the stock card completes, the
 `cjsw` card reads the well at or above it at −40, 27 and 85 °C and the `fcs`
 card at or below it everywhere, and at 125 °C both read it low. The
