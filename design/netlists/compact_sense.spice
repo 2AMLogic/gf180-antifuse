@@ -50,7 +50,7 @@
 *.opin DO_20
 *.iopin SIN_21
 *.opin DO_21
-Xref VDD VSS RD VCLAMP IREFG net1 compact_sense_reference
+Xref VDD VSS RD VCLAMP IREFG RDY compact_sense_reference
 Xs_0 VDD VSS SIN_0 VCLAMP IREFG DO_0 compact_sense_slice
 Xs_1 VDD VSS SIN_1 VCLAMP IREFG DO_1 compact_sense_slice
 Xs_2 VDD VSS SIN_2 VCLAMP IREFG DO_2 compact_sense_slice

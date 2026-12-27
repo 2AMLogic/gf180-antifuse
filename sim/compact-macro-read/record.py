@@ -126,7 +126,7 @@ def load(root, paths, stopped=False):
             if point is None:
                 results[kind].extend(decode(request, limits, {"corners": []}, provenance["backend"]))
             else:
-                mc[name] = []
+                mc[name] = bench.mc_rows(request, limits, {"corners": []}, provenance["backend"])
             continue
         result = report.read_report(d / "report.json.gz")
         env = result["environment"]
@@ -140,7 +140,7 @@ def load(root, paths, stopped=False):
         if point is None:
             results[kind].extend(decode(request, limits, result, provenance["backend"]))
         else:
-            mc[name] = bench.mc_rows(request, result)
+            mc[name] = bench.mc_rows(request, limits, result, provenance["backend"])
         found = diagnostics(result)
         if found:
             warnings[name] = found
@@ -155,7 +155,12 @@ def corner(row):
     return f"{row['process']} {row['temp']:g} °C {row['vdd']:g}/{row['vpp']:g} V"
 
 
-def extrema(rows, name, select=lambda r: r["status"] == "pass"):
+def graded(rows):
+    """Rows with readings: in margin or not, a measured violation is a measurement."""
+    return [r for r in rows if r.get("values")]
+
+
+def extrema(rows, name, select=lambda r: True):
     """``(min row, max row)`` of ``name`` over the rows ``select`` accepts."""
     vals = [(r["values"][name], r) for r in rows if select(r) and name in r.get("values", {})]
     if not vals:
@@ -253,27 +258,26 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         "The filament is forced: median 10 kΩ, ln σ 0.7 (`design/breakdown/breakdown_params.spice`, "
         "assumed). One cell in 11,264 is the 3.75σ one-sided quantile; the trip point is read as the σ "
         "at which DO falls in a DC sweep of the filament.", "",
-        "**Timestamp / author.** Run ID above; builder, issue #928.", "",
-        "**Supersedes.** (none)", "",
+        "**Timestamp / author.** Run ID above; issue #928.", "",
+        "**Supersedes.** `20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
+        "slices and the reference wired by the bench, and a −3σ filament formed in the read transient.", "",
         "## 1. Corner matrix and counts", "",
-        "| Bench | Stimulus | Planned | Pass | Fail | Incomplete | Missing | Unverified |",
-        "|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Bench | Stimulus | Planned | Pass | Over | Fail | Incomplete | Missing | Unverified |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     stimulus = {
         "dist": "DC sweep of the addressed filament, −1 to 6.5σ in 0.05σ steps; the array held in its read state with 63 formed neighbours",
         "read": "Read with `VPP` off, read with it on, a 4 µs program pulse, read through the `VPP` fall and with the pin floating; 36.5 µs",
     }
+    def cells(rows):
+        c = status_counts(rows)
+        return " | ".join(str(c.get(s, 0)) for s in ("pass", "over", "fail", "incomplete", "missing", "unverified"))
+
     for kind in provenance["benches"]:
-        c = status_counts(results.get(kind, []))
         rows = results.get(kind, [])
-        unv = sum(r.get("worker_pdk") is not None for r in rows)
-        out.append(f"| `{kind}` | {stimulus[kind]} | {len(rows)} | {c.get('pass', 0)} | {c.get('fail', 0)} | "
-                   f"{c.get('incomplete', 0)} | {c.get('missing', 0)} | {unv} |")
-    out.append("| `dist` MC | the same sweep at three PVT points, mismatch on | "
-               f"{len(mc) * bench.MC_N} | {sum(1 for r in mc.values() for x in r if x['status'] == 'pass' and not x['failed'])} | "
-               f"{sum(1 for r in mc.values() for x in r if x['status'] == 'pass' and x['failed'])} | "
-               f"{sum(1 for r in mc.values() for x in r if x['status'] != 'pass')} | "
-               f"{sum(bench.MC_N for n, r in mc.items() if not r)} | 0 |")
+        out.append(f"| `{kind}` | {stimulus[kind]} | {len(rows)} | {cells(rows)} |")
+    samples = [x for rows in mc.values() for x in rows]
+    out.append(f"| `dist` MC | the same sweep at three PVT points, mismatch on | {len(samples)} | {cells(samples)} |")
     out += ["", "Temperatures run: " + ", ".join(f"{t:g} °C" for t in sorted(provenance["temperatures_c"])) + ".", ""]
     out += ["### Engine diagnostics", "",
             "A corner with an engine warning or error is counted as incomplete above. Decks with one:", ""]
@@ -291,7 +295,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "log-normal (median 10 kΩ, ln σ 0.7). `I_leak` is the intact bit's current with 63 formed "
             "neighbours on its bit line and 21 on its word, the worst data pattern for an unprogrammed "
             "bit; `I_ref` the reference current; `V_BL` the intact bit's bit-line voltage.", ""]
-    ok = [r for r in dist if r["status"] == "pass"]
+    ok = graded(dist)
     if ok:
         lo_s, hi_s = extrema(ok, "strip")
         lo_t, hi_t = magnitudes(ok, "ibit_3.75")
@@ -321,11 +325,11 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         out += ["No `dist` corner completed.", ""]
     out += ["### Mismatch Monte Carlo", "",
             "Per sample: σ_trip, `I_ref` and `I_leak`. Spread is the sample standard deviation.", "",
-            "| Point | n | σ_trip mean ± σ | σ_trip min | σ_trip max | I_ref mean | I_leak max | Over the tail |",
+            "| Point | n read | σ_trip mean ± σ | σ_trip min | σ_trip max | I_ref mean | I_leak max | Not in margin, of planned |",
             "|---|---:|---|---:|---:|---:|---:|---:|"]
     for i, point in enumerate(bench.MC_POINTS):
         rows = mc.get(f"dist-{point[0]}-mc{i}", [])
-        vals = [r["values"] for r in rows if r["status"] == "pass"]
+        vals = [r["values"] for r in graded(rows)]
         if not vals:
             out.append(f"| {point[0]} {point[1]} °C {point[2]:g}/{point[3]:g} V | 0 | not measured | | | | | |")
             continue
@@ -335,16 +339,18 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         out.append(f"| {point[0]} {point[1]} °C {point[2]:g}/{point[3]:g} V | {len(vals)} | {mean:.4g} ± {sd:.3g} | "
                    f"{min(s):.4g} | {max(s):.4g} | {fmt_a(sum(v['iref'] for v in vals) / len(vals))} | "
                    f"{fmt_a(max(abs(v['ibit_leak']) for v in vals))} | "
-                   f"{sum(1 for r in rows if r['failed'])} sample(s) |")
+                   f"{sum(1 for r in rows if r['status'] != 'pass')} sample(s) |")
     out.append("")
 
     # 3. Read time.
     out += ["## 3. Read time", "",
-            "`t_RD` is the accepted `RD` edge (1.5 V) to `RDY` rising (1.5 V): the sense path's share of "
+            "`t_RD` is the accepted `RD` edge (1.5 V) to the bank's `RDY` port rising (1.5 V), 22 slices "
+            "loading it, the formed bit at the 3.75σ filament: the sense path's share of "
             "the organization record's 15 µs, the DOUT latch and `BUSY` being #932's. Each read window "
             "is 7 µs; DO is read when `RDY` rises and at the window's end, and must agree.", ""]
-    rok = [r for r in read if r["status"] == "pass"]
+    rok = graded(read)
     if rok:
+        on = [r for r in rok if r["vpp"] > 0]
         tr = [(r["values"][f"trd_{k}"], r, k) for r in rok for k in (1, 2, 3)]
         order = lambda x: (x[0], key(x[1]), x[2])
         tmin, tmax = min(tr, key=order), max(tr, key=order)
@@ -360,9 +366,10 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             f"| Against 10 ms | {'within' if 512 * (t_w + 4.5e-6) <= 10e-3 else 'OVER'} | |",
             "",
             "The same word with `VPP` off (read 1) and on (read 2): DO agrees at "
-            f"{sum(1 for r in rok if abs(r['values']['do0_1'] - r['values']['do0_2']) < 0.5)}/{len(rok)} corners. "
+            f"{sum(1 for r in on if abs(r['values']['do0_1'] - r['values']['do0_2']) < 0.5)}/{len(on)} corners "
+            "with `VPP` driven (the others hold it at 0 V throughout). "
             "Through the `VPP` fall and with the pin floating (read 3, before and after): the formed bit "
-            f"reads programmed at {sum(1 for r in rok if r['values']['do0_3a'] > 2.0 and r['values']['do0_3'] > 2.0)}/{len(rok)}. "
+            f"reads programmed at {sum(1 for r in on if r['values']['do0_3a'] > 2.0 and r['values']['do0_3'] > 2.0)}/{len(on)}. "
             "The pin rests at "
             f"{fmt_d(min(abs(r['values']['rail_float']) for r in rok))} to {fmt_d(max(abs(r['values']['rail_float']) for r in rok))} V "
             "when left floating.", ""]
@@ -371,7 +378,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
 
     # 4. Terminal ratings.
     out += ["## 4. Sense devices within their ratings", "",
-            "Every pair of every device of the three netlisted blocks (two slices and the reference), "
+            "Every pair of every device of two slices and the reference inside the 22-slice bank, "
             "as an absolute voltage over the whole `read` transient: the read, the pulse with the word "
             "selected and the plate at `VPP`, the release, the `VPP` fall and the pin floating. Every "
             "sense device is a 6 V one; the screen is 6 V. The parent's own devices are the bias "
@@ -457,7 +464,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         for r in sorted(dist, key=key):
             v = r.get("values", {})
-            if r["status"] == "pass" or (r["status"] == "fail" and v):
+            if v:
                 out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | {fmt(v.get('bl'))} | "
                            f"{fmt_a(v.get('ibit_leak'))} | {fmt_a(v.get('iref'))} | {fmt_a(v.get('ibit_3.75'))} | "
                            f"{fmt(v.get('strip'))} | {fmt(v.get('do_3.75'))} | {fmt(v.get('do_leak'))} | "
@@ -469,10 +476,10 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     if read:
         out += ["### `read`", "", "| Process | °C | VDD | VPP | t_RD 1 µs | t_RD 2 µs | t_RD 3 µs | DO 1 | DO 2 | DO 3 | DO peer | V_BL 1 | Worst sense pair V | Status |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
-        names = [n for n in (read[0].get("values", {}) if read else {}) if n.startswith(("Xs0_", "Xs1_", "Xref_"))]
+        names = [n for n in (graded(read)[0]["values"] if graded(read) else {}) if n.startswith(("Xs0_", "Xs1_", "Xref_"))]
         for r in sorted(read, key=key):
             v = r.get("values", {})
-            if r["status"] in ("pass", "fail") and v:
+            if v:
                 w = max((v[n], n) for n in names) if names else (None, "")
                 out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | {fmt_t(v.get('trd_1'))} | "
                            f"{fmt_t(v.get('trd_2'))} | {fmt_t(v.get('trd_3'))} | {fmt(v.get('do0_1'))} | {fmt(v.get('do0_2'))} | "

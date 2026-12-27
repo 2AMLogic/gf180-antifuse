@@ -202,7 +202,8 @@ def gen_bank() -> tuple[str, str]:
     left, right = REF_PINS
     ref_pins = sym_pin_offsets(left, right, pitch=30)
     s.inst("compact_sense_reference.sym", 400, 600, "name=Xref")
-    for pin, net in [("VDD", "VDD"), ("VSS", "VSS"), ("RD", "RD"), ("VCLAMP", "VCLAMP"), ("IREFG", "IREFG")]:
+    for pin, net in [("VDD", "VDD"), ("VSS", "VSS"), ("RD", "RD"), ("VCLAMP", "VCLAMP"), ("IREFG", "IREFG"),
+                     ("RDY", "RDY")]:
         dx, dy = ref_pins[pin]
         s.lab(net, 400 + dx, 600 + dy)
     sl = sym_pin_offsets(*SLICE_PINS, pitch=30)

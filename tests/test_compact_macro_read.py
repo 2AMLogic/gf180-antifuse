@@ -1,5 +1,6 @@
 """Offline checks for the compact macro read bench (issue #928)."""
 
+import copy
 import json
 import math
 import re
@@ -53,6 +54,13 @@ class Netlists(unittest.TestCase):
         for banned in ("IREF", "VCLAMP", "TEST", "VPP"):
             self.assertNotIn(banned, header)
 
+    def test_every_bank_port_reaches_an_instance(self):
+        """RDY was once left off the reference instance, so the public pin never rose."""
+        text = (ROOT / "design/netlists/compact_sense.spice").read_text()
+        used = {n for line in lines(text, "X") for n in line.split()[1:-1]}
+        self.assertEqual(set(PORTS["compact_sense"].split()) - used, set())
+        self.assertEqual(one(text, "Xref "), "Xref VDD VSS RD VCLAMP IREFG RDY compact_sense_reference")
+
     def test_reference_gate_drives_every_comparator(self):
         """IREFG, the gate of every bit's MNO and of the timer, is the MNI diode (a wiring bug once left it floating)."""
         text = (ROOT / "design/netlists/compact_sense_reference.spice").read_text()
@@ -72,9 +80,9 @@ class Netlists(unittest.TestCase):
 
     def test_nodes_map_ports_and_keep_internals_hierarchical(self):
         mno = next(d for d in bench.sense_devices() if d[1] == "MNO")
-        self.assertEqual(bench.nodes_of(mno, "Xs0", bench.WIRING["Xs0"]), ["Xs0.SENSE", "irefg", "0", "0"])
+        self.assertEqual(bench.nodes_of(mno, "Xs0", bench.WIRING["Xs0"]), ["Xs0.SENSE", "Xbank.IREFG", "0", "0"])
         rd1 = next(d for d in bench.sense_devices() if d[1] == "RD1")
-        self.assertEqual(bench.nodes_of(rd1, "Xref", bench.WIRING["Xref"]), ["vclamp", "vdd", "vdd"])
+        self.assertEqual(bench.nodes_of(rd1, "Xref", bench.WIRING["Xref"]), ["Xbank.VCLAMP", "vdd", "vdd"])
         self.assertEqual(bench.pairs_of("nfet_06v0", ["d", "g", "s", "b"])[0], ("ds", "d", "s"))
         self.assertEqual(bench.pairs_of("ppolyf_u_1k_6p0", ["p", "m", "b"]), [("ab", "p", "m"), ("ac", "p", "b"), ("bc", "m", "b")])
 
@@ -91,8 +99,11 @@ class Decks(unittest.TestCase):
                 self.assertNotIn(source + "\n", body)
             self.assertTrue(one(body, '.include "compact_sense_slice.spice"'), kind)
             self.assertTrue(one(body, '.include "compact_sense_reference.spice"'), kind)
-            self.assertTrue(one(body, "Xs0 vdd 0 sin0 vclamp irefg do0 compact_sense_slice"), kind)
-            self.assertTrue(one(body, "Xref vdd 0 rd vclamp irefg rdy compact_sense_reference"), kind)
+            self.assertTrue(one(body, '.include "compact_sense.spice"'), kind)
+            bank = one(body, "Xbank ").split()
+            self.assertEqual(bank[1:-1], [f"sin{b}" for b in range(22)] + ["vdd", "0", "rd"]
+                             + [f"do{b}" for b in range(22)] + ["rdy"], kind)
+            self.assertEqual(len(lines(body, "Ecopy")), 20, kind)
             self.assertNotIn(" vss ", body)
             self.assertTrue(any(line.endswith("mimcap_typical") for line in lines(body, ".lib ")), kind)
             self.assertEqual(len(limits), 2 * 48 + 63)
@@ -116,8 +127,8 @@ class Decks(unittest.TestCase):
         self.assertEqual(lines(body, "Cinhcap inh 0 "), ["Cinhcap inh 0 300f"])
         self.assertEqual(lines(body, "Vsin0 blsense sin0 0"), ["Vsin0 blsense sin0 0"])
         self.assertEqual(lines(body, "Viref vdd irefp 0"), ["Viref vdd irefp 0"])
-        self.assertEqual(lines(body, "Xmnop irefp irefg 0 0 nfet_06v0 W=20u L=4.0u"),
-                         ["Xmnop irefp irefg 0 0 nfet_06v0 W=20u L=4.0u"])
+        self.assertEqual(lines(body, "Xmnop irefp Xbank.IREFG 0 0 nfet_06v0 W=20u L=4.0u"),
+                         ["Xmnop irefp Xbank.IREFG 0 0 nfet_06v0 W=20u L=4.0u"])
 
     def test_read_sequence_keeps_the_release_order(self):
         body, request, _ = self.deck("read")
@@ -131,15 +142,26 @@ class Decks(unittest.TestCase):
         self.assertLess(bench.CLEAR_AT, bench.CLAMP_AT)      # clear the word line, then clamp the plate
         self.assertLess(bench.RD_EDGES[2] + 7.0, bench.R3_OFF)
         for k, (edge, end) in enumerate(zip(bench.RD_EDGES, bench.READ_ENDS), start=1):
-            self.assertIn({"name": f"trd_{k}", "spice": f".meas tran trd_{k} TRIG v(rd) VAL=1.5 RISE={k} TARG v(rdy) VAL=1.5 RISE={k}", "unit": "V"}, request["measurements"])
+            self.assertIn({"name": f"trd_{k}", "spice": f".meas tran trd_{k} TRIG v(rd) VAL=1.5 RISE={k} TARG v(rdy) VAL=1.5 RISE={k}", "unit": "s"}, request["measurements"])
             self.assertGreaterEqual(end, edge + bench.T_RD_LIMIT * 1e6 - 8.0)
         self.assertEqual(request["analysis"], {"kind": "tran", "args": f"5n {bench.R3_OFF + 0.5:g}u"})
+
+    def test_requests_carry_physical_units_and_the_tail_is_formed(self):
+        for kind in bench.KINDS:
+            body, request, _ = self.deck(kind)
+            for m in request["measurements"]:
+                name = m["name"]
+                want = ("A" if name.startswith(("ibit", "iref")) else "s" if name.startswith("trd")
+                        else "sigma" if name == "strip" else "V")
+                self.assertEqual(m["unit"], want, name)
+        self.assertIn(f"{1 / bench.RF_TAIL:g}", one(self.deck("read")[0], "Vgfil "))
+        self.assertAlmostEqual(bench.RF_TAIL, 138e3, delta=1e3)
 
     def test_dist_sweep_reads_the_trip_point_and_the_leakage(self):
         body, request, _ = self.deck("dist")
         self.assertEqual(request["analysis"], {"kind": "dc", "args": "vstate -1 6.5 0.05"})
         self.assertEqual(lines(body, ".meas"), [])             # klt writes the cards from the request
-        self.assertIn({"name": "strip", "spice": ".meas dc strip WHEN v(do0)=1.5 FALL=1", "unit": "V"}, request["measurements"])
+        self.assertIn({"name": "strip", "spice": ".meas dc strip WHEN v(do0)=1.5 FALL=1", "unit": "sigma"}, request["measurements"])
         self.assertIn({"name": "ibit_leak", "spice": ".meas dc ibit_leak FIND i(vsin0) AT=-1", "unit": "A"}, request["measurements"])
         self.assertIn({"name": "do_3.75", "spice": ".meas dc do_3.75 FIND v(do0) AT=3.75", "unit": "V"}, request["measurements"])
         self.assertTrue(one(body, "Vused used 0 1"))           # formed neighbours: the worst unprogrammed pattern
@@ -211,23 +233,52 @@ class Grading(unittest.TestCase):
         self.assertEqual(rows[0]["status"], "unverified")
         self.assertNotIn("values", rows[0])
 
-    def test_mc_rows(self):
-        body, request, _ = bench.deck("typical", "dist", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), True)
-        result = fake_result(request, lambda *c: self.values(request))
-        import copy
-        result["corners"] = [copy.deepcopy(result["corners"][0]) for _ in range(3)]
-        for i, c in enumerate(result["corners"]):
+    def mc_case(self):
+        body, request, limits = bench.deck("typical", "dist", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), True)
+        one_corner = fake_result(request, lambda *c: self.values(request))["corners"][0]
+        result = {"corners": [], "environment": {}}
+        for i in range(bench.MC_N):
+            c = copy.deepcopy(one_corner)
             c["monte_carlo"] = {"sample_index": i}
-        result["corners"][0]["measurements"][0]["status"] = "error"
-        result["corners"][0]["measurements"] = [m for m in result["corners"][0]["measurements"] if m["name"] != "strip"]
-        rows = bench.mc_rows(request, result)
-        self.assertEqual(rows[0]["status"], "incomplete")
-        self.assertEqual(rows[1]["status"], "pass")
-        result["corners"][1]["measurements"][-1]["value"] = 3.0
-        for m in result["corners"][1]["measurements"]:
-            if m["name"] == "strip":
-                m["value"] = 3.0
-        self.assertEqual(bench.mc_rows(request, result)[1]["failed"], ["tail"])
+            result["corners"].append(c)
+        return request, limits, result
+
+    def test_mc_grades_every_planned_sample(self):
+        request, limits, result = self.mc_case()
+        c = result["corners"]
+        c[0]["status"] = "error"
+        c[1]["diagnostics"] = [{"code": "nonconvergence", "severity": "error"}]
+        for i, name, value in ((2, "strip", 3.0), (3, "Xs0_MPO_ds", 6.5), (4, "do_leak", 3.3)):
+            next(m for m in c[i]["measurements"] if m["name"] == name)["value"] = value
+        del c[5]
+        rows = bench.mc_rows(request, limits, result, "local")
+        self.assertEqual([r["status"] for r in rows[:7]],
+                         ["incomplete", "incomplete", "fail", "over", "fail", "missing", "pass"])
+        self.assertEqual(len(rows), bench.MC_N)
+
+    def test_mc_rejects_repeats_foreign_pvt_and_unverified_workers(self):
+        request, limits, result = self.mc_case()
+        repeated = {**result, "corners": [result["corners"][0]] * bench.MC_N}
+        with self.assertRaises(ValueError):
+            bench.mc_rows(request, limits, repeated, "local")
+        result["environment"] = {"remote": {"fleet": [{"worker_environment": {"pdk_stamp_comparison": {"status": "mismatch"}}}]}}
+        self.assertEqual({r["status"] for r in bench.mc_rows(request, limits, result, "batch")}, {"unverified"})
+        result["corners"][0]["temperature_c"] = 125
+        with self.assertRaises(ValueError):
+            bench.mc_rows(request, limits, result, "local")
+
+    def test_unsent_batch_deck_keeps_its_planned_rows(self):
+        for mc, rows_of in ((False, lambda *a: record.decode(*a)), (True, bench.mc_rows)):
+            _, request, limits = bench.deck("typical", "dist", VARIANT, "batch", [27], ("typical", 27, 3.3, 0.0), mc)
+            rows = rows_of(request, limits, {"corners": []}, "batch")
+            self.assertEqual({r["status"] for r in rows}, {"missing"})
+            self.assertEqual(len(rows), bench.MC_N if mc else 1)
+
+    def test_nonpositive_delay_fails(self):
+        _, request, limits = bench.deck("typical", "read", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), False)
+        values = {**self.values(request), "trd_1": -5e-6}
+        row = record.decode(request, limits, fake_result(request, lambda *c: values), "local")[0]
+        self.assertEqual((row["status"], row["failed"]), ("fail", ["trd_1 not positive"]))
 
 
 class Record(unittest.TestCase):
@@ -240,12 +291,14 @@ class Record(unittest.TestCase):
             read.append(row(proc, temp, vdd, vpp, {"trd_1": 4.9e-6, "trd_2": 4.9e-6, "trd_3": 4.9e-6, "do0_1": 0.0, "do0_2": 0.0,
                                                    "do0_3": 3.0, "do0_3a": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
                                                    "rail_float": 0.02, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
+        over = row("sf", 85, 3.3, 8.5, {**read[-1]["values"], "Xs0_MPO_ds": 6.5}, "over")
+        read.append(over)
         dist.append(row("ss", 27, 3.3, 8.5, {}, "missing"))
         provenance = {"run": "20261227-000000-abcdef1", "benches": ["read", "dist"], "temperatures_c": bench.GRID_TEMPS_C,
                       "dirty": True, "models": {"sm141064.ngspice": "0" * 64}, "netlists": {"compact_sense_slice.spice": "1" * 64},
                       "klt": "0.10.1", "revision": "f6eeac7"}
-        mc = {"dist-typical-mc0": [{"index": i, "status": "pass", "failed": [], "values": {"strip": 5.5 + 0.05 * (i % 3), "iref": 1.2e-6, "ibit_leak": -6e-12}} for i in range(4)],
-              "dist-ss-mc1": [], "dist-ff-mc2": [{"index": 0, "status": "pass", "failed": ["tail"], "values": {"strip": 3.0, "iref": 1e-6, "ibit_leak": -1e-12}}]}
+        mc = {"dist-typical-mc0": [{"index": i, "status": "pass", "values": {"strip": 5.5 + 0.05 * (i % 3), "iref": 1.2e-6, "ibit_leak": -6e-12}} for i in range(4)],
+              "dist-ss-mc1": [{"index": 0, "status": "missing"}], "dist-ff-mc2": [{"index": 0, "status": "fail", "values": {"strip": 3.0, "iref": 1e-6, "ibit_leak": -1e-12}}]}
         text = record.render(provenance, {"read": read, "dist": dist}, mc, ["47"], {"read-ff": ("2" * 64, "3" * 64)},
                              {"read-ff": {("ff", 125, 3.6, 8.5): ["nonconvergence (error)"]}}, p)
         return text, p
@@ -259,13 +312,17 @@ class Record(unittest.TestCase):
         self.assertIn("| Unprogrammed leakage `I_leak` | 6 pA to 2.4 nA | largest at ff 125 °C 3.6/8.5 V |", text)
         self.assertIn("| Current of the 3.75σ filament | 2.5 µA to 3.5 µA |", text)
         self.assertIn("Temperatures run: -40 °C, 27 °C, 85 °C, 125 °C.", text)
-        self.assertIn("| 4 | 3 | 0 | 0 | 1 | 0 |", text)               # dist: three pass, one missing
+        self.assertIn("| 4 | 3 | 0 | 0 | 0 | 1 | 0 |", text)           # dist: three pass, one missing
+        self.assertIn("| 4 | 3 | 1 | 0 | 0 | 0 | 0 |", text)           # read: the over corner is counted
+        self.assertIn("| MPO | ds | 6.5 |", text)
+        self.assertIn("Over a screen: Xs0_MPO_ds at sf 85", text)
+        self.assertIn("| 6 | 4 | 0 | 1 | 0 | 1 | 0 |", text)           # MC: every planned sample accounted
         self.assertIn("| ff | 125 | 3.6 | 8.5 | 4.9 µs | 4.9 µs | 4.9 µs | 0 | 0 | 3 | 3 | — | 3 | pass |", text)
         self.assertIn("of 10 MV/cm", text)
         self.assertIn("1.5 MV/cm", text)
         self.assertIn("| ss | 27 | 3.3 | 8.5 | | | | | | | | missing |", text)
         self.assertIn("not measured", text)
-        self.assertIn("No pair of any sense device reaches its screen", text)
+        self.assertNotIn("No pair of any sense device reaches its screen", text)
         self.assertIn("nonconvergence (error)", text)
         self.assertIn("damage", text)
         self.assertIn("1 sample(s)", text)

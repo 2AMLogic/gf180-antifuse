@@ -32,9 +32,11 @@ from harness.modload import load_module
 bench = load_module(HERE.parent / "compact-macro-bias" / "run_experiment.py", "compact_bias_driver")
 REPO_ROOT = HERE.parents[1]
 NETLIST_DIR = REPO_ROOT / "design" / "netlists"
-#: The committed netlists the bench includes, copied beside each deck.
-NETLISTS = ("compact_sense_slice", "compact_sense_reference")
-SLICE, REFERENCE = NETLISTS
+#: The committed netlists the bench includes, copied beside each deck. The
+#: bank is what the deck instantiates; its devices are the other two's.
+NETLISTS = ("compact_sense_slice", "compact_sense_reference", "compact_sense")
+SLICE, REFERENCE, BANK = NETLISTS
+BITS = 22
 GRID_TEMPS_C = bench.GRID_TEMPS_C
 #: The read grid zips each logic supply with ``VPP`` off (0 V) and on (8.5 V).
 READ_SUPPLIES = ((3.0, 0.0), (3.3, 0.0), (3.6, 0.0), (3.0, 8.5), (3.3, 8.5), (3.6, 8.5))
@@ -42,6 +44,8 @@ READ_SUPPLIES = ((3.0, 0.0), (3.3, 0.0), (3.6, 0.0), (3.0, 8.5), (3.3, 8.5), (3.
 RF_MEDIAN, LN_SIGMA = 1e4, 0.7
 #: One cell in 11,264 is about 3.75 sigma one-sided: the array's tail.
 SIGMA_TAIL = 3.75
+#: The filament the read transient forms: the programmed tail, not a strong one.
+RF_TAIL = RF_MEDIAN * math.exp(LN_SIGMA * SIGMA_TAIL)
 #: The DC sweep of the addressed filament, in sigma: intact below -0.5.
 SWEEP = ("-1", "6.5", "0.05")
 #: Bit-line capacitance to ground, assumed until #931 extracts it: 64 access
@@ -112,7 +116,7 @@ def read_stimulus():
         "Vearly early 0 " + pwl([(0, 1), (R2_OFF + 0.15, 1), (R2_OFF + 0.17, 0), (CLEAR_AT - 0.02, 0), (CLEAR_AT, 1)]),
         "Bclear clear 0 V='v(vdd)*v(early)*(1-v(r))'",
         "Vused used 0 1",
-        f"Vgfil gfil 0 {pwl([(0, 0), (FORM_AT, 0), (FORM_AT + 0.01, 1 / bench.RF_LOW)])}",
+        f"Vgfil gfil 0 {pwl([(0, 0), (FORM_AT, 0), (FORM_AT + 0.01, 1 / RF_TAIL)])}",
     ]
 
 
@@ -154,7 +158,7 @@ def sense_devices():
     a MOS's are D, G, S and B, the MIM's two.
     """
     devices = []
-    for sub in NETLISTS:
+    for sub in (SLICE, REFERENCE):
         text = (NETLIST_DIR / f"{sub}.spice").read_text()
         ports = re.search(r"^\.subckt \S+ (.+)$", text, re.M)[1].split()
         for line in text.splitlines():
@@ -183,24 +187,29 @@ def pairs_of(model, nodes):
     return [("ab", *nodes)]
 
 
-#: How the bench instantiates the netlists: the addressed bit's column and an
-#: inhibited column of the same word, and one reference. ``sin0`` is the bit
+#: The bench instantiates the 22-slice bank, ``Xbank``. Bit 0 is the addressed
+#: bit's column, bit 1 an inhibited column of the same word, and bits 2 to 21
+#: follow bit 1's sense input, so the shared clamp and reference nodes carry
+#: all 22 slices and RDY is the bank's public port. ``sin0`` is the bit
 #: current's sensor and ``Viref`` the reference current's, through an MNO copy
-#: of the netlists' geometry (gen_compact_sense.py W_I, L_IN).
+#: of the netlists' geometry (gen_compact_sense.py W_I, L_IN). WIRING maps each
+#: monitored block's ports to deck nodes; PATHS gives its hierarchical name.
 W_I, L_IN = "20u", "4.0u"
-WIRING = {"Xs0": ("vdd", "0", "sin0", "vclamp", "irefg", "do0"),
-          "Xs1": ("vdd", "0", "sin1", "vclamp", "irefg", "do1"),
-          "Xref": ("vdd", "0", "rd", "vclamp", "irefg", "rdy")}
-SUBCKT_OF = {SLICE: "compact_sense_slice", REFERENCE: "compact_sense_reference"}
+VCLAMP, IREFG = "Xbank.VCLAMP", "Xbank.IREFG"
+WIRING = {"Xs0": ("vdd", "0", "sin0", VCLAMP, IREFG, "do0"),
+          "Xs1": ("vdd", "0", "sin1", VCLAMP, IREFG, "do1"),
+          "Xref": ("vdd", "0", "rd", VCLAMP, IREFG, "rdy")}
+PATHS = {"Xs0": "Xbank.Xs_0", "Xs1": "Xbank.Xs_1", "Xref": "Xbank.Xref"}
 
 
 def sense_lines():
     # ``Viref`` reads the current an MNO copy sinks at VDD: the comparison's
     # other side, outside the netlisted blocks.
     lines = ["Vsin0 blsense sin0 0", "Vsin1 inhsense sin1 0", "Viref vdd irefp 0",
-             f"Xmnop irefp irefg 0 0 nfet_06v0 W={W_I} L={L_IN}"]
-    for inst, nets in WIRING.items():
-        lines.append(f"{inst} {' '.join(nets)} {SUBCKT_OF[REFERENCE if inst == 'Xref' else SLICE]}")
+             f"Xmnop irefp {IREFG} 0 0 nfet_06v0 W={W_I} L={L_IN}"]
+    lines += [f"Ecopy{b} sin{b} 0 sin1 0 1" for b in range(2, BITS)]
+    nets = [f"sin{b}" for b in range(BITS)] + ["vdd", "0", "rd"] + [f"do{b}" for b in range(BITS)] + ["rdy"]
+    lines.append(f"Xbank {' '.join(nets)} {BANK}")
     return lines
 
 
@@ -232,9 +241,9 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
         lines.insert(i + 1, ".param sw_stat_mismatch=1")
     measurements = []
 
-    def measure(name, spice, limits=None, limit=None, unit="V"):
+    def measure(name, spice, unit="V", limit=None):
         measurements.append({"name": name, "spice": f".meas {analysis} {name} {spice}", "unit": unit})
-        if limits is not None and limit is not None:
+        if limit is not None:
             limits[name] = limit
 
     limits = {}
@@ -254,10 +263,10 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             for inst in WIRING:
                 if (device[0] == REFERENCE) != (inst == "Xref"):
                     continue
-                for pair, a, b in pairs_of(model, nodes_of(device, inst, WIRING[inst])):
+                for pair, a, b in pairs_of(model, nodes_of(device, PATHS[inst], WIRING[inst])):
                     key = f"{inst}_{name}_{pair}"
                     lines.append(f"B{key} {key} 0 V='abs(v({a})-v({b}))'")
-                    measure(key, f"MAX v({key})", limits, SCREENS[model], "V")
+                    measure(key, f"MAX v({key})", limit=SCREENS[model])
 
     sense_monitors()
     if analysis == "dc":
@@ -268,9 +277,9 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             ("pl", "FIND v(pl) AT=-1", "V"),
             ("cn", "FIND v(cn) AT=-1", "V"),
             ("sin", "FIND v(sin0) AT=-1", "V"),
-            ("vclamp", "FIND v(vclamp) AT=-1", "V"),
-            ("csr", "FIND v(Xref.CSR) AT=-1", "V"),
-            ("sense", "FIND v(Xs0.SENSE) AT=-1", "V"),
+            ("vclamp", f"FIND v({VCLAMP}) AT=-1", "V"),
+            ("csr", "FIND v(Xbank.Xref.CSR) AT=-1", "V"),
+            ("sense", "FIND v(Xbank.Xs_0.SENSE) AT=-1", "V"),
             ("do_leak", "FIND v(do0) AT=-1", "V"),
         ):
             measure(name, expr, unit=unit)
@@ -278,16 +287,16 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             measure(f"ibit_{sigma:g}", f"FIND i(vsin0) AT={sigma:g}", "A")
             measure(f"do_{sigma:g}", f"FIND v(do0) AT={sigma:g}")
         measure("do1", "FIND v(do1) AT=-1")
-        measure("strip", f"WHEN v(do0)={EDGE_V:g} FALL=1")
+        measure("strip", f"WHEN v(do0)={EDGE_V:g} FALL=1", "sigma")
         request["analysis"] = {"kind": "dc", "args": f"vstate {SWEEP[0]} {SWEEP[1]} {SWEEP[2]}"}
     else:
         for k, (edge, end) in enumerate(zip(RD_EDGES, READ_ENDS), start=1):
-            measure(f"trd_{k}", f"TRIG v(rd) VAL={EDGE_V:g} RISE={k} TARG v(rdy) VAL={EDGE_V:g} RISE={k}")
+            measure(f"trd_{k}", f"TRIG v(rd) VAL={EDGE_V:g} RISE={k} TARG v(rdy) VAL={EDGE_V:g} RISE={k}", "s")
             measure(f"do0_rdy_{k}", f"FIND v(do0) WHEN v(rdy)={EDGE_V:g} RISE={k}")
             measure(f"do1_rdy_{k}", f"FIND v(do1) WHEN v(rdy)={EDGE_V:g} RISE={k}")
             for name, node in (("do0", "do0"), ("do1", "do1"), ("bl", "bl"), ("pl", "pl"), ("cn", "cn"),
-                               ("sin", "sin0"), ("sense", "Xs0.SENSE"), ("vclamp", "vclamp"),
-                               ("csr", "Xref.CSR"), ("rdy", "rdy")):
+                               ("sin", "sin0"), ("sense", "Xbank.Xs_0.SENSE"), ("vclamp", VCLAMP),
+                               ("csr", "Xbank.Xref.CSR"), ("rdy", "rdy")):
                 measure(f"{name}_{k}", f"FIND v({node}) AT={end:g}u")
             measure(f"ibit_{k}", f"FIND i(vsin0) AT={end:g}u", "A")
             measure(f"iref_{k}", f"FIND i(viref) AT={end:g}u", "A")
@@ -318,75 +327,95 @@ def stage(directory, body):
     report.write_once(directory / "body.spice", body)
 
 
-def decode(request, limits, result, backend):
-    """Corner rows as both the driver and the record count them, with this bench's checks.
+def grade_corner(c, request, limits):
+    """One reported corner or sample: its status, readings and violations.
 
-    Not the parent's ``decode``: that expects its own ``pre_``/``post_`` DC
-    monitor names, which the ``dist`` deck does not carry. The rules are the
-    parent's: every planned corner is kept; a failed measurement, a
-    nonconvergence or an engine error makes the corner incomplete; a pair over
-    its screen is ``over``; an unverified batch worker keeps its corners
-    without values.
+    A failed measurement, a nonconvergence or an engine error makes it
+    ``incomplete``; a pair over its screen is ``over``; an electrical check
+    that does not hold is ``fail``. An ``over`` row lists both.
     """
-    grid = request["corners"]
-    proc = grid["process"][0]["name"]
-    rows = {(proc, t, v, a): {"process": proc, "temp": t, "vdd": v, "vpp": a, "status": "missing"}
-            for t in grid["temperature_c"] for v, a in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])}
     expected = {m["name"] for m in request["measurements"]}
+    values = {m["name"]: m["value"] for m in c.get("measurements") or []
+              if m["status"] == "pass" and m.get("value") is not None and math.isfinite(m["value"])}
+    bad = any(d["code"] == "nonconvergence" or d["severity"] == "error" for d in c.get("diagnostics") or [])
+    if bad or c["status"] != "pass" or values.keys() != expected or len(c.get("measurements") or []) != len(expected):
+        return {"status": "incomplete"}
+    over = [name for name, limit in limits.items() if values[name] > limit]
+    failed = [name for name, broken in electrical_checks(request["analysis"]["kind"], values) if broken]
+    status = "over" if over else "fail" if failed else "pass"
+    return {"status": status, "values": values, "over": over, "failed": failed}
+
+
+def electrical_checks(analysis, v):
+    """``(name, violated)`` of every electrical requirement on one corner's readings."""
+    if analysis == "tran":
+        checks = [(f"trd_{k} > 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in (1, 2, 3)]
+        checks += [(f"trd_{k} not positive", v[f"trd_{k}"] <= 0) for k in (1, 2, 3)]
+        checks += [("intact bit read as programmed",
+                    any(v[n] > 1.0 for n in ("do0_1", "do0_2", "do0_rdy_1", "do0_rdy_2")))]
+        checks += [("formed bit read as unprogrammed",
+                    any(v[n] < 2.0 for n in ("do0_3", "do0_3a", "do0_rdy_3")))]
+        checks += [("formed peer read as unprogrammed",
+                    any(v[f"do1_{k}"] < 2.0 or v[f"do1_rdy_{k}"] < 2.0 for k in (1, 2, 3)))]
+        checks += [("decision changed between RDY and the end of the read",
+                    any(abs(v[f"do0_rdy_{k}"] - v[f"do0_{k}"]) > 0.5 or
+                        abs(v[f"do1_rdy_{k}"] - v[f"do1_{k}"]) > 0.5 for k in (1, 2, 3)))]
+        return checks
+    return [("3.75 sigma tail read as unprogrammed", v["do_3.75"] < 2.0 or v["strip"] < SIGMA_TAIL),
+            ("unprogrammed bit read as programmed", v["do_leak"] > 1.0),
+            ("median filament read as unprogrammed", v["do1"] < 2.0)]
+
+
+def corner_key(c):
+    return c["process"], c["temperature_c"], c["supply_v"]["vdd"], c["supply_v"]["vamp"]
+
+
+def planned(request):
+    """The request's PVT points, in the order it declares them."""
+    grid = request["corners"]
+    return [(grid["process"][0]["name"], t, v, a) for t in grid["temperature_c"]
+            for v, a in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])]
+
+
+def verified(rows, result, backend):
+    """Drop the values of a batch job whose worker PDK is not the submitter's.
+
+    A request that was never sent has no corners and no environment: its
+    planned rows stay ``missing``.
+    """
+    if backend == "batch" and result["corners"]:
+        state = bench.worker_pdk(result["environment"])
+        if state != "match":
+            return bench.unverified(rows, state)
+    return rows
+
+
+def decode(request, limits, result, backend):
+    """Corner rows as both the driver and the record count them: every planned corner."""
+    rows = {k: {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "status": "missing"}
+            for k in planned(request)}
     seen = set()
     for c in result["corners"]:
-        k = (c["process"], c["temperature_c"], c["supply_v"]["vdd"], c["supply_v"]["vamp"])
+        k = corner_key(c)
         if k in seen or k not in rows:
             raise ValueError(f"duplicate or unplanned corner {k}")
         seen.add(k)
-        values = {m["name"]: m["value"] for m in c.get("measurements") or []
-                  if m["status"] == "pass" and m.get("value") is not None and math.isfinite(m["value"])}
-        bad = any(d["code"] == "nonconvergence" or d["severity"] == "error" for d in c.get("diagnostics", []))
-        if bad or c["status"] != "pass" or values.keys() != expected or len(c.get("measurements") or []) != len(expected):
-            rows[k]["status"] = "incomplete"
-            continue
-        over = [name for name, limit in limits.items() if values[name] > limit]
-        rows[k].update(status="over" if over else "pass", values=values, over=over)
-    if backend == "batch":
-        state = bench.worker_pdk(result["environment"])
-        if state != "match":
-            return bench.unverified(list(rows.values()), state)
-    for row in rows.values():
-        if row["status"] != "pass":
-            continue
-        v = row["values"]
-        checks = []
-        if request["analysis"]["kind"] == "tran":
-            checks += [(f"trd_{k} > 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in (1, 2, 3)]
-            checks += [("intact bit read as programmed", v["do0_1"] > 1.0 or v["do0_2"] > 1.0)]
-            checks += [("formed bit read as unprogrammed", v["do0_3"] < 2.0 or v["do0_3a"] < 2.0)]
-            checks += [("formed peer read as unprogrammed",
-                        any(v[f"do1_{k}"] < 2.0 for k in (1, 2, 3)))]
-            checks += [("decision changed between RDY and the end of the read",
-                        any(abs(v[f"do0_rdy_{k}"] - v[f"do0_{k}"]) > 0.5 or
-                            abs(v[f"do1_rdy_{k}"] - v[f"do1_{k}"]) > 0.5 for k in (1, 2, 3)))]
-        else:
-            checks += [("3.75 sigma tail read as unprogrammed", v["do_3.75"] < 2.0)]
-            checks += [("unprogrammed bit read as programmed", v["do_leak"] > 1.0)]
-            checks += [("median filament read as unprogrammed", v["do1"] < 2.0)]
-        row["failed"] = [name for name, bad in checks if bad]
-        if row["failed"]:
-            row["status"] = "fail"
-    return list(rows.values())
+        rows[k].update(grade_corner(c, request, limits))
+    return verified(list(rows.values()), result, backend)
 
 
-def mc_rows(request, result):
-    """Per-sample rows of a Monte Carlo report: the sweep's trip point and margins."""
-    out = []
+def mc_rows(request, limits, result, backend):
+    """One row per planned (PVT point, sample index), graded as a corner is."""
+    rows = {(k, i): {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "index": i, "status": "missing"}
+            for k in planned(request) for i in range(request["monte_carlo"]["n"])}
+    seen = set()
     for c in result["corners"]:
-        values = {m["name"]: m["value"] for m in c.get("measurements") or []
-                  if m["status"] == "pass" and m.get("value") is not None and math.isfinite(m["value"])}
-        row = {"index": c.get("monte_carlo", {}).get("sample_index"), "values": values}
-        row["status"] = "pass" if "strip" in values and "ibit_leak" in values else "incomplete"
-        if "strip" in values:
-            row["failed"] = ["tail"] if values["strip"] < SIGMA_TAIL else []
-        out.append(row)
-    return out
+        k = corner_key(c), c.get("monte_carlo", {}).get("sample_index")
+        if k in seen or k not in rows:
+            raise ValueError(f"duplicate or unplanned sample {k}")
+        seen.add(k)
+        rows[k].update(grade_corner(c, request, limits))
+    return verified(list(rows.values()), result, backend)
 
 
 #: Written instead of a report when a submission returns none.
@@ -462,8 +491,8 @@ def run(kinds=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None, mc=True
             return True
         deck_runner.persist(directory, "", result, gz=True)
         if point is not None:
-            rows = mc_rows(request, result)
-            ok = sum(r["status"] == "pass" and not r["failed"] for r in rows)
+            rows = mc_rows(request, limits, result, backend)
+            ok = sum(r["status"] == "pass" for r in rows)
             print(f"{name} {ok}/{MC_N} samples in margin", flush=True)
             return ok != MC_N or result["status"] != "pass"
         rows = decode(request, limits, result, backend)
