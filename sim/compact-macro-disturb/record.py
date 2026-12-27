@@ -236,6 +236,17 @@ def rate(ox, P):
     return math.exp(x) / P["bd_tref=value"]
 
 
+def session_reaches(info, group_cols):
+    """Pulses that reach one cell of each class; a class with none is left out."""
+    reaches = {
+        "peer": info["peers"],
+        "col": 64 - 1,
+        "other": (64 - 1) * (group_cols - 1),
+        "far": info["cells"] - 64 * group_cols,
+    }
+    return {cls: n for cls, n in reaches.items() if n}
+
+
 def ledger_table(provenance, results):
     out = [
         "| Bench | Organization | State or change | Measured | Incomplete | Missing | Planned |",
@@ -416,21 +427,24 @@ def render(provenance, results, versions, hashes, warnings, P):
             "| Corner | intact V ox 1 µs | intact V ox end | intact D 1 µs | intact D end | t(D=1) | model D end | formed V ox 1 µs | formed D end |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
-        for k in sorted(intact, key=lambda k: (corners.MOS_CORNERS.index(k[0]), k[1], k[2], k[3])):
-            r = intact[k]
-            if r["status"] != "pass":
-                out.append(f"| {corner(r)} | {r['status']} | | | | | | | |")
-                continue
-            v = r["values"]
-            m = model.get(k, {})
-            f = formed.get(k, {})
-            mv = m.get("values") or {}
-            fv = f.get("values") or {}
-            t1 = crossing(r, "peer")
+        for k in sorted({*intact, *model, *formed}, key=lambda k: (corners.MOS_CORNERS.index(k[0]), k[1], k[2], k[3])):
+            def read(rows, name):
+                r = rows.get(k)
+                if r is None:
+                    return "not run"
+                if r["status"] != "pass":
+                    return r["status"]
+                return cell(r["values"].get(name))
+
+            r = intact.get(k)
+            t1 = "—"
+            if r and r["status"] == "pass":
+                crossed = crossing(r, "peer")
+                t1 = fmt_time(crossed) if crossed else "> 1 s"
             out.append(
-                f"| {corner(r)} | {fmt(v['peer_ox_8u'])} | {fmt(v['peer_ox_end'])} | {fmt(v['peer_dmg_8u'])} | "
-                f"{fmt(v['peer_dmg_end'])} | {fmt_time(t1) if t1 else '> 1 s'} | "
-                f"{cell(mv.get('peer_dmg_end'))} | {cell(fv.get('peer_ox_8u'))} | {cell(fv.get('peer_dmg_end'))} |"
+                f"| {corner(intact.get(k) or model.get(k) or formed.get(k))} | {read(intact, 'peer_ox_8u')} | "
+                f"{read(intact, 'peer_ox_end')} | {read(intact, 'peer_dmg_8u')} | {read(intact, 'peer_dmg_end')} | "
+                f"{t1} | {read(model, 'peer_dmg_end')} | {read(formed, 'peer_ox_8u')} | {read(formed, 'peer_dmg_end')} |"
             )
         out.append("")
 
@@ -477,7 +491,7 @@ def render(provenance, results, versions, hashes, warnings, P):
     for o in (176, 128):
         info = ORG[o]
         group_cols = 22 if o == 176 else 128
-        reaches = {"peer": info["peers"], "col": 64 - 1, "other": (64 - 1) * (group_cols - 1)}
+        reaches = session_reaches(info, group_cols)
         for state in bench.STATES:
             rows = results.get(f"p{o}_{state}", [])
             for cls, n in reaches.items():
@@ -497,14 +511,15 @@ def render(provenance, results, versions, hashes, warnings, P):
                     f"{fmt_p(p_disturb(n * d_lo, beta))} to {fmt_p(p_disturb(n * d_hi, beta))} | "
                     f"{fmt_p(p_disturb(n * ladder_lo, beta))} to {fmt_p(p_disturb(n * ladder_hi, beta))} |"
                 )
-    out += ["", "Cells per class and the expected number disturbed over a whole session at the worst corner:", "",
-            "| Organization | State | Class | Cells | P per cell (worst corner, first pulses) | Expected disturbed cells |",
+    out += ["", "Worst-exposure projection, not an expectation: every cell is given the full pulse count of the "
+            "last intact victim at the worst corner. In a bit-by-bit session a cell programmed earlier has seen "
+            "fewer pulses as an intact victim.", "",
+            "| Organization | State | Class | Cells | P per cell (worst corner, full exposure) | Cells x P (worst exposure) |",
             "|---|---|---|---:|---|---:|"]
     for o in (176, 128):
         info = ORG[o]
         group_cols = 22 if o == 176 else 128
-        reaches = {"peer": info["peers"], "col": 64 - 1, "other": (64 - 1) * (group_cols - 1)}
-        counts = {"peer": info["cells"], "col": info["cells"], "other": info["cells"]}
+        reaches = session_reaches(info, group_cols)
         for state in bench.STATES:
             rows = results.get(f"p{o}_{state}", [])
             for cls, n in reaches.items():
@@ -513,8 +528,8 @@ def render(provenance, results, versions, hashes, warnings, P):
                     continue
                 d = n * hi["values"][f"{cls}_dmg_end"]
                 out.append(
-                    f"| {info['name']} | {state} | {LABEL[cls]} | {counts[cls]} | {fmt_p(p_disturb(d, beta))} | "
-                    f"{fmt(counts[cls] * p_disturb(d, beta))} |"
+                    f"| {info['name']} | {state} | {LABEL[cls]} | {info['cells']} | {fmt_p(p_disturb(d, beta))} | "
+                    f"{fmt(info['cells'] * p_disturb(d, beta))} |"
                 )
     out.append("")
 
@@ -530,8 +545,8 @@ def render(provenance, results, versions, hashes, warnings, P):
         "",
         "### DC operating point, 240 corners",
         "",
-        "| Bench | Peer oxide V, intact peers: min to max | With formed peers: min to max | Largest change from stock, intact peers | Largest change, formed peers |",
-        "|---|---|---|---|---|",
+        "| Bench | Peer oxide V, intact peers: min to max | With formed peers: min to max | Largest change from stock, intact peers | Largest change, formed peers | Corners paired with stock |",
+        "|---|---|---|---|---|---:|",
     ]
     stock = rows_by(results, "dc")
     for kind in bench.DC_KINDS:
@@ -546,10 +561,11 @@ def render(provenance, results, versions, hashes, warnings, P):
                 diffs1.append((r["values"]["peer_ox_s1"] - stock[key(r)]["values"]["peer_ox_s1"], r))
         d0 = max(diffs, key=lambda x: abs(x[0])) if diffs else None
         d1 = max(diffs1, key=lambda x: abs(x[0])) if diffs1 else None
+        paired = f"{len(diffs)}/{len(rows)}" if rows else "not run"
         out.append(
             f"| {kind} | {at(a0, 'peer_ox_s0')} to {at(b0, 'peer_ox_s0')} | "
             f"{cell(a1 and a1['values']['peer_ox_s1'])} to {cell(b1 and b1['values']['peer_ox_s1'])} | "
-            f"{diff(d0)} | {diff(d1)} |"
+            f"{diff(d0)} | {diff(d1)} | {paired} |"
         )
     hi = extrema(results.get("dc", []), "peer_ox_s0")[1]
     lo = extrema(results.get("dc", []), "peer_ox_s0")[0]
@@ -562,8 +578,8 @@ def render(provenance, results, versions, hashes, warnings, P):
         *dc_reading(results),
         "### Transient, 60 corners",
         "",
-        "| Bench | Peer oxide V at end: min to max | Damage at end: min to max | Largest oxide change from stock, at end | Damage ratio to stock, min to max |",
-        "|---|---|---|---|---|",
+        "| Bench | Peer oxide V at end: min to max | Damage at end: min to max | Largest oxide change from stock, at end | Damage ratio to stock, min to max | Corners paired with stock |",
+        "|---|---|---|---|---|---:|",
     ]
     stock_t = rows_by(results, "p176_intact")
     for kind in ("p176_intact", "p176_intact_g12", "p176_intact_g14"):
@@ -581,7 +597,8 @@ def render(provenance, results, versions, hashes, warnings, P):
             f"| {kind} | {cell(a and a['values']['peer_ox_end'])} to {cell(b and b['values']['peer_ox_end'])} | "
             f"{cell(c and c['values']['peer_dmg_end'])} to {cell(d and d['values']['peer_dmg_end'])} | "
             f"{diff(ch)} | "
-            f"{cell(min(ratios) if ratios else None)} to {cell(max(ratios) if ratios else None)} |"
+            f"{cell(min(ratios) if ratios else None)} to {cell(max(ratios) if ratios else None)} | "
+            f"{f'{len(ratios)}/{len(rows)}' if rows else 'not run'} |"
         )
     out += [
         "",
@@ -642,8 +659,10 @@ def render(provenance, results, versions, hashes, warnings, P):
     if f176:
         low = extrema(results.get("p176_formed", []), "peer_dmg_end")[0]
         out.append(
-            f"- Formed neighbours slow the plate's rise and the collapse, and raise the damage per pulse "
-            f"to {fmt(f176['values']['peer_dmg_end'])} at {corner(f176)} ({fmt(low['values']['peer_dmg_end'])} at the least corner)."
+            f"- With the peers formed and the bit forming at a fixed 9 µs the damage per pulse is up to "
+            f"{fmt(f176['values']['peer_dmg_end'])} at {corner(f176)} ({fmt(low['values']['peer_dmg_end'])} at the least corner). "
+            f"This scenario differs from `model` in the formation time as well as the neighbour state, so the "
+            f"difference between them is not attributed to either."
         )
     out += [
         "",
@@ -703,23 +722,12 @@ def dc_reading(results):
             f"{kind} moves the intact-peer oxide by at most {fmt(abs(biggest[0]))} V ({corner(biggest[1])})"
             + (f", and by more than 10 mV only at {', '.join(f'{t:g} °C' for t in moved)}" if moved else ", by less than 10 mV everywhere")
         )
-    if parts:
-        text = (
-            "Reading. Over a decade of gmin either way the DC point moves by "
-            f"{fmt(max((abs(c) for c, _ in changes('dc_g12') + changes('dc_g14')), default=0))} V at most; "
-            "the access device's junction leakage, scaled tenfold, moves it "
-            + (f"only at {', '.join(f'{t:g} °C' for t in temps.get('dc_l10', []))}" if temps.get("dc_l10") else "nowhere by more than 10 mV")
-            + ", and scaled a hundredfold "
-            + (f"at {', '.join(f'{t:g} °C' for t in temps.get('dc_l100', []))}" if temps.get("dc_l100") else "nowhere by more than 10 mV")
-            + ". Below the temperatures named, the model's junction leakage is below the solver's gmin and the DC "
-            "point is the solver's, not the device's: it is where gmin's paths balance on a floating node, and it "
-            "moves with the operating-point path. The transient, which starts from a consistent state and "
-            "integrates, is the evidence for the dose; its late-time value is this DC point reached at the "
-            "solver's time constant, and its first microsecond is charge shared with the lines and depends on "
-            "none of this."
+    missing = [k for k in ("dc_g12", "dc_g14", "dc_l10", "dc_l100") if not changes(k)]
+    if missing:
+        parts.append(
+            f"not compared (no corner paired with stock): {', '.join(missing)}, so nothing is concluded about them"
         )
-        return [text, ""]
-    return []
+    return ["Reading. " + "; ".join(parts) + ".", ""]
 
 
 def stored_objects(manifest, repo_root, objects):

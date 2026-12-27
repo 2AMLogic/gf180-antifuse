@@ -64,25 +64,62 @@ TIMES = (
     ("10m", 1e-2), ("20m", 2e-2), ("50m", 5e-2), ("100m", 1e-1), ("200m", 2e-1),
     ("500m", 5e-1), ("end", END_SAMPLE_S),
 )
-# Observed intact cells: the observed node and its plate. ``peer`` adds one intact
-# cell beside the parent's peers, so it stays intact when they are formed.
-# ``col`` and ``other`` are the parent's; ``far`` adds an intact cell beside the
-# parent's formed one.
+# Observed intact cells: the observed node and its plate. Each is a witness that
+# sees its class's WL, BL and PL voltages through unity-gain copies, so it adds no
+# load to the parent's lines (``witness``). ``far`` has every line at ground.
 CLASSES = {
     "peer": ("cpi", "pl"),
-    "col": ("colcn", "upl"),
-    "other": ("othercn", "otherpl"),
+    "col": ("colci", "upl"),
+    "other": ("otherci", "otherpl"),
     "far": ("farci", "0"),
 }
-# Access instance of each observed cell, as a format of the access model's
-# name. WL and BL follow the parent's instance of the class.
+# Each observed cell's instance name, node and the parent's WL, BL and PL nodes.
 OBSERVED = {
-    "peer": "Xpeeri cpi pwl inh 0 {model} w=8u nf=2 l=0.6u\nCpeeri cpi pl 1.232f",
-    "far": "Xfari farci 0 0 0 {model} w=8u nf=2 l=0.6u\nCfari farci 0 1.232f",
+    "peer": ("peeri", "cpi", "pwl", "inh", "pl"),
+    "col": ("coli", "colci", "uwl", "colbl", "upl"),
+    "other": ("otheri", "otherci", "otherwl", "otherbl", "otherpl"),
+    "far": ("fari", "farci", "0", "0", "0"),
 }
+
+
+def witness(name, model, loaded=False):
+    """Deck lines of one observed cell.
+
+    A ``loaded`` witness sits on the lines themselves and is then one of the
+    word's peers; its gate is upstream of the word line's current sensor, so the
+    parent's multiplied copy does not count it again.
+    """
+    inst, cn, wl, bl, pl = OBSERVED[name]
+    lines = []
+    if loaded:
+        wl = "wl"
+    else:
+        copies = []
+        for tag, node in (("w", wl), ("b", bl), ("p", pl)):
+            if node != "0":
+                lines.append(f"E{tag}{inst} {tag}{inst} 0 {node} 0 1")
+                node = f"{tag}{inst}"
+            copies.append(node)
+        wl, bl, pl = copies
+    return lines + [f"X{inst} {cn} {wl} {bl} 0 {model} w=8u nf=2 l=0.6u", f"C{inst} {cn} {pl} 1.232f"]
+
+
+def integrator(name, rate):
+    """Damage on 1 F at node ``name``; ``run`` holds it at zero in the operating point.
+
+    The 1e15 Ohm path (the parent's ``bd_num_rdleak``) makes the node solvable
+    and decays nothing on any simulated time scale. Without the gate the
+    operating point would start the node at rate times 1e15.
+    """
+    return [f"B{name} 0 {name} I='v(run)*({rate})'", f"C{name} {name} 0 1", f"R{name} {name} 0 1e15"]
+
+
+# Zero at the operating point, one from 2 ns on.
+RUN = "Vrun run 0 PWL(0 0 1n 0 2n 1)"
+
 # Parent instances whose access device takes the scaled-leakage card: the
 # peers, which the DC bench reads intact at state 0, and the other classes.
-SCALED = ("Xpeer ", "Xcol ", "Xother ", "Xfar ")
+SCALED = ("Xpeer ", "Xcol ", "Xother ", "Xfar ")  # observed cells take it in ``witness``
 # Junction leakage parameters of the 10 V access device's core (A/m^2 and A/m).
 LEAK_PARAMS = ("jsd", "jss", "jswd", "jswgd", "jswgs", "jsws")
 # The parent's default gmin and the DC absolute current tolerance.
@@ -251,8 +288,11 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, pdk=Non
     lines[option_lines[0]] = options(spec, analysis)
     peers = spec.get("peers")
     if peers:
-        replace_once(lines, "Fpeer pl 0 Vpeerpl 20", f"Fpeer pl 0 Vpeerpl {peers - 1}")
-        replace_once(lines, "Fpeerwl wl 0 Vpeerwl 20", f"Fpeerwl wl 0 Vpeerwl {peers - 1}")
+        # The parent's peer cell plus ``copies``. In ``formed`` the intact
+        # witness is itself one of the word's peers, so one fewer is formed.
+        copies = peers - (2 if spec["state"] == "formed" else 1)
+        replace_once(lines, "Fpeer pl 0 Vpeerpl 20", f"Fpeer pl 0 Vpeerpl {copies}")
+        replace_once(lines, "Fpeerwl wl 0 Vpeerwl 20", f"Fpeerwl wl 0 Vpeerwl {copies}")
         # Each plate line's own capacitance, 100 fF for the 22-cell word, is
         # assumed to follow the cell count.
         femtof = 100 * (peers + 1) / 22
@@ -274,7 +314,8 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, pdk=Non
     ]
     if card:
         extra.append(card)
-    extra.extend(text.format(model=leak_model) for text in OBSERVED.values())
+    for name in OBSERVED:
+        extra.extend(witness(name, leak_model, loaded=name == "peer" and spec.get("state") == "formed"))
     # The rate probes and damage integrators are transient-only: a behavioural
     # source equal to the exponential of a floating node's voltage makes the DC
     # operating point fall back to the solver's transient operating point, and a
@@ -287,13 +328,9 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, pdk=Non
             extra.append(
                 f"Brate{name} rate{name} 0 V='exp(min(bd_gam*(v(ox{name})/c1_bd_tox - bd_ebd), bd_num_xmax))/bd_tref'"
             )
+        extra.append(RUN)
         for name in CLASSES:
-            extra.append(f"Bdmg{name} 0 dmg{name} I='v(rate{name})'")
-            extra.append(f"Cdmg{name} dmg{name} 0 1")
-            # The parent's ``bd_num_rdleak``: a DC path that makes the operating
-            # point solvable and decays nothing on any simulated time scale.
-            extra.append(f"Rdmg{name} dmg{name} 0 1e15")
-    if analysis == "tran":
+            extra.extend(integrator(f"dmg{name}", f"v(rate{name})"))
         extra.append(
             "Bratebit ratebit 0 V='exp(min(bd_gam*(v(ox)/c1_bd_tox - bd_ebd), bd_num_xmax))/bd_tref'"
         )
@@ -303,19 +340,14 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, pdk=Non
         # the state rises. The state ramps over one unit of damage, about
         # 1.5 bd_tcomp, rather than the element's bd_num_dw, so the event is no
         # stiffer than the parent's 10 ns ramp. The filament is the parent's
-        # -3sigma one. ``Vrun`` is zero at the operating point, so the
-        # completion term is off there and the DC path on the node cannot jump
-        # to the formed solution; it is one from 2 ns on.
+        # -3sigma one. ``run`` keeps the completion term out of the operating
+        # point, so the DC path on the node cannot jump to the formed solution.
         ramp = "min(max(v(dmgbit)-1,0),1)"
         state = f"(pow({ramp},2)*(3-2*{ramp}))"
-        extra.append("Vrun run 0 PWL(0 0 1n 0 2n 1)")
-        extra.append(f"Bdmgbit 0 dmgbit I='v(ratebit) + v(run)*{state}/bd_tcomp'")
+        extra.extend(integrator("dmgbit", f"v(ratebit) + {state}/bd_tcomp"))
         extra.append(f"Bfmodel plate cn I='{state}*{1 / bench.RF_LOW:.10g}*(v(plate)-v(cn))'")
     elif analysis == "tran":
-        extra.append("Bdmgbit 0 dmgbit I='v(ratebit)'")
-    if analysis == "tran":
-        extra.append("Cdmgbit dmgbit 0 1")
-        extra.append("Rdmgbit dmgbit 0 1e15")
+        extra.extend(integrator("dmgbit", "v(ratebit)"))
     lines += extra
 
     measurements = []
@@ -323,7 +355,7 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, pdk=Non
     def measure(name, expr, unit="V"):
         measurements.append({"name": name, "spice": f".meas {analysis} {name} {expr}", "unit": unit})
 
-    nodes = ("pl", "wl", "inh", "bl", "rail", "cp", "cpi", "colcn", "othercn", "farci", "ox")
+    nodes = ("pl", "wl", "inh", "bl", "rail", "cp", "cpi", "colcn", "colci", "othercn", "otherci", "farci", "ox")
     if analysis == "tran":
         for label, at in TIMES:
             for name in CLASSES:

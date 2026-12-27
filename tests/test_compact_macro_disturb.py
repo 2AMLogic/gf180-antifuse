@@ -4,6 +4,8 @@ import json
 import math
 import re
 import shutil
+import subprocess
+import shutil
 import sys
 import tempfile
 import threading
@@ -51,12 +53,13 @@ class Deck(unittest.TestCase):
             self.assertIn('\n.include "/models/gf180mcuD/libs.tech/ngspice/design.ngspice"\n', body, kind)
             self.assertIn("Xbit cn wl bl 0 nfet_10v0_asym w=8u nf=2 l=0.6u", body)
             model = "nfet_10v0_asym_l10" if spec.get("leak") else "nfet_10v0_asym"
-            self.assertIn(f"Xpeeri cpi pwl inh 0 {model} w=8u nf=2 l=0.6u", body, kind)
+            gate = "wl inh 0" if spec.get("state") == "formed" else "wpeeri bpeeri 0"
+            self.assertIn(f"Xpeeri cpi {gate} {model} w=8u nf=2 l=0.6u", body, kind)
             self.assertIn(f"Xfari farci 0 0 0 {model} w=8u nf=2 l=0.6u", body, kind)
             for cls, (cn, plate) in bench.CLASSES.items():
                 self.assertIn(f"Box{cls} ox{cls} 0 V='abs(v({plate})-v({cn}))'", body)
                 for card in (f"Brate{cls} rate{cls} 0 V='exp(min(bd_gam*(v(ox{cls})/c1_bd_tox - bd_ebd), bd_num_xmax))/bd_tref'",
-                             f"Bdmg{cls} 0 dmg{cls} I='v(rate{cls})'", f"Cdmg{cls} dmg{cls} 0 1", f"Rdmg{cls} dmg{cls} 0 1e15"):
+                             f"Bdmg{cls} 0 dmg{cls} I='v(run)*(v(rate{cls}))'", f"Cdmg{cls} dmg{cls} 0 1", f"Rdmg{cls} dmg{cls} 0 1e15"):
                     self.assertEqual(card in body, spec["analysis"] == "tran", (kind, card))
             # Integrators are transient-only: a DC path through the exponential breaks the DC operating point.
             self.assertEqual("Rdmgbit dmgbit 0 1e15" in body, spec["analysis"] == "tran", kind)
@@ -90,7 +93,7 @@ class Deck(unittest.TestCase):
         formed = bench.deck("ss", "p176_formed", VARIANT)[0]
         self.assertIn("Vused used 0 1", formed)
         self.assertIn(f"Vgfil gfil 0 PWL(0 0 9u 0 9.01u {1 / bench.bench.RF_LOW})", formed)
-        self.assertNotIn("Vrun run 0", formed)
+        self.assertIn(bench.RUN, formed)
         self.assertNotIn("Bfmodel", formed)
         for kind in ("p176_intact", "p176_intact_g12", "p128_intact"):
             intact = bench.deck("ss", kind, VARIANT)[0]
@@ -102,8 +105,8 @@ class Deck(unittest.TestCase):
         self.assertIn("Vgfil gfil 0 0", model)
         self.assertIn("Vrun run 0 PWL(0 0 1n 0 2n 1)", model)
         (dmg,) = lines(model, "Bdmgbit")
-        self.assertIn("v(run)*", dmg)
-        self.assertIn("/bd_tcomp'", dmg)
+        self.assertIn("v(run)*(", dmg)
+        self.assertIn("/bd_tcomp)'", dmg)
         (fil,) = lines(model, "Bfmodel")
         self.assertIn(f"{1 / bench.bench.RF_LOW:.10g}*(v(plate)-v(cn))", fil)
         # No node for the state: the ramp is inline.
@@ -111,11 +114,26 @@ class Deck(unittest.TestCase):
         self.assertIn("Vramp ramp 0 PWL(0 0 500n 0 6.5u 1)", model)
         self.assertNotIn("18u 0)", model)
 
+    def test_witnesses_do_not_load_the_shared_lines(self):
+        for kind in ("p176_intact", "p176_model", "dc"):
+            body = bench.deck("ss", kind, VARIANT)[0]
+            for name, (inst, cn, wl, bl, pl) in bench.OBSERVED.items():
+                (device,) = lines(body, f"X{inst} ")
+                (capacitor,) = lines(body, f"C{inst} ")
+                used = device.split()[2:4] + capacitor.split()[2:3]
+                for tag, node, seen in zip("wbp", (wl, bl, pl), used):
+                    if node == "0":
+                        self.assertEqual(seen, "0")
+                    else:
+                        self.assertEqual(seen, f"{tag}{inst}")
+                        self.assertIn(f"E{tag}{inst} {tag}{inst} 0 {node} 0 1", body)
+
     def test_organizations(self):
         for kind, n, fF in (("p176_intact", 21, 100), ("p128_formed", 127, 100 * 128 / 22)):
             body = bench.deck("ss", kind, VARIANT)[0]
-            self.assertIn(f"Fpeer pl 0 Vpeerpl {n - 1}", body)
-            self.assertIn(f"Fpeerwl wl 0 Vpeerwl {n - 1}", body)
+            copies = n - 2 if kind.endswith("formed") else n - 1
+            self.assertIn(f"Fpeer pl 0 Vpeerpl {copies}", body)
+            self.assertIn(f"Fpeerwl wl 0 Vpeerwl {copies}", body)
             self.assertIn(f"Cline pl 0 {fF:g}f", body)
             self.assertIn(f"Culine upl 0 {fF:g}f", body)
             self.assertEqual("Vpeerpl 20" in body, n == 21)
@@ -282,6 +300,26 @@ class Record(unittest.TestCase):
         self.assertIn("Corners not measured, kept in every denominator:", text)
         self.assertEqual(list(table_mismatches(text)), [])
 
+    def test_corner_ledger_does_not_depend_on_the_intact_state(self):
+        kind = "p176_model"
+        rows = self.rows(kind)
+        rows[0].update(status="pass", values={f"peer_{n}_{t}": 0.5 for n in ("ox", "dmg") for t, _ in bench.TIMES}
+                       | {f"{c}_{n}_{t}": 0.5 for c in ("bit", "col", "other", "far") for n in ("ox", "dmg") for t, _ in bench.TIMES}
+                       | {f"{node}_{t}": 1.0 for node in ("pl", "wl", "inh") for t in ("8u", "end")})
+        text = record.render(dict(self.PROV, benches=[kind]), {kind: rows}, ["47"], {}, {}, record.params())
+        self.assertIn("| ss -40 3 8.75 | not run | not run | not run | not run | — | 0.5 | not run | not run |", text)
+        self.assertIn("| 64 × 176 | model | Other column groups (all lines low) | 9856 |", text)
+        self.assertEqual(list(table_mismatches(text)), [])
+
+    def test_a_missing_comparison_is_reported(self):
+        rows = {}
+        for kind, ox in (("dc", 7.0), ("dc_l10", 7.001)):
+            rows[kind] = self.rows(kind)
+            rows[kind][0].update(status="pass", values={"peer_ox_s0": ox})
+        (text, _) = record.dc_reading(rows)
+        self.assertIn("dc_l10 moves", text)
+        self.assertIn("not compared (no corner paired with stock): dc_g12, dc_g14, dc_l100", text)
+
     def test_measured_corners_render_tables_with_consistent_columns(self):
         results = {}
         for kind in bench.KINDS:
@@ -303,18 +341,40 @@ class Record(unittest.TestCase):
                                         ("other_dmg", 1e-24), ("far_dmg", 1e-24), ("peer_dmg", 1e3 * t + 1e-9)):
                         row["values"][f"{name}_{label}"] = value
                     if label in ("8u", "end"):
-                        for node in ("pl", "wl", "inh", "bl", "rail", "cp", "cpi", "colcn", "othercn", "farci", "ox"):
+                        for node in ("pl", "wl", "inh", "bl", "rail", "cp", "cpi", "colcn", "colci", "othercn", "otherci", "farci", "ox"):
                             row["values"][f"{node}_{label}"] = 1.0
         text = record.render(self.PROV, results, ["47"], {"a-b": ("1", "2")}, {"p176_intact-ss": {("ss", -40, 3, 8.75): ["singular_matrix"]}}, record.params())
         self.assertIn("| 7.2 µs | 7.5 | 1e-09 | 2.19e-14 |  |  |  |", text)
         self.assertIn("| 998.5 ms | 7.5 | 998.5 | 1 | 1 | 1 | 1 |", text)
         self.assertIn("reaches 1 at 1.007 ms after the start of the run.", text)
         self.assertIn("**p176_intact**: ss -40 3.3 8.5 (incomplete), ", text)
-        self.assertIn("| ss -40 3.3 8.5 | incomplete | | | | | | | |", text)
+        self.assertIn("| ss -40 3.3 8.5 | incomplete | incomplete | incomplete | incomplete | — | incomplete | incomplete | incomplete |", text)
         self.assertIn("| ss -40 3 8.75 | 7.5 | 7.5 | 0.0008 | 998.5 | 1.007 ms | 998.5 | 7.5 | 998.5 |", text)
         self.assertIn("p176_intact-ss: 1 corner(s), singular_matrix", text)
         self.assertIn("| a-b | `1` | `2` |", text)
         self.assertEqual(list(table_mismatches(text)), [])
+
+
+@unittest.skipUnless(shutil.which("ngspice"), "needs ngspice")
+class Integrator(unittest.TestCase):
+    def test_constant_rate_pulse_integrates_from_zero(self):
+        deck = "\n".join([
+            "* constant rate",
+            bench.RUN,
+            "Vrate rate 0 1e3",
+            *bench.integrator("dmg", "v(rate)"),
+            ".tran 1u 1m 0 1u",
+            ".meas tran early FIND v(dmg) AT=1n",
+            ".meas tran late FIND v(dmg) AT=1m",
+            ".end",
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rate.spice"
+            path.write_text(deck + "\n")
+            out = subprocess.run(["ngspice", "-b", str(path)], capture_output=True, text=True, cwd=tmp).stdout
+        read = {m[1]: float(m[2]) for m in re.finditer(r"^(early|late)\s*=\s*(\S+)", out, re.M)}
+        self.assertAlmostEqual(read["early"], 0, delta=1e-12)
+        self.assertAlmostEqual(read["late"], 1.0, delta=1e-4)
 
 
 @unittest.skipUnless(installed_pdk(), "needs klt, ngspice and gf180mcuD")
@@ -369,6 +429,7 @@ class Simulated(unittest.TestCase):
             for cls in ("col", "other", "far"):
                 self.assertLess(v[f"{cls}_ox_end"], 0.01)
                 self.assertLess(v[f"{cls}_dmg_end"], 1e-8)
+            self.assertLess(abs(v["far_dmg_end"]), 1e-15)
 
 
 if __name__ == "__main__":
