@@ -27,9 +27,18 @@ bank's `RDY` port unconnected, the reference and two slices wired by the bench
 and a −3σ filament formed in the read. The bench now instantiates
 `compact_sense` (bits 2 to 21 follow bit 1's sense input), times `RD` to the
 bank's `RDY` and forms the +3.75σ filament. It also loads each sense input
-with the seven disabled column switches, adds an inhibited column with an
-intact cell to the addressed word (bit 2; bits 3 to 21 follow bit 1) and, after
-the program session, starts a fourth read with the pin already floating. No
+with the seven disabled column switches. After the program session it starts a
+fourth read with the pin already floating. The two benches hold different
+words, each of 22 cells:
+
+- `read`, a post-program word: the addressed bit, 20 formed peers (bit 1 and
+  the 19 slices that follow it) and one intact peer in an inhibited column
+  (bit 2) with its own 63 off-row cells. The parent's replica current sources
+  drop from 20 copies to 19 to make room for it.
+- `dist`, the worst unprogrammed pattern: the addressed bit and 21 formed
+  peers (bit 1 and the 20 slices that follow it), with no intact peer.
+
+No
 record of that bench is committed yet. The `VPP` off/on and falling-rail counts in the old record were
 corrected from 120 to the 60 corners that drive `VPP`.
 
@@ -50,8 +59,8 @@ reasons; `design/compact_macro/gen_compact_sense.py` emits the sources and
 
 | Bench | Stimulus | What is measured |
 |---|---|---|
-| `dist` | DC sweep of the addressed filament from intact (below −0.5σ) to 6.5σ in 0.05σ steps; the array in its read state with 63 formed neighbours on the bit line and 21 on the word, the worst unprogrammed pattern | `strip`, the σ at which `DO` falls; `I_leak` and `I_ref` at intact; `DO` and the current at 0, 2, 3, 3.5, 3.75, 4, 4.5, 5, 5.5 and 6σ; `V_BL`, `VCLAMP`, `CSR`, `PL`; every pair of every sense device |
-| `read` | Read with `VPP` off (2 to 9 µs), `VPP` ramping, read with it on (12.5 to 19.5 µs), a 4 µs program pulse that forms the bit at its +3.75σ filament, read through the `VPP` fall and with the pin disconnected (25.5 to 36 µs), then a read started with the pin floating (37 to 44 µs); 44.5 µs | `t_RD` per read (`RD` at 1.5 V to `RDY` at 1.5 V); `DO` of the bit and of a formed peer when `RDY` rises and at the end of each window; `V_BL`, `PL`, `I_bit`, `I_ref`; the bit line's approach at 0.5, 1, 2 and 3 µs; the pin when floating; every pair of every sense device |
+| `dist` | DC sweep of the addressed filament from intact (below −0.5σ) to 6.5σ in 0.05σ steps; the array in its read state with 63 formed neighbours on the bit line and 21 on the word, the worst unprogrammed pattern | `strip`, the σ at which `DO` falls; `I_leak` and `I_ref` at intact; `DO` and the current at 0, 2, 3, 3.5, 3.75, 4, 4.5, 5, 5.5 and 6σ; `V_BL`, `VCLAMP`, `CSR`, `PL`; every pair of every device of the slices for bits 0 and 1 and of the reference |
+| `read` | Read with `VPP` off (2 to 9 µs), `VPP` ramping, read with it on (12.5 to 19.5 µs), a 4 µs program pulse that forms the bit at its +3.75σ filament, read through the `VPP` fall and with the pin disconnected (25.5 to 36 µs), then a read started with the pin floating (37 to 44 µs); 44.5 µs | `t_RD` per read (`RD` at 1.5 V to `RDY` at 1.5 V); `DO` of the bit and of a formed peer when `RDY` rises and at the end of each window; `V_BL`, `PL`, `I_bit`, `I_ref`; the bit line's approach at 0.5, 1, 2 and 3 µs; the pin when floating; every pair of every device of the slices for bits 0, 1 and 2 (the three distinct stimuli) and of the reference |
 | `dist` MC | `dist` at three points with `.param sw_stat_mismatch=1`: typical 27 °C 3.3 V, ss −40 °C 3.0 V, ff 125 °C 3.6/8.5 V; `monte_carlo` {n = 100, seed = 20261227, vary = "mismatch"} | the same readings per sample |
 
 Both benches cross typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C with
@@ -102,15 +111,13 @@ which carries no prefix. The driver's hash is in the run's provenance, so
 manifest stand as published. A new run grades in the driver and records
 under its own ID.
 
-## Open: the `read` transient's run time
+## Run time of the `read` transient
 
-The current `read` deck is too slow for `TRAN_TIMEOUT_S` (240 s a corner). A
-local probe of one corner (ss, −40 °C, 3.0/8.5 V; `ngspice` 47, one thread, on
-a host at load 22 on 8 cores, about half a core obtained) advanced through the
-first read edge to 2 µs of 44.5 µs in about 3 minutes of wall time and 2 CPU
-minutes, and was stopped there. It did not stall in that window; whether the
-rest converges is not established. Reducing the run time, or justifying a
-longer limit, comes before the next campaign.
+One `read` corner takes tens of seconds with one OpenMP thread
+(`OMP_NUM_THREADS=1`, `OMP_THREAD_LIMIT=1`), inside the 240 s per-corner
+limit. An earlier local probe that advanced only 2 µs of 44.5 µs in about
+3 minutes ran on a heavily loaded host without those limits. Set them for a
+local single-corner run.
 
 ## Reproduce
 
