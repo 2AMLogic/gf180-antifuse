@@ -2,8 +2,8 @@
 
 [Bias decision record](../../spec/compact-macro-bias-decision.md) (PROPOSED, not ratified) ·
 [Organization record](../../spec/compact-macro-decision.md) ·
-[Record](records/20261227-115531-1406cf1.md) ·
-[DC record](records/20261227-115817-1406cf1.md) ·
+[Record](records/20261227-132306-dc5b33c.md) ·
+[Partial records of #983](records/20261227-115531-1406cf1.md) ([DC](records/20261227-115817-1406cf1.md)) ·
 [Generator](run_experiment.py) · [Reducer](record.py)
 
 The bench asks what an unselected cell's oxide sees during a programming
@@ -18,19 +18,37 @@ rate, and nothing here relaxes the bias scheme, the constants or the spec.
 
 ## Records
 
-Two records carry the current circuit. Each is complete for what it holds and
-names every corner it does not; the fleet's shared vCPU budget and the time
-limit of the run left the rest unsent.
+One record carries the current circuit: every bench was sent over its whole
+grid, with every stock bench in the same run as its variants so that each
+pair is corner by corner:
 
 | Record | Holds |
 |---|---|
-| [`20261227-115531-1406cf1`](records/20261227-115531-1406cf1.md) | `p176_intact` 60/60, `p176_model` 60/60, `p176_formed` 46/60, `p128_intact` 48/60; `p128_model` and `p128_formed` not measured |
-| [`20261227-115817-1406cf1`](records/20261227-115817-1406cf1.md) | `dc` 106/240, `dc_g12` 105/240 paired with stock, `dc_l10` 50/240 paired with stock; `dc_g14`, `dc_a14`, `dc_l100` and the transient gmin variants not measured |
+| [`20261227-132306-dc5b33c`](records/20261227-132306-dc5b33c.md) | `p176_intact` 60/60, `p176_model` 60/60, `p176_formed` 58/60, `p128_intact` 60/60, `p128_model` 60/60, `p128_formed` 60/60; `p176_intact_g12` 60/60 and `p176_intact_g14` 54/60, paired with `p176_intact` on 60 and 54 corners; `dc` 133/240; `dc_g12` 239/240 measured, 132/240 paired with stock; `dc_g14` 105/240, 104/240 paired; `dc_a14` 112/240, 107/240 paired; `dc_l10` 142/240, 120/240 paired; `dc_l100` 149/240, 119/240 paired |
 
-Not established: the 64 × 128 array with a bit that forms, the effect of
-solver tolerance, of junction leakage ×100 and of gmin on the transient.
-Paired DC results cover only the corners counted above. A later run needs
-`--benches p128_model p128_formed p176_formed p128_intact p176_intact p176_intact_g12 p176_intact_g14 dc dc_g14 dc_a14 dc_l10 dc_l100`.
+The fleet refused nothing in that run: all 70 requests went out and came back.
+Every corner the record does not hold is an engine `nonconvergence` of an
+unchanged deck, named with its code and kept in the denominators. The stock DC
+deck does not converge on 107 of its 240 corners, the same ones as in #983's
+run, and `dc_g12` on one; `dc_g14` on 135, `dc_a14` on 128, `dc_l10` on 98 and
+`dc_l100` on 91. A DC variant is paired only where it and stock both
+converged, so the stock deck's own nonconvergence bounds every pairing. On the
+transient side `p176_formed` loses the two fs 85 °C corners #983 also saw and
+`p176_intact_g14` six (ff and fs at 27 °C, `singular_matrix` as well).
+
+The two records of #983, [`115531`](records/20261227-115531-1406cf1.md) and
+[`115817`](records/20261227-115817-1406cf1.md), measured the same circuit with
+partial coverage and are kept as append-only evidence; where the new record
+covers the same corner its figures are the same. The transient one has no
+stored manifest, and its `dc_g12` was measured at 239/240 but paired with
+stock on 105/240 only.
+
+Not established: the transient's sensitivity to solver tolerance and to
+junction leakage, since no transient bench varies them. The abstol and
+junction-leakage changes are DC benches, and what they show holds for the DC
+operating point alone; the record says so (section 7) and claims a transient
+sensitivity to gmin only. A transient deck that changed abstol or the junction
+leakage would be a new bench, not a rerun.
 
 The three earlier records
 ([092729](records/20261227-092729-a41fee0.md),
@@ -157,6 +175,14 @@ finish within the session, at a time when the reducer wrote no record without a
 stored upload, and its "Raw files not stored" footer was added by hand. That
 footer is not reducer output. The run has no manifest, so its deck and report
 hashes cannot be checked against stored files.
+
+Record `20261227-132306-dc5b33c` ran every bench of the grid table in one
+driver session, stocks and variants together, with
+`--benches p176_intact p176_intact_g12 p176_intact_g14 p128_intact p128_model p128_formed p176_formed dc dc_g12 dc_g14 dc_a14 dc_l10 dc_l100 p176_model --submit-budget 4500`.
+The benches are ordered so that a stock and its variants are sent first; all 70
+requests were admitted and none refused. The reducer names a deck the fleet
+refused, one the driver never sent and a corner the engine did not finish as
+three different reasons, from each deck's `submit-error.json` and diagnostics.
 
 The driver only submits. A single corner may be run locally with
 `klt sim --backend local`; a shared worker never runs the grid.

@@ -318,7 +318,96 @@ class Record(unittest.TestCase):
             rows[kind][0].update(status="pass", values={"peer_ox_s0": ox})
         (text, _) = record.dc_reading(rows)
         self.assertIn("dc_l10 moves", text)
-        self.assertIn("not compared (no corner paired with stock): dc_g12, dc_g14, dc_l100", text)
+        self.assertIn("not compared (no corner paired with stock): dc_g12, dc_g14, dc_a14, dc_l100", text)
+        self.assertEqual(record.DC_VARIANTS, ("dc_g12", "dc_g14", "dc_a14", "dc_l10", "dc_l100"))
+
+    def test_the_transient_reading_pairs_gmin_variants_with_stock_only(self):
+        rows = {kind: self.rows(kind) for kind in ("p176_intact", "p176_intact_g12", "p176_intact_g14")}
+        for kind, (ox, dmg) in (("p176_intact", (7.0, 10.0)), ("p176_intact_g12", (7.05, 11.0))):
+            for row in rows[kind][:2]:
+                row.update(status="pass", values={"peer_ox_end": ox, "peer_dmg_end": dmg})
+        rows["p176_intact_g12"][1]["status"] = "incomplete"
+        (text, blank) = record.transient_reading(rows, record.rows_by(rows, "p176_intact"))
+        self.assertEqual(blank, "")
+        self.assertIn("p176_intact_g12 moves the same-word oxide at the end of the pulse by at most 0.05 V (ss -40 3 8.75), "
+                      "and by more than 10 mV only at -40 °C, and leaves the damage at the end between 1.1 and 1.1 times stock", text)
+        self.assertIn("not compared (no corner paired with stock): p176_intact_g14", text)
+        self.assertIn("these are gmin only: no transient bench varies abstol or the junction leakage", text)
+        ((change, paired,),) = record.transient_pairs(rows, record.rows_by(rows, "p176_intact"), "p176_intact_g12")
+        self.assertAlmostEqual(change, 0.05)
+        self.assertIs(paired, rows["p176_intact_g12"][0])
+
+    def test_unsent_decks_are_named_by_why_they_were_not_sent(self):
+        refusal = {"error": None, "diagnostic": "exit 1 (attempt 4)\nstderr:\nklt sim: waiting for capacity: "
+                   "job klt-sim-00c7: launch refused [batch_no_capacity] -- shared vCPU budget exceeded"}
+        self.assertEqual(record.why_unsent(refusal), "fleet refusal")
+        self.assertEqual(record.why_unsent({"error": {"code": "BATCH_MAX_CONCURRENT_INSTANCES"}, "diagnostic": ""}), "fleet refusal")
+        self.assertEqual(record.why_unsent({"error": None, "diagnostic": "submit budget spent before this request was sent"}),
+                         "submit budget spent")
+        self.assertEqual(record.why_unsent({"error": None, "diagnostic": "the driver ended before this request was sent"}),
+                         "the driver ended")
+        self.assertEqual(record.why_unsent({"error": {"code": "bad_request"}, "diagnostic": ""}), "klt error bad_request")
+        self.assertEqual(record.why_unsent({"error": None, "diagnostic": "exit 1"}), "submission failed")
+        self.assertEqual(record.why_unsent(None), "submission failed")
+
+    def test_fleet_refusals_and_nonconvergence_are_listed_apart(self):
+        def deck(kind, process, changes):
+            rows = [{**r, "process": process, "status": "pass"} for r in self.rows(kind)]
+            for r in rows:
+                r.update(changes.get(r["temp"], {}))
+            return rows
+
+        every = {t: {"status": "missing"} for t in bench.bench.GRID_TEMPS_C}
+        results = {
+            "p176_formed": deck("p176_formed", "ss", every)
+            + deck("p176_formed", "fs", {85: {"status": "incomplete"}}),
+            "dc": deck("dc", "sf", every) + deck("dc", "ss", every) + deck("dc", "ff", {}),
+        }
+        formed, dc = results["p176_formed"], results["dc"]
+        # The transient deck's ``ss`` request was refused by the fleet and its two hot ``fs`` corners
+        # did not converge; the stock DC deck's ``sf`` never went out, its ``ss`` met the budget and
+        # one ``ff`` corner timed out.
+        (hot,) = [r for r in formed if r["process"] == "fs" and r["temp"] == 85 and r["vdd"] == 3]
+        ff = results["dc"][96:]
+        ff[24]["status"] = "incomplete"
+        hashes = {f"{kind}-{process}": ("1", "no report; submit-error.json 2") for kind, process in
+                  (("p176_formed", "ss"), ("dc", "sf"), ("dc", "ss"))}
+        hashes.update({f"{kind}-{process}": ("1", "5") for kind, process in
+                       (("p176_formed", "fs"), ("dc", "ff"))})
+        failures = {"p176_formed-ss": {"error": None, "diagnostic": "launch refused [batch_no_capacity]"},
+                    "dc-sf": {"error": None, "diagnostic": "the driver ended before this request was sent"},
+                    "dc-ss": {"error": None, "diagnostic": "submit budget spent before this request was sent"}}
+        warnings = {"p176_formed-fs": {record.key(hot): ["nonconvergence (warning)"]},
+                    "dc-ff": {record.key(ff[24]): ["timeout"]}}
+        engine = "engine: fs 85 3 8.75 (nonconvergence), fs 85 3.3 8.5 (incomplete), fs 85 3.6 8.09 (incomplete)"
+        self.assertEqual(record.incomplete_list(results, hashes, warnings, failures), [
+            f"**p176_formed**: fleet refusal: p176_formed-ss (12 corners); {engine}",
+            "**dc**: submit budget spent: dc-ss (48 corners); the driver ended: dc-sf (48 corners); engine: ff 125 3 8.09 (timeout)",
+        ])
+        # Without the failures the decks are still named and counted; only the reason is plainer.
+        self.assertEqual(record.incomplete_list(results, hashes, warnings, None), [
+            f"**p176_formed**: submission failed: p176_formed-ss (12 corners); {engine}",
+            "**dc**: submission failed: dc-sf, dc-ss (96 corners); engine: ff 125 3 8.09 (timeout)",
+        ])
+        unverified = dict(ff[25], status="unverified", worker_pdk="missing")
+        self.assertEqual(record.engine_code(unverified, None), "unverified, worker PDK missing")
+        self.assertEqual(record.engine_code(dict(ff[25], status="incomplete"), {}), "incomplete")
+
+    def test_the_record_says_which_sensitivities_are_dc_only(self):
+        results = {kind: self.rows(kind) for kind in bench.KINDS}
+        results["p176_intact"][0].update(status="pass", values={"peer_ox_end": 7.0, "peer_dmg_end": 1.0, "bit_dmg_end": 1e3})
+        # A variant beside a stock whose damage is noise has no ratio, and the record still renders.
+        results["p176_intact_g12"][0].update(status="pass", values={"peer_ox_end": 7.0, "peer_dmg_end": 2.0})
+        results["p176_intact"][1].update(status="pass", values={"peer_ox_end": 7.0, "peer_dmg_end": 0.0})
+        results["p176_intact_g12"][1].update(status="pass", values={"peer_ox_end": 7.0, "peer_dmg_end": 2.0})
+        self.assertIsNone(record.damage_ratio(results["p176_intact_g12"][1], results["p176_intact"][1]))
+        self.assertEqual(record.damage_ratio(results["p176_intact_g12"][0], results["p176_intact"][0]), 2.0)
+        text = record.render(self.PROV, results, ["47"], {}, {}, record.params())
+        self.assertIn("The abstol and junction-leakage changes exist only as DC benches", text)
+        self.assertIn("the transient's sensitivity to solver tolerance or to junction leakage is not established here", text)
+        self.assertIn("since only the DC benches vary them", text)
+        self.assertIn(f"Run by Loom agents for #{record.ISSUE}.", text)
+        self.assertEqual(list(table_mismatches(text)), [])
 
     def test_a_failed_upload_still_writes_the_record(self):
         store = record.evidence_store
@@ -369,7 +458,8 @@ class Record(unittest.TestCase):
         self.assertIn("| 7.2 µs | 7.5 | 1e-09 | 2.19e-14 |  |  |  |", text)
         self.assertIn("| 998.5 ms | 7.5 | 998.5 | 1 | 1 | 1 | 1 |", text)
         self.assertIn("reaches 1 at 1.007 ms after the start of the run.", text)
-        self.assertIn("**p176_intact**: ss -40 3.3 8.5 (incomplete), ", text)
+        # The incomplete corner and the rest of the deck, each with its reason.
+        self.assertIn("**p176_intact**: engine: ss -40 3.3 8.5 (incomplete), ss 27 3 8.75 (missing), ", text)
         self.assertIn("| ss -40 3.3 8.5 | incomplete | incomplete | incomplete | incomplete | — | incomplete | incomplete | incomplete |", text)
         self.assertIn("| ss -40 3 8.75 | 7.5 | 7.5 | 0.0008 | 998.5 | 1.007 ms | 998.5 | 7.5 | 998.5 |", text)
         self.assertIn("p176_intact-ss: 1 corner(s), singular_matrix", text)

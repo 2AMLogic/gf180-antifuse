@@ -9,13 +9,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import corners, deck_runner, evidence_store, pdk, report
+from harness import corners, deck_runner, evidence_store, klt, pdk, report
 from harness.modload import load_module
 
 bench = load_module(HERE / "run_experiment.py", "compact_disturb_driver")
 bias = bench.bench
 #: The driver writes this after a report is completely saved.
 REPORT_DIGEST = "report.json.sha256"
+#: The issue that asked for the records being reduced.
+ISSUE = 984
 LN2 = math.log(2)
 # Pulses that reach one cell of each class in a bit-by-bit session, and the
 # seconds each pulse lasts: the first pulse and the whole retry ladder
@@ -110,7 +112,7 @@ def load(root, paths, stopped=False):
     if stopped:
         finalize_stopped(root, provenance, paths)
     results = {kind: [] for kind in provenance["benches"]}
-    versions, hashes, warnings = set(), {}, {}
+    versions, hashes, warnings, failures = set(), {}, {}, {}
     for kind in provenance["benches"]:
         for process in corners.MOS_CORNERS:
             d = root / f"{kind}-{process}"
@@ -132,6 +134,7 @@ def load(root, paths, stopped=False):
                     deck_runner.sha256(d / "body.spice"),
                     f"no report; {failure.name} {deck_runner.sha256(failure)}",
                 )
+                failures[d.name] = json.loads(failure.read_text())
                 results[kind].extend(bench.bench.decode(request, {}, {"corners": []}))
                 continue
             result = report.read_report(d / "report.json.gz")
@@ -147,7 +150,7 @@ def load(root, paths, stopped=False):
             found = diagnostics(result)
             if found:
                 warnings[d.name] = found
-    return provenance, results, sorted(versions), hashes, warnings
+    return provenance, results, sorted(versions), hashes, warnings, failures
 
 
 def key(row):
@@ -277,20 +280,67 @@ def ledger_table(provenance, results):
     return "\n".join(out)
 
 
-def incomplete_list(results, hashes=None):
-    """Why each corner is not measured: by deck when a whole request has no report, else by corner."""
+#: Why a request has no report, in the order the record lists them: the fleet's
+#: refusal first, then the driver's own two reasons for not sending a request.
+REFUSED = "fleet refusal"
+NOT_SENT = (("submit budget spent", "submit budget spent"), ("driver ended", "the driver ended"))
+
+
+def why_unsent(failure):
+    """Why a staged request has no report, from the ``submit-error.json`` the driver left.
+
+    A fleet refusal is recognized by the harness's markers anywhere in the
+    failure, since klt reports them on stderr as often as in its error object.
+    """
+    failure = failure or {}
+    if any(m in json.dumps(failure) for m in klt.FLEET_REFUSALS):
+        return REFUSED
+    diagnostic = str(failure.get("diagnostic"))
+    for needle, reason in NOT_SENT:
+        if needle in diagnostic:
+            return reason
+    error = failure.get("error")
+    return f"klt error {error.get('code')}" if isinstance(error, dict) and error.get("code") else "submission failed"
+
+
+def engine_code(row, found):
+    """A corner's engine code from its deck's diagnostics, else its status."""
+    if row["status"] == "unverified":
+        return f"unverified, worker PDK {row.get('worker_pdk')}"
+    codes = (found or {}).get(key(row))
+    return ", ".join(c.split(" (")[0] for c in codes) if codes else row["status"]
+
+
+def incomplete_list(results, hashes=None, warnings=None, failures=None):
+    """Why each corner is not measured, by bench: the fleet's refusals, the requests
+    never sent and the engine's own, each kept apart.
+
+    A deck without a report is named with why its submission failed, once per
+    reason and with its corner count; a corner with a report is named with its
+    engine code, ``nonconvergence`` among them, or its status when it has none.
+    """
+    hashes, warnings, failures = hashes or {}, warnings or {}, failures or {}
     parts = []
-    hashes = hashes or {}
     for kind, rows in results.items():
-        if not rows or all(r["status"] == "pass" for r in rows):
+        bad = [r for r in rows if r["status"] != "pass"]
+        if not bad:
             continue
-        unsent = sorted({r["process"] for r in rows if r["status"] != "pass" and hashes.get(f"{kind}-{r['process']}", ("", ""))[1].startswith("no report")})
-        named = [r for r in rows if r["status"] != "pass" and r["process"] not in unsent]
+        groups = {}
+        for r in bad:
+            deck = f"{kind}-{r['process']}"
+            if hashes.get(deck, ("", ""))[1].startswith("no report"):
+                groups.setdefault(why_unsent(failures.get(deck)), []).append(deck)
+            else:
+                groups.setdefault(None, []).append(f"{corner(r)} ({engine_code(r, warnings.get(deck))})")
         text = []
-        if unsent:
-            text.append(f"no report for {', '.join(f'{kind}-{p}' for p in unsent)} ({sum(r['status'] != 'pass' and r['process'] in unsent for r in rows)} corners)")
-        if named:
-            text.append(", ".join(f"{r['process']} {r['temp']:g} {r['vdd']:g} {r['vpp']:g} ({r['status']})" for r in named))
+        known = [REFUSED, *(reason for _, reason in NOT_SENT)]
+        for reason in [*known, *sorted(k for k in groups if k is not None and k not in known)]:
+            if reason not in groups:
+                continue
+            decks = sorted(set(groups[reason]))
+            text.append(f"{reason}: {', '.join(decks)} ({len(groups[reason])} corners)")
+        if None in groups:
+            text.append("engine: " + ", ".join(groups[None]))
         parts.append(f"**{kind}**: " + "; ".join(text))
     return parts
 
@@ -318,7 +368,7 @@ def time_table(row, kind, P, cls="peer"):
     return "\n".join(out), v
 
 
-def render(provenance, results, versions, hashes, warnings, P, joined=None):
+def render(provenance, results, versions, hashes, warnings, P, joined=None, failures=None):
     beta = P["bd_beta=value"]
     out = [
         f"# Compact disturb record `{provenance['run']}`",
@@ -330,7 +380,7 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
         "The breakdown constants are assumed; every probability here is arithmetic on them, "
         "not a measured disturb rate.",
         "",
-        f"- Run by Loom agents for #927. UTC start and git revision in ID. Dirty tree = {provenance['dirty']}.",
+        f"- Run by Loom agents for #{ISSUE}. UTC start and git revision in ID. Dirty tree = {provenance['dirty']}.",
         f"- `{provenance['klt']}`, backend `{provenance['backend']}`, ngspice {', '.join(versions)}.",
         f"- gf180mcuD at open_pdks `{provenance['revision']}`.",
         f"- [Disturb driver](../run_experiment.py) SHA-256 `{provenance['driver']}`; "
@@ -348,9 +398,13 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
         ledger_table(provenance, results),
         "",
     ]
-    bad = incomplete_list(results, hashes)
+    bad = incomplete_list(results, hashes, warnings, failures)
     if bad:
-        out += ["Corners not measured, kept in every denominator:", ""] + [f"- {b}" for b in bad] + [""]
+        out += [
+            "Corners not measured, kept in every denominator: a deck the fleet refused, a request "
+            "the driver never sent and a corner the engine did not finish are listed apart.",
+            "",
+        ] + [f"- {b}" for b in bad] + [""]
     else:
         out += ["Every planned corner is measured.", ""]
 
@@ -538,9 +592,12 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
         "",
         "The intact cell's CN floats; its voltage is set by charge shared with its lines and then "
         "by whatever current leaks on and off it. The model has the access device's junction and "
-        "channel leakage and the solver has gmin. Each DC variant below is the stock DC bench with "
-        "one change, compared with it corner by corner over the 240-corner grid; the transient "
-        "variants are `p176_intact` with gmin changed, compared over its 60 corners.",
+        "channel leakage and the solver has gmin and its tolerances. Each DC variant below is the "
+        "stock DC bench with one change, compared with it corner by corner over the 240-corner grid; "
+        "the transient variants are `p176_intact` with gmin changed, compared over its 60 corners. "
+        "The abstol and junction-leakage changes exist only as DC benches, so what they show holds "
+        "for the DC operating point alone: the transient's sensitivity to solver tolerance or to "
+        "junction leakage is not established here, only its sensitivity to gmin.",
         "",
         "### DC operating point, 240 corners",
         "",
@@ -584,16 +641,12 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
     if not stock_t and joined:
         stock_t = {key(r): r for r in joined[1]}
         out.insert(-2, f"Stock rows are `p176_intact` of run `{joined[0]}` (same driver), joined here.\n")
-    for kind in ("p176_intact", "p176_intact_g12", "p176_intact_g14"):
+    for kind in ("p176_intact", *TRAN_GMIN_KINDS):
         rows = results.get(kind, [])
         a, b = extrema(rows, "peer_ox_end")
         c, d = extrema(rows, "peer_dmg_end")
-        ratios, changes = [], []
-        for r in rows:
-            s = stock_t.get(key(r))
-            if r["status"] == "pass" and s and s["status"] == "pass":
-                ratios.append(r["values"]["peer_dmg_end"] / s["values"]["peer_dmg_end"])
-                changes.append((r["values"]["peer_ox_end"] - s["values"]["peer_ox_end"], r))
+        changes = transient_pairs(results, stock_t, kind)
+        ratios = [x for x in (damage_ratio(r, stock_t[key(r)]) for _, r in changes) if x is not None]
         ch = max(changes, key=lambda x: abs(x[0])) if changes else None
         out.append(
             f"| {kind} | {cell(a and a['values']['peer_ox_end'])} to {cell(b and b['values']['peer_ox_end'])} | "
@@ -602,8 +655,8 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
             f"{cell(min(ratios) if ratios else None)} to {cell(max(ratios) if ratios else None)} | "
             f"{f'{len(ratios)}/{len(rows)}' if rows else 'not run'} |"
         )
+    out += ["", *transient_reading(results, stock_t)]
     out += [
-        "",
         "### Engine diagnostics",
         "",
         "A corner with an engine warning or error is counted as incomplete in section 1. Corners "
@@ -678,9 +731,10 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
         "are wrong by enough to clear the class.",
         "",
         "What the record does not establish: where a real floating CN settles over a second is "
-        "not in the model below the hot corners (section 7); the coupled oxide voltage of the "
-        "first microsecond and the dose of a bit that forms quickly are the figures least "
-        "dependent on that path.",
+        "not in the model below the hot corners (section 7), and the transient's sensitivity to "
+        "solver tolerance and to junction leakage is unmeasured, since only the DC benches vary "
+        "them; the coupled oxide voltage of the first microsecond and the dose of a bit that "
+        "forms quickly are the figures least dependent on that path.",
         "",
     ]
     out += [
@@ -699,6 +753,60 @@ def render(provenance, results, versions, hashes, warnings, P, joined=None):
     return "\n".join(out)
 
 
+#: The DC variants the readings compare with stock, and the transient ones.
+DC_VARIANTS = tuple(k for k in bench.DC_KINDS if k != "dc")
+TRAN_GMIN_KINDS = ("p176_intact_g12", "p176_intact_g14")
+#: Above this change from stock, a variant has moved a corner's oxide.
+MOVED_V = 0.01
+
+
+def moved_temps(found):
+    """The temperatures at which a variant moved some corner by more than ``MOVED_V``, and the
+    clause that says so."""
+    moved = sorted({r["temp"] for change, r in found if abs(change) > MOVED_V})
+    return f", and by more than 10 mV only at {', '.join(f'{t:g} °C' for t in moved)}" if moved else ", by less than 10 mV everywhere"
+
+
+def damage_ratio(row, stock):
+    """A variant's end-of-pulse damage over stock's at the same corner; None when stock's is noise."""
+    s = stock["values"]["peer_dmg_end"]
+    return row["values"]["peer_dmg_end"] / s if abs(s) > NOISE else None
+
+
+def transient_pairs(results, stock, kind):
+    """``(oxide change at the end of the pulse, row)`` of every corner a transient variant shares with stock."""
+    out = []
+    for r in results.get(kind, []):
+        s = stock.get(key(r))
+        if r["status"] == "pass" and s and s["status"] == "pass":
+            out.append((r["values"]["peer_ox_end"] - s["values"]["peer_ox_end"], r))
+    return out
+
+
+def transient_reading(results, stock):
+    """What the transient gmin variants show, from their own paired numbers."""
+    parts, missing = [], []
+    for kind in TRAN_GMIN_KINDS:
+        found = transient_pairs(results, stock, kind)
+        if not found:
+            missing.append(kind)
+            continue
+        biggest = max(found, key=lambda x: abs(x[0]))
+        ratios = [x for x in (damage_ratio(r, stock[key(r)]) for _, r in found) if x is not None]
+        clause = f", and leaves the damage at the end between {fmt(min(ratios))} and {fmt(max(ratios))} times stock" if ratios else ""
+        parts.append(
+            f"{kind} moves the same-word oxide at the end of the pulse by at most {fmt(abs(biggest[0]))} V "
+            f"({corner(biggest[1])})" + moved_temps(found) + clause
+        )
+    if missing:
+        parts.append(
+            f"not compared (no corner paired with stock): {', '.join(missing)}, so nothing is concluded about them"
+        )
+    if parts:
+        parts.append("these are gmin only: no transient bench varies abstol or the junction leakage")
+    return ["Reading. " + "; ".join(parts) + ".", ""]
+
+
 def dc_reading(results):
     """What the DC variants show about where the floating CN settles, from their own numbers."""
     stock = rows_by(results, "dc")
@@ -712,19 +820,16 @@ def dc_reading(results):
         return out
 
     parts = []
-    temps = {}
-    for kind in ("dc_g12", "dc_g14", "dc_l10", "dc_l100"):
+    for kind in DC_VARIANTS:
         found = changes(kind)
         if not found:
             continue
         biggest = max(found, key=lambda x: abs(x[0]))
-        moved = sorted({r["temp"] for _, r in found if abs(_) > 0.01})
-        temps[kind] = moved
         parts.append(
             f"{kind} moves the intact-peer oxide by at most {fmt(abs(biggest[0]))} V ({corner(biggest[1])})"
-            + (f", and by more than 10 mV only at {', '.join(f'{t:g} °C' for t in moved)}" if moved else ", by less than 10 mV everywhere")
+            + moved_temps(found)
         )
-    missing = [k for k in ("dc_g12", "dc_g14", "dc_l10", "dc_l100") if not changes(k)]
+    missing = [k for k in DC_VARIANTS if not changes(k)]
     if missing:
         parts.append(
             f"not compared (no corner paired with stock): {', '.join(missing)}, so nothing is concluded about them"
@@ -791,14 +896,18 @@ def main():
     if args.stock_run:
         other = load(HERE / ".work" / args.stock_run, paths, stopped=args.finalize_stopped)
         joined = (args.stock_run, other[1]["p176_intact"])
-    loaded = load(root, paths, stopped=args.finalize_stopped)
+    provenance, results, versions, hashes, warnings, failures = load(
+        root, paths, stopped=args.finalize_stopped
+    )
     if joined:
         # Corner-by-corner comparison needs one PDK, klt and engine.
-        differ = [k for k in ("revision", "klt") if other[0][k] != loaded[0][k]]
-        differ += ["engine version"] if other[2] != loaded[2] else []
+        differ = [k for k in ("revision", "klt") if other[0][k] != provenance[k]]
+        differ += ["engine version"] if other[2] != versions else []
         if differ:
             parser.error(f"--stock-run {args.stock_run} differs in {', '.join(differ)}")
-    content = render(*loaded, params(), joined=joined)
+    content = render(
+        provenance, results, versions, hashes, warnings, params(), joined=joined, failures=failures
+    )
     if args.publish:
         publish(content, path, args.run_id, root, repo_root)
     else:
