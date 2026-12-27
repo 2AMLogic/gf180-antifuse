@@ -211,6 +211,18 @@ def replace_once(lines, old, new):
     lines[hits[0]] = new
 
 
+def replace_block(lines, old, new):
+    """Replace the one run of lines equal to ``old``; refuse if there is not exactly one.
+
+    The parent's stimulus is swapped in the finished deck, never by patching the
+    parent module: ``deck`` is called from several threads at once.
+    """
+    hits = [i for i in range(len(lines) - len(old) + 1) if lines[i : i + len(old)] == old]
+    if len(hits) != 1:
+        raise ValueError(f"expected exactly one block starting {old[0]!r}, found {len(hits)}")
+    lines[hits[0] : hits[0] + len(old)] = new
+
+
 def options(spec, analysis):
     gmin = spec.get("gmin", GMIN)
     abstol = spec.get("abstol", ABSTOL)
@@ -227,16 +239,12 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, pdk=Non
     analysis = spec["analysis"]
     temperatures = bench.check_temperatures(temperatures)
     supplies = TRAN_SUPPLIES if analysis == "tran" else bench.SUPPLIES
-    stock = bench.stimulus
-    if analysis == "tran":
-        bench.stimulus = lambda _kind: stimulus(spec)
-    try:
-        body, request, _ = bench.deck(
-            process, "tran" if analysis == "tran" else "dc", variant_dir, backend, temperatures
-        )
-    finally:
-        bench.stimulus = stock
+    body, request, _ = bench.deck(
+        process, "tran" if analysis == "tran" else "dc", variant_dir, backend, temperatures
+    )
     lines = body.splitlines()
+    if analysis == "tran":
+        replace_block(lines, bench.stimulus("tran"), stimulus(spec))
     option_lines = [i for i, line in enumerate(lines) if line.startswith(".options ")]
     if len(option_lines) != 1:
         raise ValueError("expected one .options line")

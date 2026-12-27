@@ -6,7 +6,9 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -146,11 +148,32 @@ class Deck(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bench.check_kinds(bad)
 
-    def test_the_parent_stimulus_is_restored(self):
+    def test_concurrent_decks_do_not_share_stimulus(self):
         stock = bench.bench.stimulus
-        bench.deck("ss", "p176_model", VARIANT)
+        kinds = ("p176_intact", "p176_model", "p176_formed", "dc")
+        serial = {kind: bench.deck("ss", kind, VARIANT)[0] for kind in kinds}
+        parent = bench.bench.deck
+        # Hold every thread inside the parent's ``deck`` until all four are there.
+        barrier = threading.Barrier(len(kinds), timeout=30)
+
+        def together(*args, **kwargs):
+            barrier.wait()
+            self.assertIs(bench.bench.stimulus, stock)
+            return parent(*args, **kwargs)
+
+        with mock.patch.object(bench.bench, "deck", together):
+            with ThreadPoolExecutor(len(kinds)) as pool:
+                bodies = list(pool.map(lambda kind: bench.deck("ss", kind, VARIANT)[0], kinds))
+        self.assertEqual(dict(zip(kinds, bodies)), serial)
         self.assertIs(bench.bench.stimulus, stock)
-        self.assertIn("Vgfil gfil 0 PWL(0 0 9u 0 9.01u", "\n".join(stock("tran")))
+
+    def test_the_stimulus_block_must_match_once(self):
+        for target in (["a", "b"], ["x", "y", "x", "y"]):
+            with self.assertRaises(ValueError):
+                bench.replace_block(target, ["x", "y"], ["z"])
+        target = ["a", "x", "y", "b"]
+        bench.replace_block(target, ["x", "y"], ["z"])
+        self.assertEqual(target, ["a", "z", "b"])
 
     def test_breakdown_params_are_inlined_from_the_labelled_file(self):
         text = bench.PARAMS.read_text()
