@@ -64,10 +64,13 @@ FORM_AT = PULSE[0] + 2.0
 #: The pulse's release: clear the word line, then clamp the plate line again.
 CLEAR_AT, CLAMP_AT = PULSE[1] + 0.205, PULSE[1] + 0.28
 R3_ON, R3_OFF = 25.5, 36.0
+#: The read after the program session: its edge follows the rail's disconnect.
+R4_ON, R4_OFF = 37.0, 44.0
 FALL, FLOAT_AT = (29.0, 32.0), 32.1
 #: End of each read's window: the decisions are read there.
-READ_ENDS = (R1_OFF, R2_OFF, 32.6)
-RD_EDGES = (R1_ON, R2_ON, R3_ON)
+READ_ENDS = (R1_OFF, R2_OFF, 32.6, R4_OFF)
+RD_EDGES = (R1_ON, R2_ON, R3_ON, R4_ON)
+READS_PER_RUN = range(1, len(RD_EDGES) + 1)
 #: Samples after the first read's edge, in us: the decision's settling.
 SETTLE_AT = (0.5, 1.0, 2.0, 3.0)
 #: The read strobe and RDY cross here; 1.5 V is VDD / 2 at the lowest supply.
@@ -108,7 +111,8 @@ def read_stimulus():
         "Vr r 0 " + pwl([(0, 1), (R0_OFF, 1), (R0_OFF + 0.02, 0), (R1_ON, 0), (R1_ON + 0.02, 1),
                         (R1_OFF, 1), (R1_OFF + 0.02, 0),
                         (R2_ON, 0), (R2_ON + 0.02, 1), (R2_OFF, 1), (R2_OFF + 0.02, 0),
-                        (R3_ON, 0), (R3_ON + 0.02, 1), (R3_OFF, 1), (R3_OFF + 0.02, 0)]),
+                        (R3_ON, 0), (R3_ON + 0.02, 1), (R3_OFF, 1), (R3_OFF + 0.02, 0),
+                        (R4_ON, 0), (R4_ON + 0.02, 1), (R4_OFF, 1), (R4_OFF + 0.02, 0)]),
         "Brd rd 0 V='v(vdd)*v(r)'",
         "Vrst rst 0 " + pwl([(0, 1), (R2_OFF + 0.15, 1), (R2_OFF + 0.17, 0), (CLAMP_AT - 0.02, 0), (CLAMP_AT, 1)]),
         "Breset reset 0 V='v(vdd)*v(rst)'",
@@ -188,7 +192,8 @@ def pairs_of(model, nodes):
 
 
 #: The bench instantiates the 22-slice bank, ``Xbank``. Bit 0 is the addressed
-#: bit's column, bit 1 an inhibited column of the same word, and bits 2 to 21
+#: bit's column, bit 1 an inhibited column of the same word with a formed cell,
+#: bit 2 an inhibited column of that word with an intact cell, and bits 3 to 21
 #: follow bit 1's sense input, so the shared clamp and reference nodes carry
 #: all 22 slices and RDY is the bank's public port. ``sin0`` is the bit
 #: current's sensor and ``Viref`` the reference current's, through an MNO copy
@@ -202,12 +207,52 @@ WIRING = {"Xs0": ("vdd", "0", "sin0", VCLAMP, IREFG, "do0"),
 PATHS = {"Xs0": "Xbank.Xs_0", "Xs1": "Xbank.Xs_1", "Xref": "Xbank.Xref"}
 
 
+#: Each sense input serves eight columns: the selected switch and seven off.
+OFF_COLUMNS = 7
+TAPS = ("blsense", "inhsense", "intsense")
+
+
+def intact_column(lines):
+    """An inhibited column of the addressed word whose cell is intact.
+
+    The inhibited column's own network, copied node for node from the parent's
+    deck, with a cell that has no filament.
+    """
+    rename = {"inh": "intb", "inhhi": "intbhi", "inhlo": "intblo", "inhsense": "intsense"}
+    copied = []
+    for line in lines:
+        tokens = line.split()
+        if tokens and re.match(r"X(inhlow|inhsense|inhhigh|inhup0|inhdown0|inhsink)$", tokens[0]):
+            copied.append(" ".join([tokens[0] + "_int"] + [rename.get(t, t) for t in tokens[1:]]))
+    if len(copied) != 6:
+        raise ValueError(f"expected the parent's six inhibited-column devices, found {len(copied)}")
+    return copied + [f"Cintcap intb 0 {C_BL_F * 1e15:g}f",
+                     "Xintact intcn wl intb 0 nfet_10v0_asym w=8u nf=2 l=0.6u",
+                     "Cintact intcn pl 1.232f"]
+
+
+def off_switches():
+    """The seven disabled column switches on each sense input.
+
+    Gate and bulk at VSS; each unselected bit line is held low by a copy of the
+    parent's 12 um return transistor.
+    """
+    lines = []
+    for tap in TAPS:
+        for i in range(1, OFF_COLUMNS + 1):
+            node = f"off_{tap}_{i}"
+            lines.append(f"Xoffsw_{tap}_{i} {node} 0 {tap} 0 nfet_06v0 w=4u ad=1.2p as=1.2p pd=8.6u ps=8.6u l=0.7u")
+            lines.append(f"Xoffret_{tap}_{i} {node} vdd 0 0 nfet_06v0 w=12u ad=3.6p as=3.6p pd=24.6u ps=24.6u l=0.7u")
+    return lines
+
+
 def sense_lines():
     # ``Viref`` reads the current an MNO copy sinks at VDD: the comparison's
     # other side, outside the netlisted blocks.
-    lines = ["Vsin0 blsense sin0 0", "Vsin1 inhsense sin1 0", "Viref vdd irefp 0",
+    lines = ["Vsin0 blsense sin0 0", "Vsin1 inhsense sin1 0", "Vsin2 intsense sin2 0",
+             "Viref vdd irefp 0",
              f"Xmnop irefp {IREFG} 0 0 nfet_06v0 W={W_I} L={L_IN}"]
-    lines += [f"Ecopy{b} sin{b} 0 sin1 0 1" for b in range(2, BITS)]
+    lines += [f"Ecopy{b} sin{b} 0 sin1 0 1" for b in range(3, BITS)]
     nets = [f"sin{b}" for b in range(BITS)] + ["vdd", "0", "rd"] + [f"do{b}" for b in range(BITS)] + ["rdy"]
     lines.append(f"Xbank {' '.join(nets)} {BANK}")
     return lines
@@ -254,6 +299,8 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
     lines.insert(i + 1, f'.lib "{variant_dir}/libs.tech/ngspice/sm141064.ngspice" mimcap_{skew}')
     # Relative includes resolve beside the netlist; the off-host stager ships them.
     lines += [f'.include "{sub}.spice"' for sub in NETLISTS]
+    lines += intact_column(lines)
+    lines += off_switches()
     lines += sense_lines()
     lines += [f"Cblcap bl 0 {C_BL_F * 1e15:g}f", f"Cinhcap inh 0 {C_BL_F * 1e15:g}f"]
 
@@ -287,6 +334,7 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             measure(f"ibit_{sigma:g}", f"FIND i(vsin0) AT={sigma:g}", "A")
             measure(f"do_{sigma:g}", f"FIND v(do0) AT={sigma:g}")
         measure("do1", "FIND v(do1) AT=-1")
+        measure("do2", "FIND v(do2) AT=-1")
         measure("strip", f"WHEN v(do0)={EDGE_V:g} FALL=1", "sigma")
         request["analysis"] = {"kind": "dc", "args": f"vstate {SWEEP[0]} {SWEEP[1]} {SWEEP[2]}"}
     else:
@@ -294,7 +342,8 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             measure(f"trd_{k}", f"TRIG v(rd) VAL={EDGE_V:g} RISE={k} TARG v(rdy) VAL={EDGE_V:g} RISE={k}", "s")
             measure(f"do0_rdy_{k}", f"FIND v(do0) WHEN v(rdy)={EDGE_V:g} RISE={k}")
             measure(f"do1_rdy_{k}", f"FIND v(do1) WHEN v(rdy)={EDGE_V:g} RISE={k}")
-            for name, node in (("do0", "do0"), ("do1", "do1"), ("bl", "bl"), ("pl", "pl"), ("cn", "cn"),
+            measure(f"do2_rdy_{k}", f"FIND v(do2) WHEN v(rdy)={EDGE_V:g} RISE={k}")
+            for name, node in (("do0", "do0"), ("do1", "do1"), ("do2", "do2"), ("bl", "bl"), ("pl", "pl"), ("cn", "cn"),
                                ("sin", "sin0"), ("sense", "Xbank.Xs_0.SENSE"), ("vclamp", VCLAMP),
                                ("csr", "Xbank.Xref.CSR"), ("rdy", "rdy")):
                 measure(f"{name}_{k}", f"FIND v({node}) AT={end:g}u")
@@ -307,8 +356,8 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
         measure("do0_3a", f"FIND v(do0) AT={FALL[0] - 0.5:g}u")
         measure("bl_3a", f"FIND v(bl) AT={FALL[0] - 0.5:g}u")
         measure("ibit_3a", f"FIND i(vsin0) AT={FALL[0] - 0.5:g}u", "A")
-        measure("rail_float", f"FIND v(rail) AT={R3_OFF:g}u")
-        request["analysis"] = {"kind": "tran", "args": f"5n {R3_OFF + 0.5:g}u"}
+        measure("rail_float", f"FIND v(rail) AT={R4_OFF:g}u")
+        request["analysis"] = {"kind": "tran", "args": f"5n {R4_OFF + 0.5:g}u"}
         request["options"]["timeout_s"] = TRAN_TIMEOUT_S
     request["measurements"] = measurements
     request["corners"]["supply_v"] = {"vdd": [x for x, _ in supplies], "vamp": [y for _, y in supplies]}
@@ -349,21 +398,23 @@ def grade_corner(c, request, limits):
 def electrical_checks(analysis, v):
     """``(name, violated)`` of every electrical requirement on one corner's readings."""
     if analysis == "tran":
-        checks = [(f"trd_{k} > 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in (1, 2, 3)]
-        checks += [(f"trd_{k} not positive", v[f"trd_{k}"] <= 0) for k in (1, 2, 3)]
+        checks = [(f"trd_{k} > 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in READS_PER_RUN]
+        checks += [(f"trd_{k} not positive", v[f"trd_{k}"] <= 0) for k in READS_PER_RUN]
         checks += [("intact bit read as programmed",
-                    any(v[n] > 1.0 for n in ("do0_1", "do0_2", "do0_rdy_1", "do0_rdy_2")))]
+                    any(v[n] > 1.0 for n in ("do0_1", "do0_2", "do0_rdy_1", "do0_rdy_2"))
+                    or any(v[f"do2_{k}"] > 1.0 or v[f"do2_rdy_{k}"] > 1.0 for k in READS_PER_RUN))]
         checks += [("formed bit read as unprogrammed",
-                    any(v[n] < 2.0 for n in ("do0_3", "do0_3a", "do0_rdy_3")))]
+                    any(v[n] < 2.0 for n in ("do0_3", "do0_3a", "do0_rdy_3", "do0_4", "do0_rdy_4")))]
         checks += [("formed peer read as unprogrammed",
-                    any(v[f"do1_{k}"] < 2.0 or v[f"do1_rdy_{k}"] < 2.0 for k in (1, 2, 3)))]
+                    any(v[f"do1_{k}"] < 2.0 or v[f"do1_rdy_{k}"] < 2.0 for k in READS_PER_RUN))]
         checks += [("decision changed between RDY and the end of the read",
-                    any(abs(v[f"do0_rdy_{k}"] - v[f"do0_{k}"]) > 0.5 or
-                        abs(v[f"do1_rdy_{k}"] - v[f"do1_{k}"]) > 0.5 for k in (1, 2, 3)))]
+                    any(abs(v[f"do{b}_rdy_{k}"] - v[f"do{b}_{k}"]) > 0.5
+                        for b in (0, 1, 2) for k in READS_PER_RUN))]
         return checks
     return [("3.75 sigma tail read as unprogrammed", v["do_3.75"] < 2.0 or v["strip"] < SIGMA_TAIL),
             ("unprogrammed bit read as programmed", v["do_leak"] > 1.0),
-            ("median filament read as unprogrammed", v["do1"] < 2.0)]
+            ("median filament read as unprogrammed", v["do1"] < 2.0),
+            ("intact column of the word read as programmed", v["do2"] > 1.0)]
 
 
 def corner_key(c):

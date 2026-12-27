@@ -103,7 +103,12 @@ class Decks(unittest.TestCase):
             bank = one(body, "Xbank ").split()
             self.assertEqual(bank[1:-1], [f"sin{b}" for b in range(22)] + ["vdd", "0", "rd"]
                              + [f"do{b}" for b in range(22)] + ["rdy"], kind)
-            self.assertEqual(len(lines(body, "Ecopy")), 20, kind)
+            self.assertEqual(len(lines(body, "Ecopy")), 19, kind)
+            for tap in bench.TAPS:
+                off = lines(body, f"Xoffsw_{tap}_")
+                self.assertEqual(len(off), 7, kind)
+                self.assertTrue(all(ln.split()[2:5] == ["0", tap, "0"] for ln in off))
+            self.assertEqual(one(body, "Xintact ").split()[1:4], ["intcn", "wl", "intb"])
             self.assertNotIn(" vss ", body)
             self.assertTrue(any(line.endswith("mimcap_typical") for line in lines(body, ".lib ")), kind)
             self.assertEqual(len(limits), 2 * 48 + 63)
@@ -141,10 +146,12 @@ class Decks(unittest.TestCase):
         self.assertLess(bench.PULSE[1], bench.R3_ON)
         self.assertLess(bench.CLEAR_AT, bench.CLAMP_AT)      # clear the word line, then clamp the plate
         self.assertLess(bench.RD_EDGES[2] + 7.0, bench.R3_OFF)
+        self.assertGreater(bench.RD_EDGES[3], bench.FLOAT_AT + 0.01)   # read 4 starts with the pin floating
+        self.assertLess(bench.R3_OFF, bench.R4_ON)
         for k, (edge, end) in enumerate(zip(bench.RD_EDGES, bench.READ_ENDS), start=1):
             self.assertIn({"name": f"trd_{k}", "spice": f".meas tran trd_{k} TRIG v(rd) VAL=1.5 RISE={k} TARG v(rdy) VAL=1.5 RISE={k}", "unit": "s"}, request["measurements"])
             self.assertGreaterEqual(end, edge + bench.T_RD_LIMIT * 1e6 - 8.0)
-        self.assertEqual(request["analysis"], {"kind": "tran", "args": f"5n {bench.R3_OFF + 0.5:g}u"})
+        self.assertEqual(request["analysis"], {"kind": "tran", "args": f"5n {bench.R4_OFF + 0.5:g}u"})
 
     def test_requests_carry_physical_units_and_the_tail_is_formed(self):
         for kind in bench.KINDS:
@@ -186,11 +193,13 @@ class Grading(unittest.TestCase):
     def values(self, request):
         base = {m["name"]: 1.0 for m in request["measurements"]}
         if request["analysis"]["kind"] == "tran":
+            base.update({"trd_4": 3e-6, "do0_4": 3.3, "do0_rdy_4": 3.3, "do1_4": 3.3, "do1_rdy_4": 3.3,
+                         **{f"do2{s}_{k}": 0.0 for s in ("", "_rdy") for k in (1, 2, 3, 4)}})
             base.update({"trd_1": 3e-6, "trd_2": 3e-6, "trd_3": 3e-6, "do0_1": 0.0, "do0_2": 0.0, "do0_3": 3.3,
                          "do0_3a": 3.3, "do0_rdy_1": 0.0, "do0_rdy_2": 0.0, "do0_rdy_3": 3.3,
                          "do1_1": 3.3, "do1_2": 3.3, "do1_3": 3.3, "do1_rdy_1": 3.3, "do1_rdy_2": 3.3, "do1_rdy_3": 3.3})
         else:
-            base.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+            base.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3, "do2": 0.0})
         return base
 
     def test_passing_and_failing_corners(self):
@@ -289,7 +298,7 @@ class Record(unittest.TestCase):
             dist.append(row(proc, temp, vdd, vpp, {"strip": {"ss": 5.9, "ff": 5.1, "typical": 5.5}[proc], "ibit_leak": -2.4e-9 if proc == "ff" else -6e-12,
                                                    "iref": 6.2e-7, "ibit_3.75": -2.5e-6 if proc == "ff" else -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
             read.append(row(proc, temp, vdd, vpp, {"trd_1": 4.9e-6, "trd_2": 4.9e-6, "trd_3": 4.9e-6, "do0_1": 0.0, "do0_2": 0.0,
-                                                   "do0_3": 3.0, "do0_3a": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
+                                                   "do0_3": 3.0, "do0_3a": 3.0, "trd_4": 4.9e-6, "do0_4": 3.0, "do0_rdy_4": 3.0, "do2_rdy_4": 0.0, "do1_4": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
                                                    "rail_float": 0.02, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
         over = row("sf", 85, 3.3, 8.5, {**read[-1]["values"], "Xs0_MPO_ds": 6.5}, "over")
         read.append(over)
@@ -317,12 +326,14 @@ class Record(unittest.TestCase):
         self.assertIn("| MPO | ds | 6.5 |", text)
         self.assertIn("Over a screen: Xs0_MPO_ds at sf 85", text)
         self.assertIn("| 6 | 4 | 0 | 1 | 0 | 1 | 0 |", text)           # MC: every planned sample accounted
-        self.assertIn("| ff | 125 | 3.6 | 8.5 | 4.9 µs | 4.9 µs | 4.9 µs | 0 | 0 | 3 | 3 | — | 3 | pass |", text)
+        self.assertIn("| ff | 125 | 3.6 | 8.5 | 4.9 µs | 4.9 µs | 4.9 µs | 4.9 µs | 0 | 0 | 3 | 3 | 0 | 3 | — | 3 | pass |", text)
         self.assertIn("of 10 MV/cm", text)
         self.assertIn("1.5 MV/cm", text)
         self.assertIn("| ss | 27 | 3.3 | 8.5 | | | | | | | | missing |", text)
         self.assertIn("not measured", text)
         self.assertNotIn("No pair of any sense device reaches its screen", text)
+        self.assertIn("**Verdict: not established.**", text)
+        self.assertIn("**Supersedes.** Nothing", text)
         self.assertIn("nonconvergence (error)", text)
         self.assertIn("damage", text)
         self.assertIn("1 sample(s)", text)
@@ -387,7 +398,9 @@ class LocalCorner(unittest.TestCase):
         r = self.run_local("read", "typical", 27, 3.3, 8.5, "read")
         self.assertEqual(r["status"], "pass", r.get("failed"))
         v = r["values"]
-        for k in (1, 2, 3):
+        self.assertGreater(v["do0_rdy_4"], 2.5)
+        self.assertLess(v["do2_rdy_4"], 0.5)
+        for k in bench.READS_PER_RUN:
             self.assertLess(v[f"trd_{k}"], bench.T_RD_LIMIT)
             self.assertGreater(v[f"trd_{k}"], 0.2e-6)
         self.assertLess(v["do0_1"], 0.5)
