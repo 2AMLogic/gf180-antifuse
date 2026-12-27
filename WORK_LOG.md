@@ -9,8 +9,26 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #978**: sim(compact-macro-bias): stock card completes the 52 cold corners under the step tolerance
+- **PR #975**: Compact macro 4/9: stock card's cold formed-bit fall; 188 measured, 52 still unresolved, held-bench sensitivity
+- **PR #977**: chore: remove unused imports and never-read locals from layout, render and model scripts
+- **Issue #925** (closed): Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
+- **Issue #976** (closed): Remove unused imports and never-read locals from layout, render and model scripts
+
 ### 2026-12-26
 
+- **PR #973**: Compact macro 3/9: formed-bit supply loss over the grid; stock card unresolved at 52 corners at -40 C
+- **PR #974**: refactor(rtl): share the check and rerun dispatch of the synthesis launchers
+- **PR #971**: sim: record the compact macro bias PVT grid and propose the bias decision
+- **PR #970**: refactor: share select-channel routing and M5 trunk hookup in gds_helpers
+- **PR #969**: refactor: share the metal-stack probe of the two physical verifiers
+- **PR #965**: sim: compact macro bias bench and draft circuit note (evidence pending)
+- **PR #876**: feat(sim): publish schematic breakdown detector PVT and OI-B record
+- **Issue #972** (closed): Share synthesis check and rerun dispatch across the three build launchers
+- **Issue #967** (closed): Share the select-channel routing and M5 trunk hookup between the two layout routers
+- **Issue #968** (closed): Consolidate physical metal-stack connectivity verification
 - **PR #963**: sim: five-corner record for disabled-pump isolation and idle bias (#959)
 - **Issue #959** (closed): External VPP fallback: show disabled-pump isolation and idle bias on the assembled rail
 
@@ -727,19 +745,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #196** (closed): T1 item 11 (Power delivery, analog partition): cite compound ERC+LVS evidence
 - **PR #193**: feat(sim): V_bd sensitivity re-run records and per-candidate comparison
 - **Issue #130** (closed): Re-run program- and read-bias benches with sourced V_bd and compare candidates
-
-### 2026-10-27
-
-- **PR #189**: refactor: route cell-default parsing through numfmt.parse_defaults
-- **Issue #184** (closed): Consolidate five duplicated .subckt cell-default parsers onto sim/harness/numfmt.py
-- **PR #188**: feat: cite klt drc report as 3.digital and add run_drc.sh
-- **Issue #175** (closed): T1 item 3 (DRC clean, digital partition): klt drc on the routed digital GDS
-- **PR #187**: fix: clear routed-GDS DRC via tapcell pitch and PDN split-cut removal
-- **Issue #186** (closed): Routed digital GDS fails klt drc: 5937 violations across 9 rules
-- **PR #181**: feat: attest digital testbenches for item 9 and regrade signoff with klt 0.8.0
-- **Issue #173** (closed): T1 item 9 (Testbenches shipped, digital partition): attest the iverilog and cocotb benches with klt signoff --attest 9
-- **PR #180**: feat(rtl): route antifuse_digital_top with a PDN and cite it as 2.digital
-- **Issue #174** (closed): T1 item 2 (Layout, digital partition): klt place-and-route of antifuse_digital_top with a PDN, committed routed GDS
-- **PR #179**: signoff: attest T1 item 1 (digital) via klt signoff --attest; regrade with klayout-tools 0.8.0
-- **Issue #172** (closed): T1 item 1 (Design sources, digital partition): attest the RTL and synthesized netlists with klt signoff --attest 1
 
