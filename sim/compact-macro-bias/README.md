@@ -223,7 +223,7 @@ pair that peaks before the step is read by the `fcs` card at the default
 tolerance, which is the stock card's there; the relaxed bench supplies what
 comes after. The two tolerance pairs agree to 0.28 mV over the 60 corners. At
 the 52 corners the stock card's well voltage is below the `fcs` card's in all
-52, by at most 1.5 mV, and below the `cjsw` card's; 0.4812 V at ss, −40 °C,
+52, by at most 3.95 mV, and below the `cjsw` card's; 0.4812 V at ss, −40 °C,
 3.6/8.09 V is the largest. Seventy of the 284 pairs have their grid maximum
 at a step-tolerance corner, by at most 0.133 V over the direct maximum
 (`inhup0_ab`). The least margin among them is 0.25 V, on `udiv2_bc` at ff,

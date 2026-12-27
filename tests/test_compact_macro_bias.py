@@ -621,8 +621,8 @@ class StockReconciliation(unittest.TestCase):
             record.voltages({"peak": 1, "shift_gs": 2, "only": 3}, {"peak": 4, "shift_gs": 5}),
             ["shift_gs"],
         )
-        self.assertIn(f"| Step-tolerance well forward voltage below the fcs card | 1 | 1;", text)
-        self.assertIn(f"| Step-tolerance well forward voltage below the cjsw card | 1 | 1;", text)
+        self.assertIn("| Step-tolerance well forward voltage below the fcs card | 1 | 1; by at most 10 mV, at ", text)
+        self.assertIn("| Step-tolerance well forward voltage below the cjsw card | 1 | 1; by at most 30 mV, at ", text)
         ledger = text.split("## Step-tolerance corners")[1]
         self.assertIn(f"| {record.corner_key(stepped)} | shift_gs | 0.5 | 3.5 | 0.4 | 0.401 | 0.41 | 0.43 | 0.001 |", ledger)
 

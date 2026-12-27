@@ -1127,7 +1127,7 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
         lines.append(
             f"| Two tolerance pairs, `{a}` against `{b}` | {len(common)} | "
             + (
-                f"identical on every probe" if found and found[0] == 0
+                "identical on every probe" if found and found[0] == 0
                 else f"largest difference {found[0]:.6g} V, {found[1]} at {corner_key(found[2])}"
                 if found else "—"
             )
@@ -1165,9 +1165,15 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             key=lambda x: x[0],
             default=None,
         )
+        gap, at = max(
+            ((source[k]["mwellfwd"] - tolerance[kinds[0]][k]["mwellfwd"], k) for k in common),
+            key=lambda x: x[0],
+            default=(None, None),
+        )
         lines.append(
             f"| Step-tolerance well forward voltage below the {name} card | {len(common)} | "
             + f"{below}; "
+            + (f"by at most {gap * 1e3:.4g} mV, at {corner_key(at)}; " if below else "")
             + (
                 f"largest difference on any voltage probe {found[0]:.6g} V, {found[1]} at {corner_key(found[2])}"
                 if found else "—"

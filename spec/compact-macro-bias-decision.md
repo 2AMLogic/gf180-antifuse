@@ -51,7 +51,7 @@ plate shunt and the well areas. Assumed values are not gf180 numbers.
 | Scheme | PL-driven. The selected word's plate line rises to `VPP` through a segmented ballast; its word line is driven by a source follower; the addressed BL is sunk and the other 21 BLs of the word sit at a divider from `VDD`. Plate lines are cut per word, so `VPP` reaches one word's 22 cells | 2 |
 | Access device | `nfet_10v0_asym`, 8/0.6 µm in two fingers, drain at CN, on the Candidate 1 thin-oxide capacitor. No 6 V device carries `VPP` alone | 2, 3 |
 | Selectors and level shifters | 6 V devices only, with a 10 V drain-extended NMOS wherever a `VDD`-driven gate sits above `VPP`/2. The high-side switch is two series 6 V PMOS on a shared `VPP`/2 tap. Every gate has a DC drive, on or off | 2 |
-| Ratings | Every graded terminal pair stays inside its screen at every corner: 284 pairs on 69 devices, before and after breakdown, selected and unselected. The stock card's formed-bit fall is direct at 188 corners and completes at the other 52, all at −40 °C, only under a relaxed convergence tolerance, so the margins there are provisional; the relaxation moves a stiff peak by up to 0.11 V. Over the direct corners the tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen; among the 52 the least is 0.25 V | 3, 6 |
+| Ratings | Every graded terminal pair stays inside its screen at every corner: 284 pairs on 69 devices, before and after breakdown, selected and unselected. The stock card's formed-bit fall is direct at 188 corners and completes at the other 52, all at −40 °C, only under a relaxed convergence tolerance, so the margins there are provisional; the relaxation moves a stiff peak by up to 0.11 V. Over the direct corners the tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen; among the 70 pairs whose grid maximum is at one of the 52, the least is 0.25 V | 3, 6 |
 | Limiter | Three 36-square `ppolyf_u_1k_6p0` sections: 83 to 144 kΩ recorded. At least 105 µA into a short at the lowest | 4 |
 | Loss before breakdown | At 8.5 V and 85 °C, 3.3 to 7.2 µV with intact neighbours and 17.7 to 20.6 µV with 21 formed neighbours, at DC. 1 µs after select the intact oxide is 0.01 to 0.48 V below `VPP`, the worst at ss, −40 °C | 4 |
 | Pump current | 39 to 81 µA at DC before breakdown; 118 to 191 µA over the pulse; 153 to 200 µA peak including the edges | 5 |
@@ -653,15 +653,16 @@ across the step and the same card, circuit and stimulus run to the end
 ([method](../sim/compact-macro-bias/README.md#the-stock-card-under-the-step-tolerance)).
 Over the 60 cold corners two such tolerance pairs agree to 0.28 mV. At the 52
 corners every pair is in screen, the stock card's well voltage is below the
-`fcs` card's in all 52, by at most 1.5 mV, and the largest is 0.4812 V at ss,
+`fcs` card's in all 52, by at most 3.95 mV, and the largest is 0.4812 V at ss,
 −40 °C, 3.6/8.09 V. **These margins are provisional.** At the eight cold corners
 where the stock card completes at the default tolerance the relaxed benches
 repeat it to within 0.11 V on every probe; the largest difference, `casc_ds` at
 ss, −40 °C, 3.0/8.75 V, is on a pair that peaks before the step, where the
-`fcs` card at the default tolerance is the stock card's reading. Among the 52
-the least margin is 0.25 V, on the ends of the unselected rail string to their
-well at ff, −40 °C, 3.0/8.75 V, which the supply range sets; the next is
-0.37 V on the access gates at ff, −40 °C, 3.6/8.09 V. The fall is a corner of
+`fcs` card at the default tolerance is the stock card's reading. Of the 284
+pairs, 70 have their grid maximum at a step-tolerance corner; the least margin
+among those pairs is 0.25 V, on the ends of the unselected rail string to their
+well at ff, −40 °C, 3.0/8.75 V, which the supply range sets; the next pair has
+0.37 V, on the access gates at ff, −40 °C, 3.6/8.09 V. The fall is a corner of
 the protocol: `VPP` may be removed during a pulse (section 5 of the
 organization record). The intact and
 formed-peer falls, `loss` and `lossf`, are complete and in screen. The fleet
