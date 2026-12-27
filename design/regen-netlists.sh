@@ -38,8 +38,14 @@
 # which is run (or --check'd) the same way, and the bit-line test path
 # (issue #781) from design/tools/gen_test_path_schematic.py, and the
 # breakdown-detect front end (issue #815) from
-# design/tools/gen_bd_detect_schematic.py; all four generators share
-# design/tools/xschem_emit.py.
+# design/tools/gen_bd_detect_schematic.py, and the compact-macro cell array
+# (issue #929) from design/compact_macro/gen_compact_array.py; all five
+# generators share design/tools/xschem_emit.py.
+#
+# The compact-macro array (design/compact_macro/) is a second driver beside
+# the array stage: the same export, from compact_library.sch, into
+# COMPACT_NETLISTS. design/compact_macro/check_array.py re-reads those
+# netlists.
 #
 # The only transformations applied to xschem's output are path normalization
 # and continuation-line unwrapping (see below):
@@ -57,12 +63,16 @@ CELLS_DIR="${DESIGN_DIR}/cells"
 NETLIST_DIR="${DESIGN_DIR}/netlists"
 DRIVERS=("${CELLS_DIR}/cell_library.sch" "${CELLS_DIR}/leg_library.sch")
 ARRAY_DRIVER="${DESIGN_DIR}/array/array_library.sch"
+COMPACT_DRIVER="${DESIGN_DIR}/compact_macro/compact_library.sch"
 
 CELLS=(cell_candidate1 cell_candidate2 cell_candidate3 leg_interlock program_leg read_leg test_path bd_detect)
 # Netlists exported from ARRAY_DRIVER. array_32x32, the slices and array_3x3
 # are generated schematics; the ls_/pg_ cells are the addressing-stage building
 # blocks.
 ARRAY_NETLISTS=(ls_hv06 ls_hv10 pg_n06 pg_n10 array_32x32 array_3x3 slice_i_ii slice_ii_iii band_i band_ii band_iii)
+# Netlists exported from COMPACT_DRIVER: the 64 x 176 compact-macro cell array
+# and its word and cell subcircuits (issue #929).
+COMPACT_NETLISTS=(compact_cell compact_word compact_array)
 
 CHECK_ONLY=0
 case "${1:-}" in
@@ -115,6 +125,7 @@ run_generator gen_array.py "array/mux schematics" reproduce
 run_generator tools/gen_leg_schematics.py "leg schematics" reproduce
 run_generator tools/gen_test_path_schematic.py "test-path schematic" reproduces
 run_generator tools/gen_bd_detect_schematic.py "breakdown-detect schematic" reproduces
+run_generator compact_macro/gen_compact_array.py "compact-macro array schematics" reproduce
 
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "${SCRATCH}"' EXIT
@@ -143,31 +154,43 @@ for DRIVER in "${DRIVERS[@]}"; do
   fi
 done
 
-ARRAY_SCRATCH="${SCRATCH}/array"
-mkdir -p "${ARRAY_SCRATCH}"
-if ! klt netlist "${ARRAY_DRIVER}" \
-    --output-dir "${ARRAY_SCRATCH}" \
-    --rcfile "${DESIGN_DIR}/xschemrc" \
-    --pdk gf180mcuD \
-    --backend local \
-    --timeout-s 120 \
-    --no-provenance-header \
-    >>"${KLT_LOG}" 2>&1; then
-  echo "ERROR: klt netlist failed for $(basename "${ARRAY_DRIVER}")." >&2
-  sed 's/^/    /' "${KLT_LOG}" >&2
-  exit 1
-fi
-for nl in "${ARRAY_NETLISTS[@]}"; do
-  if [[ ! -f "${ARRAY_SCRATCH}/${nl}.spice" ]]; then
-    echo "ERROR: klt netlist did not emit ${nl}.spice from $(basename "${ARRAY_DRIVER}")." >&2
+# export_stage <driver> <scratch subdir> <netlist>... : run klt netlist on the
+# driver, then copy each named split_files output into the scratch root with
+# the checkout's absolute path prefix removed. A named netlist klt did not
+# emit is an error: the driver export alone succeeding proves nothing.
+export_stage() {
+  local driver="$1" subdir="$2"
+  shift 2
+  local out="${SCRATCH}/${subdir}"
+  mkdir -p "${out}"
+  if ! klt netlist "${driver}" \
+      --output-dir "${out}" \
+      --rcfile "${DESIGN_DIR}/xschemrc" \
+      --pdk gf180mcuD \
+      --backend local \
+      --timeout-s 120 \
+      --no-provenance-header \
+      >>"${KLT_LOG}" 2>&1; then
+    echo "ERROR: klt netlist failed for $(basename "${driver}")." >&2
     sed 's/^/    /' "${KLT_LOG}" >&2
     exit 1
   fi
-  sed "s#${REPO_ROOT}/##g" "${ARRAY_SCRATCH}/${nl}.spice" >"${SCRATCH}/${nl}.spice"
-done
+  local nl
+  for nl in "$@"; do
+    if [[ ! -f "${out}/${nl}.spice" ]]; then
+      echo "ERROR: klt netlist did not emit ${nl}.spice from $(basename "${driver}")." >&2
+      sed 's/^/    /' "${KLT_LOG}" >&2
+      exit 1
+    fi
+    sed "s#${REPO_ROOT}/##g" "${out}/${nl}.spice" >"${SCRATCH}/${nl}.spice"
+  done
+}
+
+export_stage "${ARRAY_DRIVER}" array "${ARRAY_NETLISTS[@]}"
+export_stage "${COMPACT_DRIVER}" compact "${COMPACT_NETLISTS[@]}"
 
 # Normalize the absolute paths xschem stamps into the block header comments.
-for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}"; do
+for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}"; do
   src="${SCRATCH}/${cell}.spice"
   if [[ ! -f "${src}" ]]; then
     echo "ERROR: klt netlist did not emit ${cell}.spice." >&2
@@ -196,7 +219,7 @@ done
 
 status=0
 mkdir -p "${NETLIST_DIR}"
-for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}"; do
+for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}"; do
   src="${SCRATCH}/${cell}.spice"
   dst="${NETLIST_DIR}/${cell}.spice"
   if [[ "${CHECK_ONLY}" -eq 1 ]]; then

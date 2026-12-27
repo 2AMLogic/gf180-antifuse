@@ -107,6 +107,26 @@ out of scope for this first drop of sources; choosing those numbers is
 follow-on work, and nothing in this directory should be read as asserting
 either half's final values.
 
+## The compact-macro cell array
+
+[`compact_macro/`](compact_macro/) holds the schematic of the compact macro's
+cell array (issue #929): `compact_cell` is the PROPOSED bias record's cell
+(`cap_nmos_03v3` W/L = 1/0.28 µm with its gate on CN, in series with
+`nfet_10v0_asym` at 8/0.6 µm in two 4 µm fingers, gate WL, sources BL, bulk
+VB, drain at CN); `compact_word` puts 22 of them on one word line and one
+plate line; `compact_array` instantiates 512 words in the 64 × 176
+organization of the PROPOSED organization record. The three are emitted by
+[`compact_macro/gen_compact_array.py`](compact_macro/gen_compact_array.py),
+netlisted by `regen-netlists.sh` from `compact_macro/compact_library.sch`
+into `netlists/compact_{cell,word,array}.spice`, and re-read by
+[`compact_macro/check_array.py`](compact_macro/check_array.py) (step 8 of
+`check-netlists.sh`): 11,264 capacitors and 11,264 access devices on 512 WL,
+512 PL and 176 BL nets, 22 cells to a word and 64 to a bit line, with the
+counts and sizes read back from the two records. The layout is
+[`layout/compact_macro_array/`](../layout/compact_macro_array/README.md).
+The array's wells are layout: a schematic has none, and VB is the bulk the
+substrate ties share.
+
 ## Program leg and read leg
 
 Added for the analog partition `spec/architecture.md` §1.2, §2 and §4 specify
@@ -344,6 +364,9 @@ evidence — see below. The cornered per-region bench for the array slices is
 | `gen_array.py` | **Generator** for everything under `array/` and `mux/` (schematics, symbols, driver). `--check` diffs instead of writing. |
 | `array/`, `mux/` | **Generated** xschem sources: the 32x32 array, the two slices, level shifters, pass-gates, and `array/array_library.sch` (netlist driver). |
 | `check-array.py` | Region-map drift check (see above). stdlib only. |
+| `compact_macro/` | **Generated** xschem sources of the compact-macro cell array (issue #929): `compact_cell`, `compact_word`, `compact_array` and `compact_library.sch` (netlist driver). |
+| `compact_macro/gen_compact_array.py` | **Generator** for `compact_macro/`. `--check` diffs instead of writing. |
+| `compact_macro/check_array.py` | Compact-macro array structure check (see above). stdlib only. |
 | `check-geometry-basis.py` | Drawn-vs-simulated geometry-basis check (check 7 below; issue #292). stdlib only; validates `geometry-basis.json`. |
 | `geometry-basis.json` | The acknowledged drawn-vs-simulated divergence record that `check-geometry-basis.py` validates (issue #292). |
 | `cells/{leg_interlock,program_leg,read_leg}.sch` / `.sym` | Program-leg / read-leg blocks (generated, see above). |

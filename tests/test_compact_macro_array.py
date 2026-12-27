@@ -1,0 +1,258 @@
+"""The compact-macro cell array and its records (unittest; also runs under pytest).
+
+Issue #929: the 64 x 176 array of the bias record's cell
+(``layout/compact_macro_array/``), netlisted from ``design/compact_macro/``,
+drawn by ``generate.py``, and checked on the stock ``open_pdks`` decks. These
+tests pin the committed records and re-derive what they claim from the
+stream itself:
+
+- ``drc/drc.json``: no marker on geometry this repository draws; every
+  PCell-class marker lies inside the access device's cell; the die-level
+  markers are the deck's density rules; the input digest is the committed
+  GDS.
+- ``lvs/result.json``: the native deck's verdict is Match on every pair, the
+  layout extracted 11,264 capacitors and 11,264 access devices, the reference
+  CDL is what the committed schematic netlists translate to, and the digests
+  are the committed ones.
+- the stream: 512 words of 22 cells; every word's plate net is one Metal1
+  island that carries that word's p-well tap, its deep n-well tap and its 22
+  capacitor diffusions, touches no other word's plate and does not touch the
+  substrate ring; the access device's drain contact sits over the PCell's
+  centre stripe and the source contacts over the two outer stripes (drain at
+  CN, sources at BL); the drawn outline and the pitch arithmetic.
+
+Offline: the record tests need only the standard library. The stream tests
+need the ``klayout`` wheel and skip without it, so run them under
+``uv run --no-project --with klayout==0.30.13 python -m unittest
+tests/test_compact_macro_array.py``. Stdlib unittest; also runs under pytest.
+"""
+from collections import Counter
+import gzip
+import hashlib
+import importlib.util
+import json
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIR = ROOT / "layout" / "compact_macro_array"
+GDS = DIR / "compact_array.gds"
+NETLISTS = ROOT / "design" / "netlists"
+TOP = "compact_array"
+ROWS, GROUPS, BITS = 64, 8, 22
+WORDS, CELLS = ROWS * GROUPS, ROWS * GROUPS * BITS
+DIE_LEVEL = {"DCF.1b", "DCF.1d", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT30.7", "MT.3"}
+PCELL = "nfet_10v0_asym"
+
+try:
+    import klayout.db as db
+except ImportError:
+    db = None
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def drc_record():
+    return json.loads((DIR / "drc" / "drc.json").read_text())
+
+
+def lvs_record():
+    return json.loads((DIR / "lvs" / "result.json").read_text())
+
+
+def lyrdb_markers(path):
+    items = ET.fromstring(gzip.decompress(path.read_bytes())).find("items")
+    return Counter((item.findtext("category").strip("'"), item.findtext("cell"))
+                   for item in items.findall("item"))
+
+
+class TestNativeDrcRecord(unittest.TestCase):
+    def test_clean_on_repository_geometry(self):
+        record = drc_record()
+        self.assertEqual(record["drawn_rule_counts"], {})
+        self.assertEqual(record["drawn_markers"], sum(record["drawn_rule_counts"].values()))
+        fired = set(record["die_level_rule_counts"])
+        self.assertLessEqual(fired, DIE_LEVEL)
+        self.assertEqual(fired, {"DCF.1b", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT.3", "PL.8"})
+        self.assertEqual(record["die_level_markers"], 8)
+        self.assertEqual(record["pcell_class_markers_per_placement"], 225280)
+
+    def test_pcell_class_markers_are_the_access_devices_own(self):
+        record = drc_record()
+        markers = lyrdb_markers(DIR / "drc" / "native.lyrdb.gz")
+        self.assertEqual(sum(markers.values()), record["total_markers"])
+        drawn = {(rule, cell): n for (rule, cell), n in markers.items()
+                 if rule not in DIE_LEVEL and not cell.split(":")[0] == PCELL}
+        self.assertEqual(drawn, {})
+        self.assertEqual(record["pcell_class_rule_counts"],
+                         {"CO.4 nfet_10v0_asym": 16, "DF.6_MV nfet_10v0_asym": 2, "PL.4_MV nfet_10v0_asym": 2})
+        self.assertEqual(record["pcell_class_markers"], 20)
+        self.assertEqual(record["pcell_class_markers"] * CELLS, 225280)   # per placement, for the record
+
+    def test_record_is_bound_to_the_committed_stream_and_the_pinned_deck(self):
+        record = drc_record()
+        self.assertEqual(record["input_sha256"], sha256(GDS))
+        self.assertEqual(record["open_pdks"], "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        self.assertEqual(record["deck"], "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc")
+        self.assertEqual(record["deck_vars"], {"variant": "D", "decks": "all", "threads": "1"})
+        self.assertEqual(record["klayout_cli"], "0.30.12")
+        self.assertEqual(record["declared_categories"], 771)
+
+
+class TestNativeLvsRecord(unittest.TestCase):
+    def test_match_on_every_pair(self):
+        record = lvs_record()
+        self.assertTrue(record["match"])
+        pairs = record["circuit_pairs"]
+        self.assertEqual(len(pairs), 1)
+        top = pairs[0]
+        self.assertEqual((top["layout"], top["schematic"]), (TOP, TOP.upper()))
+        self.assertEqual(top["status"], "Match")
+        self.assertEqual(top["pin_name_differences"], [])
+        self.assertEqual(top["pairs"], {"device": {"Match": 2 * CELLS}, "net": {"Match": WORDS * 2 + 176 + 1 + CELLS},
+                                        "pin": {"Match": WORDS * 2 + 176 + 1}})
+        self.assertEqual(top["layout_devices"], {"cap_nmos_03v3": CELLS, "nfet_10v0_asym": CELLS})
+        self.assertEqual(record["run_mode"], "flat")
+        self.assertEqual(record["open_pdks"], "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        self.assertEqual(record["klayout_cli"], "0.30.12")
+
+    def test_bound_to_the_committed_stream_netlists_and_deck(self):
+        record = lvs_record()
+        self.assertEqual(record["layout_sha256"], sha256(GDS))
+        for name, digest in record["netlists"].items():
+            self.assertEqual(digest, sha256(NETLISTS / f"{name}.spice"), name)
+        self.assertEqual(record["deck_sha256"], "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9")
+
+    def test_reference_cdl_is_the_committed_netlists_translated(self):
+        native_lvs = load("compact_native_lvs", DIR / "native_lvs.py")
+        self.assertEqual(native_lvs.reference(), (DIR / "lvs" / "reference.cdl").read_text())
+        self.assertEqual(sha256(DIR / "lvs" / "reference.cdl"), lvs_record()["reference_cdl_sha256"])
+        cdl = native_lvs.reference()
+        self.assertIn("M1 CN WL BL VB nfet_10v0_asym L=0.60u W=8u\n", cdl)
+        self.assertIn("C1 CN PL cap_nmos_03v3 w=1.0u l=0.28u m=1\n", cdl)
+        self.assertEqual(cdl.count("cap_nmos_03v3 w="), 1)
+        self.assertEqual(cdl.count("nfet_10v0_asym L="), 1)
+
+
+@unittest.skipIf(db is None, "needs the klayout wheel")
+class TestStream(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.layout = db.Layout()
+        cls.layout.read(str(GDS))
+        cls.top = cls.layout.top_cell()
+        cls.words = [i for i in cls.top.each_inst() if i.cell.name == "compact_word"]
+
+    def layer(self, number, datatype=0):
+        return db.Region(self.top.begin_shapes_rec(self.layout.layer(number, datatype)))
+
+    def labels(self, number):
+        return {s.string: (s.x, s.y) for s in db.Texts(self.top.shapes(self.layout.layer(number, 10))).each()}
+
+    def test_hierarchy_and_counts(self):
+        self.assertEqual(self.top.name, TOP)
+        self.assertEqual(len(self.words), WORDS)
+        word = self.layout.cell("compact_word")
+        leaves = Counter(i.cell.name for i in word.each_inst())
+        self.assertEqual(leaves, {"nfet_10v0_asym": BITS, "cell_wire": BITS, "cell_cap": BITS})
+        self.assertEqual({c.name for c in self.layout.each_cell()},
+                         {TOP, "compact_word", "cell_wire", "cell_cap", PCELL})
+
+    def test_ports_are_labelled_once_per_line(self):
+        wl, metal34, bl = self.labels(42), self.labels(34), self.labels(36)
+        pl = {k for k in metal34 if k.startswith("PL_")}
+        vb = [k for k in metal34 if k == "VB"]
+        self.assertEqual(len(wl), WORDS)
+        self.assertEqual(len(pl), WORDS)
+        self.assertEqual(set(metal34) - pl, {"VB"})
+        self.assertEqual(len(bl), 176)
+        self.assertEqual({f"BL_{c}" for c in range(176)}, set(bl))
+        self.assertEqual({(r, g) for r in range(ROWS) for g in range(GROUPS)},
+                         {(int(k.split("_")[1]), int(k.split("_")[2])) for k in wl})
+        self.assertEqual({k[3:] for k in wl}, {k[3:] for k in pl})
+        self.assertEqual(len(vb), 1)
+
+    def test_each_words_plate_is_its_own_metal_island_with_both_taps(self):
+        """Every word's PL label sits on one Metal1 island that carries that word's deep n-well
+        tap, its p-well tap and its capacitor diffusions, touches no other word's plate and
+        does not reach any substrate ring: one plate net per word, none shared, none on VB."""
+        metal1 = self.layer(34).merged()
+        texts34 = list(db.Texts(self.top.shapes(self.layout.layer(34, 10))).each())
+        pl = {t.string: (t.x, t.y) for t in texts34 if t.string.startswith("PL_")}
+        vb = [(t.x, t.y) for t in texts34 if t.string == "VB"]
+
+        def probe(x, y):
+            return db.Region(db.Box(x - 10, y - 10, x + 10, y + 10))
+
+        islands = {name: metal1.interacting(probe(x, y)) for name, (x, y) in pl.items()}
+        self.assertEqual(len(islands), WORDS)
+        for name, (x, y) in pl.items():
+            island = islands[name]
+            self.assertEqual(island.count(), 1, name)
+            box = island.bbox()
+            self.assertLessEqual(box.width(), 150000, name)            # one word's strap, not two
+            self.assertEqual([o for o, other in islands.items() if o != name and (island & other).count()], [], name)
+            self.assertFalse(any(island.covering(probe(*pt)).count() for pt in vb), name)
+            word_x, word_y = x + 1500, y - 970                        # the PL label sits at (-1.5, 0.97) of its word
+            for tap_y in (970, 2930, 4500):                            # n-well tap, p-well tap, diffusion strap
+                self.assertEqual(island.covering(probe(word_x + 67000, word_y + tap_y)).count(), 1, (name, tap_y))
+
+    def test_drain_and_sources_sit_on_the_right_stripes(self):
+        """The CN via is over the PCell's drift drain (its centre COMP stripe under MVSD); the BL
+        vias are over COMP outside MVSD, the two outer stripes. The native deck extracts the
+        MVSD-covered diffusion as the drain, so this is the geometry its verdict rested on."""
+        word = self.layout.cell("compact_word")
+        acc = next(i for i in word.each_inst() if i.cell.name == PCELL)
+        wire = next(i for i in word.each_inst() if i.cell.name == "cell_wire")
+        self.assertEqual(acc.trans, wire.trans)
+        comp = db.Region(acc.cell.begin_shapes_rec(self.layout.layer(22, 0)))
+        mvsd = db.Region(acc.cell.begin_shapes_rec(self.layout.layer(210, 0)))
+        drain, source = comp & mvsd, comp - mvsd
+        vias = db.Region(wire.cell.begin_shapes_rec(self.layout.layer(35, 0)))
+        points = sorted((p.bbox().center().x, p.bbox().center().y) for p in vias.each())
+        self.assertEqual(len(points), 5)
+        cn = [pt for pt in points if abs(pt[0]) < 50]
+        bl = [pt for pt in points if abs(pt[1] - 705) < 50]
+        self.assertEqual(len(cn), 1)
+        self.assertEqual(len(bl), 2)
+        def probe(pt):
+            return db.Region(db.Box(pt[0] - 10, pt[1] - 10, pt[0] + 10, pt[1] + 10))
+
+        self.assertEqual(drain.covering(probe(cn[0])).count(), 1)
+        self.assertEqual(source.covering(probe(cn[0])).count(), 0)
+        for pt in bl:
+            self.assertEqual(source.covering(probe(pt)).count(), 1, pt)
+            self.assertEqual(drain.covering(probe(pt)).count(), 0, pt)
+        # the centre stripe is the drain the deck sees: the only COMP the MVSD marker shares a
+        # contact column with at x = 0
+        self.assertTrue(drain.bbox().left <= -110 and drain.bbox().right >= 110)
+
+    def test_outline_and_pitch(self):
+        box = db.Box()
+        for index in self.layout.layer_indexes():
+            if self.layout.get_info(index).datatype == 10:
+                continue
+            region = db.Region(self.top.begin_shapes_rec(index))
+            if not region.is_empty():
+                box += region.bbox()
+        width, height = box.width() / 1000, box.height() / 1000
+        self.assertEqual((round(width, 2), round(height, 2)), (1238.42, 1622.81))
+        self.assertAlmostEqual(width * height / 1e6, 2.0097, places=4)
+        self.assertAlmostEqual(width * height / CELLS, 178.42, places=1)
+        # the cell rectangle at the measured pitch against #924's
+        self.assertAlmostEqual(6.3 * 25.3, 159.39, places=2)
+        self.assertGreater(6.3 * 25.3, 7.315 * 3.905)
+
+
+if __name__ == "__main__":
+    unittest.main()

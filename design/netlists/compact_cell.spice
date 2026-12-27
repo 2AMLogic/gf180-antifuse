@@ -1,0 +1,11 @@
+* expanding   symbol:  compact_cell.sym # of pins=4
+** sym_path: design/compact_macro/compact_cell.sym
+** sch_path: design/compact_macro/compact_cell.sch
+.subckt compact_cell BL WL PL VB
+*.iopin BL
+*.ipin WL
+*.iopin PL
+*.ipin VB
+XM1 CN WL BL VB nfet_10v0_asym L=0.60u W=8u nf=2 ad='8u * 1.48u' as='8u * 0.48u' pd='2 * (8u + 1.48u)' ps='2 * (8u + 0.48u)' nrd=0 nrs=0 sa=0 sb=0 sd=0 m=1
+XC1 CN PL cap_nmos_03v3 c_width=1.0u c_length=0.28u m=1
+.ends

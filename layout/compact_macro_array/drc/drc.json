@@ -1,0 +1,62 @@
+{
+ "deck": "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+ "deck_exit_status": 0,
+ "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+ "deck_vars": {
+  "decks": "all",
+  "threads": "1",
+  "variant": "D"
+ },
+ "declared_categories": 771,
+ "die_level_markers": 8,
+ "die_level_rule_counts": {
+  "DCF.1b": 1,
+  "M1.4": 1,
+  "M2.4": 1,
+  "M3.4": 1,
+  "M4.4": 1,
+  "M5.4": 1,
+  "MT.3": 1,
+  "PL.8": 1
+ },
+ "drawn_markers": 0,
+ "drawn_rule_counts": {},
+ "elapsed_deck_s": 6.1,
+ "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
+ "generator_klayout": "0.30.13",
+ "host": {
+  "machine": "x86_64",
+  "os": "Ubuntu 24.04.4 LTS",
+  "package": "klayout 0.30.12-1 amd64",
+  "release": "6.17.0-1019-aws",
+  "system": "Linux"
+ },
+ "input_sha256": "b59b579d5f60eba8a9c8b06ae11b285f45349829d22d81098e817f64a429ea27",
+ "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
+ "klayout_cli": "0.30.12",
+ "log": "5dbe898b32a41a357b3abfc57e19cbb195d8aa5f368654b2281e697c7c5dbb37",
+ "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+ "pcell_class_markers": 20,
+ "pcell_class_markers_per_placement": 225280,
+ "pcell_class_rule_counts": {
+  "CO.4 nfet_10v0_asym": 16,
+  "DF.6_MV nfet_10v0_asym": 2,
+  "PL.4_MV nfet_10v0_asym": 2
+ },
+ "report": "1e8e34a2a072e9aa645154c43f0da3f5bc505270bfa97f76aae6f883180ca26a",
+ "ruby_version": "3.2.3",
+ "rule_counts": {
+  "CO.4": 16,
+  "DCF.1b": 1,
+  "DF.6_MV": 2,
+  "M1.4": 1,
+  "M2.4": 1,
+  "M3.4": 1,
+  "M4.4": 1,
+  "M5.4": 1,
+  "MT.3": 1,
+  "PL.4_MV": 2,
+  "PL.8": 1
+ },
+ "total_markers": 28
+}
