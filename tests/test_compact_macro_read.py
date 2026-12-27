@@ -268,6 +268,17 @@ class Record(unittest.TestCase):
         self.assertAlmostEqual(record.damage_rate(1.3, p) * record.TEN_YEARS_S, 2.525e-11, places=13)
         self.assertEqual(record.sigma_to_r(0.0), 1e4)
 
+    def test_stored_files_skip_the_committed_netlist_copies(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for rel in ("read-ff/body.spice", "read-ff/compact_sense_slice.spice", "dist-ss/compact_sense_reference.spice",
+                        "dist-ss/.work/report.json", "provenance.json"):
+                (d / rel).parent.mkdir(parents=True, exist_ok=True)
+                (d / rel).write_text(rel)
+            self.assertEqual(sorted(record.stored_files(d)),
+                             ["dist-ss/.work/report.json", "provenance.json", "read-ff/body.spice"])
+
     def test_publish_refuses_a_second_record(self):
         text, _ = self.render()
         tmp = ROOT / "sim/compact-macro-read/records/.tmp-record-test.md"

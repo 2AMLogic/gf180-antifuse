@@ -490,10 +490,23 @@ def stored_objects(manifest, repo_root, objects):
     )
 
 
+def stored_files(run_dir):
+    """The run's files to store: everything except the staged netlist copies.
+
+    Each deck carries a copy of the committed ``design/netlists/*.spice`` for
+    klt's include closure. Those bytes are committed, hashed in the record and
+    in every deck's ``body.spice`` hash, and ``scripts/check_artifact_manifests.py``
+    refuses a stored object that is also committed, so they are not stored.
+    """
+    staged = {f"{sub}.spice" for sub in bench.NETLISTS}
+    return {name: path for name, path in evidence_store.collect_run_files(run_dir).items()
+            if Path(name).name not in staged}
+
+
 def publish(content, path, run_id, root, repo_root):
     """Store the raw files and write the record once, stored or not (the disturb bench's rule)."""
     try:
-        objects = evidence_store.publish_run(HERE.name, run_id, root, repo_root)
+        objects = evidence_store.store_run(HERE.name, run_id, stored_files(root), repo_root)
     except evidence_store.EvidenceCleanupError:
         raise
     except evidence_store.EvidenceStoreError:

@@ -59,6 +59,14 @@ assumed distribution; the 3.75σ filament draws ×2.17 the trip current at the
 least corner and the leakage ×1/738 at the most; `t_RD` is 1.38 to 4.96 µs
 and 512 words take 4.84 ms; no sense pair exceeds 3.664 V.
 
+Each deck stages a copy of the two committed netlists for klt's include
+closure. The reducer does not store those copies: their bytes are committed,
+hashed in the record and in every deck's `body.spice` hash, and
+`scripts/check_artifact_manifests.py` refuses a stored object that is also
+committed. The run's manifest was corrected to that rule before the record
+reached `main`: its 26 netlist-copy entries were dropped and nothing else,
+and the record's object table follows the manifest.
+
 The run predates a fix to the driver's in-run grading. The driver reused the
 parent's `decode`, which expects the parent's `pre_`/`post_` DC monitor
 names; the `dist` decks do not carry them, so the driver's printed counts for
