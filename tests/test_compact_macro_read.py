@@ -385,13 +385,13 @@ class Record(unittest.TestCase):
         self.assertAlmostEqual(record.damage_rate(1.3, p) * record.TEN_YEARS_S, 2.525e-11, places=13)
         self.assertEqual(record.sigma_to_r(0.0), 1e4)
 
-    def only(self, benches, values):
-        """A render of the whole grid of ``benches``, every corner passing, no Monte Carlo."""
-        grid = [(p, t, v, a) for p in ("typical", "ff", "ss", "fs", "sf") for t in bench.GRID_TEMPS_C
+    def only(self, benches, values, temps=bench.GRID_TEMPS_C):
+        """A render of every planned corner of ``benches`` at ``temps``, all passing, no Monte Carlo."""
+        grid = [(p, t, v, a) for p in ("typical", "ff", "ss", "fs", "sf") for t in temps
                 for v, a in bench.READ_SUPPLIES]
         results = {k: [row(*c, dict(values[k])) for c in grid] for k in benches}
         provenance = {"run": "20261227-000000-abcdef1", "benches": list(benches), "mc": False,
-                      "temperatures_c": bench.GRID_TEMPS_C, "dirty": False, "models": {}, "netlists": {},
+                      "temperatures_c": list(temps), "dirty": False, "models": {}, "netlists": {},
                       "klt": "0.10.1", "revision": "f6eeac7"}
         text = record.render(provenance, results, {}, [], {}, {}, record.params())
         self.assertEqual(list(table_mismatches(text)), [])
@@ -418,6 +418,28 @@ class Record(unittest.TestCase):
             self.assertEqual("current at the trip" in text.split("## 1.")[0], "dist" in benches)
         self.assertIn("| `read-cold` | 8 µs | 5 µs |", self.only(["read-cold"], values))
         self.assertIn("| 6.4 ms |", self.only(["read-cold"], values))
+
+    def test_terminal_summary_covers_cold_start_rows(self):
+        values = self.bench_values()
+        cold = {**values["read-cold"], "Xs0_MPO_ds": 3.0}
+        text = self.only(["read-cold"], {**values, "read-cold": cold})
+        self.assertIn("| MPO | ds | 3 | 6 |", text)
+        self.assertNotIn("No completed read transient", text)
+        mixed = {**values, "read": {**values["read"], "Xs0_MPO_ds": 3.0},
+                 "read-cold": {**cold, "Xs0_MPO_ds": 6.5}}
+        text = self.only(["read", "read-cold"], mixed)
+        self.assertIn("| MPO | ds | 6.5 | 6 |", text)
+        self.assertIn("Over a screen: Xs0_MPO_ds", text)
+
+    def test_completion_is_judged_against_the_requested_temperatures(self):
+        values = self.bench_values()
+        text = self.only(["read", "read-cold"], values, temps=[85])
+        self.assertNotIn("Verdict: not established", text)
+        self.assertIn("**Claim.** At 85 °C only, not the full temperature grid", text)
+        self.assertIn("30 corners per bench", text)
+        text = self.only(["dist", "read"], values, temps=[85])
+        self.assertIn("**Supersedes.** Nothing", text)
+        self.assertIn("**Claim.** Over PVT", self.only(["read"], values))
 
     def test_zero_denominators_keep_the_ledger(self):
         for name in ("ibit_leak", "ibit_trip", "iref"):

@@ -266,7 +266,11 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     colds = {kind: results[kind] for kind in bench.COLD_KINDS if results.get(kind)}
     read = [r for rows in [*reads.values(), *colds.values()] for r in rows]
     out = [f"# Compact macro read record {provenance['run']}", ""]
-    grid = 5 * len(bench.GRID_TEMPS_C) * len(bench.READ_SUPPLIES)
+    # The plan is the run's own: a temperature subset plans a smaller grid.
+    temps = sorted(provenance["temperatures_c"])
+    full_grid = set(temps) == set(bench.GRID_TEMPS_C)
+    tested = ", ".join(f"{t:g}" for t in temps) + " °C"
+    grid = 5 * len(temps) * len(bench.READ_SUPPLIES)
     samples = [x for rows in mc.values() for x in rows]
 
     def done(rows, planned):
@@ -285,7 +289,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                 "margin, which is not everything it planned. Only the analyses the claim below lists completed.", ""]
     claims = [CLAIMS[name] for name in CLAIMS if name in completed]
     added = [ADDS[name] for name in ADDS if name in completed]
-    if {"dist", "read", "mc"} <= set(completed):
+    if full_grid and {"dist", "read", "mc"} <= set(completed):
         supersedes = ("`20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
                       "slices and the reference wired by the bench, and a −3σ filament formed in the read transient.")
     elif added:
@@ -294,7 +298,8 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     else:
         supersedes = "Nothing: no analysis of this run completed in margin."
     out += [
-        "**Claim.** " + (("Over PVT, on the 22-bit sense path of `design/compact_macro/compact_sense*.sch` reading "
+        "**Claim.** " + ((("Over PVT, on" if full_grid else
+                          f"At {tested} only, not the full temperature grid, on") + " the 22-bit sense path of `design/compact_macro/compact_sense*.sch` reading "
                           "the compact macro's Candidate 1 cell under the PROPOSED read bias: " + "; ".join(claims)
                           + " (requirement 5 of #922; issue #928).") if claims else
                          "None: no analysis of this run completed in margin (issue #928)."), "",
@@ -306,8 +311,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         "removed; both records it rests on are PROPOSED. Working tree dirty at submission: "
         f"{'yes' if provenance['dirty'] else 'no'}.", "",
         "**Statistical convention.** The *deterministic* grid is 5 processes × "
-        "4 temperatures (−40, 27, 85, 125 °C) × 3 logic supplies zipped with `VPP` off (0 V) and on "
-        "(8.5 V): 120 corners per bench. " + (
+        f"{len(temps)} temperature(s) ({tested}) × 3 logic supplies zipped with `VPP` off (0 V) and on "
+        f"(8.5 V): {grid} corners per bench. " + ("" if full_grid else
+        "This is a subset of the four-temperature grid (−40, 27, 85, 125 °C). ") + (
             "The *mismatch* figures come from `klt sim` `monte_carlo` "
             f"{{n={bench.MC_N}, seed={bench.MC_SEED}, vary=\"mismatch\"}} at three PVT points, "
             "`sw_stat_mismatch = 1` in the deck: the PDK's per-instance MOS mismatch on top of the named "
@@ -482,18 +488,19 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "floating; in the `read-cold` benches the power-up and the two reads. Every "
             "sense device is a 6 V one; the screen is 6 V. The parent's own devices are the bias "
             "record's.", ""]
-    limit_names = [n for n in (rok[0]["values"] if rok else {}) if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
-    if limit_names and rok:
+    # Every measured transient, conditioned and cold-start alike.
+    pairs = [(v, n, r) for r in graded(read) for n, v in r["values"].items()
+             if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
+    if pairs:
         worst = {}
-        for n in limit_names:
+        for v, n, r in pairs:
             dev = n.split("_", 1)[1].rsplit("_", 1)[0]
-            v, r = max(((r["values"][n], r) for r in rok), key=lambda x: x[0])
             if dev not in worst or v > worst[dev][0]:
                 worst[dev] = (v, r, n.rsplit("_", 1)[1])
         out += ["| Device | Worst pair | V | Screen V | Margin V | Corner |", "|---|---|---:|---:|---:|---|"]
         for dev, (v, r, pair) in sorted(worst.items(), key=lambda x: -x[1][0]):
             out.append(f"| {dev} | {pair} | {v:.4g} | 6 | {6 - v:.4g} | {corner(r)} |")
-        over = [(n, r) for r in rok for n in limit_names if r["values"][n] > 6.0]
+        over = [(n, r) for v, n, r in pairs if v > 6.0]
         out += ["", ("Over a screen: " + ", ".join(f"{n} at {corner(r)}" for n, r in over[:10]) if over
                      else "No pair of any sense device reaches its screen at any completed corner."), ""]
     else:
