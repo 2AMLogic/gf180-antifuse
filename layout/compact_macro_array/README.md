@@ -136,8 +136,21 @@ cells rather than `compact_cell` subcircuits, so the comparer cannot align the
 word with the schematic's: 5 errors (`topology.hierarchy_mismatch` and four
 dependent `topology`), with 0 of the layout's 22,528 devices and 0 of its
 12,465 nets compared. The extraction itself reads 22,528 devices and 12,465
-nets, the native deck's figures. KLT_FLAT_PLACEHOLDER
+nets, the native deck's figures.
 [Report](lvs/klt-0.10.0-hierarchical.json) · [Request](lvs/klt-0.10.0-hierarchical.request.json)
+
+**With both sides flattened, `klt lvs` 0.10.0 is again a mismatch, and again
+a deck-naming one.** Both sides count the same (22,528 devices, 12,465 nets,
+1,201 pins) but 0 devices pair: 68,610 errors. The KLT deck extracts a
+capacitor inside a deep n-well as its own class, `cap_nmos_03v3_dn`, where the
+PDK models and the schematic say `cap_nmos_03v3` (the native deck's default
+folds the deep-well capacitor into `cap_nmos_03v3`, which is why it matches),
+and it extracts the access PCell as `nfet` where the reference card, with its
+area and perimeter expressions, reads as `NFET`: 11,264 unmatched on each
+side for each cause, and 23,552 nets unmatched in their wake. About 40
+minutes, most of it in extraction. Nothing in the mismatch points at the
+geometry; the native verdict above is the one claimed.
+[Summary](lvs/klt-0.10.0-flat.summary.json) · [Report](lvs/klt-0.10.0-flat.json.gz) · [Request](lvs/klt-0.10.0-flat.request.json)
 
 ## Toolchain
 
