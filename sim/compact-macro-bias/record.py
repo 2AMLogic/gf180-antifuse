@@ -944,6 +944,10 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
     over = sum(bool(r["over"]) for r in direct)
     stepped_over = sum(bool(r["over"]) for r in stepped)
     kinds = [k for k in bench.TOLERANCE_KINDS if k in tolerance]
+    relaxed = (
+        " (" + "; ".join(f"`{k}` {bench.STEP_TOLERANCE[k]}" for k in kinds) + ")"
+        if kinds else ", none of which this run contains"
+    )
     lines = [
         f"# Formed-bit fall: stock card over the grid, with `{prov['run']}`",
         "",
@@ -953,14 +957,14 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
             "linearization point, where the card's charge steps. This record lists every corner "
             "of the 240-point grid as direct, where the stock card completes at the default "
             "tolerance; as step tolerance, where the same card and circuit complete with only "
-            "the solver's convergence tolerances relaxed ("
-            + "; ".join(f"`{k}` {bench.STEP_TOLERANCE[k]}" for k in kinds)
-            + "); or as unresolved. The fcs and cjsw cards and the held bench are shown beside "
+            "the solver's convergence tolerances relaxed"
+            + relaxed
+            + "; or as unresolved. The fcs and cjsw cards and the held bench are shown beside "
             "each step-tolerance corner as sensitivity readings. Schematic voltage screens only; "
             "no yield or silicon rating claim."
         ),
         "",
-        f"- Run by Loom agents for #925. The step-tolerance benches are run `{prov['run']}`, "
+        f"- Run by Loom agents for #925. The {'step-tolerance benches are' if kinds else 'held bench is'} run `{prov['run']}`, "
         f"dirty tree = {prov['dirty']}, ngspice {', '.join(versions) or 'not reported'}.",
         f"- Landed reports, re-graded: stock card `{STOCK}` in `{LANDED[STOCK]}`; "
         f"fcs card `{FCS}` in `{LANDED[FCS]}`; cjsw card `{CJSW}` in `{LANDED[CJSW]}`.",
@@ -1056,8 +1060,8 @@ def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows, toler
         ),
         "",
         "| Process °C | Stock card V | "
-        + " | ".join(f"{k} V" for k in kinds)
-        + " | fcs card V | cjsw card V | Held V | Clamp µA | Stock unresolved |",
+        + "".join(f"{k} V | " for k in kinds)
+        + "fcs card V | cjsw card V | Held V | Clamp µA | Stock unresolved |",
         "|---|---:|" + "---:|" * (len(kinds) + 4) + "---:|",
     ]
     sources = [stock_rows, *(tolerance[k] for k in kinds), fcs_rows, cjsw_rows, held_rows]
@@ -1150,23 +1154,22 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             + " |"
         )
     # Where the stock card stops: between the two sensitivity cards on the well?
-    keys = [r["corner"] for r in stepped]
+    # Each corner's reading is that of the first bench that completed it.
+    read = {r["corner"]: r["values"] for r in stepped}
     for name, source in (("fcs", fcs_rows), ("cjsw", cjsw_rows)):
-        common = [k for k in keys if k in source]
-        below = sum(
-            tolerance[kinds[0]][k]["mwellfwd"] < source[k]["mwellfwd"] for k in common
-        )
+        common = [k for k in read if k in source]
+        below = sum(read[k]["mwellfwd"] < source[k]["mwellfwd"] for k in common)
         found = max(
             (
-                (abs(tolerance[kinds[0]][k][p] - source[k][p]), p, k)
+                (abs(read[k][p] - source[k][p]), p, k)
                 for k in common
-                for p in voltages(tolerance[kinds[0]][k], source[k])
+                for p in voltages(read[k], source[k])
             ),
             key=lambda x: x[0],
             default=None,
         )
         gap, at = max(
-            ((source[k]["mwellfwd"] - tolerance[kinds[0]][k]["mwellfwd"], k) for k in common),
+            ((source[k]["mwellfwd"] - read[k]["mwellfwd"], k) for k in common),
             key=lambda x: x[0],
             default=(None, None),
         )
@@ -1203,10 +1206,13 @@ def tolerance_checks(limits, stock_rows, tolerance, fcs_rows, cjsw_rows, rows, s
             name, margin = limiting_pair(r["values"], limits)
             cells = [
                 corner_key(k), name, f"{r['values'][name]:.6g}", f"{margin:.4g}",
-                *[f"{tolerance[kind][k]['mwellfwd']:.6g}" for kind in kinds],
+                *[
+                    f"{tolerance[kind][k]['mwellfwd']:.6g}" if k in tolerance[kind] else "—"
+                    for kind in kinds
+                ],
                 f"{fcs_rows[k]['mwellfwd']:.6g}" if k in fcs_rows else "—",
                 f"{cjsw_rows[k]['mwellfwd']:.6g}" if k in cjsw_rows else "—",
-                f"{r['agree']:.3g}",
+                f"{r['agree']:.3g}" if len(r["kinds"]) > 1 else "—",
             ]
             lines.append("| " + " | ".join(cells) + " |")
     return lines

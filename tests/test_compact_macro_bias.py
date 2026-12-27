@@ -22,6 +22,7 @@ from harness.modload import load_module
 
 bias = load_module(ROOT / "sim/compact-macro-bias/run_experiment.py", "compact_bias")
 record = load_module(ROOT / "sim/compact-macro-bias/record.py", "compact_bias_record")
+table_mismatches = load_module(ROOT / "scripts/check_markdown_tables.py", "markdown_tables").mismatches
 VARIANT = "/models/gf180mcuD"
 DECKS = len(bias.KINDS) * len(corners.MOS_CORNERS)
 PROV = {
@@ -625,6 +626,44 @@ class StockReconciliation(unittest.TestCase):
         self.assertIn("| Step-tolerance well forward voltage below the cjsw card | 1 | 1; by at most 30 mV, at ", text)
         ledger = text.split("## Step-tolerance corners")[1]
         self.assertIn(f"| {record.corner_key(stepped)} | shift_gs | 0.5 | 3.5 | 0.4 | 0.401 | 0.41 | 0.43 | 0.001 |", ledger)
+
+    def test_tolerance_pairs_may_complete_different_corners(self):
+        _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
+        only_bx, only_bt = record.grid_corners()[:2]
+        tolerance = {
+            "lossbt": {only_bt: self.readings(mwellfwd=0.4)},
+            "lossbx": {only_bx: self.readings(mwellfwd=0.3)},
+        }
+        card = [
+            {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "status": "pass",
+             "values": self.readings(mwellfwd=0.41)}
+            for k in (only_bx, only_bt)
+        ]
+        rows = record.reconcile({}, limits, tolerance)
+        text = record.reconciled_render(
+            PROV, ["47"], limits, card, [], {}, rows, tolerance=tolerance, cjsw=card
+        )
+        self.assertIn("| Step-tolerance well forward voltage below the fcs card | 2 | 2; by at most 110 mV", text)
+        ledger = text.split("## Step-tolerance corners")[1]
+        for k, cells in ((only_bx, "| — | 0.3 | 0.41 | 0.41 | — |"), (only_bt, "| 0.4 | — | 0.41 | 0.41 | — |")):
+            line = next(x for x in ledger.splitlines() if x.startswith(f"| {record.corner_key(k)} |"))
+            self.assertTrue(line.endswith(cells), line)
+        self.assertEqual(list(table_mismatches(text)), [])
+
+    def test_a_reconciliation_without_a_tolerance_bench_has_well_formed_tables(self):
+        _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
+        corner = record.grid_corners()[0]
+        held = [{
+            "process": corner[0], "temp": corner[1], "vdd": corner[2], "vpp": corner[3],
+            "status": "pass", "values": self.readings(mwhold=0.5e-6),
+        }]
+        text = record.reconciled_render(
+            PROV, ["47"], limits, [], held, {}, record.reconcile({}, limits)
+        )
+        self.assertIn("| Process °C | Stock card V | fcs card V |", text)
+        self.assertNotIn("()", text)
+        self.assertEqual(list(table_mismatches(text)), [])
+
 
 class FleetCampaign(unittest.TestCase):
     """The driver with a stubbed fleet, then the reducer on what it staged."""
