@@ -1,0 +1,19 @@
+* expanding   symbol:  compact_sense_slice.sym # of pins=6
+** sym_path: design/compact_macro/compact_sense_slice.sym
+** sch_path: design/compact_macro/compact_sense_slice.sch
+.subckt compact_sense_slice VDD VSS SIN VCLAMP IREFG DO
+*.ipin VDD
+*.ipin VSS
+*.iopin SIN
+*.ipin VCLAMP
+*.ipin IREFG
+*.opin DO
+XMPI PIN PIN VDD VDD pfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf * 0.18u' as='int((nf+2)/2) * 20u/nf * 0.18u' pd='2*int((nf+1)/2) * (20u/nf + 0.18u)' ps='2*int((nf+2)/2) * (20u/nf + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0 m=1
+XMCL PIN VCLAMP SIN VSS nfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf * 0.18u' as='int((nf+2)/2) * 20u/nf * 0.18u' pd='2*int((nf+1)/2) * (20u/nf + 0.18u)' ps='2*int((nf+2)/2) * (20u/nf + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0 m=1
+XMPO SENSE PIN VDD VDD pfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf * 0.18u' as='int((nf+2)/2) * 20u/nf * 0.18u' pd='2*int((nf+1)/2) * (20u/nf + 0.18u)' ps='2*int((nf+2)/2) * (20u/nf + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0 m=1
+XMNO SENSE IREFG VSS VSS nfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf * 0.18u' as='int((nf+2)/2) * 20u/nf * 0.18u' pd='2*int((nf+1)/2) * (20u/nf + 0.18u)' ps='2*int((nf+2)/2) * (20u/nf + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0 m=1
+XMN1 SB SENSE VSS VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+XMP1 SB SENSE VDD VDD pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
+XMN2 DO SB VSS VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+XMP2 DO SB VDD VDD pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
+.ends

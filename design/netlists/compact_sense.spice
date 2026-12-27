@@ -1,0 +1,76 @@
+* expanding   symbol:  compact_sense.sym # of pins=48
+** sym_path: design/compact_macro/compact_sense.sym
+** sch_path: design/compact_macro/compact_sense.sch
+.subckt compact_sense SIN_0 SIN_1 SIN_2 SIN_3 SIN_4 SIN_5 SIN_6 SIN_7 SIN_8 SIN_9 SIN_10 SIN_11 SIN_12 SIN_13 SIN_14 SIN_15 SIN_16 SIN_17 SIN_18 SIN_19 SIN_20 SIN_21 VDD VSS RD DO_0 DO_1 DO_2 DO_3 DO_4 DO_5 DO_6 DO_7 DO_8 DO_9 DO_10 DO_11 DO_12 DO_13 DO_14 DO_15 DO_16 DO_17 DO_18 DO_19 DO_20 DO_21 RDY
+*.ipin VDD
+*.ipin VSS
+*.ipin RD
+*.opin RDY
+*.iopin SIN_0
+*.opin DO_0
+*.iopin SIN_1
+*.opin DO_1
+*.iopin SIN_2
+*.opin DO_2
+*.iopin SIN_3
+*.opin DO_3
+*.iopin SIN_4
+*.opin DO_4
+*.iopin SIN_5
+*.opin DO_5
+*.iopin SIN_6
+*.opin DO_6
+*.iopin SIN_7
+*.opin DO_7
+*.iopin SIN_8
+*.opin DO_8
+*.iopin SIN_9
+*.opin DO_9
+*.iopin SIN_10
+*.opin DO_10
+*.iopin SIN_11
+*.opin DO_11
+*.iopin SIN_12
+*.opin DO_12
+*.iopin SIN_13
+*.opin DO_13
+*.iopin SIN_14
+*.opin DO_14
+*.iopin SIN_15
+*.opin DO_15
+*.iopin SIN_16
+*.opin DO_16
+*.iopin SIN_17
+*.opin DO_17
+*.iopin SIN_18
+*.opin DO_18
+*.iopin SIN_19
+*.opin DO_19
+*.iopin SIN_20
+*.opin DO_20
+*.iopin SIN_21
+*.opin DO_21
+Xref VDD VSS RD VCLAMP IREFG net1 compact_sense_reference
+Xs_0 VDD VSS SIN_0 VCLAMP IREFG DO_0 compact_sense_slice
+Xs_1 VDD VSS SIN_1 VCLAMP IREFG DO_1 compact_sense_slice
+Xs_2 VDD VSS SIN_2 VCLAMP IREFG DO_2 compact_sense_slice
+Xs_3 VDD VSS SIN_3 VCLAMP IREFG DO_3 compact_sense_slice
+Xs_4 VDD VSS SIN_4 VCLAMP IREFG DO_4 compact_sense_slice
+Xs_5 VDD VSS SIN_5 VCLAMP IREFG DO_5 compact_sense_slice
+Xs_6 VDD VSS SIN_6 VCLAMP IREFG DO_6 compact_sense_slice
+Xs_7 VDD VSS SIN_7 VCLAMP IREFG DO_7 compact_sense_slice
+Xs_8 VDD VSS SIN_8 VCLAMP IREFG DO_8 compact_sense_slice
+Xs_9 VDD VSS SIN_9 VCLAMP IREFG DO_9 compact_sense_slice
+Xs_10 VDD VSS SIN_10 VCLAMP IREFG DO_10 compact_sense_slice
+Xs_11 VDD VSS SIN_11 VCLAMP IREFG DO_11 compact_sense_slice
+Xs_12 VDD VSS SIN_12 VCLAMP IREFG DO_12 compact_sense_slice
+Xs_13 VDD VSS SIN_13 VCLAMP IREFG DO_13 compact_sense_slice
+Xs_14 VDD VSS SIN_14 VCLAMP IREFG DO_14 compact_sense_slice
+Xs_15 VDD VSS SIN_15 VCLAMP IREFG DO_15 compact_sense_slice
+Xs_16 VDD VSS SIN_16 VCLAMP IREFG DO_16 compact_sense_slice
+Xs_17 VDD VSS SIN_17 VCLAMP IREFG DO_17 compact_sense_slice
+Xs_18 VDD VSS SIN_18 VCLAMP IREFG DO_18 compact_sense_slice
+Xs_19 VDD VSS SIN_19 VCLAMP IREFG DO_19 compact_sense_slice
+Xs_20 VDD VSS SIN_20 VCLAMP IREFG DO_20 compact_sense_slice
+Xs_21 VDD VSS SIN_21 VCLAMP IREFG DO_21 compact_sense_slice
+.ends

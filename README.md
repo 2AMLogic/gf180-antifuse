@@ -81,6 +81,7 @@ record; this table does not restate them.
 | Row/column MUX and program/read path | [`spec/architecture.md`](spec/architecture.md#1-rowcolumn-mux--program-and-sense-path) |
 | Program current limiting | [`spec/architecture.md`](spec/architecture.md#2-program-current-limiting) |
 | Sense scheme | [`spec/architecture.md`](spec/architecture.md#4-sense-scheme) |
+| Compact macro sense scheme, read margin and read time (PROPOSED) | [`spec/compact-macro-sense-decision.md`](spec/compact-macro-sense-decision.md) |
 | Program-voltage source (on-die vs. off-die) | [`spec/program-voltage-decision.md`](spec/program-voltage-decision.md) (provisional for this die) |
 | SPI register map | [`spec/architecture.md`](spec/architecture.md#5-spi-slave-register-map) |
 

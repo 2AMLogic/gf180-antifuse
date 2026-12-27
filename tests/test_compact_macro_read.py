@@ -1,0 +1,329 @@
+"""Offline checks for the compact macro read bench (issue #928)."""
+
+import json
+import math
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "sim"))
+from harness import pdk
+from harness.modload import load_module
+
+bench = load_module(ROOT / "sim/compact-macro-read/run_experiment.py", "compact_read")
+record = load_module(ROOT / "sim/compact-macro-read/record.py", "compact_read_record")
+table_mismatches = load_module(ROOT / "scripts/check_markdown_tables.py", "markdown_tables").mismatches
+VARIANT = "/models/gf180mcuD"
+PORTS = {"compact_sense": "SIN_0 SIN_1 SIN_2 SIN_3 SIN_4 SIN_5 SIN_6 SIN_7 SIN_8 SIN_9 SIN_10 SIN_11 SIN_12 SIN_13 "
+                          "SIN_14 SIN_15 SIN_16 SIN_17 SIN_18 SIN_19 SIN_20 SIN_21 VDD VSS RD DO_0 DO_1 DO_2 DO_3 "
+                          "DO_4 DO_5 DO_6 DO_7 DO_8 DO_9 DO_10 DO_11 DO_12 DO_13 DO_14 DO_15 DO_16 DO_17 DO_18 DO_19 "
+                          "DO_20 DO_21 RDY"}
+
+
+def lines(body, prefix):
+    return [line for line in body.splitlines() if line.startswith(prefix)]
+
+
+def one(body, prefix):
+    found = lines(body, prefix)
+    return found[0] if len(found) == 1 else None
+
+
+def installed_pdk():
+    try:
+        paths = pdk.resolve_pdk()
+    except pdk.PDKNotFoundError:
+        return None
+    return paths if shutil.which("klt") and shutil.which("ngspice") and paths.variant == "gf180mcuD" else None
+
+
+class Netlists(unittest.TestCase):
+    def test_generator_reproduces_the_committed_sources(self):
+        out = subprocess.run([sys.executable, "-I", str(ROOT / "design/compact_macro/gen_compact_sense.py"), "--check"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_bank_has_only_supply_and_logic_ports(self):
+        header = (ROOT / "design/netlists/compact_sense.spice").read_text().splitlines()[3]
+        self.assertEqual(header, ".subckt compact_sense " + PORTS["compact_sense"])
+        for banned in ("IREF", "VCLAMP", "TEST", "VPP"):
+            self.assertNotIn(banned, header)
+
+    def test_reference_gate_drives_every_comparator(self):
+        """IREFG, the gate of every bit's MNO and of the timer, is the MNI diode (a wiring bug once left it floating)."""
+        text = (ROOT / "design/netlists/compact_sense_reference.spice").read_text()
+        self.assertIn("\nXMNI IREFG IREFG VSS VSS nfet_06v0", text)
+        self.assertIn("\nXMPOR IREFG PINR VDD VDD pfet_06v0", text)
+        self.assertIn("\nXMNT TRD IREFG VSS VSS nfet_06v0", text)
+        self.assertNotIn("IREFN", text)
+        slice_text = (ROOT / "design/netlists/compact_sense_slice.spice").read_text()
+        self.assertIn("\nXMNO SENSE IREFG VSS VSS nfet_06v0", slice_text)
+
+    def test_every_device_is_6v_with_the_reference_resistor(self):
+        models = {d[3] for d in bench.sense_devices()}
+        self.assertEqual(models, {"nfet_06v0", "pfet_06v0", "ppolyf_u_1k_6p0", "cap_mim_2f0_m2m3_noshield"})
+        self.assertEqual(len(bench.sense_devices()), 9 + 12)
+        rref = next(d for d in bench.sense_devices() if d[1] == "RREF")
+        self.assertEqual(rref[2], ["VSS", "REFBL", "VSS"])   # the symbol's order is M, P, B
+
+    def test_nodes_map_ports_and_keep_internals_hierarchical(self):
+        mno = next(d for d in bench.sense_devices() if d[1] == "MNO")
+        self.assertEqual(bench.nodes_of(mno, "Xs0", bench.WIRING["Xs0"]), ["Xs0.SENSE", "irefg", "0", "0"])
+        rd1 = next(d for d in bench.sense_devices() if d[1] == "RD1")
+        self.assertEqual(bench.nodes_of(rd1, "Xref", bench.WIRING["Xref"]), ["vclamp", "vdd", "vdd"])
+        self.assertEqual(bench.pairs_of("nfet_06v0", ["d", "g", "s", "b"])[0], ("ds", "d", "s"))
+        self.assertEqual(bench.pairs_of("ppolyf_u_1k_6p0", ["p", "m", "b"]), [("ab", "p", "m"), ("ac", "p", "b"), ("bc", "m", "b")])
+
+
+class Decks(unittest.TestCase):
+    def deck(self, kind, **kw):
+        kw.setdefault("mc", False)
+        return bench.deck("typical", kind, VARIANT, "local", None, kw.pop("point", None), **kw)
+
+    def test_no_ideal_bias_source_and_the_netlists_included(self):
+        for kind in bench.KINDS:
+            body, request, limits = self.deck(kind)
+            for source in bench.TEST_SOURCES:
+                self.assertNotIn(source + "\n", body)
+            self.assertTrue(one(body, '.include "compact_sense_slice.spice"'), kind)
+            self.assertTrue(one(body, '.include "compact_sense_reference.spice"'), kind)
+            self.assertTrue(one(body, "Xs0 vdd 0 sin0 vclamp irefg do0 compact_sense_slice"), kind)
+            self.assertTrue(one(body, "Xref vdd 0 rd vclamp irefg rdy compact_sense_reference"), kind)
+            self.assertNotIn(" vss ", body)
+            self.assertTrue(any(line.endswith("mimcap_typical") for line in lines(body, ".lib ")), kind)
+            self.assertEqual(len(limits), 2 * 48 + 63)
+            self.assertTrue(all(v == 6.0 for v in limits.values()))
+            self.assertEqual(request["corners"]["supply_v"], {"vdd": [3.0, 3.3, 3.6, 3.0, 3.3, 3.6], "vamp": [0.0, 0.0, 0.0, 8.5, 8.5, 8.5]})
+            self.assertNotIn("monte_carlo", request)
+
+    def test_mismatch_switch_only_on_mc_decks(self):
+        body, request, _ = self.deck("dist", mc=True, point=("typical", 27, 3.3, 0.0))
+        self.assertEqual(lines(body, ".param sw_stat_mismatch=1"), [".param sw_stat_mismatch=1"])
+        self.assertLess(body.index(".include "), body.index(".param sw_stat_mismatch=1"))
+        self.assertEqual(request["monte_carlo"], {"n": bench.MC_N, "seed": bench.MC_SEED, "vary": "mismatch"})
+        self.assertEqual(request["corners"]["temperature_c"], [27])
+        self.assertEqual(request["corners"]["supply_v"], {"vdd": [3.3], "vamp": [0.0]})
+        body, _, _ = self.deck("dist")
+        self.assertEqual(lines(body, ".param sw_stat_mismatch"), [])
+
+    def test_bit_line_capacitance_and_current_sensors(self):
+        body, request, _ = self.deck("read")
+        self.assertEqual(lines(body, "Cblcap bl 0 "), ["Cblcap bl 0 300f"])
+        self.assertEqual(lines(body, "Cinhcap inh 0 "), ["Cinhcap inh 0 300f"])
+        self.assertEqual(lines(body, "Vsin0 blsense sin0 0"), ["Vsin0 blsense sin0 0"])
+        self.assertEqual(lines(body, "Viref vdd irefp 0"), ["Viref vdd irefp 0"])
+        self.assertEqual(lines(body, "Xmnop irefp irefg 0 0 nfet_06v0 W=20u L=4.0u"),
+                         ["Xmnop irefp irefg 0 0 nfet_06v0 W=20u L=4.0u"])
+
+    def test_read_sequence_keeps_the_release_order(self):
+        body, request, _ = self.deck("read")
+        tokens = [t.strip("PWL()") for t in one(body, "Vr r 0 ").split()[3:]]
+        at = {float(v[:-1]): float(tokens[i + 1]) for i, v in enumerate(tokens) if v.endswith("u")}
+        self.assertEqual(at[0.0], 1.0)                       # the run starts with the read asserted
+        self.assertLess(bench.R0_OFF, bench.R1_ON)
+        self.assertLess(bench.R1_OFF, bench.R2_ON)
+        self.assertLess(bench.R2_OFF, bench.PULSE[0])        # the read is released before the pulse
+        self.assertLess(bench.PULSE[1], bench.R3_ON)
+        self.assertLess(bench.CLEAR_AT, bench.CLAMP_AT)      # clear the word line, then clamp the plate
+        self.assertLess(bench.RD_EDGES[2] + 7.0, bench.R3_OFF)
+        for k, (edge, end) in enumerate(zip(bench.RD_EDGES, bench.READ_ENDS), start=1):
+            self.assertIn({"name": f"trd_{k}", "spice": f".meas tran trd_{k} TRIG v(rd) VAL=1.5 RISE={k} TARG v(rdy) VAL=1.5 RISE={k}", "unit": "V"}, request["measurements"])
+            self.assertGreaterEqual(end, edge + bench.T_RD_LIMIT * 1e6 - 8.0)
+        self.assertEqual(request["analysis"], {"kind": "tran", "args": f"5n {bench.R3_OFF + 0.5:g}u"})
+
+    def test_dist_sweep_reads_the_trip_point_and_the_leakage(self):
+        body, request, _ = self.deck("dist")
+        self.assertEqual(request["analysis"], {"kind": "dc", "args": "vstate -1 6.5 0.05"})
+        self.assertEqual(lines(body, ".meas"), [])             # klt writes the cards from the request
+        self.assertIn({"name": "strip", "spice": ".meas dc strip WHEN v(do0)=1.5 FALL=1", "unit": "V"}, request["measurements"])
+        self.assertIn({"name": "ibit_leak", "spice": ".meas dc ibit_leak FIND i(vsin0) AT=-1", "unit": "A"}, request["measurements"])
+        self.assertIn({"name": "do_3.75", "spice": ".meas dc do_3.75 FIND v(do0) AT=3.75", "unit": "V"}, request["measurements"])
+        self.assertTrue(one(body, "Vused used 0 1"))           # formed neighbours: the worst unprogrammed pattern
+        self.assertTrue(one(body, "Bramp ramp 0 V='v(amp)>1 ? 1 : 0'"))
+
+
+def row(proc, temp, vdd, vpp, values, status="pass"):
+    return {"process": proc, "temp": temp, "vdd": vdd, "vpp": vpp, "status": status, "values": values}
+
+
+def fake_result(request, values_by_corner):
+    names = [m["name"] for m in request["measurements"]]
+    return {"corners": [{"process": p, "temperature_c": t, "supply_v": {"vdd": v, "vamp": a}, "status": "pass",
+                         "measurements": [{"name": n, "value": values_by_corner(p, t, v, a).get(n), "status": "pass"}
+                                          for n in names]}
+                        for p in ("typical",) for t in request["corners"]["temperature_c"]
+                        for v, a in zip(request["corners"]["supply_v"]["vdd"], request["corners"]["supply_v"]["vamp"])],
+            "environment": {"backend": {"resolved": "local"}}}
+
+
+class Grading(unittest.TestCase):
+    def values(self, request):
+        base = {m["name"]: 1.0 for m in request["measurements"]}
+        if request["analysis"]["kind"] == "tran":
+            base.update({"trd_1": 3e-6, "trd_2": 3e-6, "trd_3": 3e-6, "do0_1": 0.0, "do0_2": 0.0, "do0_3": 3.3,
+                         "do0_3a": 3.3, "do0_rdy_1": 0.0, "do0_rdy_2": 0.0, "do0_rdy_3": 3.3,
+                         "do1_1": 3.3, "do1_2": 3.3, "do1_3": 3.3, "do1_rdy_1": 3.3, "do1_rdy_2": 3.3, "do1_rdy_3": 3.3})
+        else:
+            base.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+        return base
+
+    def test_passing_and_failing_corners(self):
+        for kind in bench.KINDS:
+            body, request, limits = bench.deck("typical", kind, VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), False)
+            result = fake_result(request, lambda *c: self.values(request))
+            rows = record.decode(request, limits, result, "local")
+            self.assertEqual([r["status"] for r in rows], ["pass"])
+            if kind == "dist":
+                for m in result["corners"][0]["measurements"]:
+                    if m["name"] == "do_3.75":
+                        m["value"] = 0.5                          # the tail reads unprogrammed
+                rows = record.decode(request, limits, result, "local")
+                self.assertEqual(rows[0]["failed"], ["3.75 sigma tail read as unprogrammed"])
+            else:
+                for m in result["corners"][0]["measurements"]:
+                    if m["name"] == "trd_2":
+                        m["value"] = 16e-6
+                    if m["name"] == "Xs0_MPO_ds":
+                        m["value"] = 6.5
+                rows = record.decode(request, limits, result, "local")
+                self.assertEqual(rows[0]["status"], "over")
+                for m in result["corners"][0]["measurements"]:
+                    if m["name"] == "Xs0_MPO_ds":
+                        m["value"] = 3.0
+                    if m["name"] == "do0_1":
+                        m["value"] = 3.3
+                rows = record.decode(request, limits, result, "local")
+                self.assertEqual(sorted(rows[0]["failed"]),
+                             ["decision changed between RDY and the end of the read", "intact bit read as programmed", "trd_2 > 15 us"])
+            result["corners"][0]["measurements"][0]["status"] = "error"
+            rows = record.decode(request, limits, result, "local")
+            self.assertEqual(rows[0]["status"], "incomplete")
+
+    def test_unverified_worker_keeps_corners_without_values(self):
+        body, request, limits = bench.deck("typical", "dist", VARIANT, "batch", [27], ("typical", 27, 3.3, 0.0), False)
+        result = fake_result(request, lambda *c: self.values(request))
+        result["environment"]["remote"] = {"fleet": [{"worker_environment": {"pdk_stamp_comparison": {"status": "mismatch"}}}]}
+        rows = record.decode(request, limits, result, "batch")
+        self.assertEqual(rows[0]["status"], "unverified")
+        self.assertNotIn("values", rows[0])
+
+    def test_mc_rows(self):
+        body, request, _ = bench.deck("typical", "dist", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), True)
+        result = fake_result(request, lambda *c: self.values(request))
+        import copy
+        result["corners"] = [copy.deepcopy(result["corners"][0]) for _ in range(3)]
+        for i, c in enumerate(result["corners"]):
+            c["monte_carlo"] = {"sample_index": i}
+        result["corners"][0]["measurements"][0]["status"] = "error"
+        result["corners"][0]["measurements"] = [m for m in result["corners"][0]["measurements"] if m["name"] != "strip"]
+        rows = bench.mc_rows(request, result)
+        self.assertEqual(rows[0]["status"], "incomplete")
+        self.assertEqual(rows[1]["status"], "pass")
+        result["corners"][1]["measurements"][-1]["value"] = 3.0
+        for m in result["corners"][1]["measurements"]:
+            if m["name"] == "strip":
+                m["value"] = 3.0
+        self.assertEqual(bench.mc_rows(request, result)[1]["failed"], ["tail"])
+
+
+class Record(unittest.TestCase):
+    def render(self):
+        p = record.params()
+        dist, read = [], []
+        for proc, temp, vdd, vpp in (("ss", -40, 3.0, 0.0), ("ff", 125, 3.6, 8.5), ("typical", 27, 3.3, 0.0)):
+            dist.append(row(proc, temp, vdd, vpp, {"strip": {"ss": 5.9, "ff": 5.1, "typical": 5.5}[proc], "ibit_leak": -2.4e-9 if proc == "ff" else -6e-12,
+                                                   "iref": 6.2e-7, "ibit_3.75": -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
+            read.append(row(proc, temp, vdd, vpp, {"trd_1": 4.9e-6, "trd_2": 4.9e-6, "trd_3": 4.9e-6, "do0_1": 0.0, "do0_2": 0.0,
+                                                   "do0_3": 3.0, "do0_3a": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
+                                                   "rail_float": 0.02, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
+        dist.append(row("ss", 27, 3.3, 8.5, {}, "missing"))
+        provenance = {"run": "20261227-000000-abcdef1", "benches": ["read", "dist"], "temperatures_c": bench.GRID_TEMPS_C,
+                      "dirty": True, "models": {"sm141064.ngspice": "0" * 64}, "netlists": {"compact_sense_slice.spice": "1" * 64},
+                      "klt": "0.10.1", "revision": "f6eeac7"}
+        mc = {"dist-typical-mc0": [{"index": i, "status": "pass", "failed": [], "values": {"strip": 5.5 + 0.05 * (i % 3), "iref": 1.2e-6, "ibit_leak": -6e-12}} for i in range(4)],
+              "dist-ss-mc1": [], "dist-ff-mc2": [{"index": 0, "status": "pass", "failed": ["tail"], "values": {"strip": 3.0, "iref": 1e-6, "ibit_leak": -1e-12}}]}
+        text = record.render(provenance, {"read": read, "dist": dist}, mc, ["47"], {"read-ff": ("2" * 64, "3" * 64)},
+                             {"read-ff": {("ff", 125, 3.6, 8.5): ["nonconvergence (error)"]}}, p)
+        return text, p
+
+    def test_record_names_every_planned_corner_and_worst_corners(self):
+        text, p = self.render()
+        self.assertEqual(list(table_mismatches(text)), [])
+        self.assertIn("| `read` |", text)
+        self.assertIn("lowest at ff 125 °C 3.6/8.5 V", text)
+        self.assertIn("| 4 | 3 | 0 | 0 | 1 | 0 |", text)               # dist: three pass, one missing
+        self.assertIn("| ff | 125 | 3.6 | 8.5 | 4.9 µs | 4.9 µs | 4.9 µs | 0 | 0 | 3 | 3 | — | 3 | pass |", text)
+        self.assertIn("of 10 MV/cm", text)
+        self.assertIn("1.5 MV/cm", text)
+        self.assertIn("| ss | 27 | 3.3 | 8.5 | | | | | | | | missing |", text)
+        self.assertIn("not measured", text)
+        self.assertIn("No pair of any sense device reaches its screen", text)
+        self.assertIn("nonconvergence (error)", text)
+        self.assertIn("damage", text)
+        self.assertIn("1 sample(s)", text)
+        self.assertAlmostEqual(record.damage_rate(1.3, p) * record.TEN_YEARS_S, 2.525e-11, places=13)
+        self.assertEqual(record.sigma_to_r(0.0), 1e4)
+
+    def test_publish_refuses_a_second_record(self):
+        text, _ = self.render()
+        tmp = ROOT / "sim/compact-macro-read/records/.tmp-record-test.md"
+        try:
+            from harness import report
+            report.write_once(tmp, text)
+            with self.assertRaises(FileExistsError):
+                report.write_once(tmp, text)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+@unittest.skipIf(installed_pdk() is None, "klt, ngspice or the pinned gf180mcuD is not installed")
+class LocalCorner(unittest.TestCase):
+    def run_local(self, name, proc, temp, vdd, vpp, kind):
+        import os
+        import tempfile
+        paths = installed_pdk()
+        body, request, limits = bench.deck(proc, kind, str(paths.variant_dir), "local", [temp], (proc, temp, vdd, vpp), False)
+        request["options"]["timeout_s"] = 600
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            bench.stage(d, body)
+            (d / "request.json").write_text(json.dumps(request, indent=2))
+            env = {**os.environ, "PDK_ROOT": str(paths.variant_dir.parent), "OMP_NUM_THREADS": "1", "KLT_SIM_BACKEND": "local"}
+            out = subprocess.run(["klt", "sim", str(d / "request.json"), "-o", str(d / "out"), "--backend", "local", "--format", "json"],
+                                 capture_output=True, text=True, env=env, cwd=d, timeout=900)
+            self.assertEqual(out.returncode, 0, out.stdout[-2000:] + out.stderr[-2000:])
+            result = json.loads(out.stdout)
+        rows = record.decode(request, limits, result, "local")
+        self.assertEqual(len(rows), 1, out.stdout[-2000:])
+        return rows[0]
+
+    def test_trip_point_clears_the_tail_at_the_nominal_point(self):
+        r = self.run_local("dist", "typical", 27, 3.3, 0.0, "dist")
+        self.assertEqual(r["status"], "pass", r.get("failed"))
+        v = r["values"]
+        self.assertGreater(v["strip"], bench.SIGMA_TAIL)
+        self.assertLess(abs(v["ibit_leak"]), v["iref"] / 100)
+        self.assertLess(abs(v["ibit_leak"]), 1e-6)
+        self.assertTrue(0.5 < v["bl"] < 1.5, v["bl"])
+        self.assertTrue(0.5 < v["vclamp"] < 2.0)
+
+    def test_one_read_decides_and_times_itself(self):
+        r = self.run_local("read", "typical", 27, 3.3, 8.5, "read")
+        self.assertEqual(r["status"], "pass", r.get("failed"))
+        v = r["values"]
+        for k in (1, 2, 3):
+            self.assertLess(v[f"trd_{k}"], bench.T_RD_LIMIT)
+            self.assertGreater(v[f"trd_{k}"], 0.2e-6)
+        self.assertLess(v["do0_1"], 0.5)
+        self.assertLess(v["do0_2"], 0.5)
+        self.assertGreater(v["do0_3"], 2.5)
+        self.assertGreater(v["do1_1"], 2.5)
+        self.assertTrue(all(v[n] <= 6.0 for n in v if n.startswith(("Xs0_", "Xs1_", "Xref_"))))
+
+
+if __name__ == "__main__":
+    unittest.main()
