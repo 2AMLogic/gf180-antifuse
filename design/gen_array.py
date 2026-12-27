@@ -375,7 +375,6 @@ def gen_array(name: str, r0: int, r1: int, c0: int, c1: int,
         "",
     ] + PROVISIONAL_NOTE
     s = Sch(comment)
-    ports: list[tuple[str, str, str]] = []  # (xschem kind, net, direction for sym)
 
     # ---- cells
     for r in rows:
