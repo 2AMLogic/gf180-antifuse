@@ -163,8 +163,16 @@ def extrema(rows, name, select=lambda r: r["status"] == "pass"):
     return min(vals, key=lambda x: x[0])[1], max(vals, key=lambda x: x[0])[1]
 
 
+def magnitudes(rows, name):
+    """``(smallest-|value| row, largest-|value| row)``: a current's sign is the monitor's convention."""
+    vals = [(abs(r["values"][name]), r) for r in rows]
+    return min(vals, key=lambda x: x[0])[1], max(vals, key=lambda x: x[0])[1]
+
+
 #: Below this, a reading is the solver's noise on a node that is at zero.
 NOISE = 1e-11
+#: The same for a current, in amperes: the intact bit leaks a few pA when cold.
+CURRENT_NOISE = 1e-13
 
 
 def fmt(x, digits=4):
@@ -179,7 +187,7 @@ def fmt_a(x):
     if x is None:
         return "—"
     x = abs(x)
-    if x < NOISE:
+    if x < CURRENT_NOISE:
         return "0"
     if x < 1e-9:
         return f"{x * 1e12:.4g} pA"
@@ -266,7 +274,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                f"{sum(1 for r in mc.values() for x in r if x['status'] == 'pass' and x['failed'])} | "
                f"{sum(1 for r in mc.values() for x in r if x['status'] != 'pass')} | "
                f"{sum(bench.MC_N for n, r in mc.items() if not r)} | 0 |")
-    out += ["", "Temperatures run: " + ", ".join(f"{t:g} °C" for t in provenance["temperatures_c"]) + ".", ""]
+    out += ["", "Temperatures run: " + ", ".join(f"{t:g} °C" for t in sorted(provenance["temperatures_c"])) + ".", ""]
     out += ["### Engine diagnostics", "",
             "A corner with an engine warning or error is counted as incomplete above. Decks with one:", ""]
     if warnings:
@@ -286,8 +294,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     ok = [r for r in dist if r["status"] == "pass"]
     if ok:
         lo_s, hi_s = extrema(ok, "strip")
-        hi_l, _ = extrema(ok, "ibit_leak", lambda r: True)
-        lo_i, hi_i = extrema(ok, "iref")
+        lo_t, hi_t = magnitudes(ok, "ibit_3.75")
+        lo_l, hi_l = magnitudes(ok, "ibit_leak")
+        lo_i, hi_i = magnitudes(ok, "iref")
         ratio = max(((abs(r["values"]["ibit_leak"]) / r["values"]["iref"], r) for r in ok), key=lambda x: x[0])
         marg = min(((abs(r["values"]["ibit_3.75"]) / r["values"]["iref"], r) for r in ok), key=lambda x: x[0])
         out += [
@@ -295,11 +304,11 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "|---|---|---|",
             f"| Trip point σ_trip | {fmt(lo_s['values']['strip'])} to {fmt(hi_s['values']['strip'])} | lowest at {corner(lo_s)} |",
             f"| Trip point as filament resistance | {sigma_to_r(lo_s['values']['strip']) / 1e3:.4g} kΩ to {sigma_to_r(hi_s['values']['strip']) / 1e3:.4g} kΩ | |",
-            f"| Current of the 3.75σ filament | {fmt_a(extrema(ok, 'ibit_3.75')[0]['values']['ibit_3.75'])} to {fmt_a(extrema(ok, 'ibit_3.75')[1]['values']['ibit_3.75'])} | |",
+            f"| Current of the 3.75σ filament | {fmt_a(lo_t['values']['ibit_3.75'])} to {fmt_a(hi_t['values']['ibit_3.75'])} | |",
             f"| Margin of the 3.75σ filament to the trip, in current | ×{fmt(marg[0], 3)} least | {corner(marg[1])} |",
             f"| Margin of the 3.75σ filament to the trip, in σ | {fmt(lo_s['values']['strip'] - bench.SIGMA_TAIL, 3)} least | {corner(lo_s)} |",
             f"| Margin of the median filament (10 kΩ) to the trip, in σ | {fmt(lo_s['values']['strip'], 3)} | |",
-            f"| Unprogrammed leakage `I_leak` | {fmt_a(extrema(ok, 'ibit_leak', lambda r: True)[0]['values']['ibit_leak'])} to {fmt_a(hi_l['values']['ibit_leak'])} | largest at {corner(hi_l)} |",
+            f"| Unprogrammed leakage `I_leak` | {fmt_a(lo_l['values']['ibit_leak'])} to {fmt_a(hi_l['values']['ibit_leak'])} | largest at {corner(hi_l)} |",
             f"| Reference current `I_ref` | {fmt_a(lo_i['values']['iref'])} to {fmt_a(hi_i['values']['iref'])} | {corner(lo_i)} to {corner(hi_i)} |",
             f"| Margin of the leakage to the trip, `I_ref / I_leak` | ×{fmt(1 / ratio[0], 3)} least | {corner(ratio[1])} |",
             f"| Intact bit-line voltage `V_BL` | {fmt(extrema(ok, 'bl')[0]['values']['bl'])} to {fmt(extrema(ok, 'bl')[1]['values']['bl'])} V | |",

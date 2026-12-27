@@ -236,7 +236,7 @@ class Record(unittest.TestCase):
         dist, read = [], []
         for proc, temp, vdd, vpp in (("ss", -40, 3.0, 0.0), ("ff", 125, 3.6, 8.5), ("typical", 27, 3.3, 0.0)):
             dist.append(row(proc, temp, vdd, vpp, {"strip": {"ss": 5.9, "ff": 5.1, "typical": 5.5}[proc], "ibit_leak": -2.4e-9 if proc == "ff" else -6e-12,
-                                                   "iref": 6.2e-7, "ibit_3.75": -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
+                                                   "iref": 6.2e-7, "ibit_3.75": -2.5e-6 if proc == "ff" else -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
             read.append(row(proc, temp, vdd, vpp, {"trd_1": 4.9e-6, "trd_2": 4.9e-6, "trd_3": 4.9e-6, "do0_1": 0.0, "do0_2": 0.0,
                                                    "do0_3": 3.0, "do0_3a": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
                                                    "rail_float": 0.02, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
@@ -255,6 +255,10 @@ class Record(unittest.TestCase):
         self.assertEqual(list(table_mismatches(text)), [])
         self.assertIn("| `read` |", text)
         self.assertIn("lowest at ff 125 °C 3.6/8.5 V", text)
+        # Current ranges ascend in magnitude though the monitors read negative.
+        self.assertIn("| Unprogrammed leakage `I_leak` | 6 pA to 2.4 nA | largest at ff 125 °C 3.6/8.5 V |", text)
+        self.assertIn("| Current of the 3.75σ filament | 2.5 µA to 3.5 µA |", text)
+        self.assertIn("Temperatures run: -40 °C, 27 °C, 85 °C, 125 °C.", text)
         self.assertIn("| 4 | 3 | 0 | 0 | 1 | 0 |", text)               # dist: three pass, one missing
         self.assertIn("| ff | 125 | 3.6 | 8.5 | 4.9 µs | 4.9 µs | 4.9 µs | 0 | 0 | 3 | 3 | — | 3 | pass |", text)
         self.assertIn("of 10 MV/cm", text)

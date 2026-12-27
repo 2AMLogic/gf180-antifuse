@@ -67,6 +67,17 @@ committed. The run's manifest was corrected to that rule before the record
 reached `main`: its 26 netlist-copy entries were dropped and nothing else,
 and the record's object table follows the manifest.
 
+Two rows of the record's section 2 table were also corrected before it reached
+`main`. The `I_leak` range had printed its largest value at both ends
+(2.422 nA to 2.422 nA); it is 3.938 pA to 2.422 nA over the 120 `dist`
+corners, recomputed from the stored reports. The 3.75σ current range had
+printed descending and is now ascending. The reducer is fixed to match. In
+this record's ledger and Monte Carlo table, a current shown as 0 is below the
+10 pA printing floor the reducer then applied, not a zero reading.
+
+A run fetched from the store has no netlist copies beside its decks; restore
+the committed `design/netlists/compact_sense*.spice` there before rendering.
+
 The run predates a fix to the driver's in-run grading. The driver reused the
 parent's `decode`, which expects the parent's `pre_`/`post_` DC monitor
 names; the `dist` decks do not carry them, so the driver's printed counts for
