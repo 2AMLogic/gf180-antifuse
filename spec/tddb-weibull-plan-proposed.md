@@ -421,13 +421,14 @@ The fractions above are placeholders set before any bias scheme existed. The
 raises the selected word's plate line to `VPP`, so each of the 21 unselected
 cells of that word has `VPP` on one terminal of its off access device and a
 floating plate for the whole pulse. Its [disturb record](../sim/compact-macro-disturb/records/20261227-092729-a41fee0.md)
-puts the unselected cell's oxide at 6.35 to 8.17 V during a pulse, over a grid
+puts the unselected cell's oxide at 6.35 to 8.18 V during a pulse, over a grid
 that includes 85 and 125 °C, with the worst corner at ss, −40 °C, 3.0 V,
-8.75 V. Under the assumed constants of `design/breakdown/breakdown_params.spice`
-that oxide accumulates a damage of 1.7 to 4.3 × 10⁶ in one 1 s pulse when the
-addressed bit does not form, and 7.8 × 10⁻⁶ to 1.1 × 10⁻² per pulse when it
-forms under the same model (64 × 176 record). Neither fraction of §5 reaches
-that condition. This
+8.75 V (the [64 × 128 record](../sim/compact-macro-disturb/records/20261227-102555-a41fee0.md)
+agrees). Under the assumed constants of `design/breakdown/breakdown_params.spice`
+that oxide accumulates a damage of 1.7 to 4.4 × 10⁶ in one 1 s pulse when the
+addressed bit does not form, and 7.8 × 10⁻⁶ to 1.1 × 10⁻² per pulse in the
+macro, 1.2 × 10⁻⁵ to 2.1 × 10⁻² in the array, when it forms under the same
+model. Neither fraction of §5 reaches that condition. This
 subsection proposes the neighbour condition itself as a soak; it ratifies
 nothing and changes the cell budget of §3 not at all.
 

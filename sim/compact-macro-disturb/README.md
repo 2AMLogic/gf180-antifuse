@@ -3,6 +3,8 @@
 [Bias decision record](../../spec/compact-macro-bias-decision.md) (PROPOSED, not ratified) ·
 [Organization record](../../spec/compact-macro-decision.md) ·
 [Record](records/20261227-092729-a41fee0.md) ·
+[64 × 128 record](records/20261227-102555-a41fee0.md) ·
+[Model and formed record](records/20261227-103607-a41fee0.md) ·
 [Generator](run_experiment.py) · [Reducer](record.py)
 
 The bench asks what an unselected cell's oxide sees during a programming
@@ -14,6 +16,28 @@ deck. It forces the filament states like its parent. Every disturb
 probability is arithmetic on the assumed constants of
 `design/breakdown/breakdown_params.spice`; nothing here measures a disturb
 rate, and nothing here relaxes the bias scheme, the constants or the spec.
+
+## Records
+
+The fleet stayed at its shared vCPU budget while the first record ran, so
+its requests were refused or never sent, and two further runs carry the
+decks it could not send. Each record is complete for what it holds and
+names every corner it does not:
+
+| Record | Holds |
+|---|---|
+| [`20261227-092729-a41fee0`](records/20261227-092729-a41fee0.md) | `p176_intact` 60/60, `p176_model` 36/60, `p176_formed` 12/60; every other deck missing |
+| [`20261227-103607-a41fee0`](records/20261227-103607-a41fee0.md) | `p176_model` 60/60 and `p176_formed` 60/60 |
+| [`20261227-102555-a41fee0`](records/20261227-102555-a41fee0.md) | `p128_intact` 60/60, `p128_model` 47/60 (one deck refused, one corner incomplete), `p128_formed` 12/60; the DC and gmin benches not sent |
+
+Over the three, the same-word class is measured at every transient corner
+of both organizations in `intact` and `model`, and of the 64 × 176
+organization in `formed`. The DC sensitivity benches and the transient gmin
+variants were not run: the gmin sensitivity is unmeasured, and the
+sensitivity of the DC point to gmin and to the access device's junction
+leakage is unmeasured. Those decks are generated, tested offline and listed
+in every record's denominator; a later run needs only
+`--benches p176_intact_g12 p176_intact_g14 dc dc_g12 dc_g14 dc_a14 dc_l10 dc_l100`.
 
 ## Classes and organizations
 

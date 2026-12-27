@@ -159,7 +159,7 @@ def corner(row):
 
 
 def rows_by(results, kind):
-    return {key(r): r for r in results[kind]}
+    return {key(r): r for r in results.get(kind, [])}
 
 
 def extrema(rows, name, select=lambda r: r["status"] == "pass"):
@@ -243,7 +243,7 @@ def ledger_table(provenance, results):
     ]
     for kind in provenance["benches"]:
         spec = bench.SPECS[kind]
-        rows = results[kind]
+        rows = results.get(kind, [])
         n = len(rows)
         if spec["analysis"] == "tran":
             state = {"intact": "bit never forms", "model": "bit forms when its damage reaches 1", "formed": "peers formed, bit forms at 9 µs"}[spec["state"]]
@@ -373,7 +373,7 @@ def render(provenance, results, versions, hashes, warnings, P):
     for o in (176, 128):
         for state in bench.STATES:
             kind = f"p{o}_{state}"
-            rows = results[kind]
+            rows = results.get(kind, [])
             hi = extrema(rows, "peer_dmg_end")[1]
             lo = extrema(rows, "peer_dmg_end")[0]
             worst[kind] = (lo, hi)
@@ -447,7 +447,7 @@ def render(provenance, results, versions, hashes, warnings, P):
         "|---|---|---|---|---:|",
     ]
     for kind in ("p176_intact", "p128_intact"):
-        rows = results[kind]
+        rows = results.get(kind, [])
         for cls in ("col", "other", "far"):
             a0, b0 = extrema(rows, f"{cls}_ox_8u")
             a1, b1 = extrema(rows, f"{cls}_ox_end")
@@ -479,7 +479,7 @@ def render(provenance, results, versions, hashes, warnings, P):
         group_cols = 22 if o == 176 else 128
         reaches = {"peer": info["peers"], "col": 64 - 1, "other": (64 - 1) * (group_cols - 1)}
         for state in bench.STATES:
-            rows = results[f"p{o}_{state}"]
+            rows = results.get(f"p{o}_{state}", [])
             for cls, n in reaches.items():
                 lo, hi = extrema(rows, f"{cls}_dmg_end")
                 if lo is None:
@@ -506,7 +506,7 @@ def render(provenance, results, versions, hashes, warnings, P):
         reaches = {"peer": info["peers"], "col": 64 - 1, "other": (64 - 1) * (group_cols - 1)}
         counts = {"peer": info["cells"], "col": info["cells"], "other": info["cells"]}
         for state in bench.STATES:
-            rows = results[f"p{o}_{state}"]
+            rows = results.get(f"p{o}_{state}", [])
             for cls, n in reaches.items():
                 hi = extrema(rows, f"{cls}_dmg_end")[1]
                 if hi is None:
@@ -610,7 +610,7 @@ def render(provenance, results, versions, hashes, warnings, P):
     out += ["Under the assumed breakdown constants the same-word class does not stay clear:", ""]
     if w176:
         t1 = crossing(w176, "peer")
-        low = extrema(results["p176_intact"], "peer_dmg_end")[0]
+        low = extrema(results.get("p176_intact", []), "peer_dmg_end")[0]
         out += [
             f"- A pulse that does not take puts the whole 1 s on the plate. The intact cell's oxide "
             f"sees {fmt(w176['values']['peer_ox_end'])} V at the end at the worst corner, {corner(w176)}, "
@@ -623,7 +623,7 @@ def render(provenance, results, versions, hashes, warnings, P):
             f"protocol's allowance, not a prediction.",
         ]
     if m176:
-        low = extrema(results["p176_model"], "peer_dmg_end")[0]
+        low = extrema(results.get("p176_model", []), "peer_dmg_end")[0]
         text = (
             f"- A bit that forms under the same model cuts the pulse short. The peer's damage per pulse "
             f"is {fmt(low['values']['peer_dmg_end'])} ({corner(low)}) to {fmt(m176['values']['peer_dmg_end'])} "
@@ -632,7 +632,7 @@ def render(provenance, results, versions, hashes, warnings, P):
             f"{fmt_p(p_disturb(21 * m176['values']['peer_dmg_end'], beta))} per peer"
         )
         if m128:
-            low128 = extrema(results["p128_model"], "peer_dmg_end")[0]
+            low128 = extrema(results.get("p128_model", []), "peer_dmg_end")[0]
             text += (
                 f", and {fmt(low128['values']['peer_dmg_end'])} to {fmt(m128['values']['peer_dmg_end'])} "
                 f"({corner(m128)}) in the 64 × 128 array, {fmt_p(p_disturb(127 * low128['values']['peer_dmg_end'], beta))} "
@@ -640,7 +640,7 @@ def render(provenance, results, versions, hashes, warnings, P):
             )
         out.append(text + " (section 6).")
     if f176:
-        low = extrema(results["p176_formed"], "peer_dmg_end")[0]
+        low = extrema(results.get("p176_formed", []), "peer_dmg_end")[0]
         out.append(
             f"- Formed neighbours slow the plate's rise and the collapse, and raise the damage per pulse "
             f"to {fmt(f176['values']['peer_dmg_end'])} at {corner(f176)} ({fmt(low['values']['peer_dmg_end'])} at the least corner)."
