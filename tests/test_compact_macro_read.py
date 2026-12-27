@@ -103,15 +103,25 @@ class Decks(unittest.TestCase):
             bank = one(body, "Xbank ").split()
             self.assertEqual(bank[1:-1], [f"sin{b}" for b in range(22)] + ["vdd", "0", "rd"]
                              + [f"do{b}" for b in range(22)] + ["rdy"], kind)
-            self.assertEqual(len(lines(body, "Ecopy")), 19, kind)
-            for tap in bench.TAPS:
+            read = kind == "read"
+            self.assertEqual(len(lines(body, "Ecopy")), 19 if read else 20, kind)
+            # The word is 22 cells: the addressed bit, the formed peer, its
+            # copies and, in the read, the intact peer.
+            copies = 19 if read else 20
+            for source in bench.REPLICAS:
+                self.assertEqual(one(body, source + " "), f"{source} {copies}", kind)
+            self.assertEqual(len(lines(body, "Xintact ")), int(read), kind)
+            for tap in bench.TAPS[:3 if read else 2]:
                 off = lines(body, f"Xoffsw_{tap}_")
                 self.assertEqual(len(off), 7, kind)
                 self.assertTrue(all(ln.split()[2:5] == ["0", tap, "0"] for ln in off))
-            self.assertEqual(one(body, "Xintact ").split()[1:4], ["intcn", "wl", "intb"])
+            if read:
+                self.assertEqual(one(body, "Xintact ").split()[1:4], ["intcn", "wl", "intb"])
+                self.assertEqual(one(body, "Xother_int ").split()[1:4], ["intothercn", "uwl", "intcol"])
+                self.assertEqual(one(body, "Fintcol "), "Fintcol intb 0 Vintcol 62")
             self.assertNotIn(" vss ", body)
             self.assertTrue(any(line.endswith("mimcap_typical") for line in lines(body, ".lib ")), kind)
-            self.assertEqual(len(limits), 2 * 48 + 63)
+            self.assertEqual(len(limits), (3 if read else 2) * 48 + 63)
             self.assertTrue(all(v == 6.0 for v in limits.values()))
             self.assertEqual(request["corners"]["supply_v"], {"vdd": [3.0, 3.3, 3.6, 3.0, 3.3, 3.6], "vamp": [0.0, 0.0, 0.0, 8.5, 8.5, 8.5]})
             self.assertNotIn("monte_carlo", request)
@@ -407,7 +417,7 @@ class LocalCorner(unittest.TestCase):
         self.assertLess(v["do0_2"], 0.5)
         self.assertGreater(v["do0_3"], 2.5)
         self.assertGreater(v["do1_1"], 2.5)
-        self.assertTrue(all(v[n] <= 6.0 for n in v if n.startswith(("Xs0_", "Xs1_", "Xref_"))))
+        self.assertTrue(all(v[n] <= 6.0 for n in v if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))))
 
 
 if __name__ == "__main__":

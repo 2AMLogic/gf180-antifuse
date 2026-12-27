@@ -393,13 +393,13 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
 
     # 4. Terminal ratings.
     out += ["## 4. Sense devices within their ratings", "",
-            "Every pair of every device of two slices and the reference inside the 22-slice bank, "
+            "Every pair of every device of the three slices with distinct stimuli and the reference inside the 22-slice bank, "
             "each sense input also carrying its seven disabled column switches, "
             "as an absolute voltage over the whole `read` transient: the read, the pulse with the word "
             "selected and the plate at `VPP`, the release, the `VPP` fall and the pin floating. Every "
             "sense device is a 6 V one; the screen is 6 V. The parent's own devices are the bias "
             "record's.", ""]
-    limit_names = [n for n in (rok[0]["values"] if rok else {}) if n.startswith(("Xs0_", "Xs1_", "Xref_"))]
+    limit_names = [n for n in (rok[0]["values"] if rok else {}) if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
     if limit_names and rok:
         worst = {}
         for n in limit_names:
@@ -492,7 +492,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     if read:
         out += ["### `read`", "", "| Process | °C | VDD | VPP | t_RD 1 µs | t_RD 2 µs | t_RD 3 µs | t_RD 4 µs | DO 1 | DO 2 | DO 3 | DO 4 | DO intact 4 | DO peer | V_BL 1 | Worst sense pair V | Status |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
-        names = [n for n in (graded(read)[0]["values"] if graded(read) else {}) if n.startswith(("Xs0_", "Xs1_", "Xref_"))]
+        names = [n for n in (graded(read)[0]["values"] if graded(read) else {}) if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
         for r in sorted(read, key=key):
             v = r.get("values", {})
             if v:

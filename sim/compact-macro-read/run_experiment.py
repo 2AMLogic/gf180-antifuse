@@ -192,9 +192,10 @@ def pairs_of(model, nodes):
 
 
 #: The bench instantiates the 22-slice bank, ``Xbank``. Bit 0 is the addressed
-#: bit's column, bit 1 an inhibited column of the same word with a formed cell,
-#: bit 2 an inhibited column of that word with an intact cell, and bits 3 to 21
-#: follow bit 1's sense input, so the shared clamp and reference nodes carry
+#: bit's column and bit 1 an inhibited column of the same word with a formed
+#: cell. In ``read``, a post-program word, bit 2 is an inhibited column with an
+#: intact cell and bits 3 to 21 follow bit 1's sense input; in ``dist``, the
+#: addressed bit among 21 formed neighbours, bits 2 to 21 all follow bit 1. So the shared clamp and reference nodes carry
 #: all 22 slices and RDY is the bank's public port. ``sin0`` is the bit
 #: current's sensor and ``Viref`` the reference current's, through an MNO copy
 #: of the netlists' geometry (gen_compact_sense.py W_I, L_IN). WIRING maps each
@@ -203,20 +204,31 @@ W_I, L_IN = "20u", "4.0u"
 VCLAMP, IREFG = "Xbank.VCLAMP", "Xbank.IREFG"
 WIRING = {"Xs0": ("vdd", "0", "sin0", VCLAMP, IREFG, "do0"),
           "Xs1": ("vdd", "0", "sin1", VCLAMP, IREFG, "do1"),
+          "Xs2": ("vdd", "0", "sin2", VCLAMP, IREFG, "do2"),
           "Xref": ("vdd", "0", "rd", VCLAMP, IREFG, "rdy")}
-PATHS = {"Xs0": "Xbank.Xs_0", "Xs1": "Xbank.Xs_1", "Xref": "Xbank.Xref"}
+PATHS = {"Xs0": "Xbank.Xs_0", "Xs1": "Xbank.Xs_1", "Xs2": "Xbank.Xs_2", "Xref": "Xbank.Xref"}
 
 
 #: Each sense input serves eight columns: the selected switch and seven off.
 OFF_COLUMNS = 7
 TAPS = ("blsense", "inhsense", "intsense")
+#: Monitored instances whose stimulus is distinct, per bench.
+MONITORED = {"read": ("Xs0", "Xs1", "Xs2", "Xref"), "dist": ("Xs0", "Xs1", "Xref")}
+#: Columns of the word the parent copies from its one formed peer.
+PEER_COPIES = 20
+#: The parent's replica sources: the peer's plate and word-line currents, and
+#: the same columns' off-row cells.
+REPLICAS = ("Fpeer pl 0 Vpeerpl", "Fpeerwl wl 0 Vpeerwl", "Fother upl 0 Votherpl", "Fotherwl uwl 0 Votherwl")
 
 
 def intact_column(lines):
     """An inhibited column of the addressed word whose cell is intact.
 
     The inhibited column's own network, copied node for node from the parent's
-    deck, with a cell that has no filament.
+    deck, with a cell that has no filament, and the column's 63 off-row cells:
+    a copy of the parent's off-row cell and 62 copies of its bit-line current.
+    The column is one of the parent's replicas made explicit, so ``deck`` takes
+    one from each of ``REPLICAS``.
     """
     rename = {"inh": "intb", "inhhi": "intbhi", "inhlo": "intblo", "inhsense": "intsense"}
     copied = []
@@ -226,19 +238,31 @@ def intact_column(lines):
             copied.append(" ".join([tokens[0] + "_int"] + [rename.get(t, t) for t in tokens[1:]]))
     if len(copied) != 6:
         raise ValueError(f"expected the parent's six inhibited-column devices, found {len(copied)}")
-    return copied + [f"Cintcap intb 0 {C_BL_F * 1e15:g}f",
+    off_row = {"otherbl": "intcol", "othercn": "intothercn", "otherpl": "upl", "otherwl": "uwl"}
+    cells = []
+    for line in lines:
+        tokens = line.split()
+        if tokens and tokens[0] in ("Xother", "Cother", "BFother"):
+            name, rest = tokens[0], line[len(tokens[0]):]
+            for old, new in off_row.items():
+                rest = re.sub(rf"\b{old}\b", new, rest)
+            cells.append(f"{name}_int{rest}")
+    if len(cells) != 3:
+        raise ValueError(f"expected the parent's off-row cell, found {len(cells)} lines")
+    return copied + cells + ["Vintcol intb intcol 0", "Fintcol intb 0 Vintcol 62",
+                             f"Cintcap intb 0 {C_BL_F * 1e15:g}f",
                      "Xintact intcn wl intb 0 nfet_10v0_asym w=8u nf=2 l=0.6u",
                      "Cintact intcn pl 1.232f"]
 
 
-def off_switches():
+def off_switches(taps=TAPS):
     """The seven disabled column switches on each sense input.
 
     Gate and bulk at VSS; each unselected bit line is held low by a copy of the
     parent's 12 um return transistor.
     """
     lines = []
-    for tap in TAPS:
+    for tap in taps:
         for i in range(1, OFF_COLUMNS + 1):
             node = f"off_{tap}_{i}"
             lines.append(f"Xoffsw_{tap}_{i} {node} 0 {tap} 0 nfet_06v0 w=4u ad=1.2p as=1.2p pd=8.6u ps=8.6u l=0.7u")
@@ -246,13 +270,14 @@ def off_switches():
     return lines
 
 
-def sense_lines():
+def sense_lines(intact):
     # ``Viref`` reads the current an MNO copy sinks at VDD: the comparison's
     # other side, outside the netlisted blocks.
-    lines = ["Vsin0 blsense sin0 0", "Vsin1 inhsense sin1 0", "Vsin2 intsense sin2 0",
-             "Viref vdd irefp 0",
+    lines = ["Vsin0 blsense sin0 0", "Vsin1 inhsense sin1 0"]
+    lines += ["Vsin2 intsense sin2 0"] if intact else []
+    lines += ["Viref vdd irefp 0",
              f"Xmnop irefp {IREFG} 0 0 nfet_06v0 W={W_I} L={L_IN}"]
-    lines += [f"Ecopy{b} sin{b} 0 sin1 0 1" for b in range(3, BITS)]
+    lines += [f"Ecopy{b} sin{b} 0 sin1 0 1" for b in range(3 if intact else 2, BITS)]
     nets = [f"sin{b}" for b in range(BITS)] + ["vdd", "0", "rd"] + [f"do{b}" for b in range(BITS)] + ["rdy"]
     lines.append(f"Xbank {' '.join(nets)} {BANK}")
     return lines
@@ -299,15 +324,19 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
     lines.insert(i + 1, f'.lib "{variant_dir}/libs.tech/ngspice/sm141064.ngspice" mimcap_{skew}')
     # Relative includes resolve beside the netlist; the off-host stager ships them.
     lines += [f'.include "{sub}.spice"' for sub in NETLISTS]
-    lines += intact_column(lines)
-    lines += off_switches()
-    lines += sense_lines()
+    intact = kind == "read"
+    if intact:
+        for source in REPLICAS:
+            replace_block(lines, [f"{source} {PEER_COPIES}"], [f"{source} {PEER_COPIES - 1}"])
+        lines += intact_column(lines)
+    lines += off_switches(TAPS if intact else TAPS[:2])
+    lines += sense_lines(intact)
     lines += [f"Cblcap bl 0 {C_BL_F * 1e15:g}f", f"Cinhcap inh 0 {C_BL_F * 1e15:g}f"]
 
     def sense_monitors():
         for device in sense_devices():
             _, name, _, model, _ = device
-            for inst in WIRING:
+            for inst in MONITORED[kind]:
                 if (device[0] == REFERENCE) != (inst == "Xref"):
                     continue
                 for pair, a, b in pairs_of(model, nodes_of(device, PATHS[inst], WIRING[inst])):
@@ -334,7 +363,6 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
             measure(f"ibit_{sigma:g}", f"FIND i(vsin0) AT={sigma:g}", "A")
             measure(f"do_{sigma:g}", f"FIND v(do0) AT={sigma:g}")
         measure("do1", "FIND v(do1) AT=-1")
-        measure("do2", "FIND v(do2) AT=-1")
         measure("strip", f"WHEN v(do0)={EDGE_V:g} FALL=1", "sigma")
         request["analysis"] = {"kind": "dc", "args": f"vstate {SWEEP[0]} {SWEEP[1]} {SWEEP[2]}"}
     else:
@@ -413,8 +441,7 @@ def electrical_checks(analysis, v):
         return checks
     return [("3.75 sigma tail read as unprogrammed", v["do_3.75"] < 2.0 or v["strip"] < SIGMA_TAIL),
             ("unprogrammed bit read as programmed", v["do_leak"] > 1.0),
-            ("median filament read as unprogrammed", v["do1"] < 2.0),
-            ("intact column of the word read as programmed", v["do2"] > 1.0)]
+            ("median filament read as unprogrammed", v["do1"] < 2.0)]
 
 
 def corner_key(c):
