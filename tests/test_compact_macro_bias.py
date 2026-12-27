@@ -294,7 +294,6 @@ class CompactBias(unittest.TestCase):
             self.assertNotIn("mwhold", bias.deck("ss", kind, VARIANT)[0], kind)
         # Short of the 0.2868 V step, and above the 15.43 mV the step spans on the diode.
         self.assertTrue(0.2868 - 0.005 <= bias.WELL_HOLD_V < 0.2868, bias.WELL_HOLD_V)
-        self.assertGreaterEqual(bias.STEP_ALLOWANCE_V, 0.01543)
 
     def test_temperatures_select_a_subset_of_the_grid_in_its_order(self):
         self.assertEqual(bias.check_temperatures(None), list(bias.GRID_TEMPS_C))
@@ -503,67 +502,53 @@ def fleet_report(path, status="match", failed=False):
     }
 
 
+class StockReconciliation(unittest.TestCase):
     def readings(self, **overrides):
         _, request, _ = bias.deck("ss", bias.HELD_KIND, VARIANT)
         names = (m["name"] for m in request["measurements"])
         return dict.fromkeys(names, 0.5) | overrides
 
-    def test_pass_through_allowance_is_the_stock_excess_rounded_up(self):
-        (corner,) = record.grid_corners()[:1]
-        stock = {corner: self.readings(pass_ds=1.0, peak=1e-3)}
-        fcs = {corner: self.readings(pass_ds=0.974872, peak=1e-9)}
-        self.assertEqual(record.pass_through_allowance(stock, fcs), 0.03)
-        # Below the stock card, or equal: the step allowance is the floor.
-        self.assertEqual(
-            record.pass_through_allowance(stock, {corner: self.readings(pass_ds=1.2, peak=1e-9)}),
-            bias.STEP_ALLOWANCE_V,
-        )
-        self.assertEqual(record.pass_through_allowance({}, fcs), bias.STEP_ALLOWANCE_V)
-
-    def test_reconcile_takes_direct_then_bounds_and_keeps_the_rest(self):
+    def test_only_a_completed_stock_corner_is_resolved(self):
         _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
-        direct, bounded, lacking = record.grid_corners()[:3]
-        stock = {direct: self.readings()}
-        fcs = {bounded: self.readings(pass_ds=2.0, shift_gs=3.99), lacking: self.readings()}
-        held = {
-            bounded: self.readings(pass_ds=2.1, shift_gs=3.5, mwellfwd=0.2848),
-            direct: self.readings(),
-        }
-        through, rows = record.reconcile(stock, fcs, held, limits)
-        self.assertEqual(through, bias.STEP_ALLOWANCE_V)
+        inside, outside = record.grid_corners()[:2]
+        rows = record.reconcile(
+            {inside: self.readings(), outside: self.readings(shift_gs=4.01)}, limits
+        )
         self.assertEqual(len(rows), 240)
-        self.assertEqual([r["evidence"] for r in rows[:3]], ["direct", "bound", "unresolved"])
-        self.assertEqual(rows[0]["values"], stock[direct])
-        values, setter = rows[1]["values"], rows[1]["setter"]
-        # The larger of fcs plus the pass-through allowance and held plus the step allowance.
-        self.assertAlmostEqual(values["pass_ds"], 2.1 + bias.STEP_ALLOWANCE_V)
-        self.assertEqual(setter["pass_ds"], "held")
-        self.assertAlmostEqual(values["shift_gs"], 3.99 + bias.STEP_ALLOWANCE_V)
-        self.assertEqual(setter["shift_gs"], "fcs")
-        self.assertEqual(rows[1]["over"], ["shift_gs"])
+        self.assertEqual([r["evidence"] for r in rows[:3]], ["direct", "direct", "unresolved"])
+        self.assertEqual((rows[0]["over"], rows[1]["over"]), ([], ["shift_gs"]))
         self.assertNotIn("values", rows[2])
         self.assertNotIn("over", rows[2])
 
-    def test_the_bound_record_names_each_evidence(self):
+    def test_every_unresolved_corner_is_listed_even_without_a_held_reading(self):
         _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
-        direct, bounded = record.grid_corners()[:2]
+        direct, both, fcs_only, neither = record.grid_corners()[:4]
+
+        def landed(found):
+            return [
+                {
+                    "process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3],
+                    "status": "pass", "values": v,
+                }
+                for k, v in found.items()
+            ]
+
         stock = {direct: self.readings(mwellfwd=0.0)}
-        fcs = {bounded: self.readings(pass_ds=2.0)}
-        held = {bounded: self.readings(pass_ds=2.1, mwhold=0.5e-6), direct: self.readings(mwhold=0.0)}
-        landed = lambda readings: [{"values": v, "status": "pass"} for v in readings.values()]
-        through, rows = record.reconcile(stock, fcs, held, limits)
-        text = record.bound_render(
-            PROV, ["47"], limits, landed(stock), landed(fcs), landed(held), through, rows
+        fcs = {both: self.readings(pass_ds=2.0), fcs_only: self.readings()}
+        held = {both: self.readings(mwhold=0.5e-6), direct: self.readings(mwhold=0.0)}
+        text = record.reconciled_render(
+            PROV, ["47"], limits, landed(fcs), landed(held), stock, record.reconcile(stock, limits)
         )
         self.assertIn("| Direct stock card | 1 | 1 | 0 |", text)
-        self.assertIn("| Bound, fcs card and held bench | 1 | 1 | 0 |", text)
-        self.assertIn("| Unresolved | 238 | 0 | 0 |", text)
-        self.assertIn("| **All planned** | 240 | 2 | 0 |", text)
-        line = next(x for x in text.splitlines() if x.startswith("| pass_ds |"))
-        self.assertTrue(line.endswith(f"| bound: held | {record.corner_key(bounded)} |"), line)
-        self.assertIn(f"| {record.corner_key(direct)} | direct | 0/0.5/0 | 0 | ", text)
-        self.assertIn(f"| {record.corner_key(bounded)} | bound | —/0.5/0.2848 | 0.5 | ", text)
-        self.assertIn("| Stock card above the fcs card plus the pass-through allowance", text)
+        self.assertIn("| Unresolved | 239 | — | — |", text)
+        self.assertIn("1 are direct and 239 are unresolved", text)
+        ledger = text.split("## Unresolved corners")[1]
+        for k in record.grid_corners()[1:]:
+            self.assertIn(f"| {record.corner_key(k)} |", ledger)
+        self.assertNotIn(f"| {record.corner_key(direct)} |", ledger)
+        for k, held_cells in ((fcs_only, "| — | — | — |"), (neither, "| — | — | — | — | — |")):
+            line = next(x for x in ledger.splitlines() if x.startswith(f"| {record.corner_key(k)} |"))
+            self.assertTrue(line.endswith(held_cells), line)
 
 
 class FleetCampaign(unittest.TestCase):
@@ -909,10 +894,10 @@ class FleetCampaign(unittest.TestCase):
         self.assertIn("with -40 °C, VDD 3, 3.3, 3.6 V", text)
         self.assertIn("| ss -40 |", text)
         self.assertNotIn("| ss 27 |", text)
-        self.assertIn(f"`record.py {provenance['run']} --bound`", text)
+        self.assertIn(f"`record.py {provenance['run']} --reconcile`", text)
         self.assertIn("mwellfwd held V", text)
 
-    def test_the_bound_is_written_beside_a_published_record(self):
+    def test_the_reconciliation_is_written_beside_a_published_record(self):
         def landed(kind):
             _, request, limits = bias.deck("ss", kind, VARIANT)
             rows = bias.decode(request, limits, {"corners": []})
@@ -926,35 +911,33 @@ class FleetCampaign(unittest.TestCase):
             )
             with self.record_cli(tmp, staged) as (root, path, run):
                 with self.assertRaises(SystemExit):
-                    run("--bound")
+                    run("--reconcile")
                 run("--publish")
                 report = {k: landed(k) for k in record.LANDED}
-                bound = path.with_name(f"{path.stem}-bound.md")
+                bound = path.with_name(f"{path.stem}-reconciled.md")
                 with mock.patch.object(record, "landed_rows", return_value=report):
-                    preview = run("--bound")
+                    preview = run("--reconcile")
                     self.assertFalse(bound.exists())
-                    run("--bound", "--publish")
+                    run("--reconcile", "--publish")
                     text = bound.read_text()
                     self.assertEqual(text, preview)
-                    # Like the record, the bound is never written over.
+                    # Like the record, the reconciliation is never written over.
                     with self.assertRaises(FileExistsError):
-                        run("--bound", "--publish")
+                        run("--reconcile", "--publish")
                 self.assertEqual(bound.read_text(), text)
         self.assertIn("| Direct stock card | 1 | 1 | 0 |", text)
-        self.assertIn("| Bound, fcs card and held bench | 0 | 0 | 0 |", text)
-        self.assertIn("| Unresolved | 239 | 0 | 0 |", text)
+        self.assertIn("| Unresolved | 239 | — | — |", text)
         self.assertIn(f"with `{root.name}`", text)
-        self.assertNotIn("| bound: held |", text)
 
-    def test_the_bound_refuses_a_run_without_the_held_bench(self):
+    def test_the_reconciliation_refuses_a_run_without_the_held_bench(self):
         with tempfile.TemporaryDirectory() as tmp:
             _, _, staged = self.campaign(tmp, fleet_report, benches=("lossb",), temperatures=[-40])
             with self.record_cli(tmp, staged) as (root, path, run):
                 run("--publish")
                 with self.assertRaises(SystemExit), mock.patch.object(record, "landed_rows") as fetch:
-                    run("--bound", "--publish")
+                    run("--reconcile", "--publish")
                 fetch.assert_not_called()
-                self.assertFalse(path.with_name(f"{path.stem}-bound.md").exists())
+                self.assertFalse(path.with_name(f"{path.stem}-reconciled.md").exists())
 
 
 def installed_pdk():
@@ -1073,8 +1056,8 @@ class PreSelectEdge(unittest.TestCase):
         for probe, value in stock["values"].items():
             self.assertAlmostEqual(held["values"][probe], value, places=9, msg=probe)
 
-    def test_the_stock_card_steps_in_charge_only_when_cold(self):
-        """The step the held bench stays short of: 1.2 fC at 0.2868 V and -40 C, none at 27 C."""
+    def test_the_stock_card_charge_step_changes_sign_with_temperature(self):
+        """Up 1.2 fC at 0.28685 V and -40 C, down 1.0 fC at 0.245 V and 27 C."""
         paths = installed_pdk()
         body = "\n".join(
             [
@@ -1096,11 +1079,11 @@ class PreSelectEdge(unittest.TestCase):
                 "supply_v": {},
             },
             "measurements": [
-                {"name": "before", "spice": ".meas dc before FIND @d1[charge] AT=0.2867", "unit": "C"},
-                {"name": "after", "spice": ".meas dc after FIND @d1[charge] AT=0.28695", "unit": "C"},
+                {"name": f"{n}", "spice": f".meas dc {n} FIND @d1[charge] AT={v}", "unit": "C"}
+                for n, v in (("cold0", 0.2868), ("cold1", 0.28685), ("warm0", 0.24495), ("warm1", 0.245))
             ],
             "options": {"timeout_s": 60, "keep_artifacts": False, "max_workers": 1},
-            "analysis": {"kind": "dc", "args": "V1 0.2865 0.292 0.00005"},
+            "analysis": {"kind": "dc", "args": "V1 0.12 0.36 0.00005"},
         }
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -1109,11 +1092,11 @@ class PreSelectEdge(unittest.TestCase):
             result = klt.run_klt_or_exit(
                 directory / "request.json", directory / ".work", "local", env=bias.sim_env(paths)
             )
-        steps = {
-            c["temperature_c"]: m["after"] - m["before"]
+        found = {
+            c["temperature_c"]: {x["name"]: x["value"] for x in c["measurements"]}
             for c in result["corners"]
-            for m in ({x["name"]: x["value"] for x in c["measurements"]},)
         }
-        self.assertTrue(1.1 < steps[-40] * 1e15 < 1.3, steps[-40])
-        self.assertLess(abs(steps[27]) * 1e15, 0.05, steps[27])
-
+        cold = (found[-40]["cold1"] - found[-40]["cold0"]) * 1e15
+        warm = (found[27]["warm1"] - found[27]["warm0"]) * 1e15
+        self.assertTrue(1.1 < cold < 1.3, cold)
+        self.assertTrue(-1.1 < warm < -0.9, warm)

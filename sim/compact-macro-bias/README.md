@@ -7,7 +7,7 @@
 [`cjsw` record](records/20261226-185040-1a6d61e.md) ·
 [`fcs` record](records/20261226-193113-0ec9916.md) ·
 [Held record](records/20261226-215345-c614bdd.md) ·
-[Stock-card bound](records/20261226-215345-c614bdd-bound.md) ·
+[Stock-card reconciliation](records/20261226-215345-c614bdd-reconciled.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -20,8 +20,8 @@ The first record covers all six benches of the current circuit. Three
 further records run the formed-bit supply-loss benches over the same 240
 points: the stock card with the `fcs` card, the `cjsw` card alone, and the
 `fcs` card alone. A fifth runs the held bench `lossbp` at −40 °C only, and
-its companion [bounds](records/20261226-215345-c614bdd-bound.md) the stock
-card over the whole grid where it stops. The
+its companion [reconciliation](records/20261226-215345-c614bdd-reconciled.md)
+lists the stock card's direct and unresolved corners over the whole grid. The
 superseded record predates the 1 kΩ/sq resistors, the 6 V cascode and the
 follower source resistor in the current generator. It does not describe the
 current circuit.
@@ -52,12 +52,12 @@ bench needs only the cold one:
 ```sh
 python3 -I sim/compact-macro-bias/run_experiment.py --benches lossbp --temperatures -40
 python3 -I sim/compact-macro-bias/record.py "$ID" --publish
-python3 -I sim/compact-macro-bias/record.py "$ID" --bound --publish
+python3 -I sim/compact-macro-bias/record.py "$ID" --reconcile --publish
 ```
 
 The third command reconciles that run with the landed stock and `fcs`
 reports, fetched from the artifact store and graded again, into
-`records/<ID>-bound.md`. It needs the run's record published first and never
+`records/<ID>-reconciled.md`. It needs the run's record published first and never
 writes over either.
 
 Set `ID` to the run ID printed by the first command. The default run sends 40
@@ -136,7 +136,7 @@ beside `lossb`:
   reaches that voltage it is the stock card. `mwhold` is the clamp's peak
   current, zero where it never acts.
 
-#### The stock card's charge step and the bound
+#### The stock card's charge step
 
 `lossbs` and `lossbc` are sensitivity measurements. Neither bounds the stock
 card: their differential capacitances lie above and below the stock card's,
@@ -147,61 +147,41 @@ with each card in turn, in ngspice 47 with `sm141064.ngspice` section
 0.29 V the stock, `fcs` and `cjsw` cards hold 21.816, 20.620 and 6.302 fC, so
 the stock charge exceeds both.
 
-The reason the stock card stops is that its charge is discontinuous at
-−40 °C. The same diode swept in 0.05 mV steps shows a step at the sidewall
-depletion capacitance's linearization point, `fcs` (0.5) times `php`, with
-the capacitance continuous across it:
+The stock card's charge is discontinuous at the sidewall depletion
+capacitance's linearization point, `fcs` (0.5) times `php`, with the
+capacitance continuous across it. The same diode swept from 0.12 to 0.36 V in
+0.05 mV steps:
 
 | Temperature | Forward voltage V | Step fC | Capacitance just below, fF | Step on that capacitance, mV |
 |---|---|---:|---:|---:|
-| −40 °C | 0.28680 to 0.28685 | 1.199 | 77.75 | 15.4 |
-| −20 °C | 0.27430 to 0.27435 | 0.570 | 80.81 | 7.1 |
-| 0, 27, 85, 125 °C | none above 0.001 fC | — | — | — |
+| −40 °C | 0.28680 to 0.28685 | +1.199 | 77.75 | +15.4 |
+| −20 °C | 0.27430 to 0.27435 | +0.570 | 80.81 | +7.0 |
+| 0 °C | 0.26180 to 0.26185 | −0.084 | 83.99 | −1.0 |
+| 27 °C | 0.24495 to 0.24500 | −1.007 | 88.53 | −11.4 |
+| 85 °C | 0.20870 to 0.20875 | −3.143 | 100.00 | −31.5 |
+| 125 °C | 0.18370 to 0.18375 | −4.739 | 111.45 | −42.6 |
 
-The step scales with the diode section's `cjswa`, so it is the same 15.4 mV
-in each: 1.090 fC on 70.68 fF at typical and 0.981 fC on 63.61 fF at ff. No
-step remains above 0 °C, which is why only the −40 °C corners stop. A
-transient cannot cross a charge step: the Newton iteration flips between the
-two sides of 0.2868 V, each flip moving 1.20 fC on or off the well node, and
-the timestep collapses 0.25 to 0.33 µs after `VPP` has reached zero.
+At −40 °C the stock transient stops with `timestep_too_small` 0.25 to 0.33 µs
+after `VPP` has reached zero, once the well is near the step. The warmer
+steps are downward and the stock card completes those corners, so the
+existence of a step does not by itself explain which corners stop.
 
-Any completion of that transient therefore does one of two things once the
-well reaches the step. It stays there, chattering by the step over the
-node's capacitance, which is at most the 15.4 mV of the diode alone; or it
-crosses and runs on as the `fcs` card does, with the stock card's linearized
-sidewall capacitance and 0.73 to 1.20 fC more charge on the well. `lossbp`
-is the first completion. The second is the `fcs` card's reading. The
-[bound](records/20261226-215345-c614bdd-bound.md) on a corner where the
-stock card stops is the larger of the two, each with an allowance, on every
-probe read in volts:
+`lossbp` is not a bound either. Once its clamp acts it carries current the
+circuit does not have, and every later node voltage belongs to the clamped
+circuit. A stock transient that dwells at the step and then crosses it has no
+demonstrated peak limit from the clamped run, the `fcs` run, or either with an
+added voltage allowance.
 
-- **Step allowance, 0.02 V**, added to the held bench: the step is 15.43 mV
-  on the diode's own capacitance at −40 °C, the most the chattering can move
-  the well, rounded up. The node's other capacitances only make it smaller.
-- **Pass-through allowance, 0.03 V**, added to the `fcs` card: the most the
-  stock card exceeds the `fcs` card where both complete, over the 188 direct
-  corners and every probe, rounded up. That is 25.1 mV on `mwellfwd` at
-  typical, 125 °C, 3.3/8.09 V and 16.2 mV on a graded pair. `record.py`
-  derives it from the landed reports each time.
+`record.py <ID> --reconcile` writes the
+[reconciliation](records/20261226-215345-c614bdd-reconciled.md): a corner is
+direct where the stock card completes and unresolved otherwise. Over the grid
+188 are direct and in screen and 52 are unresolved, all at −40 °C. Its ledger
+shows the `fcs` and held readings beside each unresolved corner.
 
-Both are added to every pair, so the bound is loose where the margin is
-large. Where the stock card completes, its own reading is used and the bound
-is not. `record.py <ID> --bound` reconciles the two over the 240-point grid
-and checks that at the 188 direct corners the stock card never exceeds the
-`fcs` card plus the allowance, and that at the 8 cold corners where the
-stock card completes the held bench reads the same on every probe.
-
-Over the grid 188 corners are direct and 52 are bounded, none unresolved and
-none over a screen. At every bounded corner each pair's bound is the `fcs`
-reading plus the allowance; the held bench reads lower throughout, since it
-keeps the well less forward. The smallest margin at a bounded corner is
-0.219 V on `ufeedr2_bc` at ff, −40 °C, 3.0/8.75 V, the supply difference plus
-the allowance. The smallest 4 V margin there is 0.364 V on `shift_gs` at
-ss, −40 °C, 3.6/8.09 V. The selected MID well's forward voltage, which has
-no screen, is at most 0.511 V by the bound at ss, −40 °C, 3.3/8.09 V, and
-0.305 V if the stock card stays at the step. The bound record lists every
-pair with its corner and evidence, and the cold ledger with each corner's
-limiting pair.
+The comments in `run_experiment.py` about the step vanishing by 0 °C, and its
+`STEP_ALLOWANCE_V` constant with the bound it mentions, are superseded by this
+section. The file is left byte-identical because `record.py` checks its hash
+to replay run `20261226-215345-c614bdd`; nothing reads the constant.
 
 Local single corners at VPP 8.75 V, with one ngspice thread:
 
@@ -249,8 +229,7 @@ requests were not sent before that run's submit budget ran out.
 Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.
 `cshunt` of 2e-14 F or more reaches the end, but peak pin current and
 `mwellfwd` then change with its value, so those runs are not a reference:
-they are chattering completions, which the held bench plus the step
-allowance bounds. Method, integration order, `reltol`, `gmin`, `gshunt`,
+they are chattering completions and bound nothing. Method, integration order, `reltol`, `gmin`, `gshunt`,
 `noopiter`, `itl4` and `abstol` do not reach the end.
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)

@@ -3,7 +3,6 @@
 import argparse
 import itertools
 import json
-import math
 import re
 import sys
 import tempfile
@@ -315,9 +314,9 @@ def render(prov, results, limits, versions, hashes, failures=None):
         )
     if bench.HELD_KIND in results:
         lines.append(
-            f"- `{bench.HELD_KIND}` is reduced again by `record.py {prov['run']} --bound` into "
-            "`records/" + prov["run"] + "-bound.md`, which bounds the stock card at the corners "
-            "where it stops, from this run and the landed stock and fcs reports."
+            f"- `{bench.HELD_KIND}` is reduced again by `record.py {prov['run']} --reconcile` into "
+            "`records/" + prov["run"] + "-reconciled.md`, which lists the stock card's direct and "
+            "unresolved corners beside this run and the landed stock and fcs reports."
         )
     lines += [
         "",
@@ -591,9 +590,9 @@ def formed_bit_tables(results):
             "stock current and removes the sidewall depletion capacitance. Both are sensitivity "
             "measurements: the ordering of the cards' differential capacitances does not order "
             "their charge or the voltages in the coupled circuit. `lossbp` keeps the stock card "
-            "and holds that well 2 mV short of the step, the completion that does not cross it. "
-            "Where the stock card stops, its stress is bounded rather than measured; the bound "
-            "is written by ``record.py <ID> --bound`` beside a run that contains lossbp."
+            "and holds that well 2 mV short of the step, so it is a different circuit once the "
+            "clamp acts. It is a sensitivity measurement too: where the stock card stops, its "
+            "stress is unresolved."
         ),
         "",
         (
@@ -799,11 +798,9 @@ def ledger(results):
     return lines
 
 
-#: Published runs the stock-card bound is reconciled with: the stock card's
-#: complete corners and the fcs card's grid. Each is re-graded as its record.
+#: Published runs read beside this run: the stock card's complete corners and
+#: the fcs card's grid. Each is re-graded as its own record graded it.
 LANDED = {"lossb": "20261226-181922-78dff8a", "lossbs": "20261226-193113-0ec9916"}
-#: An allowance derived from the records is rounded up to this many volts.
-ALLOWANCE_STEP_V = 0.01
 HELD, FCS, STOCK = bench.HELD_KIND, "lossbs", "lossb"
 
 
@@ -824,61 +821,22 @@ def screens(values, limits):
     return found
 
 
-def pass_through_allowance(stock, fcs):
-    """How far a completion that crosses the charge step may sit above the fcs card.
+def reconcile(stock, limits):
+    """The stock card's formed-bit fall over the grid, one row per planned corner.
 
-    The ceiling, to ``ALLOWANCE_STEP_V``, of the largest amount the stock card
-    exceeds the fcs card where both complete, over every probe read in volts,
-    and never less than the step allowance.
+    ``stock`` maps a corner to its readings. A corner is ``direct`` where the
+    stock card completes and ``unresolved`` where it does not: a modified card
+    or a clamped well is not a reading of the stock card, nor a bound on it.
     """
-    excess = max(
-        (
-            stock[k][p] - fcs[k][p]
-            for k in stock.keys() & fcs.keys()
-            for p in stock[k]
-            if p not in CURRENT_PROBES
-        ),
-        default=0.0,
-    )
-    return max(
-        bench.STEP_ALLOWANCE_V,
-        math.ceil(excess / ALLOWANCE_STEP_V - 1e-9) * ALLOWANCE_STEP_V,
-    )
-
-
-def reconcile(stock, fcs, held, limits):
-    """The stock card's formed-bit fall over the grid: ``(allowance, rows)``.
-
-    ``stock``, ``fcs`` and ``held`` map a corner to its readings. A corner is
-    ``direct`` where the stock card completes. Else it is ``bound`` when the fcs
-    card and the held bench both complete there: every probe read in volts is
-    the larger of the fcs card plus the pass-through allowance and the held
-    bench plus the step allowance, and ``setter`` names which. Current probes
-    take the larger reading. A corner with neither is ``unresolved`` and stays
-    in the denominator.
-    """
-    through = pass_through_allowance(stock, fcs)
     rows = []
     for k in grid_corners():
-        s, f, h = stock.get(k), fcs.get(k), held.get(k)
-        row = {"corner": k, "evidence": "unresolved"}
-        if s is not None:
-            row.update(evidence="direct", values=s)
-        elif f is not None and h is not None:
-            values, setter = {}, {}
-            for p, v in f.items():
-                if p in CURRENT_PROBES:
-                    values[p], setter[p] = (v, "fcs") if v >= h[p] else (h[p], "held")
-                    continue
-                a, b = v + through, h[p] + bench.STEP_ALLOWANCE_V
-                values[p], setter[p] = (a, "fcs") if a >= b else (b, "held")
-            row.update(evidence="bound", values=values, setter=setter)
-        if "values" in row:
-            row["over"] = [
-                p for p, limit in screens(row["values"], limits).items() if row["values"][p] > limit
-            ]
-        rows.append(row)
-    return through, rows
+        values = stock.get(k)
+        if values is None:
+            rows.append({"corner": k, "evidence": "unresolved"})
+            continue
+        over = [p for p, limit in screens(values, limits).items() if values[p] > limit]
+        rows.append({"corner": k, "evidence": "direct", "values": values, "over": over})
+    return rows
 
 
 def readings(rows):
@@ -915,187 +873,118 @@ def landed_rows(repo_root):
     return out
 
 
-def evidence_label(row, setter=None):
-    """``corner (direct)`` or ``corner (bound: fcs)``."""
-    text = corner_key(row["corner"])
-    if row["evidence"] == "direct":
-        return f"{text} (direct)"
-    return f"{text} (bound: {setter})"
+def limiting_pair(values, limits):
+    """``(name, margin)`` of the screened pair with the least margin."""
+    return min(
+        ((p, limit - values[p]) for p, limit in screens(values, limits).items()),
+        key=lambda x: x[1],
+    )
 
 
-def bound_render(prov, versions, limits, stock, fcs, held, through, rows):
-    """The record of the stock card's formed-bit fall, direct and bounded."""
-    by = {"direct": [], "bound": [], "unresolved": []}
-    for r in rows:
-        by[r["evidence"]].append(r)
+def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows):
+    """The record of the stock card's formed-bit fall: direct, else unresolved."""
+    direct = [r for r in rows if r["evidence"] == "direct"]
+    unresolved = [r for r in rows if r["evidence"] == "unresolved"]
     fcs_rows = readings(fcs)
     held_rows = readings(held)
-    stock_rows = readings(stock)
-    excess = max(
-        (
-            (stock_rows[k][p] - fcs_rows[k][p], p, k)
-            for k in stock_rows.keys() & fcs_rows.keys()
-            for p in stock_rows[k]
-            if p not in CURRENT_PROBES
-        ),
-        key=lambda x: x[0],
-    )
-    checked = sorted(stock_rows.keys() & held_rows.keys())
+    over = sum(bool(r["over"]) for r in direct)
     lines = [
-        f"# Formed-bit fall: stock card, direct and bounded, with `{prov['run']}`",
+        f"# Formed-bit fall: stock card over the grid, with `{prov['run']}`",
         "",
         (
-            "The stock `diode_nw2ps_06v0` card of the selected MID well steps in charge at "
-            "its linearization point in ngspice 47 at −40 °C, and the transient stops there. "
-            "This record reconciles the corners where the stock card completes with a bound "
-            "at the corners where it stops, over the whole 240-point grid. Schematic voltage "
-            "screens only; no yield or silicon rating claim."
+            "The stock `diode_nw2ps_06v0` card of the selected MID well stops with a timestep "
+            "error at some corners in ngspice 47. This record lists the corners where the "
+            "stock card completes and those where it is unresolved, over the whole 240-point "
+            "grid. The fcs card and the held bench are shown beside an unresolved corner as "
+            "sensitivity readings; neither bounds the stock card. Schematic voltage screens "
+            "only; no yield or silicon rating claim."
         ),
         "",
         f"- Run by Loom agents for #925. The held bench `{HELD}` is run `{prov['run']}`, "
         f"dirty tree = {prov['dirty']}, ngspice {', '.join(versions) or 'not reported'}.",
-        f"- Landed reports, re-graded: stock card `{STOCK}` in "
-        + ", ".join(f"`{v}`" for v in LANDED.values())
-        + f"; fcs card `{FCS}` in `{LANDED[FCS]}`.",
+        f"- Landed reports, re-graded: stock card `{STOCK}` in `{LANDED[STOCK]}`; "
+        f"fcs card `{FCS}` in `{LANDED[FCS]}`.",
         f"- gf180mcuD at open_pdks `{prov['revision']}`; `{prov['klt']}`, backend `{prov['backend']}`.",
         f"- [Generated bench](../run_experiment.py) SHA-256 `{prov['driver']}`. "
-        "[Method](../README.md#the-stock-cards-charge-step-and-the-bound).",
+        "[Method](../README.md#the-stock-cards-charge-step).",
         "",
         "## Coverage",
         "",
-        (
-            "A direct corner is the stock card's own complete measurement. A bounded corner "
-            "has the fcs card and the held bench complete; its reading is the larger of the "
-            "fcs card plus the pass-through allowance and the held bench plus the step "
-            "allowance, on every probe read in volts. An unresolved corner has neither and "
-            "stays in the denominator."
-        ),
-        "",
         "| Evidence | Corners | In screen | Over |",
         "|---|---:|---:|---:|",
+        f"| Direct stock card | {len(direct)} | {len(direct) - over} | {over} |",
+        f"| Unresolved | {len(unresolved)} | — | — |",
+        f"| **All planned** | {len(rows)} | {len(direct) - over} | {over} |",
+        "",
+        (
+            f"Of {len(rows)} planned corners, {len(direct)} are direct and {len(unresolved)} "
+            "are unresolved. Every unresolved corner is in the ledger below."
+        ),
+        "",
+        "## Terminal pairs over the direct corners",
+        "",
+        (
+            "Every screened pair, the largest stock-card reading over the direct corners and "
+            "the corner it occurred at. Margin is the screen less the reading. These maxima do "
+            "not cover the unresolved corners."
+        ),
+        "",
+        "| Pair | Screen V | Worst V | Margin V | Corner |",
+        "|---|---:|---:|---:|---|",
     ]
-    for name, group in (
-        ("Direct stock card", by["direct"]),
-        ("Bound, fcs card and held bench", by["bound"]),
-        ("Unresolved", by["unresolved"]),
-    ):
-        ok = sum(r.get("over") == [] for r in group)
-        over = sum(bool(r.get("over")) for r in group)
-        lines.append(f"| {name} | {len(group)} | {ok} | {over} |")
-    lines.append(
-        f"| **All planned** | {len(rows)} | {sum(r.get('over') == [] for r in rows)} | "
-        f"{sum(bool(r.get('over')) for r in rows)} |"
-    )
-    cold = [r for r in by["bound"] if r["corner"][1] == corners.TEMPS_C[0]]
-    per_process = {}
-    for r in by["bound"]:
-        per_process[r["corner"][0]] = per_process.get(r["corner"][0], 0) + 1
-    by_count = {}
-    for process, count in per_process.items():
-        by_count.setdefault(count, []).append(process)
-    lines += [
-        "",
-        (
-            f"The bounded corners are {len(cold)} at {corners.TEMPS_C[0]:g} °C"
-            + ("" if len(cold) == len(by["bound"]) else f" and {len(by['bound']) - len(cold)} elsewhere")
-            + ": "
-            + "; ".join(
-                f"{count} each at {', '.join(processes)}"
-                for count, processes in sorted(by_count.items(), reverse=True)
-            )
-            + ". Every other corner of the grid is direct."
-        ),
-        "",
-        "## Allowances",
-        "",
-        "| Allowance | V | Basis |",
-        "|---|---:|---|",
-        (
-            f"| Step, added to the held bench | {bench.STEP_ALLOWANCE_V:g} | The stock card's "
-            "charge step at −40 °C is 15.43 mV on the diode's own capacitance, its largest "
-            "chattering amplitude; rounded up |"
-        ),
-        (
-            f"| Pass-through, added to the fcs card | {through:g} | The largest amount the stock "
-            "card exceeds the fcs card where both complete, rounded up: "
-            f"{excess[0]:.6g} V on {excess[1]} at {corner_key(excess[2])} |"
-        ),
-        "",
-        "## Terminal pairs over the reconciled grid",
-        "",
-        (
-            "Every screened pair, the largest reading over all 240 corners and the corner it "
-            "occurred at, with its evidence. Direct is the stock card's own measurement; "
-            "`bound: fcs` and `bound: held` name the reading the bound took at a bounded "
-            "corner. Margin is the screen less the reading."
-        ),
-        "",
-        "| Pair | Screen V | Worst V | Margin V | Evidence | Corner |",
-        "|---|---:|---:|---:|---|---|",
-    ]
-    for name, limit in limits.items():
-        worst = max(
-            ((r["values"][name], r) for r in rows if name in r.get("values", {})),
+
+    def worst(name):
+        return max(
+            ((r["values"][name], r["corner"]) for r in direct if name in r["values"]),
             key=lambda x: x[0],
+            default=None,
         )
-        r = worst[1]
-        kind = "direct" if r["evidence"] == "direct" else f"bound: {r['setter'][name]}"
-        lines.append(
-            f"| {name} | {limit:g} | {worst[0]:.6g} | {limit - worst[0]:.4g} | {kind} | "
-            f"{corner_key(r['corner'])} |"
-        )
+
+    for name, limit in limits.items():
+        found = worst(name)
+        if found:
+            lines.append(
+                f"| {name} | {limit:g} | {found[0]:.6g} | {limit - found[0]:.4g} | "
+                f"{corner_key(found[1])} |"
+            )
+        else:
+            lines.append(f"| {name} | {limit:g} | — | — | — |")
     lines += [
         "",
-        "## Direction and junctions over the reconciled grid",
+        "## Direction and junctions over the direct corners",
         "",
         (
             "Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on the "
             "drain-extended devices, the largest forward junction voltage per MOS and well "
-            "(`fwd`, no qualified limit), and the pin-current and supply probes, with the corner "
-            "and evidence of each. Currents are in µA."
+            "(`fwd`, no qualified limit), and the pin-current and supply probes. Currents are "
+            "in µA."
         ),
         "",
-        "| Probe | Worst | Evidence | Corner |",
-        "|---|---:|---|---|",
+        "| Probe | Worst | Corner |",
+        "|---|---:|---|",
     ]
-    probes = sorted({p for r in rows for p in r.get("values", {}) if p.endswith(("rev", "fwd"))})
-    for name in [
-        *probes,
-        "peak",
-        "float",
-        "pl_float",
-        "pl_off",
-        "wl_off",
-        "blmax",
-        "inhmax",
-    ]:
-        scale = 1e6 if name in CURRENT_PROBES else 1
-        v, r = max(
-            ((r["values"][name] * scale, r) for r in rows if name in r.get("values", {})),
-            key=lambda x: x[0],
-        )
-        kind = "direct" if r["evidence"] == "direct" else f"bound: {r['setter'][name]}"
-        lines.append(f"| {name} | {v:.6g} | {kind} | {corner_key(r['corner'])} |")
+    probes = sorted({p for r in direct for p in r["values"] if p.endswith(("rev", "fwd"))})
+    for name in [*probes, "peak", "float", "pl_float", "pl_off", "wl_off", "blmax", "inhmax"]:
+        found = worst(name)
+        if found:
+            scale = 1e6 if name in CURRENT_PROBES else 1
+            lines.append(f"| {name} | {found[0] * scale:.6g} | {corner_key(found[1])} |")
     lines += [
         "",
         "## The selected MID well's forward voltage",
         "",
         (
             "Reported apart from the screened pairs; it has no qualified limit. The largest over "
-            "the twelve supply pairs with the pair it occurred at: the stock card where it "
-            "completes, the fcs card, the held bench with its clamp current, and the reconciled "
-            "reading. The held bench engages only where the stock card would reach its step."
+            "the twelve supply pairs with the pair it occurred at, on the corners each bench "
+            "completes, and the held bench's peak clamp current."
         ),
         "",
-        "| Process °C | Stock card V | fcs card V | Held V | Clamp µA | Reconciled V | Evidence |",
-        "|---|---:|---:|---:|---:|---:|---|",
+        "| Process °C | Stock card V | fcs card V | Held V | Clamp µA | Stock unresolved |",
+        "|---|---:|---:|---:|---:|---:|",
     ]
     for process in corners.MOS_CORNERS:
         for temp in sorted(bench.GRID_TEMPS_C):
             cells = []
-            group = [r for r in rows if r["corner"][:2] == (process, temp)]
-            if not group:
-                continue
             for source in (stock_rows, fcs_rows, held_rows):
                 data = max(
                     ((v["mwellfwd"], k) for k, v in source.items() if k[:2] == (process, temp)),
@@ -1104,42 +993,24 @@ def bound_render(prov, versions, limits, stock, fcs, held, through, rows):
                 )
                 cells.append("—" if data is None else f"{data[0]:.6g} ({data[1][2]:g}/{data[1][3]:g})")
             clamp = max(
-                (held_rows[r["corner"]]["mwhold"] * 1e6 for r in group if r["corner"] in held_rows),
+                (v["mwhold"] * 1e6 for k, v in held_rows.items() if k[:2] == (process, temp)),
                 default=None,
             )
             cells.append("—" if clamp is None else f"{clamp:.6g}")
-            worst = max(
-                ((r["values"]["mwellfwd"], r) for r in group if "values" in r),
-                key=lambda x: x[0],
-                default=None,
-            )
-            if worst is None:
-                cells += ["—", "unresolved"]
-            else:
-                kind = (
-                    "direct"
-                    if worst[1]["evidence"] == "direct"
-                    else f"bound: {worst[1]['setter']['mwellfwd']}"
-                )
-                cells.append(f"{worst[0]:.6g} ({worst[1]['corner'][2]:g}/{worst[1]['corner'][3]:g})")
-                cells.append(kind)
+            cells.append(str(sum(r["corner"][:2] == (process, temp) for r in unresolved)))
             lines.append(f"| {process} {temp:g} | " + " | ".join(cells) + " |")
     common = sorted(stock_rows.keys() & fcs_rows.keys())
-    above = sum(
-        stock_rows[k][p] > fcs_rows[k][p] + through
-        for k in common
-        for p in stock_rows[k]
-        if p not in CURRENT_PROBES
-    )
-    pairs = max(
+    excess = max(
         (
             (stock_rows[k][p] - fcs_rows[k][p], p, k)
             for k in common
-            for p in screens(stock_rows[k], limits)
+            for p in stock_rows[k]
+            if p not in CURRENT_PROBES
         ),
         key=lambda x: x[0],
         default=None,
     )
+    checked = sorted(stock_rows.keys() & held_rows.keys())
     beside = max(
         (
             (abs(held_rows[k][p] - stock_rows[k][p]), p, k)
@@ -1155,64 +1026,43 @@ def bound_render(prov, versions, limits, stock, fcs, held, through, rows):
         "",
         "| Check | Corners | Result |",
         "|---|---:|---|",
-        f"| Stock card above the fcs card plus the pass-through allowance, any probe read in volts | {len(common)} | {above} probes |",
-        (
-            f"| Reconciled reading above its screen | {len(rows)} | "
-            + str(sum(len(r.get("over", [])) for r in rows))
-            + " pairs |"
-        ),
-        (
-            f"| Stock card above the fcs card, graded pairs only | {len(common)} | "
-            + (
-                f"largest {pairs[0]:.6g} V, {pairs[1]} at {corner_key(pairs[2])}"
-                if pairs and pairs[0] > 0
-                else "none"
-            )
-            + " |"
-        ),
-        (
-            f"| Held bench beside a direct stock corner | {len(checked)} | "
-            + (
-                f"largest difference {beside[0]:.6g} V, {beside[1]} at {corner_key(beside[2])}"
-                if beside and beside[0] > 1e-12
-                else "identical on every probe"
-                + (f" to within {beside[0]:.3g} V" if beside else "")
-            )
-            + " |"
-        ),
-        (
-            f"| Bounded reading above its screen | {len(by['bound'])} | "
-            + str(sum(len(r["over"]) for r in by["bound"]))
-            + " pairs |"
-        ),
+        f"| Stock card above the fcs card, any probe read in volts | {len(common)} | "
+        + (
+            f"largest {excess[0]:.6g} V, {excess[1]} at {corner_key(excess[2])}"
+            if excess and excess[0] > 0
+            else "none"
+        )
+        + " |",
+        f"| Held bench beside a direct stock corner | {len(checked)} | "
+        + (
+            f"largest difference {beside[0]:.6g} V, {beside[1]} at {corner_key(beside[2])}"
+            if beside and beside[0] > 1e-12
+            else "identical on every probe" + (f" to within {beside[0]:.3g} V" if beside else "")
+        )
+        + " |",
         "",
-        "## Cold ledger",
+        "## Unresolved corners",
         "",
         (
-            "The −40 °C corners. The limiting pair is the screened pair with the least margin "
-            "at that corner, with its reading and margin."
+            "Every corner without a completed stock-card transient. Each column pair is that "
+            "bench's screened pair with the least margin and its reading, `—` where the bench "
+            "has no complete reading. These are not stock-card results or bounds."
         ),
         "",
-        "| Process °C VDD VPP | Evidence | Well forward stock / fcs / held V | Clamp µA | Limiting pair | Reading V | Margin V |",
-        "|---|---|---|---:|---|---:|---:|",
+        "| Process °C VDD VPP | fcs limiting pair | fcs V | Held limiting pair | Held V | Clamp µA |",
+        "|---|---|---:|---|---:|---:|",
     ]
-    for r in rows:
-        if r["corner"][1] != corners.TEMPS_C[0] or "values" not in r:
-            continue
+    for r in unresolved:
         k = r["corner"]
-        name, margin = min(
-            ((p, limit - r["values"][p]) for p, limit in screens(r["values"], limits).items()),
-            key=lambda x: x[1],
-        )
-        wells = "/".join(
-            "—" if k not in src else f"{src[k]['mwellfwd']:.6g}" for src in (stock_rows, fcs_rows, held_rows)
-        )
-        clamp = held_rows[k]["mwhold"] * 1e6 if k in held_rows else None
-        lines.append(
-            f"| {corner_key(k)} | {r['evidence']} | {wells} | "
-            + ("—" if clamp is None else f"{clamp:.6g}")
-            + f" | {name} | {r['values'][name]:.6g} | {margin:.4g} |"
-        )
+        cells = [corner_key(k)]
+        for source in (fcs_rows, held_rows):
+            if k in source:
+                name = limiting_pair(source[k], limits)[0]
+                cells += [name, f"{source[k][name]:.6g}"]
+            else:
+                cells += ["—", "—"]
+        cells.append(f"{held_rows[k]['mwhold'] * 1e6:.6g}" if k in held_rows else "—")
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -1235,11 +1085,11 @@ def main():
         help="Reduce a stored run again into records/<id>-corrected.md; the record stays",
     )
     parser.add_argument(
-        "--bound",
+        "--reconcile",
         action="store_true",
         help=(
-            "Bound the stock card's formed-bit fall from this run's held bench and the landed "
-            "reports into records/<id>-bound.md; the record stays"
+            "Reconcile this run's held bench with the landed stock and fcs reports into "
+            "records/<id>-reconciled.md; the record stays"
         ),
     )
     args = parser.parse_args()
@@ -1248,27 +1098,26 @@ def main():
     root = HERE / ".work" / args.run_id
     path = HERE / "records" / (args.run_id + ".md")
     repo_root = HERE.parents[1]
-    if args.bound:
+    if args.reconcile:
         if args.correction or args.finalize_stopped:
-            parser.error("--bound takes no other reduction flag")
+            parser.error("--reconcile takes no other reduction flag")
         if not path.is_file():
-            parser.error(f"publish {path.name} before bounding it")
+            parser.error(f"publish {path.name} before reconciling it")
         loaded = load(root) if (root / "provenance.json").is_file() else stored_run(args.run_id, repo_root)[0]
         prov, results, limits, versions, _, _ = loaded
         if HELD not in results:
             parser.error(f"run {args.run_id} contains no {HELD} bench")
         landed = landed_rows(repo_root)
-        through, rows = reconcile(
-            readings(landed[STOCK]), readings(landed[FCS]), readings(results[HELD]), limits
+        stock = readings(landed[STOCK])
+        content = reconciled_render(
+            prov, versions, limits, landed[FCS], results[HELD], stock, reconcile(stock, limits)
         )
-        content = bound_render(
-            prov, versions, limits, landed[STOCK], landed[FCS], results[HELD], through, rows
-        )
+        output = path.with_name(f"{path.stem}-reconciled.md")
         if not args.publish:
             sys.stdout.write(content)
-            print(f"Preview only; {path.with_name(path.stem + '-bound.md').name} is written by --publish", file=sys.stderr)
+            print(f"Preview only; {output.name} is written by --publish", file=sys.stderr)
             return
-        report.write_once(path.with_name(f"{path.stem}-bound.md"), content)
+        report.write_once(output, content)
         return
     if args.correction:
         note = (

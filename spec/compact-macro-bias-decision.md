@@ -5,8 +5,7 @@ part 3 of #922 (issue #925). It chooses the bias scheme, the access device,
 the selectors and level shifters of the
 [512 × 22 compact macro](compact-macro-decision.md), sizes the limiter, and
 records what every surviving device sees over PVT. The evidence is five batch
-records made with the [bench](../sim/compact-macro-bias/README.md) and
-their reconciliation:
+records made with the [bench](../sim/compact-macro-bias/README.md):
 [`20261226-154523-aacd2bb`](../sim/compact-macro-bias/records/20261226-154523-aacd2bb.md),
 which runs all six benches as first submitted, and
 [`20261226-181922-78dff8a`](../sim/compact-macro-bias/records/20261226-181922-78dff8a.md),
@@ -16,8 +15,8 @@ which run the formed-bit fall over the grid with the stock card and two
 modified cards, `cjsw` and `fcs`, and
 [`20261226-215345-c614bdd`](../sim/compact-macro-bias/records/20261226-215345-c614bdd.md),
 which runs the held bench at −40 °C. The
-[stock-card bound](../sim/compact-macro-bias/records/20261226-215345-c614bdd-bound.md)
-reconciles them. It relaxes, amends
+[reconciliation](../sim/compact-macro-bias/records/20261226-215345-c614bdd-reconciled.md)
+lists the stock card's direct and unresolved corners. It relaxes, amends
 and reinterprets no ratified line of `spec/cell-candidates.md`,
 `spec/architecture.md` or any other record, and takes no exception for 6 V
 overstress. The characterization array, its splits, Run 3 and the ratified
@@ -29,8 +28,7 @@ formation kinetics and the oxide voltage's time dependence (#926), disturb
 (#927), read margin and the sense path beyond the isolation switches (#928),
 layout (#929, #930, #933, #934) and the control circuit (#932).
 
-**Basis.** Statements about this tree and the records were read at `c614bdd9`
-and its #925 successor on 2026-12-26;
+**Basis.** Statements about this tree were read at `bfd1c1e` on 2026-12-26;
 re-verify before relying on one. The `VPP` figures are quoted from #922 and
 were not re-checked against the pump repository.
 
@@ -49,11 +47,11 @@ plate shunt and the well areas. Assumed values are not gf180 numbers.
 | Scheme | PL-driven. The selected word's plate line rises to `VPP` through a segmented ballast; its word line is driven by a source follower; the addressed BL is sunk and the other 21 BLs of the word sit at a divider from `VDD`. Plate lines are cut per word, so `VPP` reaches one word's 22 cells | 2 |
 | Access device | `nfet_10v0_asym`, 8/0.6 µm in two fingers, drain at CN, on the Candidate 1 thin-oxide capacitor. No 6 V device carries `VPP` alone | 2, 3 |
 | Selectors and level shifters | 6 V devices only, with a 10 V drain-extended NMOS wherever a `VDD`-driven gate sits above `VPP`/2. The high-side switch is two series 6 V PMOS on a shared `VPP`/2 tap. Every gate has a DC drive, on or off | 2 |
-| Ratings | Every graded terminal pair stays inside its screen at every corner of the grid: 284 pairs on 69 devices, before and after breakdown, selected and unselected. The stock card's formed-bit fall is measured at 188 corners and **bounded** at the 52 at −40 °C where it stops, from the `fcs` card and the held bench with the stock card's charge step allowed for; every bound is in screen. The tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen; the tightest at a bounded corner is 0.219 V | 3, 6 |
+| Ratings | Every graded terminal pair stays inside its screen at every corner the stock card completes: 284 pairs on 69 devices, before and after breakdown, selected and unselected. **Unresolved:** the stock card's formed-bit fall at 52 corners at −40 °C, so no margin in this record is established for it there; two modified cards stay in screen at those corners, which is sensitivity evidence, not a bound. Over the completed corners the tightest margins are 0.12 V on the last feed resistor and 0.147 V on the follower's gate to source, a provisional 4 V screen | 3, 6 |
 | Limiter | Three 36-square `ppolyf_u_1k_6p0` sections: 83 to 144 kΩ recorded. At least 105 µA into a short at the lowest | 4 |
 | Loss before breakdown | At 8.5 V and 85 °C, 3.3 to 7.2 µV with intact neighbours and 17.7 to 20.6 µV with 21 formed neighbours, at DC. 1 µs after select the intact oxide is 0.01 to 0.48 V below `VPP`, the worst at ss, −40 °C | 4 |
 | Pump current | 39 to 81 µA at DC before breakdown; 118 to 191 µA over the pulse; 153 to 200 µA peak including the edges | 5 |
-| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. With the addressed bit formed, the stock card completes 188 of 240 corners in screen and stops at the other 52, all at −40 °C; there its stress is bounded in screen, with a smallest margin of 0.219 V | 6 |
+| `VPP` off or ramping | The read path and idle program path stay in screen with `VPP` at zero, rising and falling, with intact cells and with formed peers. With the addressed bit formed, the stock card completes 188 of 240 corners in screen and stops at the other 52, all at −40 °C. **The stock stress there is unresolved** and #925 stays open for it. The `cjsw` and `fcs` cards are in screen at all 240 | 6 |
 | Higher set point | Not covered. At `VDD` = 3.0 V, 9 V on `VPP` uses the whole 6 V screen of the high-side resistor ends | 4 |
 | Word-select edge | Not faster than 200 ns from 0 to `VDD` or back, until #932 shows otherwise. The feed resistor's margin is 0.12 V at that edge | 2, 3, 8 |
 
@@ -181,23 +179,20 @@ slew and recovery. #928 owns the read circuit beyond the isolation switches.
 
 The grid is seven benches over typical, ff, ss, fs and sf at −40, 27, 85 and
 125 °C, `VDD` 3.0, 3.3 and 3.6 V, and `VPP` 8.09, 8.49, 8.5 and 8.75 V:
-240 corners per bench, 1,680 in all, and the held bench `lossbp` at −40 °C,
-60 corners more. The `dc` bench holds the rails and sweeps
+240 corners per bench, 1,680 in all. The `dc` bench holds the rails and sweeps
 the cell states: intact neighbours and the addressed cell intact, then three
 filament resistances, each with intact and with 21 formed neighbours. Its
 pre and post columns are before and after breakdown. The `tran` bench reads,
-pulses for 4 µs and reads again through the rail edges. Six loss benches
+pulses for 4 µs and reads again through the rail edges. Five loss benches
 drop `VPP` with intact cells, with formed peers and with the addressed bit
-formed; the last four differ only in the selected MID well's diode, two by its
-card and one by the clamp that holds it short of the stock card's charge step.
+formed, the last three differing only in the selected MID well diode's card.
 The method, the reduced array model and every timing are in the
 [bench notes](../sim/compact-macro-bias/README.md). The records keep every
 planned corner in its denominator, with a ledger row per corner. Of the
 1,680 corners, **1,628 are in screen and none is over a screen**. The `dc`,
 `tran`, `loss`, `lossf`, `lossbs` and `lossbc` benches are complete. The
 other 52 are the stock card's `lossb` at −40 °C, where it stops with a
-timestep error; there the stock card's stress is **bounded, and in screen**
-(section 6).
+timestep error (section 6).
 
 | Bench | In screen | Over | Missing or incomplete | Planned |
 |---|---:|---:|---:|---:|
@@ -206,13 +201,10 @@ timestep error; there the stock card's stress is **bounded, and in screen**
 | loss | 240 | 0 | 0 | 240 |
 | lossf | 240 | 0 | 0 | 240 |
 | lossb | 188 | 0 | 52 | 240 |
-| lossb, bounded at the 52 | 52 | 0 | 0 | 52 |
 | lossbs | 240 | 0 | 0 | 240 |
 | lossbc | 240 | 0 | 0 | 240 |
-| lossbp, held bench at −40 °C | 60 | 0 | 0 | 60 |
-| **All benches, measured** | 1628 | 0 | 52 | 1680 |
-| **Formed-bit fall, measured or bounded** | 240 | 0 | 0 | 240 |
-The incomplete corners are named in the records' ledgers, each with the engine's diagnostic. `lossb` is the formed-bit fall (section 6); its 52 incomplete corners stay in the denominator as measurements and are resolved by the bound, not replaced. The held bench is evidence for the bound and is not counted in the 1,680.
+| **All benches** | 1628 | 0 | 52 | 1680 |
+The incomplete corners are named in the records' ledgers, each with the engine's diagnostic. `lossb` is the formed-bit fall (section 6); its incomplete corners are kept in the denominator and not replaced.
 
 ### Terminal pairs
 
@@ -223,12 +215,11 @@ pulse including read, idle and the edges, the stock-diode supply-loss
 sequences and the formed-bit fall. On a drain-extended device the reverse
 drain-to-source (`rev`) and gate-to-drain (`gdrev`) screens count as pairs
 here too.
-The formed-bit column is the stock card's own reading at the 188 corners
-where it completes, tagged `lossb`, and the bound of section 6 at the other
-52, tagged `bound` with the reading it took. Every margin of the table is
-therefore established over the whole grid. The
-[bound record](../sim/compact-macro-bias/records/20261226-215345-c614bdd-bound.md)
-has all 284 pairs with their corner and evidence. Prefix `u` is the deselected driver;
+The formed-bit column takes the largest reading of the stock card and the
+`fcs` and `cjsw` sensitivity cards, and names the bench in its corner. **It
+does not stand for the stock card at the 52 corners where that card stops, so
+the stock margins of this table are unresolved for the formed-bit fall there**
+(section 6). The records' own tables have all 284 pairs. Prefix `u` is the deselected driver;
 `bit`, `peer`, `col`, `other` and `far` are the access devices of the
 addressed cell, a formed neighbour, a cell on the return, a cell on an
 inhibited column and a cell sharing no line. A resistor's pairs are its two
@@ -236,24 +227,24 @@ ends to each other and each end to its well or substrate.
 
 | Device | Screen V | Worst pair V | Margin V | Pair | Column | Corner |
 |---|---:|---:|---:|---|---|---|
-| rail0 | 6 | 5.78 | 0.22 | ac | Formed-bit fall | typical -40 3 8.75 (bound: fcs) |
+| rail0 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
 | rail1 | 6 | 5.64565 | 0.3544 | bc | Formed-bit fall | sf 125 3.6 8.75 (lossb) |
 | rail2 | 6 | 5.64565 | 0.3544 | ac | Formed-bit fall | sf 125 3.6 8.75 (lossb) |
 | rail3 | 6 | 4.62078 | 1.379 | ac | Formed-bit fall | sf 125 3.6 8.75 (lossb) |
 | castop | 6 | 4.73041 | 1.27 | castop | Loss | sf 125 3 8.75 |
-| casbot | 6 | 4.64774 | 1.352 | casbot | Formed-bit fall | fs -40 3 8.75 (bound: fcs) |
-| div0 | 6 | 5.78 | 0.22 | ac | Formed-bit fall | typical -40 3 8.75 (bound: fcs) |
+| casbot | 6 | 4.61824 | 1.382 | casbot | Formed-bit fall | fs -40 3.3 8.75 (lossbc) |
+| div0 | 6 | 5.75007 | 0.2499 | bc | Pulse | ss 85 3 8.75 |
 | div1 | 6 | 5.75007 | 0.2499 | ac | Pulse | ss 85 3 8.75 |
 | div2 | 6 | 5.74999 | 0.25 | ac | Pulse | ss 85 3 8.75 |
-| shift | 4 | 3.63614 | 0.3639 | gs | Formed-bit fall | ss -40 3.6 8.09 (bound: fcs) |
-| switch | 6 | 3.63 | 2.37 | dg | Formed-bit fall | typical -40 3.6 8.09 (bound: fcs) |
+| shift | 4 | 3.60615 | 0.3939 | gs | Loss | ss -40 3.6 8.75 |
+| switch | 6 | 3.60001 | 2.4 | dg | Loss | typical 85 3.6 8.75 |
 | pass | 6 | 5.10323 | 0.8968 | ds | Pulse | ss 27 3.6 8.75 |
 | casc | 6 | 5.37173 | 0.6283 | ds | Pulse | typical -40 3.6 8.75 |
 | hold | 6 | 4.7304 | 1.27 | ds | Loss | sf 125 3 8.75 |
 | lim0 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
 | lim1 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
 | lim2 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
-| clamp | 4 | 3.75151 | 0.2485 | gdrev | Formed-bit fall | ss -40 3.6 8.09 (bound: fcs) |
+| clamp | 4 | 3.74099 | 0.259 | gdrev | Formed-bit fall | ss 85 3.6 8.75 (lossb) |
 | feedr0 | 6 | 5.79351 | 0.2065 | bc | Pulse | ss -40 3 8.75 |
 | feedr1 | 6 | 5.83701 | 0.163 | bc | Pulse | ss -40 3 8.75 |
 | feedr2 | 6 | 5.88052 | 0.1195 | bc | Pulse | ss -40 3 8.75 |
@@ -263,48 +254,48 @@ ends to each other and each end to its well or substrate.
 | clear | 6 | 3.6514 | 2.349 | dg | Loss | ss 85 3.6 8.75 |
 | bleed0 | 6 | 2.26966 | 3.73 | ab | Loss | fs 125 3.6 8.75 |
 | isolation | 10 | 8.75 | 1.25 | isolation | DC pre | typical 85 3.6 8.75 |
-| pwell | 10 | 8.78 | 1.22 | pwell | Formed-bit fall | typical -40 3 8.75 (bound: fcs) |
+| pwell | 10 | 8.75 | 1.25 | pwell | DC pre | typical 85 3.6 8.75 |
 | mwell | 10 | 8.75 | 1.25 | mwell | DC pre | typical 85 3.6 8.75 |
-| udiv0 | 6 | 5.78 | 0.22 | ac | Formed-bit fall | typical -40 3 8.75 (bound: fcs) |
-| udiv1 | 6 | 5.77998 | 0.22 | ac | Formed-bit fall | typical -40 3 8.75 (bound: fcs) |
-| udiv2 | 6 | 5.77997 | 0.22 | ac | Formed-bit fall | ff -40 3 8.75 (bound: fcs) |
-| ushift | 4 | 3.63 | 0.37 | gs | Formed-bit fall | typical -40 3.6 8.09 (bound: fcs) |
+| udiv0 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
+| udiv1 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
+| udiv2 | 6 | 5.75 | 0.25 | ac | DC pre | typical 85 3 8.75 |
+| ushift | 4 | 3.6 | 0.4 | gs | Pulse | typical 85 3.6 8.75 |
 | uswitch | 6 | 2.84503 | 3.155 | ds | DC pre | fs 27 3.6 8.75 |
 | upass | 6 | 5.15388 | 0.8461 | ds | Loss | ss 27 3.6 8.75 |
-| ucasc | 6 | 4.64362 | 1.356 | dg | Formed-bit fall | fs -40 3 8.75 (bound: fcs) |
+| ucasc | 6 | 4.61412 | 1.386 | dg | Formed-bit fall | fs -40 3 8.75 (lossbc) |
 | uhold | 6 | 2.03306 | 3.967 | ds | Formed-bit fall | sf 125 3 8.75 (lossb) |
-| ulim0 | 6 | 3.67127 | 2.329 | ac | Formed-bit fall | ss -40 3.6 8.75 (bound: fcs) |
-| ulim1 | 6 | 3.65752 | 2.342 | ac | Formed-bit fall | ss -40 3.6 8.75 (bound: fcs) |
-| ulim2 | 6 | 3.64378 | 2.356 | ac | Formed-bit fall | ss -40 3.6 8.75 (bound: fcs) |
-| uclamp | 4 | 3.63005 | 0.3699 | gdrev | Formed-bit fall | ss -40 3.6 8.09 (bound: fcs) |
-| ufeedr0 | 6 | 5.78045 | 0.2195 | bc | Formed-bit fall | ff -40 3 8.75 (bound: fcs) |
-| ufeedr1 | 6 | 5.78089 | 0.2191 | bc | Formed-bit fall | ff -40 3 8.75 (bound: fcs) |
-| ufeedr2 | 6 | 5.78131 | 0.2187 | bc | Formed-bit fall | ff -40 3 8.75 (bound: fcs) |
-| ufollow | 10 | 8.78131 | 1.219 | ds | Formed-bit fall | ff -40 3 8.75 (bound: fcs) |
-| uiso0 | 6 | 3.64746 | 2.353 | bc | Formed-bit fall | sf -40 3.6 8.09 (bound: fcs) |
-| uread | 6 | 3.64746 | 2.353 | ds | Formed-bit fall | sf -40 3.6 8.09 (bound: fcs) |
-| uclear | 6 | 3.64746 | 2.353 | dg | Formed-bit fall | sf -40 3.6 8.09 (bound: fcs) |
-| ubleed0 | 6 | 0.0382747 | 5.962 | ab | Formed-bit fall | sf -40 3.6 8.75 (bound: fcs) |
-| uisolation | 10 | 0.0301316 | 9.97 | uisolation | Formed-bit fall | ss -40 3.3 8.75 (bound: fcs) |
-| upwell | 10 | 8.78 | 1.22 | upwell | Formed-bit fall | typical -40 3 8.75 (bound: fcs) |
+| ulim0 | 6 | 3.64128 | 2.359 | ac | Loss | ss -40 3.6 8.75 |
+| ulim1 | 6 | 3.62753 | 2.372 | ac | Loss | ss -40 3.6 8.75 |
+| ulim2 | 6 | 3.61379 | 2.386 | ac | Loss | ss -40 3.6 8.75 |
+| uclamp | 4 | 3.60164 | 0.3984 | gdrev | Pulse | ss 125 3.6 8.75 |
+| ufeedr0 | 6 | 5.7506 | 0.2494 | bc | Loss | ff 125 3 8.75 |
+| ufeedr1 | 6 | 5.75118 | 0.2488 | bc | Loss | ff 125 3 8.75 |
+| ufeedr2 | 6 | 5.75173 | 0.2483 | bc | Loss | ff 125 3 8.75 |
+| ufollow | 10 | 8.7625 | 1.238 | ds | Pulse | sf 125 3.6 8.75 |
+| uiso0 | 6 | 3.62647 | 2.374 | bc | Loss | sf 125 3.6 8.75 |
+| uread | 6 | 3.62647 | 2.374 | ds | Loss | sf 125 3.6 8.75 |
+| uclear | 6 | 3.62647 | 2.374 | dg | Loss | sf 125 3.6 8.75 |
+| ubleed0 | 6 | 0.0131501 | 5.987 | ab | Loss | sf 125 3.6 8.09 |
+| uisolation | 10 | 0.0024526 | 9.998 | uisolation | Pulse | sf 125 3.6 8.75 |
+| upwell | 10 | 8.75 | 1.25 | upwell | DC pre | typical 85 3.6 8.75 |
 | umwell | 10 | 4.35019 | 5.65 | umwell | DC pre | ff 85 3.6 8.75 |
-| bllow | 6 | 3.63063 | 2.369 | dg | Formed-bit fall | ss -40 3.6 8.09 (bound: fcs) |
-| blsense | 6 | 3.63 | 2.37 | gb | Formed-bit fall | typical -40 3.6 8.09 (bound: fcs) |
-| inhlow | 6 | 3.63004 | 2.37 | dg | Formed-bit fall | ss -40 3.6 8.09 (bound: fcs) |
-| inhsense | 6 | 3.63 | 2.37 | gb | Formed-bit fall | typical -40 3.6 8.09 (bound: fcs) |
-| blhigh | 6 | 3.63994 | 2.36 | ds | Formed-bit fall | ss -40 3.6 8.09 (bound: fcs) |
+| bllow | 6 | 3.60139 | 2.399 | dg | Loss | ss 125 3.6 8.75 |
+| blsense | 6 | 3.6 | 2.4 | gb | Pulse | typical 85 3.6 8.75 |
+| inhlow | 6 | 3.60006 | 2.4 | dg | Loss | ss -40 3.6 8.75 |
+| inhsense | 6 | 3.6 | 2.4 | gb | Pulse | typical 85 3.6 8.75 |
+| blhigh | 6 | 3.61034 | 2.39 | ds | Formed-bit fall | sf 27 3.6 8.09 (lossb) |
 | blup0 | 6 | 0.999999 | 5 | ac | Pulse | typical 27 3.6 8.75 |
 | bldown0 | 6 | 0.999999 | 5 | ac | Pulse | typical 27 3.6 8.75 |
 | blsink | 6 | 0.999999 | 5 | ds | Pulse | typical 27 3.6 8.75 |
-| inhhigh | 6 | 3.64776 | 2.352 | ds | Formed-bit fall | ff -40 3.6 8.75 (bound: fcs) |
-| inhup0 | 6 | 3.61278 | 2.387 | ac | Formed-bit fall | sf -40 3.6 8.75 (bound: fcs) |
+| inhhigh | 6 | 3.61776 | 2.382 | ds | Formed-bit fall | ff -40 3.6 8.75 (lossbs) |
+| inhup0 | 6 | 3.58278 | 2.417 | ac | Loss | sf -40 3.6 8.75 |
 | inhdown0 | 6 | 2.95654 | 3.043 | ac | Loss | sf 125 3.6 8.75 |
-| inhsink | 6 | 3.63 | 2.37 | gs | Formed-bit fall | typical -40 3.6 8.09 (bound: fcs) |
-| bit | 4 | 3.6214 | 0.3786 | gb | Formed-bit fall | sf -40 3.6 8.09 (bound: fcs) |
-| peer | 4 | 3.6214 | 0.3786 | gb | Formed-bit fall | sf -40 3.6 8.09 (bound: fcs) |
+| inhsink | 6 | 3.6 | 2.4 | gs | DC pre | typical 85 3.6 8.75 |
+| bit | 4 | 3.61363 | 0.3864 | gb | Loss | sf -40 3.6 8.75 |
+| peer | 4 | 3.61363 | 0.3864 | gb | Loss | sf -40 3.6 8.75 |
 | col | 4 | 0.999999 | 3 | gs | Pulse | typical 27 3.6 8.75 |
 | other | 4 | 2.95654 | 1.043 | gs | Loss | sf 125 3.6 8.75 |
-| far | 4 | 0.03 | 3.97 | gs | Formed-bit fall | typical -40 3 8.09 (bound: fcs) |
+| far | 4 | 0 | 4 | gs | DC pre | typical 85 3.6 8.75 |
 **Reading the margins.** The table gives each device's pair with the least
 margin under its own screen, so on a drain-extended device it is a 4 V gate
 or source pair, not the drain. Three things set the tightest 6 V margins,
@@ -312,37 +303,32 @@ and none is a switching device:
 
 - **`VPP` less `VDD` across a resistor end to its well.** Every high-side
   string with its well at `VDD` sees this: 5.75 V at 8.75 and 3.0 V, 0.25 V
-  under the screen where measured, and 5.78 V, 0.22 V under it, where bounded
-  at −40 °C with the bound's allowance. It is set by the supply range, not by
-  the circuit, and it is what an unfiltered `VPP` ripple or a higher set
-  point would spend.
+  under the screen. It is set by the supply range, not by the circuit, and
+  it is what an unfiltered `VPP` ripple or a higher set point would spend.
 - **The select edge across the last feed resistor.** The follower's
   gate–drain coupling puts 5.88 V on it at SS, −40 °C, 3.0/8.75 V with the
   200 ns edge, 0.12 V under the screen. A slower edge or a shorter feed
   buys margin at the cost the previous section names.
 - **The cascode sharing the rail.** `casc` sees 5.37 V and `pass` 5.10 V
   drain to source. With the driver off they share `VPP` within a threshold.
-- **The formed-bit fall.** It sets the worst pair of 41 devices: `rail1`,
-  `rail2`, `rail3` and `uhold` by the stock card's own reading, and 37 others
-  by the bound at a −40 °C corner, mostly the `VPP` less `VDD` ends and the
-  `VDD`-driven gates with the allowance on them. The smallest 6 V margin at a
-  bounded corner is 0.219 V, on `ufeedr2_bc` at ff, −40 °C, 3.0/8.75 V; among
-  measured corners it is 0.354 V, on the ends of the rail string to their
-  well at sf, 125 °C, 3.6/8.75 V. `clamp`'s worst screened pair, gate to
-  drain reversed, is 3.75151 V by bound at ss, −40 °C, 3.6/8.09 V and
-  3.74099 V measured, against 3.73101 V in the first record. It also raises
-  the selected MID well's forward voltage, which has no screen, to 0.511 V by
-  bound at ss, −40 °C, 3.3/8.09 V, and 0.305 V if the stock card stays at its
-  step.
+- **The formed-bit fall.** It sets the worst pair of nine devices, `rail1`,
+  `rail2`, `rail3`, `casbot`, `clamp`, `ucasc`, `uhold`, `blhigh` and
+  `inhhigh`. It raises `clamp`'s worst screened pair, gate to drain reversed,
+  by 9.98 mV over the first record's figure (3.74099 against 3.73101 V,
+  leaving 0.259 V), and none of the other eight by more than 0.5 mV. The
+  smallest 6 V margin among them is 0.354 V, on the ends of the rail string to
+  their well at sf, 125 °C, 3.6/8.75 V. It also raises the selected MID well's
+  forward voltage, which has no screen, to 0.494 V at ss, −40 °C, 3.6/8.09 V
+  (`cjsw` card), against 0.344 V in the first record. All of these are over
+  completed corners; the stock card's stopped corners are not among them.
 
 The tightest 4 V margin is the second smallest in the table: the follower's
 gate to source reaches 3.853 V at ss, −40 °C, 3.6/8.75 V while `VPP` falls
 with formed peers, 0.147 V under its screen. That is the 3.6 V select drive
 on a source pulled below ground. `shift`, `clamp`, `ushift` and `uclamp`
-reach 3.63 V gate to source by bound at −40 °C, 0.37 V under, and the clamps
-come closer to their screen gate to drain reversed: `clamp` 0.248 V under and
-`uclamp` 0.370 V under, both by bound. `bit` and `peer` reach 3.621 V gate to
-bulk by bound, 0.379 V under. These 4 V screens are provisional (section 7). Every
+reach 3.6 V gate to source, but the clamps come closer to their screen gate
+to drain reversed: `clamp` 0.259 V under and `uclamp` 0.398 V under. `bit`
+and `peer` reach 3.614 V gate to bulk, 0.386 V under. These 4 V screens are provisional (section 7). Every
 10 V drain pair peaks at 8.91 V (`follow`, drain to bulk, on the pulse),
 1.09 V under its screen.
 
@@ -350,88 +336,84 @@ bulk by bound, 0.379 V under. These 4 V screens are provisional (section 7). Eve
 
 | Probe | Peak | Bench and corner |
 |---|---:|---|
-| bitfwd | 0.715847 | lossf ss -40 3.6 8.75 |
-| bitgdrev | 3.57342 | bound: fcs ff -40 3.6 8.09 |
-| bitrev | 0.728312 | loss ss -40 3 8.75 |
-| blhighfwd | 0.03 | bound: fcs typical -40 3 8.09 |
-| bllowfwd | 0.0402609 | bound: fcs ss -40 3.6 8.09 |
-| blsensefwd | 0.0402609 | bound: fcs ss -40 3.6 8.09 |
-| blsinkfwd | 0.038677 | bound: fcs sf -40 3.6 8.09 |
-| cascfwd | 0.257964 | bound: fcs ss -40 3.6 8.09 |
-| clampfwd | 0.513438 | bound: fcs ss -40 3.6 8.09 |
-| clampgdrev | 3.75151 | bound: fcs ss -40 3.6 8.09 |
-| clamprev | 0.513438 | bound: fcs ss -40 3.6 8.09 |
-| clearfwd | 0.596191 | lossf ss -40 3 8.75 |
-| colfwd | 0.0436676 | bound: fcs sf -40 3.3 8.75 |
-| colgdrev | 0.0304367 | bound: fcs ss -40 3.6 8.09 |
-| colrev | 0.999999 | tran typical 27 3.6 8.75 |
-| farfwd | 0.03 | bound: fcs typical -40 3 8.09 |
-| fargdrev | 0.03 | bound: fcs typical -40 3 8.09 |
-| farrev | 0.03 | bound: fcs typical -40 3 8.09 |
-| followfwd | 0.302143 | lossf ss -40 3.6 8.75 |
-| followgdrev | 3.85218 | lossf ss -40 3.6 8.75 |
-| followrev | 2.19113 | bound: fcs sf -40 3.6 8.09 |
-| holdfwd | 0.749578 | bound: fcs ss -40 3.6 8.75 |
-| inhhighfwd | 0.03 | bound: fcs typical -40 3 8.09 |
-| inhlowfwd | 0.0446299 | bound: fcs ss -40 3.6 8.09 |
-| inhsensefwd | 0.0446299 | bound: fcs ss -40 3.6 8.09 |
-| inhsinkfwd | 0.0484731 | bound: fcs ff -40 3.6 8.75 |
-| mwellfwd | 0.511435 | bound: fcs ss -40 3.3 8.09 |
-| otherfwd | 0.0446299 | bound: fcs ss -40 3.6 8.09 |
-| othergdrev | 0.0304367 | bound: fcs ss -40 3.6 8.09 |
-| otherrev | 2.95626 | lossf sf 125 3.6 8.75 |
-| passfwd | 0.852309 | lossf ss -40 3 8.75 |
-| peerfwd | 0.701369 | loss ss -40 3.6 8.75 |
-| peergdrev | 3.49066 | bound: fcs sf -40 3.6 8.09 |
-| peerrev | 3.41355 | loss sf -40 3.6 8.09 |
-| pwellfwd | 0.03 | bound: fcs ss -40 3.6 8.09 |
-| readfwd | 0.0950629 | tran ss -40 3 8.75 |
-| shiftfwd | 0.0361423 | bound: fcs ss -40 3.6 8.09 |
-| shiftgdrev | 3.63613 | bound: fcs ss -40 3.6 8.09 |
-| shiftrev | 0.2374 | tran fs 85 3.6 8.75 |
-| switchfwd | 0.0361423 | bound: fcs ss -40 3.6 8.09 |
-| ucascfwd | 0.031581 | bound: fcs fs -40 3.6 8.09 |
-| uclampfwd | 0.0300545 | bound: fcs ss -40 3.3 8.75 |
-| uclampgdrev | 3.63005 | bound: fcs ss -40 3.6 8.09 |
-| uclamprev | 0.0300545 | bound: fcs ss -40 3.3 8.75 |
-| uclearfwd | 0.0474733 | bound: fcs sf -40 3.3 8.75 |
-| ufollowfwd | 0.0382747 | bound: fcs sf -40 3.6 8.75 |
-| ufollowgdrev | 0.0310251 | bound: fcs ff -40 3 8.75 |
-| ufollowrev | 0.031158 | bound: fcs sf -40 3.6 8.09 |
-| uholdfwd | 0.749933 | bound: fcs ss -40 3.3 8.75 |
-| umwellfwd | 0.0719362 | bound: fcs ss -40 3.6 8.75 |
-| upassfwd | 0.034774 | bound: fcs fs -40 3.6 8.09 |
-| upwellfwd | 0.03 | bound: fcs ss -40 3.6 8.09 |
-| ureadfwd | 0.03 | bound: fcs typical -40 3 8.09 |
-| ushiftfwd | 0.03 | bound: fcs ss -40 3.6 8.09 |
-| ushiftgdrev | 3.63 | bound: fcs typical -40 3.6 8.09 |
-| ushiftrev | 0.328863 | loss fs 125 3.6 8.75 |
-| uswitchfwd | 0.03 | bound: fcs ss -40 3.6 8.09 |
-| peak | 2309.57 | lossf ss 125 3.6 8.75 |
-| program | 2309.57 | lossf ss 125 3.6 8.75 |
-| read_current | 11.3845 | tran ff 125 3.6 8.75 |
-| idle | 10.8114 | tran ff 125 3.6 8.75 |
-| float | 0.0321271 | bound: fcs fs -40 3 8.75 |
-| pl_float | 0.0687843 | tran ss 125 3 8.75 |
-| pl_off | 0.0687838 | lossb ss 125 3 8.09 |
-| wl_off | 3.60892 | bound: fcs sf -40 3.6 8.09 |
-| blmax | 0.132405 | tran ff 125 3.6 8.75 |
-| inhmax | 2.8967 | bound: fcs sf -40 3.6 8.75 |
-| blsensemax | 1 | tran typical 85 3.6 8.75 |
-| inhsensemax | 1 | tran typical 85 3.6 8.75 |
+| bitfwd V | 0.715847 | lossf ss -40 3.6 8.75 |
+| bitgdrev V | 3.54342 | lossbs ff -40 3.6 8.09 |
+| bitrev V | 0.728312 | loss ss -40 3 8.75 |
+| blhighfwd V | 0 | dc typical 85 3.6 8.75 |
+| bllowfwd V | 0.0106559 | lossbc sf 125 3.6 8.09 |
+| blsensefwd V | 0.0106559 | lossbc sf 125 3.6 8.09 |
+| blsinkfwd V | 0.00924573 | lossbc typical 85 3.6 8.09 |
+| cascfwd V | 0.227964 | lossbs ss -40 3.6 8.09 |
+| clampfwd V | 0.494624 | lossbc ss -40 3.6 8.09 |
+| clampgdrev V | 3.74099 | lossb ss 85 3.6 8.09 |
+| clamprev V | 0.494624 | lossbc ss -40 3.6 8.09 |
+| clearfwd V | 0.596191 | lossf ss -40 3 8.75 |
+| colfwd V | 0.0192397 | loss sf 125 3.6 8.09 |
+| colgdrev V | 0.00324666 | tran sf 125 3.6 8.09 |
+| colrev V | 0.999999 | tran typical 27 3.6 8.75 |
+| farfwd V | 4.21897e-18 | lossf fs 85 3 8.75 |
+| fargdrev V | 4.21897e-18 | lossf fs 85 3 8.75 |
+| farrev V | 4.21897e-18 | lossf fs 85 3 8.75 |
+| followfwd V | 0.302143 | lossf ss -40 3.6 8.75 |
+| followgdrev V | 3.85218 | lossf ss -40 3.6 8.75 |
+| followrev V | 2.17438 | loss sf -40 3.6 8.75 |
+| holdfwd V | 0.720976 | loss ss -40 3.6 8.75 |
+| inhhighfwd V | 0 | dc typical 85 3.6 8.75 |
+| inhlowfwd V | 0.0158926 | lossb sf 27 3.6 8.09 |
+| inhsensefwd V | 0.0158926 | lossb sf 27 3.6 8.09 |
+| inhsinkfwd V | 0.0201449 | tran ff 27 3.6 8.09 |
+| mwellfwd V | 0.49412 | lossbc ss -40 3.6 8.09 |
+| otherfwd V | 0.0192116 | loss sf 125 3.6 8.09 |
+| othergdrev V | 0.00324667 | tran sf 125 3.6 8.09 |
+| otherrev V | 2.95626 | lossf sf 125 3.6 8.75 |
+| passfwd V | 0.852309 | lossf ss -40 3 8.75 |
+| peerfwd V | 0.701369 | loss ss -40 3.6 8.75 |
+| peergdrev V | 3.46206 | tran sf -40 3.6 8.75 |
+| peerrev V | 3.41355 | loss sf -40 3.6 8.09 |
+| pwellfwd V | 6.51804e-09 | lossbc ss -40 3 8.75 |
+| readfwd V | 0.0950629 | tran ss -40 3 8.75 |
+| shiftfwd V | 0.00615428 | lossf ss -40 3.6 8.75 |
+| shiftgdrev V | 3.60614 | lossf ss -40 3.6 8.75 |
+| shiftrev V | 0.2374 | tran fs 85 3.6 8.75 |
+| switchfwd V | 0.00615428 | lossf ss -40 3.6 8.75 |
+| ucascfwd V | 0.00269347 | tran fs 125 3.6 8.09 |
+| uclampfwd V | 0.00164296 | tran ss 125 3.6 8.75 |
+| uclampgdrev V | 3.60164 | tran ss 125 3.6 8.75 |
+| uclamprev V | 0.00164296 | tran ss 125 3.6 8.75 |
+| uclearfwd V | 0.0264671 | loss sf 125 3.6 8.09 |
+| ufollowfwd V | 0.0131501 | loss sf 125 3.6 8.09 |
+| ufollowgdrev V | 0.00125233 | lossb ff 85 3 8.75 |
+| ufollowrev V | 0.00189665 | loss sf 125 3.6 8.75 |
+| uholdfwd V | 0.719957 | lossbc ss -40 3 8.75 |
+| umwellfwd V | 0.0419397 | lossf ss -40 3.6 8.75 |
+| upassfwd V | 0.00478966 | lossbc fs -40 3.6 8.09 |
+| upwellfwd V | 6.51804e-09 | lossbc ss -40 3 8.75 |
+| ureadfwd V | 0 | dc typical 85 3.6 8.75 |
+| ushiftfwd V | 7.02561e-08 | lossbc ss -40 3 8.75 |
+| ushiftgdrev V | 3.6 | tran typical 85 3.6 8.75 |
+| ushiftrev V | 0.328863 | loss fs 125 3.6 8.75 |
+| uswitchfwd V | 7.02561e-08 | lossbc ss -40 3 8.75 |
+| peak µA | 2309.57 | lossf ss 125 3.6 8.75 |
+| program µA | 2309.57 | lossf ss 125 3.6 8.75 |
+| read_current µA | 11.3845 | tran ff 125 3.6 8.75 |
+| idle µA | 10.8114 | tran ff 125 3.6 8.75 |
+| float V | 0.00267858 | tran ff 85 3 8.75 |
+| pl_float V | 0.0687843 | tran ss 125 3 8.75 |
+| pl_off V | 0.0687838 | lossb ss 125 3 8.09 |
+| wl_off V | 3.57892 | tran sf -40 3.6 8.75 |
+| blmax V | 0.132405 | tran ff 125 3.6 8.75 |
+| inhmax V | 2.86686 | lossf sf -40 3.6 8.75 |
+| blsensemax V | 1 | tran typical 85 3.6 8.75 |
+| inhsensemax V | 1 | tran typical 85 3.6 8.75 |
 
 Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on the drain-extended devices, both against the 4 V screen, and the largest forward junction voltage per MOS and well (`fwd`), over every bench. `dc` rows are before and after breakdown.
 
 
 Forward excursions of the access, pass, clamp and well junctions have no
 qualified limit; the table gives the largest forward voltage the records
-measured or bounded for each. The four current probes are in µA; every other
-row is V. A peak named `lossbs` or `lossbc` is the `fcs` card's or the
-`cjsw` card's; where all three complete, those cards differ from the
-stock card by at most 0.147 V on any graded pair (section 6). A peak named
-`bound` is the bound of section 6 at a corner where the stock card stops; the
-allowance is added to every voltage probe there, so the small readings carry
-30 mV that is not stress. Injection needs a pulsed-current, duration, well
+measured for each. The four current probes are in µA; every other row is V. A peak named `lossbs` or `lossbc` is the `fcs` card's or
+the `cjsw` card's; where all three complete, those cards differ from the
+stock card by at most 0.147 V on any graded pair (section 6). Injection needs a pulsed-current, duration, well
 resistance and latch-up check that the blocking-voltage class cannot supply.
 
 ## 4. Limiter and the voltage lost before breakdown
@@ -562,16 +544,16 @@ The transient starts from a discharged pin and does not measure the decay of
 a fully charged disconnected supply. `VDD` first and `VDD` last is assumed;
 operation with `VDD` absent is not qualified.
 
-| Probe | dc | tran | loss | lossf | lossb, direct or bounded | lossbs | lossbc | lossbp held |
-|---|---|---|---|---|---|---|---|---|
-| peak µA | — | 199.954 (ss 125 3.6 8.75) | 2309.53 (ss 125 3.6 8.75) | 2309.57 (ss 125 3.6 8.75) | 2309.57 (ss 125 3.6 8.75, direct) | 2309.57 (ss 125 3.6 8.75) | 2309.43 (ss 125 3.6 8.75) | — |
-| float V | — | 0.00267858 (ff 85 3 8.75) | 0.00212724 (fs -40 3 8.75) | 0.00212716 (fs -40 3 8.75) | 0.0321271 (fs -40 3 8.75, bound: fcs) | 0.00212712 (fs -40 3 8.75) | 0.00212687 (fs -40 3 8.75) | 0.00212712 (fs -40 3 8.75) |
-| pl_float V | — | 0.0687843 (ss 125 3 8.75) | 4.58025e-07 (ss 125 3 8.75) | 0.0655907 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.09, direct) | 0.0687842 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) | 0.039026 (ss -40 3 8.75) |
-| pl_off V | — | 0.0655902 (ss 125 3 8.75) | 7.44852e-14 (fs 125 3.6 8.75) | 0.0655902 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.09, direct) | 0.0687838 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) | 0.0390258 (ss -40 3 8.75) |
-| wl_off V | — | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.60892 (sf -40 3.6 8.09, bound: fcs) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) |
-| blmax V | — | 0.132405 (ff 125 3.6 8.75) | 0.000902538 (ss 125 3 8.75) | 0.00167446 (ss 125 3 8.49) | 0.0976803 (ff 125 3.6 8.75, direct) | 0.0976803 (ff 125 3.6 8.75) | 0.0976803 (ff 125 3.6 8.75) | 0.0580751 (ff -40 3.6 8.75) |
-| inhmax V | — | 2.86506 (sf -40 3.6 8.75) | 2.86553 (sf -40 3.6 8.75) | 2.86686 (sf -40 3.6 8.75) | 2.8967 (sf -40 3.6 8.75, bound: fcs) | 2.8667 (sf -40 3.6 8.75) | 2.86667 (sf -40 3.6 8.75) | 2.8667 (sf -40 3.6 8.75) |
-Each cell gives the peak over the bench's recorded corners and the corner it occurred at. `float` and `pl_float` are the pin and plate line 1.4 µs after the pin was left floating; `pl_off` and `wl_off` are the plate and word line 80 ns into the run with the pin grounded; `blmax` and `inhmax` are the bit line and inhibited line over the pulse. `peak` in the loss benches is the current the forced 500 ns rail edge drives into the dividers and wells. It is not a pump requirement. In the `lossb` column a corner tagged `bound` is the bound below, allowance included; `lossbp` is the held bench at −40 °C.
+| Probe | dc | tran | loss | lossf | lossb | lossbs | lossbc |
+|---|---|---|---|---|---|---|---|
+| peak µA | — | 199.954 (ss 125 3.6 8.75) | 2309.53 (ss 125 3.6 8.75) | 2309.57 (ss 125 3.6 8.75) | 2309.57 (ss 125 3.6 8.75) | 2309.57 (ss 125 3.6 8.75) | 2309.43 (ss 125 3.6 8.75) |
+| float V | — | 0.00267858 (ff 85 3 8.75) | 0.00212724 (fs -40 3 8.75) | 0.00212716 (fs -40 3 8.75) | 0.00206536 (fs 27 3 8.75) | 0.00212712 (fs -40 3 8.75) | 0.00212687 (fs -40 3 8.75) |
+| pl_float V | — | 0.0687843 (ss 125 3 8.75) | 4.58025e-07 (ss 125 3 8.75) | 0.0655907 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) | 0.0687842 (ss 125 3 8.75) |
+| pl_off V | — | 0.0655902 (ss 125 3 8.75) | 7.44852e-14 (fs 125 3.6 8.75) | 0.0655902 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) | 0.0687838 (ss 125 3 8.75) |
+| wl_off V | — | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57043 (sf 27 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) | 3.57892 (sf -40 3.6 8.75) |
+| blmax V | — | 0.132405 (ff 125 3.6 8.75) | 0.000902538 (ss 125 3 8.75) | 0.00167446 (ss 125 3 8.49) | 0.0976803 (ff 125 3.6 8.75) | 0.0976803 (ff 125 3.6 8.75) | 0.0976803 (ff 125 3.6 8.75) |
+| inhmax V | — | 2.86506 (sf -40 3.6 8.75) | 2.86553 (sf -40 3.6 8.75) | 2.86686 (sf -40 3.6 8.75) | 2.86473 (sf 27 3.6 8.75) | 2.8667 (sf -40 3.6 8.75) | 2.86667 (sf -40 3.6 8.75) |
+Each cell gives the peak over the bench's recorded corners and the corner it occurred at. `float` and `pl_float` are the pin and plate line 1.4 µs after the pin was left floating; `pl_off` and `wl_off` are the plate and word line 80 ns into the run with the pin grounded; `blmax` and `inhmax` are the bit line and inhibited line over the pulse. `peak` in the loss benches is the current the forced 500 ns rail edge drives into the dividers and wells. It is not a pump requirement.
 
 Over `loss` and `lossf`, all 480 corners are in screen. Left floating, the
 pin rests under 2.2 mV and the plate line under 66 mV; with the pin grounded
@@ -579,8 +561,8 @@ the plate line is under 66 mV and the word line between 2.92 and 3.58 V. The
 largest stress these sequences add is the follower's reverse gate-to-drain
 voltage of 3.85 V (section 3). Over the formed-bit fall with the `cjsw`
 card and with the `fcs` card all 240 corners are in screen. Neither stands for
-the stock card at the 52 corners where it stops; there the stock stress is
-bounded (below).
+the stock card at the 52 corners where it stops; the stock stress there is
+unresolved (below).
 
 **The formed-bit fall over the grid.** Records `20261226-181922-78dff8a`,
 `20261226-185040-1a6d61e` and `20261226-193113-0ec9916` run the sequence
@@ -595,8 +577,7 @@ linearization point for the sidewall depletion capacitance at −40 °C,
 `fcs` (0.5) times the sidewall potential. The corners stay in the `lossb`
 ledger as incomplete. Solver options do not reach the end, and `cshunt`
 reaches it only by changing the readings with its value
-([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c));
-those runs are chattering completions, which the bound below covers.
+([method](../sim/compact-macro-bias/README.md#the-formed-bit-supply-loss-at-40-c)).
 
 **The two cards are sensitivity evidence, not a bound.** `fcs = 0.95` and
 `cjsw = 0` keep the stock current and change the sidewall capacitance. Their
@@ -608,8 +589,22 @@ holds 21.816 fC at 0.29 V forward with the stock card, 20.620 fC with `fcs`
 and 6.302 fC with `cjsw`: the stock charge exceeds both. From 0.28675 to
 0.28700 V the stock charge steps by 1.215 fC, the `fcs` card's by 0.0194 fC.
 That step is at the stock linearization point, where the stock runs stop.
+Swept in 0.05 mV steps, the same diode's charge is discontinuous at each
+temperature tried, with the step changing sign: +1.199 fC at 0.28685 V at
+−40 °C, +0.570 fC at −20 °C, −0.084 fC at 0 °C, −1.007 fC at 0.245 V at
+27 °C, −3.143 fC at 85 °C and −4.739 fC at 125 °C. The stock card completes
+the corners at 27 °C and above despite these steps, so a step alone does not
+explain why only cold corners stop; this record does not establish why.
 None of the eight cold corners the stock card completes drives the well
 forward (`mwellfwd` = 0), so they do not test the cards in this regime.
+
+**The held bench is also sensitivity evidence.** `lossbp` keeps the stock
+card and clamps the selected MID well at 0.2848 V, 2 mV short of the cold
+step. All 60 cold corners complete in screen
+([record](../sim/compact-macro-bias/records/20261226-215345-c614bdd.md)). Once
+the clamp acts it carries current that the circuit does not have, so the
+later node voltages are not the stock card's. Neither it nor the `fcs` card,
+with or without an added voltage allowance, bounds the stock card.
 
 Over the corners where the stock card completes, the records give:
 
@@ -631,64 +626,19 @@ comparison table is reduced again in
 the original reported the smallest rather than the largest difference in each
 direction.
 
-**The stock card's charge step.** The stock card is discontinuous at that
-point in ngspice 47. One diode of the `MID_WELL` geometry at ss, −40 °C,
-swept in 0.05 mV steps, holds 1.199 fC more charge at 0.28685 V forward than
-at 0.28680 V, 15.4 mV on its own 77.75 fF, with the capacitance continuous
-across it. The step is 0.570 fC at −20 °C and none above 0 °C, which is why
-only the −40 °C corners stop. A transient cannot cross a charge step, so the
-stock card's completion at those corners does not exist to measure
-([method](../sim/compact-macro-bias/README.md#the-stock-cards-charge-step-and-the-bound)).
-
-**The bound.** Any completion of the stock card's transient does one of two
-things once the well reaches the step. It stays there, chattering by the step
-over the node's capacitance, at most the 15.4 mV of the diode alone; or it
-crosses and runs on as the `fcs` card does, with the stock card's linearized
-sidewall capacitance and 0.73 to 1.20 fC more charge on the well. The held
-bench `lossbp` is the first: the stock card, with a 0.1 S clamp at 0.2848 V
-that draws nothing until the well gets there. It held the well at 0.2848 V
-with at most 0.91 µA at all 52 corners. The second is the `fcs` card's
-reading. The record
-[`20261226-215345-c614bdd-bound`](../sim/compact-macro-bias/records/20261226-215345-c614bdd-bound.md)
-reconciles both with the stock card's 188 measured corners over the grid. At
-a corner where the stock card stops, every screened pair is bounded by the
-larger of the `fcs` reading plus a pass-through allowance and the held
-reading plus a step allowance:
-
-- **Step allowance, 0.02 V.** The step is 15.43 mV on the diode's own
-  capacitance at −40 °C, the most the chattering can move the well; the
-  node's other capacitances only make it smaller. Rounded up.
-- **Pass-through allowance, 0.03 V.** The most the stock card exceeds the
-  `fcs` card where both complete, over the 188 corners and every probe,
-  rounded up: 25.1 mV on `mwellfwd` at typical, 125 °C, 3.3/8.09 V and
-  16.2 mV on a graded pair. At −40 °C the stock card's charge exceeds the
-  `fcs` card's throughout, so a completion that crosses sits no higher than
-  that allowance allows.
-
-Both allowances go on every voltage probe, so the bound is loose where the
-margin is large. Where the stock card completes, its own reading is used.
-The record checks that at the 188 corners the stock card never exceeds the
-`fcs` card plus the allowance, and that at the 8 cold corners where the stock
-card completes the held bench reads the same on every probe.
-
-**Result.** 188 corners are measured, 52 are bounded, none is unresolved and
-none is over a screen. At every bounded corner each pair's bound is the `fcs`
-reading plus the allowance; the held bench reads lower throughout, since it
-keeps the well less forward. The smallest margin at a bounded corner is
-0.219 V on `ufeedr2_bc` at ff, −40 °C, 3.0/8.75 V, the supply difference plus
-the allowance. The smallest 4 V margin there is 0.248 V on `clamp`, gate to
-drain reversed, at ss, −40 °C, 3.6/8.09 V. The selected MID well's forward
-voltage, which has no screen, is at most 0.511 V by bound at ss, −40 °C,
-3.3/8.09 V, against 0.344 V measured at typical, 27 °C, and 0.305 V if the
-stock card stays at its step.
-
-**What this leaves open.** The stock card's own transient at the 52 cold
-corners is still not completed. The bound is evidence about it, not a
-measurement of it, and a stock-card run that finishes there, in a simulator or
-card release without the step, replaces it. The fall is a corner of the
-protocol: `VPP` may be removed during a pulse (section 5 of the organization
-record). The intact and formed-peer falls, `loss` and `lossf`, are complete
-and in screen.
+**What this leaves open.** Of the 240 corners, 188 are direct stock-card
+results and 52 are unresolved
+([reconciliation](../sim/compact-macro-bias/records/20261226-215345-c614bdd-reconciled.md)).
+The stock card's stress at the 52 cold corners
+where it stops is **unresolved**, for every screened pair. No margin of
+section 3 is established for the formed-bit fall there, and #925 stays open.
+Closing it needs stock-card results that finish there, or a reproducible
+conservative bound that accounts for the charge step above and for the peak
+voltage across each pair. The fall is a corner of the protocol: `VPP` may be
+removed during a pulse (section 5 of the organization record). The intact and
+formed-peer falls, `loss` and `lossf`, are complete and in screen. The fleet
+admitted few launches while these ran, its launch reservations holding more
+vCPU than the shared budget, which is why the cards ran as three campaigns.
 
 **A forced fast rail edge is a voltage stress test.** The rail rises and
 falls in 500 ns in the loss benches. That shows the devices take the edge; it
@@ -726,11 +676,10 @@ overshoot or operation with `VDD` absent. The sense ports are driven through
 
 ## 8. Open items handed on
 
-- **The stock card's cold formed-bit corners** (#925): `lossb` stops at
-  52 corners at −40 °C; there the stress is bounded in screen (section 6).
-  The bound is evidence, not a measurement. A stock-card transient that
-  finishes there, in a simulator or card release without the charge step,
-  replaces it and should be run before sign-off.
+- **The stock card's cold formed-bit corners** (#925, open): `lossb` stops at
+  52 corners at −40 °C, so the stock stress there is unresolved. The `cjsw`
+  and `fcs` cards are sensitivity evidence only. A stock-card run that
+  finishes there, or a reproducible conservative bound, closes it.
 - **Cell pitch and isolation** (#929, #930): the access device differs from
   the one #924's pitch assumes, and the plate needs a per-word deep n-well.
 - **CAS capacitors** (#932): construction, rating, area and extracted value.
@@ -755,19 +704,17 @@ device at 8/0.6 µm with its drain at CN, the 6 V selectors and level
 shifters with the 10 V drain-extended NMOS of section 2; the three-section
 108 kΩ limiter; the screens of section 7; and the 200 ns word-select edge as
 a limit on #932 until it shows otherwise. A higher `VPP` set point than
-8.75 V is outside this record. At the 52 cold corners where the stock card
-stops, the formed-bit fall is covered by the bound of section 6, not by a
-completed stock-card transient. Nothing is ratified here.
+8.75 V is outside this record. The proposal does not cover the stock card's
+stress in the formed-bit fall at the 52 cold corners, which is unresolved
+(section 6). Nothing is ratified here.
 
 ## References
 
 - #922; #925; #923 to #934. Records
   `sim/compact-macro-bias/records/20261226-154523-aacd2bb.md`,
   `sim/compact-macro-bias/records/20261226-181922-78dff8a.md`,
-  `sim/compact-macro-bias/records/20261226-185040-1a6d61e.md`,
-  `sim/compact-macro-bias/records/20261226-193113-0ec9916.md` and
-  `sim/compact-macro-bias/records/20261226-215345-c614bdd.md` with its
-  `-bound.md`; bench
+  `sim/compact-macro-bias/records/20261226-185040-1a6d61e.md` and
+  `sim/compact-macro-bias/records/20261226-193113-0ec9916.md`; bench
   `sim/compact-macro-bias/README.md` and `run_experiment.py`.
 - `spec/compact-macro-decision.md` sections 2.5, 5 and 7;
   `spec/program-bias-scheme-proposed-decision.md`;
