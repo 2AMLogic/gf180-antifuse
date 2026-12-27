@@ -67,9 +67,10 @@ stock-deck rules set the row pitch, and none of them is a wiring rule:
 - **LPW.3** asks 2.5 µm of deep n-well around the p-well on every side.
 - **DN.2b** asks 5.42 µm between two words' deep n-wells at different
   potential, **DF.18** asks 2.5 µm between a deep n-well and any P+ diffusion
-  outside it, and **DN.3** asks for a closed P+ ring around every well. Two
-  neighbouring rings are drawn 7.2 µm apart, wall to wall, so that neither
-  their COMP nor their PPLUS touches.
+  outside it, and **DN.3** asks for a closed P+ ring around every well.
+  Neighbouring words' wells are therefore drawn 7.2 µm apart, which leaves
+  their rings 0.8 µm from each other, touching neither in COMP nor in PPLUS
+  and sharing no contact.
 
 The column pitch is set by the PCell itself, 5.8 µm of PPLUS plus 0.5 µm to
 its neighbour's ring; the capacitor, its well and the plate wiring fit under
@@ -128,7 +129,15 @@ committed schematic netlists translated card by card to CDL. [Record](lvs/result
   `SUB`, tied through the P+ rings and labelled `VB` on one of them; the
   deep n-well to substrate junction is not a device the deck extracts.
 
-**`klt lvs` (the released KLayout Tools deck).** KLT_MATCH_PLACEHOLDER
+**`klt lvs` (the released KLayout Tools 0.10.0 deck) is a mismatch, and not a
+layout finding.** Its request keeps both hierarchies, and the layout's
+`compact_word` cell holds the PCell, the capacitor and the wiring as leaf
+cells rather than `compact_cell` subcircuits, so the comparer cannot align the
+word with the schematic's: 5 errors (`topology.hierarchy_mismatch` and four
+dependent `topology`), with 0 of the layout's 22,528 devices and 0 of its
+12,465 nets compared. The extraction itself reads 22,528 devices and 12,465
+nets, the native deck's figures. KLT_FLAT_PLACEHOLDER
+[Report](lvs/klt-0.10.0-hierarchical.json) · [Request](lvs/klt-0.10.0-hierarchical.request.json)
 
 ## Toolchain
 
