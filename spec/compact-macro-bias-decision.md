@@ -4,7 +4,7 @@
 part 3 of #922 (issue #925). It chooses the bias scheme, the access device,
 the selectors and level shifters of the
 [512 × 22 compact macro](compact-macro-decision.md), sizes the limiter, and
-records what every surviving device sees over PVT. The evidence is four batch
+records what every surviving device sees over PVT. The evidence is five batch
 records made with the [bench](../sim/compact-macro-bias/README.md):
 [`20261226-154523-aacd2bb`](../sim/compact-macro-bias/records/20261226-154523-aacd2bb.md),
 which runs all six benches as first submitted, and
@@ -12,7 +12,11 @@ which runs all six benches as first submitted, and
 [`20261226-185040-1a6d61e`](../sim/compact-macro-bias/records/20261226-185040-1a6d61e.md)
 and [`20261226-193113-0ec9916`](../sim/compact-macro-bias/records/20261226-193113-0ec9916.md),
 which run the formed-bit fall over the grid with the stock card and two
-modified cards, `cjsw` and `fcs`. It relaxes, amends
+modified cards, `cjsw` and `fcs`, and
+[`20261226-215345-c614bdd`](../sim/compact-macro-bias/records/20261226-215345-c614bdd.md),
+which runs the held bench at −40 °C. The
+[reconciliation](../sim/compact-macro-bias/records/20261226-215345-c614bdd-reconciled.md)
+lists the stock card's direct and unresolved corners. It relaxes, amends
 and reinterprets no ratified line of `spec/cell-candidates.md`,
 `spec/architecture.md` or any other record, and takes no exception for 6 V
 overstress. The characterization array, its splits, Run 3 and the ratified
@@ -585,8 +589,22 @@ holds 21.816 fC at 0.29 V forward with the stock card, 20.620 fC with `fcs`
 and 6.302 fC with `cjsw`: the stock charge exceeds both. From 0.28675 to
 0.28700 V the stock charge steps by 1.215 fC, the `fcs` card's by 0.0194 fC.
 That step is at the stock linearization point, where the stock runs stop.
+Swept in 0.05 mV steps, the same diode's charge is discontinuous at each
+temperature tried, with the step changing sign: +1.199 fC at 0.28685 V at
+−40 °C, +0.570 fC at −20 °C, −0.084 fC at 0 °C, −1.007 fC at 0.245 V at
+27 °C, −3.143 fC at 85 °C and −4.739 fC at 125 °C. The stock card completes
+the corners at 27 °C and above despite these steps, so a step alone does not
+explain why only cold corners stop; this record does not establish why.
 None of the eight cold corners the stock card completes drives the well
 forward (`mwellfwd` = 0), so they do not test the cards in this regime.
+
+**The held bench is also sensitivity evidence.** `lossbp` keeps the stock
+card and clamps the selected MID well at 0.2848 V, 2 mV short of the cold
+step. All 60 cold corners complete in screen
+([record](../sim/compact-macro-bias/records/20261226-215345-c614bdd.md)). Once
+the clamp acts it carries current that the circuit does not have, so the
+later node voltages are not the stock card's. Neither it nor the `fcs` card,
+with or without an added voltage allowance, bounds the stock card.
 
 Over the corners where the stock card completes, the records give:
 
@@ -608,7 +626,10 @@ comparison table is reduced again in
 the original reported the smallest rather than the largest difference in each
 direction.
 
-**What this leaves open.** The stock card's stress at the 52 cold corners
+**What this leaves open.** Of the 240 corners, 188 are direct stock-card
+results and 52 are unresolved
+([reconciliation](../sim/compact-macro-bias/records/20261226-215345-c614bdd-reconciled.md)).
+The stock card's stress at the 52 cold corners
 where it stops is **unresolved**, for every screened pair. No margin of
 section 3 is established for the formed-bit fall there, and #925 stays open.
 Closing it needs stock-card results that finish there, or a reproducible

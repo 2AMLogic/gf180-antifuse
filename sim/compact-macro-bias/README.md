@@ -6,6 +6,8 @@
 [Corrected reduction](records/20261226-181922-78dff8a-corrected.md) ·
 [`cjsw` record](records/20261226-185040-1a6d61e.md) ·
 [`fcs` record](records/20261226-193113-0ec9916.md) ·
+[Held record](records/20261226-215345-c614bdd.md) ·
+[Stock-card reconciliation](records/20261226-215345-c614bdd-reconciled.md) ·
 [Superseded record](records/20261226-053139-e7c79a2.md) ·
 [Generator](run_experiment.py)
 
@@ -17,7 +19,9 @@ injection current, disturb or read margin.
 The first record covers all six benches of the current circuit. Three
 further records run the formed-bit supply-loss benches over the same 240
 points: the stock card with the `fcs` card, the `cjsw` card alone, and the
-`fcs` card alone. The
+`fcs` card alone. A fifth runs the held bench `lossbp` at −40 °C only, and
+its companion [reconciliation](records/20261226-215345-c614bdd-reconciled.md)
+lists the stock card's direct and unresolved corners over the whole grid. The
 superseded record predates the 1 kΩ/sq resistors, the 6 V cascode and the
 follower source resistor in the current generator. It does not describe the
 current circuit.
@@ -41,10 +45,24 @@ python3 -I sim/compact-macro-bias/record.py "$ID" --publish
 
 To run the three formed-bit benches alone, which is what the formed-bit
 record did, add `--benches lossb lossbs lossbc`. Each bench may be named once. A run records the benches it
-contains and its record lists only those.
+contains and its record lists only those. `--temperatures` restricts a run to
+some of the grid's temperatures, which the record keeps as well; the held
+bench needs only the cold one:
 
-Set `ID` to the run ID printed by the first command. The full grid sends 35
-requests, each with `--backend batch --wait-for-capacity 600`, four at a time. A request the fleet
+```sh
+python3 -I sim/compact-macro-bias/run_experiment.py --benches lossbp --temperatures -40
+python3 -I sim/compact-macro-bias/record.py "$ID" --publish
+python3 -I sim/compact-macro-bias/record.py "$ID" --reconcile --publish
+```
+
+The third command reconciles that run with the landed stock and `fcs`
+reports, fetched from the artifact store and graded again, into
+`records/<ID>-reconciled.md`. It needs the run's record published first and never
+writes over either.
+
+Set `ID` to the run ID printed by the first command. The default run sends 40
+requests, the held bench at every temperature included, each with
+`--backend batch --wait-for-capacity 600`, four at a time. A request the fleet
 still refuses is submitted again with backoff until 90 minutes after the run
 began, so a request queued behind the others still gets its turn. One refused
 then gets `submit-error.json`, and a request whose turn comes after that is
@@ -96,7 +114,7 @@ Temperatures include the three harness values and 85 °C.
 |---|---|---|
 | `dc` | Sweep a dummy state index 0…7 at fixed rails. At even indices the 21 neighbours are intact, at odd indices all have 10 kΩ filaments. Successive pairs use the addressed cell intact, +3σ (81.66 kΩ), median (10 kΩ), −3σ (1.225 kΩ). | Pair maxima at indices 0–1 and 2–7 separately. Branch currents and node voltages at every index. For the scalar names `s0…s3` are the even indices and `s4…s7` the odd indices, in order. |
 | `tran` | Read through a 6 µs rail rise, program 7–11 µs with formed neighbours, read through a 6 µs fall. Force the selected conductance from zero to its −3σ value over 10 ns at 9 µs. | Absolute peaks over the whole run including capacitor discharge. `pulse` samples oxide voltage 1 µs after the start of select. |
-| `loss`, `lossf`, `lossb`, `lossbs`, `lossbc` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` and `lossbc` with one model change each, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
+| `loss`, `lossf`, `lossb`, `lossbs`, `lossbc`, `lossbp` | Same logic with intact cells on the shared lines (`loss`), with 21 formed peers (`lossf`), and with the addressed bit formed as well (`lossb`, repeated as `lossbs` and `lossbc` with one model change each, and as `lossbp` with the stock card and the well held short of its charge step, below). VPP starts at zero, rises at 7.25–7.75 µs and falls at 10–10.5 µs inside the request. | Out-of-range request and rail loss under bias. The fast edge is a forced voltage stress, independent of pump drive strength. |
 
 Every transient bench raises and drops word select in 200 ns, the fastest
 edge the draft assumes.
@@ -105,39 +123,79 @@ edge the draft assumes.
 
 With the stock `diode_nw2ps_06v0` card, `lossb` aborts with a timestep
 error at the corners where the selected MID well is driven far enough
-forward at −40 °C. It stops once that well's forward voltage reaches the
-sidewall depletion capacitance's linearization point, `fcs` times the
-sidewall potential (0.5 by default). Those corners stay in the `lossb`
-ledger as incomplete, and the record names each with the engine's
-diagnostic. Two benches stand beside `lossb`, each changing only that
-diode's card:
+forward at −40 °C. Those corners stay in the `lossb` ledger as incomplete,
+and the record names each with the engine's diagnostic. Three benches stand
+beside `lossb`:
 
-- `lossbs` raises `fcs` to 0.95. The current is the stock one.
-- `lossbc` sets the sidewall depletion capacitance `cjsw` to zero. The
-  current is the stock one.
+- `lossbs` changes only that diode's card: `fcs` raised to 0.95. The current
+  is the stock one.
+- `lossbc` changes only that diode's card: the sidewall depletion
+  capacitance `cjsw` set to zero. The current is the stock one.
+- `lossbp` keeps the stock card and holds the well with a soft clamp, 0.1 S
+  at 0.2848 V, 2 mV short of the stock card's charge step. Until the well
+  reaches that voltage it is the stock card. `mwhold` is the clamp's peak
+  current, zero where it never acts.
 
-Both are sensitivity measurements. Neither bounds the stock card. Their
-differential capacitances lie above and below the stock card's, but that does
-not order the charge or the voltages in the coupled circuit. To see it, drive
-one diode of the `MID_WELL` geometry from a voltage source with each card in
-turn, in ngspice 47 with `sm141064.ngspice` section `diode_ss` at −40 °C:
-`.dc V1 0.28675 0.29 0.00025`, `save @d1[charge]`. At 0.29 V the stock, `fcs`
-and `cjsw` cards hold 21.816, 20.620 and 6.302 fC, so the stock charge
-exceeds both. From 0.28675 to 0.28700 V the stock charge steps by 1.215 fC
-and the `fcs` card's by 0.0194 fC. The stock stress at the corners where
-`lossb` stops is therefore unresolved. The record compares the three benches
-on every corner where the stock card completes and reports the largest reading
-of the three per pair.
+#### The stock card's charge step
+
+`lossbs` and `lossbc` are sensitivity measurements. Neither bounds the stock
+card: their differential capacitances lie above and below the stock card's,
+but that does not order the charge or the voltages in the coupled circuit.
+To see it, drive one diode of the `MID_WELL` geometry from a voltage source
+with each card in turn, in ngspice 47 with `sm141064.ngspice` section
+`diode_ss` at −40 °C: `.dc V1 0.28675 0.29 0.00025`, `save @d1[charge]`. At
+0.29 V the stock, `fcs` and `cjsw` cards hold 21.816, 20.620 and 6.302 fC, so
+the stock charge exceeds both.
+
+The stock card's charge is discontinuous at the sidewall depletion
+capacitance's linearization point, `fcs` (0.5) times `php`, with the
+capacitance continuous across it. The same diode swept from 0.12 to 0.36 V in
+0.05 mV steps:
+
+| Temperature | Forward voltage V | Step fC | Capacitance just below, fF | Step on that capacitance, mV |
+|---|---|---:|---:|---:|
+| −40 °C | 0.28680 to 0.28685 | +1.199 | 77.75 | +15.4 |
+| −20 °C | 0.27430 to 0.27435 | +0.570 | 80.81 | +7.0 |
+| 0 °C | 0.26180 to 0.26185 | −0.084 | 83.99 | −1.0 |
+| 27 °C | 0.24495 to 0.24500 | −1.007 | 88.53 | −11.4 |
+| 85 °C | 0.20870 to 0.20875 | −3.143 | 100.00 | −31.5 |
+| 125 °C | 0.18370 to 0.18375 | −4.739 | 111.45 | −42.6 |
+
+At −40 °C the stock transient stops with `timestep_too_small` 0.25 to 0.33 µs
+after `VPP` has reached zero, once the well is near the step. The warmer
+steps are downward and the stock card completes those corners, so the
+existence of a step does not by itself explain which corners stop.
+
+`lossbp` is not a bound either. Once its clamp acts it carries current the
+circuit does not have, and every later node voltage belongs to the clamped
+circuit. A stock transient that dwells at the step and then crosses it has no
+demonstrated peak limit from the clamped run, the `fcs` run, or either with an
+added voltage allowance.
+
+`record.py <ID> --reconcile` writes the
+[reconciliation](records/20261226-215345-c614bdd-reconciled.md): a corner is
+direct where the stock card completes and unresolved otherwise. Over the grid
+188 are direct and in screen and 52 are unresolved, all at −40 °C. Its ledger
+shows the `fcs` and held readings beside each unresolved corner.
+
+The comments in `run_experiment.py` about the step vanishing by 0 °C, and its
+`STEP_ALLOWANCE_V` constant with the bound it mentions, are superseded by this
+section. The file is left byte-identical because `record.py` checks its hash
+to replay run `20261226-215345-c614bdd`; nothing reads the constant.
 
 Local single corners at VPP 8.75 V, with one ngspice thread:
 
-| Process °C VDD | `mwellfwd` V, stock / `fcs` / `cjsw` | `casc_ds` V, stock / `fcs` / `cjsw` | Peak pin current µA, stock / `fcs` / `cjsw` |
-|---|---|---|---|
-| FS 125 3.0 | 0.208249 / 0.184375 / 0.189523 | 1.96014 / 1.96014 / 1.891 | 1921.22 / 1921.22 / 1921.07 |
-| FF 125 3.6 | 0.146358 / 0.146358 / 0.150647 | 1.39420 / 1.39420 / 1.37858 | 1865.38 / 1865.38 / 1865.24 |
-| typical 27 3.3 | 0.342775 / 0.342327 / 0.352323 | 1.88366 / 1.88366 / 1.88001 | 1992.83 / 1992.83 / 1992.68 |
-| SS −40 3.0 | 0 / 0 / 0.00575424 | 2.43961 / 2.43961 / 2.46020 | 2213.12 / 2213.12 / 2212.95 |
-| SS −40 3.6 | abort / 0.480582 / 0.493075 | — / 2.41127 / 2.44750 | — / 2214.67 / 2214.50 |
+| Process °C VDD | `mwellfwd` V, stock / `fcs` / `cjsw` / held | `casc_ds` V, stock / `fcs` / `cjsw` | Peak pin current µA, stock / `fcs` / `cjsw` | Clamp µA, held |
+|---|---|---|---|---:|
+| FS 125 3.0 | 0.208249 / 0.184375 / 0.189523 / 0.208249 | 1.96014 / 1.96014 / 1.891 | 1921.22 / 1921.22 / 1921.07 | 0 |
+| FF 125 3.6 | 0.146358 / 0.146358 / 0.150647 / 0.146358 | 1.39420 / 1.39420 / 1.37858 | 1865.38 / 1865.38 / 1865.24 | 0 |
+| typical 27 3.3 | 0.342775 / 0.342327 / 0.352323 / 0.284804 | 1.88366 / 1.88366 / 1.88001 | 1992.83 / 1992.83 / 1992.68 | 0.41 |
+| SS −40 3.0 | 0 / 0 / 0.00575424 / 0 | 2.43961 / 2.43961 / 2.46020 | 2213.12 / 2213.12 / 2212.95 | 0 |
+| SS −40 3.6 | abort / 0.480582 / 0.493075 / 0.284808 | — / 2.41127 / 2.44750 | — / 2214.67 / 2214.50 | 0.79 |
+
+At 125 °C the well stays below 0.2848 V, so the held bench is the stock card
+there. At typical, 27 °C the clamp acts, while the stock card, which has no
+step there, goes on to 0.343 V.
 
 The two cards differ from the stock card only where the well goes beyond
 the stock linearization point, so they read the same as it at FF, 125 °C
@@ -146,7 +204,9 @@ them. At FS, 125 °C it exceeds both: the raised `fcs` reads `mwellfwd`
 24 mV low there and the `cjsw` card 19 mV low. At SS, −40 °C, 3.6/8.75 V the
 stock card stops. There `fcs = 0.7` and `fcs = 0.9` give `mwellfwd`
 0.483149 V and 0.480582 V and the `cjsw` card 0.493075 V, all from modified
-cards.
+cards. The held bench keeps the well at 0.2848 V there and draws 0.79 µA
+at most, and at SS, −40 °C, 3.0 V, where the stock card completes, it never
+draws and reads as the stock card does.
 Among the other pairs at these corners the largest change is 0.116 V on
 `pass_ds`, against a 6 V screen, and the peak pin current moves by under
 0.01 per cent.
@@ -168,9 +228,9 @@ requests were not sent before that run's submit budget ran out.
 
 Solver options were also tried on stock `lossb` at SS −40 °C 3.6/8.75 V.
 `cshunt` of 2e-14 F or more reaches the end, but peak pin current and
-`mwellfwd` then change with its value, so those runs are not a reference.
-Method, integration order, `reltol`, `gmin`, `gshunt`, `noopiter`, `itl4`
-and `abstol` do not reach the end.
+`mwellfwd` then change with its value, so those runs are not a reference:
+they are chattering completions and bound nothing. Method, integration order, `reltol`, `gmin`, `gshunt`,
+`noopiter`, `itl4` and `abstol` do not reach the end.
 
 The [filament medians, spread and completion time](../../design/breakdown/breakdown_params.spice)
 are assumed. The capacitor is the [drawn 1.232 fF area proxy](../../layout/cell_candidate1/pex/README.md)

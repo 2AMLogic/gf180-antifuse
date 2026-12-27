@@ -22,10 +22,14 @@ RF_LOW = 1e4 * math.exp(-2.1)
 # The three loss sequences drop VPP with intact cells, with 21 formed peers on
 # the plate, and with the addressed bit formed as well. ``lossbs`` repeats the
 # last one with FCS_CARD and ``lossbc`` with NOSW_CARD, because ``lossb``
-# does not finish at every corner.
+# does not finish at every corner. ``lossbp`` keeps the stock card and holds
+# the selected MID well just short of the card's charge step (WELL_HOLD_V).
 STOCK_LOSS_KINDS = ("loss", "lossf", "lossb")
-LOSS_KINDS = (*STOCK_LOSS_KINDS, "lossbs", "lossbc")
+SENSITIVITY_KINDS = ("lossbs", "lossbc")
+HELD_KIND = "lossbp"
+LOSS_KINDS = (*STOCK_LOSS_KINDS, *SENSITIVITY_KINDS, HELD_KIND)
 KINDS = ("dc", "tran", *LOSS_KINDS)
+GRID_TEMPS_C = (*corners.TEMPS_C, 85)
 # n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
 # layer 21/0). The cascode well also holds the MID clamp: two such wells are
 # assumed. The macro wells are not drawn.
@@ -53,6 +57,16 @@ def stock_card(**changes):
     return " ".join(f"{k}={v}" for k, v in params.items())
 
 
+def check_temperatures(temperatures):
+    """``None`` selects the whole grid; else a non-empty subset of it, in grid order."""
+    if temperatures is None:
+        return list(GRID_TEMPS_C)
+    chosen = set(temperatures)
+    if not chosen or not chosen <= set(GRID_TEMPS_C):
+        raise ValueError(f"temperatures must be a non-empty subset of {GRID_TEMPS_C}")
+    return [t for t in GRID_TEMPS_C if t in chosen]
+
+
 # The linearization point raised: more differential sidewall capacitance than
 # the stock card beyond the stock point.
 FCS_MODEL = "nw2ps_fcs"
@@ -64,6 +78,20 @@ NOSW_CARD = f".model {NOSW_MODEL} d {stock_card(cjsw=0)}"
 # The selected driver's MID well diode in each formed-bit bench. Every other
 # diode keeps the stock card.
 MID_WELL_MODELS = {"lossbs": (FCS_MODEL, FCS_CARD), "lossbc": (NOSW_MODEL, NOSW_CARD)}
+# In ngspice 47 the stock card's sidewall charge steps by 1.20 fC at -40 C once
+# the MID well's forward voltage reaches fcs times php, 0.2868 V; by 0 C the
+# step is gone. The step makes the stock card discontinuous there and the
+# transient stops. Any completion of it either stays at that point, chattering
+# by the step over the node's capacitance, or crosses it like the fcs card.
+# ``lossbp`` is the first: the stock card with that well held by a soft clamp
+# 2 mV short of the step. Its clamp draws nothing until the well gets there, so
+# it is the stock card up to that moment.
+WELL_HOLD_V = 0.2848
+WELL_HOLD_S = 0.1
+# The step is 15.43 mV on the diode's own capacitance at -40 C, its largest
+# chattering amplitude. The stock-card bound adds this, rounded up, to the
+# larger reading of the fcs card and the held bench.
+STEP_ALLOWANCE_V = 0.02
 # Capacitive divider across the CAS tap, VPP to CAS and CAS to VSS. The 1.2 Mohm
 # string alone cannot charge 512 cascode gates and MID wells during a rail ramp.
 # The upper value is larger because that load is in parallel with the lower one.
@@ -130,7 +158,7 @@ def stimulus(kind):
     ]
 
 
-def deck(process, kind, variant_dir, backend="batch"):
+def deck(process, kind, variant_dir, backend="batch", temperatures=None):
     if kind not in KINDS:
         raise ValueError(kind)
     skew = {"fs": "ff", "sf": "ss"}.get(process, process)
@@ -237,6 +265,11 @@ def deck(process, kind, variant_dir, backend="batch"):
         lines.append(f"D{p}pwell 0 {rail} diode_nw2ps_06v0 {PASS_WELL}")
         model = MID_WELL_MODELS.get(kind, ("diode_nw2ps_06v0",))[0] if not p else "diode_nw2ps_06v0"
         lines.append(f"D{p}mwell 0 {p}mid {model} {MID_WELL}")
+        if kind == HELD_KIND and not p:
+            lines.append(f"Vmwhold mwhold {p}mid 0")
+            lines.append(
+                f"Bmwhold 0 mwhold I='{WELL_HOLD_S}*max(0,-v({p}mid)-{WELL_HOLD_V})'"
+            )
         chain(p + "lim", [p + "top", p + "l1", p + "l2", p + "end"], 36)
         lines.append(f"V{p}ball {p}end {pl} 0")
         mos(p + "clamp", f"{pl} {reset} 0 0", "nfet_10v0_asym", 24)
@@ -277,6 +310,9 @@ def deck(process, kind, variant_dir, backend="batch"):
     monitor("castop", "bleeder", "cas", 6)
     monitor("casbot", "cas", "0", 6)
     word("", "en", "reset", "nrd", "clear")
+    if kind == HELD_KIND:
+        # Nonzero only where the clamp holds the well, so it says where it acted.
+        measure("mwhold", "MAX i(vmwhold)", "A")
     word("u", "0", "vdd", "vdd", "vdd")
     # The other 510 cascode gates load the shared tap.
     lines.append("Fcas cas 0 Vucasg 510")
@@ -390,7 +426,7 @@ def deck(process, kind, variant_dir, backend="batch"):
         "models": {"pdk": "gf180mcuD", "lib": "libs.tech/ngspice/sm141064.ngspice"},
         "corners": {
             "process": [{"name": process, "sections": sections}],
-            "temperature_c": [*corners.TEMPS_C, 85],
+            "temperature_c": check_temperatures(temperatures),
             "supply_v": {
                 "vdd": [x for x, _ in SUPPLIES],
                 "vamp": [y for _, y in SUPPLIES],
@@ -526,8 +562,9 @@ def check_benches(benches):
     return benches
 
 
-def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S):
+def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None):
     benches = check_benches(benches)
+    temperatures = check_temperatures(temperatures)
     backend = "batch"  # a shared worker never runs the grid
     paths = pdk.resolve_pdk()
     if paths.variant != "gf180mcuD":
@@ -539,6 +576,7 @@ def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S):
         "run": rid,
         "backend": backend,
         "benches": benches,
+        "temperatures_c": temperatures,
         "revision": paths.revision,
         "variant_dir": str(paths.variant_dir),
         "models": {
@@ -555,7 +593,9 @@ def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S):
 
     def campaign(job):
         kind, process = job
-        body, request, limits = deck(process, kind, paths.variant_dir, backend)
+        body, request, limits = deck(
+            process, kind, paths.variant_dir, backend, temperatures
+        )
         directory = root / f"{kind}-{process}"
         report.write_once(directory / "body.spice", body)
         path = directory / "request.json"
@@ -613,6 +653,13 @@ if __name__ == "__main__":
         help="Benches to run; default all. The record lists what a run contains.",
     )
     parser.add_argument(
+        "--temperatures",
+        nargs="+",
+        type=int,
+        choices=GRID_TEMPS_C,
+        help="Temperatures in °C to run; default the whole grid. The record keeps the selection.",
+    )
+    parser.add_argument(
         "--submit-budget",
         type=float,
         default=SUBMIT_BUDGET_S,
@@ -621,6 +668,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         check_benches(args.benches)
+        check_temperatures(args.temperatures)
     except ValueError as exc:
         parser.error(str(exc))
-    sys.exit(run(args.benches, args.submit_budget))
+    sys.exit(run(args.benches, args.submit_budget, args.temperatures))

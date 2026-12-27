@@ -26,7 +26,7 @@ def decks():
 def benches_of(provenance):
     """The benches a run contains. A run without the key predates ``lossbc``."""
     if "benches" not in provenance:
-        return [k for k in bench.KINDS if k != "lossbc"]
+        return [k for k in bench.KINDS if k not in ("lossbc", bench.HELD_KIND)]
     benches = list(provenance["benches"])
     if not benches or len(set(benches)) != len(benches) or set(benches) - set(bench.KINDS):
         # A repeated bench would count its corners twice in the denominator.
@@ -47,6 +47,17 @@ def read_provenance(root):
     return provenance
 
 
+def staged_deck(process, kind, provenance):
+    """The deck a run submitted, at the temperatures its provenance selects."""
+    return bench.deck(
+        process,
+        kind,
+        provenance["variant_dir"],
+        provenance["backend"],
+        provenance.get("temperatures_c"),
+    )
+
+
 def outstanding(d):
     """No complete report and no recorded submission failure."""
     return not ((d / REPORT_DIGEST).is_file() or (d / bench.SUBMIT_ERROR).is_file())
@@ -64,9 +75,7 @@ def finalize_stopped(root):
         d = root / f"{kind}-{process}"
         if not outstanding(d):
             continue
-        body, request, _ = bench.deck(
-            process, kind, provenance["variant_dir"], provenance["backend"]
-        )
+        body, request, _ = staged_deck(process, kind, provenance)
         inputs = (
             ("body.spice", body),
             ("request.json", json.dumps(request, indent=2)),
@@ -120,9 +129,7 @@ def load(root):
     versions, hashes, failures = set(), {}, {}
     for kind, process in run_decks(provenance):
         d = root / f"{kind}-{process}"
-        body, request, limits = bench.deck(
-            process, kind, provenance["variant_dir"], provenance["backend"]
-        )
+        body, request, limits = staged_deck(process, kind, provenance)
         if (d / "body.spice").read_text() != body or json.loads(
             (d / "request.json").read_text()
         ) != request:
@@ -233,13 +240,19 @@ def operating_points(rows):
 
 
 #: The formed-bit fall benches and what the selected MID well diode is in each.
-FORMED_BIT = ("lossb", "lossbs", "lossbc")
+FORMED_BIT = ("lossb", *bench.SENSITIVITY_KINDS, bench.HELD_KIND)
 #: Probes read in amperes; the others compared between the cards are volts.
 CURRENT_PROBES = ("peak", "program", "read_current", "idle")
-WELL_CARD = {"lossb": "stock", "lossbs": "fcs", "lossbc": "cjsw"}
+WELL_CARD = {
+    "lossb": "stock",
+    "lossbs": "fcs",
+    "lossbc": "cjsw",
+    bench.HELD_KIND: "held",
+}
 COLUMN_LABEL = {
     "dc": "DC", "tran": "Pulse", "loss": "Loss", "lossf": "lossf",
     "lossb": "lossb", "lossbs": "lossbs", "lossbc": "lossbc",
+    bench.HELD_KIND: bench.HELD_KIND,
 }
 
 
@@ -252,8 +265,13 @@ def peak_columns(results):
         ("Supply loss", bench.STOCK_LOSS_KINDS, ""),
         ("lossbs sensitivity", ("lossbs",), ""),
         ("lossbc sensitivity", ("lossbc",), ""),
+        (f"{bench.HELD_KIND} held", (bench.HELD_KIND,), ""),
     ]
     return [c for c in columns if any(k in results for k in c[1])]
+
+
+def temperature_list(temperatures):
+    return ", ".join(f"{t:g}" for t in temperatures)
 
 
 def render(prov, results, limits, versions, hashes, failures=None):
@@ -279,7 +297,8 @@ def render(prov, results, limits, versions, hashes, failures=None):
             "which modeled 2 kΩ/sq resistors and a 10 V PMOS pass device."
         ),
         (
-            "- Each bench crosses typical, ff, ss, fs, sf with −40, 27, 85, 125 °C, "
+            f"- Each bench crosses typical, ff, ss, fs, sf with "
+            f"{temperature_list(prov.get('temperatures_c', bench.GRID_TEMPS_C))} °C, "
             "VDD 3, 3.3, 3.6 V and VPP 8.09, 8.49, 8.5, 8.75 V. Corners below use that order."
         ),
     ]
@@ -292,6 +311,12 @@ def render(prov, results, limits, versions, hashes, failures=None):
                 if others
                 else ""
             )
+        )
+    if bench.HELD_KIND in results:
+        lines.append(
+            f"- `{bench.HELD_KIND}` is reduced again by `record.py {prov['run']} --reconcile` into "
+            "`records/" + prov["run"] + "-reconciled.md`, which lists the stock card's direct and "
+            "unresolved corners beside this run and the landed stock and fcs reports."
         )
     lines += [
         "",
@@ -337,14 +362,15 @@ def render(prov, results, limits, versions, hashes, failures=None):
             "three filament resistances afterwards. Transient columns include read, idle and the edges. "
             "Supply loss takes the stock-diode benches only; lossbs and lossbc, each with one "
             "parameter of the selected MID well diode changed, are sensitivity measurements in "
-            "their own columns. The last two columns give the largest reading of the formed-bit "
+            "their own columns, and lossbp is the stock card with that well held short of the "
+            "card's charge step. The last two columns give the largest reading of the formed-bit "
             "benches and that corner. It does not stand for the stock card where that card stops. "
             "A dash means no complete measurement."
         ),
         "",
     ]
     columns = peak_columns(results)
-    stock = [c for c in columns if c[0] not in ("lossbs sensitivity", "lossbc sensitivity")]
+    stock = [c for c in columns if c[0] not in ("lossbs sensitivity", "lossbc sensitivity", f"{bench.HELD_KIND} held")]
     lines.append(
         "| Device and pair | Screen V | "
         + " | ".join(c[0] for c in columns)
@@ -398,6 +424,7 @@ def render(prov, results, limits, versions, hashes, failures=None):
             "Loss is with intact cells, lossf with 21 formed peers and lossb with "
             "the addressed bit formed too. lossbs repeats lossb with fcs added to the "
             "selected MID well diode and lossbc without its sidewall depletion capacitance; "
+            "lossbp keeps the stock card and holds that well short of the card's charge step; "
             "incomplete lossb corners stay in the ledger."
         ),
         "",
@@ -557,13 +584,15 @@ def formed_bit_tables(results):
         "",
         (
             "`lossb` uses the stock `diode_nw2ps_06v0` card for the selected driver's MID well. "
-            "At −40 °C it can stop with a timestep error once that well's forward voltage "
-            "reaches the sidewall capacitance's linearization point. `lossbs` keeps the "
-            "stock current and raises `fcs`; `lossbc` keeps the stock current and removes "
-            "the sidewall depletion capacitance. Both are sensitivity measurements. Neither "
-            "bounds the stock card: the ordering of the cards' differential capacitances does "
-            "not order their charge or the voltages in the coupled circuit. Where the stock "
-            "card stops, its stress is unresolved."
+            "At −40 °C it stops with a timestep error once that well's forward voltage "
+            "reaches the sidewall capacitance's linearization point, where the card's charge "
+            "steps. `lossbs` keeps the stock current and raises `fcs`; `lossbc` keeps the "
+            "stock current and removes the sidewall depletion capacitance. Both are sensitivity "
+            "measurements: the ordering of the cards' differential capacitances does not order "
+            "their charge or the voltages in the coupled circuit. `lossbp` keeps the stock card "
+            "and holds that well 2 mV short of the step, so it is a different circuit once the "
+            "clamp acts. It is a sensitivity measurement too: where the stock card stops, its "
+            "stress is unresolved."
         ),
         "",
         (
@@ -572,11 +601,13 @@ def formed_bit_tables(results):
             "complete corners among the twelve."
         ),
         "",
-        "| Process °C | Stock card V | fcs sensitivity V | cjsw sensitivity V | Stock card complete |",
-        "|---|---:|---:|---:|---:|",
+        "| Process °C | Stock card V | fcs sensitivity V | cjsw sensitivity V | held V | Stock card complete |",
+        "|---|---:|---:|---:|---:|---|",
     ]
     for process in corners.MOS_CORNERS:
-        for temp in (*corners.TEMPS_C[:1], 27, 85, 125):
+        for temp in bench.GRID_TEMPS_C:
+            if not any(r[1] == temp for rows in valid.values() for r in rows):
+                continue
             cells = []
             for k in FORMED_BIT:
                 if k not in valid:
@@ -685,25 +716,30 @@ def differences(stock, variant, common):
 def ledger(results):
     kinds = list(results)
     valid = {k: [r for r in rows if "values" in r] for k, rows in results.items()}
+    if "lossb" in results:
+        description = (
+            "Loss test peak is the highest of the stock-diode sequences with complete "
+            "measurements; the lossbs and lossbc sensitivity peaks, the lossbp peak and clamp "
+            "current, and the selected MID well's forward voltage in each formed-bit bench have "
+            "their own columns. DC losses are VPP − PL + CN with 0 and 21 formed peers. DC "
+            "currents are the highest pre and post values across patterns. Pulse V is oxide "
+            "voltage 1 µs after select begins. Peaks are macro VPP currents over the entire "
+            "transient."
+        )
+    else:
+        description = (
+            ("DC losses are VPP − PL + CN with 0 and 21 formed peers. DC currents are the "
+             "highest pre and post values across patterns. ") * ("dc" in results)
+            + ("Pulse V is oxide voltage 1 µs after select begins. ") * ("tran" in results)
+            + "Peaks are macro VPP currents over the entire transient."
+            + (" The held bench's clamp current is the peak current through its clamp."
+               * (bench.HELD_KIND in results))
+        )
     lines = [
         "",
         "## Corner ledger",
         "",
-        (
-            f"Status in {' / '.join(kinds)} order. "
-            + (
-                "Loss test peak is the highest of the stock-diode sequences with complete "
-                "measurements; the lossbs sensitivity peak, the lossbc sensitivity peak and the "
-                "selected MID well's forward voltage in each formed-bit bench have their own columns. "
-                "DC losses are VPP − PL + CN with 0 and 21 formed peers. DC currents are the "
-                "highest pre and post values across patterns. Pulse V is oxide voltage 1 µs after "
-                "select begins. Peaks are macro VPP currents over the entire transient."
-                if "lossb" in results
-                else "DC losses are VPP − PL + CN with 0 and 21 formed peers. DC currents are the "
-                "highest pre and post values across patterns. Pulse V is oxide voltage 1 µs after "
-                "select begins. Peaks are macro VPP currents over the entire transient."
-            )
-        ),
+        f"Status in {' / '.join(kinds)} order. " + description,
         "",
     ]
     header = ["Process °C VDD VPP", "Status"]
@@ -713,9 +749,11 @@ def ledger(results):
         header += ["Pulse V", "Pulse peak µA"]
     if any(k in results for k in bench.STOCK_LOSS_KINDS):
         header += ["Loss test peak µA"]
-    for k in ("lossbs", "lossbc"):
+    for k in (*bench.SENSITIVITY_KINDS, bench.HELD_KIND):
         if k in results:
             header += [f"{k} peak µA"]
+    if bench.HELD_KIND in results:
+        header += ["mwhold µA"]
     for k in FORMED_BIT:
         if k in results:
             header += [f"mwellfwd {WELL_CARD[k]} V"]
@@ -747,15 +785,285 @@ def ledger(results):
             ]
         if any(k in results for k in bench.STOCK_LOSS_KINDS):
             data.append(max(loss) * 1e6 if loss else None)
-        for k in ("lossbs", "lossbc"):
+        for k in (*bench.SENSITIVITY_KINDS, bench.HELD_KIND):
             if k in results:
                 data.append(values[k]["peak"] * 1e6 if values.get(k) else None)
+        if bench.HELD_KIND in results:
+            data.append(values[bench.HELD_KIND]["mwhold"] * 1e6 if values.get(bench.HELD_KIND) else None)
         for k in FORMED_BIT:
             if k in results:
                 data.append(values[k]["mwellfwd"] if values.get(k) else None)
         fields += ["—" if x is None else f"{x:.6g}" for x in data]
         lines.append("| " + " | ".join(fields) + " |")
     return lines
+
+
+#: Published runs read beside this run: the stock card's complete corners and
+#: the fcs card's grid. Each is re-graded as its own record graded it.
+LANDED = {"lossb": "20261226-181922-78dff8a", "lossbs": "20261226-193113-0ec9916"}
+HELD, FCS, STOCK = bench.HELD_KIND, "lossbs", "lossb"
+
+
+def grid_corners():
+    """Every planned corner of a bench, in ledger order."""
+    return [
+        (process, temp, vdd, vpp)
+        for process in corners.MOS_CORNERS
+        for temp in bench.GRID_TEMPS_C
+        for vdd, vpp in bench.SUPPLIES
+    ]
+
+
+def screens(values, limits):
+    """The screens of a reading dict: pairs against ``limits``, reverse pairs against 4 V."""
+    found = {k: limit for k, limit in limits.items() if k in values}
+    found |= {k: 4 for k in values if k.endswith(("rev", "gdrev"))}
+    return found
+
+
+def reconcile(stock, limits):
+    """The stock card's formed-bit fall over the grid, one row per planned corner.
+
+    ``stock`` maps a corner to its readings. A corner is ``direct`` where the
+    stock card completes and ``unresolved`` where it does not: a modified card
+    or a clamped well is not a reading of the stock card, nor a bound on it.
+    """
+    rows = []
+    for k in grid_corners():
+        values = stock.get(k)
+        if values is None:
+            rows.append({"corner": k, "evidence": "unresolved"})
+            continue
+        over = [p for p, limit in screens(values, limits).items() if values[p] > limit]
+        rows.append({"corner": k, "evidence": "direct", "values": values, "over": over})
+    return rows
+
+
+def readings(rows):
+    """``{corner: readings}`` of the complete corners among ``rows``."""
+    return {key(r): r["values"] for r in rows if "values" in r}
+
+
+def landed_rows(repo_root):
+    """``{kind: rows}`` of the landed reports in ``LANDED``, fetched from the store.
+
+    Each report is graded as its own record graded it. ``klt artifact get``
+    verifies every object. Nothing is uploaded or submitted.
+    """
+    out = {}
+    for kind, run_id in LANDED.items():
+        names = {"provenance.json"} | {
+            f"{kind}-{p}/{n}"
+            for p in corners.MOS_CORNERS
+            for n in ("request.json", "report.json.gz")
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = evidence_store.fetch_run(
+                HERE.name, run_id, repo_root, dest=Path(tmp) / run_id, names=names
+            )
+            provenance = json.loads((root / "provenance.json").read_text())
+            rows = []
+            for process in corners.MOS_CORNERS:
+                d = root / f"{kind}-{process}"
+                request = json.loads((d / "request.json").read_text())
+                limits = staged_deck(process, kind, provenance)[2]
+                result = report.read_report(d / "report.json.gz")
+                rows += bench.grade(request, limits, result, provenance["backend"])
+        out[kind] = rows
+    return out
+
+
+def limiting_pair(values, limits):
+    """``(name, margin)`` of the screened pair with the least margin."""
+    return min(
+        ((p, limit - values[p]) for p, limit in screens(values, limits).items()),
+        key=lambda x: x[1],
+    )
+
+
+def reconciled_render(prov, versions, limits, fcs, held, stock_rows, rows):
+    """The record of the stock card's formed-bit fall: direct, else unresolved."""
+    direct = [r for r in rows if r["evidence"] == "direct"]
+    unresolved = [r for r in rows if r["evidence"] == "unresolved"]
+    fcs_rows = readings(fcs)
+    held_rows = readings(held)
+    over = sum(bool(r["over"]) for r in direct)
+    lines = [
+        f"# Formed-bit fall: stock card over the grid, with `{prov['run']}`",
+        "",
+        (
+            "The stock `diode_nw2ps_06v0` card of the selected MID well stops with a timestep "
+            "error at some corners in ngspice 47. This record lists the corners where the "
+            "stock card completes and those where it is unresolved, over the whole 240-point "
+            "grid. The fcs card and the held bench are shown beside an unresolved corner as "
+            "sensitivity readings; neither bounds the stock card. Schematic voltage screens "
+            "only; no yield or silicon rating claim."
+        ),
+        "",
+        f"- Run by Loom agents for #925. The held bench `{HELD}` is run `{prov['run']}`, "
+        f"dirty tree = {prov['dirty']}, ngspice {', '.join(versions) or 'not reported'}.",
+        f"- Landed reports, re-graded: stock card `{STOCK}` in `{LANDED[STOCK]}`; "
+        f"fcs card `{FCS}` in `{LANDED[FCS]}`.",
+        f"- gf180mcuD at open_pdks `{prov['revision']}`; `{prov['klt']}`, backend `{prov['backend']}`.",
+        f"- [Generated bench](../run_experiment.py) SHA-256 `{prov['driver']}`. "
+        "[Method](../README.md#the-stock-cards-charge-step).",
+        "",
+        "## Coverage",
+        "",
+        "| Evidence | Corners | In screen | Over |",
+        "|---|---:|---:|---:|",
+        f"| Direct stock card | {len(direct)} | {len(direct) - over} | {over} |",
+        f"| Unresolved | {len(unresolved)} | — | — |",
+        f"| **All planned** | {len(rows)} | {len(direct) - over} | {over} |",
+        "",
+        (
+            f"Of {len(rows)} planned corners, {len(direct)} are direct and {len(unresolved)} "
+            "are unresolved. Every unresolved corner is in the ledger below."
+        ),
+        "",
+        "## Terminal pairs over the direct corners",
+        "",
+        (
+            "Every screened pair, the largest stock-card reading over the direct corners and "
+            "the corner it occurred at. Margin is the screen less the reading. These maxima do "
+            "not cover the unresolved corners."
+        ),
+        "",
+        "| Pair | Screen V | Worst V | Margin V | Corner |",
+        "|---|---:|---:|---:|---|",
+    ]
+
+    def worst(name):
+        return max(
+            ((r["values"][name], r["corner"]) for r in direct if name in r["values"]),
+            key=lambda x: x[0],
+            default=None,
+        )
+
+    for name, limit in limits.items():
+        found = worst(name)
+        if found:
+            lines.append(
+                f"| {name} | {limit:g} | {found[0]:.6g} | {limit - found[0]:.4g} | "
+                f"{corner_key(found[1])} |"
+            )
+        else:
+            lines.append(f"| {name} | {limit:g} | — | — | — |")
+    lines += [
+        "",
+        "## Direction and junctions over the direct corners",
+        "",
+        (
+            "Greatest reverse drain-to-source (`rev`) and gate-to-drain (`gdrev`) voltage on the "
+            "drain-extended devices, the largest forward junction voltage per MOS and well "
+            "(`fwd`, no qualified limit), and the pin-current and supply probes. Currents are "
+            "in µA."
+        ),
+        "",
+        "| Probe | Worst | Corner |",
+        "|---|---:|---|",
+    ]
+    probes = sorted({p for r in direct for p in r["values"] if p.endswith(("rev", "fwd"))})
+    for name in [*probes, "peak", "float", "pl_float", "pl_off", "wl_off", "blmax", "inhmax"]:
+        found = worst(name)
+        if found:
+            scale = 1e6 if name in CURRENT_PROBES else 1
+            lines.append(f"| {name} | {found[0] * scale:.6g} | {corner_key(found[1])} |")
+    lines += [
+        "",
+        "## The selected MID well's forward voltage",
+        "",
+        (
+            "Reported apart from the screened pairs; it has no qualified limit. The largest over "
+            "the twelve supply pairs with the pair it occurred at, on the corners each bench "
+            "completes, and the held bench's peak clamp current."
+        ),
+        "",
+        "| Process °C | Stock card V | fcs card V | Held V | Clamp µA | Stock unresolved |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for process in corners.MOS_CORNERS:
+        for temp in sorted(bench.GRID_TEMPS_C):
+            cells = []
+            for source in (stock_rows, fcs_rows, held_rows):
+                data = max(
+                    ((v["mwellfwd"], k) for k, v in source.items() if k[:2] == (process, temp)),
+                    key=lambda x: x[0],
+                    default=None,
+                )
+                cells.append("—" if data is None else f"{data[0]:.6g} ({data[1][2]:g}/{data[1][3]:g})")
+            clamp = max(
+                (v["mwhold"] * 1e6 for k, v in held_rows.items() if k[:2] == (process, temp)),
+                default=None,
+            )
+            cells.append("—" if clamp is None else f"{clamp:.6g}")
+            cells.append(str(sum(r["corner"][:2] == (process, temp) for r in unresolved)))
+            lines.append(f"| {process} {temp:g} | " + " | ".join(cells) + " |")
+    common = sorted(stock_rows.keys() & fcs_rows.keys())
+    excess = max(
+        (
+            (stock_rows[k][p] - fcs_rows[k][p], p, k)
+            for k in common
+            for p in stock_rows[k]
+            if p not in CURRENT_PROBES
+        ),
+        key=lambda x: x[0],
+        default=None,
+    )
+    checked = sorted(stock_rows.keys() & held_rows.keys())
+    beside = max(
+        (
+            (abs(held_rows[k][p] - stock_rows[k][p]), p, k)
+            for k in checked
+            for p in stock_rows[k]
+        ),
+        key=lambda x: x[0],
+        default=None,
+    )
+    lines += [
+        "",
+        "## Checks",
+        "",
+        "| Check | Corners | Result |",
+        "|---|---:|---|",
+        f"| Stock card above the fcs card, any probe read in volts | {len(common)} | "
+        + (
+            f"largest {excess[0]:.6g} V, {excess[1]} at {corner_key(excess[2])}"
+            if excess and excess[0] > 0
+            else "none"
+        )
+        + " |",
+        f"| Held bench beside a direct stock corner | {len(checked)} | "
+        + (
+            f"largest difference {beside[0]:.6g} V, {beside[1]} at {corner_key(beside[2])}"
+            if beside and beside[0] > 1e-12
+            else "identical on every probe" + (f" to within {beside[0]:.3g} V" if beside else "")
+        )
+        + " |",
+        "",
+        "## Unresolved corners",
+        "",
+        (
+            "Every corner without a completed stock-card transient. Each column pair is that "
+            "bench's screened pair with the least margin and its reading, `—` where the bench "
+            "has no complete reading. These are not stock-card results or bounds."
+        ),
+        "",
+        "| Process °C VDD VPP | fcs limiting pair | fcs V | Held limiting pair | Held V | Clamp µA |",
+        "|---|---|---:|---|---:|---:|",
+    ]
+    for r in unresolved:
+        k = r["corner"]
+        cells = [corner_key(k)]
+        for source in (fcs_rows, held_rows):
+            if k in source:
+                name = limiting_pair(source[k], limits)[0]
+                cells += [name, f"{source[k][name]:.6g}"]
+            else:
+                cells += ["—", "—"]
+        cells.append(f"{held_rows[k]['mwhold'] * 1e6:.6g}" if k in held_rows else "—")
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
 
 
 def main():
@@ -776,12 +1084,41 @@ def main():
         action="store_true",
         help="Reduce a stored run again into records/<id>-corrected.md; the record stays",
     )
+    parser.add_argument(
+        "--reconcile",
+        action="store_true",
+        help=(
+            "Reconcile this run's held bench with the landed stock and fcs reports into "
+            "records/<id>-reconciled.md; the record stays"
+        ),
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]+", args.run_id):
         parser.error("expected a record ID")
     root = HERE / ".work" / args.run_id
     path = HERE / "records" / (args.run_id + ".md")
     repo_root = HERE.parents[1]
+    if args.reconcile:
+        if args.correction or args.finalize_stopped:
+            parser.error("--reconcile takes no other reduction flag")
+        if not path.is_file():
+            parser.error(f"publish {path.name} before reconciling it")
+        loaded = load(root) if (root / "provenance.json").is_file() else stored_run(args.run_id, repo_root)[0]
+        prov, results, limits, versions, _, _ = loaded
+        if HELD not in results:
+            parser.error(f"run {args.run_id} contains no {HELD} bench")
+        landed = landed_rows(repo_root)
+        stock = readings(landed[STOCK])
+        content = reconciled_render(
+            prov, versions, limits, landed[FCS], results[HELD], stock, reconcile(stock, limits)
+        )
+        output = path.with_name(f"{path.stem}-reconciled.md")
+        if not args.publish:
+            sys.stdout.write(content)
+            print(f"Preview only; {output.name} is written by --publish", file=sys.stderr)
+            return
+        report.write_once(output, content)
+        return
     if args.correction:
         note = (
             f"Corrected reduction of the stored data of [{args.run_id}]({path.name}), "
@@ -823,11 +1160,10 @@ def stored_objects(manifest, repo_root, objects):
     )
 
 
-def recover(run_id, repo_root):
-    """The record of an already stored run, from its manifest and stored inputs.
+def stored_run(run_id, repo_root):
+    """A stored run's reduction and manifest entries, fetched by ``klt artifact get``.
 
-    ``klt artifact get`` verifies each object's SHA-256. Nothing is uploaded
-    or submitted.
+    Each object's SHA-256 is verified. Nothing is uploaded or submitted.
     """
     manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
     files = (
@@ -844,9 +1180,18 @@ def recover(run_id, repo_root):
         root = evidence_store.fetch_run(
             HERE.name, run_id, repo_root, dest=Path(tmp) / run_id, names=names
         )
-        content = render(*load(root))
-    objects = json.loads(manifest.read_text())["entries"]
-    return content + stored_objects(manifest, repo_root, objects)
+        loaded = load(root)
+    return loaded, json.loads(manifest.read_text())["entries"]
+
+
+def recover(run_id, repo_root):
+    """The record of an already stored run, from its manifest and stored inputs."""
+    loaded, objects = stored_run(run_id, repo_root)
+    content = render(*loaded)
+    content += stored_objects(
+        evidence_store.manifest_path(repo_root, HERE.name, run_id), repo_root, objects
+    )
+    return content
 
 
 if __name__ == "__main__":
