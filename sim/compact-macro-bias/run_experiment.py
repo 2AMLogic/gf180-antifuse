@@ -27,7 +27,13 @@ RF_LOW = 1e4 * math.exp(-2.1)
 STOCK_LOSS_KINDS = ("loss", "lossf", "lossb")
 SENSITIVITY_KINDS = ("lossbs", "lossbc")
 HELD_KIND = "lossbp"
-LOSS_KINDS = (*STOCK_LOSS_KINDS, *SENSITIVITY_KINDS, HELD_KIND)
+# ``lossbt`` and ``lossbx`` are ``lossb`` with the stock card unchanged and
+# only the solver's convergence tolerances relaxed (STEP_TOLERANCE), so the
+# Newton iteration is declared converged across the card's charge step. Two
+# tolerance pairs are run, so a reading that depends on the pair is seen.
+TOLERANCE_KINDS = ("lossbt", "lossbx")
+STEP_TOLERANCE = {"lossbt": "vntol=1e-2 abstol=1e-5", "lossbx": "vntol=1e-2 abstol=1e-4"}
+LOSS_KINDS = (*STOCK_LOSS_KINDS, *TOLERANCE_KINDS, *SENSITIVITY_KINDS, HELD_KIND)
 KINDS = ("dc", "tran", *LOSS_KINDS)
 GRID_TEMPS_C = (*corners.TEMPS_C, 85)
 # n-well to substrate junction of one 8 x 0.55 um pfet_06v0 (klt gen mos_array,
@@ -171,13 +177,18 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None):
         f'.lib "{variant_dir}/libs.tech/ngspice/smbb000149.ngspice" {process}',
         ".options gmin=1e-13 itl1=300 itl2=300 abstol=1e-13 reltol=1e-4 bypass=0"
         if kind == "dc"
-        else ".options gmin=1e-13 method=gear itl4=100",
+        else ".options gmin=1e-13 method=gear itl4=100"
+        + (f" {STEP_TOLERANCE[kind]}" if kind in TOLERANCE_KINDS else ""),
         "Vdd pin 0 DC 3.3",
         "Vamp amp 0 DC 8.5",
         *stimulus(kind),
         "Bnen nen 0 V='v(vdd)-v(en)'",
         "Bnrd nrd 0 V='v(vdd)-v(rd)'",
         "Vsense ref 0 1",
+        # With STEP_TOLERANCE the first operating point may stop short on the
+        # floating capacitor nodes of the open cells, leaving one at volts.
+        # Their DC value is arbitrary; starting them at zero is the stock deck's.
+        *([".nodeset v(othercn)=0 v(colcn)=0"] if kind in TOLERANCE_KINDS else []),
     ]
     limits = {}
     measurements = []
