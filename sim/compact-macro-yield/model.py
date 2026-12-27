@@ -94,7 +94,7 @@ def initiate(damage: float, beta: float) -> float:
     """P(initiate by the time the median instance's damage reaches ``damage``)."""
     if damage <= 0:
         return 0.0
-    return 1.0 - math.exp(-LN2 * damage**beta)
+    return -math.expm1(-LN2 * damage**beta)
 
 
 def tail_time(v_ox: float, m, q: float = Q_TAIL) -> float:

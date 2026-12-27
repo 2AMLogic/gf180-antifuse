@@ -32,9 +32,12 @@ the worst corner of each pin unless stated:
 
 | Model, β = 1.5 | 8.09 V | 8.49 V | 8.75 V |
 |---|---|---|---|
-| Committed E0, committed γ | 57.7 % at 1 µs intact, 0.02 % with 21 formed peers; 99.99 % by 5 µs | 99.99 % at 1 µs intact; 2.5 % with formed peers, 99.99 % by 5 µs | 99.99 % at 1 µs intact; 42 % with formed peers, 99.99 % by 5 µs |
-| `E0` + 2 MV/cm | 99.99 % by 10 s; at γ = 4 only 96 % by 100 s | 99.99 % by 100 ms | 99.99 % by 10 ms |
-| Variant B | 12.6 % by 100 s; its 99.99 % point is 27.8 min, beyond the interface | 99.99 % by 100 s | 99.99 % by 10 s |
+| Committed E0, committed γ | 57.7 % at 1 µs intact, 0.02 % with 21 formed peers; 99.99 % between 2 and 5 µs | 99.99 % at 1 µs intact; 2.5 % with formed peers, 99.99 % between 1 and 2 µs | 99.99 % at 1 µs intact; 42 % with formed peers, 99.99 % between 1 and 2 µs |
+| `E0` + 2 MV/cm, intact peers | 99.99 % at 2.54 s; at γ = 4 only 96 % by 100 s | 99.99 % between 50 and 100 ms | 99.99 % between 5 and 10 ms |
+| Variant B, intact peers | 12.6 % by 100 s; its constant-field 99.99 % point is 27.8 min, beyond the interface | 99.99 % at 53 s | 99.99 % at 5.63 s |
+
+A figure "at" a time beyond 999 ms is solved on the settled-rate extension,
+not a simulated pulse.
 
 - **The limiter of the 1 µs pulse is the settling, not the ballast.** At DC
   the oxide is within 130 µV of the pin with intact peers and 330 µV with 21
@@ -44,11 +47,11 @@ the worst corner of each pin unless stated:
 - **The width axis is set by the assumed E0.** Committed, the first pulse
   programmes every cell at every pin from 5 µs; two MV/cm higher, 8.09 V needs
   seconds; variant B needs minutes at 8.09 V, beyond the 100 s interface.
-- **Monte Carlo against the model.** Over the 16 cells where the pooled mean
-  lies between 2 % and 98 %, the frequency differs from the model by at most
-  0.002. Beyond that band the tail figures are the model's: 60,000 zero-failure
-  trials bound a lower limit at 99.9936 %, and 99.99 % needs about 38,400 per
-  cell.
+- **Monte Carlo against the model.** Over the 35 cells (both peer states)
+  where the pooled mean lies between 2 % and 98 %, the frequency differs from
+  the model by at most 0.002. Beyond that band the tail figures are the
+  model's: 60,000 zero-failure trials bound a lower limit at 99.9936 %, and
+  99.99 % needs about 38,400 per cell.
 - **Initiation against completion.** The `model` bench shows the plate
   landing at 0.14 to 3.9 V after the event with the filament at 32 to 99 µA,
   set by the ballast; the whole macro's `VPP` current rises from 39 to 81 µA
@@ -124,6 +127,18 @@ writes the record once, with its
 [manifest](../../manifests/artifacts/README.md). If the upload fails it
 still writes the record, ending in a "Raw files not stored" footer, and
 exits nonzero. Without `--publish` it prints a preview.
+
+To check a published record without writing anything under `records/` or the
+artifact store, run
+
+```sh
+python3 -I sim/compact-macro-yield/record.py "$ID" --replay
+```
+
+It restores the raw files from the record's manifest into `.work/$ID` if they
+are not there (this needs the artifact broker), re-renders the report, prints
+it and exits nonzero if it differs from the committed record's body. The
+drivers and `breakdown_params.spice` must still match the run's provenance.
 
 The driver only submits. A single corner may be run locally with
 `klt sim --backend local`; a shared worker never runs the grid.

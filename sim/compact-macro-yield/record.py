@@ -26,10 +26,11 @@ disturb = bench.disturb
 #: The driver writes this after a report is completely saved.
 REPORT_DIGEST = "report.json.sha256"
 #: The recorded states and the long bench each reads.
-#: Where a curve crosses a tail: two and five in each decade as well, so the
-#: bracket is a factor of 2.5; 10 s and 100 s extended from the settled rate.
+#: Samples a tail crossing is bracketed between: one, two and five in each
+#: decade, up to the pulse's last sample. Beyond it the crossing is solved on
+#: the settled-rate extension, to the longest protocol width.
 CROSS_WIDTHS = (1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3,
-                1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, bench.WIDTHS_S[-1], 10.0, 100.0)
+                1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, bench.WIDTHS_S[-1])
 #: Widths the curves are tabulated at: the protocol's, with 1 s read 1 ms
 #: short of the end and the two longer ones extended from the settled rate.
 WIDTHS = (*M.PROTOCOL_WIDTHS_S[:6], bench.WIDTHS_S[-1], 10.0, 100.0)
@@ -257,11 +258,11 @@ class Curve:
         return self.dmg.get(width)
 
 
-def curves(results, state):
-    """``{corner key: Curve}`` over the planned grid, fine and long stitched."""
+def curves(results, state, temps=None):
+    """``{corner key: Curve}`` over every requested corner, fine and long stitched."""
     fine, long = rows_by(results, f"{state}_fine"), rows_by(results, state)
     out = {}
-    for t in bench.bench.GRID_TEMPS_C:
+    for t in bench.bench.GRID_TEMPS_C if temps is None else temps:
         for v, a in bench.SUPPLIES:
             for p in corners.MOS_CORNERS:
                 k = (p, t, v, a)
@@ -435,6 +436,13 @@ def stored_objects(manifest, repo_root, objects):
     )
 
 
+def record_body(text):
+    """A committed record without the raw-files footer that publication appended."""
+    for marker in ("\n[Stored objects](", NOT_STORED[:30]):
+        text = text.split(marker)[0]
+    return text
+
+
 def publish(content, path, run_id, root, repo_root):
     """Store the raw files and write the record once, stored or not."""
     try:
@@ -458,7 +466,8 @@ def yield_rows(curve_map, e0_case, beta, gamma_dec):
             damages = [(c, damage_at(c, width, e0_case, beta, gamma_dec)) for c in subset]
             have = [(c, d) for c, d in damages if d is not None]
             if not have:
-                cells.append({"width": width, "worst": None, "mean": None, "k": 0, "n": 0, "no_reading": len(subset)})
+                cells.append({"width": width, "worst": None, "mean": None, "k": 0, "n": 0,
+                              "no_reading": len(subset), "corners": len(subset)})
                 continue
             yields = [M.initiate(d, beta) for _, d in have]
             k = n = 0
@@ -467,17 +476,24 @@ def yield_rows(curve_map, e0_case, beta, gamma_dec):
                 k, n = k + a, n + b
             cells.append({
                 "width": width, "worst": min(yields), "mean": statistics.fmean(yields),
-                "k": k, "n": n, "no_reading": len(subset) - len(have),
+                "k": k, "n": n, "no_reading": len(subset) - len(have), "corners": len(subset),
             })
         rows.append((vpp, cells))
     return rows
+
+
+def covered(cell):
+    """The mark on a worst-corner figure that is a minimum over only part of the requested corners."""
+    if cell["worst"] is None or not cell["no_reading"]:
+        return ""
+    return f" ({cell['corners'] - cell['no_reading']}/{cell['corners']} corners)"
 
 
 def yield_table(curve_map, e0_case, beta, gamma_dec, title):
     out = [f"**{title}** Per cent.", "", "| Pin V | " + " | ".join(WIDTH_LABELS) + " |",
            "|---|" + "---|" * len(WIDTHS)]
     for vpp, cells in yield_rows(curve_map, e0_case, beta, gamma_dec):
-        out.append(f"| {vpp:g} V | " + " | ".join(fmt_p_mantissa(c["worst"]) for c in cells) + " |")
+        out.append(f"| {vpp:g} V | " + " | ".join(fmt_p_mantissa(c["worst"]) + covered(c) for c in cells) + " |")
     out.append("")
     return out
 
@@ -495,7 +511,7 @@ def mc_table(curve_map, e0_case, beta, gamma_dec, title):
                 continue
             lo, hi = M.wilson(c["k"], c["n"])
             out.append(
-                f"| {vpp:g} V | {label_} | {fmt_p(c['worst'])} | {fmt_p(c['mean'])} | "
+                f"| {vpp:g} V | {label_} | {fmt_p(c['worst'])}{covered(c)} | {fmt_p(c['mean'])} | "
                 f"{c['k']} | {c['n'] - c['k']} | {c['n']} | {c['no_reading']} | {fmt_p(c['k'] / c['n'])} [{fmt_p(lo)}, {fmt_p(hi)}] |"
             )
     out.append("")
@@ -523,52 +539,84 @@ def corner_table(curve_maps, title):
     return out
 
 
-def mc_agreement(curve_map):
-    """``(compared, max |MC - model|)`` over resolvable cells of the committed model, both states."""
+def mc_agreement(*curve_maps):
+    """``(compared, max |MC - model|)`` over resolvable cells of every E0 case and shape, in each state given."""
     compared, worst = 0, 0.0
-    for e0_case in M.E0_CASES:
-        for beta in M.BETAS:
-            for vpp, cells in yield_rows(curve_map, e0_case, beta, None):
-                for c in cells:
-                    if c["n"] and M.RESOLVABLE[0] <= c["mean"] <= M.RESOLVABLE[1]:
-                        compared += 1
-                        worst = max(worst, abs(c["k"] / c["n"] - c["mean"]))
+    for curve_map in curve_maps:
+        for e0_case in M.E0_CASES:
+            for beta in M.BETAS:
+                for _, cells in yield_rows(curve_map, e0_case, beta, None):
+                    for c in cells:
+                        if c["n"] and M.RESOLVABLE[0] <= c["mean"] <= M.RESOLVABLE[1]:
+                            compared += 1
+                            worst = max(worst, abs(c["k"] / c["n"] - c["mean"]))
     return compared, worst
 
 
 def summary_rows(curve_map, state_label):
     """Width for the worst corner to reach 99.99 %, 99 % and 50 %, per model and pin."""
-    out = ["| E0 case | β | γ dec/(MV/cm) | State | Pin V | 99.99 % by | 99 % by | 50 % by |", "|---|---:|---:|---|---:|---|---|---|"]
+    out = ["| E0 case | β | γ dec/(MV/cm) | State | Pin V | 99.99 % reached | 99 % reached | 50 % reached |",
+           "|---|---:|---:|---|---:|---|---|---|"]
     for e0_case in M.E0_CASES:
         for beta in M.BETAS:
             for g in (None, *M.GAMMA_DEC[1:]):
                 for vpp in VPP_PIN:
                     subset = [c for c in curve_map.values() if c.key[3] == vpp]
-                    cells = " | ".join(width_for(worst_yield(subset, e0_case, beta, g, beta), t) for t in (0.9999, 0.99, 0.5))
+                    cells = " | ".join(crossing(subset, e0_case, beta, g, t) for t in (0.9999, 0.99, 0.5))
                     out.append(f"| {e0_case} | {beta:g} | {fmt(M.committed_decades() if g is None else g, 4)} | {state_label} | {vpp:g} V | {cells} |")
     return out
 
 
-def worst_yield(subset, e0_case, beta, gamma_dec, shape):
-    """``[(width, worst-corner yield)]`` over the crossing grid."""
-    out = []
+def extended_crossing(curve, e0_case, beta, gamma_dec, target):
+    """The width past the pulse's last sample at which a corner reaches ``target``, on the settled rate."""
+    last = bench.WIDTHS_S[-1]
+    base = damage_at(curve, last, e0_case, beta, gamma_dec)
+    if base is None or curve.v_ss is None:
+        return None
+    rate = M.rate(curve.v_ss, M.model(e0_case, beta, gamma_dec))
+    return last + max(0.0, M.tq(target, beta) - base) / rate
+
+
+def crossing(subset, e0_case, beta, gamma_dec, target):
+    """Where the worst of the requested corners reaches ``target``.
+
+    Up to the last sample of the pulse: the bracket between two samples, or an
+    upper bound if the first sample is already there. Beyond it: solved on the
+    settled-rate extension. A figure is for the full grid only when every
+    requested corner has the readings; otherwise it is labelled as the measured
+    subset's.
+    """
+    previous, known = None, []
     for width in CROSS_WIDTHS:
-        ds = [damage_at(c, width, e0_case, beta, gamma_dec) for c in subset]
-        ds = [d for d in ds if d is not None]
-        out.append((width, min(M.initiate(d, shape) for d in ds) if ds else None))
-    return out
-
-
-def width_for(cells, target):
-    """The first tabulated width whose worst-corner yield reaches ``target``, or where it stands."""
-    have = [(w, y) for w, y in cells if y is not None]
-    for w, y in have:
-        if y >= target:
-            return fmt_time(w)
-    if not have or have[-1][1] is None:
+        damages = [(c, damage_at(c, width, e0_case, beta, gamma_dec)) for c in subset]
+        have = [(c, d) for c, d in damages if d is not None]
+        if not have:
+            continue
+        known.append((width, have))
+        if min(M.initiate(d, beta) for _, d in have) >= target:
+            text = f"≤ {fmt_time(width)}" if previous is None else f"{fmt_time(previous)} to {fmt_time(width)}"
+            return partial(text, len(have), len(subset))
+        previous = width
+    if not known:
         return "—"
-    last_w, last_y = have[-1]
-    return f"not by {fmt_time(last_w)} ({fmt_p(last_y)})"
+    have = [c for c, _ in known[-1][1]]
+    times = [extended_crossing(c, e0_case, beta, gamma_dec, target) for c in have]
+    times = [(t, c) for t, c in zip(times, have) if t is not None]
+    if not times:
+        return partial(f"not by {fmt_time(known[-1][0])}", len(have), len(subset))
+    worst = max(t for t, _ in times)
+    longest = M.PROTOCOL_WIDTHS_S[-1]
+    if worst <= longest:
+        return partial(fmt_time(worst), len(times), len(subset))
+    at_longest = min(M.initiate(damage_at(c, longest, e0_case, beta, gamma_dec), beta) for _, c in times)
+    return partial(f"not by {fmt_time(longest)} ({fmt_p(at_longest)})", len(times), len(subset))
+
+
+def partial(text, have, requested):
+    """``text`` as it stands for the full grid, or marked as the measured subset's."""
+    if have == requested:
+        return text
+    return f"incomplete grid; {have}/{requested} corners measured: {text}"
 
 
 def oxide_table(curve_map, title):
@@ -616,7 +664,8 @@ def resolution_table(curve_map, title):
 
 
 def render(provenance, results, versions, hashes, warnings, P):
-    intact, peers = curves(results, "intact"), curves(results, "peers")
+    temps = provenance["temperatures_c"]
+    intact, peers = curves(results, "intact", temps), curves(results, "peers", temps)
     for curve_map in (intact, peers):
         for c in curve_map.values():
             c.tqs = {beta: M.draws(c.corner, beta) for beta in M.BETAS}
@@ -733,12 +782,14 @@ def render(provenance, results, versions, hashes, warnings, P):
         "## 4. Yield against width: committed E0, β = 1.5, committed γ",
         "",
         "Worst corner over each pin's 60 corners (five processes, four temperatures, three VDD). A dash is no "
-        "reading. Each figure is a model probability per cell.",
+        "reading. Each figure is a model probability per cell. A figure followed by a corner count is the "
+        "minimum over the measured corners only.",
         "",
     ]
     out += yield_table(intact, "nominal", 1.5, None, "Intact peers (`intact`).")
     out += yield_table(peers, "nominal", 1.5, None, "21 formed peers (`peers`).")
     out += mc_table(intact, "nominal", 1.5, None, "Monte Carlo check, intact peers.")
+    out += mc_table(peers, "nominal", 1.5, None, "Monte Carlo check, 21 formed peers.")
     out += corner_table((intact, peers), "Corner-specific damage, committed E0.")
     out += [
         "## 5. E0 variants at β = 1.5 and the committed γ",
@@ -749,13 +800,17 @@ def render(provenance, results, versions, hashes, warnings, P):
         out += yield_table(peers, e0_case, 1.5, None, f"{e0_case}, 21 formed peers.")
     out += mc_table(intact, "E0+2", 1.5, None, "Monte Carlo check, E0 + 2 MV/cm, intact peers.")
     out += mc_table(intact, "variant B", 1.5, None, "Monte Carlo check, variant B, intact peers.")
+    out += mc_table(peers, "E0+2", 1.5, None, "Monte Carlo check, E0 + 2 MV/cm, 21 formed peers.")
+    out += mc_table(peers, "variant B", 1.5, None, "Monte Carlo check, variant B, 21 formed peers.")
     out += [
         "## 6. Where each curve reaches its tail",
         "",
-        "The first tabulated width (1, 2 and 5 in each decade) at which the worst corner reaches 99.99 %, 99 % "
-        "and 50 % of cells initiated; a crossing lies within a factor of 2.5 below the figure given. Where a "
-        "curve does not reach a tail by 100 s, its yield there is given instead. Figures past 100 s are beyond "
-        "the protocol's range and are not pulses the interface can deliver.",
+        "The width at which the worst corner reaches 99.99 %, 99 % and 50 % of cells initiated. Up to the last "
+        f"sample of the pulse ({fmt_time(bench.WIDTHS_S[-1])}) it is given as the bracket between two samples "
+        "(1, 2 and 5 in each decade), or as an upper bound where the first sample is already there. Beyond that "
+        "it is solved on the settled-rate extension, so it is not a simulated pulse. Where a curve does not "
+        "reach a tail by 100 s, its yield there is given instead. A tail is stated for the full grid only when "
+        "every requested corner has the readings.",
         "",
     ]
     out += summary_rows(intact, "intact")
@@ -773,7 +828,7 @@ def render(provenance, results, versions, hashes, warnings, P):
             cells = []
             for vpp in VPP_PIN:
                 subset = [c for c in intact.values() if c.key[3] == vpp]
-                cells.append(width_for(worst_yield(subset, "nominal", beta, g_, beta), 0.9999))
+                cells.append(crossing(subset, "nominal", beta, g_, 0.9999))
             out.append(f"| {beta:g} | {fmt(g if g_ is None else g_, 4)} | " + " | ".join(cells) + " |")
     out += [
         "",
@@ -825,7 +880,7 @@ def render(provenance, results, versions, hashes, warnings, P):
     (r_err_p, r_at_p), (r_early_p, r_early_at_p) = reconstruction_error(peers)
     s_err, s_at = steady_state_check(intact)
     cf_lo, cf_hi = constant_field_check(intact)
-    compared, mc_dev = mc_agreement(intact)
+    compared, mc_dev = mc_agreement(intact, peers)
     out += resolution_table(intact, "Time resolution, intact peers.")
     out += resolution_table(peers, "Time resolution, formed peers.")
     out += [
@@ -852,7 +907,8 @@ def render(provenance, results, versions, hashes, warnings, P):
         "it, below 1 by the first microseconds spent below the pin. The constant-field quantiles of section 7 "
         "are this limit.",
         "",
-        f"**Monte Carlo against the model.** Over {compared} cells with a mean probability between "
+        f"**Monte Carlo against the model.** Over {compared} cells (both peer states, every E0 case and β, "
+        "committed γ) with a mean probability between "
         f"{M.RESOLVABLE[0]:g} and {M.RESOLVABLE[1]:g}, the pooled Monte Carlo frequency differs from the mean "
         f"model probability by at most {fmt(mc_dev, 3)}. Beyond that band the Monte Carlo cannot resolve the "
         f"tail: with {M.MC_N} draws per corner a cell with no failure bounds its lower 95 % Wilson limit at "
@@ -929,6 +985,11 @@ def main():
     parser.add_argument("run_id")
     parser.add_argument("--publish", action="store_true", help="Store raw files via the configured broker and write the record")
     parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Read only: restore the stored raw files if absent, re-render, and compare with the committed record",
+    )
+    parser.add_argument(
         "--finalize-stopped",
         action="store_true",
         help="The driver has ended: count requests without a report as missing",
@@ -939,13 +1000,22 @@ def main():
     root = HERE / ".work" / args.run_id
     path = HERE / "records" / (args.run_id + ".md")
     repo_root = HERE.parents[1]
-    if path.exists():
+    if args.replay and (args.publish or args.finalize_stopped):
+        parser.error("--replay is read only")
+    if args.publish and path.exists():
         parser.error(f"record already exists at {path}")
+    if args.replay and not (root / "provenance.json").is_file():
+        evidence_store.fetch_run(HERE.name, args.run_id, repo_root, dest=root)
     paths = pdk.resolve_pdk()
     loaded = load(root, paths, stopped=args.finalize_stopped)
     content = render(*loaded, params())
     if args.publish:
         publish(content, path, args.run_id, root, repo_root)
+    elif args.replay:
+        sys.stdout.write(content)
+        same = path.is_file() and record_body(path.read_text()) == content
+        print(f"Replay {'matches' if same else 'DIFFERS from'} the body of {path.name}", file=sys.stderr)
+        sys.exit(0 if same else 1)
     else:
         sys.stdout.write(content)
         print(f"Preview only; {path.name} is written by --publish", file=sys.stderr)

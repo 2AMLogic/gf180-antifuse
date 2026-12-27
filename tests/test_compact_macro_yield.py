@@ -206,6 +206,10 @@ class Model(unittest.TestCase):
         self.assertEqual(M.initiate(0, 1.5), 0)
         self.assertAlmostEqual(M.initiate(1, 1.5), 0.5)
         self.assertAlmostEqual(M.initiate(0.1, 1.5), 1 - 2 ** (-0.1 ** 1.5))
+        # A tiny probability survives: variant B's formed-peer 1 us cell is not zero.
+        m = M.model("nominal", 1.5)
+        tiny = M.initiate(M.scale_e0(0.00469, m, M.model("variant B", 1.5)), 1.5)
+        self.assertAlmostEqual(100 * tiny / 1.36e-15, 1.0, delta=0.02)
         self.assertAlmostEqual(M.initiate(1, 3.2), 0.5)
         # tq is the damage at which quantile u initiates: P(tq <= D) is initiate(D).
         self.assertAlmostEqual(M.tq(0.5, 1.5), 1.0)
@@ -378,13 +382,53 @@ class Record(unittest.TestCase):
         self.assertLess(slow[0]["worst"], 1e-9)
         self.assertEqual(slow[0]["k"], 0)
 
-    def test_width_for_brackets_and_reports(self):
-        cells = [(1e-6, 0.1), (1e-5, 0.5), (1e-4, 0.999), (1e-3, 0.99999)]
-        self.assertEqual(record.width_for(cells, 0.9999), "1 ms")
-        self.assertEqual(record.width_for(cells, 0.99), "100 µs")
-        self.assertEqual(record.width_for(cells, 0.5), "10 µs")
-        self.assertEqual(record.width_for(cells[:2], 0.9999), "not by 10 µs (50.00 %)")
-        self.assertEqual(record.width_for([(1, None)], 0.5), "—")
+    def test_crossing_brackets_and_solves_the_extension(self):
+        results = synthetic_results(("intact_fine", "intact"))
+        curve_map = record.curves(results, "intact")
+        subset = [c for c in curve_map.values() if c.key[3] == 8.09]
+        # Already there at the first sample: an upper bound only.
+        self.assertEqual(record.crossing([c for c in curve_map.values() if c.key[3] == 8.75], "nominal", 1.5, None, 0.5),
+                         "≤ 1 µs")
+        # Inside the pulse: the two samples around the crossing.
+        self.assertEqual(record.crossing(subset, "nominal", 1.5, None, 0.9999), "2 µs to 5 µs")
+        # Past the last sample: solved on the settled rate, not rounded up to the next protocol width.
+        curve = subset[0]
+        t = record.extended_crossing(curve, "E0+2", 1.5, None, 0.9999)
+        self.assertGreater(t, bench.WIDTHS_S[-1])
+        self.assertLess(t, 10.0)
+        self.assertAlmostEqual(M.initiate(record.damage_at(curve, t, "E0+2", 1.5, None), 1.5), 0.9999)
+        self.assertEqual(record.crossing(subset, "E0+2", 1.5, None, 0.9999), record.fmt_time(t))
+        self.assertTrue(record.crossing(subset, "variant B", 1.5, None, 0.9999).startswith("not by 100 s ("))
+
+    def test_a_partial_grid_certifies_no_full_grid_figure(self):
+        results = synthetic_results(("intact_fine", "intact"))
+        for rows in results.values():
+            for r in rows:
+                if (r["process"], r["temp"], r["vdd"]) != ("typical", -40, 3.0) or r["vpp"] != 8.09:
+                    r["status"] = "unverified"
+        text = record.render(dict(self.PROV, benches=["intact_fine", "intact"]), results, ["47"], {}, {}, record.params())
+        self.assertEqual(list(table_mismatches(text)), [])
+        (row, *_) = [line for line in lines(text, "| 8.09 V |") if "(1/60 corners)" in line]
+        self.assertEqual(row.count("(1/60 corners)"), 9)
+        (tail,) = lines(text, "| nominal | 1.5 | 2.997 | intact | 8.09 V |")
+        self.assertEqual(tail.count("incomplete grid; 1/60 corners measured: "), 3)
+        (compare,) = lines(text, "| 1.5 | 2.997 |")
+        self.assertIn("incomplete grid; 1/60 corners measured: ", compare)
+
+    def test_monte_carlo_covers_both_peer_states(self):
+        text = record.render(self.PROV, synthetic_results(bench.KINDS), ["47"], {}, {}, record.params())
+        for title in ("Monte Carlo check, intact peers.", "Monte Carlo check, 21 formed peers.",
+                      "Monte Carlo check, E0 + 2 MV/cm, 21 formed peers.", "Monte Carlo check, variant B, 21 formed peers."):
+            self.assertIn(title, text)
+        curve_map = record.curves(synthetic_results(bench.KINDS), "intact")
+        for c in curve_map.values():
+            c.tqs = {beta: M.draws(c.corner, beta) for beta in M.BETAS}
+        self.assertEqual(record.mc_agreement(curve_map, curve_map)[0], 2 * record.mc_agreement(curve_map)[0])
+
+    def test_record_body_drops_only_the_publication_footer(self):
+        self.assertEqual(record.record_body("body\n" + record.NOT_STORED), "body\n")
+        footer = record.stored_objects(Path("/r/m.json"), Path("/r"), [])
+        self.assertEqual(record.record_body("body\n" + footer), "body\n")
 
     def test_render_tables_and_checks(self):
         results = synthetic_results(bench.KINDS)
