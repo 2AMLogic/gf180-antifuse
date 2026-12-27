@@ -92,6 +92,11 @@ their "not sent" markers removed. The driver has changed since, so
 read disturb at the 1.8 V bound. It was run with
 `--benches dist read-intact --no-mc`.
 
+[`20261227-230836-621ed1b`](records/20261227-230836-621ed1b.md): `read-cold` 120/120 and
+`read-cold-tail` 120/120 in margin. First read from powered idle at most
+8.01 µs, the next at most 5.34 µs; 512 words at the first-read time take
+6.40 ms. It was run with `--benches read-cold read-cold-tail --no-mc`.
+
 ### Earlier record (superseded)
 
 [`20261227-144411-b5fac88`](records/20261227-144411-b5fac88.md) is of an older
