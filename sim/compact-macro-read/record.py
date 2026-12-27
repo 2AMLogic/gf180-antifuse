@@ -237,31 +237,67 @@ def phi(x):
     return 0.5 * (1 + math.erf(x / math.sqrt(2)))
 
 
+#: What a completed analysis establishes, and what it adds to earlier records.
+CLAIMS = {
+    "dist": "the trip point clears the 3.75σ filament tail and the unprogrammed leakage",
+    "mc": "it does so in every mismatch sample at the three Monte Carlo points",
+    "read": "a post-program word with formed peers reads correctly within 15 µs with the reference already conditioned",
+    "read-intact": "a word with intact peers reads correctly within 15 µs with the reference already conditioned",
+    "read-cold": "the first read from powered idle of an intact word returns it within 15 µs, as does the next",
+    "read-cold-tail": "the first read from powered idle of a 3.75σ bit among intact peers returns it within 15 µs, as does the next",
+}
+ADDS = {
+    "dist": "the DC sweep with the current at the trip",
+    "mc": "the mismatch Monte Carlo",
+    "read": "the formed-peer read sequence",
+    "read-intact": "the intact-peer read timing",
+    "read-cold": "the first-read timing from powered idle",
+    "read-cold-tail": "the first read of a tail bit from powered idle",
+}
+
+
+def ratio_limit(t):
+    return f"×{fmt(bench.T_RD_LIMIT / t, 3)}" if t > 0 else "—"
+
+
 def render(provenance, results, mc, versions, hashes, warnings, p):
     dist = results.get("dist", [])
     reads = {kind: results[kind] for kind in ("read", "read-intact") if results.get(kind)}
-    read = [r for rows in reads.values() for r in rows]
-    supplement = "read" not in provenance["benches"]
+    colds = {kind: results[kind] for kind in bench.COLD_KINDS if results.get(kind)}
+    read = [r for rows in [*reads.values(), *colds.values()] for r in rows]
     out = [f"# Compact macro read record {provenance['run']}", ""]
-    planned_rows = [results.get(kind, []) for kind in provenance["benches"]]
+    grid = 5 * len(bench.GRID_TEMPS_C) * len(bench.READ_SUPPLIES)
     samples = [x for rows in mc.values() for x in rows]
-    # The claim and the supersession follow from what this run verified: the
-    # whole grid of its benches and every planned sample, each in margin.
-    complete = (all(planned_rows)
-                and sum(map(len, planned_rows)) == len(planned_rows) * 5 * len(bench.GRID_TEMPS_C) * len(bench.READ_SUPPLIES)
-                and len(samples) == (len(bench.MC_POINTS) * bench.MC_N if provenance.get("mc") else 0)
-                and all(x["status"] == "pass" for rows in [*planned_rows, samples] for x in rows))
+
+    def done(rows, planned):
+        return len(rows) == planned and all(x["status"] == "pass" for x in rows)
+
+    # The claim and the supersession follow from the analyses this run
+    # completed: a bench's whole grid, or every Monte Carlo sample, in margin.
+    completed = [kind for kind in provenance["benches"] if done(results.get(kind, []), grid)]
+    if provenance.get("mc") and done(samples, len(bench.MC_POINTS) * bench.MC_N):
+        completed.append("mc")
+    complete = len(completed) == len(provenance["benches"]) + bool(provenance.get("mc"))
     if not complete:
-        passed = sum(x["status"] == "pass" for rows in [*planned_rows, samples] for x in rows)
+        passed = sum(x["status"] == "pass" for rows in [*(results.get(k, []) for k in provenance["benches"]), samples]
+                     for x in rows)
         out += [f"**Verdict: not established.** {passed} planned corners and samples of this run are verified in "
-                "margin, which is not the whole grid and Monte Carlo. The claim below is what the bench asks; "
-                "this record does not show that it holds over PVT.", ""]
+                "margin, which is not everything it planned. Only the analyses the claim below lists completed.", ""]
+    claims = [CLAIMS[name] for name in CLAIMS if name in completed]
+    added = [ADDS[name] for name in ADDS if name in completed]
+    if {"dist", "read", "mc"} <= set(completed):
+        supersedes = ("`20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
+                      "slices and the reference wired by the bench, and a −3σ filament formed in the read transient.")
+    elif added:
+        supersedes = (f"Nothing. This run supplements `{BASE_RECORD}` and the other records of this bench; "
+                      f"it adds {'; '.join(added)}.")
+    else:
+        supersedes = "Nothing: no analysis of this run completed in margin."
     out += [
-        "**Claim.** The 22-bit sense path of `design/compact_macro/compact_sense*.sch` reads the compact "
-        "macro's Candidate 1 cell under the PROPOSED read bias with a reference and clamp bias made from "
-        "`VDD` and `VSS` alone, and its trip point clears the filament tail and the unprogrammed leakage "
-        "over PVT; its self-timed read stays within the 15 µs `t_RD` of the organization record "
-        "(requirement 5 of #922; issue #928).", "",
+        "**Claim.** " + (("Over PVT, on the 22-bit sense path of `design/compact_macro/compact_sense*.sch` reading "
+                          "the compact macro's Candidate 1 cell under the PROPOSED read bias: " + "; ".join(claims)
+                          + " (requirement 5 of #922; issue #928).") if claims else
+                         "None: no analysis of this run completed in margin (issue #928)."), "",
         "**Netlist provenance.** Schematic: `design/compact_macro/compact_sense_reference.sch`, "
         "`compact_sense_slice.sch` and `compact_sense.sch`, netlisted by `klt netlist` into "
         "`design/netlists/compact_sense*.spice` (sha256 below) and included beside each deck. The array is "
@@ -269,23 +305,20 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         "([`sim/compact-macro-bias`](../compact-macro-bias/README.md)) with its two 1 V test sources "
         "removed; both records it rests on are PROPOSED. Working tree dirty at submission: "
         f"{'yes' if provenance['dirty'] else 'no'}.", "",
-        "**Statistical convention.** Two kinds of figure. The *deterministic* grid is 5 processes × "
+        "**Statistical convention.** The *deterministic* grid is 5 processes × "
         "4 temperatures (−40, 27, 85, 125 °C) × 3 logic supplies zipped with `VPP` off (0 V) and on "
-        "(8.5 V): 120 corners per bench. The *mismatch* figures come from `klt sim` `monte_carlo` "
-        f"{{n={bench.MC_N}, seed={bench.MC_SEED}, vary=\"mismatch\"}} at three PVT points, "
-        "`sw_stat_mismatch = 1` in the deck: the PDK's per-instance MOS mismatch on top of the named "
-        "corner. The PDK's resistor mismatch is disabled (`mis_r` = 0, klt `family_mismatch`), so the "
-        "reference resistor's mismatch is **not** sampled; its process spread is in the `res_*` corners. "
+        "(8.5 V): 120 corners per bench. " + (
+            "The *mismatch* figures come from `klt sim` `monte_carlo` "
+            f"{{n={bench.MC_N}, seed={bench.MC_SEED}, vary=\"mismatch\"}} at three PVT points, "
+            "`sw_stat_mismatch = 1` in the deck: the PDK's per-instance MOS mismatch on top of the named "
+            "corner. The PDK's resistor mismatch is disabled (`mis_r` = 0, klt `family_mismatch`), so the "
+            "reference resistor's mismatch is **not** sampled; its process spread is in the `res_*` corners. "
+            if provenance.get("mc") else "No mismatch Monte Carlo was run. ") +
         "The filament is forced: median 10 kΩ, ln σ 0.7 (`design/breakdown/breakdown_params.spice`, "
         "assumed). One cell in 11,264 is the 3.75σ one-sided quantile; the trip point is read as the σ "
         "at which DO falls in a DC sweep of the filament.", "",
         "**Timestamp / author.** Run ID above; issue #928.", "",
-        (f"**Supersedes.** Nothing. This run supplements `{BASE_RECORD}`, whose `read` bench (formed peers) and "
-         "mismatch Monte Carlo stand; it adds the intact-peer read timing and the current at the trip point."
-         if supplement and complete else
-         "**Supersedes.** `20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
-         "slices and the reference wired by the bench, and a −3σ filament formed in the read transient."
-         if complete else "**Supersedes.** Nothing: this run is incomplete or out of margin."), "",
+        "**Supersedes.** " + supersedes, "",
         "## 1. Corner matrix and counts", "",
         "| Bench | Stimulus | Planned | Pass | Over | Fail | Incomplete | Missing | Unverified |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|",
@@ -293,6 +326,8 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     stimulus = {
         "dist": "DC sweep of the addressed filament, −1 to 6.5σ in 0.05σ steps; the array held in its read state with 63 formed neighbours",
         "read-intact": "The `read` transient with the word's 20 peers intact",
+        "read-cold": "Supplies ramped with `RD` low, first read at 22 µs, next after 4.5 µs; addressed bit and peers intact",
+        "read-cold-tail": "As `read-cold`, the addressed bit formed at 3.75σ",
         "read": "Read with `VPP` off, read with it on, a 4 µs program pulse, read through the `VPP` fall and with the pin floating, a read started with the pin floating; 44.5 µs",
     }
     def cells(rows):
@@ -329,11 +364,16 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         lo_t, hi_t = magnitudes(ok, "ibit_3.75")
         lo_l, hi_l = magnitudes(ok, "ibit_leak")
         lo_i, hi_i = magnitudes(ok, "iref")
-        def least(num, den):
-            return min(((abs(r["values"][num]) / abs(r["values"][den]), r) for r in ok), key=lambda x: x[0])
+        def least(label, num, den):
+            """A ratio's table row; a zero denominator leaves it undefined at that corner."""
+            vals = [(abs(r["values"][num]) / abs(r["values"][den]), r) for r in ok if r["values"][den] != 0]
+            zero = len(ok) - len(vals)
+            note = f" ({zero} corner(s) undefined: `{den}` reads 0)" if zero else ""
+            if not vals:
+                return f"| {label} | undefined{note} | |"
+            v, r = min(vals, key=lambda x: x[0])
+            return f"| {label} | ×{fmt(v, 3)} least{note} | {corner(r)} |"
 
-        ratio, marg = least("ibit_trip", "ibit_leak"), least("ibit_3.75", "ibit_trip")
-        ref_ratio, ref_marg = least("iref", "ibit_leak"), least("ibit_3.75", "iref")
         lo_c, hi_c = magnitudes(ok, "ibit_trip")
         out += [
             "| Figure | Range over the grid | Corner of the worst |",
@@ -341,15 +381,15 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             f"| Trip point σ_trip | {fmt(lo_s['values']['strip'])} to {fmt(hi_s['values']['strip'])} | lowest at {corner(lo_s)} |",
             f"| Trip point as filament resistance | {sigma_to_r(lo_s['values']['strip']) / 1e3:.4g} kΩ to {sigma_to_r(hi_s['values']['strip']) / 1e3:.4g} kΩ | |",
             f"| Current of the 3.75σ filament | {fmt_a(lo_t['values']['ibit_3.75'])} to {fmt_a(hi_t['values']['ibit_3.75'])} | |",
-            f"| Margin of the 3.75σ filament to the trip, in current | ×{fmt(marg[0], 3)} least | {corner(marg[1])} |",
+            least("Margin of the 3.75σ filament to the trip, in current", "ibit_3.75", "ibit_trip"),
             f"| Margin of the 3.75σ filament to the trip, in σ | {fmt(lo_s['values']['strip'] - bench.SIGMA_TAIL, 3)} least | {corner(lo_s)} |",
             f"| Margin of the median filament (10 kΩ) to the trip, in σ | {fmt(lo_s['values']['strip'], 3)} | |",
             f"| Unprogrammed leakage `I_leak` | {fmt_a(lo_l['values']['ibit_leak'])} to {fmt_a(hi_l['values']['ibit_leak'])} | largest at {corner(hi_l)} |",
             f"| Reference current `I_ref` | {fmt_a(lo_i['values']['iref'])} to {fmt_a(hi_i['values']['iref'])} | {corner(lo_i)} to {corner(hi_i)} |",
             f"| Input current at the trip `I_trip` | {fmt_a(lo_c['values']['ibit_trip'])} to {fmt_a(hi_c['values']['ibit_trip'])} | |",
-            f"| Margin of the leakage to the trip, `I_trip / I_leak` | ×{fmt(ratio[0], 3)} least | {corner(ratio[1])} |",
-            f"| Reference-current ratio `I_3.75 / I_ref` (not the trip margin) | ×{fmt(ref_marg[0], 3)} least | {corner(ref_marg[1])} |",
-            f"| Reference-current ratio `I_ref / I_leak` (not the trip margin) | ×{fmt(ref_ratio[0], 3)} least | {corner(ref_ratio[1])} |",
+            least("Margin of the leakage to the trip, `I_trip / I_leak`", "ibit_trip", "ibit_leak"),
+            least("Reference-current ratio `I_3.75 / I_ref` (not the trip margin)", "ibit_3.75", "iref"),
+            least("Reference-current ratio `I_ref / I_leak` (not the trip margin)", "iref", "ibit_leak"),
             f"| Intact bit-line voltage `V_BL` | {fmt(extrema(ok, 'bl')[0]['values']['bl'])} to {fmt(extrema(ok, 'bl')[1]['values']['bl'])} V | |",
             "",
             "Under the assumed distribution a programmed cell reads unprogrammed with probability "
@@ -357,7 +397,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             f"{fmt(11264 * phi(-lo_s['values']['strip']), 3)} cells of the 11,264 expected per array at that corner. "
             "This is arithmetic on an assumed spread, not a measured yield.", ""]
     else:
-        out += ["No `dist` corner completed.", ""]
+        out += ["No `dist` corner completed." if "dist" in provenance["benches"] else "`dist` was not run.", ""]
     out += ["### Mismatch Monte Carlo", "",
             "Per sample: σ_trip, `I_ref` and `I_leak`. Spread is the sample standard deviation.", "",
             "| Point | n read | σ_trip mean ± σ | σ_trip min | σ_trip max | I_ref mean | I_leak max | Not in margin, of planned |",
@@ -383,9 +423,10 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "loading it: the sense path's share of the organization record's 15 µs, the DOUT latch and `BUSY` "
             "being #932's. Each read window is 7 µs; DO is read when `RDY` rises and at the window's end, and "
             "must agree. Reads 1 and 2 are of the addressed bit intact, reads 3 and 4 of it formed at the "
-            "3.75σ filament. `read` has 20 formed peers at 10 kΩ and one intact peer; `read-intact` has all "
+            "3.75σ filament. The reference is already conditioned in `read` and `read-intact` (the run "
+            "starts with `RD` high); the first read from powered idle is the `read-cold` benches'. `read` has 20 formed peers at 10 kΩ and one intact peer; `read-intact` has all "
             "21 peers intact. Delay depends on word contents; mixtures between these two are not run.", ""]
-    rok = graded(read)
+    rok = graded([r for rows in reads.values() for r in rows])
     if rok:
         out += ["| Bench | `t_RD` least | `t_RD` greatest | Corner of the greatest | Against 15 µs | 512 such words + 4.5 µs each |",
                 "|---|---|---|---|---:|---:|"]
@@ -397,7 +438,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             order = lambda x: (x[0], key(x[1]), x[2])
             tmin, tmax = min(tr, key=order), max(tr, key=order)
             out.append(f"| `{kind}` | {fmt_t(tmin[0])} | {fmt_t(tmax[0])} | {corner(tmax[1])}, read {tmax[2]} | "
-                       f"×{fmt(bench.T_RD_LIMIT / tmax[0], 3)} | {512 * (tmax[0] + 4.5e-6) * 1e3:.4g} ms |")
+                       f"{ratio_limit(tmax[0])} | {512 * (tmax[0] + 4.5e-6) * 1e3:.4g} ms |")
         on = [r for r in rok if r["vpp"] > 0]
         out += ["",
                 f"Over the {len(rok)} read transients: DO of the addressed bit agrees between `VPP` off and on at "
@@ -408,15 +449,37 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                 f"{sum(1 for r in on if r['values']['do0_rdy_4'] > 2.0 and r['values']['do2_rdy_4'] < 1.0)}/{len(on)}. "
                 f"The pin rests at {fmt_d(min(abs(r['values']['rail_float']) for r in rok))} to "
                 f"{fmt_d(max(abs(r['values']['rail_float']) for r in rok))} V when left floating.", ""]
+    elif any(k in provenance["benches"] for k in ("read", "read-intact")):
+        out += ["No conditioned-reference read corner completed.", ""]
     else:
-        out += ["No `read` corner completed.", ""]
+        out += ["The conditioned-reference read benches were not run.", ""]
+    if colds:
+        out += ["### First read from powered idle", "",
+                "`VDD` ramps from 0 in 2 µs and `VPP` after it, with `RD` low; `RD` rises at 22 µs and is held "
+                "for the whole 15 µs, falls for 4.5 µs and rises again. Peers intact. The 512-word figure "
+                "charges every word the slower of the two reads, so it assumes no conditioning from an "
+                "earlier read.", "",
+                "| Bench | First `t_RD` greatest | Next `t_RD` greatest | Corner of the greatest | Against 15 µs | "
+                "512 words at the greatest + 4.5 µs each |", "|---|---|---|---|---:|---:|"]
+        for kind, rows in colds.items():
+            vals = graded(rows)
+            if not vals:
+                out.append(f"| `{kind}` | not measured | | | | |")
+                continue
+            first = extrema(vals, "trd_1")[1]
+            nxt = extrema(vals, "trd_2")[1]
+            worst, at = max((first["values"]["trd_1"], first), (nxt["values"]["trd_2"], nxt), key=lambda x: x[0])
+            out.append(f"| `{kind}` | {fmt_t(first['values']['trd_1'])} | {fmt_t(nxt['values']['trd_2'])} | {corner(at)} | "
+                       f"{ratio_limit(worst)} | {512 * (worst + 4.5e-6) * 1e3:.4g} ms |")
+        out.append("")
 
     # 4. Terminal ratings.
     out += ["## 4. Sense devices within their ratings", "",
             "Every pair of every device of the three slices with distinct stimuli and the reference inside the 22-slice bank, "
             "each sense input also carrying its seven disabled column switches, "
-            "as an absolute voltage over the whole `read` transient: the read, the pulse with the word "
-            "selected and the plate at `VPP`, the release, the `VPP` fall and the pin floating. Every "
+            "as an absolute voltage over each whole transient this run made: in `read` and `read-intact` "
+            "the pulse with the word selected and the plate at `VPP`, the release, the `VPP` fall and the pin "
+            "floating; in the `read-cold` benches the power-up and the two reads. Every "
             "sense device is a 6 V one; the screen is 6 V. The parent's own devices are the bias "
             "record's.", ""]
     limit_names = [n for n in (rok[0]["values"] if rok else {}) if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
@@ -434,7 +497,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         out += ["", ("Over a screen: " + ", ".join(f"{n} at {corner(r)}" for n, r in over[:10]) if over
                      else "No pair of any sense device reaches its screen at any completed corner."), ""]
     else:
-        out += ["No completed `read` corner to grade.", ""]
+        out += ["No completed read transient to grade.", ""]
 
     # 5. Read disturb and retention.
     tox = p["c1_bd_tox"][0]
@@ -465,8 +528,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     out += ["## 6. Model limits and what is not established", "",
             "- The filament median, spread and the log-normal shape are assumed "
             "(`breakdown_params.spice`); the bench forces them. The programmed resistance a programming "
-            "pulse leaves depends on the compliance: the bias record's limiter gives at least 105 µA "
-            "into a short and 83 to 144 kΩ in series, with up to 371 µA reaching the addressed filament "
+            "pulse leaves depends on the compliance: the bias record's limiter is 83 to 144 kΩ in series, "
+            "which gives as little as 59.8 µA into a short (ss −40 °C 3.6/8.75 V, word selected, peers "
+            "intact), with up to 371 µA reaching the addressed filament "
             "when 21 neighbours are formed and less for the first bit of a word; the distribution is "
             "quoted at that limiter and not at the 10 µA of the earlier warning.",
             "- The unprogrammed leakage is the stock PDK model's single value: junction and subthreshold "
@@ -506,6 +570,21 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             else:
                 out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | | | | | | | | | "
                            f"{r['status']}{(' ' + str(r['worker_pdk'])) if r.get('worker_pdk') else ''} |")
+        out.append("")
+    for kind, rows in colds.items():
+        out += [f"### `{kind}`", "",
+                "| Process | °C | VDD | VPP | t_RD first | t_RD next | IREFG before first V | IREFG before next V | DO bit at RDY | DO bit next | Worst sense pair V | Status |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+        for r in sorted(rows, key=key):
+            v = r.get("values", {})
+            head = f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | "
+            status = r["status"] + ((" " + ", ".join(r["failed"])) if r.get("failed") else "")
+            if v:
+                w = max((v[n] for n in v if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))), default=None)
+                out.append(head + f"{fmt_t(v.get('trd_1'))} | {fmt_t(v.get('trd_2'))} | {fmt(v.get('irefg_1'))} | "
+                           f"{fmt(v.get('irefg_2'))} | {fmt(v.get('do0_rdy_1'))} | {fmt(v.get('do0_rdy_2'))} | {fmt(w)} | {status} |")
+            else:
+                out.append(head + f"| | | | | | | {r['status']}{(' ' + str(r['worker_pdk'])) if r.get('worker_pdk') else ''} |")
         out.append("")
     for kind, read in reads.items():
         out += [f"### `{kind}`", "", "| Process | °C | VDD | VPP | t_RD 1 µs | t_RD 2 µs | t_RD 3 µs | t_RD 4 µs | DO 1 | DO 2 | DO 3 | DO 4 | DO intact 4 | DO peer (worst) | V_BL 1 | Worst sense pair V | Status |",

@@ -82,7 +82,18 @@ T_RD_LIMIT = 15e-6
 SCREENS = {"nfet_06v0": 6.0, "pfet_06v0": 6.0, "ppolyf_u_1k_6p0": 6.0, "cap_mim_2f0_m2m3_noshield": None}
 #: ``read`` and ``read-intact`` are the same transient with the selected
 #: word's 20 peers formed or intact: the read time depends on word contents.
-KINDS = ("read", "read-intact", "dist")
+#: ``read-cold`` and ``read-cold-tail`` are the first read from powered idle:
+#: the supplies ramp with ``RD`` low, the reference bias has not been charged
+#: by an earlier read, the word's peers are intact (the slower word) and the
+#: addressed bit is intact or formed at the 3.75 sigma tail.
+COLD_KINDS = ("read-cold", "read-cold-tail")
+KINDS = ("read", "read-intact", *COLD_KINDS, "dist")
+#: Cold bench, in us: VDD ramps first, then ``VPP``; the first read's window is
+#: the whole 15 us limit; the second follows 4.5 us with ``RD`` low.
+COLD_VDD_UP = 2.0
+COLD_VPP = (3.0, 5.5)
+COLD_EDGES = (22.0, 41.5)
+COLD_ENDS = (37.0, 48.5)
 #: Mismatch Monte Carlo (klt ``monte_carlo``, vary=mismatch): the reference
 #: and comparison spread at three PVT points: nominal, slow cold low, fast hot
 #: high with ``VPP`` on.
@@ -92,6 +103,7 @@ MC_N, MC_SEED = 100, 20261227
 IN_FLIGHT = 10
 SUBMIT_BUDGET_S = 5400
 TRAN_TIMEOUT_S = 240
+COLD_TIMEOUT_S = 900
 
 
 def pwl(points):
@@ -124,6 +136,24 @@ def read_stimulus(peers_intact=False):
         f"Vused used 0 {0 if peers_intact else 1}",
         f"Vgfil gfil 0 {pwl([(0, 0), (FORM_AT, 0), (FORM_AT + 0.01, 1 / RF_TAIL)])}",
     ]
+
+
+def cold_stimulus(tail):
+    """Power up with ``RD`` low, wait, read, release for 4.5 us, read again."""
+    (e1, e2), (end1, end2) = COLD_EDGES, COLD_ENDS
+    lines = read_stimulus(True)
+    swap = {
+        "Evdd": ["Vpup pup 0 " + pwl([(0, 0), (COLD_VDD_UP, 1)]), "Bvdd vdd 0 V='v(pin)*v(pup)'"],
+        "Vramp": ["Vramp ramp 0 " + pwl([(0, 0), (COLD_VPP[0], 0), (COLD_VPP[1], 1)])],
+        "Vconnect": ["Vconnect connected 0 1"],
+        "Vsel": ["Vsel sel 0 0"],
+        "Vr": ["Vr r 0 " + pwl([(0, 0), (e1, 0), (e1 + 0.02, 1), (end1, 1), (end1 + 0.02, 0),
+                                (e2, 0), (e2 + 0.02, 1), (end2, 1), (end2 + 0.02, 0)])],
+        "Vrst": ["Vrst rst 0 1"],
+        "Vearly": ["Vearly early 0 1"],
+        "Vgfil": [f"Vgfil gfil 0 {1 / RF_TAIL if tail else 0:g}"],
+    }
+    return [new for line in lines for new in swap.get(line.split()[0], [line])]
 
 
 def dist_stimulus():
@@ -216,6 +246,7 @@ OFF_COLUMNS = 7
 TAPS = ("blsense", "inhsense", "intsense")
 #: Monitored instances whose stimulus is distinct, per bench.
 MONITORED = {"read": ("Xs0", "Xs1", "Xs2", "Xref"), "read-intact": ("Xs0", "Xs1", "Xs2", "Xref"),
+             "read-cold": ("Xs0", "Xs1", "Xs2", "Xref"), "read-cold-tail": ("Xs0", "Xs1", "Xs2", "Xref"),
              "dist": ("Xs0", "Xs1", "Xref")}
 #: Columns of the word the parent copies from its one formed peer.
 PEER_COPIES = 20
@@ -305,7 +336,9 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
     )
     lines = body.splitlines()
     replace_block(lines, bench.stimulus("dc" if analysis == "dc" else "tran"),
-                  dist_stimulus() if analysis == "dc" else read_stimulus(kind == "read-intact"))
+                  dist_stimulus() if analysis == "dc" else
+                  cold_stimulus(kind == "read-cold-tail") if kind in COLD_KINDS else
+                  read_stimulus(kind == "read-intact"))
     for source in TEST_SOURCES:
         replace_block(lines, [source], [])
     if mc:
@@ -370,6 +403,19 @@ def deck(process, kind, variant_dir, backend="batch", temperatures=None, point=N
         # The bit current at that crossing: the current margins are to this.
         measure("ibit_trip", f"FIND i(vsin0) WHEN v(do0)={EDGE_V:g} FALL=1", "A")
         request["analysis"] = {"kind": "dc", "args": f"vstate {SWEEP[0]} {SWEEP[1]} {SWEEP[2]}"}
+    elif kind in COLD_KINDS:
+        measure("used", f"FIND v(used) AT={COLD_EDGES[0]:g}u")
+        measure("tail", f"FIND v(gfil) AT={COLD_EDGES[0]:g}u")
+        for k, (edge, end) in enumerate(zip(COLD_EDGES, COLD_ENDS), start=1):
+            # TD keeps a power-up glitch on RDY out of the edge count.
+            after = f"TD={edge - 0.1:g}u"
+            measure(f"trd_{k}", f"TRIG v(rd) VAL={EDGE_V:g} RISE=1 {after} TARG v(rdy) VAL={EDGE_V:g} RISE=1 {after}", "s")
+            measure(f"irefg_{k}", f"FIND v({IREFG}) AT={edge - 0.01:g}u")
+            for b in (0, 1, 2):
+                measure(f"do{b}_rdy_{k}", f"FIND v(do{b}) WHEN v(rdy)={EDGE_V:g} RISE=1 {after}")
+                measure(f"do{b}_{k}", f"FIND v(do{b}) AT={end:g}u")
+        request["analysis"] = {"kind": "tran", "args": f"5n {COLD_ENDS[-1] + 0.5:g}u"}
+        request["options"]["timeout_s"] = COLD_TIMEOUT_S
     else:
         # The word pattern of the deck, read back: 1 formed peers, 0 intact.
         measure("used", f"FIND v(used) AT={R1_ON:g}u")
@@ -432,6 +478,16 @@ def grade_corner(c, request, limits):
 
 def electrical_checks(analysis, v):
     """``(name, violated)`` of every electrical requirement on one corner's readings."""
+    if analysis == "tran" and "tail" in v:   # the cold-start benches
+        reads = range(1, len(COLD_EDGES) + 1)
+        formed = v["tail"] > 0
+        checks = [(f"trd_{k} > 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in reads]
+        checks += [(f"trd_{k} not positive", v[f"trd_{k}"] <= 0) for k in reads]
+        both = [(k, s) for k in reads for s in ("", "_rdy")]
+        checks += [("formed bit read as unprogrammed", formed and any(v[f"do0{s}_{k}"] < 2.0 for k, s in both)),
+                   ("intact bit read as programmed", not formed and any(v[f"do0{s}_{k}"] > 1.0 for k, s in both)),
+                   ("intact peer read as programmed", any(v[f"do{b}{s}_{k}"] > 1.0 for b in (1, 2) for k, s in both))]
+        return checks
     if analysis == "tran":
         checks = [(f"trd_{k} > 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in READS_PER_RUN]
         checks += [(f"trd_{k} not positive", v[f"trd_{k}"] <= 0) for k in READS_PER_RUN]
@@ -452,7 +508,10 @@ def electrical_checks(analysis, v):
         return checks
     return [("3.75 sigma tail read as unprogrammed", v["do_3.75"] < 2.0 or v["strip"] < SIGMA_TAIL),
             ("unprogrammed bit read as programmed", v["do_leak"] > 1.0),
-            ("median filament read as unprogrammed", v["do1"] < 2.0)]
+            ("median filament read as unprogrammed", v["do1"] < 2.0),
+            # Margins divide by these; a zero leakage reading is legitimate.
+            ("trip current reads zero", v["ibit_trip"] == 0),
+            ("reference current reads zero", v["iref"] == 0)]
 
 
 def corner_key(c):

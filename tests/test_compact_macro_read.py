@@ -168,11 +168,21 @@ class Decks(unittest.TestCase):
             body, request, _ = self.deck(kind)
             for m in request["measurements"]:
                 name = m["name"]
-                want = ("A" if name.startswith(("ibit", "iref")) else "s" if name.startswith("trd")
+                want = ("A" if name.startswith(("ibit", "iref_")) or name == "iref" else "s" if name.startswith("trd")
                         else "sigma" if name == "strip" else "V")
                 self.assertEqual(m["unit"], want, name)
         self.assertIn(f"{1 / bench.RF_TAIL:g}", one(self.deck("read")[0], "Vgfil "))
         self.assertAlmostEqual(bench.RF_TAIL, 138e3, delta=1e3)
+
+    def test_cold_bench_powers_up_with_the_read_released(self):
+        for kind, gfil in (("read-cold", 0.0), ("read-cold-tail", 1 / bench.RF_TAIL)):
+            body, request, _ = self.deck(kind)
+            self.assertEqual(lines(body, "Evdd "), [])
+            self.assertEqual(one(body, "Bvdd "), "Bvdd vdd 0 V='v(pin)*v(pup)'")
+            self.assertTrue(one(body, "Vr r 0 PWL(0u 0 22u 0 22.02u 1 37u 1"))
+            self.assertAlmostEqual(float(one(body, "Vgfil ").split()[-1]), gfil, places=9)
+            self.assertTrue(one(body, "Vused used 0 0"))
+            self.assertGreaterEqual(bench.COLD_ENDS[0] - bench.COLD_EDGES[0], bench.T_RD_LIMIT * 1e6)
 
     def test_dist_sweep_reads_the_trip_point_and_the_leakage(self):
         body, request, _ = self.deck("dist")
@@ -212,8 +222,20 @@ class Grading(unittest.TestCase):
             base.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3, "do2": 0.0})
         return base
 
+    def test_cold_checks_the_data_and_the_time(self):
+        for kind, tail in (("read-cold", 0.0), ("read-cold-tail", 1 / bench.RF_TAIL)):
+            _, request, limits = bench.deck("typical", kind, VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), False)
+            good = {m["name"]: 1.0 for m in request["measurements"]}
+            good.update({"tail": tail, "used": 0.0, "trd_1": 8e-6, "trd_2": 5e-6})
+            good.update({f"do{b}{s}_{k}": 3.3 if b == 0 and tail else 0.0
+                         for b in (0, 1, 2) for s in ("", "_rdy") for k in (1, 2)})
+            row_of = lambda v: record.decode(request, limits, fake_result(request, lambda *c: v), "local")[0]
+            self.assertEqual(row_of(good)["status"], "pass", row_of(good).get("failed"))
+            self.assertIn("trd_1 > 15 us", row_of({**good, "trd_1": 16e-6})["failed"])
+            self.assertEqual(row_of({**good, "do0_rdy_1": 0.0 if tail else 3.3})["status"], "fail")
+
     def test_passing_and_failing_corners(self):
-        for kind in bench.KINDS:
+        for kind in [k for k in bench.KINDS if k not in bench.COLD_KINDS]:
             body, request, limits = bench.deck("typical", kind, VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), False)
             result = fake_result(request, lambda *c: self.values(request))
             rows = record.decode(request, limits, result, "local")
@@ -362,6 +384,51 @@ class Record(unittest.TestCase):
         self.assertIn("`VCLAMP = VDD / 2` ≤ 1.8 V", text)
         self.assertAlmostEqual(record.damage_rate(1.3, p) * record.TEN_YEARS_S, 2.525e-11, places=13)
         self.assertEqual(record.sigma_to_r(0.0), 1e4)
+
+    def only(self, benches, values):
+        """A render of the whole grid of ``benches``, every corner passing, no Monte Carlo."""
+        grid = [(p, t, v, a) for p in ("typical", "ff", "ss", "fs", "sf") for t in bench.GRID_TEMPS_C
+                for v, a in bench.READ_SUPPLIES]
+        results = {k: [row(*c, dict(values[k])) for c in grid] for k in benches}
+        provenance = {"run": "20261227-000000-abcdef1", "benches": list(benches), "mc": False,
+                      "temperatures_c": bench.GRID_TEMPS_C, "dirty": False, "models": {}, "netlists": {},
+                      "klt": "0.10.1", "revision": "f6eeac7"}
+        text = record.render(provenance, results, {}, [], {}, {}, record.params())
+        self.assertEqual(list(table_mismatches(text)), [])
+        return text
+
+    def bench_values(self):
+        dist = {"strip": 5.5, "ibit_leak": -6e-12, "iref": 6e-7, "ibit_trip": -6e-7, "ibit_3.75": -2e-6, "bl": 1.0}
+        read = {**{f"trd_{k}": 5e-6 for k in (1, 2, 3, 4)}, **{f"do{b}{s}_{k}": 0.0 for b in (0, 1, 2)
+                for s in ("", "_rdy") for k in (1, 2, 3, 4)}, "do0_3a": 0.0, "rail_float": 0.01}
+        cold = {"trd_1": 8e-6, "trd_2": 5e-6}
+        return {"dist": dist, "read": read, "read-intact": read, "read-cold": cold, "read-cold-tail": cold}
+
+    def test_a_partial_run_claims_only_what_it_ran(self):
+        values = self.bench_values()
+        for benches in (["dist"], ["read"], ["read-intact"], ["read-cold"], ["dist", "read-intact"]):
+            text = self.only(benches, values)
+            claim = next(ln for ln in text.splitlines() if ln.startswith("**Claim.**"))
+            for name, words in record.CLAIMS.items():
+                self.assertEqual(words in claim, name in benches, (benches, name))
+            self.assertIn("**Supersedes.** Nothing. This run supplements", text)
+            self.assertNotIn("Verdict: not established", text)
+            self.assertNotIn("No `read` corner completed", text)
+            self.assertNotIn("No `dist` corner completed", text)
+            self.assertEqual("current at the trip" in text.split("## 1.")[0], "dist" in benches)
+        self.assertIn("| `read-cold` | 8 µs | 5 µs |", self.only(["read-cold"], values))
+        self.assertIn("| 6.4 ms |", self.only(["read-cold"], values))
+
+    def test_zero_denominators_keep_the_ledger(self):
+        for name in ("ibit_leak", "ibit_trip", "iref"):
+            values = self.bench_values()
+            values["dist"][name] = 0.0
+            text = self.only(["dist"], values)
+            self.assertIn("undefined (120 corner(s) undefined", text)
+            self.assertIn("## 8. Ledger", text)
+        values = self.bench_values()
+        values["read"] = {**values["read"], **{f"trd_{k}": 0.0 for k in (1, 2, 3, 4)}}
+        self.assertIn("| `read` | 0 µs | 0 µs |", self.only(["read"], values))
 
     def test_stored_files_skip_the_committed_netlist_copies(self):
         import tempfile
