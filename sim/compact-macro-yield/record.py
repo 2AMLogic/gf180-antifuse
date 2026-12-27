@@ -8,11 +8,14 @@ can resolve, and writes the record once. The arithmetic is ``model.py``.
 """
 
 import argparse
+import bisect
+import csv
 import json
 import math
 import re
 import statistics
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,7 +39,6 @@ CROSS_WIDTHS = (1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3
 WIDTHS = (*M.PROTOCOL_WIDTHS_S[:6], bench.WIDTHS_S[-1], 10.0, 100.0)
 WIDTH_LABELS = ("1 µs", "10 µs", "100 µs", "1 ms", "10 ms", "100 ms", "1 s", "10 s", "100 s")
 VPP_PIN = (8.09, 8.49, 8.75)
-PLANNED_PER_BENCH = 180
 
 
 def params():
@@ -344,10 +346,11 @@ def fmt_time(t):
 
 
 def reconstruction_error(curve_map):
-    """``((max ratio at or beyond 1 µs, at), (max ratio below 1 µs, at))`` of the rebuilt committed-gamma
-    integral against the deck's, over the fine samples."""
+    """``((max ratio at or beyond 1 µs, at, compared), (max ratio below 1 µs, at, compared))`` of the
+    rebuilt committed-gamma integral against the deck's, over the fine samples."""
     m = M.model("nominal", 1.5)
     worst, where, early, early_at = 0.0, None, 0.0, None
+    late_n = early_n = 0
     for c in curve_map.values():
         times, volts, deck, widths = [], [], [], []
         for w in bench.WIDTHS_S:
@@ -363,16 +366,17 @@ def reconstruction_error(curve_map):
         for w, r, d in zip(widths, recon, deck):
             if d <= 1e-9:
                 continue
+            late_n, early_n = late_n + (w >= 1e-6), early_n + (w < 1e-6)
             if w >= 1e-6 and abs(r / d - 1) > worst:
                 worst, where = abs(r / d - 1), (c, w)
             if w < 1e-6 and abs(r / d - 1) > early:
                 early, early_at = abs(r / d - 1), (c, w)
-    return (worst, where), (early, early_at)
+    return (worst, where, late_n), (early, early_at, early_n)
 
 
 def steady_state_check(curve_map):
-    """``(max relative error, at)`` of the long benches' last two decades against the settled rate."""
-    worst, where = 0.0, None
+    """``(max relative error, at, compared)`` of the long benches' last two decades against the settled rate."""
+    worst, where, compared = 0.0, None, 0
     m = M.model("nominal", 1.5)
     for c in curve_map.values():
         a, b = c.damage(0.1), c.damage(0.5)
@@ -380,13 +384,17 @@ def steady_state_check(curve_map):
             continue
         slope = (b - a) / 0.4
         expect = M.rate(c.v_ss, m)
-        if expect > 0 and abs(slope / expect - 1) > worst:
+        if expect <= 0:
+            continue
+        compared += 1
+        if where is None or abs(slope / expect - 1) > worst:
             worst, where = abs(slope / expect - 1), c
-    return worst, where
+    return worst, where, compared
 
 
 def constant_field_check(curve_map):
-    """``(min, max)`` of D(1 s) / (t50(v_ss)^-1 x 1 s): the constant-field limit with the settling added."""
+    """``(min, max, compared)`` of D(1 s) / (t50(v_ss)^-1 x 1 s): the constant-field limit with the settling
+    added."""
     ratios = []
     m = M.model("nominal", 1.5)
     for c in curve_map.values():
@@ -394,7 +402,7 @@ def constant_field_check(curve_map):
         if d is None or c.v_ss is None:
             continue
         ratios.append(d / (M.rate(c.v_ss, m) * bench.WIDTHS_S[-1]))
-    return (min(ratios), max(ratios)) if ratios else (None, None)
+    return (min(ratios), max(ratios), len(ratios)) if ratios else (None, None, 0)
 
 
 def model_bench(results):
@@ -422,12 +430,6 @@ def extrema(pairs, select=lambda r: True, value=lambda r: r):
     return (min(vals, key=lambda x: x[0])[1], max(vals, key=lambda x: x[0])[1])
 
 
-NOT_STORED = (
-    "\n**Raw files not stored.** The upload to the artifact store failed, so this record has no "
-    "stored-objects manifest; the deck and report hashes above cannot be checked against stored files.\n"
-)
-
-
 def stored_objects(manifest, repo_root, objects):
     return (
         f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
@@ -438,22 +440,59 @@ def stored_objects(manifest, repo_root, objects):
 
 def record_body(text):
     """A committed record without the raw-files footer that publication appended."""
-    for marker in ("\n[Stored objects](", NOT_STORED[:30]):
-        text = text.split(marker)[0]
-    return text
+    return text.split("\n[Stored objects](")[0]
 
 
 def publish(content, path, run_id, root, repo_root):
-    """Store the raw files and write the record once, stored or not."""
-    try:
-        objects = evidence_store.publish_run(HERE.name, run_id, root, repo_root)
-    except evidence_store.EvidenceCleanupError:
-        raise
-    except evidence_store.EvidenceStoreError:
-        report.write_once(path, content + NOT_STORED)
-        raise
+    """Store the raw files, then write the record once.
+
+    A failed upload writes nothing, so the same run ID can be published again.
+    """
+    objects = evidence_store.publish_run(HERE.name, run_id, root, repo_root)
     manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
     report.write_once(path, content + stored_objects(manifest, repo_root, objects))
+
+
+def recover(run_id, repo_root, paths):
+    """The record of an already stored run, from its manifest and stored inputs.
+
+    Finishes a publication that stored the run and stopped before the record
+    was written. Nothing is uploaded or submitted.
+    """
+    manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = evidence_store.fetch_run(HERE.name, run_id, repo_root, dest=Path(tmp) / run_id)
+        content = render(*load(root, paths), params())
+    return content + stored_objects(manifest, repo_root, json.loads(manifest.read_text())["entries"])
+
+
+CORNER_COLUMNS = (
+    "state", "e0_case", "beta", "gamma_dec_per_mvcm", "process", "temp_c", "vdd_v", "vpp_v", "width_s",
+    "damage", "p_initiate", "mc_successes", "mc_trials",
+)
+
+
+def corner_rows(results, temps):
+    """Every corner, state, model and tabulated width: damage, probability and Monte Carlo count.
+
+    Probabilities are fractions here, not per cent. A corner without a reading
+    keeps its row, with empty damage and probability and no trials.
+    """
+    for state in ("intact", "peers"):
+        for c in curves(results, state, temps).values():
+            tqs = {beta: sorted(M.draws(c.corner, beta)) for beta in M.BETAS}
+            for e0_case in M.E0_CASES:
+                for beta in M.BETAS:
+                    for g in (None, *M.GAMMA_DEC[1:]):
+                        for width in WIDTHS:
+                            d = damage_at(c, width, e0_case, beta, g)
+                            yield (
+                                state, e0_case, beta, M.committed_decades() if g is None else g, *c.key, width,
+                                "" if d is None else d,
+                                "" if d is None else M.initiate(d, beta),
+                                0 if d is None else bisect.bisect_right(tqs[beta], d),
+                                0 if d is None else len(tqs[beta]),
+                            )
 
 
 def yield_rows(curve_map, e0_case, beta, gamma_dec):
@@ -609,7 +648,10 @@ def crossing(subset, e0_case, beta, gamma_dec, target):
     if worst <= longest:
         return partial(fmt_time(worst), len(times), len(subset))
     at_longest = min(M.initiate(damage_at(c, longest, e0_case, beta, gamma_dec), beta) for _, c in times)
-    return partial(f"not by {fmt_time(longest)} ({fmt_p(at_longest)})", len(times), len(subset))
+    return partial(
+        f"{fmt_time(worst)} (beyond the {longest:g} s interface; {fmt_p(at_longest)} at {longest:g} s)",
+        len(times), len(subset),
+    )
 
 
 def partial(text, have, requested):
@@ -647,18 +689,26 @@ def corner_of(c):
 
 def resolution_table(curve_map, title):
     """Fine against long damage over the shared 200 µs where the damage is material."""
-    pairs = [(c, c.resolution) for c in curve_map.values() if c.resolution is not None]
-    if not pairs:
-        return [f"**{title}** No corner has both benches.", ""]
-    worst = max(pairs, key=lambda x: x[1][0])
-    at_1u = [c.resolution_1u for c in curve_map.values() if c.resolution_1u is not None]
+    both = [c for c in curve_map.values() if c.source == "fine to 200 µs, long beyond"]
+    if not both:
+        return [f"**{title}** Unavailable: no corner has both benches.", ""]
+    pairs = [(c, c.resolution) for c in both if c.resolution is not None]
+    at_1u = [c.resolution_1u for c in both if c.resolution_1u is not None]
+    if at_1u:
+        first = (f"at 1 µs the long bench's 1 ms step over-reads the fine bench's damage by at most "
+                 f"{fmt(100 * max(at_1u), 3)} % ({len(at_1u)} corners with a damage above 0.01 there)")
+    else:
+        first = "the check at 1 µs is unavailable (no corner has a damage above 0.01 there)"
+    if pairs:
+        worst = max(pairs, key=lambda x: x[1][0])
+        rest = (f"at any shared sample of the first 200 µs with a damage above 0.01 the two differ by at most "
+                f"{fmt(100 * worst[1][0], 3)} % ({len(pairs)} corners; {fmt_time(worst[1][1])}, {corner_of(worst[0])})")
+    else:
+        rest = "the check over the first 200 µs is unavailable (no shared sample has a damage above 0.01)"
     return [
-        f"**{title}** Over the {len(pairs)} corners with both benches the long bench's 1 ms step over-reads "
-        f"the fine bench's damage at 1 µs by at most {fmt(100 * max(at_1u), 3)} %, and at any shared sample "
-        f"of the first 200 µs with a damage above 0.01 by at most {fmt(100 * worst[1][0], 3)} % "
-        f"({fmt_time(worst[1][1])}, {corner_of(worst[0])}). The step misses part of the edge, where the rate "
-        "turns over decades in 100 ns. The curves above take those samples from the fine bench and the long "
-        "bench's growth beyond 200 µs.",
+        f"**{title}** Over the {len(both)} corners with both benches, {first}; {rest}. The long bench's step "
+        "misses part of the edge, where the rate turns over decades in 100 ns. The curves above take those "
+        "samples from the fine bench and the long bench's growth beyond 200 µs.",
         "",
     ]
 
@@ -671,6 +721,8 @@ def render(provenance, results, versions, hashes, warnings, P):
             c.tqs = {beta: M.draws(c.corner, beta) for beta in M.BETAS}
     g = M.committed_decades()
     planned = planned_per_bench(provenance)
+    per_pin = planned // len(VPP_PIN)
+    temp_list = ", ".join(f"{t:g}".replace("-", "−") for t in sorted(temps))
     counts = ledger(results, bench.KINDS, planned)
     missing = missing_list(results, bench.KINDS, planned)
     out = [
@@ -693,8 +745,8 @@ def render(provenance, results, versions, hashes, warnings, P):
         "",
         "## 1. Grid and ledgers",
         "",
-        "Each bench crosses typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C with the nine zipped VDD/VPP "
-        "pairs 3.0, 3.3 and 3.6 V against 8.09, 8.49 and 8.75 V: 180 corners. The pulse is 1 s of `PROG` high, "
+        f"Each bench crosses typical, ff, ss, fs and sf at {temp_list} °C with the nine zipped VDD/VPP "
+        f"pairs 3.0, 3.3 and 3.6 V against 8.09, 8.49 and 8.75 V: {planned} corners. The pulse is 1 s of `PROG` high, "
         "the protocol's first-pulse maximum; 10 s and 100 s are extended from the settled rate.",
         "",
         "| Bench | State or change | Measured | Incomplete or unverified | Missing | Planned |",
@@ -781,9 +833,12 @@ def render(provenance, results, versions, hashes, warnings, P):
     out += [
         "## 4. Yield against width: committed E0, β = 1.5, committed γ",
         "",
-        "Worst corner over each pin's 60 corners (five processes, four temperatures, three VDD). A dash is no "
+        f"Worst corner over each pin's {per_pin} requested corners (five processes, {temp_list} °C, three VDD). "
+        "A dash is no "
         "reading. Each figure is a model probability per cell. A figure followed by a corner count is the "
-        "minimum over the measured corners only.",
+        "minimum over the measured corners only. The damage, probability and Monte Carlo count of each "
+        "single corner at every width, E0 case, β and γ are exported from the stored inputs by the reducer's "
+        "`--corners` mode (see the [method](../README.md)).",
         "",
     ]
     out += yield_table(intact, "nominal", 1.5, None, "Intact peers (`intact`).")
@@ -808,8 +863,8 @@ def render(provenance, results, versions, hashes, warnings, P):
         "The width at which the worst corner reaches 99.99 %, 99 % and 50 % of cells initiated. Up to the last "
         f"sample of the pulse ({fmt_time(bench.WIDTHS_S[-1])}) it is given as the bracket between two samples "
         "(1, 2 and 5 in each decade), or as an upper bound where the first sample is already there. Beyond that "
-        "it is solved on the settled-rate extension, so it is not a simulated pulse. Where a curve does not "
-        "reach a tail by 100 s, its yield there is given instead. A tail is stated for the full grid only when "
+        "it is solved on the settled-rate extension, so it is not a simulated pulse. A time beyond 100 s is "
+        "outside the pulse interface; it is given with the yield at 100 s. A tail is stated for the full grid only when "
         "every requested corner has the readings.",
         "",
     ]
@@ -876,44 +931,59 @@ def render(provenance, results, versions, hashes, warnings, P):
         "## 8. Checks",
         "",
     ]
-    (r_err, r_at), (r_early, r_early_at) = reconstruction_error(intact)
-    (r_err_p, r_at_p), (r_early_p, r_early_at_p) = reconstruction_error(peers)
-    s_err, s_at = steady_state_check(intact)
-    cf_lo, cf_hi = constant_field_check(intact)
+    states = (("intact peers", intact), ("formed peers", peers))
+    recon_text, early_text, settled_text = [], [], []
+    for label_, curve_map in states:
+        (err, at, n), (early, _, early_n) = reconstruction_error(curve_map)
+        recon_text.append(
+            f"{label_}: {fmt(100 * err, 3)} % at worst over {n} samples"
+            + (f" ({corner_of(at[0])}, {fmt_time(at[1])})" if at else "")
+            if n else f"{label_}: unavailable (no eligible sample)"
+        )
+        early_text.append(
+            f"{label_}: {fmt(100 * early, 3)} % over {early_n} samples" if early_n
+            else f"{label_}: unavailable (no eligible sample)"
+        )
+        s_err, s_at, s_n = steady_state_check(curve_map)
+        settled_text.append(
+            f"{label_}: within {fmt(100 * s_err, 3)} % at worst over {s_n} corners ({corner_of(s_at)})" if s_n
+            else f"{label_}: unavailable (no eligible corner)"
+        )
+    cf_lo, cf_hi, cf_n = constant_field_check(intact)
     compared, mc_dev = mc_agreement(intact, peers)
     out += resolution_table(intact, "Time resolution, intact peers.")
     out += resolution_table(peers, "Time resolution, formed peers.")
     out += [
-        f"**Stress-integral reconstruction.** Rebuilding the committed-γ integral from the oxide voltage "
-        f"samples by log-linear interpolation of the rate agrees with the deck's integrator to "
-        f"{fmt(100 * r_err, 3)} % at worst from 1 µs on, intact peers"
-        + (f" ({corner_of(r_at[0])}, {fmt_time(r_at[1])})" if r_at else "")
-        + f", and {fmt(100 * r_err_p, 3)} % with formed peers"
-        + (f" ({corner_of(r_at_p[0])}, {fmt_time(r_at_p[1])})" if r_at_p else "")
-        + f". Below 1 µs, inside the 200 ns edge, the samples are too sparse for that and the two differ by "
-        f"up to {fmt(100 * r_early, 3)} % on a damage under 0.01. The γ = 3.27 and 4 curves are built this "
-        "way, so they carry this error, at the committed γ, over the settling only: a few per cent of the "
-        "damage at 1 µs, less at 10 µs and nothing from 100 µs on, where the rate is the settled one. For "
-        "`E0` + 2 and variant B the settling is a negligible part of a seconds-long integral; for the "
-        "committed E0 the committed-γ curve is the deck's own integral and needs no reconstruction.",
+        "**Stress-integral reconstruction.** The committed-γ integral rebuilt from the oxide voltage samples "
+        "by log-linear interpolation of the rate, against the deck's integrator, from 1 µs on: "
+        + "; ".join(recon_text)
+        + ". Below 1 µs, inside the 200 ns edge: "
+        + "; ".join(early_text)
+        + ". The γ = 3.27 and 4 curves are built this way, and these figures check the method at the committed "
+        "γ only. They do not bound its error at another γ, where the rate is steeper in voltage and the sparse "
+        "samples weigh more: treat the γ = 3.27 and 4 figures that depend on the first few microseconds as "
+        "indicative (see the [method](../README.md)). For the committed E0 the committed-γ curve is the deck's "
+        "own integral and needs no reconstruction.",
         "",
-        f"**Settled rate.** Over the long benches' last two decades (100 ms to 500 ms) the damage grows at "
-        f"the rate of the settled oxide to within {fmt(100 * s_err, 3)} % at worst"
-        + (f" ({corner_of(s_at)})" if s_at else "")
-        + ", which is what carries 10 s and 100 s.",
+        "**Settled rate.** Over the long benches' last two decades (100 ms to 500 ms) the damage grows at "
+        "the rate of the settled oxide, which is what carries 10 s and 100 s. " + "; ".join(settled_text) + ".",
         "",
-        f"**Constant-field limit.** With the oxide held at its settled value from the edge, 1 s of damage "
-        f"would be `t50⁻¹` of that value; the recorded 1 s damage is {fmt(cf_lo, 6)} to {fmt(cf_hi, 6)} of "
-        "it, below 1 by the first microseconds spent below the pin. The constant-field quantiles of section 7 "
-        "are this limit.",
+        (f"**Constant-field limit.** With the oxide held at its settled value from the edge, 1 s of damage "
+         f"would be `t50⁻¹` of that value; over {cf_n} intact-peer corners the recorded 1 s damage is "
+         f"{fmt(cf_lo, 6)} to {fmt(cf_hi, 6)} of it, below 1 by the first microseconds spent below the pin. "
+         "The constant-field quantiles of section 7 are this limit.") if cf_n else
+        "**Constant-field limit.** Unavailable: no intact-peer corner has a 1 s damage and a settled voltage.",
         "",
-        f"**Monte Carlo against the model.** Over {compared} cells (both peer states, every E0 case and β, "
-        "committed γ) with a mean probability between "
-        f"{M.RESOLVABLE[0]:g} and {M.RESOLVABLE[1]:g}, the pooled Monte Carlo frequency differs from the mean "
-        f"model probability by at most {fmt(mc_dev, 3)}. Beyond that band the Monte Carlo cannot resolve the "
-        f"tail: with {M.MC_N} draws per corner a cell with no failure bounds its lower 95 % Wilson limit at "
-        f"{fmt_p(M.wilson(M.MC_N, M.MC_N)[0])}, and #922's 99.99 % needs about {fmt(M.zero_failure_n(M.Q_TAIL), 4)} "
-        "zero-failure trials. The tail figures are the model's, not frequencies.",
+        ((f"**Monte Carlo against the model.** Over {compared} cells (both peer states, every E0 case and β, "
+          "committed γ) with a mean probability between "
+          f"{M.RESOLVABLE[0]:g} and {M.RESOLVABLE[1]:g}, the pooled Monte Carlo frequency differs from the mean "
+          f"model probability by at most {fmt(mc_dev, 3)}.") if compared else
+         "**Monte Carlo against the model.** Unavailable: no cell has a mean probability between "
+         f"{M.RESOLVABLE[0]:g} and {M.RESOLVABLE[1]:g}.")
+        + f" Beyond that band the Monte Carlo cannot resolve the tail: with {M.MC_N} draws per corner a cell "
+        f"with no failure bounds its lower 95 % Wilson limit at {fmt_p(M.wilson(M.MC_N, M.MC_N)[0])}, and "
+        f"#922's 99.99 % needs about {fmt(M.zero_failure_n(M.Q_TAIL), 4)} zero-failure trials. The tail figures "
+        "are the model's, not frequencies.",
         "",
         "## 9. Initiation against completion (`model` bench)",
         "",
@@ -933,10 +1003,12 @@ def render(provenance, results, versions, hashes, warnings, P):
         )
 
         out += [
-            f"{len(events)} of {PLANNED_PER_BENCH} corners measured, read 100 ms after the edge with the pulse "
-            "still up. The median instance initiates when its damage reaches 1, at the first sample at or past "
-            f"it between {fmt_time(init[0])} and {fmt_time(init[-1])} after the edge (long-bench samples, "
-            "0.2 µs apart there). The state then ramps with the damage over one further unit and the filament "
+            f"{len(events)} of {planned} corners measured, read 100 ms after the edge with the pulse "
+            "still up. The median instance initiates when its damage reaches 1, "
+            + (f"at the first sample at or past it between {fmt_time(init[0])} and {fmt_time(init[-1])} after the "
+               f"edge ({len(init)} corners; long-bench samples, 0.2 µs apart there)" if init
+               else "which no measured corner reaches at a recorded sample")
+            + ". The state then ramps with the damage over one further unit and the filament "
             "conducts: the plate collapses and the ballast sets the current.",
             "",
             "| Reading, 100 ms | Min | Max |",
@@ -990,6 +1062,11 @@ def main():
         help="Read only: restore the stored raw files if absent, re-render, and compare with the committed record",
     )
     parser.add_argument(
+        "--corners",
+        action="store_true",
+        help="Read only: restore the stored raw files if absent and print the per-corner curves as CSV",
+    )
+    parser.add_argument(
         "--finalize-stopped",
         action="store_true",
         help="The driver has ended: count requests without a report as missing",
@@ -1000,14 +1077,27 @@ def main():
     root = HERE / ".work" / args.run_id
     path = HERE / "records" / (args.run_id + ".md")
     repo_root = HERE.parents[1]
-    if args.replay and (args.publish or args.finalize_stopped):
-        parser.error("--replay is read only")
+    read_only = args.replay or args.corners
+    if read_only and (args.publish or args.finalize_stopped):
+        parser.error("--replay and --corners are read only")
+    if args.replay and args.corners:
+        parser.error("choose one of --replay and --corners")
     if args.publish and path.exists():
         parser.error(f"record already exists at {path}")
-    if args.replay and not (root / "provenance.json").is_file():
+    stored = evidence_store.manifest_path(repo_root, HERE.name, args.run_id).is_file()
+    if args.publish and stored:
+        # An earlier publication stored the run but did not finish the record.
+        report.write_once(path, recover(args.run_id, repo_root, pdk.resolve_pdk()))
+        return
+    if stored and not (root / "provenance.json").is_file():
         evidence_store.fetch_run(HERE.name, args.run_id, repo_root, dest=root)
     paths = pdk.resolve_pdk()
     loaded = load(root, paths, stopped=args.finalize_stopped)
+    if args.corners:
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(CORNER_COLUMNS)
+        writer.writerows(corner_rows(loaded[1], loaded[0]["temperatures_c"]))
+        return
     content = render(*loaded, params())
     if args.publish:
         publish(content, path, args.run_id, root, repo_root)

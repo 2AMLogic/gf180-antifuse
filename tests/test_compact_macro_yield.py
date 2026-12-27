@@ -398,7 +398,8 @@ class Record(unittest.TestCase):
         self.assertLess(t, 10.0)
         self.assertAlmostEqual(M.initiate(record.damage_at(curve, t, "E0+2", 1.5, None), 1.5), 0.9999)
         self.assertEqual(record.crossing(subset, "E0+2", 1.5, None, 0.9999), record.fmt_time(t))
-        self.assertTrue(record.crossing(subset, "variant B", 1.5, None, 0.9999).startswith("not by 100 s ("))
+        late = record.crossing(subset, "variant B", 1.5, None, 0.9999)
+        self.assertRegex(late, r"^[\d.]+ (min|h) \(beyond the 100 s interface; [^)]+ % at 100 s\)$")
 
     def test_a_partial_grid_certifies_no_full_grid_figure(self):
         results = synthetic_results(("intact_fine", "intact"))
@@ -426,7 +427,6 @@ class Record(unittest.TestCase):
         self.assertEqual(record.mc_agreement(curve_map, curve_map)[0], 2 * record.mc_agreement(curve_map)[0])
 
     def test_record_body_drops_only_the_publication_footer(self):
-        self.assertEqual(record.record_body("body\n" + record.NOT_STORED), "body\n")
         footer = record.stored_objects(Path("/r/m.json"), Path("/r"), [])
         self.assertEqual(record.record_body("body\n" + footer), "body\n")
 
@@ -447,7 +447,7 @@ class Record(unittest.TestCase):
         self.assertIn("99.99 % needs about 3.841e+04", text)
         self.assertIn("read 100 ms after the edge with the pulse still up", text)
         self.assertIn("**Time resolution, intact peers.**", text)
-        self.assertIn("over-reads the fine bench's damage at 1 µs by at most 0 %", text)
+        self.assertIn("at 1 µs the long bench's 1 ms step over-reads the fine bench's damage by at most 0 %", text)
         self.assertIn("| Filament current through the bit, µA | 0 (", text)
         self.assertIn("| Same, before any event (`intact`), µA | 10 | 10 |", text)
         self.assertIn("**Monte Carlo against the model.**", text)
@@ -471,12 +471,12 @@ class Record(unittest.TestCase):
     def test_checks_report_the_synthetic_truth(self):
         results = synthetic_results(("intact_fine", "intact"), step_limited=1.04)
         curve_map = record.curves(results, "intact")
-        (worst, where), (early, early_at) = record.reconstruction_error(curve_map)
+        (worst, where, n), (early, early_at, early_n) = record.reconstruction_error(curve_map)
         self.assertLess(worst, 0.05)
         self.assertLess(early, 0.05)
-        s_err, s_at = record.steady_state_check(curve_map)
+        s_err, s_at, _ = record.steady_state_check(curve_map)
         self.assertLess(s_err, 1e-6)
-        lo, hi = record.constant_field_check(curve_map)
+        lo, hi, _ = record.constant_field_check(curve_map)
         self.assertLess(lo, 1.0)
         self.assertGreater(lo, 0.99)
         self.assertLessEqual(lo, hi)
@@ -486,23 +486,82 @@ class Record(unittest.TestCase):
         self.assertGreater(compared, 0)
         self.assertLess(dev, 0.03)
 
-    def test_a_failed_upload_still_writes_the_record(self):
+    def test_a_failed_upload_can_be_published_again(self):
         store = record.evidence_store
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "record.md"
-            with mock.patch.object(store, "publish_run", side_effect=store.EvidenceStoreError("down")):
+            with mock.patch.object(store, "publish_run", side_effect=[store.EvidenceStoreError("down"), []]):
                 with self.assertRaises(store.EvidenceStoreError):
                     record.publish("body\n", path, "id", Path(td), Path(td))
-            self.assertEqual(path.read_text(), "body\n" + record.NOT_STORED)
+                self.assertFalse(path.exists())
+                record.publish("body\n", path, "id", Path(td), Path(td))
+            self.assertEqual(record.record_body(path.read_text()), "body\n")
 
-    def test_a_cleanup_failure_does_not_claim_the_files_are_unstored(self):
+    def test_a_stored_run_without_a_record_is_finished_from_the_store(self):
         store = record.evidence_store
+        run_id = "20000101-000000-abcdef0"
         with tempfile.TemporaryDirectory() as td:
-            path = Path(td) / "record.md"
-            with mock.patch.object(store, "publish_run", side_effect=store.EvidenceCleanupError("left")):
-                with self.assertRaises(store.EvidenceCleanupError):
-                    record.publish("body\n", path, "id", Path(td), Path(td))
-            self.assertFalse(path.exists())
+            here = Path(td) / "sim" / "compact-macro-yield"
+            (here / "records").mkdir(parents=True)
+            manifest = store.manifest_path(Path(td), here.name, run_id)
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text('{"entries": [{"name": "provenance.json", "size": 2, "sha256": "ab"}]}')
+            with mock.patch.object(record, "HERE", here), \
+                    mock.patch.object(sys, "argv", ["record.py", run_id, "--publish"]), \
+                    mock.patch.object(record.pdk, "resolve_pdk"), \
+                    mock.patch.object(store, "fetch_run", side_effect=lambda *a, **k: k["dest"]), \
+                    mock.patch.object(store, "publish_run") as upload, \
+                    mock.patch.object(record, "load", return_value=()), \
+                    mock.patch.object(record, "render", return_value="body\n"):
+                record.main()
+            upload.assert_not_called()
+            text = (here / "records" / f"{run_id}.md").read_text()
+            self.assertEqual(record.record_body(text), "body\n")
+            self.assertIn("| provenance.json | 2 | `ab` |", text)
+
+    def test_captions_follow_the_requested_temperatures(self):
+        results = synthetic_results(bench.KINDS)
+        results = {k: [r for r in rows if r["temp"] == 85] for k, rows in results.items()}
+        text = record.render(dict(self.PROV, temperatures_c=[85]), results, ["47"], {}, {}, record.params())
+        self.assertIn("sf at 85 °C with", text)
+        self.assertIn("8.75 V: 45 corners.", text)
+        self.assertIn("each pin's 15 requested corners (five processes, 85 °C, three VDD)", text)
+        self.assertIn("45 of 45 corners measured, read 100 ms", text)
+        self.assertNotIn("180 corners", text)
+        self.assertNotIn("60 corners", text)
+        self.assertEqual(list(table_mismatches(text)), [])
+
+    def test_empty_checks_are_unavailable(self):
+        # One corner whose damage is immaterial at 1 us but material later.
+        row = ("ss", -40, 3.0, 8.09)
+        fine = synthetic(*row, "intact_fine")
+        long = synthetic(*row, "intact", step_limited=1.04)
+        fine["values"]["dmg_1u"] = long["values"]["dmg_1u"] = 0.005
+        prov = dict(self.PROV, benches=["intact_fine", "intact"])
+        text = record.render(prov, {"intact_fine": [fine], "intact": [long]}, ["47"], {}, {}, record.params())
+        self.assertIn("the check at 1 µs is unavailable", text)
+        self.assertIn("formed peers: unavailable (no eligible corner)", text)
+        model_only = {"model": synthetic_results(("model",))["model"]}
+        text = record.render(dict(self.PROV, benches=["model"]), model_only, ["47"], {}, {}, record.params())
+        self.assertIn("intact peers: unavailable (no eligible sample)", text)
+        self.assertIn("intact peers: unavailable (no eligible corner)", text)
+        self.assertIn("**Constant-field limit.** Unavailable", text)
+        self.assertIn("**Monte Carlo against the model.** Unavailable", text)
+        self.assertNotIn("0 % at worst", text)
+        self.assertEqual(list(table_mismatches(text)), [])
+
+    def test_corner_export_covers_every_corner_and_width(self):
+        results = synthetic_results(("intact_fine", "intact"))
+        results = {k: [r for r in rows if r["temp"] == 85] for k, rows in results.items()}
+        rows = [dict(zip(record.CORNER_COLUMNS, r)) for r in record.corner_rows(results, [85])]
+        self.assertEqual(len(rows), 2 * 3 * 2 * 3 * 45 * 9)
+        first = rows[0]
+        self.assertEqual((first["state"], first["mc_trials"]), ("intact", M.MC_N))
+        self.assertAlmostEqual(first["p_initiate"], M.initiate(first["damage"], first["beta"]))
+        tqs = M.draws(M.Corner(*(first[c] for c in ("process", "temp_c", "vdd_v", "vpp_v"))), first["beta"])
+        self.assertEqual(first["mc_successes"], M.mc_frequency(tqs, first["damage"])[0])
+        absent = [r for r in rows if r["state"] == "peers"]
+        self.assertTrue(all(r["damage"] == "" and r["mc_trials"] == 0 for r in absent))
 
     def test_params_come_from_the_labelled_file(self):
         P = record.params()

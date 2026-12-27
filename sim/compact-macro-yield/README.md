@@ -44,9 +44,12 @@ not a simulated pulse.
   formed peers. At 1 µs the formed-peer slow corners are still 0.475 V below
   it (ss, −40 °C, 3.0/8.75 V) and reach it by 10 µs; each 0.1 V of that costs
   a factor of 2.37 in time.
-- **The width axis is set by the assumed E0.** Committed, the first pulse
-  programmes every cell at every pin from 5 µs; two MV/cm higher, 8.09 V needs
-  seconds; variant B needs minutes at 8.09 V, beyond the 100 s interface.
+- **The width axis is set by the assumed E0.** Committed, the worst corner of
+  every pin, in both peer states, has reached the modelled 99.99 % per-cell
+  initiation by 5 µs. That is a probability threshold, not every cell: at
+  8.09 V with formed peers a cell of the ss, −40 °C, 3.0 V corner still fails
+  to initiate at 5 µs with a probability of about 1.9 × 10⁻⁶. Two MV/cm
+  higher, 8.09 V needs seconds; variant B needs minutes at 8.09 V, beyond the 100 s interface.
 - **Monte Carlo against the model.** Over the 35 cells (both peer states)
   where the pooled mean lies between 2 % and 98 %, the frequency differs from
   the model by at most 0.002. Beyond that band the tail figures are the
@@ -125,8 +128,9 @@ counts a batch job's corners only when every worker's PDK stamp matches the
 submitter's, stores the raw files through the configured artifact broker and
 writes the record once, with its
 [manifest](../../manifests/artifacts/README.md). If the upload fails it
-still writes the record, ending in a "Raw files not stored" footer, and
-exits nonzero. Without `--publish` it prints a preview.
+writes nothing and exits nonzero: run the same command again. If the run was
+stored but the record was not written, the same command rebuilds the record
+from the stored files. Without `--publish` it prints a preview.
 
 To check a published record without writing anything under `records/` or the
 artifact store, run
@@ -139,6 +143,18 @@ It restores the raw files from the record's manifest into `.work/$ID` if they
 are not there (this needs the artifact broker), re-renders the report, prints
 it and exits nonzero if it differs from the committed record's body. The
 drivers and `breakdown_params.spice` must still match the run's provenance.
+
+The record tabulates each pin's worst and mean corner. To get every single
+corner's curve from the same inputs, run
+
+```sh
+python3 -I sim/compact-macro-yield/record.py "$ID" --corners > corners.csv
+```
+
+It writes one CSV row per peer state, E0 case, β, γ, corner and tabulated
+width: the damage, the per-cell initiation probability (a fraction, not per
+cent) and the Monte Carlo successes and trials. It restores the raw files like
+`--replay` and writes nothing else.
 
 The driver only submits. A single corner may be run locally with
 `klt sim --backend local`; a shared worker never runs the grid.
@@ -158,6 +174,12 @@ Run the offline checks with
 - The reduced array model, the ideal CAS capacitors, the plate shunt and the
   well areas are the parent's assumptions.
 - The γ = 3.27 and 4 curves are reconstructions validated at the committed γ
-  only. The 10 s and 100 s points are extensions, not simulated pulses.
+  only. That check does not bound their error at another γ. A spot check made
+  in review of this record, outside its data (ss, −40 °C, 3.0/8.09 V, formed
+  peers, 2.5 ns maximum step, the γ = 4 rate integrated directly), put the
+  sampled reconstruction 19.8 % low in damage at 1 µs and 26.1 % low at
+  1.5 µs. Treat γ = 3.27 and 4 figures that depend on the first few
+  microseconds as indicative. The 10 s and 100 s points are extensions, not
+  simulated pulses.
 - Completion is shown for the committed E0 only, and no compliance current
   is modelled. Sense margin is #928's; disturb is #927's.
