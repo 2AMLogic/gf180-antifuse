@@ -23,14 +23,27 @@ artifact store. The runner writes a new record ID for each campaign.
 python3 sim/breakdown-detect/run_experiment.py --only fe_det,fe_lat,fe_stress
 ```
 
+The timing deck alone runs the same way. `--defer` returns once the report is
+on disk, so the readings can be checked before the record is written:
+
+```sh
+python3 sim/breakdown-detect/run_experiment.py --only fe_lat --defer
+python3 sim/breakdown-detect/run_experiment.py --render RECORD_ID --note TEXT
+python3 sim/breakdown-detect/run_experiment.py --publish RECORD_ID
+```
+
 The runner submits one deck at a time (`--workers` defaults to 1), so the three
 decks' jobs do not compete for the shared fleet vCPU budget.
 
 `fe_det` attaches the generated `bd_detect` to all eight committed path
 copies. `fe_lat` applies the ramp, seven independent post-blank steps and a
-self-clearing hold stimulus to ideal RB_TOP and BL sources. Both decks
-cover 225 settings. `fe_stress` runs a first enable, an idle gap and a
-re-enable on the intact path at 135 settings. The record compares the
+self-clearing hold stimulus to ideal RB_TOP and BL sources. In the committed
+`fe_lat` deck RB_TOP stays at the pad and the BL source drops below it: the
+drop ramps from 0 to 0.65 V at 0.2 mV/ns from 200 ns after PROG_EN rises, and
+the comparator output and the tap difference are sampled every 10 ns over the
+3250 ns of ramp, so a trip point is measured up to 0.65 V or reported as a
+bound. Both decks cover 225 settings. `fe_stress` runs a first enable, an idle
+gap and a re-enable on the intact path at 135 settings. The record compares the
 9.85 V pin results with the device limits in the decision record.
 Single-corner `--probe` runs are diagnostics and produce no record.
 
@@ -51,10 +64,14 @@ was simulated.
 The published schematic front-end record
 [`20261212-044106-664e2b0`](records/20261212-044106-664e2b0.md) covers all 585
 units (`fe_det` 225/225, `fe_lat` 225/225, `fe_stress` 135/135), every unit
-carrying all expected readings and zero engine diagnostics. Key findings against
+carrying all expected readings and zero engine diagnostics. Its `fe_lat` deck
+ran the original 0.52 V ramp (sampled through 2600 ns); the extended-ramp
+timing record below supersedes its trip-point and latency readings, and its
+detection and stress readings stand. Key findings against
 `spec/breakdown-detect-decision.md` section 6 (no target relaxed):
 
-- **Trip point & timing (`fe_lat`, ideal sources)**: 186/225 units trip within
+- **Trip point & timing (`fe_lat`, ideal sources, original 0.52 V ramp)**:
+  186/225 units trip within
   0–0.52 V (0.4252–0.5192 V; 39/225 do not trip by 0.52 V; 204/225 miss
   0.15–0.45 V). Comparator offset passes 186/186 (2.892–4.686 mV vs ≤15 mV).
   All 225 assertion widths satisfy 100 ns. In 204 rows the output stayed high
@@ -115,6 +132,42 @@ and looser tolerance for rating evidence. A third run varied only gmin,
 from 1e-12 S to 1e-13 S with default cshunt and reltol. The largest change
 among the 198 terminal extrema was 6.26 mV, and all rating verdicts agreed at
 this corner.
+
+### Extended-ramp timing record
+
+[`20261227-163351-24e8de3`](records/20261227-163351-24e8de3.md) re-runs the
+`fe_lat` deck alone on the committed extended ramp from a clean tree at
+`24e8de3`: 225/225 units, every reading present, no engine diagnostic, ten
+fleet jobs (runner klt 0.10.0). It is the timing evidence of #815. The
+detection and stress readings stay in `20261212-044106-664e2b0`, whose
+`fe_lat` ramp stopped at 0.52 V. **Every number is conditional on the assumed
+breakdown model** of `design/breakdown/breakdown_params.spice`: the seven step
+levels are fixed draws of an `assumed` filament distribution, and these are
+schematic simulations, not a prediction of gf180 silicon.
+
+Against section 6 of `spec/breakdown-detect-decision.md` (no target relaxed;
+the record's tables mark each miss at its corner):
+
+- **Trip point**: 225/225 trip inside the 0.65 V ramp, 0.4252–0.5592 V, so the
+  39 corners the 0.52 V ramp left unmeasured now read 0.5209–0.5592 V
+  (`sf / −40 °C, VDD 3.63 V, VPP 9.85 V` trips highest, at 0.5592 V). 204/225
+  miss 0.15–0.45 V, all of them above 0.45 V (0.4513–0.5592 V); the 21 that
+  pass (0.4252–0.4492 V) are the `fs` and `ff` bundles at 27 °C or 125 °C on
+  VDD 2.97 or 3.3 V.
+- **Offset**: 2.892–4.686 mV, 225/225 pass ≤15 mV.
+- **Assertion**: 204 rows stay high through the `PROG_EN` fall at 450 ns,
+  giving lower bounds of 122.2–217.2 ns; the 21 measured falling edges give
+  194.3–219.5 ns. 225/225 satisfy 100 ns.
+- **Blank release**: 14.49–34.30 ns, 45/225 miss ≤30 ns, widest at
+  `sf / −40 °C, VDD 3.63 V`. The formed-at-enable rise is 29.8–74 ns.
+- **Post-blank latency** (crossing to 0.8 VDD, against 20 ns): every measured
+  step misses, at every corner: `zm3` 34.63–50.8 ns (0.693–1.02 cycles at
+  20 MHz), `zm2` 35.8–52.8 ns, `zm1` 38.8–56.8 ns, `zp0` 44.29–66.38 ns,
+  `zp1` 55.8–84 ns, `zp2` 84–119 ns (1.68–2.38 cycles) and `zp3` 279–389 ns
+  (5.58–7.78 cycles) on the 194 corners whose trip is below 0.5232 V. At the
+  other 31 corners the `zp3` step is below the measured threshold: no
+  threshold-relative delay exists there, and the output still rises 379–424 ns
+  after the step. No step lacks a threshold, a rise or data in this record.
 
 ## Results so far
 

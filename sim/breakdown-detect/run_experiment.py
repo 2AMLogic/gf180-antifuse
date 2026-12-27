@@ -16,8 +16,9 @@ post-breakdown value of each observable of the leg. The signature decks are subm
              `BLG_I` at 0 V: the PL-driven comparison, labeled apart.
 
 Part 3 (#815) adds fe_det (detector attached to each path), fe_lat (ideal
-post-blank stimuli) and fe_stress (intact path at first enable and re-enable).
-Run just these three with --only fe_det,fe_lat,fe_stress.
+post-blank stimuli: the drop ramp to 0.65 V at 0.2 mV/ns, seven steps, the hold)
+and fe_stress (intact path at first enable and re-enable). Run just these three
+with --only fe_det,fe_lat,fe_stress, or the timing deck alone with --only fe_lat.
 
 Each copy reads V(RB_TOP), V(BL), the switch drop, the ballast drop and the
 leg current in its two branches (the VPP feed, the BL branch) before the
