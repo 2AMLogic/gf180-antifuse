@@ -297,6 +297,18 @@ class TestKltTileRecords(unittest.TestCase):
         self.assertEqual(summary("control-class-and-value"), ("match", 0, 88))
 
 
+class TestKltFullArrayRecord(unittest.TestCase):
+    def test_flat_report_is_of_the_committed_stream_and_reference(self):
+        lvs = DIR / "lvs"
+        report = json.loads(gzip.decompress((lvs / "klt-0.10.0-flat.json.gz").read_bytes()))
+        summary = json.loads((lvs / "klt-0.10.0-flat.summary.json").read_text())
+        for record in (report["environment"], summary["tool"]):
+            self.assertEqual(record["layout_sha256"], sha256(GDS))
+            self.assertEqual(record["reference_sha256"], sha256(lvs / "klt-reference.spice"))
+        for key in ("status", "error_count", "counts"):
+            self.assertEqual(summary[key], report[key])
+
+
 @unittest.skipIf(db is None, "needs the klayout wheel")
 class TestStream(unittest.TestCase):
     @classmethod

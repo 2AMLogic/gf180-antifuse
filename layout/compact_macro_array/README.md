@@ -146,17 +146,24 @@ committed schematic netlists translated card by card to CDL. [Record](lvs/result
 run made so far.** The native verdict above is the one claimed. What was
 observed and what was tested are kept apart here.
 
-*Observed on the full array.* Both runs were made on the stream before the
-`VB` return was routed (SHA-256 `b59b579d…`); the full array has not been
-rerun on the committed stream, so there is no full-array `klt lvs` count for it.
+*Observed on the full array, committed stream* (SHA-256 `7b4ef0af…`):
+
+- Both sides flattened: 68,610 errors, 0 devices paired, both sides counting
+  22,528 devices, 12,465 nets and 1,201 pins. 45,056 errors are unmatched
+  devices (11,264 each of `cap_nmos_03v3_dn` and `nfet` on the layout,
+  `CAP_NMOS_03V3` and `NFET` in the reference), 23,552 unmatched nets, and two
+  are the capacitor classes that could not be mapped to a counterpart. About
+  41 minutes, mostly extraction.
+  [Summary](lvs/klt-0.10.0-flat.summary.json) · [Report](lvs/klt-0.10.0-flat.json.gz) · [Request](lvs/klt-0.10.0-flat.request.json)
+
+*Observed on the full array, earlier stream.* The hierarchical run was made
+before the `VB` return was routed (SHA-256 `b59b579d…`) and has not been
+repeated on the committed stream.
 
 - Hierarchies kept: 5 errors (three on circuit pairing, two on capacitor
   classes the deck does not map), 0 of 22,528 devices and 0 of 12,465 nets
   compared. The hierarchy finding itself is a warning.
   [Report](lvs/klt-0.10.0-hierarchical.json) · [Request](lvs/klt-0.10.0-hierarchical.request.json)
-- Both sides flattened: 68,610 errors, 0 devices paired, both sides counting
-  22,528 / 12,465 / 1,201. About 40 minutes, mostly extraction.
-  [Summary](lvs/klt-0.10.0-flat.summary.json) · [Report](lvs/klt-0.10.0-flat.json.gz) · [Request](lvs/klt-0.10.0-flat.request.json)
 
 *Tested by control, on a routed two-word tile* (`--rows 1 --groups 2` from the
 committed generator, the released flat request, the matching two-word
