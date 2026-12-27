@@ -2,6 +2,21 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-27
+
+- **PR #189**: refactor: route cell-default parsing through numfmt.parse_defaults
+- **Issue #184** (closed): Consolidate five duplicated .subckt cell-default parsers onto sim/harness/numfmt.py
+- **PR #188**: feat: cite klt drc report as 3.digital and add run_drc.sh
+- **Issue #175** (closed): T1 item 3 (DRC clean, digital partition): klt drc on the routed digital GDS
+- **PR #187**: fix: clear routed-GDS DRC via tapcell pitch and PDN split-cut removal
+- **Issue #186** (closed): Routed digital GDS fails klt drc: 5937 violations across 9 rules
+- **PR #181**: feat: attest digital testbenches for item 9 and regrade signoff with klt 0.8.0
+- **Issue #173** (closed): T1 item 9 (Testbenches shipped, digital partition): attest the iverilog and cocotb benches with klt signoff --attest 9
+- **PR #180**: feat(rtl): route antifuse_digital_top with a PDN and cite it as 2.digital
+- **Issue #174** (closed): T1 item 2 (Layout, digital partition): klt place-and-route of antifuse_digital_top with a PDN, committed routed GDS
+- **PR #179**: signoff: attest T1 item 1 (digital) via klt signoff --attest; regrade with klayout-tools 0.8.0
+- **Issue #172** (closed): T1 item 1 (Design sources, digital partition): attest the RTL and synthesized netlists with klt signoff --attest 1
+
 ### 2026-10-24
 
 - **PR #170**: chore(sim): remove unused ngspice deck runner

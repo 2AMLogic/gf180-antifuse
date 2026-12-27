@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-26T07:57:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-27T08:18:14Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,13 +27,14 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
+- **#928**: Compact macro 6/9: word-parallel on-macro sensing, read margin and retention
+- **#929**: Compact macro 7/9: cell-array schematic and layout with DRC and LVS
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#928**: Compact macro 6/9: word-parallel on-macro sensing, read margin and retention
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -47,13 +48,13 @@ Issues currently being built (`loom:building`).
 
 - **#815**: Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
-- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop
+- **#929**: Compact macro 7/9: cell-array schematic and layout with DRC and LVS
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#965**: feat: model compact macro bias with 10 V access and a limiter
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -75,7 +76,10 @@ Issues carrying `loom:curated`.
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)*
 - **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
-- **#925**: Compact macro 3/9: program bias scheme within device ratings, limiter and pre-breakdown drop *(curated)*
+- **#926**: Compact macro 4/9: programming yield against pulse width at 8.09, 8.49 and 8.75 V *(curated)*
+- **#927**: Compact macro 5/9: disturb of unselected cells over a programming session, and soak condition *(curated)*
+- **#928**: Compact macro 6/9: word-parallel on-macro sensing, read margin and retention *(curated)*
+- **#929**: Compact macro 7/9: cell-array schematic and layout with DRC and LVS *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -96,13 +100,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 7 |
-| Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Important | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 16 |
-| PRs awaiting review | 1 |
+| Held, no other bucket | 12 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 11 |
+| Curated | 14 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 4 |
 <!-- guide:plan-body:end -->
