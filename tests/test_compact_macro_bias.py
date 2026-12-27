@@ -446,6 +446,18 @@ def formed_rows(kinds, readings):
     return results, limits
 
 
+def table_cells(text, first_cell):
+    """``(heading, delimiter, rows)`` as cells of the first table whose heading starts with ``first_cell``."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"| {first_cell} |"))
+    block = []
+    for line in lines[start:]:
+        if not line.startswith("|"):
+            break
+        block.append([c.strip() for c in line.strip("|").split("|")])
+    return block[0], block[1], block[2:]
+
+
 class Reduction(unittest.TestCase):
     def test_each_direction_reports_its_largest_difference_and_ties(self):
         # Stock and variant well voltages: two below, two above, one equal.
@@ -468,6 +480,33 @@ class Reduction(unittest.TestCase):
         )
         text = "\n".join(record.formed_bit_tables(results))
         self.assertIn("0.5 (peak, ", text)
+
+    def test_well_headings_name_the_bench_read_beneath_them(self):
+        voltage = dict(zip(record.FORMED_BIT, (0.31, 0.32, 0.33, 0.34, 0.35, 0.36)))
+        for kinds in (
+            ("lossbp",), ("lossbt",), ("lossb", "lossbx"), ("lossb", "lossbt", "lossbx"),
+            ("lossb", "lossbs", "lossbc"), record.FORMED_BIT,
+        ):
+            with self.subTest(kinds=kinds):
+                results, _ = formed_rows(
+                    kinds, [tuple({"mwellfwd": voltage[k]} for k in kinds)]
+                )
+                text = "\n".join(record.formed_bit_tables(results))
+                head, delimiter, rows = table_cells(text, "Process °C")
+                self.assertEqual(
+                    head,
+                    ["Process °C", "Stock card V", "lossbt stock tolerance V", "lossbx stock tolerance V",
+                     "fcs sensitivity V", "cjsw sensitivity V", "held V", "Stock card complete"],
+                )
+                self.assertEqual({len(head), len(delimiter), *(len(r) for r in rows)}, {8})
+                self.assertEqual(delimiter, ["---", *(["---:"] * 6), "---"])
+                column = {h: i for i, h in enumerate(head)}
+                row = next(r for r in rows if r[0] == "ss -40")
+                for k, heading in record.FORMED_HEADING.items():
+                    expected = f"{voltage[k]:.6g} (3/8.09)" if k in kinds else "—"
+                    self.assertEqual(row[column[f"{heading} V"]], expected, heading)
+                self.assertEqual(row[-1], "1 of 12" if "lossb" in kinds else "not in this run")
+                self.assertEqual(list(table_mismatches(text)), [])
 
     def test_a_repeated_bench_is_rejected_before_launch_and_reduction(self):
         with mock.patch.object(klt, "run_klt") as launch:
@@ -624,6 +663,22 @@ class StockReconciliation(unittest.TestCase):
         )
         self.assertIn("| Step-tolerance well forward voltage below the fcs card | 1 | 1; by at most 10 mV, at ", text)
         self.assertIn("| Step-tolerance well forward voltage below the cjsw card | 1 | 1; by at most 30 mV, at ", text)
+        head, delimiter, rows = table_cells(text, "Process °C")
+        self.assertEqual(
+            head,
+            ["Process °C", "Stock card V", "lossbt V", "lossbx V", "fcs card V", "cjsw card V",
+             "Held V", "Clamp µA", "Stock unresolved"],
+        )
+        self.assertEqual({len(head), len(delimiter), *(len(r) for r in rows)}, {9})
+        self.assertEqual(delimiter, ["---", *(["---:"] * 8)])
+        row = next(r for r in rows if r[0] == f"{direct[0]} {direct[1]:g}")
+        self.assertEqual(
+            row[1:-2],
+            [f"{v:.6g} ({at[2]:g}/{at[3]:g})" for v, at in (
+                (0.5, direct), (0.5, direct), (0.45, both), (0.41, stepped), (0.43, stepped), (0.5, stepped)
+            )],
+        )
+        self.assertEqual(row[-2:], ["0.5", "9"])
         ledger = text.split("## Step-tolerance corners")[1]
         self.assertIn(f"| {record.corner_key(stepped)} | shift_gs | 0.5 | 3.5 | 0.4 | 0.401 | 0.41 | 0.43 | 0.001 |", ledger)
 
@@ -662,7 +717,83 @@ class StockReconciliation(unittest.TestCase):
         )
         self.assertIn("| Process °C | Stock card V | fcs card V |", text)
         self.assertNotIn("()", text)
+        head, delimiter, rows = table_cells(text, "Process °C")
+        self.assertEqual(
+            head,
+            ["Process °C", "Stock card V", "fcs card V", "cjsw card V", "Held V", "Clamp µA", "Stock unresolved"],
+        )
+        self.assertEqual({len(head), len(delimiter), *(len(r) for r in rows)}, {7})
+        self.assertEqual(delimiter, ["---", *(["---:"] * 6)])
+        self.assertEqual(len(rows), 20)
+        row = next(r for r in rows if r[0] == f"{corner[0]} {corner[1]:g}")
+        self.assertEqual(row, [row[0], "—", "—", "—", f"0.5 ({corner[2]:g}/{corner[3]:g})", "0.5", "12"])
         self.assertEqual(list(table_mismatches(text)), [])
+
+    def test_well_columns_are_named_after_the_card_read_beneath_them(self):
+        _, _, limits = bias.deck("ss", bias.HELD_KIND, VARIANT)
+        direct, stepped, neither = record.grid_corners()[:3]
+
+        def landed(found):
+            return [
+                {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "status": "pass", "values": v}
+                for k, v in found.items()
+            ]
+
+        stock = {direct: self.readings(mwellfwd=0.1)}
+        cards = {
+            "lossbt": {direct: self.readings(mwellfwd=0.2), stepped: self.readings(mwellfwd=0.21)},
+            "lossbx": {stepped: self.readings(mwellfwd=0.31)},
+        }
+        shown = {
+            "Stock card V": (0.1, direct), "lossbt V": (0.21, stepped), "lossbx V": (0.31, stepped),
+            "fcs card V": (0.41, stepped), "cjsw card V": (0.5, stepped), "Held V": (0.6, stepped),
+        }
+        for kinds in ((), ("lossbt",), ("lossbt", "lossbx")):
+            with self.subTest(kinds=kinds):
+                tolerance = {k: cards[k] for k in kinds}
+                text = record.reconciled_render(
+                    PROV, ["47"], limits,
+                    landed({direct: self.readings(mwellfwd=0.4), stepped: self.readings(mwellfwd=0.41)}),
+                    landed({stepped: self.readings(mwellfwd=0.6, mwhold=0.5e-6)}),
+                    stock, record.reconcile(stock, limits, tolerance),
+                    tolerance=tolerance, cjsw=landed({stepped: self.readings(mwellfwd=0.5)}),
+                )
+                head, delimiter, rows = table_cells(text, "Process °C")
+                self.assertEqual(
+                    head,
+                    ["Process °C", "Stock card V", *(f"{k} V" for k in kinds), "fcs card V",
+                     "cjsw card V", "Held V", "Clamp µA", "Stock unresolved"],
+                )
+                self.assertEqual({len(head), len(delimiter), *(len(r) for r in rows)}, {7 + len(kinds)})
+                self.assertEqual(delimiter, ["---", *(["---:"] * (6 + len(kinds)))])
+                column = {h: i for i, h in enumerate(head)}
+                row = next(r for r in rows if r[0] == f"{direct[0]} {direct[1]:g}")
+                for heading in head[1:-2]:
+                    v, at = shown[heading]
+                    self.assertEqual(row[column[heading]], f"{v:.6g} ({at[2]:g}/{at[3]:g})", heading)
+                self.assertEqual(row[-2:], ["0.5", str(11 - bool(kinds))])
+                self.assertEqual(list(table_mismatches(text)), [])
+                if not kinds:
+                    self.assertNotIn("## Step-tolerance corners", text)
+                    continue
+                head, delimiter, rows = table_cells(
+                    text.split("## Step-tolerance corners")[1], "Process °C VDD VPP"
+                )
+                self.assertEqual(
+                    head,
+                    ["Process °C VDD VPP", "Limiting pair", "V", "Margin V", *(f"mwellfwd {k} V" for k in kinds),
+                     "mwellfwd fcs V", "mwellfwd cjsw V", "Tolerance pairs differ by"],
+                )
+                self.assertEqual({len(head), len(delimiter), *(len(r) for r in rows)}, {7 + len(kinds)})
+                self.assertEqual(delimiter, ["---", "---", *(["---:"] * (5 + len(kinds)))])
+                self.assertEqual([r[0] for r in rows], [record.corner_key(stepped)])
+                column = {h: i for i, h in enumerate(head)}
+                for heading, v in (
+                    [(f"mwellfwd {k} V", cards[k][stepped]["mwellfwd"]) for k in kinds]
+                    + [("mwellfwd fcs V", 0.41), ("mwellfwd cjsw V", 0.5)]
+                ):
+                    self.assertEqual(rows[0][column[heading]], f"{v:.6g}", heading)
+                self.assertEqual(rows[0][-1], "0.1" if len(kinds) == 2 else "—")
 
 
 class FleetCampaign(unittest.TestCase):
@@ -956,6 +1087,15 @@ class FleetCampaign(unittest.TestCase):
             "0.35 (3/8.09) | 0.28 (3/8.09) | 1 of 12 |",
             text,
         )
+        head, delimiter, rows = table_cells(text, "Process °C")
+        self.assertEqual(
+            head,
+            ["Process °C", "Stock card V", "lossbt stock tolerance V", "lossbx stock tolerance V",
+             "fcs sensitivity V", "cjsw sensitivity V", "held V", "Stock card complete"],
+        )
+        self.assertEqual(delimiter, ["---", *(["---:"] * 6), "---"])
+        self.assertEqual({len(head), len(delimiter), *(len(r) for r in rows)}, {8})
+        self.assertEqual(list(table_mismatches(text)), [])
         # A temperature no bench has a reading at is not listed.
         self.assertNotIn("| ss 27 | — | — | — | — | 0 of 12 |", text)
         self.assertIn(
