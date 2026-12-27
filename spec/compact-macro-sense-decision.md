@@ -8,7 +8,10 @@ terminal voltages and the read disturb over PVT. The evidence is one batch
 record made with the [bench](../sim/compact-macro-read/README.md):
 [`20261227-201923-5ab9ce7`](../sim/compact-macro-read/records/20261227-201923-5ab9ce7.md),
 which runs both benches over the whole grid and the mismatch Monte Carlo at
-three points, 540 corner-samples in all, none failed or incomplete. It
+three points, 540 corner-samples in all, none failed or incomplete. A second
+record, [`20261227-211800-754c3a3`](../sim/compact-macro-read/records/20261227-211800-754c3a3.md),
+adds 240 corners: the `dist` grid again with the input current at the trip,
+and the `read` grid with the word's peers intact (`read-intact`). It
 relaxes, amends and reinterprets no ratified line of `spec/cell-candidates.md`,
 `spec/architecture.md` or any other record. The characterization array, its
 splits, Run 3 and the ratified candidate definitions are unchanged. It rests on
@@ -42,11 +45,11 @@ the stock PDK models' own parameters. Assumed values are not gf180 numbers.
 | Scheme | Current threshold. Each bit line is driven by a source follower at about 1 V and its current, mirrored from the pull-up, is compared with a reference current at a high-impedance node; `DO` = 1 when `I_bit > I_ref` | 2 |
 | Reference | A replica of the front end whose cell is a 600 kΩ resistor (`R_REF`, 600 squares of 1 kΩ/sq poly), so the trip point is the filament resistance `R_REF` to first order and the clamp voltage cancels. Clamp bias is a divider across `VDD`. Supplies `VDD` and `VSS` only; no `IREF`, `VCLAMP` or test pin | 2 |
 | Trip point | Recorded 5.08σ to 5.93σ of the assumed filament distribution (349 to 635 kΩ), lowest at fs, 125 °C, 3.0 V. Mismatch Monte Carlo moves it by up to ±0.07σ (1σ) | 4 |
-| Margins | The 3.75σ filament (one cell in 11,264) draws ×2.17 the trip current at the least corner, with formed peers at 10 kΩ; the unprogrammed leakage with 63 formed neighbours is at most 4.06 nA against a reference of at least 619 nA, ×448 least | 4 |
-| `t_RD` | Recorded 1.47 µs to 5.10 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target, for one word pattern. 512 such words at the slowest corner take 4.92 ms with the controller's 4.5 µs, against 10 ms | 5 |
+| Margins | The 3.75σ filament (one cell in 11,264) draws ×2.29 the input current at the trip at the least corner, with formed peers at 10 kΩ; the unprogrammed leakage with 63 formed neighbours is at most 4.06 nA, the trip current ×428 the leakage at the least corner | 4 |
+| `t_RD` | Recorded 1.47 µs to 5.35 µs from the accepted `RD` edge to `RDY` rising, against the 15 µs target, over two word patterns (20 peers formed, all peers intact). 512 words at the slowest recorded read take 5.04 ms with the controller's 4.5 µs, against 10 ms | 5 |
 | Ratings | Every pair of every sense device stays within 3.648 V of its 6 V screen while the array programs, `VPP` ramps and falls, and the pin floats | 6 |
 | `VPP` | The same word with `VPP` off, on, falling, floating, and read after floating: decisions hold at the 60 corners that drive `VPP` | 5 |
-| Read disturb | On the assumed oxide model, 9.03 × 10⁻¹² units of damage over ten years of continuous read at the highest read voltage, 1.181 V. Retention is an assumption: ten years at 85 °C with no drift model | 7 |
+| Read disturb | On the assumed oxide model, at most 1.88 × 10⁻⁹ units of damage over ten years of continuous read, at an argued 1.8 V bound on the intact cell's oxide voltage. Retention is an assumption: ten years at 85 °C with no drift model | 7 |
 | Organization | One sense path per bit position behind the select: 22 slices, each wired to the isolation switches of the eight columns at its bit position, the switch gate being `RD` and the column-group select | 2 |
 
 ## 2. The circuit
@@ -110,8 +113,10 @@ sampled; its process spread is in the `res_*` corners.
 | `read` | 120 | 0 | 0 | 120 |
 | `dist` Monte Carlo | 300 | 0 | 0 | 300 |
 | **All** | 540 | 0 | 0 | 540 |
+| `dist`, second record | 120 | 0 | 0 | 120 |
+| `read-intact`, second record | 120 | 0 | 0 | 120 |
 
-Every planned corner is in the record's ledger with its readings.
+Every planned corner is in its record's ledger with its readings.
 
 ## 4. Margins
 
@@ -129,13 +134,22 @@ falls; 3.75σ is the one-sided quantile of one cell in 11,264.
 | Trip point, σ of the filament distribution | 5.075 to 5.929 | lowest at fs 125 °C 3/0 V, highest at ss −40 °C 3.6/0 V |
 | Trip point as filament resistance | 349 kΩ to 635 kΩ | |
 | Current of the 3.75σ filament | 2.21 µA to 4.88 µA | ss −40 °C 3/0 V to ff 125 °C 3.6/0 V |
-| Margin of that filament to the trip, in current | ×2.17 least | fs 125 °C 3/0 V |
+| Input current at the trip | 561 nA to 2.09 µA | ss −40 °C 3/0 V to ff 125 °C 3.6/8.5 V |
+| Margin of that filament to the trip, in current | ×2.29 least | fs 125 °C 3/0 V |
+| The same filament against the reference current (not the trip) | ×2.17 least | fs 125 °C 3/0 V |
 | Margin of that filament to the trip, in σ | 1.33 least | fs 125 °C 3/0 V |
 | Unprogrammed leakage, 63 formed neighbours | 4.4 pA to 4.06 nA | ss −40 °C to ff 125 °C 3.6/0 V |
 | Reference current | 619 nA to 2.22 µA | ss −40 °C 3/0 V to ff 125 °C 3.6/0 V |
-| Margin of the leakage to the trip, `I_ref / I_leak` | ×448 least | ff 125 °C 3/0 V |
-| Intact bit-line voltage | 0.70 V to 1.18 V | ss −40 °C 3/0 V to ff 85 °C 3.6/0 V |
+| Margin of the leakage to the trip, `I_trip / I_leak` | ×428 least | ff 125 °C 3/0 V |
+| Reference current over leakage, `I_ref / I_leak` (not the trip) | ×448 least | ff 125 °C 3/0 V |
+| Intact bit-line voltage, `dist` pattern | 0.70 V to 1.18 V | ss −40 °C 3/0 V to ff 27 °C 3.6/8.5 V |
 | Trip point under mismatch, mean ± 1σ | 5.55 ± 0.05, 5.93 ± 0.07, 5.10 ± 0.04 | typical 27 °C, ss −40 °C, ff 125 °C |
+
+The trip current is measured at the bit line's sensor where `DO` falls
+([`20261227-211800-754c3a3`](../sim/compact-macro-read/records/20261227-211800-754c3a3.md)).
+The reference current is that of a copy of the sink with its drain at `VDD`,
+which the comparison node's channel-length modulation and the mirror do not
+share, so its ratios are kept only as labelled.
 
 **Reading the margins.** The two sides are not symmetric and are not meant
 to be. The programmed side is a spread that the assumed distribution puts at
@@ -168,19 +182,23 @@ clamp's on-resistance; the margins above include it.
 of the organization record's 15 µs; the DOUT latch and `BUSY` add their own
 delay and are #932's.
 
-**Word contents.** The bench times one word pattern, formed peers with one
-intact peer, so its `t_RD` and 512-word figures are not array-wide bounds.
-Review probes at ss, −40 °C, 3.0/8.5 V (not a record) changed the 20 formed
-peers to intact ones and the third read went from 5.097 to 5.347 µs, within
-15 µs. An intact-peer timing case over PVT is open.
+**Word contents.** Delay depends on what the selected word holds. Two
+patterns are timed over the whole grid: 20 formed peers with one intact peer
+(`read`), and all 21 peers intact (`read-intact`,
+[`20261227-211800-754c3a3`](../sim/compact-macro-read/records/20261227-211800-754c3a3.md)). In
+both, the addressed bit is read intact and then formed at 3.75σ. The intact
+word is the slower at the slowest corner. Mixtures between the two are not
+run, so 5.35 µs is the slowest recorded read, not a proven bound over every
+word; the 15 µs target leaves ×2.8.
 
 | Figure | Recorded | Corner |
 |---|---|---|
-| `t_RD`, least over four reads and the grid | 1.47 µs | ff 125 °C 3.6/0 V |
-| `t_RD`, greatest | 5.10 µs | ss −40 °C 3/8.5 V |
-| Against the 15 µs target | ×2.9 | |
-| 512 words at the slowest corner, with the controller's 4.5 µs | 4.92 ms | ss −40 °C 3/0 V |
-| Against 10 ms | within, ×2.0, for the timed pattern | |
+| `t_RD`, least over four reads, both patterns and the grid | 1.47 µs | ff 125 °C 3.6/0 V |
+| `t_RD`, greatest, 20 formed peers | 5.10 µs | ss −40 °C 3/8.5 V |
+| `t_RD`, greatest, all peers intact | 5.35 µs | ss −40 °C 3/8.5 V |
+| Against the 15 µs target | ×2.8 | |
+| 512 words at the slowest read, with the controller's 4.5 µs | 5.04 ms | ss −40 °C 3/8.5 V |
+| Against 10 ms | within, ×1.98 | |
 
 `DO` when `RDY` rises agrees with `DO` at the end of each window at 120 of
 120. No settling time shorter than `t_RD` is claimed. The same word reads
@@ -217,12 +235,16 @@ formed-bit supply loss. The parent's own 284 pairs are the bias record's.
 
 **Read disturb, derived on the assumed oxide model.** During a read an intact
 cell's CN charges to its bit line's voltage through its access device while
-the plate line is clamped low, so its oxide sees the bit-line voltage: at most
-1.181 V over the grid, 1.48 MV/cm against the assumed breakdown field of
-10 MV/cm. With the E-model of `breakdown_params.spice` (γ = 6.9 × 10⁻⁸ m/V,
-`t_ref` = 1 µs, both assumed) the damage is 9.03 × 10⁻¹² over **ten years of
-continuous read** at that voltage, and 2.86 × 10⁻¹⁶ over 10⁶ full-array reads
-at the protocol's 10 ms each. Damage of 1 is the median cell's breakdown.
+the plate line is clamped low, so its oxide sees at most the bit-line voltage.
+The recorded 1.181 V (ff 27 °C, 3.6 V) is for one data pattern, and a
+review probe with intact neighbours read 1.184 V. The damage is therefore
+taken at a bound argued from the circuit, not swept: the bit line is fed only
+from the source of the clamp follower, whose gate is `VCLAMP = VDD / 2`, at
+most 1.8 V. At 1.8 V, 2.25 MV/cm against the assumed breakdown field of
+10 MV/cm, the E-model of `breakdown_params.spice` (γ = 6.9 × 10⁻⁸ m/V,
+`t_ref` = 1 µs, both assumed) gives at most 1.88 × 10⁻⁹ over **ten years of
+continuous read**, and 5.97 × 10⁻¹⁴ over 10⁶ full-array reads at the
+protocol's 10 ms each. Damage of 1 is the median cell's breakdown.
 
 **Retention, an assumption.** No record models filament retention. The read
 assumes a programmed filament keeps a resistance below the trip point for
@@ -248,7 +270,7 @@ quantile, not the circuit: `R_REF` is the one number to change, and 600
 squares (600 kΩ, a 349 kΩ trip at the lowest corner)
 leaves 211 kΩ to the 138 kΩ 3.75σ cell.
 - **SI-2: the stressed-unprogrammed tail.** `I_leak` is the stock model's
-figure for unstressed junctions. The margin's grid minimum is ×448; the tail
+figure for unstressed junctions. The margin's grid minimum is ×428; the tail
 that would consume it is not modelled.
 - **SI-3: `R_REF`'s intra-die mismatch** is disabled in the PDK; its process
 spread is in the corners. #931 should size it from the extracted resistor.

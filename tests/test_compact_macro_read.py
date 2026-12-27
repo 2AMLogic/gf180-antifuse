@@ -293,6 +293,16 @@ class Grading(unittest.TestCase):
             self.assertEqual({r["status"] for r in rows}, {"missing"})
             self.assertEqual(len(rows), bench.MC_N if mc else 1)
 
+    def test_intact_peer_word_has_its_own_checks(self):
+        body, request, limits = bench.deck("typical", "read-intact", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), False)
+        self.assertTrue(one(body, "Vused used 0 0"))
+        intact = {**self.values(request), "used": 0.0, **{f"do1{s}_{k}": 0.0 for s in ("", "_rdy") for k in (1, 2, 3, 4)}}
+        row = record.decode(request, limits, fake_result(request, lambda *c: intact), "local")[0]
+        self.assertEqual(row["status"], "pass", row.get("failed"))
+        wrong = {**intact, "do1_rdy_3": 3.3}
+        row = record.decode(request, limits, fake_result(request, lambda *c: wrong), "local")[0]
+        self.assertIn("intact peer read as programmed", row["failed"])
+
     def test_nonpositive_delay_fails(self):
         _, request, limits = bench.deck("typical", "read", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), False)
         values = {**self.values(request), "trd_1": -5e-6}
@@ -306,7 +316,7 @@ class Record(unittest.TestCase):
         dist, read = [], []
         for proc, temp, vdd, vpp in (("ss", -40, 3.0, 0.0), ("ff", 125, 3.6, 8.5), ("typical", 27, 3.3, 0.0)):
             dist.append(row(proc, temp, vdd, vpp, {"strip": {"ss": 5.9, "ff": 5.1, "typical": 5.5}[proc], "ibit_leak": -2.4e-9 if proc == "ff" else -6e-12,
-                                                   "iref": 6.2e-7, "ibit_3.75": -2.5e-6 if proc == "ff" else -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
+                                                   "iref": 6.2e-7, "ibit_trip": -6e-7, "ibit_3.75": -2.5e-6 if proc == "ff" else -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
             read.append(row(proc, temp, vdd, vpp, {"trd_1": 4.9e-6, "trd_2": 4.9e-6, "trd_3": 4.9e-6, "do0_1": 0.0, "do0_2": 0.0,
                                                    "do0_3": 3.0, "do0_3a": 3.0, "trd_4": 4.9e-6, "do0_4": 3.0, "do0_rdy_4": 3.0, "do2_rdy_4": 0.0, "do1_4": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
                                                    "rail_float": 0.02, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
@@ -338,8 +348,8 @@ class Record(unittest.TestCase):
         self.assertIn("| 6 | 4 | 0 | 1 | 0 | 1 | 0 |", text)           # MC: every planned sample accounted
         self.assertIn("| ff | 125 | 3.6 | 8.5 | 4.9 µs | 4.9 µs | 4.9 µs | 4.9 µs | 0 | 0 | 3 | 3 | 0 | 3 | — | 3 | pass |", text)
         self.assertIn("of 10 MV/cm", text)
-        self.assertIn("1.5 MV/cm", text)
-        self.assertIn("| ss | 27 | 3.3 | 8.5 | | | | | | | | missing |", text)
+        self.assertIn("2.25 MV/cm", text)
+        self.assertIn("| ss | 27 | 3.3 | 8.5 | | | | | | | | | missing |", text)
         self.assertIn("not measured", text)
         self.assertNotIn("No pair of any sense device reaches its screen", text)
         self.assertIn("**Verdict: not established.**", text)
@@ -347,6 +357,9 @@ class Record(unittest.TestCase):
         self.assertIn("nonconvergence (error)", text)
         self.assertIn("damage", text)
         self.assertIn("1 sample(s)", text)
+        self.assertIn("| Margin of the 3.75σ filament to the trip, in current | ×4.17 least |", text)
+        self.assertIn("| Margin of the leakage to the trip, `I_trip / I_leak` | ×250 least |", text)
+        self.assertIn("`VCLAMP = VDD / 2` ≤ 1.8 V", text)
         self.assertAlmostEqual(record.damage_rate(1.3, p) * record.TEN_YEARS_S, 2.525e-11, places=13)
         self.assertEqual(record.sigma_to_r(0.0), 1e4)
 
@@ -403,6 +416,10 @@ class LocalCorner(unittest.TestCase):
         self.assertLess(abs(v["ibit_leak"]), 1e-6)
         self.assertTrue(0.5 < v["bl"] < 1.5, v["bl"])
         self.assertTrue(0.5 < v["vclamp"] < 2.0)
+
+    def test_intact_peer_word_reads_and_times_itself(self):
+        r = self.run_local("read-intact", "ss", -40, 3.0, 8.5, "read-intact")
+        self.assertEqual(r["status"], "pass", r.get("failed"))
 
     def test_one_read_decides_and_times_itself(self):
         r = self.run_local("read", "typical", 27, 3.3, 8.5, "read")

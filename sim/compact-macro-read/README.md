@@ -22,12 +22,16 @@ It forces the filament states like its parent and establishes no filament
 distribution, no retention and no yield: every probability is arithmetic on
 the assumed constants of `design/breakdown/breakdown_params.spice`.
 
-**Current record:** [`20261227-201923-5ab9ce7`](records/20261227-201923-5ab9ce7.md), of the committed bank.
+**Current records**, both of the committed bank: [`20261227-201923-5ab9ce7`](records/20261227-201923-5ab9ce7.md)
+(`read`, `dist`, Monte Carlo) and [`20261227-211800-754c3a3`](records/20261227-211800-754c3a3.md)
+(`dist` with the current at the trip, and `read-intact`).
 
 - `read`, a post-program word: the addressed bit, 20 formed peers (bit 1 and
   the 19 slices that follow it) and one intact peer in an inhibited column
   (bit 2) with its own 63 off-row cells. The parent's replica current sources
   drop from 20 copies to 19 to make room for it.
+- `read-intact`: the `read` transient with all 20 peers and the intact peer
+  intact, for the dependence of read time on word contents.
 - `dist`, the worst unprogrammed pattern: the addressed bit and 21 formed
   peers (bit 1 and the 20 slices that follow it), with no intact peer.
 
@@ -50,25 +54,34 @@ reasons; `design/compact_macro/gen_compact_sense.py` emits the sources and
 |---|---|---|
 | `dist` | DC sweep of the addressed filament from intact (below −0.5σ) to 6.5σ in 0.05σ steps; the array in its read state with 63 formed neighbours on the bit line and 21 on the word, the worst unprogrammed pattern | `strip`, the σ at which `DO` falls; `I_leak` and `I_ref` at intact; `DO` and the current at 0, 2, 3, 3.5, 3.75, 4, 4.5, 5, 5.5 and 6σ; `V_BL`, `VCLAMP`, `CSR`, `PL`; every pair of every device of the slices for bits 0 and 1 and of the reference |
 | `read` | Read with `VPP` off (2 to 9 µs), `VPP` ramping, read with it on (12.5 to 19.5 µs), a 4 µs program pulse that forms the bit at its +3.75σ filament, read through the `VPP` fall and with the pin disconnected (25.5 to 36 µs), then a read started with the pin floating (37 to 44 µs); 44.5 µs | `t_RD` per read (`RD` at 1.5 V to `RDY` at 1.5 V); `DO` of the bit and of a formed peer when `RDY` rises and at the end of each window; `V_BL`, `PL`, `I_bit`, `I_ref`; the bit line's approach at 0.5, 1, 2 and 3 µs; the pin when floating; every pair of every device of the slices for bits 0, 1 and 2 (the three distinct stimuli) and of the reference |
+| `read-intact` | as `read`, the word's peers intact | as `read`; the peers must read unprogrammed |
 | `dist` MC | `dist` at three points with `.param sw_stat_mismatch=1`: typical 27 °C 3.3 V, ss −40 °C 3.0 V, ff 125 °C 3.6/8.5 V; `monte_carlo` {n = 100, seed = 20261227, vary = "mismatch"} | the same readings per sample |
 
-Both benches cross typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C with
+Each bench crosses typical, ff, ss, fs and sf at −40, 27, 85 and 125 °C with
 `VDD` 3.0, 3.3 and 3.6 V zipped with `VPP` 0 V and 8.5 V: 120 corners each.
 The run starts with the read asserted, as the parent's benches do: the idle
 array's cold slow operating point does not converge. The bit line carries an
 assumed 300 fF to ground (#931 extracts it). The reference current is read
-through a copy of `MNO` at `VDD`, outside the netlisted blocks.
+through a copy of `MNO` at `VDD`, outside the netlisted blocks; the current
+margins are taken instead to the input current where `DO` falls (`ibit_trip`).
 
 ## Record
 
-[`20261227-201923-5ab9ce7`](records/20261227-201923-5ab9ce7.md) is the current record, of the
-committed bank: `dist` 120/120, `read` 120/120 and Monte Carlo 300/300 in
-margin. Trip 5.08σ to 5.93σ; 3.75σ filament ×2.17 least; `I_ref / I_leak`
-×448 least; `t_RD` 1.47 to 5.10 µs for one word pattern; no sense pair over
-3.648 V. The driver's submit budget ended before the three Monte Carlo decks
+[`20261227-201923-5ab9ce7`](records/20261227-201923-5ab9ce7.md): `dist` 120/120,
+`read` 120/120 and Monte Carlo 300/300 in margin. Trip 5.08σ to 5.93σ; no
+sense pair over 3.648 V. Its margins are to the reference current (×2.17 and
+×448) and its disturb figure uses one data pattern; the second record replaces
+those. The driver's submit budget ended before the three Monte Carlo decks
 were sent; their staged requests were then submitted unchanged to the batch
 fleet with the driver's own `klt.run_klt` and saved into the same run, and
-their "not sent" markers removed.
+their "not sent" markers removed. The driver has changed since, so
+`record.py` does not re-render it.
+
+[`20261227-211800-754c3a3`](records/20261227-211800-754c3a3.md): `dist` 120/120 and
+`read-intact` 120/120 in margin. 3.75σ filament ×2.29 the trip current least;
+`I_trip / I_leak` ×428 least; `t_RD` at most 5.35 µs with the peers intact;
+read disturb at the 1.8 V bound. It was run with
+`--benches dist read-intact --no-mc`.
 
 ### Earlier record (superseded)
 
@@ -163,5 +176,5 @@ resistor mismatch is disabled, so the Monte Carlo samples MOS mismatch only.
   stressed, unbroken cells is not modelled.
 - The bit-line capacitance, the reduced array, the MIM capacitor and the
   plate shunt are assumed or stock. No extracted wiring is included.
-- Read disturb is arithmetic on the assumed oxide model at the recorded
-  bit-line voltage; retention is an assumption with no model behind it.
+- Read disturb is arithmetic on the assumed oxide model at an argued
+  `VDD / 2` bound on the bit-line voltage; retention is an assumption with no model behind it.

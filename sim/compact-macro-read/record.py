@@ -24,6 +24,11 @@ PARAMS = bench.REPO_ROOT / "design" / "breakdown" / "breakdown_params.spice"
 TEN_YEARS_S = 10 * 365.25 * 86400
 READS = 1_000_000
 ARRAY_READ_S = 10e-3
+#: The read-disturb voltage bound: the clamp follower's gate, VCLAMP = VDD / 2,
+#: at the highest supply. The sense input, and so the bit line, is its source.
+V_READ_BOUND = max(v for v, _ in bench.READ_SUPPLIES) / 2
+#: The campaign a run without the formed-peer ``read`` bench supplements.
+BASE_RECORD = "20261227-201923-5ab9ce7"
 
 
 def params():
@@ -233,14 +238,18 @@ def phi(x):
 
 
 def render(provenance, results, mc, versions, hashes, warnings, p):
-    dist, read = results.get("dist", []), results.get("read", [])
+    dist = results.get("dist", [])
+    reads = {kind: results[kind] for kind in ("read", "read-intact") if results.get(kind)}
+    read = [r for rows in reads.values() for r in rows]
+    supplement = "read" not in provenance["benches"]
     out = [f"# Compact macro read record {provenance['run']}", ""]
-    planned_rows = [rows for kind in bench.KINDS for rows in [results.get(kind, [])]]
+    planned_rows = [results.get(kind, []) for kind in provenance["benches"]]
     samples = [x for rows in mc.values() for x in rows]
     # The claim and the supersession follow from what this run verified: the
-    # whole grid and every planned sample, each in margin.
-    complete = (all(planned_rows) and sum(map(len, planned_rows)) == 2 * 5 * len(bench.GRID_TEMPS_C) * len(bench.READ_SUPPLIES)
-                and len(samples) == len(bench.MC_POINTS) * bench.MC_N
+    # whole grid of its benches and every planned sample, each in margin.
+    complete = (all(planned_rows)
+                and sum(map(len, planned_rows)) == len(planned_rows) * 5 * len(bench.GRID_TEMPS_C) * len(bench.READ_SUPPLIES)
+                and len(samples) == (len(bench.MC_POINTS) * bench.MC_N if provenance.get("mc") else 0)
                 and all(x["status"] == "pass" for rows in [*planned_rows, samples] for x in rows))
     if not complete:
         passed = sum(x["status"] == "pass" for rows in [*planned_rows, samples] for x in rows)
@@ -271,7 +280,10 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         "assumed). One cell in 11,264 is the 3.75σ one-sided quantile; the trip point is read as the σ "
         "at which DO falls in a DC sweep of the filament.", "",
         "**Timestamp / author.** Run ID above; issue #928.", "",
-        ("**Supersedes.** `20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
+        (f"**Supersedes.** Nothing. This run supplements `{BASE_RECORD}`, whose `read` bench (formed peers) and "
+         "mismatch Monte Carlo stand; it adds the intact-peer read timing and the current at the trip point."
+         if supplement and complete else
+         "**Supersedes.** `20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
          "slices and the reference wired by the bench, and a −3σ filament formed in the read transient."
          if complete else "**Supersedes.** Nothing: this run is incomplete or out of margin."), "",
         "## 1. Corner matrix and counts", "",
@@ -280,6 +292,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     ]
     stimulus = {
         "dist": "DC sweep of the addressed filament, −1 to 6.5σ in 0.05σ steps; the array held in its read state with 63 formed neighbours",
+        "read-intact": "The `read` transient with the word's 20 peers intact",
         "read": "Read with `VPP` off, read with it on, a 4 µs program pulse, read through the `VPP` fall and with the pin floating, a read started with the pin floating; 44.5 µs",
     }
     def cells(rows):
@@ -306,7 +319,8 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "The trip point is the filament resistance at which DO falls, read in σ of the assumed "
             "log-normal (median 10 kΩ, ln σ 0.7). `I_leak` is the intact bit's current with 63 formed "
             "neighbours on its bit line and 21 on its word, the worst data pattern for an unprogrammed "
-            "bit; `I_ref` the reference current; `V_BL` the intact bit's bit-line voltage. The 21 formed neighbours "
+            "bit; `I_ref` the current of a copy of the reference sink with its drain at `VDD`; `I_trip` the bit "
+            "current where DO falls, to which the current margins are taken; `V_BL` the intact bit's bit-line voltage. The 21 formed neighbours "
             "are each at the 10 kΩ median; every trip point and programmed margin below is conditional on that "
             "peer resistance, which this run does not vary.", ""]
     ok = graded(dist)
@@ -315,8 +329,12 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         lo_t, hi_t = magnitudes(ok, "ibit_3.75")
         lo_l, hi_l = magnitudes(ok, "ibit_leak")
         lo_i, hi_i = magnitudes(ok, "iref")
-        ratio = max(((abs(r["values"]["ibit_leak"]) / r["values"]["iref"], r) for r in ok), key=lambda x: x[0])
-        marg = min(((abs(r["values"]["ibit_3.75"]) / r["values"]["iref"], r) for r in ok), key=lambda x: x[0])
+        def least(num, den):
+            return min(((abs(r["values"][num]) / abs(r["values"][den]), r) for r in ok), key=lambda x: x[0])
+
+        ratio, marg = least("ibit_trip", "ibit_leak"), least("ibit_3.75", "ibit_trip")
+        ref_ratio, ref_marg = least("iref", "ibit_leak"), least("ibit_3.75", "iref")
+        lo_c, hi_c = magnitudes(ok, "ibit_trip")
         out += [
             "| Figure | Range over the grid | Corner of the worst |",
             "|---|---|---|",
@@ -328,7 +346,10 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             f"| Margin of the median filament (10 kΩ) to the trip, in σ | {fmt(lo_s['values']['strip'], 3)} | |",
             f"| Unprogrammed leakage `I_leak` | {fmt_a(lo_l['values']['ibit_leak'])} to {fmt_a(hi_l['values']['ibit_leak'])} | largest at {corner(hi_l)} |",
             f"| Reference current `I_ref` | {fmt_a(lo_i['values']['iref'])} to {fmt_a(hi_i['values']['iref'])} | {corner(lo_i)} to {corner(hi_i)} |",
-            f"| Margin of the leakage to the trip, `I_ref / I_leak` | ×{fmt(1 / ratio[0], 3)} least | {corner(ratio[1])} |",
+            f"| Input current at the trip `I_trip` | {fmt_a(lo_c['values']['ibit_trip'])} to {fmt_a(hi_c['values']['ibit_trip'])} | |",
+            f"| Margin of the leakage to the trip, `I_trip / I_leak` | ×{fmt(ratio[0], 3)} least | {corner(ratio[1])} |",
+            f"| Reference-current ratio `I_3.75 / I_ref` (not the trip margin) | ×{fmt(ref_marg[0], 3)} least | {corner(ref_marg[1])} |",
+            f"| Reference-current ratio `I_ref / I_leak` (not the trip margin) | ×{fmt(ref_ratio[0], 3)} least | {corner(ref_ratio[1])} |",
             f"| Intact bit-line voltage `V_BL` | {fmt(extrema(ok, 'bl')[0]['values']['bl'])} to {fmt(extrema(ok, 'bl')[1]['values']['bl'])} V | |",
             "",
             "Under the assumed distribution a programmed cell reads unprogrammed with probability "
@@ -359,39 +380,34 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     # 3. Read time.
     out += ["## 3. Read time", "",
             "`t_RD` is the accepted `RD` edge (1.5 V) to the bank's `RDY` port rising (1.5 V), 22 slices "
-            "loading it, the formed bit at the 3.75σ filament: the sense path's share of "
-            "the organization record's 15 µs, the DOUT latch and `BUSY` being #932's. Each read window "
-            "is 7 µs; DO is read when `RDY` rises and at the window's end, and must agree. The word has one "
-            "pattern, 20 formed peers at 10 kΩ and one intact peer. Delay depends on word contents and no "
-            "intact-peer word is timed over PVT, so the figures below bound this pattern only, not the array.", ""]
+            "loading it: the sense path's share of the organization record's 15 µs, the DOUT latch and `BUSY` "
+            "being #932's. Each read window is 7 µs; DO is read when `RDY` rises and at the window's end, and "
+            "must agree. Reads 1 and 2 are of the addressed bit intact, reads 3 and 4 of it formed at the "
+            "3.75σ filament. `read` has 20 formed peers at 10 kΩ and one intact peer; `read-intact` has all "
+            "21 peers intact. Delay depends on word contents; mixtures between these two are not run.", ""]
     rok = graded(read)
     if rok:
+        out += ["| Bench | `t_RD` least | `t_RD` greatest | Corner of the greatest | Against 15 µs | 512 such words + 4.5 µs each |",
+                "|---|---|---|---|---:|---:|"]
+        for kind, rows in reads.items():
+            tr = [(r["values"][f"trd_{k}"], r, k) for r in graded(rows) for k in bench.READS_PER_RUN]
+            if not tr:
+                out.append(f"| `{kind}` | not measured | | | | |")
+                continue
+            order = lambda x: (x[0], key(x[1]), x[2])
+            tmin, tmax = min(tr, key=order), max(tr, key=order)
+            out.append(f"| `{kind}` | {fmt_t(tmin[0])} | {fmt_t(tmax[0])} | {corner(tmax[1])}, read {tmax[2]} | "
+                       f"×{fmt(bench.T_RD_LIMIT / tmax[0], 3)} | {512 * (tmax[0] + 4.5e-6) * 1e3:.4g} ms |")
         on = [r for r in rok if r["vpp"] > 0]
-        tr = [(r["values"][f"trd_{k}"], r, k) for r in rok for k in bench.READS_PER_RUN]
-        order = lambda x: (x[0], key(x[1]), x[2])
-        tmin, tmax = min(tr, key=order), max(tr, key=order)
-        worst = max(rok, key=lambda r: max(r["values"][f"trd_{k}"] for k in bench.READS_PER_RUN))
-        t_w = max(worst["values"][f"trd_{k}"] for k in bench.READS_PER_RUN)
-        out += [
-            "| Figure | Value | Corner |",
-            "|---|---|---|",
-            f"| `t_RD`, least over the four reads and the grid | {fmt_t(tmin[0])} | {corner(tmin[1])}, read {tmin[2]} |",
-            f"| `t_RD`, greatest over the four reads and the grid | {fmt_t(tmax[0])} | {corner(tmax[1])}, read {tmax[2]} |",
-            f"| Against 15 µs | ×{fmt(bench.T_RD_LIMIT / tmax[0], 3)} margin | |",
-            f"| 512 words, each as the bench's pattern, at the slowest corner, `t_RD` + the controller's 4.5 µs | {512 * (t_w + 4.5e-6) * 1e3:.4g} ms | {corner(worst)} |",
-            f"| Against 10 ms, for that pattern | {'within' if 512 * (t_w + 4.5e-6) <= 10e-3 else 'OVER'} | |",
-            "",
-            "The same word with `VPP` off (read 1) and on (read 2): DO agrees at "
-            f"{sum(1 for r in on if abs(r['values']['do0_1'] - r['values']['do0_2']) < 0.5)}/{len(on)} corners "
-            "with `VPP` driven (the others hold it at 0 V throughout). "
-            "Through the `VPP` fall and with the pin floating (read 3, before and after): the formed bit "
-            f"reads programmed at {sum(1 for r in on if r['values']['do0_3a'] > 2.0 and r['values']['do0_3'] > 2.0)}/{len(on)}. "
-            "A read started after the session with the pin floating (read 4): the formed bit reads programmed and "
-            "the intact bit of the same word unprogrammed when `RDY` rises at "
-            f"{sum(1 for r in on if r['values']['do0_rdy_4'] > 2.0 and r['values']['do2_rdy_4'] < 1.0)}/{len(on)}. "
-            "The pin rests at "
-            f"{fmt_d(min(abs(r['values']['rail_float']) for r in rok))} to {fmt_d(max(abs(r['values']['rail_float']) for r in rok))} V "
-            "when left floating.", ""]
+        out += ["",
+                f"Over the {len(rok)} read transients: DO of the addressed bit agrees between `VPP` off and on at "
+                f"{sum(1 for r in on if abs(r['values']['do0_1'] - r['values']['do0_2']) < 0.5)}/{len(on)} with `VPP` "
+                "driven; the formed bit reads programmed through the `VPP` fall at "
+                f"{sum(1 for r in on if r['values']['do0_3a'] > 2.0 and r['values']['do0_3'] > 2.0)}/{len(on)}, and in a "
+                "read started with the pin floating, when `RDY` rises, at "
+                f"{sum(1 for r in on if r['values']['do0_rdy_4'] > 2.0 and r['values']['do2_rdy_4'] < 1.0)}/{len(on)}. "
+                f"The pin rests at {fmt_d(min(abs(r['values']['rail_float']) for r in rok))} to "
+                f"{fmt_d(max(abs(r['values']['rail_float']) for r in rok))} V when left floating.", ""]
     else:
         out += ["No `read` corner completed.", ""]
 
@@ -422,30 +438,28 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
 
     # 5. Read disturb and retention.
     tox = p["c1_bd_tox"][0]
-    vbl_max = extrema(ok, "bl")[1]["values"]["bl"] if ok else None
-    if vbl_max is not None:
-        d_cont = damage_rate(vbl_max, p) * TEN_YEARS_S
-        d_reads = damage_rate(vbl_max, p) * ARRAY_READ_S * READS
-        out += ["## 5. Read disturb and retention", "",
-                "**Read disturb, derived on the assumed oxide model.** During a read an intact cell's CN "
-                "charges to its bit line's voltage through its access device, and the plate line is "
-                "clamped low, so its oxide sees `V_BL`: at most "
-                f"{vbl_max:.4g} V over the grid ({corner(extrema(ok, 'bl')[1])}), "
-                f"{vbl_max / tox / 1e8:.4g} MV/cm against the assumed `bd_ebd` of {p['bd_ebd'][0] / 1e8:g} MV/cm "
-                f"(`c1_bd_tox` = {tox * 1e9:g} nm). With the E-model of `breakdown_params.spice` "
-                f"(γ = {p['bd_gam'][0]:g} m/V, `bd_tref` = {p['bd_tref'][0]:g} s, both assumed) the damage is:",
-                "",
-                f"- {fmt_d(d_cont)} over {TEN_YEARS_S / 86400 / 365.25:.0f} years of continuous read at that voltage;",
-                f"- {fmt_d(d_reads)} over {READS:,} full-array reads at the protocol's 10 ms each, "
-                f"the {ARRAY_READ_S * READS / 86400 / 365.25:.3g} years of duty so implied.",
-                "",
-                "Damage of 1 is the median cell's breakdown. The model's rate is the disturb bench's "
-                "(`sim/compact-macro-disturb`); every constant is assumed and none is measured.", "",
-                "**Retention, an assumption.** No record models filament retention. The read assumes the "
-                "programmed filament keeps a resistance below the trip point (section 2) for the stated "
-                "duration, ten years at 85 °C, with no drift model behind it; the trip point's margin to "
-                "the 3.75σ quantile is the only allowance the design makes for growth. Read disturb is "
-                "separate and is the figure above.", ""]
+    d_cont = damage_rate(V_READ_BOUND, p) * TEN_YEARS_S
+    d_reads = damage_rate(V_READ_BOUND, p) * ARRAY_READ_S * READS
+    measured = (f" The largest intact bit-line voltage read in this run's `dist` pattern is "
+                f"{extrema(ok, 'bl')[1]['values']['bl']:.4g} V ({corner(extrema(ok, 'bl')[1])}); it is one "
+                "data pattern and is not used as the bound." if ok else "")
+    out += ["## 5. Read disturb and retention", "",
+            "**Read disturb, derived on the assumed oxide model.** During a read an intact cell's CN "
+            "charges to its bit line's voltage through its access device, and the plate line is clamped "
+            "low, so its oxide sees at most the bit-line voltage. That is bounded, by argument and not by "
+            f"a sweep of data patterns, by the clamp follower's gate, `VCLAMP = VDD / 2` ≤ {V_READ_BOUND:g} V: "
+            "the bit line is fed only from the follower's source." + measured + f" At {V_READ_BOUND:g} V "
+            f"({V_READ_BOUND / tox / 1e8:.3g} MV/cm against the assumed `bd_ebd` of {p['bd_ebd'][0] / 1e8:g} MV/cm, "
+            f"`c1_bd_tox` = {tox * 1e9:g} nm), with the E-model of `breakdown_params.spice` "
+            f"(γ = {p['bd_gam'][0]:g} m/V, `bd_tref` = {p['bd_tref'][0]:g} s, both assumed), the damage is at most:",
+            "",
+            f"- {fmt_d(d_cont)} over {TEN_YEARS_S / 86400 / 365.25:.0f} years of continuous read;",
+            f"- {fmt_d(d_reads)} over {READS:,} full-array reads at the protocol's 10 ms each.",
+            "",
+            "Damage of 1 is the median cell's breakdown. Every constant is assumed and none is measured.", "",
+            "**Retention, an assumption.** No record models filament retention. The read assumes the "
+            "programmed filament keeps a resistance below the trip point for ten years at 85 °C, with no "
+            "drift model behind it.", ""]
 
     # 6. Model limits.
     out += ["## 6. Model limits and what is not established", "",
@@ -480,21 +494,21 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     # 8. Ledger.
     out += ["## 8. Ledger: every planned corner", ""]
     if dist:
-        out += ["### `dist`", "", "| Process | °C | VDD | VPP | V_BL V | I_leak | I_ref | I at 3.75σ | σ_trip | DO at 3.75σ | DO intact | Status |",
-                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+        out += ["### `dist`", "", "| Process | °C | VDD | VPP | V_BL V | I_leak | I_ref | I at 3.75σ | σ_trip | I_trip | DO at 3.75σ | DO intact | Status |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         for r in sorted(dist, key=key):
             v = r.get("values", {})
             if v:
                 out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | {fmt(v.get('bl'))} | "
                            f"{fmt_a(v.get('ibit_leak'))} | {fmt_a(v.get('iref'))} | {fmt_a(v.get('ibit_3.75'))} | "
-                           f"{fmt(v.get('strip'))} | {fmt(v.get('do_3.75'))} | {fmt(v.get('do_leak'))} | "
+                           f"{fmt(v.get('strip'))} | {fmt_a(v.get('ibit_trip'))} | {fmt(v.get('do_3.75'))} | {fmt(v.get('do_leak'))} | "
                            f"{r['status']}{(' ' + ', '.join(r.get('failed', []))) if r.get('failed') else ''} |")
             else:
-                out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | | | | | | | | "
+                out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | | | | | | | | | "
                            f"{r['status']}{(' ' + str(r['worker_pdk'])) if r.get('worker_pdk') else ''} |")
         out.append("")
-    if read:
-        out += ["### `read`", "", "| Process | °C | VDD | VPP | t_RD 1 µs | t_RD 2 µs | t_RD 3 µs | t_RD 4 µs | DO 1 | DO 2 | DO 3 | DO 4 | DO intact 4 | DO peer | V_BL 1 | Worst sense pair V | Status |",
+    for kind, read in reads.items():
+        out += [f"### `{kind}`", "", "| Process | °C | VDD | VPP | t_RD 1 µs | t_RD 2 µs | t_RD 3 µs | t_RD 4 µs | DO 1 | DO 2 | DO 3 | DO 4 | DO intact 4 | DO peer (worst) | V_BL 1 | Worst sense pair V | Status |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         names = [n for n in (graded(read)[0]["values"] if graded(read) else {}) if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
         for r in sorted(read, key=key):
@@ -503,7 +517,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                 w = max((v[n], n) for n in names) if names else (None, "")
                 out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | {fmt_t(v.get('trd_1'))} | "
                            f"{fmt_t(v.get('trd_2'))} | {fmt_t(v.get('trd_3'))} | {fmt_t(v.get('trd_4'))} | {fmt(v.get('do0_1'))} | {fmt(v.get('do0_2'))} | "
-                           f"{fmt(v.get('do0_3'))} | {fmt(v.get('do0_4'))} | {fmt(v.get('do2_rdy_4'))} | {fmt(min(v.get(f'do1_{k}', 0) for k in bench.READS_PER_RUN))} | {fmt(v.get('bl_1'))} | "
+                           f"{fmt(v.get('do0_3'))} | {fmt(v.get('do0_4'))} | {fmt(v.get('do2_rdy_4'))} | {fmt((max if kind == 'read-intact' else min)(v.get(f'do1_{k}', 0) for k in bench.READS_PER_RUN))} | {fmt(v.get('bl_1'))} | "
                            f"{fmt(w[0])} | {r['status']}{(' ' + ', '.join(r.get('failed', []))) if r.get('failed') else ''} |")
             else:
                 out.append(f"| {r['process']} | {r['temp']:g} | {r['vdd']:g} | {r['vpp']:g} | | | | | | | | | | | | | "
