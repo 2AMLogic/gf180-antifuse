@@ -98,7 +98,8 @@ Y_LV = (2.5, 5.7)      # um, the LVPWELL: LPW.3 gives it 2.5 um of DNWELL below 
 Y_CAP = 4.5            # um, the capacitor island's centre; W = 1.0 um spans 4.0 .. 5.0
 Y_ACC = 16.8           # um, the PCell centre: its MVSD bottom (Y_ACC - 2.5) sits 6.1 um above the DNWELL top
 ROW_PITCH = 25.3       # um: the next row's DNWELL bottom is 6.0 um above this row's MVSD top (19.3), as MDN.14 asks
-WORD_PITCH = X_DN[1] - X_DN[0] + 7.2 + 5.1   # um: 7.2 um between words' wells (DN.2b 5.42, rings apart)
+WELL_GAP = 7.2                                    # um between two words' wells: DN.2b asks 5.42; this keeps their rings apart
+WORD_PITCH = X_DN[1] - X_DN[0] + WELL_GAP         # um, origin to origin: the next well starts at X_DN[0] of the next word
 RING_GAP, RING_W = 2.6, 0.6                   # um, the DN.3 P+ ring: 2.5 um (DF.18) clear of the DNWELL
 TRACE, PAD, CUT = 0.5, 0.42, 0.26             # um, Metal2/Metal3 route width, via pad, via cut
 
@@ -228,6 +229,21 @@ def build_word(layout, acc, cap, wire):
     x_lo, x_hi = outer.left + 0.3, outer.right - 0.3
     contacts(word, L(*CONTACT), frange(x_lo, x_hi, 0.5), (y_lo, y_hi))
     contacts(word, L(*CONTACT), (x_lo, x_hi), frange(y_lo + 0.5, y_hi - 0.5, 0.5))
+    # VB: the word's rings on one conductor. Metal1 straps join each access device's
+    # ring to its neighbour's along the row and the chain to the word's guard ring;
+    # the guard ring's left arm takes a Via1 from the array's Metal2 return, and a
+    # Metal3 strap over the row, on a Via1 from the first access ring and a Via2
+    # from the return, joins the words of the row.
+    y_ring = Y_ACC - 3.05
+    x_vb = X_DN[0] - RING_GAP - RING_W / 2
+    for i in range(BITS - 1):
+        put(word, L(*METAL1), box(i * PX + 2.57, y_ring - 0.15, (i + 1) * PX - 2.57, y_ring + 0.15))
+    put(word, L(*METAL1), box(-2.65, Y_DN[1] + RING_GAP + 0.2, -2.35, Y_ACC - 3.86 + 0.5))
+    via(word, L(*VIA1), L(*METAL2), x_vb, 4.1)
+    put(word, L(*METAL1), box(-0.3, Y_ACC + 3.6, 0.3, Y_ACC + 4.3))
+    via(word, L(*VIA1), L(*METAL2), 0.0, Y_ACC + 4.05)
+    via(word, L(*VIA2), L(*METAL3), 0.0, Y_ACC + 4.05)
+    put(word, L(*METAL3), box(x_vb - PAD / 2, Y_ACC + 4.05 - TRACE / 2, WORD_PITCH + x_vb + PAD / 2, Y_ACC + 4.05 + TRACE / 2))
     # WL: one Metal3 track over the word's 22 cells.
     put(word, L(*METAL3), box(-4.5, Y_ACC + 2.91 - TRACE / 2, (BITS - 1) * PX + 0.635 + PAD / 2, Y_ACC + 2.91 + TRACE / 2))
     return word
@@ -243,13 +259,19 @@ def build(rows=ROWS, groups=GROUPS):
     acc = load_access(layout)
     word = build_word(layout, acc, build_cap(layout), build_wire(layout))
     top = layout.create_cell(TOP)
+    x_vb = X_DN[0] - RING_GAP - RING_W / 2
     for r in range(rows):
         for g in range(groups):
             top.insert(db.CellInstArray(word.cell_index(), at(g * WORD_PITCH, r * ROW_PITCH)))
+            if g == 0:   # the row's strap meets the return at its west end
+                via(top, layout.layer(*VIA2), layout.layer(*METAL3), x_vb, r * ROW_PITCH + Y_ACC + 4.05)
             x, y = g * WORD_PITCH, r * ROW_PITCH
             label(top, layout, METAL3, f"WL_{r}_{g}", x - 4.0, y + Y_ACC + 2.91)
             label(top, layout, METAL1, f"PL_{r}_{g}", x - 1.5, y + (Y_NSD[0] + Y_NSD[1]) / 2)
             label(top, layout, METAL1, "VB", x - 8.0, y - RING_GAP - RING_W / 2)
+    # VB return: one Metal2 trunk down the west edge, on the Via1 of every west word's guard ring.
+    top.shapes(layout.layer(*METAL2)).insert(
+        box(x_vb - TRACE / 2, -RING_GAP - RING_W - 0.16, x_vb + TRACE / 2, (rows - 1) * ROW_PITCH + Y_ACC + 4.05 + TRACE / 2))
     for g in range(groups):
         for b in range(BITS):
             x = g * WORD_PITCH + b * PX - 1.73

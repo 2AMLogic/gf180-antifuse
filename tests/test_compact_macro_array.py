@@ -200,12 +200,62 @@ class TestStream(unittest.TestCase):
             island = islands[name]
             self.assertEqual(island.count(), 1, name)
             box = island.bbox()
-            self.assertLessEqual(box.width(), 150000, name)            # one word's strap, not two
+            self.assertLessEqual(box.width(), 145000, name)            # one word's strap, not two
             self.assertEqual([o for o, other in islands.items() if o != name and (island & other).count()], [], name)
             self.assertFalse(any(island.covering(probe(*pt)).count() for pt in vb), name)
             word_x, word_y = x + 1500, y - 970                        # the PL label sits at (-1.5, 0.97) of its word
             for tap_y in (970, 2930, 4500):                            # n-well tap, p-well tap, diffusion strap
                 self.assertEqual(island.covering(probe(word_x + 67000, word_y + tap_y)).count(), 1, (name, tap_y))
+
+    def test_every_substrate_ring_reaches_the_vb_port_on_metal(self):
+        """Every guard ring and every access device's ring is tied to the VB return through
+        Metal1, Via1, Metal2, Via2 and Metal3, none left to conduction through the substrate.
+        The conductor is grown from the labelled return through the via cuts, layer by layer."""
+        m1, m2, m3 = (self.layer(n).merged() for n in (34, 36, 42))
+        v1, v2 = self.layer(35).merged(), self.layer(38).merged()
+        probe = db.Region(db.Box(-8000 - 10, -2900 - 10, -8000 + 10, -2900 + 10))
+        vb2 = m2.interacting(probe)
+        self.assertEqual(vb2.count(), 1)
+        vb1 = db.Region()
+        vb3 = db.Region()
+        for _ in range(6):
+            vb1 += m1.interacting(v1.interacting(vb2))
+            vb3 += m3.interacting(v2.interacting(vb2))
+            vb2 += m2.interacting(v1.interacting(vb1))
+            vb2 += m2.interacting(v2.interacting(vb3))
+        rings = m1.interacting(self.layer(22).merged() & self.layer(31).merged() - self.layer(12).merged())
+        # each word's guard ring and 22 device rings are one Metal1 polygon once strapped: 512 of them
+        self.assertEqual(rings.count(), WORDS)
+        self.assertTrue((rings - vb1).is_empty(), (rings - vb1).count())
+
+    def plate_taps(self):
+        """(n-well tap contacts, p-well tap contacts) per word, each inside its tap's implanted diffusion."""
+        word = self.layout.cell("compact_word")
+        contact = db.Region(word.begin_shapes_rec(self.layout.layer(33, 0)))
+        comp, nplus, pplus = (db.Region(word.begin_shapes_rec(self.layout.layer(n, 0))) for n in (22, 32, 31))
+        nsd, psd = comp & nplus, comp & pplus
+        box = lambda x0, y0, x1, y1: db.Region(db.DBox(x0, y0, x1, y1).to_itype(0.001))
+        nsd = nsd.interacting(box(-1.0, 0.72, 1.0, 1.22))
+        psd = psd.interacting(box(-1.0, 2.68, 1.0, 3.18))
+        return (contact & nsd).count(), (contact & psd).count()
+
+    def test_both_plate_well_taps_are_contacted_and_an_open_is_seen(self):
+        """Each word's deep n-well tap and p-well tap carry their contact cuts into implanted
+        diffusion; a scratch copy with the n-well tap's cuts removed is detected."""
+        self.assertEqual(self.plate_taps(), (274, 274))
+        saved = self.layout
+        try:
+            self.__class__.layout = db.Layout()
+            self.layout.read(str(GDS))
+            word = self.layout.cell("compact_word")
+            shapes = word.shapes(self.layout.layer(33, 0))
+            own = db.Region(shapes)
+            cut = db.Region(db.DBox(-3.0, 0.6, 140.0, 1.3).to_itype(0.001))
+            shapes.clear()
+            shapes.insert(own - cut)                               # every cut of the n-well tap removed
+            self.assertEqual(self.plate_taps(), (0, 274))
+        finally:
+            self.__class__.layout = saved
 
     def test_drain_and_sources_sit_on_the_right_stripes(self):
         """The CN via is over the PCell's drift drain (its centre COMP stripe under MVSD); the BL
@@ -246,9 +296,9 @@ class TestStream(unittest.TestCase):
             if not region.is_empty():
                 box += region.bbox()
         width, height = box.width() / 1000, box.height() / 1000
-        self.assertEqual((round(width, 2), round(height, 2)), (1238.42, 1622.81))
-        self.assertAlmostEqual(width * height / 1e6, 2.0097, places=4)
-        self.assertAlmostEqual(width * height / CELLS, 178.42, places=1)
+        self.assertEqual((round(width, 2), round(height, 2)), (1203.87, 1622.81))
+        self.assertAlmostEqual(width * height / 1e6, 1.9537, places=4)
+        self.assertAlmostEqual(width * height / CELLS, 173.44, places=1)
         # the cell rectangle at the measured pitch against #924's
         self.assertAlmostEqual(6.3 * 25.3, 159.39, places=2)
         self.assertGreater(6.3 * 25.3, 7.315 * 3.905)

@@ -84,12 +84,46 @@ def spec_numbers():
     return got
 
 
-def check_cell():
+def spec_sizes():
+    """The cell's two sizes as the bias record states them, read from the record text."""
+    bias = (SPEC / "compact-macro-bias-decision.md").read_text()
+    cap = re.search(r"`cap_nmos_03v3` W/L = (\d+)/(\d+(?:\.\d+)?) µm", bias)
+    acc = re.search(r"is (\d+)/(\d+(?:\.\d+)?) µm total, two (\d+) µm fingers", bias)
+    if not cap or not acc:
+        fail("spec/compact-macro-bias-decision.md: could not read the cell's sizes (section 2)")
+        return None
+    width, fingers = int(acc.group(1)), int(acc.group(3))
+    if width != 2 * fingers:
+        fail(f"bias record: {width} µm total is not two {fingers} µm fingers")
+    return {"cap": {"c_width": f"{cap.group(1)}.0u", "c_length": f"{float(cap.group(2)):.2f}u"},
+            "acc": {"L": f"{float(acc.group(2)):.2f}u", "W": f"{width}u", "nf": "2"}}
+
+
+def devices(body):
+    """Every device card of a subcircuit body, classified by the model it names, and any
+    other card that is neither a device nor a subcircuit call."""
+    found = defaultdict(list)
+    for ln in body:
+        f = fields(ln)
+        if not f or not f[0].startswith("X"):
+            found["other"].append(ln)
+        else:
+            found[next((t for t in f if t.startswith(("nfet_", "pfet_", "cap_"))), f[-1])].append(f)
+    return found
+
+
+def check_cell(sizes):
     ports, body = subckt(read(CELL), CELL)
     if ports != ["BL", "WL", "PL", "VB"]:
         fail(f"{CELL}: ports {ports} != ['BL', 'WL', 'PL', 'VB']")
-    mos = [fields(ln) for ln in body if ln.startswith("XM")]
-    caps = [fields(ln) for ln in body if ln.startswith("XC")]
+    body = [ln for ln in body if not ln.startswith((".subckt", ".ends", "*.iopin", "*.ipin", "*.opin"))]
+    found = devices(body)
+    if found["other"]:
+        fail(f"{CELL}: cards that are neither devices nor calls: {found['other'][:2]}")
+    unexpected = sorted(k for k in found if k not in ("nfet_10v0_asym", "cap_nmos_03v3", "other"))
+    if unexpected:
+        fail(f"{CELL}: device cards on models the bias record does not name: {unexpected}")
+    mos, caps = found["nfet_10v0_asym"], found["cap_nmos_03v3"]
     if len(mos) != 1 or len(caps) != 1:
         fail(f"{CELL}: expected one access device and one capacitor, found {len(mos)} and {len(caps)}")
         return
@@ -98,15 +132,15 @@ def check_cell():
     if m[:6] != ["XM1", "CN", "WL", "BL", "VB", "nfet_10v0_asym"]:
         fail(f"{CELL}: access card {m[:6]} != drain CN, gate WL, sources BL, bulk VB on nfet_10v0_asym")
     kv = dict(f.split("=", 1) for f in m[6:] if "=" in f)
-    expected = {"L": "0.60u", "W": "8u", "nf": "2", "m": "1"}
+    expected = dict(sizes["acc"], m="1")
     if {k: kv.get(k) for k in expected} != expected:
-        fail(f"{CELL}: access size {kv} != {expected} (8/0.6 um in two fingers)")
+        fail(f"{CELL}: access size {kv} != {expected} (the bias record's 8/0.6 um in two fingers)")
     if c[:4] != ["XC1", "CN", "PL", "cap_nmos_03v3"]:
         fail(f"{CELL}: capacitor card {c[:4]} != gate CN, plate PL on cap_nmos_03v3")
     kv = dict(f.split("=", 1) for f in c[4:] if "=" in f)
-    expected = {"c_width": "1.0u", "c_length": "0.28u", "m": "1"}
+    expected = dict(sizes["cap"], m="1")
     if {k: kv.get(k) for k in expected} != expected:
-        fail(f"{CELL}: capacitor size {kv} != {expected}")
+        fail(f"{CELL}: capacitor size {kv} != {expected} (the bias record's 1/0.28 um)")
     return m, c
 
 
@@ -115,10 +149,11 @@ def check_word(bits: int):
     expected_ports = [f"B{b}" for b in range(bits)] + ["WL", "PL", "VB"]
     if ports != expected_ports:
         fail(f"{WORD}: ports {ports} != {expected_ports}")
-    calls = [fields(ln) for ln in body if ln.startswith("X")]
-    if len(calls) != bits or any(c[-1] != CELL for c in calls):
-        fail(f"{WORD}: expected {bits} {CELL} instances, found {len(calls)} "
-             f"({Counter(c[-1] for c in calls)})")
+    found = devices([ln for ln in body if not ln.startswith((".subckt", ".ends", "*."))])
+    calls = found.get(CELL, [])
+    others = {k: len(v) for k, v in found.items() if k != CELL}
+    if len(calls) != bits or others:
+        fail(f"{WORD}: expected {bits} {CELL} instances and nothing else, found {len(calls)} and {others}")
         return
     for bit, c in enumerate(calls):
         if c[:5] != [f"Xc_{bit}", f"B{bit}", "WL", "PL", "VB"] or c[5:] != [CELL]:
@@ -172,7 +207,10 @@ def main() -> int:
         fail(f"organization record: {rows} x {columns} != {words} x {bits}")
     if columns % bits or columns // bits != 8:
         fail(f"organization record: {columns} columns are not eight words of {bits}")
-    check_cell()
+    sizes = spec_sizes()
+    if sizes is None:
+        return report()
+    check_cell(sizes)
     check_word(bits)
     sites = elaborate(rows, columns, bits)
 
@@ -203,10 +241,12 @@ def main() -> int:
                 fail(f"{ARRAY}: word ({r}, {g}) is not on columns {bits * g}..{bits * g + bits - 1}")
     cells = rows * columns
     if not failures:
+        acc, cap = sizes["acc"], sizes["cap"]
+        um = lambda tok: tok.rstrip("u").rstrip("0").rstrip(".") if "." in tok else tok.rstrip("u")
         print(f"ok: {ARRAY}: {cells} capacitors and {cells} nfet_10v0_asym access devices "
-              f"(8/0.6 um, two fingers, drain at CN, gate WL, sources BL, bulk VB) on {words} WL, "
-              f"{words} PL and {columns} BL nets; {bits} cells per word, {rows} per bit line; "
-              f"capacitor cap_nmos_03v3 1/0.28 um, gate at CN")
+              f"({um(acc['W'])}/{um(acc['L'])} um, {acc['nf']} fingers, drain at CN, gate WL, sources BL, bulk VB) "
+              f"on {words} WL, {words} PL and {columns} BL nets; {bits} cells per word, {rows} per bit line; "
+              f"capacitor cap_nmos_03v3 {um(cap['c_width'])}/{um(cap['c_length'])} um, gate at CN")
     return report()
 
 

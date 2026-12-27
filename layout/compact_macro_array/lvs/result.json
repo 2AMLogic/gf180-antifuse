@@ -25,7 +25,7 @@
  "deck": "gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
  "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
  "klayout_cli": "0.30.12",
- "layout_sha256": "b59b579d5f60eba8a9c8b06ae11b285f45349829d22d81098e817f64a429ea27",
+ "layout_sha256": "7b4ef0af81da8cce968b081dfcbfb9192cfd2972c0cdcfd15ee5bdb25d1d2235",
  "match": true,
  "netlists": {
   "compact_array": "68549529becbaeef7e0a3f6704524c059a1250e7fac25431bbe357de646f25b8",

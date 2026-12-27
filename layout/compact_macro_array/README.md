@@ -3,10 +3,10 @@
 The 11,264-cell array of the compact macro is drawn, netlisted and verified:
 64 rows × 176 columns of the bias record's cell, 512 words of 22 cells with a
 deep n-well per word, in the organization record's two blocks of 88 columns.
-It measures **6.3 × 25.3 µm per cell, a drawn outline of 1238.42 × 1622.81 µm
-and 178.4 µm² per bit (2.010 mm²)**. That exceeds the reserved outline of
-1042.6 × 1306.4 µm (1.362 mm²) in both directions and by 48 % in area, and it
-is 6.2 times the area of the #924 pitch. The stock decks return **no marker
+It measures **6.3 × 25.3 µm per cell, a drawn outline of 1203.87 × 1622.81 µm
+and 173.4 µm² per bit (1.954 mm²)**. That exceeds the reserved outline of
+1042.6 × 1306.4 µm (1.362 mm²) in both directions and by 43 % in area, and it
+is 6.1 times the area of the #924 pitch. The stock decks return **no marker
 on geometry this repository draws**, and the **native GF180D LVS matches**
 22,528 devices, 12,465 nets and 1,201 top-level pins. The array rests on two
 PROPOSED records; if the operator changes the access device or the plate
@@ -30,8 +30,14 @@ word's access devices stand in the substrate between the word's own deep
 n-well below and the next row's above; each cell's wiring is one leaf
 (`cell_wire`) placed beside its PCell: CN on Metal2 straight down from the
 drain contact to the capacitor's gate, BL on Metal2 along the column, WL on
-Metal3 over stacked Via1/Via2 along the word, PL on Metal1 inside the well,
-VB on the substrate rings.
+Metal3 over stacked Via1/Via2 along the word, PL on Metal1 inside the well.
+**VB is routed, not left to the substrate:** Metal1 straps join each access
+device's ring to its neighbour's along the row and the chain to the word's
+guard ring; a Metal3 strap over each row, on a Via1 from the word's first
+access ring and a Via2 from a Metal2 return down the west edge, joins the
+words of the row; the return takes a Via1 on every west word's guard ring.
+The test suite grows the conductor from the labelled return through the via
+cuts and finds all 512 ring chains on it.
 
 ## Pitch, outline and area
 
@@ -39,11 +45,11 @@ VB on the substrate rings.
 | --- | ---: |
 | Column pitch inside a word | 6.3 µm |
 | Row pitch | 25.3 µm |
-| Word pitch (22 columns and the well gap) | 155.5 µm |
+| Word pitch (22 columns and the well gap) | 150.4 µm |
 | Cell rectangle at that pitch | 159.39 µm² |
-| Drawn array outline (every shape, labels excluded) | 1238.42 × 1622.81 µm |
-| Drawn array area | 2.010 mm² |
-| Area per bit | 178.4 µm² |
+| Drawn array outline (every shape, labels excluded) | 1203.87 × 1622.81 µm |
+| Drawn array area | 1.954 mm² |
+| Area per bit | 173.4 µm² |
 
 Against the figures the issue names:
 
@@ -52,10 +58,10 @@ Against the figures the issue names:
 | #924, 6.0 V Minimum access device, no per-word well | 28.565 µm² (7.315 × 3.905 µm) | 0.322 mm² | 1287 × 250 µm as one block |
 | `array_32x32` device rectangle (selectors and three regions included) | 148 µm² | 1.667 mm² | 745.52 × 202.76 µm for 1,024 bits |
 | Organization record § 6 reserve | — | — | 1042.6 × 1306.4 µm, 1.362 mm² |
-| **This array** | **159.39 µm² (6.3 × 25.3 µm)** | **2.010 mm²** | **1238.42 × 1622.81 µm** |
+| **This array** | **159.39 µm² (6.3 × 25.3 µm)** | **1.954 mm²** | **1203.87 × 1622.81 µm** |
 
 **The outline is exceeded and that is a result, not a slip.** The array
-needs 19 % more width and 24 % more height than the reserve, in the best of
+needs 15 % more width and 24 % more height than the reserve, in the best of
 its three placements: as drawn, the two 88-column blocks side by side. Stacked
 as the record's section 6 words it, the blocks would be 616 × 3246 µm. Three
 stock-deck rules set the row pitch, and none of them is a wiring rule:
@@ -96,8 +102,10 @@ The PCell-class markers are the same twenty the committed `cell_candidate2`
 carries (`layout/README.md`, "DRC -- native-deck cross-check"), disposed of
 by the operator's PDK PCell ruling (`spec/pdk-pcell-drc-exception-decision.md`).
 The deck reports them once per cell master, not per placement: over the
-11,264 access devices they stand for 225,280 markers, which the record
-carries as `pcell_class_markers_per_placement`. MDN.10d does not appear: the
+11,264 access devices the stream places they stand for 225,280 markers,
+which the record carries as `pcell_class_markers_per_placement`, expanded by
+the stream's own placement count (`access_device_placements`), so a tile is
+expanded by its own. MDN.10d does not appear: the
 10 V devices are placed unrotated. A 3 × 2 tile and a one-word stream were
 checked the same way before the full array and carry the same set.
 
@@ -126,17 +134,25 @@ committed schematic netlists translated card by card to CDL. [Record](lvs/result
   touches no other word's island and reaches no substrate ring. The
   capacitor extracts at A = 0.28 µm², the 1.0 × 0.28 µm channel.
 - **What the match does not establish.** The substrate is the deck's global
-  `SUB`, tied through the P+ rings and labelled `VB` on one of them; the
-  deep n-well to substrate junction is not a device the deck extracts.
+  `SUB`, so the native compare cannot tell a tied ring from an untied one:
+  the judge showed that removing every cut of a word's deep n-well tap leaves
+  the verdict `Match`. The tests therefore read the geometry: each word's two
+  well taps carry 274 cuts each into implanted diffusion, a scratch copy
+  with the n-well tap's cuts removed is seen as (0, 274), and every ring
+  chain reaches the `VB` return on metal. The deep n-well to substrate
+  junction is not a device the deck extracts.
 
 **`klt lvs` (the released KLayout Tools 0.10.0 deck) is a mismatch, and not a
-layout finding.** Its request keeps both hierarchies, and the layout's
-`compact_word` cell holds the PCell, the capacitor and the wiring as leaf
-cells rather than `compact_cell` subcircuits, so the comparer cannot align the
-word with the schematic's: 5 errors (`topology.hierarchy_mismatch` and four
-dependent `topology`), with 0 of the layout's 22,528 devices and 0 of its
-12,465 nets compared. The extraction itself reads 22,528 devices and 12,465
-nets, the native deck's figures.
+layout finding.** With both hierarchies kept, 5 errors: three on circuit
+pairing (the layout's `compact_word` cell holds the PCell, the capacitor and
+the wiring as leaf cells rather than `compact_cell` subcircuits, so the word
+does not align with the schematic's; the hierarchy finding itself is a
+warning) and two on capacitor classes the deck does not map, and 0 of the
+layout's 22,528 devices and 0 of its 12,465 nets compared. The extraction
+itself reads 22,528 devices and 12,465 nets, the native deck's figures.
+Both `klt lvs` runs were made on the stream before the `VB` return was
+routed (SHA-256 `b59b579d…`) and were not repeated on the committed one:
+the causes they name are deck naming, which the return does not touch.
 [Report](lvs/klt-0.10.0-hierarchical.json) · [Request](lvs/klt-0.10.0-hierarchical.request.json)
 
 **With both sides flattened, `klt lvs` 0.10.0 is again a mismatch, and again
@@ -161,7 +177,7 @@ geometry; the native verdict above is the one claimed.
 | LVS switches | `variant=D` (5LM, 11K top metal, MIM B), `run_mode=flat`, `top_lvl_pins`, `combine`, `purge`, `purge_nets` |
 | KLayout | 0.30.12, `/usr/bin/klayout`, Ubuntu 24.04 x86-64, binary SHA-256 `1e67b171…`, the compact array's reference executable |
 | Generator | Python KLayout 0.30.13 wheel, 1 nm grid |
-| Stream | `compact_array.gds`, SHA-256 `b59b579d…` |
+| Stream | `compact_array.gds`, SHA-256 `7b4ef0af…` |
 | Access PCell | `layout/cell_candidate2/cell_candidate2.gds`, cell `nfet_10v0_asym`, SHA-256 `eee4f6b4…` |
 
 ## What this does not show
@@ -183,6 +199,16 @@ geometry; the native verdict above is the one claimed.
   way) is not met on the stock decks; whether the isolation holds voltage is
   a device question for the bias record's screens, not a layout verdict.
 
+Reproduce the `klt lvs` cross-checks from `layout/compact_macro_array/lvs/`,
+where the requests resolve the committed stream and the committed
+concatenation of the three schematic netlists (about 40 minutes each, most of
+it extraction):
+
+```sh
+uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 klt lvs klt-0.10.0-flat.request.json --format json > flat.json
+uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 klt lvs klt-0.10.0-hierarchical.request.json --format json > hierarchical.json
+```
+
 ## Files and reproduction
 
 | Path | Content |
@@ -192,7 +218,7 @@ geometry; the native verdict above is the one claimed.
 | `native_lvs.py` | Translates the committed netlists to CDL, runs the native deck, reads every circuit pair |
 | `compact_array.gds` | The committed stream, top cell `compact_array` |
 | `drc/` | `drc.json`, the raw database and the log |
-| `lvs/` | `result.json`, the cross-reference, the reference CDL, the extracted netlist and the logs |
+| `lvs/` | `result.json`, the cross-reference, the reference CDL, the extracted netlist and the logs; the two `klt lvs` requests, their reports and `klt-reference.spice` |
 | `tests/test_compact_macro_array.py` | Re-derives every verdict from the committed records and the stream |
 
 From the repository root with the pinned `open_pdks` install and a standalone

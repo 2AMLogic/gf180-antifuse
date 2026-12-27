@@ -93,8 +93,8 @@ and its 0.322 mm² estimate assume the 6.0 V Minimum access device and would
 **no longer apply** if this circuit is adopted; #929 has been told. The
 array of this cell is drawn and measured (#929,
 [`layout/compact_macro_array/README.md`](../layout/compact_macro_array/README.md)):
-**6.3 × 25.3 µm per cell, 178.4 µm² per bit, a 1238.42 × 1622.81 µm outline
-and 2.010 mm²**, which exceeds the organization record's section 6 outline in
+**6.3 × 25.3 µm per cell, 173.4 µm² per bit, a 1203.87 × 1622.81 µm outline
+and 1.954 mm²**, which exceeds the organization record's section 6 outline in
 both directions. The row pitch is set by MDN.14 (6.0 µm from the access
 device's drift region to any deep n-well), LPW.3 and DN.2b, not by wiring.
 Besides the access change, the original cell straps the capacitor diffusions
@@ -717,8 +717,8 @@ overshoot or operation with `VDD` absent. The sense ports are driven through
   stiff peak measured; those margins are provisional until a default-tolerance
   run finishes there or the operator accepts the tolerance.
 - **Cell pitch and isolation** (#929, #930): #929 measured the pitch of
-  this cell with its per-word deep n-well at 6.3 × 25.3 µm (178.4 µm² per
-  bit, 2.010 mm² for the array), outside the organization record's outline,
+  this cell with its per-word deep n-well at 6.3 × 25.3 µm (173.4 µm² per
+  bit, 1.954 mm² for the array), outside the organization record's outline,
   and drew and verified the isolation on the stock decks (native DRC clean on
   the array's own geometry, native LVS matched, one plate net per word).
   Whether the outline moves or the cell shrinks is open for #930.

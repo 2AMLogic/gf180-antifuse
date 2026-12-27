@@ -116,7 +116,7 @@ the choice's fourth reason no longer hold as numbers.
 4. **It fits the reserved outline.** Placed as two 88-column blocks it is
    644 × 500 µm, inside 1042.6 × 1306.4 µm either way up (section 6), at
    the #924 pitch. At the measured pitch of the bias record's cell the
-   array is 1238.42 × 1622.81 µm and exceeds it (OI-4); the other four
+   array is 1203.87 × 1622.81 µm and exceeds it (OI-4); the other four
    reasons do not depend on the pitch.
 5. **Small decodes.** 64 rows, 8 column groups and 22 bits to a group. The
    largest one-hot decode is 64 lines, or 176 columns in two stages;
@@ -351,7 +351,7 @@ because #922 holds the interface. They are targets for the layout parts
   array, and the macro should fit inside it. At the #924 pitch this
   organization's cells take 644 × 500 µm (0.322 mm²) as two 644 × 250 µm
   blocks, stacked, or the same turned by 90°. The drawn array of the bias
-  record's cell is 1238.42 × 1622.81 µm (2.010 mm², #929) and exceeds the
+  record's cell is 1203.87 × 1622.81 µm (1.954 mm², #929) and exceeds the
   reserve in every placement (OI-4). The periphery has to fit in what
   remains. Scaled from `array_32x32` the macro would be 1.87 mm², outside
   the reserve.
@@ -404,11 +404,11 @@ characterization die, and the form of the sense scheme, which is #928's.
 - **OI-4: the pitch.** #924's 7.315 × 3.905 µm assumes the 6.0 V Minimum
   access device and no longer applies to the macro's array. #925 changed
   the access device to `nfet_10v0_asym` and asked for a per-word deep
-  n-well, and #929 measured the resulting cell at **6.3 × 25.3 µm, 178.4 µm²
-  per bit, a 1238.42 × 1622.81 µm outline and 2.010 mm²**
+  n-well, and #929 measured the resulting cell at **6.3 × 25.3 µm, 173.4 µm²
+  per bit, a 1203.87 × 1622.81 µm outline and 1.954 mm²**
   ([`layout/compact_macro_array/README.md`](../layout/compact_macro_array/README.md)).
   The footprint arithmetic of sections 2.3 and 6 changes with it and the
-  section 6 outline is exceeded by 19 % in width and 24 % in height in the
+  section 6 outline is exceeded by 15 % in width and 24 % in height in the
   best placement; the organization does not. Whether the outline moves or
   the cell shrinks is for #930.
 - **OI-5: row drivers.** Whether the two blocks share one row driver each

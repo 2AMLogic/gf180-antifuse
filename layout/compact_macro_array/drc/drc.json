@@ -1,4 +1,5 @@
 {
+ "access_device_placements": 11264,
  "deck": "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
  "deck_exit_status": 0,
  "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
@@ -21,7 +22,7 @@
  },
  "drawn_markers": 0,
  "drawn_rule_counts": {},
- "elapsed_deck_s": 6.1,
+ "elapsed_deck_s": 6.9,
  "generator": "drc: script='gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc'",
  "generator_klayout": "0.30.13",
  "host": {
@@ -31,10 +32,10 @@
   "release": "6.17.0-1019-aws",
   "system": "Linux"
  },
- "input_sha256": "b59b579d5f60eba8a9c8b06ae11b285f45349829d22d81098e817f64a429ea27",
+ "input_sha256": "7b4ef0af81da8cce968b081dfcbfb9192cfd2972c0cdcfd15ee5bdb25d1d2235",
  "klayout_binary_sha256": "1e67b171e2582f584cff1e719244bc14a9f24dda04d3228cab1a1c0af4005395",
  "klayout_cli": "0.30.12",
- "log": "5dbe898b32a41a357b3abfc57e19cbb195d8aa5f368654b2281e697c7c5dbb37",
+ "log": "89073d4085d782f128045b1d488df477487e0066f9ed199baf69b83222091276",
  "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
  "pcell_class_markers": 20,
  "pcell_class_markers_per_placement": 225280,
@@ -43,7 +44,7 @@
   "DF.6_MV nfet_10v0_asym": 2,
   "PL.4_MV nfet_10v0_asym": 2
  },
- "report": "1e8e34a2a072e9aa645154c43f0da3f5bc505270bfa97f76aae6f883180ca26a",
+ "report": "35e1910067fcbbd586cb76994b8fe71c5d7544e8e712026fe0a928d443fa8e07",
  "ruby_version": "3.2.3",
  "rule_counts": {
   "CO.4": 16,

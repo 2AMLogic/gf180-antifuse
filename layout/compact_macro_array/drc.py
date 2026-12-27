@@ -1,5 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
+# dependencies = ["klayout==0.30.13"]
 # ///
 """Run the stock `open_pdks` GF180MCU DRC deck on a stream and count its markers by rule and class.
 
@@ -14,14 +15,16 @@ array), markers on geometry this repository draws, and markers inside a PDK
 PCell (the `nfet_10v0_asym` access device). Nothing is waived and no rule is
 switched off.
 
-Needs no KLayout wheel: the standalone executable runs the deck and the
-report is read as XML.
+The standalone executable runs the deck and the report is read as XML; the
+KLayout wheel only counts the access devices the stream places, which is
+what a per-master marker count is expanded by.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
 import json
+import klayout.db as db
 import os
 import re
 import shutil
@@ -48,7 +51,6 @@ def deck_generator(text):
 DIE_LEVEL_RULES = ("DCF.1b", "DCF.1d", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT30.7", "MT.3")
 # The access device: a PDK PCell, so a marker inside it is not this repository's geometry.
 PCELL_CELLS = ("nfet_10v0_asym",)
-WORD_PLACEMENTS = 64 * 8 * 22   # access devices in the 64 x 176 array (design/compact_macro/check_array.py)
 GENERATOR_KLAYOUT = "0.30.13"
 
 
@@ -78,6 +80,21 @@ def run_deck(binary, deck_file, gds, work):
     return deck.returncode, round(time.time() - started, 1)
 
 
+def placements(gds, name):
+    """How many times the stream places the cell ``name``, counted through its hierarchy."""
+    layout = db.Layout()
+    layout.read(str(gds))
+
+    def count(cell, multiplicity):
+        total = 0
+        for inst in cell.each_inst():
+            n = multiplicity * (inst.multiplicity if hasattr(inst, "multiplicity") else 1)
+            total += n if inst.cell.name == name else count(inst.cell, n)
+        return total
+
+    return count(layout.top_cell(), 1)
+
+
 def measure(gds, binary, deck_file, work):
     """Run the deck on ``gds`` and return the record; the raw report and log are gzipped into ``work``."""
     status, elapsed = run_deck(binary, deck_file, gds, work)
@@ -92,8 +109,10 @@ def measure(gds, binary, deck_file, work):
         (work / target).write_bytes(data)
         kept[target] = digest(work / target)
     binary = Path(binary).resolve()
+    placed = placements(gds, PCELL_CELLS[0])
     return {
         "input_sha256": digest(gds),
+        "access_device_placements": placed,
         "deck_sha256": digest(deck_file),
         "open_pdks": open_pdks_pin(deck_file.parents[1] / "lvs"),
         "deck": str(DECK),
@@ -111,6 +130,11 @@ def measure(gds, binary, deck_file, work):
                              if k[0] not in DIE_LEVEL_RULES and k[1].split(":")[0] not in PCELL_CELLS),
         "pcell_class_markers": sum(v for k, v in report["markers"].items()
                                    if k[0] not in DIE_LEVEL_RULES and k[1].split(":")[0] in PCELL_CELLS),
+        # The hierarchical deck reports a PCell's own markers once per cell master; this is
+        # what they stand for over the stream's own placements.
+        "pcell_class_markers_per_placement": placed * sum(
+            v for k, v in report["markers"].items()
+            if k[0] not in DIE_LEVEL_RULES and k[1].split(":")[0] in PCELL_CELLS),
         "report": kept["native.lyrdb.gz"],
         "log": kept["native.log.gz"],
         "klayout_cli": subprocess.run([str(binary), "-v"], capture_output=True, text=True).stdout.strip().split()[-1],
@@ -139,9 +163,6 @@ def main(argv=None):
                          Path(args.pdk_root).resolve() / DECK, Path(tmp))
         for name in ("native.lyrdb.gz", "native.log.gz"):
             shutil.copy(Path(tmp) / name, out / name)
-    # The hierarchical deck reports a PCell's own markers once per cell master, not per
-    # placement; the per-placement figure is what a flat reader would count.
-    record["pcell_class_markers_per_placement"] = record["pcell_class_markers"] * WORD_PLACEMENTS
     record_path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
     print(f"{args.gds.name}: {record['total_markers']} markers in {record['elapsed_deck_s']} s: "
           f"drawn {record['drawn_rule_counts']}, PCell-class {record['pcell_class_rule_counts']}, "
