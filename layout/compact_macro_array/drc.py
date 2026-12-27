@@ -100,6 +100,8 @@ def measure(gds, binary, deck_file, work):
     status, elapsed = run_deck(binary, deck_file, gds, work)
     if status:
         raise SystemExit(f"the deck exited {status}; see {work / 'native.log'}")
+    # The private copy the deck read: the source path may have been regenerated since.
+    checked = work / gds.name
     report = read(work / "native.lyrdb")
     ruby = re.search(r"Ruby Version for klayout: (\S+)", (work / "native.log").read_text())
     kept = {}
@@ -109,9 +111,9 @@ def measure(gds, binary, deck_file, work):
         (work / target).write_bytes(data)
         kept[target] = digest(work / target)
     binary = Path(binary).resolve()
-    placed = placements(gds, PCELL_CELLS[0])
+    placed = placements(checked, PCELL_CELLS[0])
     return {
-        "input_sha256": digest(gds),
+        "input_sha256": digest(checked),
         "access_device_placements": placed,
         "deck_sha256": digest(deck_file),
         "open_pdks": open_pdks_pin(deck_file.parents[1] / "lvs"),

@@ -31,6 +31,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -61,8 +62,14 @@ def cdl(text: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def reference() -> str:
-    return "".join(cdl((NETLISTS / f"{name}.spice").read_text()) for name in NETLIST_FILES)
+def netlist_sources() -> dict:
+    """The bytes of each committed netlist, read once."""
+    return {name: (NETLISTS / f"{name}.spice").read_bytes() for name in NETLIST_FILES}
+
+
+def reference(sources=None) -> str:
+    sources = sources or netlist_sources()
+    return "".join(cdl(sources[name].decode()) for name in NETLIST_FILES)
 
 
 def read_xref(path):
@@ -113,15 +120,22 @@ def main(argv=None):
         # A database or log left by an earlier or interrupted run must never be read as this one's.
         parser.error(f"{work} is not empty; each run needs a fresh directory and records are append-only")
     work.mkdir(parents=True, exist_ok=True)
+    # Everything recorded about an input comes from the bytes captured here, which are the
+    # bytes the deck reads: either source may be regenerated while the deck runs.
+    sources = netlist_sources()
+    cdl_bytes = reference(sources).encode()
     cdl_path = work / "reference.cdl"
-    cdl_path.write_text(reference())
-    layout = args.layout.resolve()
-    argv = [sys.executable, str(native / "run_lvs.py"), "--layout=" + str(layout),
-            "--netlist=" + str(cdl_path), "--variant=D", "--topcell=" + TOP,
-            "--run_dir=" + str(work), f"--run_mode={args.run_mode}", "--top_lvl_pins",
-            "--combine", "--purge", "--purge_nets"]
-    with (work / "run.log").open("w") as log:
-        subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
+    cdl_path.write_bytes(cdl_bytes)
+    with tempfile.TemporaryDirectory(prefix="compact-array-lvs-") as tmp:
+        layout = Path(tmp) / args.layout.name   # the deck names its outputs after this file
+        layout.write_bytes(args.layout.read_bytes())
+        layout_sha256 = digest(layout)
+        argv = [sys.executable, str(native / "run_lvs.py"), "--layout=" + str(layout),
+                "--netlist=" + str(cdl_path), "--variant=D", "--topcell=" + TOP,
+                "--run_dir=" + str(work), f"--run_mode={args.run_mode}", "--top_lvl_pins",
+                "--combine", "--purge", "--purge_nets"]
+        with (work / "run.log").open("w") as log:
+            subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
     # The deck names its database after the input file, up to the first dot (run_lvs.py).
     db_path = work / f"{layout.name.split('.')[0]}.lvsdb"
     if not db_path.is_file():
@@ -136,8 +150,8 @@ def main(argv=None):
         "deck_sha256": digest(native / "gf180mcu.lvs"),
         "run_mode": args.run_mode,
         "switches": "variant=D, top_lvl_pins, combine, purge, purge_nets",
-        "layout_sha256": digest(layout), "reference_cdl_sha256": digest(cdl_path),
-        "netlists": {name: digest(NETLISTS / f"{name}.spice") for name in NETLIST_FILES},
+        "layout_sha256": layout_sha256, "reference_cdl_sha256": hashlib.sha256(cdl_bytes).hexdigest(),
+        "netlists": {name: hashlib.sha256(data).hexdigest() for name, data in sources.items()},
         "klayout_cli": subprocess.run(["klayout", "-v"], capture_output=True, text=True).stdout.strip().split()[-1],
         "circuit_pairs": circuits,
         "match": bool(circuits) and matched and len(top) == 1,

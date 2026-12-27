@@ -185,6 +185,43 @@ class TestNativeLvsRun(unittest.TestCase):
             self.run_main(self.tmp / "out", partial)
         self.assertEqual(read.call_args[0][0].name, "partial.lvsdb")
 
+    def test_the_record_names_the_inputs_the_deck_read(self):
+        layout = self.tmp / "array.gds"
+        layout.write_bytes(b"checked layout")
+        netlists = self.tmp / "netlists"
+        netlists.mkdir()
+        for name in self.lvs.NETLIST_FILES:
+            (netlists / f"{name}.spice").write_text(f"* checked {name}\n")
+        native = self.tmp / "gf180mcuD/libs.tech/klayout/tech/lvs"
+        native.mkdir(parents=True)
+        (native / "gf180mcu.lvs").write_text("deck")
+        (self.tmp / "gf180mcuD" / "SOURCES").write_text("open_pdks 0\n")
+        seen = {}
+
+        def deck(argv, **kwargs):
+            if argv[0] == "klayout":
+                return mock.Mock(stdout="KLayout 0")
+            args = dict(a.split("=", 1) for a in argv if "=" in a)
+            # Both sources are regenerated while the deck is running.
+            layout.write_bytes(b"replacement")
+            for name in self.lvs.NETLIST_FILES:
+                (netlists / f"{name}.spice").write_text("* replacement\n")
+            seen["layout"] = sha256(args["--layout"])
+            seen["cdl"] = sha256(args["--netlist"])
+            (Path(kwargs["cwd"]) / "array.lvsdb").write_text("fresh")
+
+        with mock.patch.object(self.lvs.subprocess, "run", deck), \
+                mock.patch.object(self.lvs, "NETLISTS", netlists), \
+                mock.patch.object(self.lvs, "read_xref", return_value=[]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.run_main(self.tmp / "out", layout)
+        record = json.loads((self.tmp / "out" / "result.json").read_text())
+        checked = hashlib.sha256(b"checked layout").hexdigest()
+        self.assertEqual((record["layout_sha256"], seen["layout"]), (checked, checked))
+        self.assertEqual(record["reference_cdl_sha256"], seen["cdl"])
+        for name, digest in record["netlists"].items():
+            self.assertEqual(digest, hashlib.sha256(f"* checked {name}\n".encode()).hexdigest(), name)
+
 
 class TestSchematicCheck(unittest.TestCase):
     """design/compact_macro/check_array.py accounts for every card of the three netlists."""
@@ -404,6 +441,41 @@ class TestStream(unittest.TestCase):
             path = Path(tmp) / "array.gds"
             layout.write(str(path))
             self.assertEqual(drc.placements(path, PCELL), 44)
+
+    def test_drc_record_names_the_copy_the_deck_read(self):
+        drc = load("compact_drc_record", DIR / "drc.py")
+
+        def stream(path, count):
+            layout = db.Layout()
+            top, leaf = layout.create_cell("top"), layout.create_cell(PCELL)
+            for i in range(count):
+                top.insert(db.CellInstArray(leaf.cell_index(), db.Trans(i * 10000, 0)))
+            layout.write(str(path))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            source, work = tmp / "array.gds", tmp / "work"
+            work.mkdir()
+            stream(source, 2)
+            checked = sha256(source)
+            deck_file = tmp / "tech" / "drc" / "gf180mcu.drc"
+            deck_file.parent.mkdir(parents=True)
+            deck_file.write_text("deck")
+
+            def deck(argv, **kwargs):
+                if "-v" in argv:
+                    return mock.Mock(stdout="KLayout 0")
+                stream(source, 5)   # regenerated while the deck is running
+                (work / "native.log").write_text("")
+                (work / "native.lyrdb").write_text("")
+                return mock.Mock(returncode=0)
+
+            report = {"generator": "g", "categories": [], "markers": Counter()}
+            with mock.patch.object(drc.subprocess, "run", deck), mock.patch.object(drc, "read", return_value=report), \
+                    mock.patch.object(drc, "open_pdks_pin", return_value="0"), \
+                    mock.patch.object(drc, "host", return_value={}):
+                record = drc.measure(source, deck_file, deck_file, work)
+        self.assertEqual((record["input_sha256"], record["access_device_placements"]), (checked, 2))
 
     def test_drain_and_sources_sit_on_the_right_stripes(self):
         """The CN via is over the PCell's drift drain (its centre COMP stripe under MVSD); the BL
