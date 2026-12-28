@@ -225,7 +225,10 @@ word; the 15 µs target leaves ×2.8.
 alike with `VPP` off and on at 60 of 60 corners that drive it (the other 60
 hold it at 0 V throughout); the formed bit reads programmed through the `VPP`
 fall and with the pin floating at 60 of 60, and a read started with the pin
-floating decides correctly. The pin rests at 1.21e-08 to 0.0581 V when left floating. The timer's
+floating decides correctly. The floating pin reads 1.21e-08 to 0.0581 V,
+sampled at 44 µs after the source has driven the rail down to zero and then
+disconnected; it is not the voltage of a pin disconnected while still driven,
+which these records do not run. The timer's
 inverter trips near 0.47 `VDD`; a weaker `PMOS` in it would shorten the slow
 corner and is not adopted until #931 repeats the figure with extracted
 capacitances.

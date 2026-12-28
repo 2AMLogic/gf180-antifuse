@@ -5,6 +5,7 @@ import json
 import math
 import re
 import sys
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -15,6 +16,10 @@ from harness.modload import load_module
 bench = load_module(HERE / "run_experiment.py", "compact_read_driver")
 #: The driver writes this after a report is completely saved.
 REPORT_DIGEST = "report.json.sha256"
+#: The saved report. A stop during the save can leave it without its digest, or truncated.
+REPORT = "report.json.gz"
+#: Marks a saved report that could not be read, in the record's hash table.
+UNREADABLE = "unreadable"
 #: The assumed oxide model (design/breakdown/breakdown_params.spice), read at
 #: render time so the record quotes the file, not a copy of it; its sha256 is
 #: not in the driver's provenance, so the record names the constants it used.
@@ -90,20 +95,32 @@ def decks(provenance):
 
 
 def finalize_stopped(root, provenance, paths):
-    """The driver has ended: every deck without a report is staged, if it never was, and marked unsent."""
+    """The driver has ended: complete each deck's staging and note why a deck has no report.
+
+    Staged files are kept as they are (``load`` checks them against the deck);
+    only the missing ones are written. A saved report is left for ``load`` to
+    read, with or without its digest.
+    """
     for name, kind, process, point in decks(provenance):
         d = root / name
-        if (d / REPORT_DIGEST).is_file() or (d / bench.SUBMIT_ERROR).is_file():
+        if (d / REPORT).is_file() or (d / bench.SUBMIT_ERROR).is_file():
             continue
-        if not (d / "request.json").is_file():
+        staged = (d / "request.json").is_file()
+        if not staged:
             body, request, _ = bench.deck(process, kind, provenance["variant_dir"], provenance["backend"],
                                           provenance["temperatures_c"], point, mc=point is not None)
-            bench.stage(d, body)
-            report.write_once(d / "request.json", json.dumps(request, indent=2))
-        report.write_once(
-            d / bench.SUBMIT_ERROR,
-            json.dumps({"error": None, "diagnostic": "the driver ended before this request was sent"}, indent=2),
-        )
+            files = {f"{sub}.spice": (bench.NETLIST_DIR / f"{sub}.spice").read_text() for sub in bench.NETLISTS}
+            files.update({"body.spice": body, "request.json": json.dumps(request, indent=2)})
+            for filename, text in files.items():
+                if not (d / filename).exists():
+                    report.write_once(d / filename, text)
+        if (d / ".work").exists():
+            why = "the driver ended after launching this request; no report was saved (klt output is kept in .work)"
+        elif staged:
+            why = "the driver ended with this request staged and no report saved; whether it was sent is not recorded"
+        else:
+            why = "the driver ended before this request was sent"
+        report.write_once(d / bench.SUBMIT_ERROR, json.dumps({"error": None, "diagnostic": why}, indent=2))
 
 
 def load(root, paths, stopped=False):
@@ -125,15 +142,29 @@ def load(root, paths, stopped=False):
         if (d / "body.spice").read_text() != body or json.loads((d / "request.json").read_text()) != request:
             raise ValueError(f"{name} deck changed")
         failure = d / bench.SUBMIT_ERROR
-        if failure.is_file() and not (d / REPORT_DIGEST).is_file():
-            hashes[name] = (deck_runner.sha256(d / "body.spice"),
-                            f"no report; {failure.name} {deck_runner.sha256(failure)}")
+        saved = d / REPORT
+        result, status, note = None, "missing", None
+        if failure.is_file() and not saved.is_file():
+            note = f"no report; {failure.name} {deck_runner.sha256(failure)}"
+        else:
+            try:
+                result = report.read_report(saved)
+            except (OSError, EOFError, ValueError, zlib.error):
+                # While the driver may still be writing, this is an error.
+                if not (stopped and saved.is_file()):
+                    raise
+                status, note = "unverified", f"{UNREADABLE}; {REPORT} {deck_runner.sha256(saved)}"
+        if result is None:
+            hashes[name] = (deck_runner.sha256(d / "body.spice"), note)
+            empty = {"corners": []}
+            rows = (decode if point is None else bench.mc_rows)(request, limits, empty, provenance["backend"])
+            for r in rows:
+                r["status"] = status
             if point is None:
-                results[kind].extend(decode(request, limits, {"corners": []}, provenance["backend"]))
+                results[kind].extend(rows)
             else:
-                mc[name] = bench.mc_rows(request, limits, {"corners": []}, provenance["backend"])
+                mc[name] = rows
             continue
-        result = report.read_report(d / "report.json.gz")
         env = result["environment"]
         if env["backend"]["resolved"] != provenance["backend"] or env.get("netlist_closure_error"):
             raise ValueError(f"{name} backend mismatch or unresolved PDK include")
@@ -141,7 +172,7 @@ def load(root, paths, stopped=False):
             raise ValueError(f"{name} netlist hash mismatch")
         if env.get("engine_version"):
             versions.add(env["engine_version"])
-        hashes[name] = (env["netlist_sha256"], deck_runner.sha256(d / "report.json.gz"))
+        hashes[name] = (env["netlist_sha256"], deck_runner.sha256(saved))
         if point is None:
             results[kind].extend(decode(request, limits, result, provenance["backend"]))
         else:
@@ -240,7 +271,7 @@ def phi(x):
 #: What a completed analysis establishes, and what it adds to earlier records.
 CLAIMS = {
     "dist": "the trip point clears the 3.75σ filament tail and the unprogrammed leakage",
-    "mc": "it does so in every mismatch sample at the three Monte Carlo points",
+    "mc": "every mismatch sample at the three Monte Carlo points keeps the 3.75σ tail and the leakage clear of the trip",
     "read": "a post-program word with formed peers reads correctly within 15 µs with the reference already conditioned",
     "read-intact": "a word with intact peers reads correctly within 15 µs with the reference already conditioned",
     "read-cold": "the first read from powered idle of an intact word returns it within 15 µs, as does the next",
@@ -287,7 +318,18 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                      for x in rows)
         out += [f"**Verdict: not established.** {passed} planned corners and samples of this run are verified in "
                 "margin, which is not everything it planned. Only the analyses the claim below lists completed.", ""]
-    claims = [CLAIMS[name] for name in CLAIMS if name in completed]
+    claims = [CLAIMS[name] for name in CLAIMS if name in completed and name != "mc"]
+    # The Monte Carlo points have their own temperatures, whatever the grid's.
+    mc_temps = ", ".join(f"{t:g}" for t in sorted({point[1] for point in bench.MC_POINTS})) + " °C"
+    subject = ("the 22-bit sense path of `design/compact_macro/compact_sense*.sch` reading the compact macro's "
+               "Candidate 1 cell under the PROPOSED read bias")
+    sentences = []
+    if claims:
+        scope = "Over PVT, on" if full_grid else f"At {tested} only, not the full temperature grid, on"
+        sentences.append(f"{scope} {subject}: {'; '.join(claims)}.")
+    if "mc" in completed:
+        lead = "Separately, at" if claims else f"On {subject}, at"
+        sentences.append(f"{lead} the mismatch Monte Carlo's own temperatures ({mc_temps}): {CLAIMS['mc']}.")
     added = [ADDS[name] for name in ADDS if name in completed]
     if full_grid and {"dist", "read", "mc"} <= set(completed):
         supersedes = ("`20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
@@ -298,10 +340,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     else:
         supersedes = "Nothing: no analysis of this run completed in margin."
     out += [
-        "**Claim.** " + ((("Over PVT, on" if full_grid else
-                          f"At {tested} only, not the full temperature grid, on") + " the 22-bit sense path of `design/compact_macro/compact_sense*.sch` reading "
-                          "the compact macro's Candidate 1 cell under the PROPOSED read bias: " + "; ".join(claims)
-                          + " (requirement 5 of #922; issue #928).") if claims else
+        "**Claim.** " + (" ".join(sentences) + " (Requirement 5 of #922; issue #928.)" if sentences else
                          "None: no analysis of this run completed in margin (issue #928)."), "",
         "**Netlist provenance.** Schematic: `design/compact_macro/compact_sense_reference.sch`, "
         "`compact_sense_slice.sch` and `compact_sense.sch`, netlisted by `klt netlist` into "
@@ -344,7 +383,14 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         rows = results.get(kind, [])
         out.append(f"| `{kind}` | {stimulus[kind]} | {len(rows)} | {cells(rows)} |")
     out.append(f"| `dist` MC | the same sweep at three PVT points, mismatch on | {len(samples)} | {cells(samples)} |")
-    out += ["", "Temperatures run: " + ", ".join(f"{t:g} °C" for t in sorted(provenance["temperatures_c"])) + ".", ""]
+    run_temps = ", ".join(f"{t:g} °C" for t in temps)
+    if provenance.get("mc"):
+        run_temps = f"deterministic grid {run_temps}; mismatch Monte Carlo {mc_temps}"
+    out += ["", f"Temperatures run: {run_temps}.", ""]
+    unread = sorted(name for name, (_, note) in hashes.items() if note.startswith(UNREADABLE))
+    if unread:
+        out += ["Saved reports that could not be read, their planned results counted unverified (the files are "
+                "kept as they are): " + ", ".join(unread) + ".", ""]
     out += ["### Engine diagnostics", "",
             "A corner with an engine warning or error is counted as incomplete above. Decks with one:", ""]
     if warnings:
@@ -453,8 +499,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                 f"{sum(1 for r in on if r['values']['do0_3a'] > 2.0 and r['values']['do0_3'] > 2.0)}/{len(on)}, and in a "
                 "read started with the pin floating, when `RDY` rises, at "
                 f"{sum(1 for r in on if r['values']['do0_rdy_4'] > 2.0 and r['values']['do2_rdy_4'] < 1.0)}/{len(on)}. "
-                f"The pin rests at {fmt_d(min(abs(r['values']['rail_float']) for r in rok))} to "
-                f"{fmt_d(max(abs(r['values']['rail_float']) for r in rok))} V when left floating.", ""]
+                f"The pin reads {fmt_d(min(abs(r['values']['rail_float']) for r in rok))} to "
+                f"{fmt_d(max(abs(r['values']['rail_float']) for r in rok))} V at {bench.R4_OFF:g} µs, after the "
+                "source has driven the rail down to zero and then disconnected.", ""]
     elif any(k in provenance["benches"] for k in ("read", "read-intact")):
         out += ["No conditioned-reference read corner completed.", ""]
     else:

@@ -441,6 +441,75 @@ class Record(unittest.TestCase):
         self.assertIn("**Supersedes.** Nothing", text)
         self.assertIn("**Claim.** Over PVT", self.only(["read"], values))
 
+    def test_each_analysis_states_its_own_temperatures(self):
+        values = self.bench_values()
+        grid = [(p, 85, v, a) for p in ("typical", "ff", "ss", "fs", "sf") for v, a in bench.READ_SUPPLIES]
+        provenance = {"run": "20261227-000000-abcdef1", "benches": ["dist"], "mc": True, "temperatures_c": [85],
+                      "dirty": False, "models": {}, "netlists": {}, "klt": "0.10.1", "revision": "f6eeac7"}
+        mc = {f"dist-{pt[0]}-mc{i}": [{"index": n, "status": "pass",
+                                       "values": {"strip": 5.5, "iref": 1e-6, "ibit_leak": -6e-12}}
+                                      for n in range(bench.MC_N)] for i, pt in enumerate(bench.MC_POINTS)}
+        text = record.render(provenance, {"dist": [row(*c, dict(values["dist"])) for c in grid]}, mc, [], {}, {},
+                             record.params())
+        claim = next(ln for ln in text.splitlines() if ln.startswith("**Claim.**"))
+        deterministic, mismatch = claim.split("Separately, ")
+        self.assertIn("At 85 °C only", deterministic)
+        self.assertNotIn(record.CLAIMS["mc"], deterministic)
+        self.assertIn("(-40, 27, 125 °C): " + record.CLAIMS["mc"], mismatch)
+        self.assertIn("Temperatures run: deterministic grid 85 °C; mismatch Monte Carlo -40, 27, 125 °C.", text)
+
+    def stopped_run(self, root, **provenance):
+        """A one-temperature ``dist`` run directory, nothing staged yet, and its planned decks."""
+        plan = {"run": root.name, "benches": ["dist"], "mc": False, "temperatures_c": [27],
+                "backend": "local", "variant_dir": VARIANT, **provenance}
+        decks = {name: bench.deck(process, kind, VARIANT, "local", [27], point, mc=False)
+                 for name, kind, process, point in record.decks(plan)}
+        return plan, decks
+
+    def test_stopped_run_keeps_partial_staging_and_saved_reports(self):
+        import gzip
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "20261227-000000-abcdef1"
+            plan, decks = self.stopped_run(root)
+            partial, saved, truncated, launched = (f"dist-{p}" for p in ("ff", "typical", "ss", "fs"))
+            # Stopped between staging the deck and writing the request.
+            bench.stage(root / partial, decks[partial][0])
+            for name in (saved, truncated, launched):
+                body, request, _ = decks[name]
+                bench.stage(root / name, body)
+                (root / name / "request.json").write_text(json.dumps(request))
+                (root / name / ".work").mkdir()
+            # Stopped after the report was saved and before its digest.
+            body, request, _ = decks[saved]
+            values = {m["name"]: 1.0 for m in request["measurements"]}
+            values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+            result = fake_result(request, lambda *c: values)
+            result["environment"] = {"backend": {"resolved": "local"},
+                                     "netlist_sha256": record.deck_runner.sha256(root / saved / "body.spice")}
+            packed = gzip.compress(json.dumps(result).encode())
+            (root / saved / record.REPORT).write_bytes(packed)
+            (root / truncated / record.REPORT).write_bytes(packed[: len(packed) // 2])
+            with mock.patch.object(record, "read_provenance", return_value=plan):
+                with self.assertRaises(ValueError):   # ordinary loading stays strict
+                    record.load(root, None)
+                for _ in range(2):   # finalizing again changes nothing
+                    _, results, _, _, hashes, _ = record.load(root, None, stopped=True)
+                    status = {}
+                    for r in results["dist"]:
+                        status.setdefault(r["process"], set()).add(r["status"])
+                    self.assertEqual(status["typical"], {"pass"})
+                    self.assertEqual(status["ss"], {"unverified"})
+                    self.assertEqual(status["ff"] | status["fs"] | status["sf"], {"missing"})
+                    self.assertTrue(hashes[truncated][1].startswith(record.UNREADABLE))
+            self.assertEqual((root / truncated / record.REPORT).read_bytes(), packed[: len(packed) // 2])
+            why = lambda name: json.loads((root / name / bench.SUBMIT_ERROR).read_text())["diagnostic"]
+            self.assertIn("before this request was sent", why(partial))
+            self.assertIn("after launching", why(launched))
+            for name in (saved, truncated):
+                self.assertFalse((root / name / bench.SUBMIT_ERROR).exists())
+
     def test_zero_denominators_keep_the_ledger(self):
         for name in ("ibit_leak", "ibit_trip", "iref"):
             values = self.bench_values()
