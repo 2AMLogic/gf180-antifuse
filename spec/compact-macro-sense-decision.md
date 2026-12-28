@@ -38,6 +38,14 @@ is a bench input: the filament medians and spread
 300 fF bit-line capacitance, the MIM timer capacitor, the reduced array and
 the stock PDK models' own parameters. Assumed values are not gf180 numbers.
 
+**Timer capacitor model name.** `CT` is `cap_mim_2f0_m4m5_noshield`, the
+GF180MCU-D MIM capacitor (between Metal4 and Metal5). The records of
+2026-12-27 cited here were run with the netlist naming
+`cap_mim_2f0_m2m3_noshield`, so their hash of `compact_sense_reference.spice`
+is not the committed file's. The two cards in the pinned ngspice models differ
+only in their names, so their figures are carried over, not re-run over the
+grid.
+
 ## 1. Answer
 
 | Item | Decision | Section |
@@ -263,7 +271,12 @@ The recorded 1.181 V (ff 27 °C, 3.6 V) is for one data pattern, and a
 review probe with intact neighbours read 1.184 V. The damage is therefore
 taken at a bound argued from the circuit, not swept: the bit line is fed only
 from the source of the clamp follower, whose gate is `VCLAMP = VDD / 2`, at
-most 1.8 V. At 1.8 V, 2.25 MV/cm against the assumed breakdown field of
+most 1.8 V settled. This is a DC argument and does not cover read edges, where
+the gate moves: a review probe of `read-intact` (ff 85 °C, 3.6/8.5 V, four read
+windows) saw the clamp gate peak at 1.877 V and the intact peer's oxide at
+1.108 V. That is one corner and one data pattern, not a swept bound on the
+transient. (Even held at 1.877 V for ten years, the model below gives
+3.66 × 10⁻⁹.) At 1.8 V, 2.25 MV/cm against the assumed breakdown field of
 10 MV/cm, the E-model of `breakdown_params.spice` (γ = 6.9 × 10⁻⁸ m/V,
 `t_ref` = 1 µs, both assumed) gives at most 1.88 × 10⁻⁹ over **ten years of
 continuous read**, and 5.97 × 10⁻¹⁴ over 10⁶ full-array reads at the

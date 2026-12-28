@@ -176,7 +176,7 @@ C {devices/lab_pin.sym} 2020 0 0 1 {name=l37 sig_type=std_logic lab=VSS}
 C {symbols/cap_mim_2f0fF.sym} 2200 0 0 0 {name=CT
 W=15u
 L=50u
-model=cap_mim_2f0_m2m3_noshield
+model=cap_mim_2f0_m4m5_noshield
 spiceprefix=X
 m=1}
 C {devices/lab_pin.sym} 2200 -30 0 0 {name=l38 sig_type=std_logic lab=TRD}

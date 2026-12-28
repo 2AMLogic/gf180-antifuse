@@ -18,7 +18,7 @@ XMPOR IREFG PINR VDD VDD pfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf 
 XMNI IREFG IREFG VSS VSS nfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf * 0.18u' as='int((nf+2)/2) * 20u/nf * 0.18u' pd='2*int((nf+1)/2) * (20u/nf + 0.18u)' ps='2*int((nf+2)/2) * (20u/nf + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0 m=1
 XMPT TRD RD VDD VDD pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
 XMNT TRD IREFG VSS VSS nfet_06v0 L=4.0u W=20u nf=1 ad='int((nf+1)/2) * 20u/nf * 0.18u' as='int((nf+2)/2) * 20u/nf * 0.18u' pd='2*int((nf+1)/2) * (20u/nf + 0.18u)' ps='2*int((nf+2)/2) * (20u/nf + 0.18u)' nrd='0.18u / 20u' nrs='0.18u / 20u' sa=0 sb=0 sd=0 m=1
-XCT TRD VSS cap_mim_2f0_m2m3_noshield c_width=15u c_length=50u m=1
+XCT TRD VSS cap_mim_2f0_m4m5_noshield c_width=15u c_length=50u m=1
 XMNT1 RDY TRD VSS VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
 XMPT1 RDY TRD VDD VDD pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
 .ends

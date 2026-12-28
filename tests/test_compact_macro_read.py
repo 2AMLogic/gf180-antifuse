@@ -73,7 +73,7 @@ class Netlists(unittest.TestCase):
 
     def test_every_device_is_6v_with_the_reference_resistor(self):
         models = {d[3] for d in bench.sense_devices()}
-        self.assertEqual(models, {"nfet_06v0", "pfet_06v0", "ppolyf_u_1k_6p0", "cap_mim_2f0_m2m3_noshield"})
+        self.assertEqual(models, {"nfet_06v0", "pfet_06v0", "ppolyf_u_1k_6p0", "cap_mim_2f0_m4m5_noshield"})
         self.assertEqual(len(bench.sense_devices()), 9 + 12)
         rref = next(d for d in bench.sense_devices() if d[1] == "RREF")
         self.assertEqual(rref[2], ["VSS", "REFBL", "VSS"])   # the symbol's order is M, P, B
@@ -509,6 +509,54 @@ class Record(unittest.TestCase):
             self.assertIn("after launching", why(launched))
             for name in (saved, truncated):
                 self.assertFalse((root / name / bench.SUBMIT_ERROR).exists())
+
+    def test_stopped_run_recovers_klt_report_before_the_driver_saved_it(self):
+        import gzip
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "20261227-000000-abcdef1"
+            plan, decks = self.stopped_run(root)
+            unsaved, damaged, errored, cut = (f"dist-{p}" for p in ("typical", "ss", "fs", "sf"))
+            for name in (unsaved, damaged, errored, cut):
+                body, request, _ = decks[name]
+                bench.stage(root / name, body)
+                (root / name / "request.json").write_text(json.dumps(request))
+                (root / name / ".work").mkdir()
+
+            def reported(name):
+                body, request, limits = decks[name]
+                values = {m["name"]: 1.0 for m in request["measurements"]}
+                values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+                screened = next(n for n, limit in limits.items() if limit is not None)
+                result = fake_result(request, lambda p, t, v, a: {**values, screened: 6.5 if (v, a) == (3.6, 8.5) else 1.0})
+                for c in result["corners"]:
+                    c["process"] = name.split("-")[1]
+                result["environment"] = {"backend": {"resolved": "local"},
+                                         "netlist_sha256": record.deck_runner.sha256(root / name / "body.spice")}
+                return json.dumps(result)
+
+            (root / unsaved / record.RAW_REPORT).write_text(reported(unsaved))
+            (root / damaged / record.RAW_REPORT).write_text(reported(damaged))
+            (root / damaged / record.REPORT).write_bytes(gzip.compress(reported(damaged).encode())[:20])
+            (root / errored / record.RAW_REPORT).write_text(json.dumps({"error": {"code": "batch_no_capacity"}}))
+            (root / cut / record.RAW_REPORT).write_text(reported(cut)[:100])
+            with mock.patch.object(record, "read_provenance", return_value=plan):
+                for _ in range(2):
+                    _, results, _, _, hashes, _ = record.load(root, None, stopped=True)
+                    status = {}
+                    for r in results["dist"]:
+                        status.setdefault(r["process"], []).append(r["status"])
+                    for process in ("typical", "ss"):
+                        self.assertEqual(sorted(status[process]), ["over"] + ["pass"] * 5)
+                    self.assertEqual(set(status["fs"] + status["ff"]), {"missing"})
+                    self.assertEqual(set(status["sf"]), {"unverified"})
+                    self.assertTrue(hashes[unsaved][1].endswith(record.RAW_REPORT))
+                # The same identity check as for the driver's copy.
+                (root / unsaved / record.RAW_REPORT).write_text(
+                    reported(unsaved).replace(record.deck_runner.sha256(root / unsaved / "body.spice"), "0" * 64))
+                with self.assertRaises(ValueError):
+                    record.load(root, None, stopped=True)
 
     def test_zero_denominators_keep_the_ledger(self):
         for name in ("ibit_leak", "ibit_trip", "iref"):

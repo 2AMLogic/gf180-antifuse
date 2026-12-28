@@ -167,7 +167,9 @@ through the configured artifact broker and writes the record once. Without
 If the driver stopped partway, add `--finalize-stopped`. Staged files are
 checked and kept, a saved report is read even without its digest, a report
 that cannot be read is counted unverified and left in place, and a deck with
-no report gets a `submit-error.json` saying how far it got.
+no report gets a `submit-error.json` saying how far it got. If the saved copy
+is absent or unreadable, klt's own `.work/report.json` is read instead, under
+the same checks, and the record's hash table names it.
 
 The driver only submits. A single corner may be run locally with
 `klt sim --backend local`, as the offline tests do; a shared worker never

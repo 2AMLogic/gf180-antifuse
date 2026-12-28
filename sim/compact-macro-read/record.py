@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import corners, deck_runner, evidence_store, pdk, report
+from harness import corners, deck_runner, evidence_store, klt, pdk, report
 from harness.modload import load_module
 
 bench = load_module(HERE / "run_experiment.py", "compact_read_driver")
@@ -18,6 +18,8 @@ bench = load_module(HERE / "run_experiment.py", "compact_read_driver")
 REPORT_DIGEST = "report.json.sha256"
 #: The saved report. A stop during the save can leave it without its digest, or truncated.
 REPORT = "report.json.gz"
+#: klt's own copy. A stop between klt exiting and the driver's save leaves only this one.
+RAW_REPORT = ".work/report.json"
 #: Marks a saved report that could not be read, in the record's hash table.
 UNREADABLE = "unreadable"
 #: The assumed oxide model (design/breakdown/breakdown_params.spice), read at
@@ -99,11 +101,13 @@ def finalize_stopped(root, provenance, paths):
 
     Staged files are kept as they are (``load`` checks them against the deck);
     only the missing ones are written. A saved report is left for ``load`` to
-    read, with or without its digest.
+    read, with or without its digest, and so is klt's own copy.
     """
     for name, kind, process, point in decks(provenance):
         d = root / name
         if (d / REPORT).is_file() or (d / bench.SUBMIT_ERROR).is_file():
+            continue
+        if (d / RAW_REPORT).is_file():
             continue
         staged = (d / "request.json").is_file()
         if not staged:
@@ -115,12 +119,41 @@ def finalize_stopped(root, provenance, paths):
                 if not (d / filename).exists():
                     report.write_once(d / filename, text)
         if (d / ".work").exists():
-            why = "the driver ended after launching this request; no report was saved (klt output is kept in .work)"
+            why = "the driver ended after launching this request; no report was saved (klt output, if any, is kept in .work)"
         elif staged:
             why = "the driver ended with this request staged and no report saved; whether it was sent is not recorded"
         else:
             why = "the driver ended before this request was sent"
         report.write_once(d / bench.SUBMIT_ERROR, json.dumps({"error": None, "diagnostic": why}, indent=2))
+
+
+def read_deck_report(d, stopped):
+    """``(report, path read, status, note)`` of one deck's saved results.
+
+    The driver's compressed copy comes first. A stopped run falls back to klt's
+    own copy when that one is absent or unreadable; the caller holds either to
+    the same identity, backend and worker PDK checks. With no usable report,
+    ``status`` and ``note`` say what the record lists instead.
+    """
+    saved, raw = d / REPORT, d / RAW_REPORT
+    if not stopped:   # the driver may still be writing: anything unreadable is an error
+        return report.read_report(saved), saved, None, None
+    unread = []
+    for path in (saved, raw):
+        if not path.is_file():
+            continue
+        try:
+            result = report.read_report(path)
+        except (OSError, EOFError, ValueError, zlib.error):
+            result = None
+        if isinstance(result, dict) and klt.error_of(result):
+            return None, None, "missing", f"klt reported an error; {path.relative_to(d)} {deck_runner.sha256(path)}"
+        if isinstance(result, dict) and "environment" in result and "corners" in result:
+            return result, path, None, None
+        unread.append(f"{path.relative_to(d)} {deck_runner.sha256(path)}")
+    if unread:
+        return None, None, "unverified", "; ".join([UNREADABLE, *unread])
+    return None, None, "missing", "no report"
 
 
 def load(root, paths, stopped=False):
@@ -142,18 +175,10 @@ def load(root, paths, stopped=False):
         if (d / "body.spice").read_text() != body or json.loads((d / "request.json").read_text()) != request:
             raise ValueError(f"{name} deck changed")
         failure = d / bench.SUBMIT_ERROR
-        saved = d / REPORT
-        result, status, note = None, "missing", None
-        if failure.is_file() and not saved.is_file():
-            note = f"no report; {failure.name} {deck_runner.sha256(failure)}"
+        if failure.is_file() and not (d / REPORT).is_file():
+            result, source, status, note = None, None, "missing", f"no report; {failure.name} {deck_runner.sha256(failure)}"
         else:
-            try:
-                result = report.read_report(saved)
-            except (OSError, EOFError, ValueError, zlib.error):
-                # While the driver may still be writing, this is an error.
-                if not (stopped and saved.is_file()):
-                    raise
-                status, note = "unverified", f"{UNREADABLE}; {REPORT} {deck_runner.sha256(saved)}"
+            result, source, status, note = read_deck_report(d, stopped)
         if result is None:
             hashes[name] = (deck_runner.sha256(d / "body.spice"), note)
             empty = {"corners": []}
@@ -172,7 +197,9 @@ def load(root, paths, stopped=False):
             raise ValueError(f"{name} netlist hash mismatch")
         if env.get("engine_version"):
             versions.add(env["engine_version"])
-        hashes[name] = (env["netlist_sha256"], deck_runner.sha256(saved))
+        sha = deck_runner.sha256(source)
+        # Name the copy that was read when it is not the driver's save.
+        hashes[name] = (env["netlist_sha256"], sha if source.name == REPORT else f"{sha} {RAW_REPORT}")
         if point is None:
             results[kind].extend(decode(request, limits, result, provenance["backend"]))
         else:
@@ -565,7 +592,9 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "charges to its bit line's voltage through its access device, and the plate line is clamped "
             "low, so its oxide sees at most the bit-line voltage. That is bounded, by argument and not by "
             f"a sweep of data patterns, by the clamp follower's gate, `VCLAMP = VDD / 2` ≤ {V_READ_BOUND:g} V: "
-            "the bit line is fed only from the follower's source." + measured + f" At {V_READ_BOUND:g} V "
+            "the bit line is fed only from the follower's source. This is a DC argument on the settled divider; "
+            "the gate and the oxide voltage during read edges are not bounded by it, and this record does not "
+            "sweep them." + measured + f" At {V_READ_BOUND:g} V "
             f"({V_READ_BOUND / tox / 1e8:.3g} MV/cm against the assumed `bd_ebd` of {p['bd_ebd'][0] / 1e8:g} MV/cm, "
             f"`c1_bd_tox` = {tox * 1e9:g} nm), with the E-model of `breakdown_params.spice` "
             f"(γ = {p['bd_gam'][0]:g} m/V, `bd_tref` = {p['bd_tref'][0]:g} s, both assumed), the damage is at most:",

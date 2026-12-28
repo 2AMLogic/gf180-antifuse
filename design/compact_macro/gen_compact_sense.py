@@ -63,7 +63,7 @@ HERE = DESIGN_DIR / "compact_macro"
 BITS = 22                                   # organization record section 2.1
 
 RES = "ppolyf_u_1k_6p0"                     # bias record: the poly_res = 1k option
-MIM = "cap_mim_2f0_m2m3_noshield"
+MIM = "cap_mim_2f0_m4m5_noshield"
 # Current-path devices: long channels, so the mirrors follow each other.
 W_I, L_IN, L_IP = "20u", "4.0u", "4.0u"
 # The reference leg's switch is the array's isolation switch (bias bench

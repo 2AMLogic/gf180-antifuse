@@ -79,7 +79,7 @@ T_RD_LIMIT = 15e-6
 #: Every sense device is a 6 V one at VDD or below; the resistors' 6 V screen
 #: is the bias record's. The DOUT latch and BUSY are #932's.
 #: The MIM capacitor has no screen: it sits between RD and VSS.
-SCREENS = {"nfet_06v0": 6.0, "pfet_06v0": 6.0, "ppolyf_u_1k_6p0": 6.0, "cap_mim_2f0_m2m3_noshield": None}
+SCREENS = {"nfet_06v0": 6.0, "pfet_06v0": 6.0, "ppolyf_u_1k_6p0": 6.0, "cap_mim_2f0_m4m5_noshield": None}
 #: ``read`` and ``read-intact`` are the same transient with the selected
 #: word's 20 peers formed or intact: the read time depends on word contents.
 #: ``read-cold`` and ``read-cold-tail`` are the first read from powered idle:
