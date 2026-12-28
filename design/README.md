@@ -127,6 +127,28 @@ counts and sizes read back from the two records. The layout is
 The array's wells are layout: a schematic has none, and VB is the bulk the
 substrate ties share.
 
+## The compact-macro sense path
+
+[`compact_macro/`](compact_macro/) also holds the sense path (issue #928):
+`compact_sense_slice` is one bit's circuit beyond the array's 6 V isolation
+switch, a source follower holding the sense input at about 1 V, a current
+mirror of the bit current and a comparison against the reference current at a
+high-impedance node (`DO` = 1 for a programmed bit); `compact_sense_reference`
+makes the clamp bias from a divider across `VDD`, the reference current in a
+replica of the front end whose cell is `RREF`, 600 kΩ, so the trip point is a
+filament resistance of `RREF` to first order, and `RDY` with an `I_ref`-charged
+MIM capacitor into an inverter; `compact_sense` is 22 slices and one
+reference, with supplies `VDD` and `VSS` only and no `IREF`, `VCLAMP` or test
+pin. The three are emitted by
+[`compact_macro/gen_compact_sense.py`](compact_macro/gen_compact_sense.py),
+netlisted by `regen-netlists.sh` from `compact_macro/compact_sense_library.sch`
+into `netlists/compact_sense{,_slice,_reference}.spice`, and re-read by
+`tests/test_compact_macro_read.py`. Every device is a 6 V one at `VDD` or
+below. The scheme and its evidence are the PROPOSED
+[`spec/compact-macro-sense-decision.md`](../spec/compact-macro-sense-decision.md)
+and [`sim/compact-macro-read/`](../sim/compact-macro-read/README.md); the
+DOUT hold latch and `BUSY` are #932's.
+
 ## Program leg and read leg
 
 Added for the analog partition `spec/architecture.md` §1.2, §2 and §4 specify
@@ -365,6 +387,8 @@ evidence — see below. The cornered per-region bench for the array slices is
 | `array/`, `mux/` | **Generated** xschem sources: the 32x32 array, the two slices, level shifters, pass-gates, and `array/array_library.sch` (netlist driver). |
 | `check-array.py` | Region-map drift check (see above). stdlib only. |
 | `compact_macro/` | **Generated** xschem sources of the compact-macro cell array (issue #929): `compact_cell`, `compact_word`, `compact_array` and `compact_library.sch` (netlist driver). |
+| `compact_macro/` | **Generated** xschem sources of the compact-macro sense path (issue #928): `compact_sense_slice`, `compact_sense_reference`, `compact_sense` and `compact_sense_library.sch` (netlist driver). |
+| `compact_macro/gen_compact_sense.py` | **Generator** for the sense-path sources. `--check` diffs instead of writing. |
 | `compact_macro/gen_compact_array.py` | **Generator** for `compact_macro/`. `--check` diffs instead of writing. |
 | `compact_macro/check_array.py` | Compact-macro array structure check (see above). stdlib only. |
 | `check-geometry-basis.py` | Drawn-vs-simulated geometry-basis check (check 7 below; issue #292). stdlib only; validates `geometry-basis.json`. |

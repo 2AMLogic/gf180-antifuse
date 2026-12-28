@@ -221,7 +221,7 @@ Commands are copyable from the repository root:
 | [program-read-legs](program-read-legs/README.md) | `python3 sim/program-read-legs/run_experiment.py` |
 | [programming-yield](programming-yield/README.md) | `python3 sim/programming-yield/run_experiment.py` |
 
-Five further experiments are not in this table: [demo-legs-post-layout](demo-legs-post-layout/README.md), [demo-pump-integration](demo-pump-integration/README.md), [run3-pad-source-cell](run3-pad-source-cell/README.md), [run3-test-path](run3-test-path/README.md) and [breakdown-detect](breakdown-detect/README.md). Each has its own `run_experiment.py` and README.
+Eight further experiments are not in this table: [demo-legs-post-layout](demo-legs-post-layout/README.md), [demo-pump-integration](demo-pump-integration/README.md), [run3-pad-source-cell](run3-pad-source-cell/README.md), [run3-test-path](run3-test-path/README.md), [breakdown-detect](breakdown-detect/README.md) and the compact macro's [bias](compact-macro-bias/README.md), [disturb](compact-macro-disturb/README.md) and [read](compact-macro-read/README.md) benches. Each has its own `run_experiment.py` and README.
 
 Each experiment owns its own corner grid, flags and record format rather
 than being forced through one generic contract (see the

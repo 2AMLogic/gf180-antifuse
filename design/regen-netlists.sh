@@ -39,13 +39,16 @@
 # (issue #781) from design/tools/gen_test_path_schematic.py, and the
 # breakdown-detect front end (issue #815) from
 # design/tools/gen_bd_detect_schematic.py, and the compact-macro cell array
-# (issue #929) from design/compact_macro/gen_compact_array.py; all five
-# generators share design/tools/xschem_emit.py.
+# (issue #929) from design/compact_macro/gen_compact_array.py and the
+# compact-macro sense path (issue #928) from
+# design/compact_macro/gen_compact_sense.py; all six generators share
+# design/tools/xschem_emit.py.
 #
 # The compact-macro array (design/compact_macro/) is a second driver beside
 # the array stage: the same export, from compact_library.sch, into
 # COMPACT_NETLISTS. design/compact_macro/check_array.py re-reads those
-# netlists.
+# netlists. The sense path (design/compact_macro/compact_sense*.sch) is a
+# third: the same export, from compact_sense_library.sch, into SENSE_NETLISTS.
 #
 # The only transformations applied to xschem's output are path normalization
 # and continuation-line unwrapping (see below):
@@ -73,6 +76,9 @@ ARRAY_NETLISTS=(ls_hv06 ls_hv10 pg_n06 pg_n10 array_32x32 array_3x3 slice_i_ii s
 # Netlists exported from COMPACT_DRIVER: the 64 x 176 compact-macro cell array
 # and its word and cell subcircuits (issue #929).
 COMPACT_NETLISTS=(compact_cell compact_word compact_array)
+# Netlists exported from compact_sense_library.sch: the sense path's bank,
+# slice and reference (issue #928).
+SENSE_NETLISTS=(compact_sense compact_sense_slice compact_sense_reference)
 
 CHECK_ONLY=0
 case "${1:-}" in
@@ -126,6 +132,7 @@ run_generator tools/gen_leg_schematics.py "leg schematics" reproduce
 run_generator tools/gen_test_path_schematic.py "test-path schematic" reproduces
 run_generator tools/gen_bd_detect_schematic.py "breakdown-detect schematic" reproduces
 run_generator compact_macro/gen_compact_array.py "compact-macro array schematics" reproduce
+run_generator compact_macro/gen_compact_sense.py "compact-macro sense schematics" reproduce
 
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "${SCRATCH}"' EXIT
@@ -188,9 +195,10 @@ export_stage() {
 
 export_stage "${ARRAY_DRIVER}" array "${ARRAY_NETLISTS[@]}"
 export_stage "${COMPACT_DRIVER}" compact "${COMPACT_NETLISTS[@]}"
+export_stage "${DESIGN_DIR}/compact_macro/compact_sense_library.sch" sense "${SENSE_NETLISTS[@]}"
 
 # Normalize the absolute paths xschem stamps into the block header comments.
-for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}"; do
+for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}" "${SENSE_NETLISTS[@]}"; do
   src="${SCRATCH}/${cell}.spice"
   if [[ ! -f "${src}" ]]; then
     echo "ERROR: klt netlist did not emit ${cell}.spice." >&2
@@ -219,7 +227,7 @@ done
 
 status=0
 mkdir -p "${NETLIST_DIR}"
-for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}"; do
+for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}" "${SENSE_NETLISTS[@]}"; do
   src="${SCRATCH}/${cell}.spice"
   dst="${NETLIST_DIR}/${cell}.spice"
   if [[ "${CHECK_ONLY}" -eq 1 ]]; then
