@@ -7,7 +7,8 @@ nets, 1,242 pins) and the stock DRC deck returns **no marker on geometry this
 repository draws**. It is **4670.5 × 5615.95 µm (26.23 mm²)**: 13 times the
 drawn array and 19 times the die's reserve. Area is the main layout goal and
 **this layout does not meet it**. It is a correct, regenerable layout of the
-netlist, not a compact or pitch-matched one.
+netlist, not a compact or pitch-matched one. It is an intermediate layout: issue
+#933 stays open for the pitch match.
 
 [GDS (gzipped)](compact_periphery.gds.gz) · [DRC record](drc/drc.json) ·
 [LVS record](lvs/result.json) · [Measurements](measurements.json)
@@ -76,7 +77,8 @@ Variant D, `decks=all`, `open_pdks` `f6eeac7d`. Nothing is waived.
 **Native deck** (`verify.py lvs`, flat, top-level pin names checked, devices
 combined): strict match against [`reference.cdl`](reference.cdl), which
 `generate.py` translates from the committed `klt netlist` exports. The
-translation does three things:
+translation does three things (any other diode card, a multiplier or an
+unhandled instance parameter stops it):
 
 - flattens the `cm_*` gates into their block;
 - names the MIM class `cap_mim_2f0fF`, which is what the deck calls the

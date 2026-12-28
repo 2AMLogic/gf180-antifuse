@@ -11,13 +11,15 @@
 with every marker counted by rule, split into the deck's die-level density
 rules, markers inside the PDK PCell and markers on geometry this repository
 draws. Nothing is waived and no rule is switched off. ``lvs`` runs the native
-deck flat against ``reference.cdl`` and writes ``result.json``. Both need
+deck flat against ``reference.cdl``, writes ``result.json`` and exits 1 unless the
+match is strict. Both need
 ``PDK_ROOT`` (or ``--pdk-root``) and a ``klayout`` executable.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -48,11 +50,18 @@ def keep(source, target):
     target.write_bytes(gzip.compress(data, mtime=0))
 
 
+def capture(source, target):
+    """Read an input once, give the deck those bytes (gunzipped) and return the digest of what was read."""
+    data = source.read_bytes()
+    target.write_bytes(gzip.decompress(data) if source.suffix == ".gz" else data)
+    return hashlib.sha256(data).hexdigest()
+
+
 def drc(gds, top, out, pdk_root, klayout):
     deck = pdk_root / DECK
     with tempfile.TemporaryDirectory(prefix="periphery-drc-") as tmp:
         work = Path(tmp)
-        (work / f"{top}.gds").write_bytes(gds.read_bytes() if gds.suffix != ".gz" else gzip.decompress(gds.read_bytes()))
+        input_sha256 = capture(gds, work / f"{top}.gds")
         switches = [item for key, value in DECK_VARS.items() for item in ("-rd", f"{key}={value}")]
         started = time.time()
         with (work / "native.log").open("wb") as log:
@@ -74,7 +83,7 @@ def drc(gds, top, out, pdk_root, klayout):
             split["drawn"][f"{rule} {cell}"] += count
     record = {"deck": str(DECK), "deck_sha256": digest(deck), "deck_vars": DECK_VARS,
               "open_pdks": open_pdks_pin(deck.parents[1] / "lvs"), "klayout_cli": cli_version(klayout),
-              "input_sha256": digest(gds), "elapsed_deck_s": round(time.time() - started),
+              "input_sha256": input_sha256, "elapsed_deck_s": round(time.time() - started),
               "declared_categories": len(report["categories"]), "total_markers": sum(report["markers"].values()),
               "rule_counts": rule_counts(report["markers"]),
               **{f"{key}_rule_counts": dict(sorted(value.items())) for key, value in split.items()}}
@@ -88,9 +97,9 @@ def lvs(gds, cdl, top, out, pdk_root):
     with tempfile.TemporaryDirectory(prefix="periphery-lvs-") as tmp:
         work = Path(tmp)
         layout = work / f"{top}.gds"
-        layout.write_bytes(gds.read_bytes() if gds.suffix != ".gz" else gzip.decompress(gds.read_bytes()))
+        layout_sha256 = capture(gds, layout)
         reference = work / "reference.cdl"
-        reference.write_bytes(cdl.read_bytes())
+        reference_sha256 = capture(cdl, reference)
         # The reference carries 1 kohm/sq ppolyf_u resistors, so the deck's poly_res is 1k.
         argv = [sys.executable, str(native / "run_lvs.py"), f"--layout={layout}", f"--netlist={reference}",
                 "--variant=D", f"--topcell={top}", f"--run_dir={work}", "--run_mode=flat", "--top_lvl_pins",
@@ -104,13 +113,14 @@ def lvs(gds, cdl, top, out, pdk_root):
         record = read_xref(database)
         record.update({"open_pdks": open_pdks_pin(native), "deck_sha256": digest(native / "gf180mcu.lvs"),
                        "switches": "variant=D, run_mode=flat, top_lvl_pins, combine, purge, purge_nets",
-                       "layout_sha256": digest(gds), "reference_cdl_sha256": digest(cdl),
+                       "layout_sha256": layout_sha256, "reference_cdl_sha256": reference_sha256,
                        "elapsed_s": round(time.time() - started)})
         keep(work / "run.log", out / "run.log.gz")
         keep(database, out / f"{top}.lvsdb.gz")
     record["pin_name_differences"] = record["pin_name_differences"][:50]
     (out / "result.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
     print(json.dumps(record, indent=1)[:3000])
+    return record["strict_match"]
 
 
 def main(argv=None):
@@ -131,9 +141,8 @@ def main(argv=None):
     pdk_root = Path(args.pdk_root).resolve()
     if args.deck == "drc":
         drc(gds, args.top, out, pdk_root, klayout)
-    else:
-        lvs(gds, (args.cdl or HERE / "reference.cdl").resolve(), args.top, out, pdk_root)
-    return 0
+        return 0
+    return 0 if lvs(gds, (args.cdl or HERE / "reference.cdl").resolve(), args.top, out, pdk_root) else 1
 
 
 if __name__ == "__main__":

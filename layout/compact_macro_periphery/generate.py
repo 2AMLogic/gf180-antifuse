@@ -70,6 +70,23 @@ JUMP = 1.4             # um, one Metal4 bridge
 VPP_SPACING = 10.0     # um, the VPP column to the nearest 3.3 V-domain port column (README, OI-1)
 
 
+# The well-junction exception: the only diode cards that may go undrawn and unreferenced (README,
+# "Diode cards"). Cell, instance, nodes, model and parameters must all be exactly these.
+WELL_DIODES = {
+    ("compact_word_driver", "Dpwell", ("VSS", "VPP"), "diode_nw2ps_06v0",
+     ("area='5.57u*13.44u'", "m=1", "pj='2*5.57u+2*13.44u'")),
+    ("compact_word_driver", "Dmwell", ("VSS", "MID"), "diode_nw2ps_06v0",
+     ("area='4.46u*33.56u'", "m=1", "pj='2*4.46u+2*33.56u'")),
+    ("compact_word_driver", "Dwell", ("VSS", "PL"), "diode_dw2ps",
+     ("area='5.16u*194.9u'", "m=1", "pj='2*5.16u+2*194.9u'")),
+}
+# Instance parameters the translation accounts for, by model prefix. The junction area and stress
+# terms follow from the drawn size; anything else would be silently lost, so it is refused.
+MOS_PARAMS = {"L", "W", "nf", "m", "ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd"}
+DEVICE_PARAMS = {"nfet_": MOS_PARAMS, "pfet_": MOS_PARAMS,
+                 "ppolyf": {"r_width", "r_length", "m"}, "cap_mim": {"c_width", "c_length", "m"}}
+
+
 # --- netlist ------------------------------------------------------------------------------------
 def read_netlists():
     """{name: (ports, cards)} of every subcircuit under design/netlists that the periphery reaches."""
@@ -81,7 +98,7 @@ def read_netlists():
         text = (NETLISTS / f"{name}.spice").read_text().replace("\n+", " ")
         cards, ports = [], None
         for line in text.splitlines():
-            words = re.sub(r"'[^']*'", "0", line).split()
+            words = re.sub(r"'[^']*'", lambda quoted: quoted[0].replace(" ", ""), line).split()
             if not words or words[0].startswith("*"):
                 continue
             if words[0] == ".subckt":
@@ -94,6 +111,9 @@ def read_netlists():
                 cards.append((words[0], plain[:-1], plain[-1], params))
             elif words[0] != ".ends":
                 raise ValueError(f"{name}: unrecognized card {line[:60]}")
+        repeated = [inst for inst, n in Counter(card[0] for card in cards).items() if n > 1]
+        if repeated:
+            raise ValueError(f"{name}: repeated instance names {repeated[:8]}")
         found[name] = (ports, cards)
         for _, nodes, model, _ in cards:
             if (NETLISTS / f"{model}.spice").is_file():
@@ -108,11 +128,35 @@ def um(value):
     return float(value.rstrip("u"))
 
 
+def check_card(netlists, name, inst, nodes, model, params):
+    """Refuse a card whose meaning the layout and the reference would not both carry."""
+    if inst.startswith("D"):
+        card = (name, inst, tuple(nodes), model, tuple(sorted(f"{k}={v}" for k, v in params.items())))
+        if card not in WELL_DIODES:
+            raise ValueError(f"{name}/{inst}: not a documented well-junction diode card")
+        return
+    if model in netlists:
+        allowed = {"m"}
+    else:
+        allowed = next((keys for prefix, keys in DEVICE_PARAMS.items() if model.startswith(prefix)), None)
+        if allowed is None:
+            raise ValueError(f"{name}/{inst}: no layout for {model}")
+    unknown = sorted(set(params) - allowed)
+    if unknown:
+        raise ValueError(f"{name}/{inst}: unsupported parameters {unknown}")
+    # one drawn finger for a 6 V MOS, the PCell's two for the 10 V device; no multipliers
+    required = {"m": "1", "sa": "0", "sb": "0", "sd": "0", "nf": "2" if model == "nfet_10v0_asym" else "1"}
+    for key, value in required.items():
+        if params.get(key, value) != value:
+            raise ValueError(f"{name}/{inst}: unsupported {key}={params[key]} (only {key}={value})")
+
+
 def flatten(netlists, name):
     """The cards of a block with every non-block subcircuit expanded: (instance, nets, model, params)."""
     ports, cards = netlists[name]
     out = []
     for inst, nodes, model, params in cards:
+        check_card(netlists, name, inst, nodes, model, params)
         if inst.startswith("D"):
             continue
         if model in netlists and model not in BLOCKS:
