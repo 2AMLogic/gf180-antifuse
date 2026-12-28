@@ -719,32 +719,20 @@ def rows_of(deck: str, report: dict) -> list[Row]:
     return out
 
 
+def job_metadata(report: dict | None) -> dict:
+    """A detector job's fields beyond the common ones: the report-level diagnostic codes and the simulated
+    netlist's hash (``saved_results`` checks it against ``body.spice`` before a render); for a submit error,
+    no engine and no diagnostics."""
+    if report is None:
+        return {"engine": None, "diagnostics": []}
+    return {"netlist_sha256": (report.get("environment") or {}).get("netlist_sha256"),
+            "diagnostics": sorted(f"{d.get('severity')}:{d.get('code')}" for d in report.get("diagnostics") or []
+                                  if d.get("code"))}
+
+
 def load_deck(deck: str, bdir: Path) -> DeckResult:
     """Collect a deck's saved reports; a submit error is carried, not raised."""
-    res = DeckResult(deck)
-    for path in R.report_paths(bdir, suffixes=("",)):
-        try:
-            report = read_report(path)
-        except (OSError, ValueError) as exc:
-            res.jobs.append({"status": "unreadable", "remote": None, "error": str(exc), "file": path.name})
-            res.status = "error"
-            continue
-        env = report.get("environment") or {}
-        res.jobs.append({"status": report.get("status", "?"), "remote": env.get("remote"), "error": None,
-                         "file": path.name, "engine": env.get("engine_version"), "netlist_sha256": env.get("netlist_sha256"),
-                         "diagnostics": sorted(f"{d.get('severity')}:{d.get('code')}" for d in report.get("diagnostics") or []
-                                               if d.get("code"))})
-        res.rows.extend(rows_of(deck, report))
-        if report.get("status") not in ("pass", "pass_partial"):
-            res.status = report.get("status", "error")
-        elif res.status == "missing":
-            res.status = report.get("status", "pass")
-    err = bdir / "submit-error.txt"
-    if err.is_file() and not res.jobs:
-        res.jobs.append({"status": "submit-error", "remote": None, "error": err.read_text(), "file": err.name,
-                         "engine": None, "diagnostics": []})
-        res.status = "submit-error"
-    return res
+    return R.load_deck_reports(DeckResult(deck), bdir, rows_of, job_metadata=job_metadata)
 
 
 def job_ids(res: DeckResult) -> list[str]:

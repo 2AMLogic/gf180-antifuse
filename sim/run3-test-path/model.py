@@ -337,27 +337,7 @@ def rows_of(deck: str, report: dict) -> list[Row]:
 
 def load_deck(deck: str, bdir: Path) -> DeckResult:
     """Collect a deck's saved reports; a submit error is carried, not raised."""
-    res = DeckResult(deck)
-    for path in R.report_paths(bdir, suffixes=("",)):
-        try:
-            report = read_report(path)
-        except (OSError, ValueError) as exc:
-            res.jobs.append({"status": "unreadable", "remote": None, "error": str(exc), "file": path.name})
-            res.status = "error"
-            continue
-        env = report.get("environment") or {}
-        res.jobs.append({"status": report.get("status", "?"), "remote": env.get("remote"),
-                         "error": None, "file": path.name, "engine": env.get("engine_version")})
-        res.rows.extend(rows_of(deck, report))
-        if report.get("status") not in ("pass", "pass_partial"):
-            res.status = report.get("status", "error")
-        elif res.status == "missing":
-            res.status = report.get("status", "pass")
-    err = bdir / "submit-error.txt"
-    if err.is_file() and not res.jobs:
-        res.jobs.append({"status": "submit-error", "remote": None, "error": err.read_text(), "file": err.name})
-        res.status = "submit-error"
-    return res
+    return R.load_deck_reports(DeckResult(deck), bdir, rows_of)
 
 
 def job_ids(res: DeckResult) -> list[str]:
