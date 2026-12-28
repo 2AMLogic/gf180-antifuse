@@ -53,12 +53,15 @@ deck. The request is ``request<suffix>.json``, the report
 fleet's scratch ``.work/klt<suffix>``. Split decks expose ``request_suffixes`` so
 the runner can select their stored reports without rebuilding the deck.
 
-Outside that family, ``finalize_stopped`` is the one write-once policy the
-compact macro yield and disturb recorders (``sim/compact-macro-yield``,
-``sim/compact-macro-disturb``) apply to a stopped driver's decks, which those
-drivers stage one directory ``<kind>-<process>`` at a time. Each recorder
-passes its own driver module and the name of the report digest it keys on,
-so the skip conditions and the order of writes are changed here once.
+Outside that family, the compact macro drivers (``sim/compact-macro-bias``,
+``-disturb``, ``-yield`` and ``-read``) stage one directory ``<kind>-<process>``
+at a time and share two write-once policies here. ``submit_and_persist`` sends
+one staged request to the fleet: the campaign's absolute deadline, the capacity
+wait and retry budget, the refusal marker and the save-before-grade order live
+here, and each driver passes its own ``SUBMIT_ERROR`` name. ``finalize_stopped``
+is what the yield and disturb recorders apply to a stopped driver's decks; each
+passes its own driver module and the name of the report digest it keys on, so
+the skip conditions and the order of writes are changed here once.
 
 stdlib only; needs ``klt`` on PATH for a real submit.
 """
@@ -216,6 +219,45 @@ def finalize_stopped(root: Path, provenance: dict, paths, bench, report_digest: 
                 d / bench.SUBMIT_ERROR,
                 json.dumps({"error": None, "diagnostic": "the driver ended before this request was sent"}, indent=2),
             )
+
+
+def submit_and_persist(directory: Path, request: dict, backend: str, env: dict, deadline: float,
+                       submit_error: str) -> dict | None:
+    """One staged compact macro request to the batch fleet, its report saved; -> the report, or None.
+
+    ``request.json`` is written first (indent 2, no trailing newline, write-once),
+    then the campaign's absolute ``deadline`` (``time.monotonic`` seconds) is
+    checked: a request whose turn came after it is never sent. A sent request
+    waits 600 s for capacity and retries within the budget that is left, which
+    is never negative. ``submit_error`` is the driver's own marker name.
+    -> the parsed report once ``persist`` has saved it gzipped with its digest,
+    or ``None`` after that marker was written: the budget was spent, klt
+    returned no report, or the report carries an error, so the record can count
+    the deck as missing. A failed or partial report without one is saved and
+    returned for the caller to grade.
+    """
+    path = directory / "request.json"
+    R.write_once(path, json.dumps(request, indent=2))
+    if time.monotonic() > deadline:
+        failure = {"error": None, "diagnostic": "submit budget spent before this request was sent"}
+        R.write_once(directory / submit_error, json.dumps(failure, indent=2))
+        print(f"{directory.name} not sent: submit budget spent", flush=True)
+        return None
+    result, diagnostic = K.run_klt(
+        path, directory / ".work", backend, env=env, capacity_wait_s=600,
+        retry=K.RetryPolicy(max_submits=10_000, base_s=60, max_s=600,
+                            budget_s=max(0.0, deadline - time.monotonic()), backoff=True),
+    )
+    if result is None or K.error_of(result):
+        # Keep the refusal, so the record can count these corners as missing.
+        failure = {"error": K.error_of(result or {}), "diagnostic": diagnostic}
+        R.write_once(directory / submit_error, json.dumps(failure, indent=2))
+        print(f"{directory.name} submission failed:\n{diagnostic}", flush=True)
+        if result is not None:
+            print(json.dumps(failure["error"], indent=2), flush=True)
+        return None
+    persist(directory, "", result, gz=True)
+    return result
 
 
 def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> dict[str, dict] | None:

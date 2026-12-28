@@ -1,19 +1,23 @@
 """Offline checks for the compact macro read bench (issue #928)."""
 
+import contextlib
 import copy
+import io
 import json
 import math
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness import pdk
+from harness import corners, klt, pdk
 from harness.modload import load_module
 
 bench = load_module(ROOT / "sim/compact-macro-read/run_experiment.py", "compact_read")
@@ -235,7 +239,8 @@ def report_env(directory):
 
 
 class Grading(unittest.TestCase):
-    def values(self, request):
+    @staticmethod
+    def values(request):
         base = {m["name"]: 1.0 for m in request["measurements"]}
         if request["analysis"]["kind"] == "tran":
             base.update({"trd_4": 3e-6, "do0_4": 3.3, "do0_rdy_4": 3.3, "do1_4": 3.3, "do1_rdy_4": 3.3,
@@ -375,6 +380,138 @@ class Grading(unittest.TestCase):
         values = {**self.values(request), "trd_1": -5e-6}
         row = record.decode(request, limits, fake_result(request, lambda *c: values), "local")[0]
         self.assertEqual((row["status"], row["failed"]), ("fail", ["trd_1 not positive"]))
+
+
+CAMPAIGN_KINDS = ("read", "dist")
+#: The decks a run of ``CAMPAIGN_KINDS`` at one temperature sends: one per (kind, process), then one per mismatch point.
+CAMPAIGN_PLAIN = {f"{kind}-{p}" for kind in CAMPAIGN_KINDS for p in corners.MOS_CORNERS}
+CAMPAIGN_MC = {f"dist-{point[0]}-mc{i}" for i, point in enumerate(bench.MC_POINTS)}
+
+
+class Campaign(unittest.TestCase):
+    """The driver against a stand-in fleet: every deck goes through the shared submission policy, then its own grading."""
+
+    KINDS, PLAIN, MC = CAMPAIGN_KINDS, CAMPAIGN_PLAIN, CAMPAIGN_MC
+
+    def campaign(self, tmp, refused=(), mc=True):
+        """Run both kinds at 27 °C with passing reports, except for the decks ``refused`` names."""
+        model = Path(tmp) / "model"
+        model.write_text("model")
+        paths = SimpleNamespace(variant="gf180mcuD", variant_dir=Path(VARIANT), revision="x",
+                                design_ngspice=model, sm141064=model, smbb000149=model)
+        sent = []
+
+        def fleet(request, work, backend, **options):
+            name = request.parent.name
+            sent.append((name, work, options))
+            if name in refused:
+                return None, "exit 1 (stand-in fleet)"
+            request = json.loads(request.read_text())
+            values = Grading.values(request)
+            corner = {"status": "pass",
+                      "measurements": [{"name": m["name"], "value": values.get(m["name"]), "status": "pass"}
+                                       for m in request["measurements"]]}
+            corners_ = [{**corner, "process": p, "temperature_c": t, "supply_v": {"vdd": v, "vamp": a}}
+                        for p, t, v, a in bench.planned(request)]
+            if "monte_carlo" in request:
+                corners_ = [{**c, "monte_carlo": {"sample_index": i}} for c in corners_
+                            for i in range(request["monte_carlo"]["n"])]
+            return {"status": "pass", "corners": corners_, "environment": {
+                "backend": {"resolved": backend},
+                "remote": {"job_id": JOB, "worker_environment": {"pdk_stamp_comparison": {"status": "match"}}}}}, ""
+
+        class Pool:
+            """One job at a time, in order."""
+
+            def __init__(self, workers):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def map(self, campaign, jobs):
+                return [campaign(job) for job in jobs]
+
+        output = io.StringIO()
+        with mock.patch.object(bench, "HERE", Path(tmp)), \
+                mock.patch.object(bench, "ThreadPoolExecutor", Pool), \
+                mock.patch.object(bench.pdk, "resolve_pdk", return_value=paths), \
+                mock.patch.object(bench.subprocess, "check_output", return_value="klt test"), \
+                mock.patch.object(klt, "run_klt", side_effect=fleet), \
+                mock.patch.object(bench, "decode", wraps=bench.decode) as decode, \
+                mock.patch.object(bench, "mc_rows", wraps=bench.mc_rows) as mc_rows, \
+                contextlib.redirect_stdout(output):
+            code = bench.run(list(self.KINDS), submit_budget_s=60, temperatures=[27], mc=mc)
+        (root,) = (Path(tmp) / ".work").iterdir()
+        return SimpleNamespace(code=code, output=output.getvalue(), root=root, sent=sent, decode=decode, mc_rows=mc_rows)
+
+    @staticmethod
+    def sent_names(run):
+        return sorted(name for name, _, _ in run.sent)
+
+    @staticmethod
+    def files(root):
+        return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+
+    def test_deterministic_decks_are_decoded_and_monte_carlo_points_are_sampled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.campaign(tmp)
+            files = self.files(run.root)
+        self.assertEqual(self.sent_names(run), sorted(self.PLAIN | self.MC))
+        self.assertEqual(run.code, 0)
+        for deck in self.PLAIN | self.MC:
+            self.assertTrue({f"{deck}/report.json.gz", f"{deck}/report.json.sha256", f"{deck}/request.json"} <= files, deck)
+            self.assertFalse([n for n in files if n.startswith(f"{deck}/submit-error")], deck)
+        for name, work, _ in run.sent:                  # each request's scratch is its own deck's
+            self.assertEqual(work, run.root / name / ".work", name)
+        self.assertEqual(run.mc_rows.call_count, len(self.MC))
+        self.assertEqual(run.decode.call_count, len(self.PLAIN))
+        for call in run.decode.call_args_list:          # a plain deck's request has no Monte Carlo plan
+            self.assertNotIn("monte_carlo", call.args[0])
+            self.assertEqual(call.args[2]["status"], "pass")
+        for call in run.mc_rows.call_args_list:         # a mismatch point's does, and every sample is graded
+            self.assertEqual(call.args[0]["monte_carlo"]["n"], bench.MC_N)
+            self.assertEqual(len(call.args[2]["corners"]), bench.MC_N)
+        lines = {line.split()[0]: line for line in run.output.splitlines() if line.split()[0] in self.PLAIN | self.MC}
+        for deck in self.PLAIN:
+            self.assertRegex(lines[deck], rf"^{deck} \d+/\d+ pass$")
+        for deck in self.MC:
+            self.assertEqual(lines[deck], f"{deck} {bench.MC_N}/{bench.MC_N} samples in margin")
+
+    def test_every_launch_waits_for_capacity_within_the_campaign_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.campaign(tmp)
+        for name, _, options in run.sent:
+            self.assertEqual(options["capacity_wait_s"], 600, name)
+            retry = options["retry"]
+            self.assertTrue(retry.backoff, name)
+            self.assertEqual((retry.max_submits, retry.base_s, retry.max_s), (10_000, 60, 600), name)
+            self.assertTrue(0 <= retry.budget_s <= 60, (name, retry.budget_s))
+        self.assertTrue(set(self.MC) <= set(self.sent_names(run)))
+
+    def test_a_refused_deck_is_marked_and_the_others_are_still_graded(self):
+        refused = {"read-ff", "dist-ss-mc1"}
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.campaign(tmp, refused=refused)
+            files = self.files(run.root)
+        self.assertEqual(run.code, 1)
+        for deck in refused:
+            self.assertIn(f"{deck}/submit-error.json", files, deck)
+            self.assertFalse([n for n in files if n.startswith(f"{deck}/report")], deck)
+            self.assertIn(f"{deck} submission failed:\nexit 1 (stand-in fleet)", run.output, deck)
+        for deck in (self.PLAIN | self.MC) - refused:
+            self.assertIn(f"{deck}/report.json.gz", files, deck)
+        self.assertEqual(run.decode.call_count, len(self.PLAIN) - 1)
+        self.assertEqual(run.mc_rows.call_count, len(self.MC) - 1)
+
+    def test_no_mc_leaves_out_the_monte_carlo_points(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.campaign(tmp, mc=False)
+        self.assertEqual(self.sent_names(run), sorted(self.PLAIN))
+        self.assertEqual(run.mc_rows.call_count, 0)
 
 
 class Record(unittest.TestCase):

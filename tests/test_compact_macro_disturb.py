@@ -516,7 +516,7 @@ class StoppedRun(unittest.TestCase):
                 mock.patch.object(bench, "ThreadPoolExecutor", Pool), \
                 mock.patch.object(bench.pdk, "resolve_pdk", return_value=paths), \
                 mock.patch.object(bench.subprocess, "check_output", return_value="klt test"), \
-                mock.patch.object(bench.klt, "run_klt", side_effect=fleet), \
+                mock.patch.object(klt, "run_klt", side_effect=fleet), \
                 contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(KeyboardInterrupt):
                 bench.run([self.KIND], submit_budget_s=60, temperatures=[27])
