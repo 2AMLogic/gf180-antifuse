@@ -156,6 +156,21 @@ def read_deck_report(d, stopped):
     return None, None, "missing", "no report"
 
 
+def check_netlist_closure(env, expected, name):
+    """Raise unless klt's include closure holds the sense netlists this run submitted.
+
+    ``env["netlist_sha256"]`` covers ``body.spice``, which only names the three
+    included files; their contents are identified by the closure's digests. klt
+    leaves ``path`` null for a file outside the repository, so the digests are
+    matched without names: the included files are subcircuit definitions, and
+    any set holding all three digests is the same circuit.
+    """
+    found = {e.get("sha256") for e in env.get("netlist_closure") or []}
+    for filename, sha in expected.items():
+        if sha not in found:
+            raise ValueError(f"{name}: the report's include closure does not show the submitted {filename}")
+
+
 def load(root, paths, stopped=False):
     provenance = read_provenance(root)
     if stopped:
@@ -175,11 +190,15 @@ def load(root, paths, stopped=False):
         if (d / "body.spice").read_text() != body or json.loads((d / "request.json").read_text()) != request:
             raise ValueError(f"{name} deck changed")
         failure = d / bench.SUBMIT_ERROR
-        if failure.is_file() and not (d / REPORT).is_file():
-            result, source, status, note = None, None, "missing", f"no report; {failure.name} {deck_runner.sha256(failure)}"
+        marker = f"{failure.name} {deck_runner.sha256(failure)}" if failure.is_file() else None
+        # The driver writes its marker when it cannot parse klt's output, which
+        # says nothing about klt's on-disk report: a stopped run still reads it.
+        if marker and not (d / REPORT).is_file() and not (stopped and (d / RAW_REPORT).is_file()):
+            result, source, status, note = None, None, "missing", "no report"
         else:
             result, source, status, note = read_deck_report(d, stopped)
         if result is None:
+            note = f"{note}; {marker}" if marker else note
             hashes[name] = (deck_runner.sha256(d / "body.spice"), note)
             empty = {"corners": []}
             rows = (decode if point is None else bench.mc_rows)(request, limits, empty, provenance["backend"])
@@ -195,11 +214,13 @@ def load(root, paths, stopped=False):
             raise ValueError(f"{name} backend mismatch or unresolved PDK include")
         if env["netlist_sha256"] != deck_runner.sha256(d / "body.spice"):
             raise ValueError(f"{name} netlist hash mismatch")
+        check_netlist_closure(env, provenance["netlists"], name)
         if env.get("engine_version"):
             versions.add(env["engine_version"])
         sha = deck_runner.sha256(source)
         # Name the copy that was read when it is not the driver's save.
-        hashes[name] = (env["netlist_sha256"], sha if source.name == REPORT else f"{sha} {RAW_REPORT}")
+        read = sha if source.name == REPORT else f"{sha} {RAW_REPORT}"
+        hashes[name] = (env["netlist_sha256"], f"{read}; {marker}" if marker else read)
         if point is None:
             results[kind].extend(decode(request, limits, result, provenance["backend"]))
         else:
@@ -560,8 +581,10 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
             "as an absolute voltage over each whole transient this run made: in `read` and `read-intact` "
             "the pulse with the word selected and the plate at `VPP`, the release, the `VPP` fall and the pin "
             "floating; in the `read-cold` benches the power-up and the two reads. Every "
-            "sense device is a 6 V one; the screen is 6 V. The parent's own devices are the bias "
-            "record's.", ""]
+            "sense transistor and resistor is a 6 V one and its screen is 6 V; the MIM timer capacitor "
+            "has no screen, so its voltage is reported without a margin. The parent's own devices are the "
+            "bias record's.", ""]
+    screens = {name: bench.SCREENS[model] for _, name, _, model, _ in bench.sense_devices()}
     # Every measured transient, conditioned and cold-start alike.
     pairs = [(v, n, r) for r in graded(read) for n, v in r["values"].items()
              if n.startswith(("Xs0_", "Xs1_", "Xs2_", "Xref_"))]
@@ -573,10 +596,13 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
                 worst[dev] = (v, r, n.rsplit("_", 1)[1])
         out += ["| Device | Worst pair | V | Screen V | Margin V | Corner |", "|---|---|---:|---:|---:|---|"]
         for dev, (v, r, pair) in sorted(worst.items(), key=lambda x: -x[1][0]):
-            out.append(f"| {dev} | {pair} | {v:.4g} | 6 | {6 - v:.4g} | {corner(r)} |")
-        over = [(n, r) for v, n, r in pairs if v > 6.0]
+            limit = screens[dev]
+            graded_cols = "— | —" if limit is None else f"{limit:g} | {limit - v:.4g}"
+            out.append(f"| {dev} | {pair} | {v:.4g} | {graded_cols} | {corner(r)} |")
+        over = [(n, r) for v, n, r in pairs
+                if (limit := screens[n.split("_", 1)[1].rsplit("_", 1)[0]]) is not None and v > limit]
         out += ["", ("Over a screen: " + ", ".join(f"{n} at {corner(r)}" for n, r in over[:10]) if over
-                     else "No pair of any sense device reaches its screen at any completed corner."), ""]
+                     else "No pair of any screened sense device reaches its screen at any completed corner."), ""]
     else:
         out += ["No completed read transient to grade.", ""]
 

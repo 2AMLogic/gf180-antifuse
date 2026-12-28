@@ -251,11 +251,16 @@ devices and the bias record's resistor screen:
 | Device | Worst pair | Recorded V | Margin V | Corner |
 |---|---|---:|---:|---|
 | `MNO`, `MN1`, `MP1` | `ds`, `dg` | 3.648 | 2.352 | fs 27 °C 3.6/8.5 V |
-| `MNT1`, `MPT1`, `MPT`, `MNT`, `CT` | `dg`, `ds`, `ab` | 3.62 | 2.38 | ss −40 °C 3.6/8.5 V |
+| `MNT1`, `MPT1`, `MPT`, `MNT` | `dg`, `ds` | 3.62 | 2.38 | ss −40 °C 3.6/8.5 V |
+| `CT` (no screen, monitored only) | `ab` | 3.62 | — | ss −40 °C 3.6/8.5 V |
 | `MP2`, `MPO`, `MN2`, `MSWR` | `ds`, `gb` | 3.612 to 3.6 | 2.388 to 2.4 | fs and typical, 3.6 V |
 | `MCL`, `MPOR`, `MCLR`, `MPI` | `db`, `ds` | 3.382 to 2.319 | 2.618 to 3.681 | |
 | `RD1`, `RD2` | `ab` | 2.553 to 2.449 | 3.447 to 3.551 | ff 125 °C 3.6 V |
 | `MPIR`, `MNI`, `RREF` | `ds`, `ab` | 1.212 to 0.912 | 4.788 to 5.088 | |
+
+The bench declares no screen for the MIM capacitor `CT`, so it has no margin.
+Records published before this correction print a 6 V screen and a margin in
+`CT`'s row; that figure is not a screen result.
 
 Every pair is a `VDD`-referred one at most `VDD` plus a coupling excursion;
 no pair reaches 3.7 V, and no sense device sees `VPP`. The 52 cold corners

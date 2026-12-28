@@ -209,6 +209,15 @@ def fake_result(request, values_by_corner):
             "environment": {"backend": {"resolved": "local"}}}
 
 
+def report_env(directory):
+    """A local report's environment for the deck staged in ``directory``."""
+    sha = record.deck_runner.sha256
+    closure = [{"path": None, "scope": "external", "sha256": sha(directory / f)}
+               for f in ["body.spice", *(f"{sub}.spice" for sub in bench.NETLISTS)]]
+    return {"backend": {"resolved": "local"}, "netlist_sha256": sha(directory / "body.spice"),
+            "netlist_closure": closure}
+
+
 class Grading(unittest.TestCase):
     def values(self, request):
         base = {m["name"]: 1.0 for m in request["measurements"]}
@@ -341,7 +350,7 @@ class Record(unittest.TestCase):
                                                    "iref": 6.2e-7, "ibit_trip": -6e-7, "ibit_3.75": -2.5e-6 if proc == "ff" else -3.5e-6, "bl": 1.0 if proc != "ff" else 1.2}))
             read.append(row(proc, temp, vdd, vpp, {"trd_1": 4.9e-6, "trd_2": 4.9e-6, "trd_3": 4.9e-6, "do0_1": 0.0, "do0_2": 0.0,
                                                    "do0_3": 3.0, "do0_3a": 3.0, "trd_4": 4.9e-6, "do0_4": 3.0, "do0_rdy_4": 3.0, "do2_rdy_4": 0.0, "do1_4": 3.0, "do1_1": 3.0, "do1_2": 3.0, "do1_3": 3.0,
-                                                   "rail_float": 0.02, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
+                                                   "rail_float": 0.02, "Xref_CT_ab": 2.62, "Xs0_MPO_ds": 3.0, "Xref_MNI_ds": 0.8}))
         over = row("sf", 85, 3.3, 8.5, {**read[-1]["values"], "Xs0_MPO_ds": 6.5}, "over")
         read.append(over)
         dist.append(row("ss", 27, 3.3, 8.5, {}, "missing"))
@@ -461,6 +470,8 @@ class Record(unittest.TestCase):
     def stopped_run(self, root, **provenance):
         """A one-temperature ``dist`` run directory, nothing staged yet, and its planned decks."""
         plan = {"run": root.name, "benches": ["dist"], "mc": False, "temperatures_c": [27],
+                "netlists": {f"{sub}.spice": record.deck_runner.sha256(bench.NETLIST_DIR / f"{sub}.spice")
+                             for sub in bench.NETLISTS},
                 "backend": "local", "variant_dir": VARIANT, **provenance}
         decks = {name: bench.deck(process, kind, VARIANT, "local", [27], point, mc=False)
                  for name, kind, process, point in record.decks(plan)}
@@ -486,8 +497,7 @@ class Record(unittest.TestCase):
             values = {m["name"]: 1.0 for m in request["measurements"]}
             values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
             result = fake_result(request, lambda *c: values)
-            result["environment"] = {"backend": {"resolved": "local"},
-                                     "netlist_sha256": record.deck_runner.sha256(root / saved / "body.spice")}
+            result["environment"] = report_env(root / saved)
             packed = gzip.compress(json.dumps(result).encode())
             (root / saved / record.REPORT).write_bytes(packed)
             (root / truncated / record.REPORT).write_bytes(packed[: len(packed) // 2])
@@ -532,8 +542,7 @@ class Record(unittest.TestCase):
                 result = fake_result(request, lambda p, t, v, a: {**values, screened: 6.5 if (v, a) == (3.6, 8.5) else 1.0})
                 for c in result["corners"]:
                     c["process"] = name.split("-")[1]
-                result["environment"] = {"backend": {"resolved": "local"},
-                                         "netlist_sha256": record.deck_runner.sha256(root / name / "body.spice")}
+                result["environment"] = report_env(root / name)
                 return json.dumps(result)
 
             (root / unsaved / record.RAW_REPORT).write_text(reported(unsaved))
@@ -557,6 +566,64 @@ class Record(unittest.TestCase):
                     reported(unsaved).replace(record.deck_runner.sha256(root / unsaved / "body.spice"), "0" * 64))
                 with self.assertRaises(ValueError):
                     record.load(root, None, stopped=True)
+
+    def recovery(self, root, edit=lambda env: None, saved=False, marker=False, text=None):
+        """Finalize a stopped run whose typical deck left one report; its rows and hash note."""
+        import gzip
+        from unittest import mock
+        plan, decks = self.stopped_run(root)
+        name = "dist-typical"
+        body, request, _ = decks[name]
+        bench.stage(root / name, body)
+        (root / name / "request.json").write_text(json.dumps(request))
+        (root / name / ".work").mkdir()
+        values = {m["name"]: 1.0 for m in request["measurements"]}
+        values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+        result = fake_result(request, lambda *c: values)
+        result["environment"] = report_env(root / name)
+        edit(result["environment"])
+        content = json.dumps(result) if text is None else text
+        if saved:
+            (root / name / record.REPORT).write_bytes(gzip.compress(content.encode()))
+        else:
+            (root / name / record.RAW_REPORT).write_text(content)
+        if marker:
+            (root / name / bench.SUBMIT_ERROR).write_text(json.dumps({"error": None, "diagnostic": "unparsed"}))
+        with mock.patch.object(record, "read_provenance", return_value=plan):
+            _, results, _, _, hashes, _ = record.load(root, None, stopped=True)
+        return [r["status"] for r in results["dist"] if r["process"] == "typical"], hashes[name][1]
+
+    def test_report_must_show_the_submitted_sense_netlists(self):
+        import tempfile
+
+        def altered(env):
+            reference = record.deck_runner.sha256(bench.NETLIST_DIR / f"{bench.REFERENCE}.spice")
+            next(e for e in env["netlist_closure"] if e["sha256"] == reference)["sha256"] = "0" * 64
+
+        edits = (altered, lambda env: env.pop("netlist_closure"),
+                 lambda env: env["netlist_closure"].pop())
+        for saved in (False, True):
+            for edit in edits:
+                with tempfile.TemporaryDirectory() as tmp:
+                    with self.assertRaisesRegex(ValueError, "include closure"):
+                        self.recovery(Path(tmp) / "20261227-000000-abcdef1", edit, saved=saved)
+
+    def test_submit_error_marker_does_not_hide_klt_report(self):
+        import tempfile
+        cases = ((None, "pass"), (json.dumps({"error": {"code": "batch_no_capacity"}}), "missing"),
+                 ('{"environment"', "unverified"))
+        for text, status in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                statuses, note = self.recovery(Path(tmp) / "20261227-000000-abcdef1", marker=True, text=text)
+                self.assertEqual(set(statuses), {status})
+                self.assertIn(f"; {bench.SUBMIT_ERROR} ", note)
+
+    def test_capacitor_is_reported_without_a_screen(self):
+        text, _ = self.render()
+        capacitor = next(name for _, name, _, model, _ in bench.sense_devices() if bench.SCREENS[model] is None)
+        rows = [line for line in text.splitlines() if line.startswith(f"| {capacitor} | ab |")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn(" | — | — | ", rows[0])
 
     def test_zero_denominators_keep_the_ledger(self):
         for name in ("ibit_leak", "ibit_trip", "iref"):
@@ -609,6 +676,9 @@ class LocalCorner(unittest.TestCase):
                                  capture_output=True, text=True, env=env, cwd=d, timeout=900)
             self.assertEqual(out.returncode, 0, out.stdout[-2000:] + out.stderr[-2000:])
             result = json.loads(out.stdout)
+            record.check_netlist_closure(result["environment"], {
+                f"{sub}.spice": record.deck_runner.sha256(bench.NETLIST_DIR / f"{sub}.spice")
+                for sub in bench.NETLISTS}, name)
         rows = record.decode(request, limits, result, "local")
         self.assertEqual(len(rows), 1, out.stdout[-2000:])
         return rows[0]

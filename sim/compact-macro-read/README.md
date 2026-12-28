@@ -159,7 +159,8 @@ and resubmits a refused one with backoff until 90 minutes after the run
 began. It exits nonzero if any corner is missing, incomplete, over a screen
 or out of margin. The reducer verifies the driver and the committed
 netlists against the run's provenance, regenerates every deck and request,
-checks the reported netlist hashes, counts a batch job's corners only when
+checks the reported netlist hashes and that klt's include closure shows
+the submitted digest of each of the three sense netlists, counts a batch job's corners only when
 every worker's PDK stamp matches the submitter's, stores the raw files
 through the configured artifact broker and writes the record once. Without
 `--publish` it prints a preview.
@@ -169,7 +170,9 @@ checked and kept, a saved report is read even without its digest, a report
 that cannot be read is counted unverified and left in place, and a deck with
 no report gets a `submit-error.json` saying how far it got. If the saved copy
 is absent or unreadable, klt's own `.work/report.json` is read instead, under
-the same checks, and the record's hash table names it.
+the same checks, and the record's hash table names it. A `submit-error.json`
+does not hide that file: its readings count if it passes the checks, and the
+hash table lists the marker beside it.
 
 The driver only submits. A single corner may be run locally with
 `klt sim --backend local`, as the offline tests do; a shared worker never
