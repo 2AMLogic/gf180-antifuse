@@ -186,7 +186,11 @@ The simulated ones are skipped where klt, ngspice or gf180mcuD is missing.
 
 A missing row, nonconvergence diagnostic, failed analysis, missing or
 nonfinite reading cannot pass. A repeated or unplanned corner invalidates the
-report. Every planned corner stays in the ledger. A run
+report. A report's readings count only when klt's own
+`.work/batch-receipt.json` (or `batch-complete.json`) shows that its batch jobs
+were sent the planned request: the report does not record the analysis,
+measurements or Monte Carlo settings. Otherwise, and for any local report, its
+planned results are counted unverified. Every planned corner stays in the ledger. A run
 that lacks any planned corner or sample in margin says its claim is not
 established and supersedes nothing. Only the sense devices'
 pairs are graded, against 6 V; the MIM capacitor has no screen. The PDK's

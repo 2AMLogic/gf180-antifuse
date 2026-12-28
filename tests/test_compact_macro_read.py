@@ -209,12 +209,24 @@ def fake_result(request, values_by_corner):
             "environment": {"backend": {"resolved": "local"}}}
 
 
+JOB = "klt-sim-0123456789ab"
+
+
+def submit_receipt(directory, request, job=JOB):
+    """klt's receipt for ``request``, where the driver's outdir would hold it."""
+    path = directory / record.RECEIPT
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"job_id": job, "request_sha256": record.submitted_digests(request)[0]}))
+
+
 def report_env(directory):
-    """A local report's environment for the deck staged in ``directory``."""
+    """A batch report's environment for the deck staged in ``directory``, and its receipt."""
+    submit_receipt(directory, json.loads((directory / "request.json").read_text()))
     sha = record.deck_runner.sha256
     closure = [{"path": None, "scope": "external", "sha256": sha(directory / f)}
                for f in ["body.spice", *(f"{sub}.spice" for sub in bench.NETLISTS)]]
-    return {"backend": {"resolved": "local"}, "netlist_sha256": sha(directory / "body.spice"),
+    return {"backend": {"resolved": "batch"}, "remote": {"job_id": JOB},
+            "netlist_sha256": sha(directory / "body.spice"),
             "netlist_closure": closure}
 
 
@@ -342,6 +354,13 @@ class Grading(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+        # The fixtures' reports carry no worker PDK; that check has its own tests.
+        patch = mock.patch.object(record.bench.bench, "worker_pdk", return_value="match")
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def render(self):
         p = record.params()
         dist, read = [], []
@@ -472,8 +491,8 @@ class Record(unittest.TestCase):
         plan = {"run": root.name, "benches": ["dist"], "mc": False, "temperatures_c": [27],
                 "netlists": {f"{sub}.spice": record.deck_runner.sha256(bench.NETLIST_DIR / f"{sub}.spice")
                              for sub in bench.NETLISTS},
-                "backend": "local", "variant_dir": VARIANT, **provenance}
-        decks = {name: bench.deck(process, kind, VARIANT, "local", [27], point, mc=False)
+                "backend": "batch", "variant_dir": VARIANT, **provenance}
+        decks = {name: bench.deck(process, kind, VARIANT, "batch", [27], point, mc=False)
                  for name, kind, process, point in record.decks(plan)}
         return plan, decks
 
@@ -592,6 +611,66 @@ class Record(unittest.TestCase):
         with mock.patch.object(record, "read_provenance", return_value=plan):
             _, results, _, _, hashes, _ = record.load(root, None, stopped=True)
         return [r["status"] for r in results["dist"] if r["process"] == "typical"], hashes[name][1]
+
+    def test_submitted_digests_follow_klt_canonical_forms(self):
+        import hashlib
+        sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
+        request = {"b": 1, "backend": "batch", "batch": {"capacity_wait_s": 600},
+                   "options": {"timeout_s": 5, "temp": 2}}
+        self.assertEqual(record.submitted_digests(request), (
+            sha('{"b":1,"backend":"batch","options":{"temp":2,"timeout_s":5}}'),
+            sha('{"b":1,"options":{"temp":2}}')))
+
+    def test_reading_needs_the_request_that_produced_it(self):
+        import copy
+        import gzip
+        import tempfile
+        from unittest import mock
+        name = "dist-typical"
+        for saved in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / "20261227-000000-abcdef1"
+                plan, decks = self.stopped_run(root)
+                body, request, _ = decks[name]
+                d = root / name
+                bench.stage(d, body)
+                (d / "request.json").write_text(json.dumps(request))
+                values = {m["name"]: 1.0 for m in request["measurements"]}
+                values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+                result = fake_result(request, lambda *c: values)
+                result["environment"] = report_env(d)
+                packed = json.dumps(result)
+                if saved:
+                    (d / record.REPORT).write_bytes(gzip.compress(packed.encode()))
+                else:
+                    (d / record.RAW_REPORT).write_text(packed)
+
+                def loaded():
+                    with mock.patch.object(record, "read_provenance", return_value=plan):
+                        _, results, _, _, hashes, _ = record.load(root, None, stopped=True)
+                    rows = [r for r in results["dist"] if r["process"] == "typical"]
+                    return {r["status"] for r in rows}, any("values" in r for r in rows), hashes[name][1]
+
+                self.assertEqual(loaded()[:2], ({"pass"}, True))
+                # Same netlist, another sweep step, other measurements or Monte Carlo settings.
+                coarse, fewer, sampled = (copy.deepcopy(request) for _ in range(3))
+                coarse["analysis"]["args"] = "vstate -1 6.5 0.5"
+                fewer["measurements"][-1]["spice"] += " "
+                sampled["monte_carlo"] = {"n": 2, "seed": 1, "vary": "mismatch"}
+                for other in (coarse, fewer, sampled):
+                    submit_receipt(d, other)
+                    status, values_kept, note = loaded()
+                    self.assertEqual((status, values_kept), ({"unverified"}, False))
+                    self.assertTrue(note.startswith(record.UNBOUND), note)
+                # The right request under another job, and no receipt at all.
+                submit_receipt(d, request, job="klt-sim-ffffffffffff")
+                self.assertEqual(loaded()[0], {"unverified"})
+                (d / record.RECEIPT).unlink()
+                self.assertEqual(loaded()[0], {"unverified"})
+                # A multi-job run keeps a completion record instead.
+                (d / record.COMPLETION).write_text(json.dumps(
+                    {"request_sha256": record.submitted_digests(request)[1], "remote": {"fleet": [{"job_id": JOB}]}}))
+                self.assertEqual(loaded()[0], {"pass"})
 
     def test_report_must_show_the_submitted_sense_netlists(self):
         import tempfile

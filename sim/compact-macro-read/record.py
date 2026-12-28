@@ -1,6 +1,7 @@
 """Reduce one #928 campaign into an append-only Markdown record."""
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -22,6 +23,12 @@ REPORT = "report.json.gz"
 RAW_REPORT = ".work/report.json"
 #: Marks a saved report that could not be read, in the record's hash table.
 UNREADABLE = "unreadable"
+#: klt's records of the request it submitted: a single job's receipt, and the
+#: completion record of a multi-job run.
+RECEIPT = ".work/batch-receipt.json"
+COMPLETION = ".work/batch-complete.json"
+#: Marks, in the hash table, a report that nothing ties to the planned request.
+UNBOUND = "request not established"
 #: The assumed oxide model (design/breakdown/breakdown_params.spice), read at
 #: render time so the record quotes the file, not a copy of it; its sha256 is
 #: not in the driver's provenance, so the record names the constants it used.
@@ -171,6 +178,55 @@ def check_netlist_closure(env, expected, name):
             raise ValueError(f"{name}: the report's include closure does not show the submitted {filename}")
 
 
+def canonical_sha256(document):
+    text = json.dumps(document, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def submitted_digests(request):
+    """``(receipt, completion record)`` digests klt records for ``request``.
+
+    Both mirror klt's own canonical forms (``sim_batch_shards``): the receipt
+    drops the ``batch`` fields that only pace a submission, and the completion
+    record every field that only says where and for how long a corner runs.
+    """
+    batch = {k: v for k, v in request.get("batch", {}).items()
+             if k not in ("capacity_wait_s", "max_concurrent_jobs")}
+    receipt = {k: v for k, v in request.items() if k != "batch"} | ({"batch": batch} if batch else {})
+    completion = {k: v for k, v in request.items() if k not in ("backend", "batch", "remote")}
+    options = {k: v for k, v in completion.pop("options", {}).items()
+               if k not in ("fail_fast_probe", "keep_artifacts", "max_workers", "mem_per_worker_mb",
+                            "progress_interval_s", "resume", "timeout_s", "wall_clock_budget_s")}
+    if options:
+        completion["options"] = options
+    return canonical_sha256(receipt), canonical_sha256(completion)
+
+
+def request_established(d, request, env):
+    """Whether klt's own record ties this report to the planned ``request``.
+
+    A report names its netlist and its batch jobs but not the analysis,
+    measurements or Monte Carlo settings it ran, and the staged
+    ``request.json`` only says what was meant to be sent. klt's receipt (or
+    completion record) holds the digest of what it did send, against the job
+    ids. Both must match. A local report has no such record.
+    """
+    jobs = set(klt.remote_job_ids([env.get("remote")]))
+    if not jobs:
+        return False
+    receipt_sha, completion_sha = submitted_digests(request)
+    for filename, digest in ((RECEIPT, receipt_sha), (COMPLETION, completion_sha)):
+        try:
+            record = json.loads((d / filename).read_text())
+            recorded = ({record["job_id"]} if filename == RECEIPT
+                        else set(klt.remote_job_ids([record["remote"]])))
+            if record["request_sha256"] == digest and recorded == jobs:
+                return True
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return False
+
+
 def load(root, paths, stopped=False):
     provenance = read_provenance(root)
     if stopped:
@@ -220,11 +276,17 @@ def load(root, paths, stopped=False):
         sha = deck_runner.sha256(source)
         # Name the copy that was read when it is not the driver's save.
         read = sha if source.name == REPORT else f"{sha} {RAW_REPORT}"
-        hashes[name] = (env["netlist_sha256"], f"{read}; {marker}" if marker else read)
+        note = f"{read}; {marker}" if marker else read
+        rows = (decode if point is None else bench.mc_rows)(request, limits, result, provenance["backend"])
+        if not request_established(d, request, env):
+            # Planned rows stay counted; their readings do not.
+            rows = bench.bench.unverified(rows, UNBOUND)
+            note = f"{UNBOUND}; {note}"
+        hashes[name] = (env["netlist_sha256"], note)
         if point is None:
-            results[kind].extend(decode(request, limits, result, provenance["backend"]))
+            results[kind].extend(rows)
         else:
-            mc[name] = bench.mc_rows(request, limits, result, provenance["backend"])
+            mc[name] = rows
         found = diagnostics(result)
         if found:
             warnings[name] = found
@@ -379,7 +441,7 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
         lead = "Separately, at" if claims else f"On {subject}, at"
         sentences.append(f"{lead} the mismatch Monte Carlo's own temperatures ({mc_temps}): {CLAIMS['mc']}.")
     added = [ADDS[name] for name in ADDS if name in completed]
-    if full_grid and {"dist", "read", "mc"} <= set(completed):
+    if complete and full_grid and {"dist", "read", "mc"} <= set(completed):
         supersedes = ("`20261227-144411-b5fac88`, made with the bank's `RDY` port unconnected, two "
                       "slices and the reference wired by the bench, and a −3σ filament formed in the read transient.")
     elif added:
@@ -439,6 +501,11 @@ def render(provenance, results, mc, versions, hashes, warnings, p):
     if unread:
         out += ["Saved reports that could not be read, their planned results counted unverified (the files are "
                 "kept as they are): " + ", ".join(unread) + ".", ""]
+    unbound = sorted(name for name, (_, note) in hashes.items() if note.startswith(UNBOUND))
+    if unbound:
+        out += ["Reports that no klt receipt or completion record ties to the planned request (analysis, "
+                "measurements, Monte Carlo settings), their planned results counted unverified: "
+                + ", ".join(unbound) + ".", ""]
     out += ["### Engine diagnostics", "",
             "A corner with an engine warning or error is counted as incomplete above. Decks with one:", ""]
     if warnings:
