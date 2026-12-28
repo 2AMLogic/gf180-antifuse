@@ -360,9 +360,9 @@ Xlat_IGN_R VDD VSS IGN_R ENL ENLB LIGN_R cm_dlat
 Xi_lignpb VDD VSS LIGN_P LIGN_PB cm_inv
 Xi_lignrb VDD VSS LIGN_R LIGN_RB cm_inv
 Xn_accp VDD VSS PEND_P LIGN_PB BVALID ACC_PB cm_nand3
-Xi_accp VDD VSS ACC_PB ACC_P cm_inv
+Xn_gatep VDD VSS ACC_PB ENL ACC_P cm_nor2
 Xn_accr VDD VSS PEND_R LIGN_RB ACC_RB cm_nand2
-Xi_accr VDD VSS ACC_RB ACC_R cm_inv
+Xn_gater VDD VSS ACC_RB ENL ACC_R cm_nor2
 Xi_d3_in VDD VSS REL1 d3_ib cm_inv
 XRd3 d3_rc REL1 VSS ppolyf_u_1k_6p0 r_width=1u r_length=2000u m=1
 XCd3 d3_rc VSS cap_mim_2f0_m4m5_noshield c_width=15u c_length=60u m=1

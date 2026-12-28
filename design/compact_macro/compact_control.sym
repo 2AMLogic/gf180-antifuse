@@ -9,7 +9,8 @@ v {xschem version=3.4.7 file_version=1.2
 * Requests. Each strobe's rising edge is a pulse of forty inverter delays
 * (EDGE_*). The pulse makes the address, B and the two ignore flags (BUSY or
 * the other strobe) transparent in the latches, and sets PEND_*, a state bit
-* that stays set for eighty delays more. While PEND_* is set the request is
+* that stays set for eighty delays more. While PEND_* is set, and once the
+* latch window has closed, the request is
 * accepted if its latched ignore flag is low and, for PROG, BVALID from the
 * latched B is high: PACT or RACT sets and BUSY = PACT or RACT rises within
 * t_BRY. A strobe held high gives one pulse only, so it starts nothing when

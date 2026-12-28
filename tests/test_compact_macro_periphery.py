@@ -128,6 +128,8 @@ class Design(unittest.TestCase):
         for k in range(9):
             self.assertIn(f"\nXlat_A_{k} VDD VSS A_{k} AEN AENB LA_{k} cm_dlat", ctl)
         self.assertIn("\nXlat_IGN_R VDD VSS IGN_R ENL ENLB LIGN_R cm_dlat", ctl)
+        for x in "PR":                  # nothing is accepted while the latches are still moving
+            self.assertIn(f"\nXn_gate{x.lower()} VDD VSS ACC_{x}B ENL ACC_{x} cm_nor2", ctl)
         body, _, _ = bench.deck("typical", VARIANT, "local", [27])
         self.assertIn(" 37.8u 0 37.805u 1 ", next(ln for ln in body.splitlines() if ln.startswith("Vrd rd ")))
 

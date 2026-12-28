@@ -547,6 +547,11 @@ def check_control():
     gate = by_name(CTL).get("xn_aen")
     if gate is None or gate[-1].lower() != "cm_nor2" or gate[3:6] != ["ENLB", "BUSY_I", "AEN"]:
         fail(f"{CTL}: the address latch enable is {gate}, not the request window while BUSY is low")
+    for x in ("p", "r"):
+        accept = by_name(CTL).get(f"xn_gate{x}")
+        want_in = [f"ACC_{x.upper()}B", "ENL", f"ACC_{x.upper()}"]
+        if accept is None or accept[-1].lower() != "cm_nor2" or accept[3:6] != want_in:
+            fail(f"{CTL}: acceptance {accept} does not wait for the latch window to close")
     bits = {k: c for k, c in by_name(CTL).items() if c[-1].lower() == "cm_bit"}
     want = {"xbit_pendp": ("EDGE_P", "PEND_P_D", "PEND_P"), "xbit_pendr": ("EDGE_R", "PEND_R_D", "PEND_R"),
             "xbit_pact": ("ACC_P", "REL3", "PACT"), "xbit_ract": ("ACC_R", "RDY_D", "RACT"),

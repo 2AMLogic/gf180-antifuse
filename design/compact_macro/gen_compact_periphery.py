@@ -582,7 +582,8 @@ def gen_control() -> tuple[str, str]:
         "Requests. Each strobe's rising edge is a pulse of forty inverter delays",
         "(EDGE_*). The pulse makes the address, B and the two ignore flags (BUSY or",
         "the other strobe) transparent in the latches, and sets PEND_*, a state bit",
-        "that stays set for eighty delays more. While PEND_* is set the request is",
+        "that stays set for eighty delays more. While PEND_* is set, and once the",
+        "latch window has closed, the request is",
         "accepted if its latched ignore flag is low and, for PROG, BVALID from the",
         "latched B is high: PACT or RACT sets and BUSY = PACT or RACT rises within",
         "t_BRY. A strobe held high gives one pulse only, so it starts nothing when",
@@ -677,12 +678,12 @@ def gen_control() -> tuple[str, str]:
         cell(s, "cm_dlat", f"Xlat_{n}", *pl.slot(), VDD="VDD", VSS="VSS", D=n, EN=en, ENB=enb, Q=out)
     inv("lignpb", "LIGN_P", "LIGN_PB")
     inv("lignrb", "LIGN_R", "LIGN_RB")
-    # Acceptance.
+    # Acceptance, only once the latch window has closed: the flags and BVALID have settled.
     cell(s, "cm_nand3", "Xn_accp", *pl.slot(), VDD="VDD", VSS="VSS", A="PEND_P", B="LIGN_PB", C="BVALID",
          Z="ACC_PB")
-    inv("accp", "ACC_PB", "ACC_P")
+    cell(s, "cm_nor2", "Xn_gatep", *pl.slot(), VDD="VDD", VSS="VSS", A="ACC_PB", B="ENL", Z="ACC_P")
     cell(s, "cm_nand2", "Xn_accr", *pl.slot(), VDD="VDD", VSS="VSS", A="PEND_R", B="LIGN_RB", Z="ACC_RB")
-    inv("accr", "ACC_RB", "ACC_R")
+    cell(s, "cm_nor2", "Xn_gater", *pl.slot(), VDD="VDD", VSS="VSS", A="ACC_RB", B="ENL", Z="ACC_R")
     rc("d3", "REL1", "REL3", D3_R, D3_C, fast_down=True)
     bit("pact", SET="ACC_P", RST="REL3", Q="PACT")
     rc("d2", "RDY", "RDY_D", D2_R, D2_C, fast_down=True)
