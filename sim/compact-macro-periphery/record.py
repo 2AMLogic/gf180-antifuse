@@ -138,7 +138,7 @@ def render(prov, decks, rows, warnings):
         out.append(line(f"`t_RD` read {k}", extrema(passed, f"trd_{k}", 1e6, "{:.2f}"), note))
     out.append(line("`t_BRY`, RD edge to `BUSY` high", extrema(passed, "tbry_r", 1e9, "{:.1f}"), "at most 1 µs"))
     out.append(line("`t_BRY`, PROG edge to `BUSY` high", extrema(passed, "tbry_p", 1e9, "{:.1f}"), "at most 1 µs"))
-    out.append(line("`t_REL`, PROG fall to `BUSY` low", extrema(passed, "trel", 1e6, "{:.2f}"), "at most 5 µs"))
+    out.append(line("`t_REL`, PROG fall to `BUSY` low", extrema(passed, "trel", 1e6, "{:.2f}"), f"at most {bench.T_REL_LIMIT * 1e6:g} µs"))
     out.append(line("Latch opens after the RD edge", extrema(passed, "lat_open_r", 1e9, "{:.1f}"), "`t_SU`: none beyond the edge"))
     out.append(line("Latch closes after the RD edge", extrema(passed, "lat_close_r", 1e9, "{:.1f}"), "`t_H` ≥ this"))
     out.append(line("Latch closes after the PROG edge", extrema(passed, "lat_close_p", 1e9, "{:.1f}"), "`t_H` ≥ this"))
@@ -165,8 +165,8 @@ def render(prov, decks, rows, warnings):
                                ("dall_max_1", "`DOUT` before and through the program pulse (all bits)", "< 0.5 V"),
                                ("dout5_3", "`DOUT_5` after reading the programmed word", "> 2 V"),
                                ("doth_max_3", "the other 21 `DOUT` after reading the programmed word", "< 0.5 V"),
-                               ("tdout_rise", "`DOUT_5` rising, ahead of `BUSY` falling (s)", "0 to 50 ns"),
-                               ("tdout_fall", "`DOUT_5` falling, ahead of `BUSY` falling (s)", "0 to 50 ns"),
+                               ("tdout_rise", "`DOUT_5` rising, ahead of `BUSY` falling (s)", "at most 50 ns"),
+                               ("tdout_fall", "`DOUT_5` falling, ahead of `BUSY` falling (s)", "at most 50 ns"),
                                ("pl_again", "Plate after a second PROG edge during release", "< 0.5 V"),
                                ("busy_ign0", "`BUSY` after PROG edge as RD falls", "< 0.5 V"),
                                ("dnew_max_4", "`DOUT` after reading an intact word", "< 0.5 V"),

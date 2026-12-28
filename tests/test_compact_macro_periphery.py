@@ -321,10 +321,16 @@ class Grading(unittest.TestCase):
 
     def test_a_busy_fall_before_its_rise_and_a_late_dout_fail(self):
         _, _, values = self.request()
-        for name, value in (("trd_7", -0.11e-6), ("tbry_3", -1e-9), ("trel", -1e-6), ("tdout_fall", 250e-9),
-                            ("tdout_rise", -1e-9)):
+        for name, value in (("trd_7", -0.11e-6), ("tbry_3", -1e-9), ("trel", -1e-6), ("trel", 5.5e-6),
+                            ("tdout_fall", 250e-9)):
             broken = [n for n, bad in bench.electrical(dict(values, **{name: value}), 3.3, 8.5) if bad]
             self.assertEqual(len(broken), 1, (name, broken))
+
+    def test_dout_moving_with_or_after_busy_passes(self):
+        _, _, values = self.request()
+        for lead in (0.0, -1e-9):
+            moved = dict(values, tdout_rise=lead, tdout_fall=lead)
+            self.assertEqual([n for n, bad in bench.electrical(moved, 3.3, 8.5) if bad], [], lead)
 
     def test_a_disabled_inhibit_and_a_missing_program_handshake_fail(self):
         _, _, values = self.request()

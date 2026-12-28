@@ -422,9 +422,9 @@ characterization die, and the form of the sense scheme, which is #928's.
   section 6 outline is exceeded by 15 % in width and 24 % in height in the
   best placement; the organization does not. Whether the outline moves or
   the cell shrinks is for #930.
-- **OI-5: row drivers.** Whether the two blocks share one row driver each
-  (64 in all) or each has its own (128) is a periphery choice for #925 and
-  #932. The line counts of section 2.5 do not depend on it.
+- **OI-5: row drivers.** Settled by #932: each of the two blocks has its
+  own, 128 in all (`compact_predecoder`), not 64 shared between the blocks.
+  The line counts of section 2.5 do not depend on it.
 - **OI-7: the `DOUT` hold.** Section 4.3 holds the old word until the next
   read completes. The committed periphery changes `DOUT` up to 10.2 ns
   ahead of the `BUSY` falling edge (`t_DO`, section 4.4). Either the protocol

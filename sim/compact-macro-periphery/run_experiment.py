@@ -19,7 +19,7 @@ reduced array, drives the macro's pins with the organization record's protocol
 - whether every program-path, periphery and sense device stays inside the bias
   record's screens, and the voltage on the CAS capacitors.
 
-The 510 unselected word drivers are a current copy of one unselected driver and
+The 509 unselected word drivers are a current copy of one unselected driver and
 the 172 other bit line networks are four real ones: the deck has about
 1,500 devices where the macro has 30,000, so a corner runs in minutes. The
 committed top's connectivity is design/compact_macro/check_periphery.py's, not
@@ -69,8 +69,8 @@ RF_TAIL = read.RF_TAIL                        # the 3.75 sigma filament the puls
 C_BL_F = read.C_BL_F
 C_PL_F = 100e-15                              # the parent's plate line capacitance per word
 EDGE_V = 1.5
-T_RD_LIMIT, T_BRY_LIMIT, T_REL_LIMIT = 15e-6, 1e-6, 1e-6
-T_DOUT_LEAD = 50e-9                           # DOUT may change this long before BUSY falls, no more
+T_RD_LIMIT, T_BRY_LIMIT, T_REL_LIMIT = 15e-6, 1e-6, 5e-6   # organization record section 4.4
+T_DOUT_LEAD = 50e-9                           # DOUT may lead BUSY's fall by this much at most
 T_SU_PROV, T_H_PROV = 100e-9, 20e-9           # organization record section 4.4, provisional
 HIGH_V = 2.0
 #: Before breakdown: the returned line's ceiling in V, and as fractions of VDD the inhibited
@@ -102,7 +102,6 @@ RD_REFUSED = (34.498, 35.2)
 RD_SKEW0 = (97.0, 99.0)
 RD_IN_PULSE = (37.8, 38.5)                    # ignored while BUSY is high: the read path must stay off
 FORM_AT = 37.5                                # 1.5 us into the pulse, after the plate has settled
-T_REL_MAX_US = 6.5                            # PROG falling to the next request
 VPP_OFF, VPP_FLOAT = (72.0, 73.0), 84.0
 END = 112.0
 A_BITS = ((0, A_INTACT), (35.5, A_PROG), (36.5, A_INTACT), (47.5, A_PROG), (61.5, A_INTACT), (73.5, A_PROG),
@@ -498,9 +497,9 @@ def electrical(v, vdd, vpp):
     # BUSY rises after the request and falls after it rose.
     checks += [(f"BUSY did not rise then fall for read {k}",
                 not 0 < v[f"tbry_{k}"] <= T_BRY_LIMIT or v[f"trd_{k}"] <= v[f"tbry_{k}"]) for k in reads]
-    # Both edges belong to this pulse: an edge borrowed from a later read is out of range.
+    # t_REL's section 4.4 ceiling also rejects an edge borrowed from a later read.
     checks += [("BUSY did not rise then fall for the program pulse",
-                not 0 < v["tbry_p"] <= T_BRY_LIMIT or not 0 < v["trel"] <= T_REL_MAX_US * 1e-6
+                not 0 < v["tbry_p"] <= T_BRY_LIMIT or not 0 < v["trel"] <= T_REL_LIMIT
                 or v["busy_min_pulse"] < HIGH_V)]
     checks += [
         ("the addressed bit line was not returned during the pulse", v["bl_pulse"] > RETURN_MAX_V),
@@ -508,7 +507,8 @@ def electrical(v, vdd, vpp):
         ("the inhibited cell saw the addressed cell's oxide bias",
          v["ox_sel_pre"] - v["ox_peer_pre"] < INHIBIT_RELIEF * vdd),
     ]
-    checks += [(f"DOUT did not change just before BUSY fell ({edge})", not 0 <= v[f"tdout_{edge}"] <= T_DOUT_LEAD)
+    # A lead of zero or less is section 4.3's direction: only too long a lead fails (OI-7).
+    checks += [(f"DOUT led BUSY's fall by over 50 ns ({edge})", v[f"tdout_{edge}"] > T_DOUT_LEAD)
                for edge in ("rise", "fall")]
     checks += [
         ("the pulse did not reach the plate", v["pl_pulse"] < vpp - 0.7),

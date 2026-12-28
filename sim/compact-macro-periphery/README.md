@@ -20,7 +20,7 @@ say:
   the pulse when `A` and `B` change during it, and whether the array is ever
   program-biased while a read path is enabled;
 - that `BUSY` rises and then falls for every timed request, and that `DOUT`
-  changes no more than 50 ns before `BUSY` falls;
+  leads `BUSY`'s fall by no more than 50 ns;
 - `t_RD` over seven reads including the first from powered idle, `t_BRY`,
   `t_REL`, the latch window that is `t_SU`, `t_H` and `t_SK`, against the
   provisional values of section 4.4;
@@ -70,9 +70,9 @@ full macro's extracted timing (#931).
 | 12 | `RD`: the first read, of an intact word (row 22, group 2); `BUSY` must fall within 15 µs |
 | 26.998 | `PROG` raised as `RD`, high since 12, falls 2 ns later (27): ignored |
 | 28, 28.5, 29 | `RD` accepted; `PROG` raised while `RD` is high and held to 34.5, past `BUSY` falling: ignored |
+| 34.498 | `RD` raised as `PROG` falls 2 ns later (34.5): ignored |
 | 35.5 | `A` = row 21, group 5; `B` = 5 |
 | 36 | `PROG` accepted: plate released at once, word select through its slew-limited stage |
-| 34.498 | `RD` raised as `PROG` falls 2 ns later (34.5): ignored |
 | 36.5 | `A` and `B` changed during the pulse |
 | 37.5 | the addressed filament formed at 3.75σ (138 kΩ) |
 | 37.8 | `RD` raised during the pulse: ignored, and `RDG` must stay low |
@@ -107,6 +107,14 @@ See `records/`. The record gives every figure's extreme with its corner, the
 tightest pair of every device class, the warnings, and a ledger row per corner.
 Records are append-only: `20261228-081645-41fd69f` is superseded, being of an
 earlier control netlist and bench.
+
+`20261228-125128-7697d83` was graded before two changes to the checks, so its
+driver digest is not the committed bench's: `t_REL` is now held to section
+4.4's 5 µs (the record's run allowed 6.5 µs; its greatest is 4.20 µs), and a
+`DOUT` lead on `BUSY` of zero or less now passes (its least is 0.03 ns).
+Neither changes a corner's status. When OI-7 is settled, revisit the 50 ns
+lead ceiling and `dnew_max_4`, which still requires the new word once `BUSY`
+is below 1 V.
 
 ## Reproduce
 
