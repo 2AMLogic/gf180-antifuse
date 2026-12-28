@@ -1,0 +1,29 @@
+{
+ "circuit": "Match",
+ "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+ "elapsed_s": 680,
+ "layout_devices": {
+  "cap_mim_2f0fF": 524,
+  "nfet_06v0": 12285,
+  "nfet_10v0_asym": 1536,
+  "pfet_06v0": 12314,
+  "ppolyf_u_1k_6p0": 3433
+ },
+ "layout_sha256": "c92cb235781f5a069aed13361657eedaf4d247e5809361eb22988e33e8b61b20",
+ "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+ "pairs": {
+  "device": {
+   "Match": 30092
+  },
+  "net": {
+   "Match": 15720
+  },
+  "pin": {
+   "Match": 1242
+  }
+ },
+ "pin_name_differences": [],
+ "reference_cdl_sha256": "e23be7ac8e4682a668d3e9283f477febb6dd245ef414c4c7155b9190bc9655bf",
+ "strict_match": true,
+ "switches": "variant=D, run_mode=flat, top_lvl_pins, combine, purge, purge_nets"
+}
