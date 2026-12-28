@@ -65,7 +65,7 @@ def corner(r):
 
 def extrema(rows, name, scale=1.0, fmt="{:.3g}", select=lambda r: True):
     """(least, least corner, greatest, greatest corner) of one reading over the passed rows."""
-    vals = [(r["values"][name] * scale, corner(r)) for r in rows if r["status"] == "pass" and select(r)]
+    vals = [(r["values"][name] * scale, corner(r)) for r in rows if "values" in r and select(r)]
     if not vals:
         return None
     lo, hi = min(vals), max(vals)
@@ -81,7 +81,7 @@ def counts(rows):
 
 def render(prov, decks, rows, warnings):
     n = counts(rows)
-    passed = [r for r in rows if r["status"] == "pass"]
+    passed = [r for r in rows if "values" in r]      # corners with readings, passing or not
     all_limits = {}
     for process in prov["processes"]:
         _, _, limits = bench.deck(process, prov["variant_dir"], "local", [27])
@@ -112,11 +112,12 @@ def render(prov, decks, rows, warnings):
     if bad:
         out += ["Corners that did not pass:", ""]
         for r in bad:
-            extra = "".join(f": {k} {v}" for k in ("over", "failed", "worker_pdk") if r.get(k))
+            extra = "".join(f": {k} {r[k]}" for k in ("over", "failed", "worker_pdk") if r.get(k))
             out.append(f"- {corner(r)}: {r['status']}{extra}")
         out.append("")
     if not passed:
         return "\n".join(out) + "\n"
+    out += ["The figures below are the readings of every corner that produced them, passing or not.", ""]
 
     def line(label, e, against=""):
         if e is None:

@@ -301,16 +301,20 @@ Rules:
 |---|---|---|---|
 | `T_P` | `PROG` high time at an accepted program request | 1 µs to 100 s; first pulse at most 1 s, retries at most 10 s and 100 s | quoted, #922 |
 | `t_RD` | accepted `RD` edge to `BUSY` falling, read | at most 15 µs at every corner of `sim/harness/corners.py`, with `VDD` at 3.0 to 3.6 V and `VPP` off and on | target |
-| `t_SU` | `A`, `B` stable before an accepted edge | none beyond the edge: the periphery samples them 3 ns after it (measured, #932) | measured; the 100 ns provisional stands as the controller's margin |
-| `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional, met: the sampling window closes within 12 ns of the edge (measured, #932) |
-| `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional, met: 5 to 6 ns measured (#932) |
-| `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 1 µs | **not met**: 2.6 µs at the typical corner; the plate clamp waits for every word select to fall through its slew-limited stage, then 2.5 µs of RC for the driver to settle (#932). The table value is provisional until the PVT record is in |
-| `t_SK` | skew within which two strobes count as rising together | the periphery's sampling window, about 12 ns at the typical corner (#932) | measured: two edges inside it latch both ignore flags and neither is accepted; a second edge beyond it sees the first strobe high |
+| `t_SU` | `A`, `B` stable before an accepted edge | at least 100 ns | provisional; #932's periphery samples them 2 to 3 ns after the edge, so the figure stands as the controller's margin |
+| `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional, met: the sampling window closes 5 to 13 ns after the edge over 100 corners (#932) |
+| `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional, met: 3.4 to 9.6 ns over 100 corners (#932) |
+| `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 1 µs | provisional; **not met**: 1.6 to 7.9 µs over 100 corners (#932). The clamp waits for the slewed word select to fall, then 2.5 µs of RC for the driver to settle. The value is left provisional until that bench's read checks pass |
+| `t_SK` | skew within which two strobes count as rising together | none set | #932: the periphery's sampling window, 5 to 13 ns. Inside it neither strobe is to be accepted; the bench's simultaneous-edge case is still accepted at every corner, an open defect |
 
 A provisional value that the schematic cannot meet changes this table, not
-the protocol. The measured figures are from `sim/compact-macro-periphery/`
-at the typical corner and are replaced by its PVT record's extremes; `t_RD`
-measured 3.1 to 3.7 µs there, against the 15 µs target.
+the protocol. #932's figures are the readings of
+`sim/compact-macro-periphery/records/20261228-081645-41fd69f.md`, a run
+whose read checks fail at every corner (intact bits read as programmed), so
+they are timing readings, not a passed record: `t_RD` 1.9 to 7.6 µs at the
+first read from powered idle against the 15 µs target, and the word-select
+edge 262 to 1107 ns rising and 162 to 726 ns falling, the fast-cold fall
+under the bias record's 200 ns.
 
 ## 5. `VPP`
 
@@ -402,11 +406,12 @@ characterization die, and the form of the sense scheme, which is #928's.
 - **OI-2: a higher `VPP` set point** (gf180-charge-pump#369). If one is
   adopted, the quoted range of section 5 changes by revision.
 - **OI-3: the provisional timing values** (`t_SU`, `t_H`, `t_BRY`,
-  `t_REL`) and `t_SK`. #932 measured them (section 4.4): `t_BRY`, `t_H` and
-  `t_SU` inside their provisional values; `t_REL` at 2.6 µs against the 1 µs
+  `t_REL`) and `t_SK`. #932 measured them (section 4.4): `t_BRY` and `t_H`
+  inside their provisional values; `t_REL` at 1.6 to 7.9 µs against the 1 µs
   provisional, because the release waits for the slew-limited word select and
   for the plate driver's RC settle; `t_SK` is the control's sampling window.
-  The PVT extremes are in `sim/compact-macro-periphery/records/`.
+  The readings come from a run whose read checks fail, so the table stays
+  provisional; the extremes are in `sim/compact-macro-periphery/records/`.
 - **OI-4: the pitch.** #924's 7.315 × 3.905 µm assumes the 6.0 V Minimum
   access device and no longer applies to the macro's array. #925 changed
   the access device to `nfet_10v0_asym` and asked for a per-word deep
