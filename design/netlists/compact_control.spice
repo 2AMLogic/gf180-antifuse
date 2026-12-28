@@ -1,0 +1,432 @@
+* expanding   symbol:  compact_control.sym # of pins=85
+** sym_path: design/compact_macro/compact_control.sym
+** sch_path: design/compact_macro/compact_control.sch
+.subckt compact_control VDD VSS PROG RD A_0 A_1 A_2 A_3 A_4 A_5 A_6 A_7 A_8 B_0 B_1 B_2 B_3 B_4 RDY BVALID DO_0 DO_1 DO_2 DO_3 DO_4 DO_5 DO_6 DO_7 DO_8 DO_9 DO_10 DO_11 DO_12 DO_13 DO_14 DO_15 DO_16 DO_17 DO_18 DO_19 DO_20 DO_21 SELLO_N LA_0 LA_1 LA_2 LA_3 LA_4 LA_5 LA_6 LA_7 LA_8 LB_0 LB_1 LB_2 LB_3 LB_4 PSEL PREL RDG RPOR PINH BUSY DOUT_0 DOUT_1 DOUT_2 DOUT_3 DOUT_4 DOUT_5 DOUT_6 DOUT_7 DOUT_8 DOUT_9 DOUT_10 DOUT_11 DOUT_12 DOUT_13 DOUT_14 DOUT_15 DOUT_16 DOUT_17 DOUT_18 DOUT_19 DOUT_20 DOUT_21
+*.ipin VDD
+*.ipin VSS
+*.ipin PROG
+*.ipin RD
+*.ipin A_0
+*.ipin A_1
+*.ipin A_2
+*.ipin A_3
+*.ipin A_4
+*.ipin A_5
+*.ipin A_6
+*.ipin A_7
+*.ipin A_8
+*.ipin B_0
+*.ipin B_1
+*.ipin B_2
+*.ipin B_3
+*.ipin B_4
+*.ipin RDY
+*.ipin BVALID
+*.ipin DO_0
+*.ipin DO_1
+*.ipin DO_2
+*.ipin DO_3
+*.ipin DO_4
+*.ipin DO_5
+*.ipin DO_6
+*.ipin DO_7
+*.ipin DO_8
+*.ipin DO_9
+*.ipin DO_10
+*.ipin DO_11
+*.ipin DO_12
+*.ipin DO_13
+*.ipin DO_14
+*.ipin DO_15
+*.ipin DO_16
+*.ipin DO_17
+*.ipin DO_18
+*.ipin DO_19
+*.ipin DO_20
+*.ipin DO_21
+*.ipin SELLO_N
+*.opin LA_0
+*.opin LA_1
+*.opin LA_2
+*.opin LA_3
+*.opin LA_4
+*.opin LA_5
+*.opin LA_6
+*.opin LA_7
+*.opin LA_8
+*.opin LB_0
+*.opin LB_1
+*.opin LB_2
+*.opin LB_3
+*.opin LB_4
+*.opin PSEL
+*.opin PREL
+*.opin RDG
+*.opin RPOR
+*.opin PINH
+*.opin BUSY
+*.opin DOUT_0
+*.opin DOUT_1
+*.opin DOUT_2
+*.opin DOUT_3
+*.opin DOUT_4
+*.opin DOUT_5
+*.opin DOUT_6
+*.opin DOUT_7
+*.opin DOUT_8
+*.opin DOUT_9
+*.opin DOUT_10
+*.opin DOUT_11
+*.opin DOUT_12
+*.opin DOUT_13
+*.opin DOUT_14
+*.opin DOUT_15
+*.opin DOUT_16
+*.opin DOUT_17
+*.opin DOUT_18
+*.opin DOUT_19
+*.opin DOUT_20
+*.opin DOUT_21
+Xi_pdp0 VDD VSS PROG pdp_d0 cm_inv
+Xi_pdp1 VDD VSS pdp_d0 pdp_d1 cm_inv
+Xi_pdp2 VDD VSS pdp_d1 pdp_d2 cm_inv
+Xi_pdp3 VDD VSS pdp_d2 pdp_d3 cm_inv
+Xi_pdp4 VDD VSS pdp_d3 pdp_d4 cm_inv
+Xi_pdp5 VDD VSS pdp_d4 pdp_d5 cm_inv
+Xi_pdp6 VDD VSS pdp_d5 pdp_d6 cm_inv
+Xi_pdp7 VDD VSS pdp_d6 pdp_d7 cm_inv
+Xi_pdp8 VDD VSS pdp_d7 pdp_d8 cm_inv
+Xi_pdp9 VDD VSS pdp_d8 pdp_d9 cm_inv
+Xi_pdp10 VDD VSS pdp_d9 pdp_d10 cm_inv
+Xi_pdp11 VDD VSS pdp_d10 pdp_d11 cm_inv
+Xi_pdp12 VDD VSS pdp_d11 pdp_d12 cm_inv
+Xi_pdp13 VDD VSS pdp_d12 pdp_d13 cm_inv
+Xi_pdp14 VDD VSS pdp_d13 pdp_d14 cm_inv
+Xi_pdp15 VDD VSS pdp_d14 pdp_d15 cm_inv
+Xi_pdp16 VDD VSS pdp_d15 pdp_d16 cm_inv
+Xi_pdp17 VDD VSS pdp_d16 pdp_d17 cm_inv
+Xi_pdp18 VDD VSS pdp_d17 pdp_d18 cm_inv
+Xi_pdp19 VDD VSS pdp_d18 pdp_d19 cm_inv
+Xi_pdp20 VDD VSS pdp_d19 pdp_d20 cm_inv
+Xi_pdp21 VDD VSS pdp_d20 pdp_d21 cm_inv
+Xi_pdp22 VDD VSS pdp_d21 pdp_d22 cm_inv
+Xi_pdp23 VDD VSS pdp_d22 pdp_d23 cm_inv
+Xi_pdp24 VDD VSS pdp_d23 pdp_d24 cm_inv
+Xi_pdp25 VDD VSS pdp_d24 pdp_d25 cm_inv
+Xi_pdp26 VDD VSS pdp_d25 pdp_d26 cm_inv
+Xi_pdp27 VDD VSS pdp_d26 pdp_d27 cm_inv
+Xi_pdp28 VDD VSS pdp_d27 pdp_d28 cm_inv
+Xi_pdp29 VDD VSS pdp_d28 pdp_d29 cm_inv
+Xi_pdp30 VDD VSS pdp_d29 pdp_d30 cm_inv
+Xi_pdp31 VDD VSS pdp_d30 pdp_d31 cm_inv
+Xi_pdp32 VDD VSS pdp_d31 pdp_d32 cm_inv
+Xi_pdp33 VDD VSS pdp_d32 pdp_d33 cm_inv
+Xi_pdp34 VDD VSS pdp_d33 pdp_d34 cm_inv
+Xi_pdp35 VDD VSS pdp_d34 pdp_d35 cm_inv
+Xi_pdp36 VDD VSS pdp_d35 pdp_d36 cm_inv
+Xi_pdp37 VDD VSS pdp_d36 pdp_d37 cm_inv
+Xi_pdp38 VDD VSS pdp_d37 pdp_d38 cm_inv
+Xi_pdp39 VDD VSS pdp_d38 PROG_D cm_inv
+Xi_pdr0 VDD VSS RD pdr_d0 cm_inv
+Xi_pdr1 VDD VSS pdr_d0 pdr_d1 cm_inv
+Xi_pdr2 VDD VSS pdr_d1 pdr_d2 cm_inv
+Xi_pdr3 VDD VSS pdr_d2 pdr_d3 cm_inv
+Xi_pdr4 VDD VSS pdr_d3 pdr_d4 cm_inv
+Xi_pdr5 VDD VSS pdr_d4 pdr_d5 cm_inv
+Xi_pdr6 VDD VSS pdr_d5 pdr_d6 cm_inv
+Xi_pdr7 VDD VSS pdr_d6 pdr_d7 cm_inv
+Xi_pdr8 VDD VSS pdr_d7 pdr_d8 cm_inv
+Xi_pdr9 VDD VSS pdr_d8 pdr_d9 cm_inv
+Xi_pdr10 VDD VSS pdr_d9 pdr_d10 cm_inv
+Xi_pdr11 VDD VSS pdr_d10 pdr_d11 cm_inv
+Xi_pdr12 VDD VSS pdr_d11 pdr_d12 cm_inv
+Xi_pdr13 VDD VSS pdr_d12 pdr_d13 cm_inv
+Xi_pdr14 VDD VSS pdr_d13 pdr_d14 cm_inv
+Xi_pdr15 VDD VSS pdr_d14 pdr_d15 cm_inv
+Xi_pdr16 VDD VSS pdr_d15 pdr_d16 cm_inv
+Xi_pdr17 VDD VSS pdr_d16 pdr_d17 cm_inv
+Xi_pdr18 VDD VSS pdr_d17 pdr_d18 cm_inv
+Xi_pdr19 VDD VSS pdr_d18 pdr_d19 cm_inv
+Xi_pdr20 VDD VSS pdr_d19 pdr_d20 cm_inv
+Xi_pdr21 VDD VSS pdr_d20 pdr_d21 cm_inv
+Xi_pdr22 VDD VSS pdr_d21 pdr_d22 cm_inv
+Xi_pdr23 VDD VSS pdr_d22 pdr_d23 cm_inv
+Xi_pdr24 VDD VSS pdr_d23 pdr_d24 cm_inv
+Xi_pdr25 VDD VSS pdr_d24 pdr_d25 cm_inv
+Xi_pdr26 VDD VSS pdr_d25 pdr_d26 cm_inv
+Xi_pdr27 VDD VSS pdr_d26 pdr_d27 cm_inv
+Xi_pdr28 VDD VSS pdr_d27 pdr_d28 cm_inv
+Xi_pdr29 VDD VSS pdr_d28 pdr_d29 cm_inv
+Xi_pdr30 VDD VSS pdr_d29 pdr_d30 cm_inv
+Xi_pdr31 VDD VSS pdr_d30 pdr_d31 cm_inv
+Xi_pdr32 VDD VSS pdr_d31 pdr_d32 cm_inv
+Xi_pdr33 VDD VSS pdr_d32 pdr_d33 cm_inv
+Xi_pdr34 VDD VSS pdr_d33 pdr_d34 cm_inv
+Xi_pdr35 VDD VSS pdr_d34 pdr_d35 cm_inv
+Xi_pdr36 VDD VSS pdr_d35 pdr_d36 cm_inv
+Xi_pdr37 VDD VSS pdr_d36 pdr_d37 cm_inv
+Xi_pdr38 VDD VSS pdr_d37 pdr_d38 cm_inv
+Xi_pdr39 VDD VSS pdr_d38 RD_D cm_inv
+Xi_progb VDD VSS PROG PROGB cm_inv
+Xi_rdb VDD VSS RD RDB cm_inv
+Xn_edgep VDD VSS PROGB PROG_D EDGE_P cm_nor2
+Xn_edger VDD VSS RDB RD_D EDGE_R cm_nor2
+Xn_enlb VDD VSS EDGE_P EDGE_R ENLB cm_nor2
+Xi_enl VDD VSS ENLB ENL cm_inv
+Xi_pendp0 VDD VSS PEND_P pendp_d0 cm_inv
+Xi_pendp1 VDD VSS pendp_d0 pendp_d1 cm_inv
+Xi_pendp2 VDD VSS pendp_d1 pendp_d2 cm_inv
+Xi_pendp3 VDD VSS pendp_d2 pendp_d3 cm_inv
+Xi_pendp4 VDD VSS pendp_d3 pendp_d4 cm_inv
+Xi_pendp5 VDD VSS pendp_d4 pendp_d5 cm_inv
+Xi_pendp6 VDD VSS pendp_d5 pendp_d6 cm_inv
+Xi_pendp7 VDD VSS pendp_d6 pendp_d7 cm_inv
+Xi_pendp8 VDD VSS pendp_d7 pendp_d8 cm_inv
+Xi_pendp9 VDD VSS pendp_d8 pendp_d9 cm_inv
+Xi_pendp10 VDD VSS pendp_d9 pendp_d10 cm_inv
+Xi_pendp11 VDD VSS pendp_d10 pendp_d11 cm_inv
+Xi_pendp12 VDD VSS pendp_d11 pendp_d12 cm_inv
+Xi_pendp13 VDD VSS pendp_d12 pendp_d13 cm_inv
+Xi_pendp14 VDD VSS pendp_d13 pendp_d14 cm_inv
+Xi_pendp15 VDD VSS pendp_d14 pendp_d15 cm_inv
+Xi_pendp16 VDD VSS pendp_d15 pendp_d16 cm_inv
+Xi_pendp17 VDD VSS pendp_d16 pendp_d17 cm_inv
+Xi_pendp18 VDD VSS pendp_d17 pendp_d18 cm_inv
+Xi_pendp19 VDD VSS pendp_d18 pendp_d19 cm_inv
+Xi_pendp20 VDD VSS pendp_d19 pendp_d20 cm_inv
+Xi_pendp21 VDD VSS pendp_d20 pendp_d21 cm_inv
+Xi_pendp22 VDD VSS pendp_d21 pendp_d22 cm_inv
+Xi_pendp23 VDD VSS pendp_d22 pendp_d23 cm_inv
+Xi_pendp24 VDD VSS pendp_d23 pendp_d24 cm_inv
+Xi_pendp25 VDD VSS pendp_d24 pendp_d25 cm_inv
+Xi_pendp26 VDD VSS pendp_d25 pendp_d26 cm_inv
+Xi_pendp27 VDD VSS pendp_d26 pendp_d27 cm_inv
+Xi_pendp28 VDD VSS pendp_d27 pendp_d28 cm_inv
+Xi_pendp29 VDD VSS pendp_d28 pendp_d29 cm_inv
+Xi_pendp30 VDD VSS pendp_d29 pendp_d30 cm_inv
+Xi_pendp31 VDD VSS pendp_d30 pendp_d31 cm_inv
+Xi_pendp32 VDD VSS pendp_d31 pendp_d32 cm_inv
+Xi_pendp33 VDD VSS pendp_d32 pendp_d33 cm_inv
+Xi_pendp34 VDD VSS pendp_d33 pendp_d34 cm_inv
+Xi_pendp35 VDD VSS pendp_d34 pendp_d35 cm_inv
+Xi_pendp36 VDD VSS pendp_d35 pendp_d36 cm_inv
+Xi_pendp37 VDD VSS pendp_d36 pendp_d37 cm_inv
+Xi_pendp38 VDD VSS pendp_d37 pendp_d38 cm_inv
+Xi_pendp39 VDD VSS pendp_d38 pendp_d39 cm_inv
+Xi_pendp40 VDD VSS pendp_d39 pendp_d40 cm_inv
+Xi_pendp41 VDD VSS pendp_d40 pendp_d41 cm_inv
+Xi_pendp42 VDD VSS pendp_d41 pendp_d42 cm_inv
+Xi_pendp43 VDD VSS pendp_d42 pendp_d43 cm_inv
+Xi_pendp44 VDD VSS pendp_d43 pendp_d44 cm_inv
+Xi_pendp45 VDD VSS pendp_d44 pendp_d45 cm_inv
+Xi_pendp46 VDD VSS pendp_d45 pendp_d46 cm_inv
+Xi_pendp47 VDD VSS pendp_d46 pendp_d47 cm_inv
+Xi_pendp48 VDD VSS pendp_d47 pendp_d48 cm_inv
+Xi_pendp49 VDD VSS pendp_d48 pendp_d49 cm_inv
+Xi_pendp50 VDD VSS pendp_d49 pendp_d50 cm_inv
+Xi_pendp51 VDD VSS pendp_d50 pendp_d51 cm_inv
+Xi_pendp52 VDD VSS pendp_d51 pendp_d52 cm_inv
+Xi_pendp53 VDD VSS pendp_d52 pendp_d53 cm_inv
+Xi_pendp54 VDD VSS pendp_d53 pendp_d54 cm_inv
+Xi_pendp55 VDD VSS pendp_d54 pendp_d55 cm_inv
+Xi_pendp56 VDD VSS pendp_d55 pendp_d56 cm_inv
+Xi_pendp57 VDD VSS pendp_d56 pendp_d57 cm_inv
+Xi_pendp58 VDD VSS pendp_d57 pendp_d58 cm_inv
+Xi_pendp59 VDD VSS pendp_d58 pendp_d59 cm_inv
+Xi_pendp60 VDD VSS pendp_d59 pendp_d60 cm_inv
+Xi_pendp61 VDD VSS pendp_d60 pendp_d61 cm_inv
+Xi_pendp62 VDD VSS pendp_d61 pendp_d62 cm_inv
+Xi_pendp63 VDD VSS pendp_d62 pendp_d63 cm_inv
+Xi_pendp64 VDD VSS pendp_d63 pendp_d64 cm_inv
+Xi_pendp65 VDD VSS pendp_d64 pendp_d65 cm_inv
+Xi_pendp66 VDD VSS pendp_d65 pendp_d66 cm_inv
+Xi_pendp67 VDD VSS pendp_d66 pendp_d67 cm_inv
+Xi_pendp68 VDD VSS pendp_d67 pendp_d68 cm_inv
+Xi_pendp69 VDD VSS pendp_d68 pendp_d69 cm_inv
+Xi_pendp70 VDD VSS pendp_d69 pendp_d70 cm_inv
+Xi_pendp71 VDD VSS pendp_d70 pendp_d71 cm_inv
+Xi_pendp72 VDD VSS pendp_d71 pendp_d72 cm_inv
+Xi_pendp73 VDD VSS pendp_d72 pendp_d73 cm_inv
+Xi_pendp74 VDD VSS pendp_d73 pendp_d74 cm_inv
+Xi_pendp75 VDD VSS pendp_d74 pendp_d75 cm_inv
+Xi_pendp76 VDD VSS pendp_d75 pendp_d76 cm_inv
+Xi_pendp77 VDD VSS pendp_d76 pendp_d77 cm_inv
+Xi_pendp78 VDD VSS pendp_d77 pendp_d78 cm_inv
+Xi_pendp79 VDD VSS pendp_d78 PEND_P_D cm_inv
+Xi_pendr0 VDD VSS PEND_R pendr_d0 cm_inv
+Xi_pendr1 VDD VSS pendr_d0 pendr_d1 cm_inv
+Xi_pendr2 VDD VSS pendr_d1 pendr_d2 cm_inv
+Xi_pendr3 VDD VSS pendr_d2 pendr_d3 cm_inv
+Xi_pendr4 VDD VSS pendr_d3 pendr_d4 cm_inv
+Xi_pendr5 VDD VSS pendr_d4 pendr_d5 cm_inv
+Xi_pendr6 VDD VSS pendr_d5 pendr_d6 cm_inv
+Xi_pendr7 VDD VSS pendr_d6 pendr_d7 cm_inv
+Xi_pendr8 VDD VSS pendr_d7 pendr_d8 cm_inv
+Xi_pendr9 VDD VSS pendr_d8 pendr_d9 cm_inv
+Xi_pendr10 VDD VSS pendr_d9 pendr_d10 cm_inv
+Xi_pendr11 VDD VSS pendr_d10 pendr_d11 cm_inv
+Xi_pendr12 VDD VSS pendr_d11 pendr_d12 cm_inv
+Xi_pendr13 VDD VSS pendr_d12 pendr_d13 cm_inv
+Xi_pendr14 VDD VSS pendr_d13 pendr_d14 cm_inv
+Xi_pendr15 VDD VSS pendr_d14 pendr_d15 cm_inv
+Xi_pendr16 VDD VSS pendr_d15 pendr_d16 cm_inv
+Xi_pendr17 VDD VSS pendr_d16 pendr_d17 cm_inv
+Xi_pendr18 VDD VSS pendr_d17 pendr_d18 cm_inv
+Xi_pendr19 VDD VSS pendr_d18 pendr_d19 cm_inv
+Xi_pendr20 VDD VSS pendr_d19 pendr_d20 cm_inv
+Xi_pendr21 VDD VSS pendr_d20 pendr_d21 cm_inv
+Xi_pendr22 VDD VSS pendr_d21 pendr_d22 cm_inv
+Xi_pendr23 VDD VSS pendr_d22 pendr_d23 cm_inv
+Xi_pendr24 VDD VSS pendr_d23 pendr_d24 cm_inv
+Xi_pendr25 VDD VSS pendr_d24 pendr_d25 cm_inv
+Xi_pendr26 VDD VSS pendr_d25 pendr_d26 cm_inv
+Xi_pendr27 VDD VSS pendr_d26 pendr_d27 cm_inv
+Xi_pendr28 VDD VSS pendr_d27 pendr_d28 cm_inv
+Xi_pendr29 VDD VSS pendr_d28 pendr_d29 cm_inv
+Xi_pendr30 VDD VSS pendr_d29 pendr_d30 cm_inv
+Xi_pendr31 VDD VSS pendr_d30 pendr_d31 cm_inv
+Xi_pendr32 VDD VSS pendr_d31 pendr_d32 cm_inv
+Xi_pendr33 VDD VSS pendr_d32 pendr_d33 cm_inv
+Xi_pendr34 VDD VSS pendr_d33 pendr_d34 cm_inv
+Xi_pendr35 VDD VSS pendr_d34 pendr_d35 cm_inv
+Xi_pendr36 VDD VSS pendr_d35 pendr_d36 cm_inv
+Xi_pendr37 VDD VSS pendr_d36 pendr_d37 cm_inv
+Xi_pendr38 VDD VSS pendr_d37 pendr_d38 cm_inv
+Xi_pendr39 VDD VSS pendr_d38 pendr_d39 cm_inv
+Xi_pendr40 VDD VSS pendr_d39 pendr_d40 cm_inv
+Xi_pendr41 VDD VSS pendr_d40 pendr_d41 cm_inv
+Xi_pendr42 VDD VSS pendr_d41 pendr_d42 cm_inv
+Xi_pendr43 VDD VSS pendr_d42 pendr_d43 cm_inv
+Xi_pendr44 VDD VSS pendr_d43 pendr_d44 cm_inv
+Xi_pendr45 VDD VSS pendr_d44 pendr_d45 cm_inv
+Xi_pendr46 VDD VSS pendr_d45 pendr_d46 cm_inv
+Xi_pendr47 VDD VSS pendr_d46 pendr_d47 cm_inv
+Xi_pendr48 VDD VSS pendr_d47 pendr_d48 cm_inv
+Xi_pendr49 VDD VSS pendr_d48 pendr_d49 cm_inv
+Xi_pendr50 VDD VSS pendr_d49 pendr_d50 cm_inv
+Xi_pendr51 VDD VSS pendr_d50 pendr_d51 cm_inv
+Xi_pendr52 VDD VSS pendr_d51 pendr_d52 cm_inv
+Xi_pendr53 VDD VSS pendr_d52 pendr_d53 cm_inv
+Xi_pendr54 VDD VSS pendr_d53 pendr_d54 cm_inv
+Xi_pendr55 VDD VSS pendr_d54 pendr_d55 cm_inv
+Xi_pendr56 VDD VSS pendr_d55 pendr_d56 cm_inv
+Xi_pendr57 VDD VSS pendr_d56 pendr_d57 cm_inv
+Xi_pendr58 VDD VSS pendr_d57 pendr_d58 cm_inv
+Xi_pendr59 VDD VSS pendr_d58 pendr_d59 cm_inv
+Xi_pendr60 VDD VSS pendr_d59 pendr_d60 cm_inv
+Xi_pendr61 VDD VSS pendr_d60 pendr_d61 cm_inv
+Xi_pendr62 VDD VSS pendr_d61 pendr_d62 cm_inv
+Xi_pendr63 VDD VSS pendr_d62 pendr_d63 cm_inv
+Xi_pendr64 VDD VSS pendr_d63 pendr_d64 cm_inv
+Xi_pendr65 VDD VSS pendr_d64 pendr_d65 cm_inv
+Xi_pendr66 VDD VSS pendr_d65 pendr_d66 cm_inv
+Xi_pendr67 VDD VSS pendr_d66 pendr_d67 cm_inv
+Xi_pendr68 VDD VSS pendr_d67 pendr_d68 cm_inv
+Xi_pendr69 VDD VSS pendr_d68 pendr_d69 cm_inv
+Xi_pendr70 VDD VSS pendr_d69 pendr_d70 cm_inv
+Xi_pendr71 VDD VSS pendr_d70 pendr_d71 cm_inv
+Xi_pendr72 VDD VSS pendr_d71 pendr_d72 cm_inv
+Xi_pendr73 VDD VSS pendr_d72 pendr_d73 cm_inv
+Xi_pendr74 VDD VSS pendr_d73 pendr_d74 cm_inv
+Xi_pendr75 VDD VSS pendr_d74 pendr_d75 cm_inv
+Xi_pendr76 VDD VSS pendr_d75 pendr_d76 cm_inv
+Xi_pendr77 VDD VSS pendr_d76 pendr_d77 cm_inv
+Xi_pendr78 VDD VSS pendr_d77 pendr_d78 cm_inv
+Xi_pendr79 VDD VSS pendr_d78 PEND_R_D cm_inv
+Xbit_pendp VDD VSS EDGE_P PEND_P_D PEND_P cm_bit
+Xbit_pendr VDD VSS EDGE_R PEND_R_D PEND_R cm_bit
+Xn_ignp VDD VSS BUSY RD IGN_PN cm_nor2
+Xi_ignp VDD VSS IGN_PN IGN_P cm_inv
+Xn_ignr VDD VSS BUSY PROG IGN_RN cm_nor2
+Xi_ignr VDD VSS IGN_RN IGN_R cm_inv
+Xlat_A_0 VDD VSS A_0 ENL ENLB LA_0 cm_dlat
+Xlat_A_1 VDD VSS A_1 ENL ENLB LA_1 cm_dlat
+Xlat_A_2 VDD VSS A_2 ENL ENLB LA_2 cm_dlat
+Xlat_A_3 VDD VSS A_3 ENL ENLB LA_3 cm_dlat
+Xlat_A_4 VDD VSS A_4 ENL ENLB LA_4 cm_dlat
+Xlat_A_5 VDD VSS A_5 ENL ENLB LA_5 cm_dlat
+Xlat_A_6 VDD VSS A_6 ENL ENLB LA_6 cm_dlat
+Xlat_A_7 VDD VSS A_7 ENL ENLB LA_7 cm_dlat
+Xlat_A_8 VDD VSS A_8 ENL ENLB LA_8 cm_dlat
+Xlat_B_0 VDD VSS B_0 ENL ENLB LB_0 cm_dlat
+Xlat_B_1 VDD VSS B_1 ENL ENLB LB_1 cm_dlat
+Xlat_B_2 VDD VSS B_2 ENL ENLB LB_2 cm_dlat
+Xlat_B_3 VDD VSS B_3 ENL ENLB LB_3 cm_dlat
+Xlat_B_4 VDD VSS B_4 ENL ENLB LB_4 cm_dlat
+Xlat_IGN_P VDD VSS IGN_P ENL ENLB LIGN_P cm_dlat
+Xlat_IGN_R VDD VSS IGN_R ENL ENLB LIGN_R cm_dlat
+Xi_lignpb VDD VSS LIGN_P LIGN_PB cm_inv
+Xi_lignrb VDD VSS LIGN_R LIGN_RB cm_inv
+Xn_accp VDD VSS PEND_P LIGN_PB BVALID ACC_PB cm_nand3
+Xi_accp VDD VSS ACC_PB ACC_P cm_inv
+Xn_accr VDD VSS PEND_R LIGN_RB ACC_RB cm_nand2
+Xi_accr VDD VSS ACC_RB ACC_R cm_inv
+Xi_d3_in VDD VSS REL1 d3_ib cm_inv
+XRd3 d3_rc REL1 VSS ppolyf_u_1k_6p0 r_width=1u r_length=2000u m=1
+XCd3 d3_rc VSS cap_mim_2f0_m4m5_noshield c_width=15u c_length=60u m=1
+XMd3_dis d3_rc d3_ib VSS VSS nfet_06v0 L=0.70u W=2u nf=1 ad='int((nf+1)/2) * 2u/nf * 0.18u' as='int((nf+2)/2) * 2u/nf * 0.18u' pd='2*int((nf+1)/2) * (2u/nf + 0.18u)' ps='2*int((nf+2)/2) * (2u/nf + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0 m=1
+Xi_d3_m VDD VSS d3_rc d3_mb cm_inv
+Xi_d3_o VDD VSS d3_mb REL3 cm_inv
+Xbit_pact VDD VSS ACC_P REL3 PACT cm_bit
+Xi_d2_in VDD VSS RDY d2_ib cm_inv
+XRd2 d2_rc RDY VSS ppolyf_u_1k_6p0 r_width=1u r_length=300u m=1
+XCd2 d2_rc VSS cap_mim_2f0_m4m5_noshield c_width=15u c_length=33u m=1
+XMd2_dis d2_rc d2_ib VSS VSS nfet_06v0 L=0.70u W=2u nf=1 ad='int((nf+1)/2) * 2u/nf * 0.18u' as='int((nf+2)/2) * 2u/nf * 0.18u' pd='2*int((nf+1)/2) * (2u/nf + 0.18u)' ps='2*int((nf+2)/2) * (2u/nf + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0 m=1
+Xi_d2_m VDD VSS d2_rc d2_mb cm_inv
+Xi_d2_o VDD VSS d2_mb RDY_D cm_inv
+Xbit_ract VDD VSS ACC_R RDY_D RACT cm_bit
+Xn_busy VDD VSS PACT RACT BUSY_IN cm_nor2
+Xi_busy VDD VSS BUSY_IN BUSY_I cm_inv
+Xi_busy1 VDD VSS BUSY_I BUSY_B cm_inv
+Xi_busy2 VDD VSS BUSY_B BUSY cm_inv
+Xi_ractb VDD VSS RACT RACTB cm_inv
+Xn_pb VDD VSS PACT RACTB PBB cm_nand2
+Xi_pb VDD VSS PBB PB cm_inv
+Xn_prel VDD VSS PB REL1B PRELB cm_nand2
+Xi_prel VDD VSS PRELB PREL cm_inv
+Xi_rel1b VDD VSS REL1 REL1B cm_inv
+Xi_d1_in VDD VSS PREL d1_ib cm_inv
+XRd1 d1_rc PREL VSS ppolyf_u_1k_6p0 r_width=1u r_length=300u m=1
+XCd1 d1_rc VSS cap_mim_2f0_m4m5_noshield c_width=15u c_length=33u m=1
+Xi_d1_m VDD VSS d1_rc d1_mb cm_inv
+Xi_d1_o VDD VSS d1_mb PREL_D cm_inv
+Xi_sello VDD VSS SELLO_N SELLO_B cm_inv
+Xi_sello2 VDD VSS SELLO_B SEL_LO cm_inv
+Xn_rel1 VDD VSS PREL_D PROGB SEL_LO REL1_N cm_nand3
+Xi_rel1 VDD VSS REL1_N REL1_S cm_inv
+Xi_pactb VDD VSS PACT PACTB cm_inv
+Xbit_rel1 VDD VSS REL1_S PACTB REL1 cm_bit
+Xn_psel VDD VSS PROG PREL_D PSELB cm_nand2
+Xi_psel VDD VSS PSELB PSEL cm_inv
+Xn_rpor VDD VSS RACT PSEL RPORN cm_nor2
+Xi_rpor VDD VSS RPORN RPOR cm_inv
+Xi_pinh VDD VSS PREL PINHB cm_inv
+Xi_pinh2 VDD VSS PINHB PINH cm_inv
+Xi_rdg1 VDD VSS RACT RDG_B cm_inv
+Xi_rdg2 VDD VSS RDG_B RDG cm_inv
+XRsello SELLO_N VDD VSS ppolyf_u_1k_6p0 r_width=1u r_length=200u m=1
+Xn_den VDD VSS RACT RDY DENB cm_nand2
+Xi_den VDD VSS DENB DEN cm_inv
+Xdl_0 VDD VSS DO_0 DEN DENB DOUT_0 cm_dlat
+Xdl_1 VDD VSS DO_1 DEN DENB DOUT_1 cm_dlat
+Xdl_2 VDD VSS DO_2 DEN DENB DOUT_2 cm_dlat
+Xdl_3 VDD VSS DO_3 DEN DENB DOUT_3 cm_dlat
+Xdl_4 VDD VSS DO_4 DEN DENB DOUT_4 cm_dlat
+Xdl_5 VDD VSS DO_5 DEN DENB DOUT_5 cm_dlat
+Xdl_6 VDD VSS DO_6 DEN DENB DOUT_6 cm_dlat
+Xdl_7 VDD VSS DO_7 DEN DENB DOUT_7 cm_dlat
+Xdl_8 VDD VSS DO_8 DEN DENB DOUT_8 cm_dlat
+Xdl_9 VDD VSS DO_9 DEN DENB DOUT_9 cm_dlat
+Xdl_10 VDD VSS DO_10 DEN DENB DOUT_10 cm_dlat
+Xdl_11 VDD VSS DO_11 DEN DENB DOUT_11 cm_dlat
+Xdl_12 VDD VSS DO_12 DEN DENB DOUT_12 cm_dlat
+Xdl_13 VDD VSS DO_13 DEN DENB DOUT_13 cm_dlat
+Xdl_14 VDD VSS DO_14 DEN DENB DOUT_14 cm_dlat
+Xdl_15 VDD VSS DO_15 DEN DENB DOUT_15 cm_dlat
+Xdl_16 VDD VSS DO_16 DEN DENB DOUT_16 cm_dlat
+Xdl_17 VDD VSS DO_17 DEN DENB DOUT_17 cm_dlat
+Xdl_18 VDD VSS DO_18 DEN DENB DOUT_18 cm_dlat
+Xdl_19 VDD VSS DO_19 DEN DENB DOUT_19 cm_dlat
+Xdl_20 VDD VSS DO_20 DEN DENB DOUT_20 cm_dlat
+Xdl_21 VDD VSS DO_21 DEN DENB DOUT_21 cm_dlat
+.ends

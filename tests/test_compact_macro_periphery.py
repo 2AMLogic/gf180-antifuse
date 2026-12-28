@@ -1,0 +1,275 @@
+"""Offline checks for the compact macro periphery and top (issue #932)."""
+
+import copy
+import json
+import math
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "sim"))
+from harness import pdk  # noqa: E402
+from harness.modload import load_module
+
+bench = load_module(ROOT / "sim/compact-macro-periphery/run_experiment.py", "compact_periphery")
+record = load_module(ROOT / "sim/compact-macro-periphery/record.py", "compact_periphery_record")
+check = load_module(ROOT / "design/compact_macro/check_periphery.py", "compact_check")
+GEN = ROOT / "design/compact_macro/gen_compact_periphery.py"
+VARIANT = "/models/gf180mcuD"
+TOP_PORTS = (["VDD", "VSS", "VPP"] + [f"A_{i}" for i in range(9)] + [f"B_{i}" for i in range(5)] +
+             ["PROG", "RD", "BUSY"] + [f"DOUT_{i}" for i in range(22)])
+
+
+def corner(process, temp, vdd, vpp, values, status="pass"):
+    measurements = [{"name": n, "value": v, "status": "pass" if v is not None else "fail"} for n, v in values.items()]
+    return {"process": process, "temperature_c": temp, "supply_v": {"vdd": vdd, "vpp": vpp}, "status": status,
+            "measurements": measurements, "diagnostics": []}
+
+
+def passing_values():
+    """Every measurement of the deck at a value that passes every check."""
+    body, request, limits = bench.deck("typical", VARIANT, "local", [27])
+    values = {m["name"]: 0.0 for m in request["measurements"]}
+    values.update({name: 1.0 for name, lim in limits.items() if lim is not None and lim >= 4.0})
+    values.update({"trd_1": 3e-6, "tbry_r": 5e-9, "tbry_p": 5e-9, "trel": 2.6e-6, "sel_rise": 500e-9,
+                   "sel_fall": 330e-9, "sel_ddt_max": 5e6, "sel_ddt_min": -3e6, "sel_before": 0.0,
+                   "sello_min_pulse": 0.02, "pl_pulse": 8.4, "pl_idle": 0.01, "pl_u_max": 0.07, "wl_idle": 0.0,
+                   "pl_ign1": 0.0, "busy_ign1": 0.0, "rdg_pulse": 0.0, "busy_bvalid": 0.0, "pl_bvalid": 0.0,
+                   "busy_skew0": 0.0, "pl_skew0": 0.0, "pl_skew2": 0.0, "xlok1": 0.0, "xlok2": 0.0,
+                   "dall_max_1": 0.0, "dout5_3": 3.3, "doth_max_3": 0.0, "dall_max_4": 0.0, "dout5_5": 3.3,
+                   "doth_max_5": 0.0, "dout5_6": 3.3, "doth_max_6": 0.0, "dout5_8": 3.3, "doth_max_8": 0.0,
+                   "busy_skew2": 3.3, "lat_open_r": 3e-9, "lat_close_r": 11e-9, "lat_open_p": 3e-9,
+                   "lat_close_p": 11e-9})
+    for k in range(2, len(bench.RD_EDGES) + 1):
+        values[f"trd_{k}"] = 3e-6
+    return request, limits, values
+
+
+class Design(unittest.TestCase):
+    def test_generator_reproduces_the_committed_sources(self):
+        out = subprocess.run([sys.executable, "-I", str(GEN), "--check"], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_structure_check_passes_and_reads_the_records(self):
+        check.failures.clear()
+        self.assertEqual(check.main(), 0, check.failures)
+        self.assertEqual((ROOT / "design/netlists/compact_macro.spice").read_text().splitlines()[3].split()[2:],
+                         TOP_PORTS)
+        bias = (ROOT / "spec/compact-macro-bias-decision.md").read_text()
+        self.assertIn("Three equal 80 sections", bias)
+        self.assertIn("three 40 sections", bias)
+        self.assertIn("One global string of four 300 sections", bias)
+
+    def test_structure_check_catches_a_shared_plate_and_a_bad_decode(self):
+        text = (ROOT / "design/netlists/compact_periphery.spice").read_text()
+        self.assertEqual(check.main(), 0, check.failures)
+        rows = text.splitlines()
+        hit = next(i for i, ln in enumerate(rows) if ln.startswith("Xwd_0_1 "))
+        rows[hit] = rows[hit].replace(" PL_0_1 ", " PL_0_0 ")
+        check.cache.clear()
+        check.failures.clear()
+        original = check.read
+        check.read = lambda name: "\n".join(rows) if name == "compact_periphery" else original(name)
+        try:
+            self.assertEqual(check.main(), 1)
+            self.assertTrue(any("share a plate" in f for f in check.failures), check.failures)
+        finally:
+            check.read = original
+        dec = original("compact_decode").splitlines()
+        hit = next(i for i, ln in enumerate(dec) if ln.startswith("Xn_row_7 "))
+        dec[hit] = dec[hit].replace(" P0B_7 ", " P0B_6 ")
+        check.cache.clear()
+        check.failures.clear()
+        check.read = lambda name: "\n".join(dec) if name == "compact_decode" else original(name)
+        try:
+            self.assertEqual(check.main(), 1)
+            self.assertTrue(any("decodes to rows" in f for f in check.failures), check.failures)
+        finally:
+            check.read = original
+            check.cache.clear()
+
+    def test_slew_stage_and_state_bit_are_built_as_designed(self):
+        slew = (ROOT / "design/netlists/cm_slew.spice").read_text()
+        self.assertEqual(slew.count("L=24u"), 2)                     # two 24 um NMOS in series
+        self.assertIn("L=16u", slew)
+        self.assertIn("cap_mim_2f0_m4m5_noshield c_width=5u c_length=10u", slew)   # 100 fF
+        bit = (ROOT / "design/netlists/cm_bit.spice").read_text()
+        self.assertIn("Xq VDD VSS NB Q cm_inv", bit)                  # Q is the storage node, buffered
+        ctl = (ROOT / "design/netlists/compact_control.spice").read_text()
+        for name in ("Xbit_pact", "Xbit_ract", "Xbit_pendp", "Xbit_pendr", "Xbit_rel1"):
+            self.assertIn(f"\n{name} ", ctl)
+        self.assertEqual(sum(ln.startswith("Xi_pdp") for ln in ctl.splitlines()), bench_edge_stages())
+        self.assertIn("XRsello ", ctl)
+
+
+def bench_edge_stages():
+    return 40
+
+
+class Deck(unittest.TestCase):
+    def setUp(self):
+        self.body, self.request, self.limits = bench.deck("typical", VARIANT, "batch", [27, 125])
+
+    def test_request_covers_the_corners_grid_and_zips_the_supplies(self):
+        grid = self.request["corners"]
+        self.assertEqual(grid["process"][0]["sections"], ["typical", "moscap_typical", "res_typical", "diode_typical"])
+        self.assertEqual(grid["temperature_c"], [27, 125])
+        self.assertEqual(grid["supply_v"], {"vdd": [3.0, 3.0, 3.6, 3.6, 3.3], "vpp": [8.09, 8.75, 8.09, 8.75, 8.5]})
+        self.assertEqual(len(bench.planned(self.request)), 10)
+        self.assertEqual(self.request["analysis"], {"kind": "tran", "args": "10n 112u"})
+        self.assertEqual(self.request["options"]["require_pdk_match"], True)
+        self.assertEqual(self.request["netlist"], "body.spice")
+
+    def test_every_committed_block_is_instantiated_once_where_meant(self):
+        lines = self.body.splitlines()
+        for inst, block in (("Xctl", "compact_control"), ("Xdec", "compact_decode"), ("Xcas", "compact_cas"),
+                            ("Xpd_s", "compact_predecoder"), ("Xpd_u", "compact_predecoder"),
+                            ("Xwd_s", "compact_word_driver"), ("Xwd_u", "compact_word_driver"),
+                            ("Xbl_s", "compact_bl_driver"), ("Xbl_i", "compact_bl_driver"),
+                            ("Xbl_o", "compact_bl_driver"), ("Xbank", "compact_sense")):
+            found = [ln for ln in lines if ln.startswith(inst + " ")]
+            self.assertEqual(len(found), 1, inst)
+            self.assertTrue(found[0].endswith(" " + block), found[0])
+        for sub in bench.NETLISTS:
+            self.assertIn(f'.include "{sub}.spice"', lines)
+        self.assertEqual(sum(ln.startswith("Xoffsw_") for ln in lines), 14)   # 7 off switches per live SIN
+        self.assertEqual(sum(ln.startswith("Ecopy") for ln in lines), 21)     # the other bits follow sin_i
+
+    def test_the_selected_word_and_column_are_the_records_addresses(self):
+        lines = self.body.splitlines()
+        pd = next(ln for ln in lines if ln.startswith("Xpd_s "))
+        self.assertIn(f" rowsel_{bench.R_SEL} ", pd)                 # row = A[8:3]
+        self.assertIn(" gsel_4 gsel_5 gsel_6 gsel_7 ", pd)           # block 1 holds groups 4 to 7
+        wd = next(ln for ln in lines if ln.startswith("Xwd_s "))
+        self.assertIn(f" sel_s_{bench.G_SEL - 4} ", wd)              # its second group
+        bl = next(ln for ln in lines if ln.startswith("Xbl_s "))
+        self.assertIn(f" gsel_{bench.G_SEL} bitsel_{bench.B_SEL} ", bl)
+        self.assertEqual(bench.A_PROG, bench.R_SEL * 8 + bench.G_SEL)
+        self.assertIn(" wl pl compact_word_driver", wd)
+        self.assertIn("Xbit cn wl bl 0", "\n".join(lines))           # the addressed cell on that word line
+
+    def test_replicas_and_supply_senses(self):
+        lines = self.body.splitlines()
+        for card in ("Vufeed vpp urail 0", "Fbank vpp 0 Vufeed 510", "Vucasg cas ucasg 0", "Fcas cas 0 Vucasg 510",
+                     "Vfeed vpp srail 0", "Vbleeder vpp casvpp 0",
+                     "Btotal total 0 V='i(vfeed)+511*i(vufeed)+i(vbleeder)'", "Fpeer pl 0 Vpeerpl 20",
+                     "Fcol bl 0 Vcolbl 62", "Cblcap bl 0 300f"):
+            self.assertIn(card, lines)
+        self.assertIn(f"Vgfil gfil 0 PWL(0u 0 37.5u 0 37.51u {1 / bench.RF_TAIL:g})", lines)
+
+    def test_the_interlock_and_dout_probes(self):
+        lines = self.body.splitlines()
+        self.assertIn("Bxlok1 xlok1 0 V='v(pl)>1 ? v(rdg) : 0'", lines)
+        self.assertIn("Bxlok2 xlok2 0 V='v(rdg)>1 ? v(prel) : 0'", lines)
+        self.assertTrue(any(ln.startswith("Bdall dall 0 V=") and ln.count("v(dout_") == 22 for ln in lines))
+        self.assertTrue(any(ln.startswith("Bdoth doth 0 V=") and "v(dout_5)" not in ln for ln in lines))
+
+    def test_measurements_carry_the_screens_and_the_delay_on_both_clauses(self):
+        spice = {m["name"]: m["spice"] for m in self.request["measurements"]}
+        self.assertEqual(self.limits["wd_s_Mshift_ds"], 10.0)
+        self.assertEqual(self.limits["wd_s_Mshift_gs"], 4.0)
+        self.assertEqual(self.limits["wd_s_Rfeedr2_bc"], 6.0)
+        self.assertEqual(self.limits["pl_idle"], 0.3)
+        self.assertNotIn("castop_v", self.limits)                    # the MIM has no screen
+        self.assertEqual(self.limits["s_sel_MNO_ds"], 6.0)
+        for name in ("trd_1", "trd_7", "trel", "tbry_p", "lat_close_r", "sel_rise"):
+            self.assertEqual(spice[name].count("TD="), 2, spice[name])
+        self.assertIn("MAX v(cas_Ccastop_ab)", spice["castop_v"])
+        self.assertIn("MAX v(cas_Ccasbot_ab)", spice["casbot_v"])
+
+    def test_supplies_are_named_for_klt_and_start_at_zero(self):
+        lines = self.body.splitlines()
+        self.assertIn("Vdd vddraw 0 DC 3.3", lines)                  # the supply_v key is `vdd`
+        self.assertIn("Vpp vppraw 0 DC 8.5", lines)                  # and `vpp`
+        self.assertIn("Vpup pup 0 PWL(0u 0 2u 1)", lines)
+        self.assertIn("Srail drive vpp connected 0 connect", lines)  # VPP floating
+
+
+class Grading(unittest.TestCase):
+    def request(self):
+        request, limits, values = passing_values()
+        return request, limits, values
+
+    def result(self, values_by_corner):
+        return {"corners": [corner(*c) for c in values_by_corner], "environment": {}}
+
+    def test_a_passing_corner(self):
+        request, limits, values = self.request()
+        rows = bench.decode(request, limits, self.result([("typical", 27, 3.3, 8.5, values)]), "local")
+        self.assertEqual([r["status"] for r in rows], ["missing"] * 4 + ["pass"])
+
+    def test_every_planned_corner_stays_with_missing_ones(self):
+        request, limits, values = self.request()
+        rows = bench.decode(request, limits, self.result([("typical", 27, 3.3, 8.5, values)]), "local")
+        self.assertEqual([r["status"] for r in rows], ["missing"] * 4 + ["pass"])   # (3.3, 8.5) is planned last
+
+    def test_over_fail_and_incomplete(self):
+        request, limits, values = self.request()
+        over = dict(values, wd_s_Mshift_ds=10.5)
+        failed = dict(values, dout5_3=0.0)
+        broken = dict(values, trd_1=15.5e-6)
+        fast = dict(values, sel_fall=100e-9)
+        incomplete = dict(values, pl_pulse=None)
+        request["corners"]["process"] = [{"name": "typical", "sections": []}]
+        rows = bench.decode(request, limits, self.result([
+            ("typical", 27, 3.0, 8.09, over), ("typical", 27, 3.0, 8.75, failed), ("typical", 27, 3.6, 8.09, broken),
+            ("typical", 27, 3.6, 8.75, fast), ("typical", 27, 3.3, 8.5, incomplete)]), "local")
+        self.assertEqual([r["status"] for r in rows], ["over", "fail", "fail", "fail", "incomplete"])
+        self.assertEqual(rows[0]["over"], ["wd_s_Mshift_ds"])
+        self.assertIn("the programmed bit did not read 1 after the pulse", rows[1]["failed"])
+        self.assertTrue(any("15 us" in f for f in rows[2]["failed"]))
+        self.assertTrue(any("under 200 ns" in f for f in rows[3]["failed"]))
+
+    def test_a_repeated_corner_is_refused(self):
+        request, limits, values = self.request()
+        with self.assertRaises(ValueError):
+            bench.decode(request, limits, self.result([("typical", 27, 3.3, 8.5, values),
+                                                       ("typical", 27, 3.3, 8.5, values)]), "local")
+
+    def test_an_unverified_batch_keeps_its_corners_without_values(self):
+        request, limits, values = self.request()
+        result = self.result([("typical", 27, 3.3, 8.5, values)])
+        result["environment"] = {"remote": {"fleet": [{"worker_environment": {"pdk_stamp_comparison": {"status": "mismatch"}}}]}}
+        rows = bench.decode(request, limits, result, "batch")
+        self.assertEqual(rows[0]["status"], "unverified")
+        self.assertNotIn("values", rows[0])
+
+
+class Record(unittest.TestCase):
+    def test_render_names_every_planned_corner_and_the_extremes(self):
+        request, limits, values = passing_values()
+        fast = dict(values, trd_1=1.5e-6, sel_rise=300e-9, sel_fall=250e-9)
+        request["corners"]["temperature_c"] = [27, 125]
+        request["corners"]["process"] = [{"name": "typical", "sections": []}]
+        rows = bench.decode(request, limits, {"corners": [corner("typical", 27, 3.3, 8.5, values),
+                                                            corner("typical", 125, 3.6, 8.75, fast)],
+                                               "environment": {}}, "local")
+        rows = [{**r, "process": ("ff" if r["temp"] == 125 else r["process"])} for r in rows]
+        prov = {"run": "x", "backend": "batch", "klt": "k", "revision": "r" * 40, "driver": "d" * 64, "dirty": False,
+                "processes": ["typical"], "models": {}, "netlists": {}, "supplies": bench.SUPPLIES,
+                "temperatures_c": [27, 125], "variant_dir": VARIANT}
+        text = record.render(prov, {}, rows, [])
+        self.assertIn("| pass | 2 |", text)
+        self.assertIn("| `t_RD` read 1 | 1.50 | ff 125 °C 3.6/8.75 V | 3.00 | typical 27 °C 3.3/8.5 V |", text)
+        self.assertIn("| typical 27 °C 3/8.09 V | missing |", text)
+        self.assertIn("| `t_REL`, PROG fall to `BUSY` low | 2.60 |", text)
+        self.assertIn("| typical 27 °C 3.3/8.5 V | pass |", text)
+        self.assertIn("| Tightest pair |", text)
+
+    def test_record_says_when_the_committed_netlists_changed(self):
+        request, limits, values = passing_values()
+        rows = bench.decode(request, limits, {"corners": [corner("typical", 27, 3.3, 8.5, values)],
+                                               "environment": {}}, "local")
+        prov = {"run": "x", "backend": "batch", "klt": "k", "revision": "r" * 40, "driver": "d" * 64, "dirty": True,
+                "processes": ["typical"], "models": {}, "netlists": {}, "supplies": bench.SUPPLIES,
+                "temperatures_c": [27], "variant_dir": VARIANT}
+        text = record.render(prov, {}, rows, ["committed netlists changed since the run: ['compact_control.spice']"])
+        self.assertIn("**changed since**", text)
+        self.assertIn("the tree was dirty", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
