@@ -73,8 +73,11 @@ T_RD_LIMIT, T_BRY_LIMIT, T_REL_LIMIT = 15e-6, 1e-6, 1e-6
 T_DOUT_LEAD = 50e-9                           # DOUT may change this long before BUSY falls, no more
 T_SU_PROV, T_H_PROV = 100e-9, 20e-9           # organization record section 4.4, provisional
 HIGH_V = 2.0
+#: Before breakdown: the returned line's ceiling in V, and as fractions of VDD the inhibited
+#: line's floor and how far its cell's oxide bias sits under the addressed cell's.
+RETURN_MAX_V, INHIBIT_MIN, INHIBIT_RELIEF = 0.3, 0.5, 0.25
 #: Ceilings on the protocol's own readings, in V: a breach is a failed check, not device overstress.
-PROTOCOL_MAX = {"pl_idle": 0.3, "pl_u_max": 0.3, "wl_idle": 0.3,
+PROTOCOL_MAX = {"pl_rel": 0.3, "pl_idle": 0.3, "pl_u_max": 0.3, "wl_idle": 0.3,
                 **dict.fromkeys(("pl_ign1", "busy_ign1", "rdg_pulse", "busy_bvalid", "pl_bvalid", "busy_skew0",
                                  "pl_skew0", "pl_skew2", "xlok1", "xlok2", "dall_max_1", "doth_max_3",
                                  "doth_max_5", "doth_max_6", "doth_max_8",
@@ -426,6 +429,14 @@ def protocol_probes(measure):
     measure("wl_pulse", f"MAX v(wl) FROM={p0 + 0.5:g}u TO={FORM_AT:g}u")
     measure("bl_pulse", f"MAX v(bl) FROM={p0 + 0.5:g}u TO={FORM_AT:g}u")
     measure("inh_pulse", f"MAX v(inh) FROM={p0 + 0.5:g}u TO={FORM_AT:g}u")
+    # Selection and inhibition as they stand before the filament is forced.
+    lines.append("Boxpeer oxpeer 0 V='v(peerpl)-v(cp)'")
+    measure("inh_min", f"MIN v(inh) FROM={p0 + 1:g}u TO={FORM_AT - 0.1:g}u")
+    measure("ox_sel_pre", f"FIND v(ox) AT={FORM_AT - 0.1:g}u")
+    measure("ox_peer_pre", f"FIND v(oxpeer) AT={FORM_AT - 0.1:g}u")
+    # The program handshake: BUSY over the whole pulse, and the plate as BUSY falls.
+    measure("busy_min_pulse", f"MIN v(busy) FROM={p0 + T_BRY_LIMIT * 1e6:g}u TO={p1:g}u")
+    measure("pl_rel", f"FIND v(pl) WHEN v(busy)={EDGE_V:g} FALL=1 TD={p1:g}u")
     measure("pl_idle", f"MAX v(pl) FROM={p1 + 7:g}u TO={END:g}u")
     measure("pl_u_max", f"MAX v(upl) FROM=0 TO={END:g}u")
     measure("wl_idle", f"MAX v(wl) FROM={p1 + 7:g}u TO={RD_EDGES[2] - 0.1:g}u")
@@ -487,7 +498,16 @@ def electrical(v, vdd, vpp):
     # BUSY rises after the request and falls after it rose.
     checks += [(f"BUSY did not rise then fall for read {k}",
                 not 0 < v[f"tbry_{k}"] <= T_BRY_LIMIT or v[f"trd_{k}"] <= v[f"tbry_{k}"]) for k in reads]
-    checks += [("BUSY did not rise then fall for the program pulse", v["tbry_p"] <= 0 or v["trel"] <= 0)]
+    # Both edges belong to this pulse: an edge borrowed from a later read is out of range.
+    checks += [("BUSY did not rise then fall for the program pulse",
+                not 0 < v["tbry_p"] <= T_BRY_LIMIT or not 0 < v["trel"] <= T_REL_MAX_US * 1e-6
+                or v["busy_min_pulse"] < HIGH_V)]
+    checks += [
+        ("the addressed bit line was not returned during the pulse", v["bl_pulse"] > RETURN_MAX_V),
+        ("the unaddressed bit line was not inhibited during the pulse", v["inh_min"] < INHIBIT_MIN * vdd),
+        ("the inhibited cell saw the addressed cell's oxide bias",
+         v["ox_sel_pre"] - v["ox_peer_pre"] < INHIBIT_RELIEF * vdd),
+    ]
     checks += [(f"DOUT did not change just before BUSY fell ({edge})", not 0 <= v[f"tdout_{edge}"] <= T_DOUT_LEAD)
                for edge in ("rise", "fall")]
     checks += [
@@ -538,6 +558,16 @@ def grade_corner(c, request, limits, backend):
     return row
 
 
+def attested_models(env):
+    """``match`` only if every job's executed model library was compared and matched."""
+    remote = env.get("remote") or {}
+    for entry in remote.get("fleet") or [remote]:
+        status = ((entry or {}).get("models_lib_comparison") or {}).get("status", "missing")
+        if status != "match":
+            return f"models-{status}"
+    return "match"
+
+
 def decode(request, limits, result, backend):
     rows = {k: {"process": k[0], "temp": k[1], "vdd": k[2], "vpp": k[3], "status": "missing"}
             for k in planned(request)}
@@ -552,7 +582,7 @@ def decode(request, limits, result, backend):
     if backend == "batch" and result["corners"]:
         state = bench.worker_pdk(result["environment"])
         if state == "match":
-            state = read.worker_models(result["environment"])
+            state = attested_models(result["environment"])
         if state != "match":
             rows = [dict({k: v for k, v in r.items() if k not in ("values", "over", "failed")},
                          status="unverified", worker_pdk=state) for r in rows]

@@ -341,9 +341,10 @@ Xn_seenr VDD VSS RD RD_D SEEN_RN cm_nor2
 Xi_seenr VDD VSS SEEN_RN SEEN_R cm_inv
 Xn_seenp VDD VSS PROG PROG_D SEEN_PN cm_nor2
 Xi_seenp VDD VSS SEEN_PN SEEN_P cm_inv
-Xn_ignp VDD VSS BUSY SEEN_R IGN_PN cm_nor2
+Xlat_BUSY VDD VSS BUSY ENLB ENL LBUSY cm_dlat
+Xn_ignp VDD VSS LBUSY SEEN_R IGN_PN cm_nor2
 Xi_ignp VDD VSS IGN_PN IGN_P cm_inv
-Xn_ignr VDD VSS BUSY SEEN_P IGN_RN cm_nor2
+Xn_ignr VDD VSS LBUSY SEEN_P IGN_RN cm_nor2
 Xi_ignr VDD VSS IGN_RN IGN_R cm_inv
 Xlat_A_0 VDD VSS A_0 AEN AENB LA_0 cm_dlat
 Xlat_A_1 VDD VSS A_1 AEN AENB LA_1 cm_dlat

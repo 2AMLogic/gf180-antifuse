@@ -274,9 +274,12 @@ Rules:
 3. After `t_SU` raise `RD`. The request is accepted if `BUSY` is low and
    `PROG` is low; `BUSY` rises within `t_BRY`.
 4. `BUSY` falls within `t_RD` of the accepted edge. From then `DOUT` holds
-   the word until the next read completes.
+   the word until the next read completes. `DOUT` changes to the new word
+   just before that falling edge of `BUSY`, at most `t_DO` ahead of it and
+   never after it.
 5. Lower `RD` before the next request. `DOUT` may be taken any time between
-   this falling edge of `BUSY` and the next read's.
+   this falling edge of `BUSY` and `t_DO` before the next read's: the old word
+   is not held up to the next falling edge itself.
 
 Rules:
 
@@ -303,6 +306,7 @@ Rules:
 | `t_RD` | accepted `RD` edge to `BUSY` falling, read | at most 15 µs at every corner of `sim/harness/corners.py`, with `VDD` at 3.0 to 3.6 V and `VPP` off and on | target |
 | `t_SU` | `A`, `B` stable before an accepted edge | at least 100 ns | provisional; #932's periphery samples them 2 to 3 ns after the edge, so the figure stands as the controller's margin |
 | `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional, met: the sampling window closes 5 to 13 ns after the edge over 100 corners (#932) |
+| `t_DO` | `DOUT` changing to the new word ahead of the `BUSY` falling edge | 0 to 50 ns | provisional; 2.8 to 5.5 ns at two local single corners (#932), not yet over the grid |
 | `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional, met: 3.4 to 9.6 ns over 100 corners (#932) |
 | `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 1 µs | provisional; **not met**: 1.6 to 7.9 µs over 100 corners (#932). The clamp waits for the slewed word select to fall, then 2.5 µs of RC for the driver to settle. The value is left provisional until that bench's read checks pass |
 | `t_SK` | skew within which two strobes count as rising together | none set | #932: the periphery's sampling window, 5 to 13 ns. Inside it neither strobe is to be accepted; the bench's simultaneous-edge case is still accepted at every corner, an open defect |

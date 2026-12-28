@@ -38,7 +38,9 @@ def passing_values():
     values.update({name: 1.0 for name, lim in limits.items() if lim is not None and lim >= 4.0})
     values.update({"trd_1": 3e-6, "tbry_r": 5e-9, "tbry_p": 5e-9, "trel": 2.6e-6, "sel_rise": 500e-9,
                    "sel_fall": 330e-9, "sel_ddt_max": 5e6, "sel_ddt_min": -3e6, "sel_before": 0.0,
-                   "sello_min_pulse": 0.02, "pl_pulse": 8.4, "pl_idle": 0.01, "pl_u_max": 0.07, "wl_idle": 0.0,
+                   "sello_min_pulse": 0.02, "pl_pulse": 8.4,
+                   "busy_min_pulse": 3.2, "pl_rel": 0.0, "bl_pulse": 0.0, "inh_min": 2.6,
+                   "ox_sel_pre": 8.5, "ox_peer_pre": 6.9, "pl_idle": 0.01, "pl_u_max": 0.07, "wl_idle": 0.0,
                    "pl_ign1": 0.0, "busy_ign1": 0.0, "rdg_pulse": 0.0, "busy_bvalid": 0.0, "pl_bvalid": 0.0,
                    "busy_skew0": 0.0, "pl_skew0": 0.0, "pl_skew2": 0.0, "xlok1": 0.0, "xlok2": 0.0,
                    "dall_max_1": 0.0, "dout5_3": 3.3, "doth_max_3": 0.0, "dnew_max_4": 0.0, "tdout_rise": 5e-9, "tdout_fall": 5e-9, "busy_ign0": 0.0, "pl_ign0": 0.0, "pl_again": 0.0,
@@ -323,6 +325,45 @@ class Grading(unittest.TestCase):
                             ("tdout_rise", -1e-9)):
             broken = [n for n, bad in bench.electrical(dict(values, **{name: value}), 3.3, 8.5) if bad]
             self.assertEqual(len(broken), 1, (name, broken))
+
+    def test_a_disabled_inhibit_and_a_missing_program_handshake_fail(self):
+        _, _, values = self.request()
+        for changes, message in (
+                ({"inh_min": 0.0, "ox_peer_pre": 8.5}, "not inhibited"),
+                ({"ox_peer_pre": 8.5}, "oxide bias"),
+                ({"bl_pulse": 2.0}, "not returned"),
+                # BUSY dead during the pulse: both edges come from the next read.
+                ({"tbry_p": 12e-6, "trel": 11.7e-6, "busy_min_pulse": 0.0}, "rise then fall for the program pulse")):
+            broken = [n for n, bad in bench.electrical(dict(values, **changes), 3.3, 8.5) if bad]
+            self.assertTrue(any(message in n for n in broken), (changes, broken))
+
+    def test_a_batch_worker_without_an_attested_model_is_unverified(self):
+        request, limits, values = self.request()
+        stamp = {"pdk_stamp_comparison": {"status": "match"}}
+        for models, expected in ((None, "unverified"), ({"status": "not_comparable"}, "unverified"),
+                                 ({"status": "mismatch"}, "unverified"), ({"status": "match"}, "pass")):
+            result = self.result([("typical", 27, 3.3, 8.5, values)])
+            entry = {"worker_environment": stamp, "models_lib_comparison": models}
+            result["environment"] = {"remote": {"fleet": [entry]}}
+            rows = bench.decode(request, limits, result, "batch")
+            self.assertEqual(rows[-1]["status"], expected, models)
+
+    def test_structure_check_holds_every_control_pin_and_the_busy_capture(self):
+        original = check.read
+        for block, edit, message in (
+                ("compact_periphery", lambda t: re.sub(r"(?m)^(Xctl [^\n]*) RDY ", r"\1 VSS ", t),
+                 "the control's RDY is on VSS"),
+                ("compact_control", lambda t: t.replace("LBUSY SEEN_R IGN_PN", "BUSY SEEN_R IGN_PN"),
+                 "does not take the captured BUSY")):
+            check.cache.clear()
+            check.failures.clear()
+            check.read = lambda name, block=block, edit=edit: edit(original(name)) if name == block else original(name)
+            try:
+                self.assertEqual(check.main(), 1, block)
+                self.assertTrue(any(message in f for f in check.failures), check.failures)
+            finally:
+                check.read = original
+                check.cache.clear()
 
     def test_a_repeated_corner_is_refused(self):
         request, limits, values = self.request()

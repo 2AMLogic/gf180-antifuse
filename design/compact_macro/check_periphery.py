@@ -364,9 +364,10 @@ def check_decode():
             fail(f"{PER}: LB_{i} is not from the control's latches")
     if dec.get("BVALID") != ctl.get("BVALID"):
         fail(f"{PER}: BVALID does not go from the decode to the control")
-    for p in ("PROG", "RD", "BUSY"):
+    # The bench wires its own control instance, so the committed one's whole pin map is held here.
+    for p in subckt(CTL)[0]:
         if ctl.get(p) != p:
-            fail(f"{PER}: the control's {p} is not the macro pin")
+            fail(f"{PER}: the control's {p} is on {ctl.get(p)}")
 
 
 def check_word_driver(spec):
@@ -559,9 +560,17 @@ def check_control():
         data, got = c[3], (c[4], c[5])
         want_en = ("DEN", "DENB") if data.startswith("DO_") else \
             ("BUSY_B", "BUSY_I") if data.startswith("DHOLD_") else \
-            ("ENL", "ENLB") if data.startswith("IGN_") else ("AEN", "AENB")
+            ("ENL", "ENLB") if data.startswith("IGN_") else \
+            ("ENLB", "ENL") if data == "BUSY" else ("AEN", "AENB")
         if got != want_en:
             fail(f"{CTL}: latch {c[0]} holds {data} but takes {got[0]}/{got[1]}, expected {want_en[0]}/{want_en[1]}")
+    # Eligibility is BUSY at the request edge, not as it is when the window closes.
+    if dlat.get("BUSY") != "LBUSY":
+        fail(f"{CTL}: BUSY is not captured at the request edge onto LBUSY")
+    for x, other in (("p", "SEEN_R"), ("r", "SEEN_P")):
+        flag = by_name(CTL).get(f"xn_ign{x}")
+        if flag is None or flag[3:5] != ["LBUSY", other]:
+            fail(f"{CTL}: ignore flag {flag} does not take the captured BUSY and {other}")
     gate = by_name(CTL).get("xn_aen")
     if gate is None or gate[-1].lower() != "cm_nor2" or gate[3:6] != ["ENLB", "BUSY_I", "AEN"]:
         fail(f"{CTL}: the address latch enable is {gate}, not the request window while BUSY is low")

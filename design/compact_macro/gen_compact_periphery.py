@@ -679,8 +679,11 @@ def gen_control() -> tuple[str, str]:
     # the request edge, so a strobe that was high at the edge and fell since is still seen.
     or2("seenr", "RD", "RD_D", "SEEN_R")
     or2("seenp", "PROG", "PROG_D", "SEEN_P")
-    or2("ignp", "BUSY", "SEEN_R", "IGN_P")
-    or2("ignr", "BUSY", "SEEN_P", "IGN_R")
+    # BUSY as it was at the request edge: this latch follows the pin between windows and shuts
+    # as one opens, so BUSY falling inside the window does not make the edge eligible.
+    cell(s, "cm_dlat", "Xlat_BUSY", *pl.slot(), VDD="VDD", VSS="VSS", D="BUSY", EN="ENLB", ENB="ENL", Q="LBUSY")
+    or2("ignp", "LBUSY", "SEEN_R", "IGN_P")
+    or2("ignr", "LBUSY", "SEEN_P", "IGN_R")
     for i, n in enumerate([f"A_{k}" for k in range(9)] + [f"B_{k}" for k in range(5)] + ["IGN_P", "IGN_R"]):
         out = {"IGN_P": "LIGN_P", "IGN_R": "LIGN_R"}.get(n, "L" + n)
         # The address and B latches stay shut while an operation runs, so an ignored edge
