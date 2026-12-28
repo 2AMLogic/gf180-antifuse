@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -294,6 +295,26 @@ class Grading(unittest.TestCase):
         rows = record.decode(request, limits, result, "batch")
         self.assertEqual(rows[0]["status"], "unverified")
         self.assertNotIn("values", rows[0])
+
+    def test_worker_with_other_model_bytes_keeps_no_values(self):
+        def env(status):
+            return {"remote": {"fleet": [{"models_lib_comparison": {"status": "match"}},
+                                         {"models_lib_comparison": {"status": status}}]}}
+
+        with mock.patch.object(record.bench.bench, "worker_pdk", return_value="match"):
+            _, request, limits = bench.deck("typical", "dist", VARIANT, "batch", [27], ("typical", 27, 3.3, 0.0), False)
+            result = fake_result(request, lambda *c: self.values(request))
+            _, mc_request, mc_limits, mc_result = (None, *self.mc_case())
+            for status in ("match", "mismatch"):
+                result["environment"] = mc_result["environment"] = env(status)
+                for rows in (record.decode(request, limits, result, "batch"),
+                             record.bench.mc_rows(mc_request, mc_limits, mc_result, "batch")):
+                    kept = status == "match"
+                    self.assertEqual({r["status"] for r in rows}, {"pass" if kept else "unverified"})
+                    self.assertEqual(any("values" in r for r in rows), kept)
+            # A single job reports on ``remote`` itself.
+            result["environment"] = {"remote": {"models_lib_comparison": {"status": "mismatch"}}}
+            self.assertEqual(record.decode(request, limits, result, "batch")[0]["worker_pdk"], record.bench.MODELS_MISMATCH)
 
     def mc_case(self):
         body, request, limits = bench.deck("typical", "dist", VARIANT, "local", [27], ("typical", 27, 3.3, 0.0), True)
@@ -671,6 +692,64 @@ class Record(unittest.TestCase):
                 (d / record.COMPLETION).write_text(json.dumps(
                     {"request_sha256": record.submitted_digests(request)[1], "remote": {"fleet": [{"job_id": JOB}]}}))
                 self.assertEqual(loaded()[0], {"pass"})
+
+    def test_another_requests_report_is_not_decoded(self):
+        import gzip
+        import tempfile
+        from unittest import mock
+        name = "dist-typical"
+        for stopped in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / "20261227-000000-abcdef1"
+                plan, decks = self.stopped_run(root)
+                body, request, _ = decks[name]
+                if not stopped:   # ordinary loading needs every deck staged and reported
+                    for other, (other_body, other_request, _) in decks.items():
+                        bench.stage(root / other, other_body)
+                        (root / other / "request.json").write_text(json.dumps(other_request))
+                        (root / other / bench.SUBMIT_ERROR).write_text("{}")
+                    (root / name / bench.SUBMIT_ERROR).unlink()
+                else:
+                    bench.stage(root / name, body)
+                    (root / name / "request.json").write_text(json.dumps(request))
+                d = root / name
+                values = {m["name"]: 1.0 for m in request["measurements"]}
+                values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+                good = fake_result(request, lambda *c: values)
+                good["environment"] = report_env(d)
+                # The same SPICE body run at a temperature this plan lacks, under its own job.
+                foreign = json.loads(json.dumps(good))
+                for c in foreign["corners"]:
+                    c["temperature_c"] = 999
+                foreign["environment"]["remote"] = {"job_id": "klt-sim-ffffffffffff"}
+                (d / record.REPORT).write_bytes(gzip.compress(json.dumps(foreign).encode()))
+                other = json.loads(json.dumps(request))
+                other["corners"]["temperature_c"] = [999]
+
+                def loaded():
+                    with mock.patch.object(record, "read_provenance", return_value=plan):
+                        _, results, _, _, hashes, _ = record.load(root, None, stopped=stopped)
+                    rows = [r for r in results["dist"] if r["process"] == "typical"]
+                    return [r["status"] for r in rows], hashes[name][1]
+
+                submit_receipt(d, other, job="klt-sim-ffffffffffff")
+                statuses, note = loaded()
+                self.assertEqual(statuses, ["unverified"] * len(statuses))
+                self.assertTrue(statuses and note.startswith(record.UNBOUND), note)
+                # A stopped run takes klt's own copy when that is the one the receipt names.
+                if stopped:
+                    (d / ".work").mkdir(exist_ok=True)
+                    (d / record.RAW_REPORT).write_text(json.dumps(good))
+                    submit_receipt(d, request)
+                    statuses, note = loaded()
+                    self.assertEqual(set(statuses), {"pass"})
+                    self.assertTrue(note.endswith(record.RAW_REPORT), note)
+                # A report that does answer the request is still held to the planned corners.
+                foreign["environment"]["remote"] = {"job_id": JOB}
+                (d / record.REPORT).write_bytes(gzip.compress(json.dumps(foreign).encode()))
+                submit_receipt(d, request)
+                with self.assertRaisesRegex(ValueError, "unplanned corner"):
+                    loaded()
 
     def test_report_must_show_the_submitted_sense_netlists(self):
         import tempfile

@@ -134,18 +134,20 @@ def finalize_stopped(root, provenance, paths):
         report.write_once(d / bench.SUBMIT_ERROR, json.dumps({"error": None, "diagnostic": why}, indent=2))
 
 
-def read_deck_report(d, stopped):
+def read_deck_report(d, stopped, bound):
     """``(report, path read, status, note)`` of one deck's saved results.
 
-    The driver's compressed copy comes first. A stopped run falls back to klt's
-    own copy when that one is absent or unreadable; the caller holds either to
-    the same identity, backend and worker PDK checks. With no usable report,
-    ``status`` and ``note`` say what the record lists instead.
+    The driver's compressed copy comes first. A stopped run also reads klt's own
+    copy, and takes the first of the two that ``bound`` (``report -> bool``)
+    ties to the planned request; the caller holds it to the same identity,
+    backend and worker checks. If neither is tied to it, the first readable one
+    stands. With no usable report, ``status`` and ``note`` say what the record
+    lists instead.
     """
     saved, raw = d / REPORT, d / RAW_REPORT
     if not stopped:   # the driver may still be writing: anything unreadable is an error
         return report.read_report(saved), saved, None, None
-    unread = []
+    first, unread = None, []
     for path in (saved, raw):
         if not path.is_file():
             continue
@@ -154,10 +156,16 @@ def read_deck_report(d, stopped):
         except (OSError, EOFError, ValueError, zlib.error):
             result = None
         if isinstance(result, dict) and klt.error_of(result):
-            return None, None, "missing", f"klt reported an error; {path.relative_to(d)} {deck_runner.sha256(path)}"
-        if isinstance(result, dict) and "environment" in result and "corners" in result:
-            return result, path, None, None
-        unread.append(f"{path.relative_to(d)} {deck_runner.sha256(path)}")
+            note = f"klt reported an error; {path.relative_to(d)} {deck_runner.sha256(path)}"
+            first = first or (None, None, "missing", note)
+        elif isinstance(result, dict) and "environment" in result and "corners" in result:
+            if bound(result):
+                return result, path, None, None
+            first = first or (result, path, None, None)
+        else:
+            unread.append(f"{path.relative_to(d)} {deck_runner.sha256(path)}")
+    if first:
+        return first
     if unread:
         return None, None, "unverified", "; ".join([UNREADABLE, *unread])
     return None, None, "missing", "no report"
@@ -252,7 +260,8 @@ def load(root, paths, stopped=False):
         if marker and not (d / REPORT).is_file() and not (stopped and (d / RAW_REPORT).is_file()):
             result, source, status, note = None, None, "missing", "no report"
         else:
-            result, source, status, note = read_deck_report(d, stopped)
+            result, source, status, note = read_deck_report(
+                d, stopped, lambda r: request_established(d, request, r["environment"]))
         if result is None:
             note = f"{note}; {marker}" if marker else note
             hashes[name] = (deck_runner.sha256(d / "body.spice"), note)
@@ -271,25 +280,30 @@ def load(root, paths, stopped=False):
         if env["netlist_sha256"] != deck_runner.sha256(d / "body.spice"):
             raise ValueError(f"{name} netlist hash mismatch")
         check_netlist_closure(env, provenance["netlists"], name)
-        if env.get("engine_version"):
-            versions.add(env["engine_version"])
         sha = deck_runner.sha256(source)
         # Name the copy that was read when it is not the driver's save.
         read = sha if source.name == REPORT else f"{sha} {RAW_REPORT}"
         note = f"{read}; {marker}" if marker else read
-        rows = (decode if point is None else bench.mc_rows)(request, limits, result, provenance["backend"])
-        if not request_established(d, request, env):
-            # Planned rows stay counted; their readings do not.
-            rows = bench.bench.unverified(rows, UNBOUND)
+        grade = decode if point is None else bench.mc_rows
+        # Settle whose request a report answers before decoding it: another
+        # request's corners need not fit this plan.
+        established = request_established(d, request, env)
+        if established:
+            rows = grade(request, limits, result, provenance["backend"])
+            if env.get("engine_version"):
+                versions.add(env["engine_version"])
+            found = diagnostics(result)
+            if found:
+                warnings[name] = found
+        else:
+            # Planned rows stay counted; nothing is read from the report.
+            rows = bench.bench.unverified(grade(request, limits, {"corners": []}, provenance["backend"]), UNBOUND)
             note = f"{UNBOUND}; {note}"
         hashes[name] = (env["netlist_sha256"], note)
         if point is None:
             results[kind].extend(rows)
         else:
             mc[name] = rows
-        found = diagnostics(result)
-        if found:
-            warnings[name] = found
     return provenance, results, mc, sorted(versions), hashes, warnings
 
 

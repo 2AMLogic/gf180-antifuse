@@ -525,14 +525,33 @@ def planned(request):
             for v, a in zip(grid["supply_v"]["vdd"], grid["supply_v"]["vamp"])]
 
 
+#: A job's worker loaded model bytes other than the submitter's.
+MODELS_MISMATCH = "models_lib mismatch"
+
+
+def worker_models(env):
+    """``MODELS_MISMATCH`` if klt compared any job's executed model library with
+    the submitter's and found them different, else ``match``.
+
+    The worker's PDK revision stamp can match while its model file does not.
+    """
+    remote = env.get("remote") or {}
+    for entry in remote.get("fleet") or [remote]:
+        if ((entry or {}).get("models_lib_comparison") or {}).get("status") == "mismatch":
+            return MODELS_MISMATCH
+    return "match"
+
+
 def verified(rows, result, backend):
-    """Drop the values of a batch job whose worker PDK is not the submitter's.
+    """Drop the values of a batch job whose worker PDK or models are not the submitter's.
 
     A request that was never sent has no corners and no environment: its
     planned rows stay ``missing``.
     """
     if backend == "batch" and result["corners"]:
         state = bench.worker_pdk(result["environment"])
+        if state == "match":
+            state = worker_models(result["environment"])
         if state != "match":
             return bench.unverified(rows, state)
     return rows

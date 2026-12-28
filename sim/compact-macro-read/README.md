@@ -161,7 +161,8 @@ or out of margin. The reducer verifies the driver and the committed
 netlists against the run's provenance, regenerates every deck and request,
 checks the reported netlist hashes and that klt's include closure shows
 the submitted digest of each of the three sense netlists, counts a batch job's corners only when
-every worker's PDK stamp matches the submitter's, stores the raw files
+every worker's PDK stamp matches the submitter's and klt reports no model-library
+mismatch for any of its jobs, stores the raw files
 through the configured artifact broker and writes the record once. Without
 `--publish` it prints a preview.
 
@@ -190,7 +191,8 @@ report. A report's readings count only when klt's own
 `.work/batch-receipt.json` (or `batch-complete.json`) shows that its batch jobs
 were sent the planned request: the report does not record the analysis,
 measurements or Monte Carlo settings. Otherwise, and for any local report, its
-planned results are counted unverified. Every planned corner stays in the ledger. A run
+corners are not decoded and its planned results are counted unverified. A stopped
+run takes whichever of the two saved copies the receipt names. Every planned corner stays in the ledger. A run
 that lacks any planned corner or sample in margin says its claim is not
 established and supersedes nothing. Only the sense devices'
 pairs are graded, against 6 V; the MIM capacitor has no screen. The PDK's
