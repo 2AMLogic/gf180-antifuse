@@ -149,7 +149,11 @@ the input hashes, not the PDK revision): the recorded input hashes are compared
 with the checkout first, and the netlist snapshot is built from the very bytes
 that were hashed. Each driver keeps its own `plan()`, deck builders, provenance
 content and evidence rules and supplies them to the lifecycle as hooks, so a
-check added to the lifecycle holds for every deck in the family.
+check added to the lifecycle holds for every deck in the family. The same
+module's `finalize_stopped` is the one write-once policy the compact macro
+[yield](compact-macro-yield/README.md) and [disturb](compact-macro-disturb/README.md)
+reducers apply to a stopped driver's decks; each passes its own driver module
+and report digest name, so a change to what is skipped or written is made once.
 
 ## Evidence store (new runs)
 

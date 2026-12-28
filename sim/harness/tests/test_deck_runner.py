@@ -588,5 +588,109 @@ class DeckRunnerTest(unittest.TestCase):
             self.assertEqual(self.real_klt_version(self.runner), "unknown")
 
 
+class FinalizeStoppedTest(unittest.TestCase):
+    """``finalize_stopped`` on a stand-in driver: what a stopped run's decks become, written once."""
+
+    UNSENT = {"error": None, "diagnostic": "the driver ended before this request was sent"}
+    REFUSAL = {"error": {"code": "batch_no_capacity"}, "diagnostic": ""}
+    PROCESSES = ("typical", "ff", "ss", "fs", "sf")
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name).resolve() / "run"
+        self.paths = SimpleNamespace(variant_dir="/models/gf180mcuD")
+        self.provenance = {"benches": ["one", "two"], "variant_dir": "/models/gf180mcuD", "backend": "batch",
+                           "temperatures_c": [27]}
+        self.bench = ModuleType("finalize_stopped_probe_driver")
+        self.bench.SUBMIT_ERROR = "submit-error.json"
+        self.bench.deck = mock.Mock(side_effect=self.deck)
+
+    def deck(self, process, kind, variant_dir, backend, temperatures, paths):
+        return f"* {kind} {process} {variant_dir} {backend} {temperatures}\n", {"kind": kind, "process": process}
+
+    def files(self):
+        return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def built(self):
+        """``(kind, process)`` of every deck the stand-in driver was asked to build, in order."""
+        return [(call.args[1], call.args[0]) for call in self.bench.deck.call_args_list]
+
+    def stopped(self):
+        """The decks a stopped driver leaves behind: one saved report, one refusal of its own, one staged request."""
+        saved = self.root / "one-typical"
+        for name, text in (("body.spice", "* saved\n"), ("request.json", '{"saved": true}'),
+                           ("report.json.gz", "gz"), ("report.json.sha256", "sha\n")):
+            R.write_once(saved / name, text)
+        refused = self.root / "one-ff"
+        for name, text in (("body.spice", "* refused\n"), ("request.json", '{"refused": true}'),
+                           ("submit-error.json", json.dumps(self.REFUSAL, indent=2))):
+            R.write_once(refused / name, text)
+        staged = self.root / "one-ss"
+        for name, text in (("body.spice", "* staged\n"), ("request.json", '{"staged": true}')):
+            R.write_once(staged / name, text)
+
+    def finalize(self, bench=None, report_digest="report.json.sha256"):
+        DR.finalize_stopped(self.root, self.provenance, self.paths, bench or self.bench, report_digest)
+
+    def test_a_saved_report_and_the_drivers_own_submit_error_are_left_as_they_are(self):
+        self.stopped()
+        before = self.files()
+        self.finalize()
+        after = self.files()
+        for name, data in before.items():
+            self.assertEqual(after[name], data, name)
+        self.assertNotIn("one-typical/submit-error.json", after)
+        self.assertEqual(self.built(), [("one", "fs"), ("one", "sf")] + [("two", p) for p in self.PROCESSES])
+        added = {f"{kind}-{process}/{name}" for kind, process in self.built() for name in ("body.spice", "request.json", "submit-error.json")}
+        self.assertEqual(set(after) - set(before), added | {"one-ss/submit-error.json"})
+
+    def test_a_staged_request_gets_only_the_unsent_marker(self):
+        self.stopped()
+        self.finalize()
+        after = self.files()
+        self.assertEqual(sorted(n for n in after if n.startswith("one-ss/")),
+                         ["one-ss/body.spice", "one-ss/request.json", "one-ss/submit-error.json"])
+        self.assertEqual(after["one-ss/submit-error.json"], json.dumps(self.UNSENT, indent=2).encode())
+        self.assertNotIn(("one", "ss"), self.built())
+
+    def test_an_absent_request_is_staged_by_the_drivers_deck_builder_as_the_driver_stages_it(self):
+        self.stopped()
+        self.finalize()
+        after = self.files()
+        for kind, process in self.built():
+            self.bench.deck.assert_any_call(process, kind, "/models/gf180mcuD", "batch", [27], self.paths)
+            body, request = self.deck(process, kind, "/models/gf180mcuD", "batch", [27], self.paths)
+            self.assertEqual(after[f"{kind}-{process}/body.spice"], body.encode())
+            self.assertEqual(after[f"{kind}-{process}/request.json"], json.dumps(request, indent=2).encode())
+            self.assertEqual(after[f"{kind}-{process}/submit-error.json"], json.dumps(self.UNSENT, indent=2).encode())
+        for name in ("request.json", "submit-error.json"):
+            self.assertFalse(after[f"two-fs/{name}"].endswith(b"\n"), name)
+
+    def test_repeating_writes_nothing_and_leaves_every_byte_as_it_was(self):
+        self.stopped()
+        self.finalize()
+        first = self.files()
+        with mock.patch.object(R, "write_once", side_effect=AssertionError("rewrote a finalized deck")) as write:
+            self.finalize()
+        write.assert_not_called()
+        self.assertEqual(self.files(), first)
+
+    def test_the_digest_and_the_marker_are_the_names_the_caller_passes(self):
+        R.write_once(self.root / "one-typical" / "report.json.sha256", "sha\n")
+        R.write_once(self.root / "one-ff" / "submit-error.json", "{}")
+        R.write_once(self.root / "one-ss" / "request.json", "{}")
+        other = ModuleType("finalize_stopped_probe_driver_other")
+        other.SUBMIT_ERROR, other.deck = "refused.json", self.bench.deck
+        self.finalize(bench=other, report_digest="report.json.md5")
+        after = self.files()
+        decks = [(kind, process) for kind in ("one", "two") for process in self.PROCESSES]
+        self.assertEqual({n for n in after if n.endswith("refused.json")}, {f"{k}-{p}/refused.json" for k, p in decks})
+        self.assertEqual([n for n in after if n.endswith("submit-error.json")], ["one-ff/submit-error.json"])
+        self.assertEqual(after["one-ff/submit-error.json"], b"{}")
+        self.assertEqual(self.built(), [d for d in decks if d != ("one", "ss")])
+        self.assertNotIn("one-ss/body.spice", after)
+
+
 if __name__ == "__main__":
     unittest.main()

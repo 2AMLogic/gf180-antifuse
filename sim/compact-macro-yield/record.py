@@ -85,31 +85,11 @@ def diagnostics(result):
     return out
 
 
-def finalize_stopped(root, provenance, paths):
-    """The driver has ended: every deck without a report is staged, if it never was, and marked unsent."""
-    for kind in provenance["benches"]:
-        for process in corners.MOS_CORNERS:
-            d = root / f"{kind}-{process}"
-            if (d / REPORT_DIGEST).is_file() or (d / bench.SUBMIT_ERROR).is_file():
-                continue
-            if not (d / "request.json").is_file():
-                body, request = bench.deck(
-                    process, kind, provenance["variant_dir"], provenance["backend"],
-                    provenance["temperatures_c"], paths,
-                )
-                report.write_once(d / "body.spice", body)
-                report.write_once(d / "request.json", json.dumps(request, indent=2))
-            report.write_once(
-                d / bench.SUBMIT_ERROR,
-                json.dumps({"error": None, "diagnostic": "the driver ended before this request was sent"}, indent=2),
-            )
-
-
 def load(root, paths, stopped=False):
     """Every bench's corner rows, with the decks regenerated and the reports' hashes checked."""
     provenance = read_provenance(root)
     if stopped:
-        finalize_stopped(root, provenance, paths)
+        deck_runner.finalize_stopped(root, provenance, paths, bench, REPORT_DIGEST)
     results = {kind: [] for kind in bench.KINDS}
     versions, hashes, warnings = set(), {}, {}
     for kind in provenance["benches"]:

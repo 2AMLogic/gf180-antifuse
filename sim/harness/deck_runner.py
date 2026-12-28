@@ -53,6 +53,13 @@ deck. The request is ``request<suffix>.json``, the report
 fleet's scratch ``.work/klt<suffix>``. Split decks expose ``request_suffixes`` so
 the runner can select their stored reports without rebuilding the deck.
 
+Outside that family, ``finalize_stopped`` is the one write-once policy the
+compact macro yield and disturb recorders (``sim/compact-macro-yield``,
+``sim/compact-macro-disturb``) apply to a stopped driver's decks, which those
+drivers stage one directory ``<kind>-<process>`` at a time. Each recorder
+passes its own driver module and the name of the report digest it keys on,
+so the skip conditions and the order of writes are changed here once.
+
 stdlib only; needs ``klt`` on PATH for a real submit.
 """
 
@@ -71,6 +78,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from harness import corners
 from harness import evidence_store as ES
 from harness import klt as K
 from harness import report as R
@@ -178,6 +186,36 @@ def persist(bdir: Path, suffix: str, report: dict, *, gz: bool = False) -> None:
     # A report moved away from its request name can leave its old checksum behind.
     digest.unlink(missing_ok=True)
     R.write_once(digest, full_sha + "\n")
+
+
+def finalize_stopped(root: Path, provenance: dict, paths, bench, report_digest: str) -> None:
+    """The driver has ended: every deck without a report is staged, if it never was, and marked unsent.
+
+    ``bench`` is the stopped driver's module and ``report_digest`` the name of
+    the sidecar it leaves after a report is completely saved (``persist``'s
+    ``report.json.sha256``). The decks are ``provenance["benches"]`` by
+    ``corners.MOS_CORNERS``, one directory ``<kind>-<process>`` each. A deck
+    holding the digest or the driver's own ``bench.SUBMIT_ERROR`` is left as
+    it is; one staged without either gets only the marker; one never staged is
+    built by ``bench.deck`` and written as the driver writes it, then marked.
+    Every write is ``write_once``, so a repeated call writes nothing.
+    """
+    for kind in provenance["benches"]:
+        for process in corners.MOS_CORNERS:
+            d = root / f"{kind}-{process}"
+            if (d / report_digest).is_file() or (d / bench.SUBMIT_ERROR).is_file():
+                continue
+            if not (d / "request.json").is_file():
+                body, request = bench.deck(
+                    process, kind, provenance["variant_dir"], provenance["backend"],
+                    provenance["temperatures_c"], paths,
+                )
+                R.write_once(d / "body.spice", body)
+                R.write_once(d / "request.json", json.dumps(request, indent=2))
+            R.write_once(
+                d / bench.SUBMIT_ERROR,
+                json.dumps({"error": None, "diagnostic": "the driver ended before this request was sent"}, indent=2),
+            )
 
 
 def stage(runner, deck, pdk, *extra, bdir: Path, fill_saved: bool = False) -> dict[str, dict] | None:

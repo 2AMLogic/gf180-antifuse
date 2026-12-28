@@ -1,5 +1,7 @@
 """Offline checks for the compact macro disturb experiment."""
 
+import contextlib
+import io
 import json
 import math
 import re
@@ -12,11 +14,12 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness import klt, pdk
+from harness import corners, deck_runner, klt, pdk
 from harness.modload import load_module
 
 bench = load_module(ROOT / "sim/compact-macro-disturb/run_experiment.py", "compact_disturb")
@@ -465,6 +468,133 @@ class Record(unittest.TestCase):
         self.assertIn("p176_intact-ss: 1 corner(s), singular_matrix", text)
         self.assertIn("| a-b | `1` | `2` |", text)
         self.assertEqual(list(table_mismatches(text)), [])
+
+
+class StoppedRun(unittest.TestCase):
+    """A temporary run of the driver against a stand-in fleet, stopped in flight, then the recorder on it."""
+
+    KIND = "p176_intact"
+    UNSENT = {"error": None, "diagnostic": "the driver ended before this request was sent"}
+    REFUSED = {"error": None, "diagnostic": "exit 1 (stand-in fleet)"}
+
+    def stopped_run(self, tmp):
+        """Run one bench at 27 °C: ``typical`` saved, ``ff`` refused, ``ss`` in flight when the driver was stopped,
+        ``fs`` and ``sf`` never started; -> ``(run root, PDK stand-in)``."""
+        model = Path(tmp) / "model"
+        model.write_text("model")
+        paths = SimpleNamespace(variant="gf180mcuD", variant_dir=Path(VARIANT), revision="x",
+                                design_ngspice=model, sm141064=model, smbb000149=model)
+
+        def fleet(request, work, backend, **options):
+            name = request.parent.name
+            if name.endswith("-typical"):
+                return {"status": "pass", "corners": [], "environment": {
+                    "backend": {"resolved": backend},
+                    "netlist_sha256": deck_runner.sha256(request.parent / "body.spice"),
+                    "remote": {"worker_environment": {"pdk_stamp_comparison": {"status": "match"}}},
+                }}, ""
+            if name.endswith("-ff"):
+                return None, self.REFUSED["diagnostic"]
+            raise KeyboardInterrupt
+
+        class Pool:
+            """One job at a time, in order: the job that raises keeps the ones after it from starting."""
+
+            def __init__(self, workers):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def map(self, campaign, jobs):
+                return [campaign(job) for job in jobs]
+
+        with mock.patch.object(bench, "HERE", Path(tmp)), \
+                mock.patch.object(bench, "ThreadPoolExecutor", Pool), \
+                mock.patch.object(bench.pdk, "resolve_pdk", return_value=paths), \
+                mock.patch.object(bench.subprocess, "check_output", return_value="klt test"), \
+                mock.patch.object(bench.klt, "run_klt", side_effect=fleet), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                bench.run([self.KIND], submit_budget_s=60, temperatures=[27])
+        (root,) = (Path(tmp) / ".work").iterdir()
+        return root, paths
+
+    @staticmethod
+    def files(root):
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    def test_the_recorder_finalizes_a_stopped_run_once_through_the_shared_policy(self):
+        kind = self.KIND
+        with tempfile.TemporaryDirectory() as tmp:
+            root, paths = self.stopped_run(tmp)
+            stopped = self.files(root)
+            self.assertEqual(set(stopped), {"provenance.json"}
+                             | {f"{kind}-typical/{n}" for n in ("body.spice", "request.json", "report.json.gz", "report.json.sha256")}
+                             | {f"{kind}-ff/{n}" for n in ("body.spice", "request.json", "submit-error.json")}
+                             | {f"{kind}-ss/{n}" for n in ("body.spice", "request.json")})
+            with mock.patch.object(deck_runner, "finalize_stopped", wraps=deck_runner.finalize_stopped) as shared:
+                provenance, results, versions, hashes, warnings, failures = record.load(root, paths, stopped=True)
+            shared.assert_called_once_with(root, provenance, paths, record.bench, record.REPORT_DIGEST)
+            self.assertFalse(hasattr(record, "finalize_stopped"))
+            final = self.files(root)
+            # A saved report and the driver's own refusal are left as they were.
+            for name, data in stopped.items():
+                self.assertEqual(final[name], data, name)
+            self.assertEqual(set(final), set(stopped) | {f"{kind}-ss/submit-error.json"}
+                             | {f"{kind}-{p}/{n}" for p in ("fs", "sf") for n in ("body.spice", "request.json", "submit-error.json")})
+            # A staged request gets only the unsent marker.
+            marker = json.dumps(self.UNSENT, indent=2).encode()
+            self.assertEqual(sorted(n for n in final if n.startswith(f"{kind}-ss/")),
+                             [f"{kind}-ss/body.spice", f"{kind}-ss/request.json", f"{kind}-ss/submit-error.json"])
+            self.assertEqual(final[f"{kind}-ss/submit-error.json"], marker)
+            # A request never staged is built by the driver's own deck builder, as the driver stages it.
+            for process in ("fs", "sf"):
+                body, request = bench.deck(process, kind, VARIANT, "batch", [27], paths)
+                self.assertEqual(final[f"{kind}-{process}/body.spice"], body.encode())
+                self.assertEqual(final[f"{kind}-{process}/request.json"], json.dumps(request, indent=2).encode())
+                self.assertEqual(final[f"{kind}-{process}/submit-error.json"], marker)
+            # The marker keeps the driver's own JSON formatting.
+            self.assertEqual(final[f"{kind}-ff/submit-error.json"], json.dumps(self.REFUSED, indent=2).encode())
+            self.assertFalse(marker.endswith(b"\n"))
+            # Every deck without a report counts as missing, by its own reason.
+            self.assertEqual(failures, {f"{kind}-ff": self.REFUSED} | {f"{kind}-{p}": self.UNSENT for p in ("ss", "fs", "sf")})
+            self.assertEqual(sorted(hashes), sorted(f"{kind}-{p}" for p in corners.MOS_CORNERS))
+            self.assertFalse(hashes[f"{kind}-typical"][1].startswith("no report;"))
+            for name in failures:
+                self.assertEqual(hashes[name], (deck_runner.sha256(root / name / "body.spice"),
+                                                 f"no report; submit-error.json {deck_runner.sha256(root / name / 'submit-error.json')}"))
+            # Repeating the finalization writes nothing: every byte is as the first pass left it.
+            record.load(root, paths, stopped=True)
+            self.assertEqual(self.files(root), final)
+
+    def test_without_the_flag_the_recorder_writes_nothing_into_a_stopped_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, paths = self.stopped_run(tmp)
+            stopped = self.files(root)
+            with self.assertRaises(OSError):   # the staged request has no report to read
+                record.load(root, paths)
+            self.assertEqual(self.files(root), stopped)
+
+    def test_a_stopped_record_finalizes_its_stock_run_too(self):
+        run_id, stock = "20000101-000000-abcdef0", "19991231-235959-abcdef0"
+        with tempfile.TemporaryDirectory() as td:
+            here = Path(td)
+            (here / "records").mkdir()
+            prov = dict(Record.PROV, run=run_id, benches=[self.KIND])
+            loaded = (prov, {self.KIND: []}, ["47"], {}, {}, {})
+            with mock.patch.object(record, "HERE", here), \
+                    mock.patch.object(sys, "argv", ["record.py", run_id, "--stock-run", stock, "--finalize-stopped"]), \
+                    mock.patch.object(record.pdk, "resolve_pdk"), \
+                    mock.patch.object(record, "load", return_value=loaded) as load, \
+                    mock.patch.object(record, "render", return_value="body\n"), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                record.main()
+            self.assertEqual(load.call_args_list, [mock.call(here / ".work" / stock, mock.ANY, stopped=True),
+                                                   mock.call(here / ".work" / run_id, mock.ANY, stopped=True)])
 
 
 @unittest.skipUnless(shutil.which("ngspice"), "needs ngspice")
