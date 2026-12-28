@@ -275,20 +275,20 @@ def load(root, paths, stopped=False):
                 mc[name] = rows
             continue
         env = result["environment"]
-        if env["backend"]["resolved"] != provenance["backend"] or env.get("netlist_closure_error"):
-            raise ValueError(f"{name} backend mismatch or unresolved PDK include")
-        if env["netlist_sha256"] != deck_runner.sha256(d / "body.spice"):
-            raise ValueError(f"{name} netlist hash mismatch")
-        check_netlist_closure(env, provenance["netlists"], name)
         sha = deck_runner.sha256(source)
         # Name the copy that was read when it is not the driver's save.
         read = sha if source.name == REPORT else f"{sha} {RAW_REPORT}"
         note = f"{read}; {marker}" if marker else read
         grade = decode if point is None else bench.mc_rows
-        # Settle whose request a report answers before decoding it: another
-        # request's corners need not fit this plan.
-        established = request_established(d, request, env)
-        if established:
+        fingerprint = deck_runner.sha256(d / "body.spice")
+        # Settle whose request a report answers before looking at its circuit or
+        # decoding it: another request's report may be of another deck entirely.
+        if request_established(d, request, env):
+            if env["backend"]["resolved"] != provenance["backend"] or env.get("netlist_closure_error"):
+                raise ValueError(f"{name} backend mismatch or unresolved PDK include")
+            if env["netlist_sha256"] != fingerprint:
+                raise ValueError(f"{name} netlist hash mismatch")
+            check_netlist_closure(env, provenance["netlists"], name)
             rows = grade(request, limits, result, provenance["backend"])
             if env.get("engine_version"):
                 versions.add(env["engine_version"])
@@ -299,7 +299,7 @@ def load(root, paths, stopped=False):
             # Planned rows stay counted; nothing is read from the report.
             rows = bench.bench.unverified(grade(request, limits, {"corners": []}, provenance["backend"]), UNBOUND)
             note = f"{UNBOUND}; {note}"
-        hashes[name] = (env["netlist_sha256"], note)
+        hashes[name] = (fingerprint, note)
         if point is None:
             results[kind].extend(rows)
         else:

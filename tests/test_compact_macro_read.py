@@ -75,7 +75,10 @@ class Netlists(unittest.TestCase):
     def test_every_device_is_6v_with_the_reference_resistor(self):
         models = {d[3] for d in bench.sense_devices()}
         self.assertEqual(models, {"nfet_06v0", "pfet_06v0", "ppolyf_u_1k_6p0", "cap_mim_2f0_m4m5_noshield"})
-        self.assertEqual(len(bench.sense_devices()), 9 + 12)
+        for name, count in ((bench.SLICE, 8), (bench.REFERENCE, 13)):
+            text = (bench.NETLIST_DIR / f"{name}.spice").read_text()
+            self.assertEqual(sum(line.startswith("X") for line in text.splitlines()), count, name)
+        self.assertEqual(len(bench.sense_devices()), 8 + 13)
         rref = next(d for d in bench.sense_devices() if d[1] == "RREF")
         self.assertEqual(rref[2], ["VSS", "REFBL", "VSS"])   # the symbol's order is M, P, B
 
@@ -750,6 +753,56 @@ class Record(unittest.TestCase):
                 submit_receipt(d, request)
                 with self.assertRaisesRegex(ValueError, "unplanned corner"):
                     loaded()
+
+    def test_another_decks_report_leaves_the_other_decks_in_the_ledger(self):
+        import gzip
+        import tempfile
+        from unittest import mock
+        swapped, donor = "dist-typical", "dist-ff"
+        for stopped in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / "20261227-000000-abcdef1"
+                plan, decks = self.stopped_run(root)
+                packed = {}
+                for i, (name, (body, request, _)) in enumerate(decks.items()):
+                    d, job = root / name, f"klt-sim-{i:012x}"
+                    bench.stage(d, body)
+                    (d / "request.json").write_text(json.dumps(request))
+                    values = {m["name"]: 1.0 for m in request["measurements"]}
+                    values.update({"strip": 5.2, "do_3.75": 3.3, "do_leak": 0.0, "do1": 3.3})
+                    result = fake_result(request, lambda *c: values)
+                    for c in result["corners"]:
+                        c["process"] = name.split("-")[1]
+                    result["environment"] = {**report_env(d), "remote": {"job_id": job}}
+                    submit_receipt(d, request, job=job)
+                    packed[name] = json.dumps(result)
+                    (d / record.REPORT).write_bytes(gzip.compress(packed[name].encode()))
+                d = root / swapped
+
+                def loaded():
+                    with mock.patch.object(record, "read_provenance", return_value=plan):
+                        _, results, _, _, hashes, _ = record.load(root, None, stopped=stopped)
+                    status = {}
+                    for r in results["dist"]:
+                        status.setdefault(r["process"], set()).add(r["status"])
+                    others = set().union(*(v for k, v in status.items() if k != "typical"))
+                    self.assertEqual(len(status), len(decks))
+                    self.assertNotIn("unverified", others)
+                    self.assertEqual(hashes[swapped][0], record.deck_runner.sha256(d / "body.spice"))
+                    return status["typical"], hashes[swapped][1]
+
+                # Another process deck's report, and a local one with no batch job.
+                local = json.loads(packed[donor])
+                local["environment"].update(backend={"resolved": "local"}, remote=None)
+                for content in (packed[donor], json.dumps(local)):
+                    (d / record.REPORT).write_bytes(gzip.compress(content.encode()))
+                    status, note = loaded()
+                    self.assertEqual(status, {"unverified"})
+                    self.assertTrue(note.startswith(record.UNBOUND), note)
+                if stopped:   # klt's own copy, named by the receipt, recovers the deck
+                    (d / ".work").mkdir(exist_ok=True)
+                    (d / record.RAW_REPORT).write_text(packed[swapped])
+                    self.assertNotIn("unverified", loaded()[0])
 
     def test_report_must_show_the_submitted_sense_netlists(self):
         import tempfile

@@ -98,7 +98,7 @@ that: the recorded spread is 5.08σ to 5.93σ and the fast corners
 
 **Select.** The organization record leaves a sense path per bit behind the
 select or one per bit line with the select after it. This is the first: 22
-slices of 9 devices and one reference of 12. The other would
+slices of 8 devices and one reference of 13. The other would
 be 176 slices. The switch gate is `RD` and the column-group select, which
 #932 drives; with `RD` low every switch is off and every slice rests with
 `SIN` at `VCLAMP − Vth`, below the inhibited bit line's 2.87 V.

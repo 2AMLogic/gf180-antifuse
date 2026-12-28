@@ -190,8 +190,9 @@ nonfinite reading cannot pass. A repeated or unplanned corner invalidates the
 report. A report's readings count only when klt's own
 `.work/batch-receipt.json` (or `batch-complete.json`) shows that its batch jobs
 were sent the planned request: the report does not record the analysis,
-measurements or Monte Carlo settings. Otherwise, and for any local report, its
-corners are not decoded and its planned results are counted unverified. A stopped
+measurements or Monte Carlo settings. Otherwise, and for any local report, neither
+its circuit is checked nor its corners decoded, and its planned results are counted
+unverified. A stopped
 run takes whichever of the two saved copies the receipt names. Every planned corner stays in the ledger. A run
 that lacks any planned corner or sample in margin says its claim is not
 established and supersedes nothing. Only the sense devices'
