@@ -1,0 +1,67 @@
+{
+ "compact_word_driver": {
+  "committed_netlist": {
+   "category_counts": {
+    "device.body_unverified": 1,
+    "device.geometry_not_compared": 1,
+    "device.placeholder_value": 1,
+    "device.unmatched": 8,
+    "topology": 7
+   },
+   "counts": {
+    "devices": {
+     "layout": 15,
+     "matched": 10,
+     "reference": 18
+    },
+    "nets": {
+     "layout": 17,
+     "matched": 8,
+     "reference": 17
+    },
+    "pins": {
+     "layout": 10,
+     "matched": 10,
+     "reference": 10
+    }
+   },
+   "reference": "the committed klt netlist exports, concatenated",
+   "status": "mismatch"
+  },
+  "diode_cards_removed": {
+   "category_counts": {
+    "device.body_unverified": 1,
+    "device.geometry_not_compared": 1,
+    "device.placeholder_value": 1,
+    "device.unmatched": 5,
+    "topology": 4
+   },
+   "counts": {
+    "devices": {
+     "layout": 15,
+     "matched": 10,
+     "reference": 15
+    },
+    "nets": {
+     "layout": 17,
+     "matched": 10,
+     "reference": 17
+    },
+    "pins": {
+     "layout": 10,
+     "matched": 10,
+     "reference": 10
+    }
+   },
+   "reference": "the same without its three diode cards (a diagnostic edit)",
+   "status": "mismatch"
+  }
+ },
+ "deck": "klt's gf180mcu deck, reference.form subckt-call, both sides flattened, devices combined",
+ "full_periphery": {
+  "layout_sha256": "c92cb235781f5a069aed13361657eedaf4d247e5809361eb22988e33e8b61b20",
+  "outcome": "no verdict: stopped by a 2700 s wall-clock limit (exit 124) in the compare stage",
+  "verdict": null
+ },
+ "klt": "0.10.15.dev615+ga14b44f11295"
+}

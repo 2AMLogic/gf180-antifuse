@@ -83,10 +83,13 @@ translation does three things:
   extracted Metal4/Metal5 `cap_mim_2f0_m4m5_noshield`;
 - **drops the diode cards** (next section).
 
-**`klt lvs` does not match** (klt 0.10.15.dev615). See
-[`klt-lvs/summary.json`](klt-lvs/summary.json). On one word driver with the
-diode cards removed it pairs 10 of 15 devices. The native verdict is the one
-claimed.
+**`klt lvs` does not match** (klt 0.10.15.dev615,
+[`klt-lvs/summary.json`](klt-lvs/summary.json)). On one word driver with the
+diode cards removed it pairs 10 of 15 devices. On the full periphery it
+reached **no verdict**: it was stopped after 45 minutes, still comparing. The
+native verdict is the one claimed. To rerun, concatenate the netlists the
+block reaches and compare with `reference.form` `subckt-call`, `flatten_layout`,
+`flatten_reference` and `combine_devices` on.
 
 ### Diode cards
 
