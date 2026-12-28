@@ -6,10 +6,10 @@
 #
 # Nine checks (below). --skip-regen skips step 1 (the reproducibility step, including the generator
 # --check runs inside regen-netlists.sh) so the script needs neither klt nor
-# xschem; steps 2-8 are unchanged. design/run_analog_cold_start.sh uses it.
+# xschem; steps 2-9 are unchanged. design/run_analog_cold_start.sh uses it.
 # Without the flag the behaviour is exactly as before.
 #
-# Eight checks, all of which must pass:
+# Nine checks, all of which must pass:
 #
 #   1. Reproducibility - design/regen-netlists.sh --check: a fresh klt netlist
 #      export of every cell schematic is byte-identical to what is committed.
@@ -73,20 +73,20 @@
 #      layout/compact_macro_array/. Needs no ngspice, PDK or klt.
 #
 # One further check covers the compact-macro periphery and top (issue #932):
-
-  9. Compact-macro periphery and top - design/compact_macro/check_periphery.py:
-      the committed compact_macro / compact_periphery and their blocks elaborate
-      to 512 word drivers on 512 distinct plate lines, 176 bit line drivers on
-      the bit positions' sense inputs, 128 row pre-drivers, one decode, one
-      control, one CAS divider and the sense bank; the decode is evaluated at
-      every address (row = A[8:3], column group = A[2:0], bit = B[4:0], B = 22
-      to 31 selecting none); the top-level ports are exactly the organization
-      record's; the word and bit line drivers carry the bias record's devices,
-      sizes and section lengths, read from the record's text. Structure only;
-      the protocol and timing record is sim/compact-macro-periphery/. Needs no
-      ngspice, PDK or klt.
-
-The two geometry levels used here are a mechanism check, NOT the split-axis
+#
+#   9. Compact-macro periphery and top - design/compact_macro/check_periphery.py:
+#       the committed compact_macro / compact_periphery and their blocks elaborate
+#       to 512 word drivers on 512 distinct plate lines, 176 bit line drivers on
+#       the bit positions' sense inputs, 128 row pre-drivers, one decode, one
+#       control, one CAS divider and the sense bank; the decode is evaluated at
+#       every address (row = A[8:3], column group = A[2:0], bit = B[4:0], B = 22
+#       to 31 selecting none); the top-level ports are exactly the organization
+#       record's; the word and bit line drivers carry the bias record's devices,
+#       sizes and section lengths, read from the record's text. Structure only;
+#       the protocol and timing record is sim/compact-macro-periphery/. Needs no
+#       ngspice, PDK or klt.
+#
+# The two geometry levels used here are a mechanism check, NOT the split-axis
 # levels from spec/split-axis-plan.md. The capacitor half of that plan's
 # "process-minimum" level is fixed by spec/capacitor-geometry-decision.md
 # (Minimum wcap x lcap = 1.0 x 0.28 um for cap_nmos_03v3 / cap_pmos_03v3 and

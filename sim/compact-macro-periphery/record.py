@@ -105,8 +105,8 @@ def render(prov, decks, rows, warnings):
         if n.get(status):
             out.append(f"| {status} | {n[status]} |")
     out.append(f"| **Planned** | **{len(rows)}** |")
-    out += ["", f"{len(passed)} of {len(rows)} planned corners pass every check. "
-            + ("The claims below are not established." if len(passed) != len(rows) else
+    out += ["", f"{n.get('pass', 0)} of {len(rows)} planned corners pass every check. "
+            + ("The claims below are not established." if n.get("pass", 0) != len(rows) else
                "Every planned corner is in the ledger with its readings."), ""]
     bad = [r for r in rows if r["status"] not in ("pass",)]
     if bad:
@@ -126,7 +126,7 @@ def render(prov, decks, rows, warnings):
 
     out += ["## 2. Timing against organization record section 4.4", "",
             "Times are in µs except the latch window, in ns. Every figure is the extreme over the "
-            "passing corners with its corner.", "",
+            "corners with readings with its corner.", "",
             "| Figure | Least | Corner | Greatest | Corner | Provisional |", "|---|---:|---|---:|---|---|"]
     for k, what in enumerate(bench.RD_EDGES, start=1):
         note = "at most 15 µs (target)" + ("; first read from powered idle" if k == 1 else "")

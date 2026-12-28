@@ -93,7 +93,7 @@ class Design(unittest.TestCase):
 
     def test_slew_stage_and_state_bit_are_built_as_designed(self):
         slew = (ROOT / "design/netlists/cm_slew.spice").read_text()
-        self.assertEqual(slew.count("L=24u"), 2)                     # two 24 um NMOS in series
+        self.assertEqual(slew.count("L=32u"), 2)                     # two 32 um NMOS in series
         self.assertIn("L=16u", slew)
         self.assertIn("cap_mim_2f0_m4m5_noshield c_width=5u c_length=10u", slew)   # 100 fF
         bit = (ROOT / "design/netlists/cm_bit.spice").read_text()
@@ -129,13 +129,14 @@ class Deck(unittest.TestCase):
                             ("Xpd_s", "compact_predecoder"), ("Xpd_u", "compact_predecoder"),
                             ("Xwd_s", "compact_word_driver"), ("Xwd_u", "compact_word_driver"),
                             ("Xbl_s", "compact_bl_driver"), ("Xbl_i", "compact_bl_driver"),
-                            ("Xbl_o", "compact_bl_driver"), ("Xbank", "compact_sense")):
+                            ("Xbl_o", "compact_bl_driver"), ("Xbl_oi", "compact_bl_driver"),
+                            ("Xbank", "compact_sense")):
             found = [ln for ln in lines if ln.startswith(inst + " ")]
             self.assertEqual(len(found), 1, inst)
             self.assertTrue(found[0].endswith(" " + block), found[0])
         for sub in bench.NETLISTS:
             self.assertIn(f'.include "{sub}.spice"', lines)
-        self.assertEqual(sum(ln.startswith("Xoffsw_") for ln in lines), 14)   # 7 off switches per live SIN
+        self.assertEqual(sum(ln.startswith("Xoffsw_") for ln in lines), 12)   # 6 off switches beside 2 drivers per live SIN
         self.assertEqual(sum(ln.startswith("Ecopy") for ln in lines), 21)     # the other bits follow sin_i
 
     def test_the_selected_word_and_column_are_the_records_addresses(self):
@@ -150,6 +151,19 @@ class Deck(unittest.TestCase):
         self.assertEqual(bench.A_PROG, bench.R_SEL * 8 + bench.G_SEL)
         self.assertIn(" wl pl compact_word_driver", wd)
         self.assertIn("Xbit cn wl bl 0", "\n".join(lines))           # the addressed cell on that word line
+
+    def test_both_read_words_have_a_bit_line_path_to_the_sense_inputs(self):
+        lines = self.body.splitlines()
+        for group in (bench.G_SEL, bench.G_OFF):
+            sins = sorted(ln.split()[-2] for ln in lines
+                          if ln.startswith("Xbl_") and f" gsel_{group} " in ln)
+            self.assertEqual(sins, ["sin_i", "sin_sel"], group)
+
+    def test_the_simultaneous_request_raises_both_strobes(self):
+        lines = self.body.splitlines()
+        for source in ("Vrd rd ", "Vprog prog "):
+            card = next(ln for ln in lines if ln.startswith(source))
+            self.assertIn(" 97u 0 97.005u 1 ", card, source)
 
     def test_replicas_and_supply_senses(self):
         lines = self.body.splitlines()
@@ -253,6 +267,9 @@ class Record(unittest.TestCase):
                 "temperatures_c": [27, 125], "variant_dir": VARIANT}
         text = record.render(prov, {}, rows, [])
         self.assertIn("| pass | 2 |", text)
+        over = [{**r, "status": "over"} if "values" in r else r for r in rows]
+        self.assertIn("0 of %d planned corners pass every check. The claims below are not established." % len(over),
+                      record.render(prov, {}, over, []))
         self.assertIn("| `t_RD` read 1 | 1.50 | ff 125 °C 3.6/8.75 V | 3.00 | typical 27 °C 3.3/8.5 V |", text)
         self.assertIn("| typical 27 °C 3/8.09 V | missing |", text)
         self.assertIn("| `t_REL`, PROG fall to `BUSY` low | 2.60 |", text)

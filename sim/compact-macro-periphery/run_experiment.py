@@ -20,7 +20,7 @@ reduced array, drives the macro's pins with the organization record's protocol
   record's screens, and the voltage on the CAS capacitors.
 
 The 510 unselected word drivers are a current copy of one unselected driver and
-the 173 unselected bit line networks are three real ones: the deck has about
+the 172 other bit line networks are four real ones: the deck has about
 1,500 devices where the macro has 30,000, so a corner runs in minutes. The
 committed top's connectivity is design/compact_macro/check_periphery.py's, not
 this bench's. A forced filament stands for breakdown: that shows connectivity
@@ -86,6 +86,7 @@ RD_ENDS = (27.0, 29.0, 57.0, 71.0, 83.0, 95.0, 108.0)
 #: B = 22 and with B = 31; both strobes together; PROG 20 ns after RD (beyond t_SK).
 PROG_IGNORED = ((28.5, 34.5), (57.5, 58.0), (59.0, 59.5), (97.0, 99.0), (101.02, 102.0))
 PROG_PULSE = (36.0, 39.5)
+RD_SKEW0 = (97.0, 99.0)
 RD_IN_PULSE = (37.8, 38.5)                    # ignored while BUSY is high: the read path must stay off
 FORM_AT = 37.5                                # 1.5 us into the pulse, after the plate has settled
 T_REL_MAX_US = 6.5                            # PROG falling to the next request
@@ -133,7 +134,8 @@ def stimulus():
         lines += [f"Vbk{k} bk{k} 0 " + steps([(t, (b >> k) & 1) for t, b in B_BITS]),
                   f"Bb{k} b_{k} 0 V='v(vdd)*v(bk{k})'"]
     strobe = [(0, 0)]
-    for on, off in zip(RD_EDGES, RD_ENDS):
+    # RD_SKEW0 rises with a PROG edge and is ignored, so it is not one of the timed reads.
+    for on, off in sorted([*zip(RD_EDGES, RD_ENDS), RD_SKEW0]):
         strobe += [(on, 0), (on + 5e-3, 1), (off, 1), (off + 5e-3, 0)]
     lines += ["Vrd rd 0 " + pwl(strobe), "Brd rdn 0 V='v(vdd)*v(rd)'"]
     strobe = [(0, 0)]
@@ -221,7 +223,9 @@ def instances():
                               "clear_u_0", "uwl", "upl"]))
     out.append(("Xbl_s", BL, ["vdd", "0", f"gsel_{G_SEL}", f"bitsel_{B_SEL}", "rdg", "pinh", "bl", "sin_sel"]))
     out.append(("Xbl_i", BL, ["vdd", "0", f"gsel_{G_SEL}", f"bitsel_{B_OTHER}", "rdg", "pinh", "inh", "sin_i"]))
-    out.append(("Xbl_o", BL, ["vdd", "0", f"gsel_{G_OFF}", f"bitsel_{B_SEL}", "rdg", "pinh", "oth", "sin_o"]))
+    # The intact word's group shares the same two sense inputs, as the macro's groups do.
+    out.append(("Xbl_o", BL, ["vdd", "0", f"gsel_{G_OFF}", f"bitsel_{B_SEL}", "rdg", "pinh", "oth", "sin_sel"]))
+    out.append(("Xbl_oi", BL, ["vdd", "0", f"gsel_{G_OFF}", f"bitsel_{B_OTHER}", "rdg", "pinh", "othi", "sin_i"]))
     out.append(("Xcas", CAS, ["vdd", "0", "casvpp", "cas"]))
     return out
 
@@ -233,9 +237,9 @@ SENSE_WIRING = {"Xs_sel": ("vdd", "0", "sin_sel", read.VCLAMP, read.IREFG, f"do_
 
 
 def off_switches(tap, tag):
-    """The seven disabled column switches on one sense input (the read bench's)."""
+    """The six other disabled column switches on one sense input (the read bench's)."""
     lines = []
-    for i in range(7):
+    for i in range(6):
         node = f"off_{tag}_{i}"
         lines.append(f"Xoffsw_{tag}_{i} {node} 0 {tap} 0 nfet_06v0 w=4u ad=1.2p as=1.2p pd=8.6u ps=8.6u l=0.7u")
         lines.append(f"Xoffret_{tag}_{i} {node} vdd 0 0 nfet_06v0 w=12u ad=3.6p as=3.6p pd=24.6u ps=24.6u l=0.7u")
@@ -296,7 +300,6 @@ def deck(process, variant_dir, backend="batch", temperatures=None, max_workers=1
     lines += [f'.lib "{variant_dir}/libs.tech/ngspice/sm141064.ngspice" mimcap_{skew}']
     lines += [f'.include "{sub}.spice"' for sub in NETLISTS]
     # The sense bank: bit 5 is the addressed column, every other bit an inhibited one.
-    lines += ["Rothfloat sin_o 0 1g"]
     sins = " ".join(f"sin_{k}" for k in range(BITS))
     lines.append(f"Xbank {sins.replace(f'sin_{B_SEL}', 'sin_sel', 1)} vdd 0 rdg {do} rdy {BANK}")
     lines += [f"Ecopy{k} sin_{k} 0 sin_i 0 1" for k in range(BITS) if k != B_SEL]
@@ -314,7 +317,8 @@ def deck(process, variant_dir, backend="batch", temperatures=None, max_workers=1
               "Fotherwl uwl 0 Votherwl 20", "Votherbl inh otherbl 0", "Fotherbl inh 0 Votherbl 62"]
     lines += [f"Cline pl 0 {C_PL_F * 1e15:g}f", f"Culine upl 0 {C_PL_F * 1e15:g}f",
               f"Cblcap bl 0 {C_BL_F * 1e15:g}f", f"Cinhcap inh 0 {C_BL_F * 1e15:g}f",
-              f"Cothcap oth 0 {C_BL_F * 1e15:g}f", "Box ox 0 V='v(pl)-v(cn)'"]
+              f"Cothcap oth 0 {C_BL_F * 1e15:g}f", f"Cothicap othi 0 {C_BL_F * 1e15:g}f",
+              "Box ox 0 V='v(pl)-v(cn)'"]
     # Every pair of every device of the committed blocks and the monitored sense slices.
     for inst, block, nets in insts:
         monitor(inst, nets, block, measure, lines)

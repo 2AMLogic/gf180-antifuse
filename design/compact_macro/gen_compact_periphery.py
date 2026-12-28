@@ -63,7 +63,7 @@ WK_N, WK_P, LK_N, LK_P = "1u", "2u", "2.0u", "1.5u"
 C_BIT = ("5u", "1u")                           # 10 fF MIM: the bit's power-up state
 # The slew-limited stage that drives a word select: both edges not faster than the
 # bias record's 200 ns at the fast corner (sim/compact-macro-periphery measures it).
-WS_N, WS_P, LS_N, LS_P = "0.5u", "0.5u", "24u", "16u"
+WS_N, WS_P, LS_N, LS_P = "0.5u", "0.5u", "32u", "16u"
 C_SEL = ("5u", "10u")                          # 100 fF MIM on the word-select node
 # Edge-detect delay lines, in inverters: about 10 ns of latch window at the typical
 # corner, long after a strobe's own edge has settled and before the pending bit's
@@ -239,7 +239,7 @@ def gen_logic() -> dict[Path, str]:
         "The slew-limited stage behind a word select. Its two long-channel devices",
         "charge and discharge the 100 fF MIM capacitor and the final driver's gates",
         "so slowly that no edge is faster than the bias record's 200 ns: the NMOS is",
-        "two 24 um devices in series, so the fall is as slow as the rise. The",
+        "two 32 um devices in series, which holds the fall above that floor too. The",
         "follower's gate-drain coupling lifts the last feed resistor, and the bench's",
         "margin of 0.12 V was read at a 200 ns edge. sim/compact-macro-periphery",
         "measures the edge the committed stage produces.",

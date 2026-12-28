@@ -6,7 +6,7 @@ v {xschem version=3.4.7 file_version=1.2
 * The slew-limited stage behind a word select. Its two long-channel devices
 * charge and discharge the 100 fF MIM capacitor and the final driver's gates
 * so slowly that no edge is faster than the bias record's 200 ns: the NMOS is
-* two 24 um devices in series, so the fall is as slow as the rise. The
+* two 32 um devices in series, which holds the fall above that floor too. The
 * follower's gate-drain coupling lifts the last feed resistor, and the bench's
 * margin of 0.12 V was read at a 200 ns edge. sim/compact-macro-periphery
 * measures the edge the committed stage produces.
@@ -17,7 +17,7 @@ V {}
 S {}
 E {}
 C {symbols/nfet_06v0.sym} 0 70 0 0 {name=MN0
-L=24u
+L=32u
 W=0.5u
 nf=1
 m=1
@@ -34,7 +34,7 @@ C {devices/lab_pin.sym} -20 70 0 0 {name=l2 sig_type=std_logic lab=A}
 C {devices/lab_pin.sym} 20 100 0 1 {name=l3 sig_type=std_logic lab=NN0}
 C {devices/lab_pin.sym} 20 70 0 1 {name=l4 sig_type=std_logic lab=VSS}
 C {symbols/nfet_06v0.sym} 0 210 0 0 {name=MN1
-L=24u
+L=32u
 W=0.5u
 nf=1
 m=1

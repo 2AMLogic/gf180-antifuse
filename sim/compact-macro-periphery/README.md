@@ -39,17 +39,18 @@ revisited here: no supply loss runs while a bit is formed.
 The deck instantiates the committed blocks: `compact_control`, `compact_decode`,
 `compact_cas`, two `compact_predecoder` (the selected row in block 1 and the next
 row in block 0), two `compact_word_driver` (the addressed word and one of that
-other row), three `compact_bl_driver` (the addressed column, an inhibited column
-of the same word and a column of another group) and the whole `compact_sense`
+other row), four `compact_bl_driver` (the addressed column and an inhibited column
+of the programmed word's group, and the same two of the intact word's group, each
+pair sharing the two live sense inputs) and the whole `compact_sense`
 bank, beside the #925 bench's reduced array: the addressed cell, one peer with
 20 current copies, a cell on the addressed bit line in the unselected row with
 62 copies and a cell of the inhibited column in that row with 62 copies, the
-plate line capacitances and the read bench's 300 fF bit lines and seven disabled
+plate line capacitances and the read bench's 300 fF bit lines and six further disabled
 switches per sense input.
 
 **The 510 unselected word drivers are a current copy of one unselected driver**
 (the parent's `Fbank`), their cascode gate current a copy too (`Fcas`), and the
-173 other bit line networks are the three real ones. The deck has about 1,500
+172 other bit line networks are the four real ones. The deck has about 1,500
 devices where the macro has about 30,000, so a corner runs in minutes. The
 committed top's connectivity, the one-hot decode at every address and every
 driver's devices are `design/compact_macro/check_periphery.py`'s, which
