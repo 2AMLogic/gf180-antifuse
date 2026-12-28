@@ -23,7 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import corners, deck_runner, klt, pdk, report
+from harness import corners, deck_runner, pdk, report
 from harness.modload import load_module
 
 bench = load_module(HERE.parent / "compact-macro-bias" / "run_experiment.py", "compact_bias_driver")
@@ -430,35 +430,9 @@ def run(kinds=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None):
         body, request = deck(process, kind, paths.variant_dir, backend, temperatures, paths)
         directory = root / f"{kind}-{process}"
         report.write_once(directory / "body.spice", body)
-        path = directory / "request.json"
-        report.write_once(path, json.dumps(request, indent=2))
-        if time.monotonic() > deadline:
-            failure = {"error": None, "diagnostic": "submit budget spent before this request was sent"}
-            report.write_once(directory / SUBMIT_ERROR, json.dumps(failure, indent=2))
-            print(f"{directory.name} not sent: submit budget spent", flush=True)
+        result = deck_runner.submit_and_persist(directory, request, backend, env, deadline, SUBMIT_ERROR)
+        if result is None:
             return True
-        result, diagnostic = klt.run_klt(
-            path,
-            directory / ".work",
-            backend,
-            env=env,
-            capacity_wait_s=600,
-            retry=klt.RetryPolicy(
-                max_submits=10_000,
-                base_s=60,
-                max_s=600,
-                budget_s=max(0.0, deadline - time.monotonic()),
-                backoff=True,
-            ),
-        )
-        if result is None or klt.error_of(result):
-            failure = {"error": klt.error_of(result or {}), "diagnostic": diagnostic}
-            report.write_once(directory / SUBMIT_ERROR, json.dumps(failure, indent=2))
-            print(f"{directory.name} submission failed:\n{diagnostic}", flush=True)
-            if result is not None:
-                print(json.dumps(failure["error"], indent=2), flush=True)
-            return True
-        deck_runner.persist(directory, "", result, gz=True)
         rows = grade(request, result, backend)
         passed = sum(r["status"] == "pass" for r in rows)
         print(f"{directory.name} {passed}/{len(rows)} measured", flush=True)

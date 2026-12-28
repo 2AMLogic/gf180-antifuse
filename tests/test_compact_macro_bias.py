@@ -817,7 +817,7 @@ class FleetCampaign(unittest.TestCase):
             mock.patch.object(bias.pdk, "resolve_pdk", return_value=paths),
             mock.patch.object(bias.subprocess, "check_output", return_value="klt"),
             mock.patch.object(
-                bias.klt,
+                klt,
                 "run_klt",
                 lambda path, *a, **k: (
                     self.submitted.append((path.parent.name, k)) or respond(path),

@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import corners, deck_runner, klt, pdk, report
+from harness import corners, deck_runner, pdk, report
 
 SUPPLIES = list(itertools.product((3.0, 3.3, 3.6), (8.09, 8.49, 8.5, 8.75)))
 # State index in the DC sweep. Filament resistance from breakdown_params.spice
@@ -609,39 +609,11 @@ def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None):
         )
         directory = root / f"{kind}-{process}"
         report.write_once(directory / "body.spice", body)
-        path = directory / "request.json"
-        report.write_once(path, json.dumps(request, indent=2))
-        if time.monotonic() > deadline:
-            failure = {
-                "error": None,
-                "diagnostic": "submit budget spent before this request was sent",
-            }
-            report.write_once(directory / SUBMIT_ERROR, json.dumps(failure, indent=2))
-            print(f"{directory.name} not sent: submit budget spent", flush=True)
-            return True
-        result, diagnostic = klt.run_klt(
-            path,
-            directory / ".work",
-            backend,
-            env=env,
-            capacity_wait_s=600,
-            retry=klt.RetryPolicy(
-                max_submits=10_000,
-                base_s=60,
-                max_s=600,
-                budget_s=max(0.0, deadline - time.monotonic()),
-                backoff=True,
-            ),
+        result = deck_runner.submit_and_persist(
+            directory, request, backend, env, deadline, SUBMIT_ERROR
         )
-        if result is None or klt.error_of(result):
-            # Keep the refusal, so the record can count these corners as missing.
-            failure = {"error": klt.error_of(result or {}), "diagnostic": diagnostic}
-            report.write_once(directory / SUBMIT_ERROR, json.dumps(failure, indent=2))
-            print(f"{directory.name} submission failed:\n{diagnostic}", flush=True)
-            if result is not None:
-                print(json.dumps(failure["error"], indent=2), flush=True)
+        if result is None:
             return True
-        deck_runner.persist(directory, "", result, gz=True)
         rows = grade(request, limits, result, backend)
         passed = sum(r["status"] == "pass" for r in rows)
         print(f"{directory.name} {passed}/{len(rows)} within screens", flush=True)
