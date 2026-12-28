@@ -1,0 +1,13 @@
+* expanding   symbol:  cm_tgw.sym # of pins=6
+** sym_path: design/compact_macro/cm_tgw.sym
+** sch_path: design/compact_macro/cm_tgw.sch
+.subckt cm_tgw VDD VSS A EN ENB B
+*.ipin VDD
+*.ipin VSS
+*.iopin A
+*.ipin EN
+*.ipin ENB
+*.iopin B
+XMN A EN B VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+XMP A ENB B VDD pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
+.ends

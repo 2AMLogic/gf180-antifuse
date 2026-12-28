@@ -1,0 +1,11 @@
+* expanding   symbol:  cm_inv.sym # of pins=4
+** sym_path: design/compact_macro/cm_inv.sym
+** sch_path: design/compact_macro/cm_inv.sch
+.subckt cm_inv VDD VSS A Z
+*.ipin VDD
+*.ipin VSS
+*.ipin A
+*.opin Z
+XMN Z A VSS VSS nfet_06v0 L=0.70u W=2u nf=1 ad='int((nf+1)/2) * 2u/nf * 0.18u' as='int((nf+2)/2) * 2u/nf * 0.18u' pd='2*int((nf+1)/2) * (2u/nf + 0.18u)' ps='2*int((nf+2)/2) * (2u/nf + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0 m=1
+XMP Z A VDD VDD pfet_06v0 L=0.55u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+.ends

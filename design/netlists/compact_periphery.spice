@@ -1,0 +1,2068 @@
+* expanding   symbol:  compact_periphery.sym # of pins=1243
+** sym_path: design/compact_macro/compact_periphery.sym
+** sch_path: design/compact_macro/compact_periphery.sch
+.subckt compact_periphery VDD VSS VPP A_0 A_1 A_2 A_3 A_4 A_5 A_6 A_7 A_8 B_0 B_1 B_2 B_3 B_4 PROG RD BUSY DOUT_0 DOUT_1 DOUT_2 DOUT_3 DOUT_4 DOUT_5 DOUT_6 DOUT_7 DOUT_8 DOUT_9 DOUT_10 DOUT_11 DOUT_12 DOUT_13 DOUT_14 DOUT_15 DOUT_16 DOUT_17 DOUT_18 DOUT_19 DOUT_20 DOUT_21 WL_0_0 WL_0_1 WL_0_2 WL_0_3 WL_0_4 WL_0_5 WL_0_6 WL_0_7 WL_1_0 WL_1_1 WL_1_2 WL_1_3 WL_1_4 WL_1_5 WL_1_6 WL_1_7 WL_2_0 WL_2_1 WL_2_2 WL_2_3 WL_2_4 WL_2_5 WL_2_6 WL_2_7 WL_3_0 WL_3_1 WL_3_2 WL_3_3 WL_3_4 WL_3_5 WL_3_6 WL_3_7 WL_4_0 WL_4_1 WL_4_2 WL_4_3 WL_4_4 WL_4_5 WL_4_6 WL_4_7 WL_5_0 WL_5_1 WL_5_2 WL_5_3 WL_5_4 WL_5_5 WL_5_6 WL_5_7 WL_6_0 WL_6_1 WL_6_2 WL_6_3 WL_6_4 WL_6_5 WL_6_6 WL_6_7 WL_7_0 WL_7_1 WL_7_2 WL_7_3 WL_7_4 WL_7_5 WL_7_6 WL_7_7 WL_8_0 WL_8_1 WL_8_2 WL_8_3 WL_8_4 WL_8_5 WL_8_6 WL_8_7 WL_9_0 WL_9_1 WL_9_2 WL_9_3 WL_9_4 WL_9_5 WL_9_6 WL_9_7 WL_10_0 WL_10_1 WL_10_2 WL_10_3 WL_10_4 WL_10_5 WL_10_6 WL_10_7 WL_11_0 WL_11_1 WL_11_2 WL_11_3 WL_11_4 WL_11_5 WL_11_6 WL_11_7 WL_12_0 WL_12_1 WL_12_2 WL_12_3 WL_12_4 WL_12_5 WL_12_6 WL_12_7 WL_13_0 WL_13_1 WL_13_2 WL_13_3 WL_13_4 WL_13_5 WL_13_6 WL_13_7 WL_14_0 WL_14_1 WL_14_2 WL_14_3 WL_14_4 WL_14_5 WL_14_6 WL_14_7 WL_15_0 WL_15_1 WL_15_2 WL_15_3 WL_15_4 WL_15_5 WL_15_6 WL_15_7 WL_16_0 WL_16_1 WL_16_2 WL_16_3 WL_16_4 WL_16_5 WL_16_6 WL_16_7 WL_17_0 WL_17_1 WL_17_2 WL_17_3 WL_17_4 WL_17_5 WL_17_6 WL_17_7 WL_18_0 WL_18_1 WL_18_2 WL_18_3 WL_18_4 WL_18_5 WL_18_6 WL_18_7 WL_19_0 WL_19_1 WL_19_2 WL_19_3 WL_19_4 WL_19_5 WL_19_6 WL_19_7 WL_20_0 WL_20_1 WL_20_2 WL_20_3 WL_20_4 WL_20_5 WL_20_6 WL_20_7 WL_21_0 WL_21_1 WL_21_2 WL_21_3 WL_21_4 WL_21_5 WL_21_6 WL_21_7 WL_22_0 WL_22_1 WL_22_2 WL_22_3 WL_22_4 WL_22_5 WL_22_6 WL_22_7 WL_23_0 WL_23_1 WL_23_2 WL_23_3 WL_23_4 WL_23_5 WL_23_6 WL_23_7 WL_24_0 WL_24_1 WL_24_2 WL_24_3 WL_24_4 WL_24_5 WL_24_6 WL_24_7 WL_25_0 WL_25_1 WL_25_2 WL_25_3 WL_25_4 WL_25_5 WL_25_6 WL_25_7 WL_26_0 WL_26_1 WL_26_2 WL_26_3 WL_26_4 WL_26_5 WL_26_6 WL_26_7 WL_27_0 WL_27_1 WL_27_2 WL_27_3 WL_27_4 WL_27_5 WL_27_6 WL_27_7 WL_28_0 WL_28_1 WL_28_2 WL_28_3 WL_28_4 WL_28_5 WL_28_6 WL_28_7 WL_29_0 WL_29_1 WL_29_2 WL_29_3 WL_29_4 WL_29_5 WL_29_6 WL_29_7 WL_30_0 WL_30_1 WL_30_2 WL_30_3 WL_30_4 WL_30_5 WL_30_6 WL_30_7 WL_31_0 WL_31_1 WL_31_2 WL_31_3 WL_31_4 WL_31_5 WL_31_6 WL_31_7 WL_32_0 WL_32_1 WL_32_2 WL_32_3 WL_32_4 WL_32_5 WL_32_6 WL_32_7 WL_33_0 WL_33_1 WL_33_2 WL_33_3 WL_33_4 WL_33_5 WL_33_6 WL_33_7 WL_34_0 WL_34_1 WL_34_2 WL_34_3 WL_34_4 WL_34_5 WL_34_6 WL_34_7 WL_35_0 WL_35_1 WL_35_2 WL_35_3 WL_35_4 WL_35_5 WL_35_6 WL_35_7 WL_36_0 WL_36_1 WL_36_2 WL_36_3 WL_36_4 WL_36_5 WL_36_6 WL_36_7 WL_37_0 WL_37_1 WL_37_2 WL_37_3 WL_37_4 WL_37_5 WL_37_6 WL_37_7 WL_38_0 WL_38_1 WL_38_2 WL_38_3 WL_38_4 WL_38_5 WL_38_6 WL_38_7 WL_39_0 WL_39_1 WL_39_2 WL_39_3 WL_39_4 WL_39_5 WL_39_6 WL_39_7 WL_40_0 WL_40_1 WL_40_2 WL_40_3 WL_40_4 WL_40_5 WL_40_6 WL_40_7 WL_41_0 WL_41_1 WL_41_2 WL_41_3 WL_41_4 WL_41_5 WL_41_6 WL_41_7 WL_42_0 WL_42_1 WL_42_2 WL_42_3 WL_42_4 WL_42_5 WL_42_6 WL_42_7 WL_43_0 WL_43_1 WL_43_2 WL_43_3 WL_43_4 WL_43_5 WL_43_6 WL_43_7 WL_44_0 WL_44_1 WL_44_2 WL_44_3 WL_44_4 WL_44_5 WL_44_6 WL_44_7 WL_45_0 WL_45_1 WL_45_2 WL_45_3 WL_45_4 WL_45_5 WL_45_6 WL_45_7 WL_46_0 WL_46_1 WL_46_2 WL_46_3 WL_46_4 WL_46_5 WL_46_6 WL_46_7 WL_47_0 WL_47_1 WL_47_2 WL_47_3 WL_47_4 WL_47_5 WL_47_6 WL_47_7 WL_48_0 WL_48_1 WL_48_2 WL_48_3 WL_48_4 WL_48_5 WL_48_6 WL_48_7 WL_49_0 WL_49_1 WL_49_2 WL_49_3 WL_49_4 WL_49_5 WL_49_6 WL_49_7 WL_50_0 WL_50_1 WL_50_2 WL_50_3 WL_50_4 WL_50_5 WL_50_6 WL_50_7 WL_51_0 WL_51_1 WL_51_2 WL_51_3 WL_51_4 WL_51_5 WL_51_6 WL_51_7 WL_52_0 WL_52_1 WL_52_2 WL_52_3 WL_52_4 WL_52_5 WL_52_6 WL_52_7 WL_53_0 WL_53_1 WL_53_2 WL_53_3 WL_53_4 WL_53_5 WL_53_6 WL_53_7 WL_54_0 WL_54_1 WL_54_2 WL_54_3 WL_54_4 WL_54_5 WL_54_6 WL_54_7 WL_55_0 WL_55_1 WL_55_2 WL_55_3 WL_55_4 WL_55_5 WL_55_6 WL_55_7 WL_56_0 WL_56_1 WL_56_2 WL_56_3 WL_56_4 WL_56_5 WL_56_6 WL_56_7 WL_57_0 WL_57_1 WL_57_2 WL_57_3 WL_57_4 WL_57_5 WL_57_6 WL_57_7 WL_58_0 WL_58_1 WL_58_2 WL_58_3 WL_58_4 WL_58_5 WL_58_6 WL_58_7 WL_59_0 WL_59_1 WL_59_2 WL_59_3 WL_59_4 WL_59_5 WL_59_6 WL_59_7 WL_60_0 WL_60_1 WL_60_2 WL_60_3 WL_60_4 WL_60_5 WL_60_6 WL_60_7 WL_61_0 WL_61_1 WL_61_2 WL_61_3 WL_61_4 WL_61_5 WL_61_6 WL_61_7 WL_62_0 WL_62_1 WL_62_2 WL_62_3 WL_62_4 WL_62_5 WL_62_6 WL_62_7 WL_63_0 WL_63_1 WL_63_2 WL_63_3 WL_63_4 WL_63_5 WL_63_6 WL_63_7 PL_0_0 PL_0_1 PL_0_2 PL_0_3 PL_0_4 PL_0_5 PL_0_6 PL_0_7 PL_1_0 PL_1_1 PL_1_2 PL_1_3 PL_1_4 PL_1_5 PL_1_6 PL_1_7 PL_2_0 PL_2_1 PL_2_2 PL_2_3 PL_2_4 PL_2_5 PL_2_6 PL_2_7 PL_3_0 PL_3_1 PL_3_2 PL_3_3 PL_3_4 PL_3_5 PL_3_6 PL_3_7 PL_4_0 PL_4_1 PL_4_2 PL_4_3 PL_4_4 PL_4_5 PL_4_6 PL_4_7 PL_5_0 PL_5_1 PL_5_2 PL_5_3 PL_5_4 PL_5_5 PL_5_6 PL_5_7 PL_6_0 PL_6_1 PL_6_2 PL_6_3 PL_6_4 PL_6_5 PL_6_6 PL_6_7 PL_7_0 PL_7_1 PL_7_2 PL_7_3 PL_7_4 PL_7_5 PL_7_6 PL_7_7 PL_8_0 PL_8_1 PL_8_2 PL_8_3 PL_8_4 PL_8_5 PL_8_6 PL_8_7 PL_9_0 PL_9_1 PL_9_2 PL_9_3 PL_9_4 PL_9_5 PL_9_6 PL_9_7 PL_10_0 PL_10_1 PL_10_2 PL_10_3 PL_10_4 PL_10_5 PL_10_6 PL_10_7 PL_11_0 PL_11_1 PL_11_2 PL_11_3 PL_11_4 PL_11_5 PL_11_6 PL_11_7 PL_12_0 PL_12_1 PL_12_2 PL_12_3 PL_12_4 PL_12_5 PL_12_6 PL_12_7 PL_13_0 PL_13_1 PL_13_2 PL_13_3 PL_13_4 PL_13_5 PL_13_6 PL_13_7 PL_14_0 PL_14_1 PL_14_2 PL_14_3 PL_14_4 PL_14_5 PL_14_6 PL_14_7 PL_15_0 PL_15_1 PL_15_2 PL_15_3 PL_15_4 PL_15_5 PL_15_6 PL_15_7 PL_16_0 PL_16_1 PL_16_2 PL_16_3 PL_16_4 PL_16_5 PL_16_6 PL_16_7 PL_17_0 PL_17_1 PL_17_2 PL_17_3 PL_17_4 PL_17_5 PL_17_6 PL_17_7 PL_18_0 PL_18_1 PL_18_2 PL_18_3 PL_18_4 PL_18_5 PL_18_6 PL_18_7 PL_19_0 PL_19_1 PL_19_2 PL_19_3 PL_19_4 PL_19_5 PL_19_6 PL_19_7 PL_20_0 PL_20_1 PL_20_2 PL_20_3 PL_20_4 PL_20_5 PL_20_6 PL_20_7 PL_21_0 PL_21_1 PL_21_2 PL_21_3 PL_21_4 PL_21_5 PL_21_6 PL_21_7 PL_22_0 PL_22_1 PL_22_2 PL_22_3 PL_22_4 PL_22_5 PL_22_6 PL_22_7 PL_23_0 PL_23_1 PL_23_2 PL_23_3 PL_23_4 PL_23_5 PL_23_6 PL_23_7 PL_24_0 PL_24_1 PL_24_2 PL_24_3 PL_24_4 PL_24_5 PL_24_6 PL_24_7 PL_25_0 PL_25_1 PL_25_2 PL_25_3 PL_25_4 PL_25_5 PL_25_6 PL_25_7 PL_26_0 PL_26_1 PL_26_2 PL_26_3 PL_26_4 PL_26_5 PL_26_6 PL_26_7 PL_27_0 PL_27_1 PL_27_2 PL_27_3 PL_27_4 PL_27_5 PL_27_6 PL_27_7 PL_28_0 PL_28_1 PL_28_2 PL_28_3 PL_28_4 PL_28_5 PL_28_6 PL_28_7 PL_29_0 PL_29_1 PL_29_2 PL_29_3 PL_29_4 PL_29_5 PL_29_6 PL_29_7 PL_30_0 PL_30_1 PL_30_2 PL_30_3 PL_30_4 PL_30_5 PL_30_6 PL_30_7 PL_31_0 PL_31_1 PL_31_2 PL_31_3 PL_31_4 PL_31_5 PL_31_6 PL_31_7 PL_32_0 PL_32_1 PL_32_2 PL_32_3 PL_32_4 PL_32_5 PL_32_6 PL_32_7 PL_33_0 PL_33_1 PL_33_2 PL_33_3 PL_33_4 PL_33_5 PL_33_6 PL_33_7 PL_34_0 PL_34_1 PL_34_2 PL_34_3 PL_34_4 PL_34_5 PL_34_6 PL_34_7 PL_35_0 PL_35_1 PL_35_2 PL_35_3 PL_35_4 PL_35_5 PL_35_6 PL_35_7 PL_36_0 PL_36_1 PL_36_2 PL_36_3 PL_36_4 PL_36_5 PL_36_6 PL_36_7 PL_37_0 PL_37_1 PL_37_2 PL_37_3 PL_37_4 PL_37_5 PL_37_6 PL_37_7 PL_38_0 PL_38_1 PL_38_2 PL_38_3 PL_38_4 PL_38_5 PL_38_6 PL_38_7 PL_39_0 PL_39_1 PL_39_2 PL_39_3 PL_39_4 PL_39_5 PL_39_6 PL_39_7 PL_40_0 PL_40_1 PL_40_2 PL_40_3 PL_40_4 PL_40_5 PL_40_6 PL_40_7 PL_41_0 PL_41_1 PL_41_2 PL_41_3 PL_41_4 PL_41_5 PL_41_6 PL_41_7 PL_42_0 PL_42_1 PL_42_2 PL_42_3 PL_42_4 PL_42_5 PL_42_6 PL_42_7 PL_43_0 PL_43_1 PL_43_2 PL_43_3 PL_43_4 PL_43_5 PL_43_6 PL_43_7 PL_44_0 PL_44_1 PL_44_2 PL_44_3 PL_44_4 PL_44_5 PL_44_6 PL_44_7 PL_45_0 PL_45_1 PL_45_2 PL_45_3 PL_45_4 PL_45_5 PL_45_6 PL_45_7 PL_46_0 PL_46_1 PL_46_2 PL_46_3 PL_46_4 PL_46_5 PL_46_6 PL_46_7 PL_47_0 PL_47_1 PL_47_2 PL_47_3 PL_47_4 PL_47_5 PL_47_6 PL_47_7 PL_48_0 PL_48_1 PL_48_2 PL_48_3 PL_48_4 PL_48_5 PL_48_6 PL_48_7 PL_49_0 PL_49_1 PL_49_2 PL_49_3 PL_49_4 PL_49_5 PL_49_6 PL_49_7 PL_50_0 PL_50_1 PL_50_2 PL_50_3 PL_50_4 PL_50_5 PL_50_6 PL_50_7 PL_51_0 PL_51_1 PL_51_2 PL_51_3 PL_51_4 PL_51_5 PL_51_6 PL_51_7 PL_52_0 PL_52_1 PL_52_2 PL_52_3 PL_52_4 PL_52_5 PL_52_6 PL_52_7 PL_53_0 PL_53_1 PL_53_2 PL_53_3 PL_53_4 PL_53_5 PL_53_6 PL_53_7 PL_54_0 PL_54_1 PL_54_2 PL_54_3 PL_54_4 PL_54_5 PL_54_6 PL_54_7 PL_55_0 PL_55_1 PL_55_2 PL_55_3 PL_55_4 PL_55_5 PL_55_6 PL_55_7 PL_56_0 PL_56_1 PL_56_2 PL_56_3 PL_56_4 PL_56_5 PL_56_6 PL_56_7 PL_57_0 PL_57_1 PL_57_2 PL_57_3 PL_57_4 PL_57_5 PL_57_6 PL_57_7 PL_58_0 PL_58_1 PL_58_2 PL_58_3 PL_58_4 PL_58_5 PL_58_6 PL_58_7 PL_59_0 PL_59_1 PL_59_2 PL_59_3 PL_59_4 PL_59_5 PL_59_6 PL_59_7 PL_60_0 PL_60_1 PL_60_2 PL_60_3 PL_60_4 PL_60_5 PL_60_6 PL_60_7 PL_61_0 PL_61_1 PL_61_2 PL_61_3 PL_61_4 PL_61_5 PL_61_6 PL_61_7 PL_62_0 PL_62_1 PL_62_2 PL_62_3 PL_62_4 PL_62_5 PL_62_6 PL_62_7 PL_63_0 PL_63_1 PL_63_2 PL_63_3 PL_63_4 PL_63_5 PL_63_6 PL_63_7 BL_0 BL_1 BL_2 BL_3 BL_4 BL_5 BL_6 BL_7 BL_8 BL_9 BL_10 BL_11 BL_12 BL_13 BL_14 BL_15 BL_16 BL_17 BL_18 BL_19 BL_20 BL_21 BL_22 BL_23 BL_24 BL_25 BL_26 BL_27 BL_28 BL_29 BL_30 BL_31 BL_32 BL_33 BL_34 BL_35 BL_36 BL_37 BL_38 BL_39 BL_40 BL_41 BL_42 BL_43 BL_44 BL_45 BL_46 BL_47 BL_48 BL_49 BL_50 BL_51 BL_52 BL_53 BL_54 BL_55 BL_56 BL_57 BL_58 BL_59 BL_60 BL_61 BL_62 BL_63 BL_64 BL_65 BL_66 BL_67 BL_68 BL_69 BL_70 BL_71 BL_72 BL_73 BL_74 BL_75 BL_76 BL_77 BL_78 BL_79 BL_80 BL_81 BL_82 BL_83 BL_84 BL_85 BL_86 BL_87 BL_88 BL_89 BL_90 BL_91 BL_92 BL_93 BL_94 BL_95 BL_96 BL_97 BL_98 BL_99 BL_100 BL_101 BL_102 BL_103 BL_104 BL_105 BL_106 BL_107 BL_108 BL_109 BL_110 BL_111 BL_112 BL_113 BL_114 BL_115 BL_116 BL_117 BL_118 BL_119 BL_120 BL_121 BL_122 BL_123 BL_124 BL_125 BL_126 BL_127 BL_128 BL_129 BL_130 BL_131 BL_132 BL_133 BL_134 BL_135 BL_136 BL_137 BL_138 BL_139 BL_140 BL_141 BL_142 BL_143 BL_144 BL_145 BL_146 BL_147 BL_148 BL_149 BL_150 BL_151 BL_152 BL_153 BL_154 BL_155 BL_156 BL_157 BL_158 BL_159 BL_160 BL_161 BL_162 BL_163 BL_164 BL_165 BL_166 BL_167 BL_168 BL_169 BL_170 BL_171 BL_172 BL_173 BL_174 BL_175 VB
+*.ipin VDD
+*.ipin VSS
+*.ipin VPP
+*.ipin A_0
+*.ipin A_1
+*.ipin A_2
+*.ipin A_3
+*.ipin A_4
+*.ipin A_5
+*.ipin A_6
+*.ipin A_7
+*.ipin A_8
+*.ipin B_0
+*.ipin B_1
+*.ipin B_2
+*.ipin B_3
+*.ipin B_4
+*.ipin PROG
+*.ipin RD
+*.opin BUSY
+*.opin DOUT_0
+*.opin DOUT_1
+*.opin DOUT_2
+*.opin DOUT_3
+*.opin DOUT_4
+*.opin DOUT_5
+*.opin DOUT_6
+*.opin DOUT_7
+*.opin DOUT_8
+*.opin DOUT_9
+*.opin DOUT_10
+*.opin DOUT_11
+*.opin DOUT_12
+*.opin DOUT_13
+*.opin DOUT_14
+*.opin DOUT_15
+*.opin DOUT_16
+*.opin DOUT_17
+*.opin DOUT_18
+*.opin DOUT_19
+*.opin DOUT_20
+*.opin DOUT_21
+*.opin WL_0_0
+*.opin WL_0_1
+*.opin WL_0_2
+*.opin WL_0_3
+*.opin WL_0_4
+*.opin WL_0_5
+*.opin WL_0_6
+*.opin WL_0_7
+*.opin WL_1_0
+*.opin WL_1_1
+*.opin WL_1_2
+*.opin WL_1_3
+*.opin WL_1_4
+*.opin WL_1_5
+*.opin WL_1_6
+*.opin WL_1_7
+*.opin WL_2_0
+*.opin WL_2_1
+*.opin WL_2_2
+*.opin WL_2_3
+*.opin WL_2_4
+*.opin WL_2_5
+*.opin WL_2_6
+*.opin WL_2_7
+*.opin WL_3_0
+*.opin WL_3_1
+*.opin WL_3_2
+*.opin WL_3_3
+*.opin WL_3_4
+*.opin WL_3_5
+*.opin WL_3_6
+*.opin WL_3_7
+*.opin WL_4_0
+*.opin WL_4_1
+*.opin WL_4_2
+*.opin WL_4_3
+*.opin WL_4_4
+*.opin WL_4_5
+*.opin WL_4_6
+*.opin WL_4_7
+*.opin WL_5_0
+*.opin WL_5_1
+*.opin WL_5_2
+*.opin WL_5_3
+*.opin WL_5_4
+*.opin WL_5_5
+*.opin WL_5_6
+*.opin WL_5_7
+*.opin WL_6_0
+*.opin WL_6_1
+*.opin WL_6_2
+*.opin WL_6_3
+*.opin WL_6_4
+*.opin WL_6_5
+*.opin WL_6_6
+*.opin WL_6_7
+*.opin WL_7_0
+*.opin WL_7_1
+*.opin WL_7_2
+*.opin WL_7_3
+*.opin WL_7_4
+*.opin WL_7_5
+*.opin WL_7_6
+*.opin WL_7_7
+*.opin WL_8_0
+*.opin WL_8_1
+*.opin WL_8_2
+*.opin WL_8_3
+*.opin WL_8_4
+*.opin WL_8_5
+*.opin WL_8_6
+*.opin WL_8_7
+*.opin WL_9_0
+*.opin WL_9_1
+*.opin WL_9_2
+*.opin WL_9_3
+*.opin WL_9_4
+*.opin WL_9_5
+*.opin WL_9_6
+*.opin WL_9_7
+*.opin WL_10_0
+*.opin WL_10_1
+*.opin WL_10_2
+*.opin WL_10_3
+*.opin WL_10_4
+*.opin WL_10_5
+*.opin WL_10_6
+*.opin WL_10_7
+*.opin WL_11_0
+*.opin WL_11_1
+*.opin WL_11_2
+*.opin WL_11_3
+*.opin WL_11_4
+*.opin WL_11_5
+*.opin WL_11_6
+*.opin WL_11_7
+*.opin WL_12_0
+*.opin WL_12_1
+*.opin WL_12_2
+*.opin WL_12_3
+*.opin WL_12_4
+*.opin WL_12_5
+*.opin WL_12_6
+*.opin WL_12_7
+*.opin WL_13_0
+*.opin WL_13_1
+*.opin WL_13_2
+*.opin WL_13_3
+*.opin WL_13_4
+*.opin WL_13_5
+*.opin WL_13_6
+*.opin WL_13_7
+*.opin WL_14_0
+*.opin WL_14_1
+*.opin WL_14_2
+*.opin WL_14_3
+*.opin WL_14_4
+*.opin WL_14_5
+*.opin WL_14_6
+*.opin WL_14_7
+*.opin WL_15_0
+*.opin WL_15_1
+*.opin WL_15_2
+*.opin WL_15_3
+*.opin WL_15_4
+*.opin WL_15_5
+*.opin WL_15_6
+*.opin WL_15_7
+*.opin WL_16_0
+*.opin WL_16_1
+*.opin WL_16_2
+*.opin WL_16_3
+*.opin WL_16_4
+*.opin WL_16_5
+*.opin WL_16_6
+*.opin WL_16_7
+*.opin WL_17_0
+*.opin WL_17_1
+*.opin WL_17_2
+*.opin WL_17_3
+*.opin WL_17_4
+*.opin WL_17_5
+*.opin WL_17_6
+*.opin WL_17_7
+*.opin WL_18_0
+*.opin WL_18_1
+*.opin WL_18_2
+*.opin WL_18_3
+*.opin WL_18_4
+*.opin WL_18_5
+*.opin WL_18_6
+*.opin WL_18_7
+*.opin WL_19_0
+*.opin WL_19_1
+*.opin WL_19_2
+*.opin WL_19_3
+*.opin WL_19_4
+*.opin WL_19_5
+*.opin WL_19_6
+*.opin WL_19_7
+*.opin WL_20_0
+*.opin WL_20_1
+*.opin WL_20_2
+*.opin WL_20_3
+*.opin WL_20_4
+*.opin WL_20_5
+*.opin WL_20_6
+*.opin WL_20_7
+*.opin WL_21_0
+*.opin WL_21_1
+*.opin WL_21_2
+*.opin WL_21_3
+*.opin WL_21_4
+*.opin WL_21_5
+*.opin WL_21_6
+*.opin WL_21_7
+*.opin WL_22_0
+*.opin WL_22_1
+*.opin WL_22_2
+*.opin WL_22_3
+*.opin WL_22_4
+*.opin WL_22_5
+*.opin WL_22_6
+*.opin WL_22_7
+*.opin WL_23_0
+*.opin WL_23_1
+*.opin WL_23_2
+*.opin WL_23_3
+*.opin WL_23_4
+*.opin WL_23_5
+*.opin WL_23_6
+*.opin WL_23_7
+*.opin WL_24_0
+*.opin WL_24_1
+*.opin WL_24_2
+*.opin WL_24_3
+*.opin WL_24_4
+*.opin WL_24_5
+*.opin WL_24_6
+*.opin WL_24_7
+*.opin WL_25_0
+*.opin WL_25_1
+*.opin WL_25_2
+*.opin WL_25_3
+*.opin WL_25_4
+*.opin WL_25_5
+*.opin WL_25_6
+*.opin WL_25_7
+*.opin WL_26_0
+*.opin WL_26_1
+*.opin WL_26_2
+*.opin WL_26_3
+*.opin WL_26_4
+*.opin WL_26_5
+*.opin WL_26_6
+*.opin WL_26_7
+*.opin WL_27_0
+*.opin WL_27_1
+*.opin WL_27_2
+*.opin WL_27_3
+*.opin WL_27_4
+*.opin WL_27_5
+*.opin WL_27_6
+*.opin WL_27_7
+*.opin WL_28_0
+*.opin WL_28_1
+*.opin WL_28_2
+*.opin WL_28_3
+*.opin WL_28_4
+*.opin WL_28_5
+*.opin WL_28_6
+*.opin WL_28_7
+*.opin WL_29_0
+*.opin WL_29_1
+*.opin WL_29_2
+*.opin WL_29_3
+*.opin WL_29_4
+*.opin WL_29_5
+*.opin WL_29_6
+*.opin WL_29_7
+*.opin WL_30_0
+*.opin WL_30_1
+*.opin WL_30_2
+*.opin WL_30_3
+*.opin WL_30_4
+*.opin WL_30_5
+*.opin WL_30_6
+*.opin WL_30_7
+*.opin WL_31_0
+*.opin WL_31_1
+*.opin WL_31_2
+*.opin WL_31_3
+*.opin WL_31_4
+*.opin WL_31_5
+*.opin WL_31_6
+*.opin WL_31_7
+*.opin WL_32_0
+*.opin WL_32_1
+*.opin WL_32_2
+*.opin WL_32_3
+*.opin WL_32_4
+*.opin WL_32_5
+*.opin WL_32_6
+*.opin WL_32_7
+*.opin WL_33_0
+*.opin WL_33_1
+*.opin WL_33_2
+*.opin WL_33_3
+*.opin WL_33_4
+*.opin WL_33_5
+*.opin WL_33_6
+*.opin WL_33_7
+*.opin WL_34_0
+*.opin WL_34_1
+*.opin WL_34_2
+*.opin WL_34_3
+*.opin WL_34_4
+*.opin WL_34_5
+*.opin WL_34_6
+*.opin WL_34_7
+*.opin WL_35_0
+*.opin WL_35_1
+*.opin WL_35_2
+*.opin WL_35_3
+*.opin WL_35_4
+*.opin WL_35_5
+*.opin WL_35_6
+*.opin WL_35_7
+*.opin WL_36_0
+*.opin WL_36_1
+*.opin WL_36_2
+*.opin WL_36_3
+*.opin WL_36_4
+*.opin WL_36_5
+*.opin WL_36_6
+*.opin WL_36_7
+*.opin WL_37_0
+*.opin WL_37_1
+*.opin WL_37_2
+*.opin WL_37_3
+*.opin WL_37_4
+*.opin WL_37_5
+*.opin WL_37_6
+*.opin WL_37_7
+*.opin WL_38_0
+*.opin WL_38_1
+*.opin WL_38_2
+*.opin WL_38_3
+*.opin WL_38_4
+*.opin WL_38_5
+*.opin WL_38_6
+*.opin WL_38_7
+*.opin WL_39_0
+*.opin WL_39_1
+*.opin WL_39_2
+*.opin WL_39_3
+*.opin WL_39_4
+*.opin WL_39_5
+*.opin WL_39_6
+*.opin WL_39_7
+*.opin WL_40_0
+*.opin WL_40_1
+*.opin WL_40_2
+*.opin WL_40_3
+*.opin WL_40_4
+*.opin WL_40_5
+*.opin WL_40_6
+*.opin WL_40_7
+*.opin WL_41_0
+*.opin WL_41_1
+*.opin WL_41_2
+*.opin WL_41_3
+*.opin WL_41_4
+*.opin WL_41_5
+*.opin WL_41_6
+*.opin WL_41_7
+*.opin WL_42_0
+*.opin WL_42_1
+*.opin WL_42_2
+*.opin WL_42_3
+*.opin WL_42_4
+*.opin WL_42_5
+*.opin WL_42_6
+*.opin WL_42_7
+*.opin WL_43_0
+*.opin WL_43_1
+*.opin WL_43_2
+*.opin WL_43_3
+*.opin WL_43_4
+*.opin WL_43_5
+*.opin WL_43_6
+*.opin WL_43_7
+*.opin WL_44_0
+*.opin WL_44_1
+*.opin WL_44_2
+*.opin WL_44_3
+*.opin WL_44_4
+*.opin WL_44_5
+*.opin WL_44_6
+*.opin WL_44_7
+*.opin WL_45_0
+*.opin WL_45_1
+*.opin WL_45_2
+*.opin WL_45_3
+*.opin WL_45_4
+*.opin WL_45_5
+*.opin WL_45_6
+*.opin WL_45_7
+*.opin WL_46_0
+*.opin WL_46_1
+*.opin WL_46_2
+*.opin WL_46_3
+*.opin WL_46_4
+*.opin WL_46_5
+*.opin WL_46_6
+*.opin WL_46_7
+*.opin WL_47_0
+*.opin WL_47_1
+*.opin WL_47_2
+*.opin WL_47_3
+*.opin WL_47_4
+*.opin WL_47_5
+*.opin WL_47_6
+*.opin WL_47_7
+*.opin WL_48_0
+*.opin WL_48_1
+*.opin WL_48_2
+*.opin WL_48_3
+*.opin WL_48_4
+*.opin WL_48_5
+*.opin WL_48_6
+*.opin WL_48_7
+*.opin WL_49_0
+*.opin WL_49_1
+*.opin WL_49_2
+*.opin WL_49_3
+*.opin WL_49_4
+*.opin WL_49_5
+*.opin WL_49_6
+*.opin WL_49_7
+*.opin WL_50_0
+*.opin WL_50_1
+*.opin WL_50_2
+*.opin WL_50_3
+*.opin WL_50_4
+*.opin WL_50_5
+*.opin WL_50_6
+*.opin WL_50_7
+*.opin WL_51_0
+*.opin WL_51_1
+*.opin WL_51_2
+*.opin WL_51_3
+*.opin WL_51_4
+*.opin WL_51_5
+*.opin WL_51_6
+*.opin WL_51_7
+*.opin WL_52_0
+*.opin WL_52_1
+*.opin WL_52_2
+*.opin WL_52_3
+*.opin WL_52_4
+*.opin WL_52_5
+*.opin WL_52_6
+*.opin WL_52_7
+*.opin WL_53_0
+*.opin WL_53_1
+*.opin WL_53_2
+*.opin WL_53_3
+*.opin WL_53_4
+*.opin WL_53_5
+*.opin WL_53_6
+*.opin WL_53_7
+*.opin WL_54_0
+*.opin WL_54_1
+*.opin WL_54_2
+*.opin WL_54_3
+*.opin WL_54_4
+*.opin WL_54_5
+*.opin WL_54_6
+*.opin WL_54_7
+*.opin WL_55_0
+*.opin WL_55_1
+*.opin WL_55_2
+*.opin WL_55_3
+*.opin WL_55_4
+*.opin WL_55_5
+*.opin WL_55_6
+*.opin WL_55_7
+*.opin WL_56_0
+*.opin WL_56_1
+*.opin WL_56_2
+*.opin WL_56_3
+*.opin WL_56_4
+*.opin WL_56_5
+*.opin WL_56_6
+*.opin WL_56_7
+*.opin WL_57_0
+*.opin WL_57_1
+*.opin WL_57_2
+*.opin WL_57_3
+*.opin WL_57_4
+*.opin WL_57_5
+*.opin WL_57_6
+*.opin WL_57_7
+*.opin WL_58_0
+*.opin WL_58_1
+*.opin WL_58_2
+*.opin WL_58_3
+*.opin WL_58_4
+*.opin WL_58_5
+*.opin WL_58_6
+*.opin WL_58_7
+*.opin WL_59_0
+*.opin WL_59_1
+*.opin WL_59_2
+*.opin WL_59_3
+*.opin WL_59_4
+*.opin WL_59_5
+*.opin WL_59_6
+*.opin WL_59_7
+*.opin WL_60_0
+*.opin WL_60_1
+*.opin WL_60_2
+*.opin WL_60_3
+*.opin WL_60_4
+*.opin WL_60_5
+*.opin WL_60_6
+*.opin WL_60_7
+*.opin WL_61_0
+*.opin WL_61_1
+*.opin WL_61_2
+*.opin WL_61_3
+*.opin WL_61_4
+*.opin WL_61_5
+*.opin WL_61_6
+*.opin WL_61_7
+*.opin WL_62_0
+*.opin WL_62_1
+*.opin WL_62_2
+*.opin WL_62_3
+*.opin WL_62_4
+*.opin WL_62_5
+*.opin WL_62_6
+*.opin WL_62_7
+*.opin WL_63_0
+*.opin WL_63_1
+*.opin WL_63_2
+*.opin WL_63_3
+*.opin WL_63_4
+*.opin WL_63_5
+*.opin WL_63_6
+*.opin WL_63_7
+*.opin PL_0_0
+*.opin PL_0_1
+*.opin PL_0_2
+*.opin PL_0_3
+*.opin PL_0_4
+*.opin PL_0_5
+*.opin PL_0_6
+*.opin PL_0_7
+*.opin PL_1_0
+*.opin PL_1_1
+*.opin PL_1_2
+*.opin PL_1_3
+*.opin PL_1_4
+*.opin PL_1_5
+*.opin PL_1_6
+*.opin PL_1_7
+*.opin PL_2_0
+*.opin PL_2_1
+*.opin PL_2_2
+*.opin PL_2_3
+*.opin PL_2_4
+*.opin PL_2_5
+*.opin PL_2_6
+*.opin PL_2_7
+*.opin PL_3_0
+*.opin PL_3_1
+*.opin PL_3_2
+*.opin PL_3_3
+*.opin PL_3_4
+*.opin PL_3_5
+*.opin PL_3_6
+*.opin PL_3_7
+*.opin PL_4_0
+*.opin PL_4_1
+*.opin PL_4_2
+*.opin PL_4_3
+*.opin PL_4_4
+*.opin PL_4_5
+*.opin PL_4_6
+*.opin PL_4_7
+*.opin PL_5_0
+*.opin PL_5_1
+*.opin PL_5_2
+*.opin PL_5_3
+*.opin PL_5_4
+*.opin PL_5_5
+*.opin PL_5_6
+*.opin PL_5_7
+*.opin PL_6_0
+*.opin PL_6_1
+*.opin PL_6_2
+*.opin PL_6_3
+*.opin PL_6_4
+*.opin PL_6_5
+*.opin PL_6_6
+*.opin PL_6_7
+*.opin PL_7_0
+*.opin PL_7_1
+*.opin PL_7_2
+*.opin PL_7_3
+*.opin PL_7_4
+*.opin PL_7_5
+*.opin PL_7_6
+*.opin PL_7_7
+*.opin PL_8_0
+*.opin PL_8_1
+*.opin PL_8_2
+*.opin PL_8_3
+*.opin PL_8_4
+*.opin PL_8_5
+*.opin PL_8_6
+*.opin PL_8_7
+*.opin PL_9_0
+*.opin PL_9_1
+*.opin PL_9_2
+*.opin PL_9_3
+*.opin PL_9_4
+*.opin PL_9_5
+*.opin PL_9_6
+*.opin PL_9_7
+*.opin PL_10_0
+*.opin PL_10_1
+*.opin PL_10_2
+*.opin PL_10_3
+*.opin PL_10_4
+*.opin PL_10_5
+*.opin PL_10_6
+*.opin PL_10_7
+*.opin PL_11_0
+*.opin PL_11_1
+*.opin PL_11_2
+*.opin PL_11_3
+*.opin PL_11_4
+*.opin PL_11_5
+*.opin PL_11_6
+*.opin PL_11_7
+*.opin PL_12_0
+*.opin PL_12_1
+*.opin PL_12_2
+*.opin PL_12_3
+*.opin PL_12_4
+*.opin PL_12_5
+*.opin PL_12_6
+*.opin PL_12_7
+*.opin PL_13_0
+*.opin PL_13_1
+*.opin PL_13_2
+*.opin PL_13_3
+*.opin PL_13_4
+*.opin PL_13_5
+*.opin PL_13_6
+*.opin PL_13_7
+*.opin PL_14_0
+*.opin PL_14_1
+*.opin PL_14_2
+*.opin PL_14_3
+*.opin PL_14_4
+*.opin PL_14_5
+*.opin PL_14_6
+*.opin PL_14_7
+*.opin PL_15_0
+*.opin PL_15_1
+*.opin PL_15_2
+*.opin PL_15_3
+*.opin PL_15_4
+*.opin PL_15_5
+*.opin PL_15_6
+*.opin PL_15_7
+*.opin PL_16_0
+*.opin PL_16_1
+*.opin PL_16_2
+*.opin PL_16_3
+*.opin PL_16_4
+*.opin PL_16_5
+*.opin PL_16_6
+*.opin PL_16_7
+*.opin PL_17_0
+*.opin PL_17_1
+*.opin PL_17_2
+*.opin PL_17_3
+*.opin PL_17_4
+*.opin PL_17_5
+*.opin PL_17_6
+*.opin PL_17_7
+*.opin PL_18_0
+*.opin PL_18_1
+*.opin PL_18_2
+*.opin PL_18_3
+*.opin PL_18_4
+*.opin PL_18_5
+*.opin PL_18_6
+*.opin PL_18_7
+*.opin PL_19_0
+*.opin PL_19_1
+*.opin PL_19_2
+*.opin PL_19_3
+*.opin PL_19_4
+*.opin PL_19_5
+*.opin PL_19_6
+*.opin PL_19_7
+*.opin PL_20_0
+*.opin PL_20_1
+*.opin PL_20_2
+*.opin PL_20_3
+*.opin PL_20_4
+*.opin PL_20_5
+*.opin PL_20_6
+*.opin PL_20_7
+*.opin PL_21_0
+*.opin PL_21_1
+*.opin PL_21_2
+*.opin PL_21_3
+*.opin PL_21_4
+*.opin PL_21_5
+*.opin PL_21_6
+*.opin PL_21_7
+*.opin PL_22_0
+*.opin PL_22_1
+*.opin PL_22_2
+*.opin PL_22_3
+*.opin PL_22_4
+*.opin PL_22_5
+*.opin PL_22_6
+*.opin PL_22_7
+*.opin PL_23_0
+*.opin PL_23_1
+*.opin PL_23_2
+*.opin PL_23_3
+*.opin PL_23_4
+*.opin PL_23_5
+*.opin PL_23_6
+*.opin PL_23_7
+*.opin PL_24_0
+*.opin PL_24_1
+*.opin PL_24_2
+*.opin PL_24_3
+*.opin PL_24_4
+*.opin PL_24_5
+*.opin PL_24_6
+*.opin PL_24_7
+*.opin PL_25_0
+*.opin PL_25_1
+*.opin PL_25_2
+*.opin PL_25_3
+*.opin PL_25_4
+*.opin PL_25_5
+*.opin PL_25_6
+*.opin PL_25_7
+*.opin PL_26_0
+*.opin PL_26_1
+*.opin PL_26_2
+*.opin PL_26_3
+*.opin PL_26_4
+*.opin PL_26_5
+*.opin PL_26_6
+*.opin PL_26_7
+*.opin PL_27_0
+*.opin PL_27_1
+*.opin PL_27_2
+*.opin PL_27_3
+*.opin PL_27_4
+*.opin PL_27_5
+*.opin PL_27_6
+*.opin PL_27_7
+*.opin PL_28_0
+*.opin PL_28_1
+*.opin PL_28_2
+*.opin PL_28_3
+*.opin PL_28_4
+*.opin PL_28_5
+*.opin PL_28_6
+*.opin PL_28_7
+*.opin PL_29_0
+*.opin PL_29_1
+*.opin PL_29_2
+*.opin PL_29_3
+*.opin PL_29_4
+*.opin PL_29_5
+*.opin PL_29_6
+*.opin PL_29_7
+*.opin PL_30_0
+*.opin PL_30_1
+*.opin PL_30_2
+*.opin PL_30_3
+*.opin PL_30_4
+*.opin PL_30_5
+*.opin PL_30_6
+*.opin PL_30_7
+*.opin PL_31_0
+*.opin PL_31_1
+*.opin PL_31_2
+*.opin PL_31_3
+*.opin PL_31_4
+*.opin PL_31_5
+*.opin PL_31_6
+*.opin PL_31_7
+*.opin PL_32_0
+*.opin PL_32_1
+*.opin PL_32_2
+*.opin PL_32_3
+*.opin PL_32_4
+*.opin PL_32_5
+*.opin PL_32_6
+*.opin PL_32_7
+*.opin PL_33_0
+*.opin PL_33_1
+*.opin PL_33_2
+*.opin PL_33_3
+*.opin PL_33_4
+*.opin PL_33_5
+*.opin PL_33_6
+*.opin PL_33_7
+*.opin PL_34_0
+*.opin PL_34_1
+*.opin PL_34_2
+*.opin PL_34_3
+*.opin PL_34_4
+*.opin PL_34_5
+*.opin PL_34_6
+*.opin PL_34_7
+*.opin PL_35_0
+*.opin PL_35_1
+*.opin PL_35_2
+*.opin PL_35_3
+*.opin PL_35_4
+*.opin PL_35_5
+*.opin PL_35_6
+*.opin PL_35_7
+*.opin PL_36_0
+*.opin PL_36_1
+*.opin PL_36_2
+*.opin PL_36_3
+*.opin PL_36_4
+*.opin PL_36_5
+*.opin PL_36_6
+*.opin PL_36_7
+*.opin PL_37_0
+*.opin PL_37_1
+*.opin PL_37_2
+*.opin PL_37_3
+*.opin PL_37_4
+*.opin PL_37_5
+*.opin PL_37_6
+*.opin PL_37_7
+*.opin PL_38_0
+*.opin PL_38_1
+*.opin PL_38_2
+*.opin PL_38_3
+*.opin PL_38_4
+*.opin PL_38_5
+*.opin PL_38_6
+*.opin PL_38_7
+*.opin PL_39_0
+*.opin PL_39_1
+*.opin PL_39_2
+*.opin PL_39_3
+*.opin PL_39_4
+*.opin PL_39_5
+*.opin PL_39_6
+*.opin PL_39_7
+*.opin PL_40_0
+*.opin PL_40_1
+*.opin PL_40_2
+*.opin PL_40_3
+*.opin PL_40_4
+*.opin PL_40_5
+*.opin PL_40_6
+*.opin PL_40_7
+*.opin PL_41_0
+*.opin PL_41_1
+*.opin PL_41_2
+*.opin PL_41_3
+*.opin PL_41_4
+*.opin PL_41_5
+*.opin PL_41_6
+*.opin PL_41_7
+*.opin PL_42_0
+*.opin PL_42_1
+*.opin PL_42_2
+*.opin PL_42_3
+*.opin PL_42_4
+*.opin PL_42_5
+*.opin PL_42_6
+*.opin PL_42_7
+*.opin PL_43_0
+*.opin PL_43_1
+*.opin PL_43_2
+*.opin PL_43_3
+*.opin PL_43_4
+*.opin PL_43_5
+*.opin PL_43_6
+*.opin PL_43_7
+*.opin PL_44_0
+*.opin PL_44_1
+*.opin PL_44_2
+*.opin PL_44_3
+*.opin PL_44_4
+*.opin PL_44_5
+*.opin PL_44_6
+*.opin PL_44_7
+*.opin PL_45_0
+*.opin PL_45_1
+*.opin PL_45_2
+*.opin PL_45_3
+*.opin PL_45_4
+*.opin PL_45_5
+*.opin PL_45_6
+*.opin PL_45_7
+*.opin PL_46_0
+*.opin PL_46_1
+*.opin PL_46_2
+*.opin PL_46_3
+*.opin PL_46_4
+*.opin PL_46_5
+*.opin PL_46_6
+*.opin PL_46_7
+*.opin PL_47_0
+*.opin PL_47_1
+*.opin PL_47_2
+*.opin PL_47_3
+*.opin PL_47_4
+*.opin PL_47_5
+*.opin PL_47_6
+*.opin PL_47_7
+*.opin PL_48_0
+*.opin PL_48_1
+*.opin PL_48_2
+*.opin PL_48_3
+*.opin PL_48_4
+*.opin PL_48_5
+*.opin PL_48_6
+*.opin PL_48_7
+*.opin PL_49_0
+*.opin PL_49_1
+*.opin PL_49_2
+*.opin PL_49_3
+*.opin PL_49_4
+*.opin PL_49_5
+*.opin PL_49_6
+*.opin PL_49_7
+*.opin PL_50_0
+*.opin PL_50_1
+*.opin PL_50_2
+*.opin PL_50_3
+*.opin PL_50_4
+*.opin PL_50_5
+*.opin PL_50_6
+*.opin PL_50_7
+*.opin PL_51_0
+*.opin PL_51_1
+*.opin PL_51_2
+*.opin PL_51_3
+*.opin PL_51_4
+*.opin PL_51_5
+*.opin PL_51_6
+*.opin PL_51_7
+*.opin PL_52_0
+*.opin PL_52_1
+*.opin PL_52_2
+*.opin PL_52_3
+*.opin PL_52_4
+*.opin PL_52_5
+*.opin PL_52_6
+*.opin PL_52_7
+*.opin PL_53_0
+*.opin PL_53_1
+*.opin PL_53_2
+*.opin PL_53_3
+*.opin PL_53_4
+*.opin PL_53_5
+*.opin PL_53_6
+*.opin PL_53_7
+*.opin PL_54_0
+*.opin PL_54_1
+*.opin PL_54_2
+*.opin PL_54_3
+*.opin PL_54_4
+*.opin PL_54_5
+*.opin PL_54_6
+*.opin PL_54_7
+*.opin PL_55_0
+*.opin PL_55_1
+*.opin PL_55_2
+*.opin PL_55_3
+*.opin PL_55_4
+*.opin PL_55_5
+*.opin PL_55_6
+*.opin PL_55_7
+*.opin PL_56_0
+*.opin PL_56_1
+*.opin PL_56_2
+*.opin PL_56_3
+*.opin PL_56_4
+*.opin PL_56_5
+*.opin PL_56_6
+*.opin PL_56_7
+*.opin PL_57_0
+*.opin PL_57_1
+*.opin PL_57_2
+*.opin PL_57_3
+*.opin PL_57_4
+*.opin PL_57_5
+*.opin PL_57_6
+*.opin PL_57_7
+*.opin PL_58_0
+*.opin PL_58_1
+*.opin PL_58_2
+*.opin PL_58_3
+*.opin PL_58_4
+*.opin PL_58_5
+*.opin PL_58_6
+*.opin PL_58_7
+*.opin PL_59_0
+*.opin PL_59_1
+*.opin PL_59_2
+*.opin PL_59_3
+*.opin PL_59_4
+*.opin PL_59_5
+*.opin PL_59_6
+*.opin PL_59_7
+*.opin PL_60_0
+*.opin PL_60_1
+*.opin PL_60_2
+*.opin PL_60_3
+*.opin PL_60_4
+*.opin PL_60_5
+*.opin PL_60_6
+*.opin PL_60_7
+*.opin PL_61_0
+*.opin PL_61_1
+*.opin PL_61_2
+*.opin PL_61_3
+*.opin PL_61_4
+*.opin PL_61_5
+*.opin PL_61_6
+*.opin PL_61_7
+*.opin PL_62_0
+*.opin PL_62_1
+*.opin PL_62_2
+*.opin PL_62_3
+*.opin PL_62_4
+*.opin PL_62_5
+*.opin PL_62_6
+*.opin PL_62_7
+*.opin PL_63_0
+*.opin PL_63_1
+*.opin PL_63_2
+*.opin PL_63_3
+*.opin PL_63_4
+*.opin PL_63_5
+*.opin PL_63_6
+*.opin PL_63_7
+*.opin BL_0
+*.opin BL_1
+*.opin BL_2
+*.opin BL_3
+*.opin BL_4
+*.opin BL_5
+*.opin BL_6
+*.opin BL_7
+*.opin BL_8
+*.opin BL_9
+*.opin BL_10
+*.opin BL_11
+*.opin BL_12
+*.opin BL_13
+*.opin BL_14
+*.opin BL_15
+*.opin BL_16
+*.opin BL_17
+*.opin BL_18
+*.opin BL_19
+*.opin BL_20
+*.opin BL_21
+*.opin BL_22
+*.opin BL_23
+*.opin BL_24
+*.opin BL_25
+*.opin BL_26
+*.opin BL_27
+*.opin BL_28
+*.opin BL_29
+*.opin BL_30
+*.opin BL_31
+*.opin BL_32
+*.opin BL_33
+*.opin BL_34
+*.opin BL_35
+*.opin BL_36
+*.opin BL_37
+*.opin BL_38
+*.opin BL_39
+*.opin BL_40
+*.opin BL_41
+*.opin BL_42
+*.opin BL_43
+*.opin BL_44
+*.opin BL_45
+*.opin BL_46
+*.opin BL_47
+*.opin BL_48
+*.opin BL_49
+*.opin BL_50
+*.opin BL_51
+*.opin BL_52
+*.opin BL_53
+*.opin BL_54
+*.opin BL_55
+*.opin BL_56
+*.opin BL_57
+*.opin BL_58
+*.opin BL_59
+*.opin BL_60
+*.opin BL_61
+*.opin BL_62
+*.opin BL_63
+*.opin BL_64
+*.opin BL_65
+*.opin BL_66
+*.opin BL_67
+*.opin BL_68
+*.opin BL_69
+*.opin BL_70
+*.opin BL_71
+*.opin BL_72
+*.opin BL_73
+*.opin BL_74
+*.opin BL_75
+*.opin BL_76
+*.opin BL_77
+*.opin BL_78
+*.opin BL_79
+*.opin BL_80
+*.opin BL_81
+*.opin BL_82
+*.opin BL_83
+*.opin BL_84
+*.opin BL_85
+*.opin BL_86
+*.opin BL_87
+*.opin BL_88
+*.opin BL_89
+*.opin BL_90
+*.opin BL_91
+*.opin BL_92
+*.opin BL_93
+*.opin BL_94
+*.opin BL_95
+*.opin BL_96
+*.opin BL_97
+*.opin BL_98
+*.opin BL_99
+*.opin BL_100
+*.opin BL_101
+*.opin BL_102
+*.opin BL_103
+*.opin BL_104
+*.opin BL_105
+*.opin BL_106
+*.opin BL_107
+*.opin BL_108
+*.opin BL_109
+*.opin BL_110
+*.opin BL_111
+*.opin BL_112
+*.opin BL_113
+*.opin BL_114
+*.opin BL_115
+*.opin BL_116
+*.opin BL_117
+*.opin BL_118
+*.opin BL_119
+*.opin BL_120
+*.opin BL_121
+*.opin BL_122
+*.opin BL_123
+*.opin BL_124
+*.opin BL_125
+*.opin BL_126
+*.opin BL_127
+*.opin BL_128
+*.opin BL_129
+*.opin BL_130
+*.opin BL_131
+*.opin BL_132
+*.opin BL_133
+*.opin BL_134
+*.opin BL_135
+*.opin BL_136
+*.opin BL_137
+*.opin BL_138
+*.opin BL_139
+*.opin BL_140
+*.opin BL_141
+*.opin BL_142
+*.opin BL_143
+*.opin BL_144
+*.opin BL_145
+*.opin BL_146
+*.opin BL_147
+*.opin BL_148
+*.opin BL_149
+*.opin BL_150
+*.opin BL_151
+*.opin BL_152
+*.opin BL_153
+*.opin BL_154
+*.opin BL_155
+*.opin BL_156
+*.opin BL_157
+*.opin BL_158
+*.opin BL_159
+*.opin BL_160
+*.opin BL_161
+*.opin BL_162
+*.opin BL_163
+*.opin BL_164
+*.opin BL_165
+*.opin BL_166
+*.opin BL_167
+*.opin BL_168
+*.opin BL_169
+*.opin BL_170
+*.opin BL_171
+*.opin BL_172
+*.opin BL_173
+*.opin BL_174
+*.opin BL_175
+*.ipin VB
+Xctl VDD VSS PROG RD A_0 A_1 A_2 A_3 A_4 A_5 A_6 A_7 A_8 B_0 B_1 B_2 B_3 B_4 RDY BVALID DO_0 DO_1 DO_2 DO_3 DO_4 DO_5 DO_6 DO_7 DO_8 DO_9 DO_10 DO_11 DO_12 DO_13 DO_14 DO_15 DO_16 DO_17 DO_18 DO_19 DO_20 DO_21 SELLO_N LA_0 LA_1 LA_2 LA_3 LA_4 LA_5 LA_6 LA_7 LA_8 LB_0 LB_1 LB_2 LB_3 LB_4 PSEL PREL RDG RPOR PINH BUSY DOUT_0 DOUT_1 DOUT_2 DOUT_3 DOUT_4 DOUT_5 DOUT_6 DOUT_7 DOUT_8 DOUT_9 DOUT_10 DOUT_11 DOUT_12 DOUT_13 DOUT_14 DOUT_15 DOUT_16 DOUT_17 DOUT_18 DOUT_19 DOUT_20 DOUT_21 compact_control
+Xdec VDD VSS LA_0 LA_1 LA_2 LA_3 LA_4 LA_5 LA_6 LA_7 LA_8 LB_0 LB_1 LB_2 LB_3 LB_4 ROWSEL_0 ROWSEL_1 ROWSEL_2 ROWSEL_3 ROWSEL_4 ROWSEL_5 ROWSEL_6 ROWSEL_7 ROWSEL_8 ROWSEL_9 ROWSEL_10 ROWSEL_11 ROWSEL_12 ROWSEL_13 ROWSEL_14 ROWSEL_15 ROWSEL_16 ROWSEL_17 ROWSEL_18 ROWSEL_19 ROWSEL_20 ROWSEL_21 ROWSEL_22 ROWSEL_23 ROWSEL_24 ROWSEL_25 ROWSEL_26 ROWSEL_27 ROWSEL_28 ROWSEL_29 ROWSEL_30 ROWSEL_31 ROWSEL_32 ROWSEL_33 ROWSEL_34 ROWSEL_35 ROWSEL_36 ROWSEL_37 ROWSEL_38 ROWSEL_39 ROWSEL_40 ROWSEL_41 ROWSEL_42 ROWSEL_43 ROWSEL_44 ROWSEL_45 ROWSEL_46 ROWSEL_47 ROWSEL_48 ROWSEL_49 ROWSEL_50 ROWSEL_51 ROWSEL_52 ROWSEL_53 ROWSEL_54 ROWSEL_55 ROWSEL_56 ROWSEL_57 ROWSEL_58 ROWSEL_59 ROWSEL_60 ROWSEL_61 ROWSEL_62 ROWSEL_63 GSEL_0 GSEL_1 GSEL_2 GSEL_3 GSEL_4 GSEL_5 GSEL_6 GSEL_7 BITSEL_0 BITSEL_1 BITSEL_2 BITSEL_3 BITSEL_4 BITSEL_5 BITSEL_6 BITSEL_7 BITSEL_8 BITSEL_9 BITSEL_10 BITSEL_11 BITSEL_12 BITSEL_13 BITSEL_14 BITSEL_15 BITSEL_16 BITSEL_17 BITSEL_18 BITSEL_19 BITSEL_20 BITSEL_21 BVALID compact_decode
+Xcas VDD VSS VPP CAS compact_cas
+Xpd_0_0 VDD VSS ROWSEL_0 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_0_0_0 SEL_0_0_1 SEL_0_0_2 SEL_0_0_3 RSELB_0_0_0 RSELB_0_0_1 RSELB_0_0_2 RSELB_0_0_3 CLAMP_0_0_0 CLAMP_0_0_1 CLAMP_0_0_2 CLAMP_0_0_3 CLEAR_0_0_0 CLEAR_0_0_1 CLEAR_0_0_2 CLEAR_0_0_3 SELLO_N compact_predecoder
+Xwd_0_0 VDD VSS VPP CAS SEL_0_0_0 RSELB_0_0_0 CLAMP_0_0_0 CLEAR_0_0_0 WL_0_0 PL_0_0 compact_word_driver
+Xwd_0_1 VDD VSS VPP CAS SEL_0_0_1 RSELB_0_0_1 CLAMP_0_0_1 CLEAR_0_0_1 WL_0_1 PL_0_1 compact_word_driver
+Xwd_0_2 VDD VSS VPP CAS SEL_0_0_2 RSELB_0_0_2 CLAMP_0_0_2 CLEAR_0_0_2 WL_0_2 PL_0_2 compact_word_driver
+Xwd_0_3 VDD VSS VPP CAS SEL_0_0_3 RSELB_0_0_3 CLAMP_0_0_3 CLEAR_0_0_3 WL_0_3 PL_0_3 compact_word_driver
+Xpd_0_1 VDD VSS ROWSEL_0 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_0_1_0 SEL_0_1_1 SEL_0_1_2 SEL_0_1_3 RSELB_0_1_0 RSELB_0_1_1 RSELB_0_1_2 RSELB_0_1_3 CLAMP_0_1_0 CLAMP_0_1_1 CLAMP_0_1_2 CLAMP_0_1_3 CLEAR_0_1_0 CLEAR_0_1_1 CLEAR_0_1_2 CLEAR_0_1_3 SELLO_N compact_predecoder
+Xwd_0_4 VDD VSS VPP CAS SEL_0_1_0 RSELB_0_1_0 CLAMP_0_1_0 CLEAR_0_1_0 WL_0_4 PL_0_4 compact_word_driver
+Xwd_0_5 VDD VSS VPP CAS SEL_0_1_1 RSELB_0_1_1 CLAMP_0_1_1 CLEAR_0_1_1 WL_0_5 PL_0_5 compact_word_driver
+Xwd_0_6 VDD VSS VPP CAS SEL_0_1_2 RSELB_0_1_2 CLAMP_0_1_2 CLEAR_0_1_2 WL_0_6 PL_0_6 compact_word_driver
+Xwd_0_7 VDD VSS VPP CAS SEL_0_1_3 RSELB_0_1_3 CLAMP_0_1_3 CLEAR_0_1_3 WL_0_7 PL_0_7 compact_word_driver
+Xpd_1_0 VDD VSS ROWSEL_1 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_1_0_0 SEL_1_0_1 SEL_1_0_2 SEL_1_0_3 RSELB_1_0_0 RSELB_1_0_1 RSELB_1_0_2 RSELB_1_0_3 CLAMP_1_0_0 CLAMP_1_0_1 CLAMP_1_0_2 CLAMP_1_0_3 CLEAR_1_0_0 CLEAR_1_0_1 CLEAR_1_0_2 CLEAR_1_0_3 SELLO_N compact_predecoder
+Xwd_1_0 VDD VSS VPP CAS SEL_1_0_0 RSELB_1_0_0 CLAMP_1_0_0 CLEAR_1_0_0 WL_1_0 PL_1_0 compact_word_driver
+Xwd_1_1 VDD VSS VPP CAS SEL_1_0_1 RSELB_1_0_1 CLAMP_1_0_1 CLEAR_1_0_1 WL_1_1 PL_1_1 compact_word_driver
+Xwd_1_2 VDD VSS VPP CAS SEL_1_0_2 RSELB_1_0_2 CLAMP_1_0_2 CLEAR_1_0_2 WL_1_2 PL_1_2 compact_word_driver
+Xwd_1_3 VDD VSS VPP CAS SEL_1_0_3 RSELB_1_0_3 CLAMP_1_0_3 CLEAR_1_0_3 WL_1_3 PL_1_3 compact_word_driver
+Xpd_1_1 VDD VSS ROWSEL_1 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_1_1_0 SEL_1_1_1 SEL_1_1_2 SEL_1_1_3 RSELB_1_1_0 RSELB_1_1_1 RSELB_1_1_2 RSELB_1_1_3 CLAMP_1_1_0 CLAMP_1_1_1 CLAMP_1_1_2 CLAMP_1_1_3 CLEAR_1_1_0 CLEAR_1_1_1 CLEAR_1_1_2 CLEAR_1_1_3 SELLO_N compact_predecoder
+Xwd_1_4 VDD VSS VPP CAS SEL_1_1_0 RSELB_1_1_0 CLAMP_1_1_0 CLEAR_1_1_0 WL_1_4 PL_1_4 compact_word_driver
+Xwd_1_5 VDD VSS VPP CAS SEL_1_1_1 RSELB_1_1_1 CLAMP_1_1_1 CLEAR_1_1_1 WL_1_5 PL_1_5 compact_word_driver
+Xwd_1_6 VDD VSS VPP CAS SEL_1_1_2 RSELB_1_1_2 CLAMP_1_1_2 CLEAR_1_1_2 WL_1_6 PL_1_6 compact_word_driver
+Xwd_1_7 VDD VSS VPP CAS SEL_1_1_3 RSELB_1_1_3 CLAMP_1_1_3 CLEAR_1_1_3 WL_1_7 PL_1_7 compact_word_driver
+Xpd_2_0 VDD VSS ROWSEL_2 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_2_0_0 SEL_2_0_1 SEL_2_0_2 SEL_2_0_3 RSELB_2_0_0 RSELB_2_0_1 RSELB_2_0_2 RSELB_2_0_3 CLAMP_2_0_0 CLAMP_2_0_1 CLAMP_2_0_2 CLAMP_2_0_3 CLEAR_2_0_0 CLEAR_2_0_1 CLEAR_2_0_2 CLEAR_2_0_3 SELLO_N compact_predecoder
+Xwd_2_0 VDD VSS VPP CAS SEL_2_0_0 RSELB_2_0_0 CLAMP_2_0_0 CLEAR_2_0_0 WL_2_0 PL_2_0 compact_word_driver
+Xwd_2_1 VDD VSS VPP CAS SEL_2_0_1 RSELB_2_0_1 CLAMP_2_0_1 CLEAR_2_0_1 WL_2_1 PL_2_1 compact_word_driver
+Xwd_2_2 VDD VSS VPP CAS SEL_2_0_2 RSELB_2_0_2 CLAMP_2_0_2 CLEAR_2_0_2 WL_2_2 PL_2_2 compact_word_driver
+Xwd_2_3 VDD VSS VPP CAS SEL_2_0_3 RSELB_2_0_3 CLAMP_2_0_3 CLEAR_2_0_3 WL_2_3 PL_2_3 compact_word_driver
+Xpd_2_1 VDD VSS ROWSEL_2 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_2_1_0 SEL_2_1_1 SEL_2_1_2 SEL_2_1_3 RSELB_2_1_0 RSELB_2_1_1 RSELB_2_1_2 RSELB_2_1_3 CLAMP_2_1_0 CLAMP_2_1_1 CLAMP_2_1_2 CLAMP_2_1_3 CLEAR_2_1_0 CLEAR_2_1_1 CLEAR_2_1_2 CLEAR_2_1_3 SELLO_N compact_predecoder
+Xwd_2_4 VDD VSS VPP CAS SEL_2_1_0 RSELB_2_1_0 CLAMP_2_1_0 CLEAR_2_1_0 WL_2_4 PL_2_4 compact_word_driver
+Xwd_2_5 VDD VSS VPP CAS SEL_2_1_1 RSELB_2_1_1 CLAMP_2_1_1 CLEAR_2_1_1 WL_2_5 PL_2_5 compact_word_driver
+Xwd_2_6 VDD VSS VPP CAS SEL_2_1_2 RSELB_2_1_2 CLAMP_2_1_2 CLEAR_2_1_2 WL_2_6 PL_2_6 compact_word_driver
+Xwd_2_7 VDD VSS VPP CAS SEL_2_1_3 RSELB_2_1_3 CLAMP_2_1_3 CLEAR_2_1_3 WL_2_7 PL_2_7 compact_word_driver
+Xpd_3_0 VDD VSS ROWSEL_3 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_3_0_0 SEL_3_0_1 SEL_3_0_2 SEL_3_0_3 RSELB_3_0_0 RSELB_3_0_1 RSELB_3_0_2 RSELB_3_0_3 CLAMP_3_0_0 CLAMP_3_0_1 CLAMP_3_0_2 CLAMP_3_0_3 CLEAR_3_0_0 CLEAR_3_0_1 CLEAR_3_0_2 CLEAR_3_0_3 SELLO_N compact_predecoder
+Xwd_3_0 VDD VSS VPP CAS SEL_3_0_0 RSELB_3_0_0 CLAMP_3_0_0 CLEAR_3_0_0 WL_3_0 PL_3_0 compact_word_driver
+Xwd_3_1 VDD VSS VPP CAS SEL_3_0_1 RSELB_3_0_1 CLAMP_3_0_1 CLEAR_3_0_1 WL_3_1 PL_3_1 compact_word_driver
+Xwd_3_2 VDD VSS VPP CAS SEL_3_0_2 RSELB_3_0_2 CLAMP_3_0_2 CLEAR_3_0_2 WL_3_2 PL_3_2 compact_word_driver
+Xwd_3_3 VDD VSS VPP CAS SEL_3_0_3 RSELB_3_0_3 CLAMP_3_0_3 CLEAR_3_0_3 WL_3_3 PL_3_3 compact_word_driver
+Xpd_3_1 VDD VSS ROWSEL_3 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_3_1_0 SEL_3_1_1 SEL_3_1_2 SEL_3_1_3 RSELB_3_1_0 RSELB_3_1_1 RSELB_3_1_2 RSELB_3_1_3 CLAMP_3_1_0 CLAMP_3_1_1 CLAMP_3_1_2 CLAMP_3_1_3 CLEAR_3_1_0 CLEAR_3_1_1 CLEAR_3_1_2 CLEAR_3_1_3 SELLO_N compact_predecoder
+Xwd_3_4 VDD VSS VPP CAS SEL_3_1_0 RSELB_3_1_0 CLAMP_3_1_0 CLEAR_3_1_0 WL_3_4 PL_3_4 compact_word_driver
+Xwd_3_5 VDD VSS VPP CAS SEL_3_1_1 RSELB_3_1_1 CLAMP_3_1_1 CLEAR_3_1_1 WL_3_5 PL_3_5 compact_word_driver
+Xwd_3_6 VDD VSS VPP CAS SEL_3_1_2 RSELB_3_1_2 CLAMP_3_1_2 CLEAR_3_1_2 WL_3_6 PL_3_6 compact_word_driver
+Xwd_3_7 VDD VSS VPP CAS SEL_3_1_3 RSELB_3_1_3 CLAMP_3_1_3 CLEAR_3_1_3 WL_3_7 PL_3_7 compact_word_driver
+Xpd_4_0 VDD VSS ROWSEL_4 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_4_0_0 SEL_4_0_1 SEL_4_0_2 SEL_4_0_3 RSELB_4_0_0 RSELB_4_0_1 RSELB_4_0_2 RSELB_4_0_3 CLAMP_4_0_0 CLAMP_4_0_1 CLAMP_4_0_2 CLAMP_4_0_3 CLEAR_4_0_0 CLEAR_4_0_1 CLEAR_4_0_2 CLEAR_4_0_3 SELLO_N compact_predecoder
+Xwd_4_0 VDD VSS VPP CAS SEL_4_0_0 RSELB_4_0_0 CLAMP_4_0_0 CLEAR_4_0_0 WL_4_0 PL_4_0 compact_word_driver
+Xwd_4_1 VDD VSS VPP CAS SEL_4_0_1 RSELB_4_0_1 CLAMP_4_0_1 CLEAR_4_0_1 WL_4_1 PL_4_1 compact_word_driver
+Xwd_4_2 VDD VSS VPP CAS SEL_4_0_2 RSELB_4_0_2 CLAMP_4_0_2 CLEAR_4_0_2 WL_4_2 PL_4_2 compact_word_driver
+Xwd_4_3 VDD VSS VPP CAS SEL_4_0_3 RSELB_4_0_3 CLAMP_4_0_3 CLEAR_4_0_3 WL_4_3 PL_4_3 compact_word_driver
+Xpd_4_1 VDD VSS ROWSEL_4 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_4_1_0 SEL_4_1_1 SEL_4_1_2 SEL_4_1_3 RSELB_4_1_0 RSELB_4_1_1 RSELB_4_1_2 RSELB_4_1_3 CLAMP_4_1_0 CLAMP_4_1_1 CLAMP_4_1_2 CLAMP_4_1_3 CLEAR_4_1_0 CLEAR_4_1_1 CLEAR_4_1_2 CLEAR_4_1_3 SELLO_N compact_predecoder
+Xwd_4_4 VDD VSS VPP CAS SEL_4_1_0 RSELB_4_1_0 CLAMP_4_1_0 CLEAR_4_1_0 WL_4_4 PL_4_4 compact_word_driver
+Xwd_4_5 VDD VSS VPP CAS SEL_4_1_1 RSELB_4_1_1 CLAMP_4_1_1 CLEAR_4_1_1 WL_4_5 PL_4_5 compact_word_driver
+Xwd_4_6 VDD VSS VPP CAS SEL_4_1_2 RSELB_4_1_2 CLAMP_4_1_2 CLEAR_4_1_2 WL_4_6 PL_4_6 compact_word_driver
+Xwd_4_7 VDD VSS VPP CAS SEL_4_1_3 RSELB_4_1_3 CLAMP_4_1_3 CLEAR_4_1_3 WL_4_7 PL_4_7 compact_word_driver
+Xpd_5_0 VDD VSS ROWSEL_5 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_5_0_0 SEL_5_0_1 SEL_5_0_2 SEL_5_0_3 RSELB_5_0_0 RSELB_5_0_1 RSELB_5_0_2 RSELB_5_0_3 CLAMP_5_0_0 CLAMP_5_0_1 CLAMP_5_0_2 CLAMP_5_0_3 CLEAR_5_0_0 CLEAR_5_0_1 CLEAR_5_0_2 CLEAR_5_0_3 SELLO_N compact_predecoder
+Xwd_5_0 VDD VSS VPP CAS SEL_5_0_0 RSELB_5_0_0 CLAMP_5_0_0 CLEAR_5_0_0 WL_5_0 PL_5_0 compact_word_driver
+Xwd_5_1 VDD VSS VPP CAS SEL_5_0_1 RSELB_5_0_1 CLAMP_5_0_1 CLEAR_5_0_1 WL_5_1 PL_5_1 compact_word_driver
+Xwd_5_2 VDD VSS VPP CAS SEL_5_0_2 RSELB_5_0_2 CLAMP_5_0_2 CLEAR_5_0_2 WL_5_2 PL_5_2 compact_word_driver
+Xwd_5_3 VDD VSS VPP CAS SEL_5_0_3 RSELB_5_0_3 CLAMP_5_0_3 CLEAR_5_0_3 WL_5_3 PL_5_3 compact_word_driver
+Xpd_5_1 VDD VSS ROWSEL_5 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_5_1_0 SEL_5_1_1 SEL_5_1_2 SEL_5_1_3 RSELB_5_1_0 RSELB_5_1_1 RSELB_5_1_2 RSELB_5_1_3 CLAMP_5_1_0 CLAMP_5_1_1 CLAMP_5_1_2 CLAMP_5_1_3 CLEAR_5_1_0 CLEAR_5_1_1 CLEAR_5_1_2 CLEAR_5_1_3 SELLO_N compact_predecoder
+Xwd_5_4 VDD VSS VPP CAS SEL_5_1_0 RSELB_5_1_0 CLAMP_5_1_0 CLEAR_5_1_0 WL_5_4 PL_5_4 compact_word_driver
+Xwd_5_5 VDD VSS VPP CAS SEL_5_1_1 RSELB_5_1_1 CLAMP_5_1_1 CLEAR_5_1_1 WL_5_5 PL_5_5 compact_word_driver
+Xwd_5_6 VDD VSS VPP CAS SEL_5_1_2 RSELB_5_1_2 CLAMP_5_1_2 CLEAR_5_1_2 WL_5_6 PL_5_6 compact_word_driver
+Xwd_5_7 VDD VSS VPP CAS SEL_5_1_3 RSELB_5_1_3 CLAMP_5_1_3 CLEAR_5_1_3 WL_5_7 PL_5_7 compact_word_driver
+Xpd_6_0 VDD VSS ROWSEL_6 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_6_0_0 SEL_6_0_1 SEL_6_0_2 SEL_6_0_3 RSELB_6_0_0 RSELB_6_0_1 RSELB_6_0_2 RSELB_6_0_3 CLAMP_6_0_0 CLAMP_6_0_1 CLAMP_6_0_2 CLAMP_6_0_3 CLEAR_6_0_0 CLEAR_6_0_1 CLEAR_6_0_2 CLEAR_6_0_3 SELLO_N compact_predecoder
+Xwd_6_0 VDD VSS VPP CAS SEL_6_0_0 RSELB_6_0_0 CLAMP_6_0_0 CLEAR_6_0_0 WL_6_0 PL_6_0 compact_word_driver
+Xwd_6_1 VDD VSS VPP CAS SEL_6_0_1 RSELB_6_0_1 CLAMP_6_0_1 CLEAR_6_0_1 WL_6_1 PL_6_1 compact_word_driver
+Xwd_6_2 VDD VSS VPP CAS SEL_6_0_2 RSELB_6_0_2 CLAMP_6_0_2 CLEAR_6_0_2 WL_6_2 PL_6_2 compact_word_driver
+Xwd_6_3 VDD VSS VPP CAS SEL_6_0_3 RSELB_6_0_3 CLAMP_6_0_3 CLEAR_6_0_3 WL_6_3 PL_6_3 compact_word_driver
+Xpd_6_1 VDD VSS ROWSEL_6 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_6_1_0 SEL_6_1_1 SEL_6_1_2 SEL_6_1_3 RSELB_6_1_0 RSELB_6_1_1 RSELB_6_1_2 RSELB_6_1_3 CLAMP_6_1_0 CLAMP_6_1_1 CLAMP_6_1_2 CLAMP_6_1_3 CLEAR_6_1_0 CLEAR_6_1_1 CLEAR_6_1_2 CLEAR_6_1_3 SELLO_N compact_predecoder
+Xwd_6_4 VDD VSS VPP CAS SEL_6_1_0 RSELB_6_1_0 CLAMP_6_1_0 CLEAR_6_1_0 WL_6_4 PL_6_4 compact_word_driver
+Xwd_6_5 VDD VSS VPP CAS SEL_6_1_1 RSELB_6_1_1 CLAMP_6_1_1 CLEAR_6_1_1 WL_6_5 PL_6_5 compact_word_driver
+Xwd_6_6 VDD VSS VPP CAS SEL_6_1_2 RSELB_6_1_2 CLAMP_6_1_2 CLEAR_6_1_2 WL_6_6 PL_6_6 compact_word_driver
+Xwd_6_7 VDD VSS VPP CAS SEL_6_1_3 RSELB_6_1_3 CLAMP_6_1_3 CLEAR_6_1_3 WL_6_7 PL_6_7 compact_word_driver
+Xpd_7_0 VDD VSS ROWSEL_7 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_7_0_0 SEL_7_0_1 SEL_7_0_2 SEL_7_0_3 RSELB_7_0_0 RSELB_7_0_1 RSELB_7_0_2 RSELB_7_0_3 CLAMP_7_0_0 CLAMP_7_0_1 CLAMP_7_0_2 CLAMP_7_0_3 CLEAR_7_0_0 CLEAR_7_0_1 CLEAR_7_0_2 CLEAR_7_0_3 SELLO_N compact_predecoder
+Xwd_7_0 VDD VSS VPP CAS SEL_7_0_0 RSELB_7_0_0 CLAMP_7_0_0 CLEAR_7_0_0 WL_7_0 PL_7_0 compact_word_driver
+Xwd_7_1 VDD VSS VPP CAS SEL_7_0_1 RSELB_7_0_1 CLAMP_7_0_1 CLEAR_7_0_1 WL_7_1 PL_7_1 compact_word_driver
+Xwd_7_2 VDD VSS VPP CAS SEL_7_0_2 RSELB_7_0_2 CLAMP_7_0_2 CLEAR_7_0_2 WL_7_2 PL_7_2 compact_word_driver
+Xwd_7_3 VDD VSS VPP CAS SEL_7_0_3 RSELB_7_0_3 CLAMP_7_0_3 CLEAR_7_0_3 WL_7_3 PL_7_3 compact_word_driver
+Xpd_7_1 VDD VSS ROWSEL_7 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_7_1_0 SEL_7_1_1 SEL_7_1_2 SEL_7_1_3 RSELB_7_1_0 RSELB_7_1_1 RSELB_7_1_2 RSELB_7_1_3 CLAMP_7_1_0 CLAMP_7_1_1 CLAMP_7_1_2 CLAMP_7_1_3 CLEAR_7_1_0 CLEAR_7_1_1 CLEAR_7_1_2 CLEAR_7_1_3 SELLO_N compact_predecoder
+Xwd_7_4 VDD VSS VPP CAS SEL_7_1_0 RSELB_7_1_0 CLAMP_7_1_0 CLEAR_7_1_0 WL_7_4 PL_7_4 compact_word_driver
+Xwd_7_5 VDD VSS VPP CAS SEL_7_1_1 RSELB_7_1_1 CLAMP_7_1_1 CLEAR_7_1_1 WL_7_5 PL_7_5 compact_word_driver
+Xwd_7_6 VDD VSS VPP CAS SEL_7_1_2 RSELB_7_1_2 CLAMP_7_1_2 CLEAR_7_1_2 WL_7_6 PL_7_6 compact_word_driver
+Xwd_7_7 VDD VSS VPP CAS SEL_7_1_3 RSELB_7_1_3 CLAMP_7_1_3 CLEAR_7_1_3 WL_7_7 PL_7_7 compact_word_driver
+Xpd_8_0 VDD VSS ROWSEL_8 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_8_0_0 SEL_8_0_1 SEL_8_0_2 SEL_8_0_3 RSELB_8_0_0 RSELB_8_0_1 RSELB_8_0_2 RSELB_8_0_3 CLAMP_8_0_0 CLAMP_8_0_1 CLAMP_8_0_2 CLAMP_8_0_3 CLEAR_8_0_0 CLEAR_8_0_1 CLEAR_8_0_2 CLEAR_8_0_3 SELLO_N compact_predecoder
+Xwd_8_0 VDD VSS VPP CAS SEL_8_0_0 RSELB_8_0_0 CLAMP_8_0_0 CLEAR_8_0_0 WL_8_0 PL_8_0 compact_word_driver
+Xwd_8_1 VDD VSS VPP CAS SEL_8_0_1 RSELB_8_0_1 CLAMP_8_0_1 CLEAR_8_0_1 WL_8_1 PL_8_1 compact_word_driver
+Xwd_8_2 VDD VSS VPP CAS SEL_8_0_2 RSELB_8_0_2 CLAMP_8_0_2 CLEAR_8_0_2 WL_8_2 PL_8_2 compact_word_driver
+Xwd_8_3 VDD VSS VPP CAS SEL_8_0_3 RSELB_8_0_3 CLAMP_8_0_3 CLEAR_8_0_3 WL_8_3 PL_8_3 compact_word_driver
+Xpd_8_1 VDD VSS ROWSEL_8 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_8_1_0 SEL_8_1_1 SEL_8_1_2 SEL_8_1_3 RSELB_8_1_0 RSELB_8_1_1 RSELB_8_1_2 RSELB_8_1_3 CLAMP_8_1_0 CLAMP_8_1_1 CLAMP_8_1_2 CLAMP_8_1_3 CLEAR_8_1_0 CLEAR_8_1_1 CLEAR_8_1_2 CLEAR_8_1_3 SELLO_N compact_predecoder
+Xwd_8_4 VDD VSS VPP CAS SEL_8_1_0 RSELB_8_1_0 CLAMP_8_1_0 CLEAR_8_1_0 WL_8_4 PL_8_4 compact_word_driver
+Xwd_8_5 VDD VSS VPP CAS SEL_8_1_1 RSELB_8_1_1 CLAMP_8_1_1 CLEAR_8_1_1 WL_8_5 PL_8_5 compact_word_driver
+Xwd_8_6 VDD VSS VPP CAS SEL_8_1_2 RSELB_8_1_2 CLAMP_8_1_2 CLEAR_8_1_2 WL_8_6 PL_8_6 compact_word_driver
+Xwd_8_7 VDD VSS VPP CAS SEL_8_1_3 RSELB_8_1_3 CLAMP_8_1_3 CLEAR_8_1_3 WL_8_7 PL_8_7 compact_word_driver
+Xpd_9_0 VDD VSS ROWSEL_9 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_9_0_0 SEL_9_0_1 SEL_9_0_2 SEL_9_0_3 RSELB_9_0_0 RSELB_9_0_1 RSELB_9_0_2 RSELB_9_0_3 CLAMP_9_0_0 CLAMP_9_0_1 CLAMP_9_0_2 CLAMP_9_0_3 CLEAR_9_0_0 CLEAR_9_0_1 CLEAR_9_0_2 CLEAR_9_0_3 SELLO_N compact_predecoder
+Xwd_9_0 VDD VSS VPP CAS SEL_9_0_0 RSELB_9_0_0 CLAMP_9_0_0 CLEAR_9_0_0 WL_9_0 PL_9_0 compact_word_driver
+Xwd_9_1 VDD VSS VPP CAS SEL_9_0_1 RSELB_9_0_1 CLAMP_9_0_1 CLEAR_9_0_1 WL_9_1 PL_9_1 compact_word_driver
+Xwd_9_2 VDD VSS VPP CAS SEL_9_0_2 RSELB_9_0_2 CLAMP_9_0_2 CLEAR_9_0_2 WL_9_2 PL_9_2 compact_word_driver
+Xwd_9_3 VDD VSS VPP CAS SEL_9_0_3 RSELB_9_0_3 CLAMP_9_0_3 CLEAR_9_0_3 WL_9_3 PL_9_3 compact_word_driver
+Xpd_9_1 VDD VSS ROWSEL_9 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_9_1_0 SEL_9_1_1 SEL_9_1_2 SEL_9_1_3 RSELB_9_1_0 RSELB_9_1_1 RSELB_9_1_2 RSELB_9_1_3 CLAMP_9_1_0 CLAMP_9_1_1 CLAMP_9_1_2 CLAMP_9_1_3 CLEAR_9_1_0 CLEAR_9_1_1 CLEAR_9_1_2 CLEAR_9_1_3 SELLO_N compact_predecoder
+Xwd_9_4 VDD VSS VPP CAS SEL_9_1_0 RSELB_9_1_0 CLAMP_9_1_0 CLEAR_9_1_0 WL_9_4 PL_9_4 compact_word_driver
+Xwd_9_5 VDD VSS VPP CAS SEL_9_1_1 RSELB_9_1_1 CLAMP_9_1_1 CLEAR_9_1_1 WL_9_5 PL_9_5 compact_word_driver
+Xwd_9_6 VDD VSS VPP CAS SEL_9_1_2 RSELB_9_1_2 CLAMP_9_1_2 CLEAR_9_1_2 WL_9_6 PL_9_6 compact_word_driver
+Xwd_9_7 VDD VSS VPP CAS SEL_9_1_3 RSELB_9_1_3 CLAMP_9_1_3 CLEAR_9_1_3 WL_9_7 PL_9_7 compact_word_driver
+Xpd_10_0 VDD VSS ROWSEL_10 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_10_0_0 SEL_10_0_1 SEL_10_0_2 SEL_10_0_3 RSELB_10_0_0 RSELB_10_0_1 RSELB_10_0_2 RSELB_10_0_3 CLAMP_10_0_0 CLAMP_10_0_1 CLAMP_10_0_2 CLAMP_10_0_3 CLEAR_10_0_0 CLEAR_10_0_1 CLEAR_10_0_2 CLEAR_10_0_3 SELLO_N compact_predecoder
+Xwd_10_0 VDD VSS VPP CAS SEL_10_0_0 RSELB_10_0_0 CLAMP_10_0_0 CLEAR_10_0_0 WL_10_0 PL_10_0 compact_word_driver
+Xwd_10_1 VDD VSS VPP CAS SEL_10_0_1 RSELB_10_0_1 CLAMP_10_0_1 CLEAR_10_0_1 WL_10_1 PL_10_1 compact_word_driver
+Xwd_10_2 VDD VSS VPP CAS SEL_10_0_2 RSELB_10_0_2 CLAMP_10_0_2 CLEAR_10_0_2 WL_10_2 PL_10_2 compact_word_driver
+Xwd_10_3 VDD VSS VPP CAS SEL_10_0_3 RSELB_10_0_3 CLAMP_10_0_3 CLEAR_10_0_3 WL_10_3 PL_10_3 compact_word_driver
+Xpd_10_1 VDD VSS ROWSEL_10 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_10_1_0 SEL_10_1_1 SEL_10_1_2 SEL_10_1_3 RSELB_10_1_0 RSELB_10_1_1 RSELB_10_1_2 RSELB_10_1_3 CLAMP_10_1_0 CLAMP_10_1_1 CLAMP_10_1_2 CLAMP_10_1_3 CLEAR_10_1_0 CLEAR_10_1_1 CLEAR_10_1_2 CLEAR_10_1_3 SELLO_N compact_predecoder
+Xwd_10_4 VDD VSS VPP CAS SEL_10_1_0 RSELB_10_1_0 CLAMP_10_1_0 CLEAR_10_1_0 WL_10_4 PL_10_4 compact_word_driver
+Xwd_10_5 VDD VSS VPP CAS SEL_10_1_1 RSELB_10_1_1 CLAMP_10_1_1 CLEAR_10_1_1 WL_10_5 PL_10_5 compact_word_driver
+Xwd_10_6 VDD VSS VPP CAS SEL_10_1_2 RSELB_10_1_2 CLAMP_10_1_2 CLEAR_10_1_2 WL_10_6 PL_10_6 compact_word_driver
+Xwd_10_7 VDD VSS VPP CAS SEL_10_1_3 RSELB_10_1_3 CLAMP_10_1_3 CLEAR_10_1_3 WL_10_7 PL_10_7 compact_word_driver
+Xpd_11_0 VDD VSS ROWSEL_11 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_11_0_0 SEL_11_0_1 SEL_11_0_2 SEL_11_0_3 RSELB_11_0_0 RSELB_11_0_1 RSELB_11_0_2 RSELB_11_0_3 CLAMP_11_0_0 CLAMP_11_0_1 CLAMP_11_0_2 CLAMP_11_0_3 CLEAR_11_0_0 CLEAR_11_0_1 CLEAR_11_0_2 CLEAR_11_0_3 SELLO_N compact_predecoder
+Xwd_11_0 VDD VSS VPP CAS SEL_11_0_0 RSELB_11_0_0 CLAMP_11_0_0 CLEAR_11_0_0 WL_11_0 PL_11_0 compact_word_driver
+Xwd_11_1 VDD VSS VPP CAS SEL_11_0_1 RSELB_11_0_1 CLAMP_11_0_1 CLEAR_11_0_1 WL_11_1 PL_11_1 compact_word_driver
+Xwd_11_2 VDD VSS VPP CAS SEL_11_0_2 RSELB_11_0_2 CLAMP_11_0_2 CLEAR_11_0_2 WL_11_2 PL_11_2 compact_word_driver
+Xwd_11_3 VDD VSS VPP CAS SEL_11_0_3 RSELB_11_0_3 CLAMP_11_0_3 CLEAR_11_0_3 WL_11_3 PL_11_3 compact_word_driver
+Xpd_11_1 VDD VSS ROWSEL_11 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_11_1_0 SEL_11_1_1 SEL_11_1_2 SEL_11_1_3 RSELB_11_1_0 RSELB_11_1_1 RSELB_11_1_2 RSELB_11_1_3 CLAMP_11_1_0 CLAMP_11_1_1 CLAMP_11_1_2 CLAMP_11_1_3 CLEAR_11_1_0 CLEAR_11_1_1 CLEAR_11_1_2 CLEAR_11_1_3 SELLO_N compact_predecoder
+Xwd_11_4 VDD VSS VPP CAS SEL_11_1_0 RSELB_11_1_0 CLAMP_11_1_0 CLEAR_11_1_0 WL_11_4 PL_11_4 compact_word_driver
+Xwd_11_5 VDD VSS VPP CAS SEL_11_1_1 RSELB_11_1_1 CLAMP_11_1_1 CLEAR_11_1_1 WL_11_5 PL_11_5 compact_word_driver
+Xwd_11_6 VDD VSS VPP CAS SEL_11_1_2 RSELB_11_1_2 CLAMP_11_1_2 CLEAR_11_1_2 WL_11_6 PL_11_6 compact_word_driver
+Xwd_11_7 VDD VSS VPP CAS SEL_11_1_3 RSELB_11_1_3 CLAMP_11_1_3 CLEAR_11_1_3 WL_11_7 PL_11_7 compact_word_driver
+Xpd_12_0 VDD VSS ROWSEL_12 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_12_0_0 SEL_12_0_1 SEL_12_0_2 SEL_12_0_3 RSELB_12_0_0 RSELB_12_0_1 RSELB_12_0_2 RSELB_12_0_3 CLAMP_12_0_0 CLAMP_12_0_1 CLAMP_12_0_2 CLAMP_12_0_3 CLEAR_12_0_0 CLEAR_12_0_1 CLEAR_12_0_2 CLEAR_12_0_3 SELLO_N compact_predecoder
+Xwd_12_0 VDD VSS VPP CAS SEL_12_0_0 RSELB_12_0_0 CLAMP_12_0_0 CLEAR_12_0_0 WL_12_0 PL_12_0 compact_word_driver
+Xwd_12_1 VDD VSS VPP CAS SEL_12_0_1 RSELB_12_0_1 CLAMP_12_0_1 CLEAR_12_0_1 WL_12_1 PL_12_1 compact_word_driver
+Xwd_12_2 VDD VSS VPP CAS SEL_12_0_2 RSELB_12_0_2 CLAMP_12_0_2 CLEAR_12_0_2 WL_12_2 PL_12_2 compact_word_driver
+Xwd_12_3 VDD VSS VPP CAS SEL_12_0_3 RSELB_12_0_3 CLAMP_12_0_3 CLEAR_12_0_3 WL_12_3 PL_12_3 compact_word_driver
+Xpd_12_1 VDD VSS ROWSEL_12 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_12_1_0 SEL_12_1_1 SEL_12_1_2 SEL_12_1_3 RSELB_12_1_0 RSELB_12_1_1 RSELB_12_1_2 RSELB_12_1_3 CLAMP_12_1_0 CLAMP_12_1_1 CLAMP_12_1_2 CLAMP_12_1_3 CLEAR_12_1_0 CLEAR_12_1_1 CLEAR_12_1_2 CLEAR_12_1_3 SELLO_N compact_predecoder
+Xwd_12_4 VDD VSS VPP CAS SEL_12_1_0 RSELB_12_1_0 CLAMP_12_1_0 CLEAR_12_1_0 WL_12_4 PL_12_4 compact_word_driver
+Xwd_12_5 VDD VSS VPP CAS SEL_12_1_1 RSELB_12_1_1 CLAMP_12_1_1 CLEAR_12_1_1 WL_12_5 PL_12_5 compact_word_driver
+Xwd_12_6 VDD VSS VPP CAS SEL_12_1_2 RSELB_12_1_2 CLAMP_12_1_2 CLEAR_12_1_2 WL_12_6 PL_12_6 compact_word_driver
+Xwd_12_7 VDD VSS VPP CAS SEL_12_1_3 RSELB_12_1_3 CLAMP_12_1_3 CLEAR_12_1_3 WL_12_7 PL_12_7 compact_word_driver
+Xpd_13_0 VDD VSS ROWSEL_13 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_13_0_0 SEL_13_0_1 SEL_13_0_2 SEL_13_0_3 RSELB_13_0_0 RSELB_13_0_1 RSELB_13_0_2 RSELB_13_0_3 CLAMP_13_0_0 CLAMP_13_0_1 CLAMP_13_0_2 CLAMP_13_0_3 CLEAR_13_0_0 CLEAR_13_0_1 CLEAR_13_0_2 CLEAR_13_0_3 SELLO_N compact_predecoder
+Xwd_13_0 VDD VSS VPP CAS SEL_13_0_0 RSELB_13_0_0 CLAMP_13_0_0 CLEAR_13_0_0 WL_13_0 PL_13_0 compact_word_driver
+Xwd_13_1 VDD VSS VPP CAS SEL_13_0_1 RSELB_13_0_1 CLAMP_13_0_1 CLEAR_13_0_1 WL_13_1 PL_13_1 compact_word_driver
+Xwd_13_2 VDD VSS VPP CAS SEL_13_0_2 RSELB_13_0_2 CLAMP_13_0_2 CLEAR_13_0_2 WL_13_2 PL_13_2 compact_word_driver
+Xwd_13_3 VDD VSS VPP CAS SEL_13_0_3 RSELB_13_0_3 CLAMP_13_0_3 CLEAR_13_0_3 WL_13_3 PL_13_3 compact_word_driver
+Xpd_13_1 VDD VSS ROWSEL_13 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_13_1_0 SEL_13_1_1 SEL_13_1_2 SEL_13_1_3 RSELB_13_1_0 RSELB_13_1_1 RSELB_13_1_2 RSELB_13_1_3 CLAMP_13_1_0 CLAMP_13_1_1 CLAMP_13_1_2 CLAMP_13_1_3 CLEAR_13_1_0 CLEAR_13_1_1 CLEAR_13_1_2 CLEAR_13_1_3 SELLO_N compact_predecoder
+Xwd_13_4 VDD VSS VPP CAS SEL_13_1_0 RSELB_13_1_0 CLAMP_13_1_0 CLEAR_13_1_0 WL_13_4 PL_13_4 compact_word_driver
+Xwd_13_5 VDD VSS VPP CAS SEL_13_1_1 RSELB_13_1_1 CLAMP_13_1_1 CLEAR_13_1_1 WL_13_5 PL_13_5 compact_word_driver
+Xwd_13_6 VDD VSS VPP CAS SEL_13_1_2 RSELB_13_1_2 CLAMP_13_1_2 CLEAR_13_1_2 WL_13_6 PL_13_6 compact_word_driver
+Xwd_13_7 VDD VSS VPP CAS SEL_13_1_3 RSELB_13_1_3 CLAMP_13_1_3 CLEAR_13_1_3 WL_13_7 PL_13_7 compact_word_driver
+Xpd_14_0 VDD VSS ROWSEL_14 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_14_0_0 SEL_14_0_1 SEL_14_0_2 SEL_14_0_3 RSELB_14_0_0 RSELB_14_0_1 RSELB_14_0_2 RSELB_14_0_3 CLAMP_14_0_0 CLAMP_14_0_1 CLAMP_14_0_2 CLAMP_14_0_3 CLEAR_14_0_0 CLEAR_14_0_1 CLEAR_14_0_2 CLEAR_14_0_3 SELLO_N compact_predecoder
+Xwd_14_0 VDD VSS VPP CAS SEL_14_0_0 RSELB_14_0_0 CLAMP_14_0_0 CLEAR_14_0_0 WL_14_0 PL_14_0 compact_word_driver
+Xwd_14_1 VDD VSS VPP CAS SEL_14_0_1 RSELB_14_0_1 CLAMP_14_0_1 CLEAR_14_0_1 WL_14_1 PL_14_1 compact_word_driver
+Xwd_14_2 VDD VSS VPP CAS SEL_14_0_2 RSELB_14_0_2 CLAMP_14_0_2 CLEAR_14_0_2 WL_14_2 PL_14_2 compact_word_driver
+Xwd_14_3 VDD VSS VPP CAS SEL_14_0_3 RSELB_14_0_3 CLAMP_14_0_3 CLEAR_14_0_3 WL_14_3 PL_14_3 compact_word_driver
+Xpd_14_1 VDD VSS ROWSEL_14 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_14_1_0 SEL_14_1_1 SEL_14_1_2 SEL_14_1_3 RSELB_14_1_0 RSELB_14_1_1 RSELB_14_1_2 RSELB_14_1_3 CLAMP_14_1_0 CLAMP_14_1_1 CLAMP_14_1_2 CLAMP_14_1_3 CLEAR_14_1_0 CLEAR_14_1_1 CLEAR_14_1_2 CLEAR_14_1_3 SELLO_N compact_predecoder
+Xwd_14_4 VDD VSS VPP CAS SEL_14_1_0 RSELB_14_1_0 CLAMP_14_1_0 CLEAR_14_1_0 WL_14_4 PL_14_4 compact_word_driver
+Xwd_14_5 VDD VSS VPP CAS SEL_14_1_1 RSELB_14_1_1 CLAMP_14_1_1 CLEAR_14_1_1 WL_14_5 PL_14_5 compact_word_driver
+Xwd_14_6 VDD VSS VPP CAS SEL_14_1_2 RSELB_14_1_2 CLAMP_14_1_2 CLEAR_14_1_2 WL_14_6 PL_14_6 compact_word_driver
+Xwd_14_7 VDD VSS VPP CAS SEL_14_1_3 RSELB_14_1_3 CLAMP_14_1_3 CLEAR_14_1_3 WL_14_7 PL_14_7 compact_word_driver
+Xpd_15_0 VDD VSS ROWSEL_15 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_15_0_0 SEL_15_0_1 SEL_15_0_2 SEL_15_0_3 RSELB_15_0_0 RSELB_15_0_1 RSELB_15_0_2 RSELB_15_0_3 CLAMP_15_0_0 CLAMP_15_0_1 CLAMP_15_0_2 CLAMP_15_0_3 CLEAR_15_0_0 CLEAR_15_0_1 CLEAR_15_0_2 CLEAR_15_0_3 SELLO_N compact_predecoder
+Xwd_15_0 VDD VSS VPP CAS SEL_15_0_0 RSELB_15_0_0 CLAMP_15_0_0 CLEAR_15_0_0 WL_15_0 PL_15_0 compact_word_driver
+Xwd_15_1 VDD VSS VPP CAS SEL_15_0_1 RSELB_15_0_1 CLAMP_15_0_1 CLEAR_15_0_1 WL_15_1 PL_15_1 compact_word_driver
+Xwd_15_2 VDD VSS VPP CAS SEL_15_0_2 RSELB_15_0_2 CLAMP_15_0_2 CLEAR_15_0_2 WL_15_2 PL_15_2 compact_word_driver
+Xwd_15_3 VDD VSS VPP CAS SEL_15_0_3 RSELB_15_0_3 CLAMP_15_0_3 CLEAR_15_0_3 WL_15_3 PL_15_3 compact_word_driver
+Xpd_15_1 VDD VSS ROWSEL_15 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_15_1_0 SEL_15_1_1 SEL_15_1_2 SEL_15_1_3 RSELB_15_1_0 RSELB_15_1_1 RSELB_15_1_2 RSELB_15_1_3 CLAMP_15_1_0 CLAMP_15_1_1 CLAMP_15_1_2 CLAMP_15_1_3 CLEAR_15_1_0 CLEAR_15_1_1 CLEAR_15_1_2 CLEAR_15_1_3 SELLO_N compact_predecoder
+Xwd_15_4 VDD VSS VPP CAS SEL_15_1_0 RSELB_15_1_0 CLAMP_15_1_0 CLEAR_15_1_0 WL_15_4 PL_15_4 compact_word_driver
+Xwd_15_5 VDD VSS VPP CAS SEL_15_1_1 RSELB_15_1_1 CLAMP_15_1_1 CLEAR_15_1_1 WL_15_5 PL_15_5 compact_word_driver
+Xwd_15_6 VDD VSS VPP CAS SEL_15_1_2 RSELB_15_1_2 CLAMP_15_1_2 CLEAR_15_1_2 WL_15_6 PL_15_6 compact_word_driver
+Xwd_15_7 VDD VSS VPP CAS SEL_15_1_3 RSELB_15_1_3 CLAMP_15_1_3 CLEAR_15_1_3 WL_15_7 PL_15_7 compact_word_driver
+Xpd_16_0 VDD VSS ROWSEL_16 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_16_0_0 SEL_16_0_1 SEL_16_0_2 SEL_16_0_3 RSELB_16_0_0 RSELB_16_0_1 RSELB_16_0_2 RSELB_16_0_3 CLAMP_16_0_0 CLAMP_16_0_1 CLAMP_16_0_2 CLAMP_16_0_3 CLEAR_16_0_0 CLEAR_16_0_1 CLEAR_16_0_2 CLEAR_16_0_3 SELLO_N compact_predecoder
+Xwd_16_0 VDD VSS VPP CAS SEL_16_0_0 RSELB_16_0_0 CLAMP_16_0_0 CLEAR_16_0_0 WL_16_0 PL_16_0 compact_word_driver
+Xwd_16_1 VDD VSS VPP CAS SEL_16_0_1 RSELB_16_0_1 CLAMP_16_0_1 CLEAR_16_0_1 WL_16_1 PL_16_1 compact_word_driver
+Xwd_16_2 VDD VSS VPP CAS SEL_16_0_2 RSELB_16_0_2 CLAMP_16_0_2 CLEAR_16_0_2 WL_16_2 PL_16_2 compact_word_driver
+Xwd_16_3 VDD VSS VPP CAS SEL_16_0_3 RSELB_16_0_3 CLAMP_16_0_3 CLEAR_16_0_3 WL_16_3 PL_16_3 compact_word_driver
+Xpd_16_1 VDD VSS ROWSEL_16 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_16_1_0 SEL_16_1_1 SEL_16_1_2 SEL_16_1_3 RSELB_16_1_0 RSELB_16_1_1 RSELB_16_1_2 RSELB_16_1_3 CLAMP_16_1_0 CLAMP_16_1_1 CLAMP_16_1_2 CLAMP_16_1_3 CLEAR_16_1_0 CLEAR_16_1_1 CLEAR_16_1_2 CLEAR_16_1_3 SELLO_N compact_predecoder
+Xwd_16_4 VDD VSS VPP CAS SEL_16_1_0 RSELB_16_1_0 CLAMP_16_1_0 CLEAR_16_1_0 WL_16_4 PL_16_4 compact_word_driver
+Xwd_16_5 VDD VSS VPP CAS SEL_16_1_1 RSELB_16_1_1 CLAMP_16_1_1 CLEAR_16_1_1 WL_16_5 PL_16_5 compact_word_driver
+Xwd_16_6 VDD VSS VPP CAS SEL_16_1_2 RSELB_16_1_2 CLAMP_16_1_2 CLEAR_16_1_2 WL_16_6 PL_16_6 compact_word_driver
+Xwd_16_7 VDD VSS VPP CAS SEL_16_1_3 RSELB_16_1_3 CLAMP_16_1_3 CLEAR_16_1_3 WL_16_7 PL_16_7 compact_word_driver
+Xpd_17_0 VDD VSS ROWSEL_17 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_17_0_0 SEL_17_0_1 SEL_17_0_2 SEL_17_0_3 RSELB_17_0_0 RSELB_17_0_1 RSELB_17_0_2 RSELB_17_0_3 CLAMP_17_0_0 CLAMP_17_0_1 CLAMP_17_0_2 CLAMP_17_0_3 CLEAR_17_0_0 CLEAR_17_0_1 CLEAR_17_0_2 CLEAR_17_0_3 SELLO_N compact_predecoder
+Xwd_17_0 VDD VSS VPP CAS SEL_17_0_0 RSELB_17_0_0 CLAMP_17_0_0 CLEAR_17_0_0 WL_17_0 PL_17_0 compact_word_driver
+Xwd_17_1 VDD VSS VPP CAS SEL_17_0_1 RSELB_17_0_1 CLAMP_17_0_1 CLEAR_17_0_1 WL_17_1 PL_17_1 compact_word_driver
+Xwd_17_2 VDD VSS VPP CAS SEL_17_0_2 RSELB_17_0_2 CLAMP_17_0_2 CLEAR_17_0_2 WL_17_2 PL_17_2 compact_word_driver
+Xwd_17_3 VDD VSS VPP CAS SEL_17_0_3 RSELB_17_0_3 CLAMP_17_0_3 CLEAR_17_0_3 WL_17_3 PL_17_3 compact_word_driver
+Xpd_17_1 VDD VSS ROWSEL_17 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_17_1_0 SEL_17_1_1 SEL_17_1_2 SEL_17_1_3 RSELB_17_1_0 RSELB_17_1_1 RSELB_17_1_2 RSELB_17_1_3 CLAMP_17_1_0 CLAMP_17_1_1 CLAMP_17_1_2 CLAMP_17_1_3 CLEAR_17_1_0 CLEAR_17_1_1 CLEAR_17_1_2 CLEAR_17_1_3 SELLO_N compact_predecoder
+Xwd_17_4 VDD VSS VPP CAS SEL_17_1_0 RSELB_17_1_0 CLAMP_17_1_0 CLEAR_17_1_0 WL_17_4 PL_17_4 compact_word_driver
+Xwd_17_5 VDD VSS VPP CAS SEL_17_1_1 RSELB_17_1_1 CLAMP_17_1_1 CLEAR_17_1_1 WL_17_5 PL_17_5 compact_word_driver
+Xwd_17_6 VDD VSS VPP CAS SEL_17_1_2 RSELB_17_1_2 CLAMP_17_1_2 CLEAR_17_1_2 WL_17_6 PL_17_6 compact_word_driver
+Xwd_17_7 VDD VSS VPP CAS SEL_17_1_3 RSELB_17_1_3 CLAMP_17_1_3 CLEAR_17_1_3 WL_17_7 PL_17_7 compact_word_driver
+Xpd_18_0 VDD VSS ROWSEL_18 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_18_0_0 SEL_18_0_1 SEL_18_0_2 SEL_18_0_3 RSELB_18_0_0 RSELB_18_0_1 RSELB_18_0_2 RSELB_18_0_3 CLAMP_18_0_0 CLAMP_18_0_1 CLAMP_18_0_2 CLAMP_18_0_3 CLEAR_18_0_0 CLEAR_18_0_1 CLEAR_18_0_2 CLEAR_18_0_3 SELLO_N compact_predecoder
+Xwd_18_0 VDD VSS VPP CAS SEL_18_0_0 RSELB_18_0_0 CLAMP_18_0_0 CLEAR_18_0_0 WL_18_0 PL_18_0 compact_word_driver
+Xwd_18_1 VDD VSS VPP CAS SEL_18_0_1 RSELB_18_0_1 CLAMP_18_0_1 CLEAR_18_0_1 WL_18_1 PL_18_1 compact_word_driver
+Xwd_18_2 VDD VSS VPP CAS SEL_18_0_2 RSELB_18_0_2 CLAMP_18_0_2 CLEAR_18_0_2 WL_18_2 PL_18_2 compact_word_driver
+Xwd_18_3 VDD VSS VPP CAS SEL_18_0_3 RSELB_18_0_3 CLAMP_18_0_3 CLEAR_18_0_3 WL_18_3 PL_18_3 compact_word_driver
+Xpd_18_1 VDD VSS ROWSEL_18 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_18_1_0 SEL_18_1_1 SEL_18_1_2 SEL_18_1_3 RSELB_18_1_0 RSELB_18_1_1 RSELB_18_1_2 RSELB_18_1_3 CLAMP_18_1_0 CLAMP_18_1_1 CLAMP_18_1_2 CLAMP_18_1_3 CLEAR_18_1_0 CLEAR_18_1_1 CLEAR_18_1_2 CLEAR_18_1_3 SELLO_N compact_predecoder
+Xwd_18_4 VDD VSS VPP CAS SEL_18_1_0 RSELB_18_1_0 CLAMP_18_1_0 CLEAR_18_1_0 WL_18_4 PL_18_4 compact_word_driver
+Xwd_18_5 VDD VSS VPP CAS SEL_18_1_1 RSELB_18_1_1 CLAMP_18_1_1 CLEAR_18_1_1 WL_18_5 PL_18_5 compact_word_driver
+Xwd_18_6 VDD VSS VPP CAS SEL_18_1_2 RSELB_18_1_2 CLAMP_18_1_2 CLEAR_18_1_2 WL_18_6 PL_18_6 compact_word_driver
+Xwd_18_7 VDD VSS VPP CAS SEL_18_1_3 RSELB_18_1_3 CLAMP_18_1_3 CLEAR_18_1_3 WL_18_7 PL_18_7 compact_word_driver
+Xpd_19_0 VDD VSS ROWSEL_19 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_19_0_0 SEL_19_0_1 SEL_19_0_2 SEL_19_0_3 RSELB_19_0_0 RSELB_19_0_1 RSELB_19_0_2 RSELB_19_0_3 CLAMP_19_0_0 CLAMP_19_0_1 CLAMP_19_0_2 CLAMP_19_0_3 CLEAR_19_0_0 CLEAR_19_0_1 CLEAR_19_0_2 CLEAR_19_0_3 SELLO_N compact_predecoder
+Xwd_19_0 VDD VSS VPP CAS SEL_19_0_0 RSELB_19_0_0 CLAMP_19_0_0 CLEAR_19_0_0 WL_19_0 PL_19_0 compact_word_driver
+Xwd_19_1 VDD VSS VPP CAS SEL_19_0_1 RSELB_19_0_1 CLAMP_19_0_1 CLEAR_19_0_1 WL_19_1 PL_19_1 compact_word_driver
+Xwd_19_2 VDD VSS VPP CAS SEL_19_0_2 RSELB_19_0_2 CLAMP_19_0_2 CLEAR_19_0_2 WL_19_2 PL_19_2 compact_word_driver
+Xwd_19_3 VDD VSS VPP CAS SEL_19_0_3 RSELB_19_0_3 CLAMP_19_0_3 CLEAR_19_0_3 WL_19_3 PL_19_3 compact_word_driver
+Xpd_19_1 VDD VSS ROWSEL_19 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_19_1_0 SEL_19_1_1 SEL_19_1_2 SEL_19_1_3 RSELB_19_1_0 RSELB_19_1_1 RSELB_19_1_2 RSELB_19_1_3 CLAMP_19_1_0 CLAMP_19_1_1 CLAMP_19_1_2 CLAMP_19_1_3 CLEAR_19_1_0 CLEAR_19_1_1 CLEAR_19_1_2 CLEAR_19_1_3 SELLO_N compact_predecoder
+Xwd_19_4 VDD VSS VPP CAS SEL_19_1_0 RSELB_19_1_0 CLAMP_19_1_0 CLEAR_19_1_0 WL_19_4 PL_19_4 compact_word_driver
+Xwd_19_5 VDD VSS VPP CAS SEL_19_1_1 RSELB_19_1_1 CLAMP_19_1_1 CLEAR_19_1_1 WL_19_5 PL_19_5 compact_word_driver
+Xwd_19_6 VDD VSS VPP CAS SEL_19_1_2 RSELB_19_1_2 CLAMP_19_1_2 CLEAR_19_1_2 WL_19_6 PL_19_6 compact_word_driver
+Xwd_19_7 VDD VSS VPP CAS SEL_19_1_3 RSELB_19_1_3 CLAMP_19_1_3 CLEAR_19_1_3 WL_19_7 PL_19_7 compact_word_driver
+Xpd_20_0 VDD VSS ROWSEL_20 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_20_0_0 SEL_20_0_1 SEL_20_0_2 SEL_20_0_3 RSELB_20_0_0 RSELB_20_0_1 RSELB_20_0_2 RSELB_20_0_3 CLAMP_20_0_0 CLAMP_20_0_1 CLAMP_20_0_2 CLAMP_20_0_3 CLEAR_20_0_0 CLEAR_20_0_1 CLEAR_20_0_2 CLEAR_20_0_3 SELLO_N compact_predecoder
+Xwd_20_0 VDD VSS VPP CAS SEL_20_0_0 RSELB_20_0_0 CLAMP_20_0_0 CLEAR_20_0_0 WL_20_0 PL_20_0 compact_word_driver
+Xwd_20_1 VDD VSS VPP CAS SEL_20_0_1 RSELB_20_0_1 CLAMP_20_0_1 CLEAR_20_0_1 WL_20_1 PL_20_1 compact_word_driver
+Xwd_20_2 VDD VSS VPP CAS SEL_20_0_2 RSELB_20_0_2 CLAMP_20_0_2 CLEAR_20_0_2 WL_20_2 PL_20_2 compact_word_driver
+Xwd_20_3 VDD VSS VPP CAS SEL_20_0_3 RSELB_20_0_3 CLAMP_20_0_3 CLEAR_20_0_3 WL_20_3 PL_20_3 compact_word_driver
+Xpd_20_1 VDD VSS ROWSEL_20 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_20_1_0 SEL_20_1_1 SEL_20_1_2 SEL_20_1_3 RSELB_20_1_0 RSELB_20_1_1 RSELB_20_1_2 RSELB_20_1_3 CLAMP_20_1_0 CLAMP_20_1_1 CLAMP_20_1_2 CLAMP_20_1_3 CLEAR_20_1_0 CLEAR_20_1_1 CLEAR_20_1_2 CLEAR_20_1_3 SELLO_N compact_predecoder
+Xwd_20_4 VDD VSS VPP CAS SEL_20_1_0 RSELB_20_1_0 CLAMP_20_1_0 CLEAR_20_1_0 WL_20_4 PL_20_4 compact_word_driver
+Xwd_20_5 VDD VSS VPP CAS SEL_20_1_1 RSELB_20_1_1 CLAMP_20_1_1 CLEAR_20_1_1 WL_20_5 PL_20_5 compact_word_driver
+Xwd_20_6 VDD VSS VPP CAS SEL_20_1_2 RSELB_20_1_2 CLAMP_20_1_2 CLEAR_20_1_2 WL_20_6 PL_20_6 compact_word_driver
+Xwd_20_7 VDD VSS VPP CAS SEL_20_1_3 RSELB_20_1_3 CLAMP_20_1_3 CLEAR_20_1_3 WL_20_7 PL_20_7 compact_word_driver
+Xpd_21_0 VDD VSS ROWSEL_21 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_21_0_0 SEL_21_0_1 SEL_21_0_2 SEL_21_0_3 RSELB_21_0_0 RSELB_21_0_1 RSELB_21_0_2 RSELB_21_0_3 CLAMP_21_0_0 CLAMP_21_0_1 CLAMP_21_0_2 CLAMP_21_0_3 CLEAR_21_0_0 CLEAR_21_0_1 CLEAR_21_0_2 CLEAR_21_0_3 SELLO_N compact_predecoder
+Xwd_21_0 VDD VSS VPP CAS SEL_21_0_0 RSELB_21_0_0 CLAMP_21_0_0 CLEAR_21_0_0 WL_21_0 PL_21_0 compact_word_driver
+Xwd_21_1 VDD VSS VPP CAS SEL_21_0_1 RSELB_21_0_1 CLAMP_21_0_1 CLEAR_21_0_1 WL_21_1 PL_21_1 compact_word_driver
+Xwd_21_2 VDD VSS VPP CAS SEL_21_0_2 RSELB_21_0_2 CLAMP_21_0_2 CLEAR_21_0_2 WL_21_2 PL_21_2 compact_word_driver
+Xwd_21_3 VDD VSS VPP CAS SEL_21_0_3 RSELB_21_0_3 CLAMP_21_0_3 CLEAR_21_0_3 WL_21_3 PL_21_3 compact_word_driver
+Xpd_21_1 VDD VSS ROWSEL_21 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_21_1_0 SEL_21_1_1 SEL_21_1_2 SEL_21_1_3 RSELB_21_1_0 RSELB_21_1_1 RSELB_21_1_2 RSELB_21_1_3 CLAMP_21_1_0 CLAMP_21_1_1 CLAMP_21_1_2 CLAMP_21_1_3 CLEAR_21_1_0 CLEAR_21_1_1 CLEAR_21_1_2 CLEAR_21_1_3 SELLO_N compact_predecoder
+Xwd_21_4 VDD VSS VPP CAS SEL_21_1_0 RSELB_21_1_0 CLAMP_21_1_0 CLEAR_21_1_0 WL_21_4 PL_21_4 compact_word_driver
+Xwd_21_5 VDD VSS VPP CAS SEL_21_1_1 RSELB_21_1_1 CLAMP_21_1_1 CLEAR_21_1_1 WL_21_5 PL_21_5 compact_word_driver
+Xwd_21_6 VDD VSS VPP CAS SEL_21_1_2 RSELB_21_1_2 CLAMP_21_1_2 CLEAR_21_1_2 WL_21_6 PL_21_6 compact_word_driver
+Xwd_21_7 VDD VSS VPP CAS SEL_21_1_3 RSELB_21_1_3 CLAMP_21_1_3 CLEAR_21_1_3 WL_21_7 PL_21_7 compact_word_driver
+Xpd_22_0 VDD VSS ROWSEL_22 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_22_0_0 SEL_22_0_1 SEL_22_0_2 SEL_22_0_3 RSELB_22_0_0 RSELB_22_0_1 RSELB_22_0_2 RSELB_22_0_3 CLAMP_22_0_0 CLAMP_22_0_1 CLAMP_22_0_2 CLAMP_22_0_3 CLEAR_22_0_0 CLEAR_22_0_1 CLEAR_22_0_2 CLEAR_22_0_3 SELLO_N compact_predecoder
+Xwd_22_0 VDD VSS VPP CAS SEL_22_0_0 RSELB_22_0_0 CLAMP_22_0_0 CLEAR_22_0_0 WL_22_0 PL_22_0 compact_word_driver
+Xwd_22_1 VDD VSS VPP CAS SEL_22_0_1 RSELB_22_0_1 CLAMP_22_0_1 CLEAR_22_0_1 WL_22_1 PL_22_1 compact_word_driver
+Xwd_22_2 VDD VSS VPP CAS SEL_22_0_2 RSELB_22_0_2 CLAMP_22_0_2 CLEAR_22_0_2 WL_22_2 PL_22_2 compact_word_driver
+Xwd_22_3 VDD VSS VPP CAS SEL_22_0_3 RSELB_22_0_3 CLAMP_22_0_3 CLEAR_22_0_3 WL_22_3 PL_22_3 compact_word_driver
+Xpd_22_1 VDD VSS ROWSEL_22 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_22_1_0 SEL_22_1_1 SEL_22_1_2 SEL_22_1_3 RSELB_22_1_0 RSELB_22_1_1 RSELB_22_1_2 RSELB_22_1_3 CLAMP_22_1_0 CLAMP_22_1_1 CLAMP_22_1_2 CLAMP_22_1_3 CLEAR_22_1_0 CLEAR_22_1_1 CLEAR_22_1_2 CLEAR_22_1_3 SELLO_N compact_predecoder
+Xwd_22_4 VDD VSS VPP CAS SEL_22_1_0 RSELB_22_1_0 CLAMP_22_1_0 CLEAR_22_1_0 WL_22_4 PL_22_4 compact_word_driver
+Xwd_22_5 VDD VSS VPP CAS SEL_22_1_1 RSELB_22_1_1 CLAMP_22_1_1 CLEAR_22_1_1 WL_22_5 PL_22_5 compact_word_driver
+Xwd_22_6 VDD VSS VPP CAS SEL_22_1_2 RSELB_22_1_2 CLAMP_22_1_2 CLEAR_22_1_2 WL_22_6 PL_22_6 compact_word_driver
+Xwd_22_7 VDD VSS VPP CAS SEL_22_1_3 RSELB_22_1_3 CLAMP_22_1_3 CLEAR_22_1_3 WL_22_7 PL_22_7 compact_word_driver
+Xpd_23_0 VDD VSS ROWSEL_23 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_23_0_0 SEL_23_0_1 SEL_23_0_2 SEL_23_0_3 RSELB_23_0_0 RSELB_23_0_1 RSELB_23_0_2 RSELB_23_0_3 CLAMP_23_0_0 CLAMP_23_0_1 CLAMP_23_0_2 CLAMP_23_0_3 CLEAR_23_0_0 CLEAR_23_0_1 CLEAR_23_0_2 CLEAR_23_0_3 SELLO_N compact_predecoder
+Xwd_23_0 VDD VSS VPP CAS SEL_23_0_0 RSELB_23_0_0 CLAMP_23_0_0 CLEAR_23_0_0 WL_23_0 PL_23_0 compact_word_driver
+Xwd_23_1 VDD VSS VPP CAS SEL_23_0_1 RSELB_23_0_1 CLAMP_23_0_1 CLEAR_23_0_1 WL_23_1 PL_23_1 compact_word_driver
+Xwd_23_2 VDD VSS VPP CAS SEL_23_0_2 RSELB_23_0_2 CLAMP_23_0_2 CLEAR_23_0_2 WL_23_2 PL_23_2 compact_word_driver
+Xwd_23_3 VDD VSS VPP CAS SEL_23_0_3 RSELB_23_0_3 CLAMP_23_0_3 CLEAR_23_0_3 WL_23_3 PL_23_3 compact_word_driver
+Xpd_23_1 VDD VSS ROWSEL_23 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_23_1_0 SEL_23_1_1 SEL_23_1_2 SEL_23_1_3 RSELB_23_1_0 RSELB_23_1_1 RSELB_23_1_2 RSELB_23_1_3 CLAMP_23_1_0 CLAMP_23_1_1 CLAMP_23_1_2 CLAMP_23_1_3 CLEAR_23_1_0 CLEAR_23_1_1 CLEAR_23_1_2 CLEAR_23_1_3 SELLO_N compact_predecoder
+Xwd_23_4 VDD VSS VPP CAS SEL_23_1_0 RSELB_23_1_0 CLAMP_23_1_0 CLEAR_23_1_0 WL_23_4 PL_23_4 compact_word_driver
+Xwd_23_5 VDD VSS VPP CAS SEL_23_1_1 RSELB_23_1_1 CLAMP_23_1_1 CLEAR_23_1_1 WL_23_5 PL_23_5 compact_word_driver
+Xwd_23_6 VDD VSS VPP CAS SEL_23_1_2 RSELB_23_1_2 CLAMP_23_1_2 CLEAR_23_1_2 WL_23_6 PL_23_6 compact_word_driver
+Xwd_23_7 VDD VSS VPP CAS SEL_23_1_3 RSELB_23_1_3 CLAMP_23_1_3 CLEAR_23_1_3 WL_23_7 PL_23_7 compact_word_driver
+Xpd_24_0 VDD VSS ROWSEL_24 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_24_0_0 SEL_24_0_1 SEL_24_0_2 SEL_24_0_3 RSELB_24_0_0 RSELB_24_0_1 RSELB_24_0_2 RSELB_24_0_3 CLAMP_24_0_0 CLAMP_24_0_1 CLAMP_24_0_2 CLAMP_24_0_3 CLEAR_24_0_0 CLEAR_24_0_1 CLEAR_24_0_2 CLEAR_24_0_3 SELLO_N compact_predecoder
+Xwd_24_0 VDD VSS VPP CAS SEL_24_0_0 RSELB_24_0_0 CLAMP_24_0_0 CLEAR_24_0_0 WL_24_0 PL_24_0 compact_word_driver
+Xwd_24_1 VDD VSS VPP CAS SEL_24_0_1 RSELB_24_0_1 CLAMP_24_0_1 CLEAR_24_0_1 WL_24_1 PL_24_1 compact_word_driver
+Xwd_24_2 VDD VSS VPP CAS SEL_24_0_2 RSELB_24_0_2 CLAMP_24_0_2 CLEAR_24_0_2 WL_24_2 PL_24_2 compact_word_driver
+Xwd_24_3 VDD VSS VPP CAS SEL_24_0_3 RSELB_24_0_3 CLAMP_24_0_3 CLEAR_24_0_3 WL_24_3 PL_24_3 compact_word_driver
+Xpd_24_1 VDD VSS ROWSEL_24 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_24_1_0 SEL_24_1_1 SEL_24_1_2 SEL_24_1_3 RSELB_24_1_0 RSELB_24_1_1 RSELB_24_1_2 RSELB_24_1_3 CLAMP_24_1_0 CLAMP_24_1_1 CLAMP_24_1_2 CLAMP_24_1_3 CLEAR_24_1_0 CLEAR_24_1_1 CLEAR_24_1_2 CLEAR_24_1_3 SELLO_N compact_predecoder
+Xwd_24_4 VDD VSS VPP CAS SEL_24_1_0 RSELB_24_1_0 CLAMP_24_1_0 CLEAR_24_1_0 WL_24_4 PL_24_4 compact_word_driver
+Xwd_24_5 VDD VSS VPP CAS SEL_24_1_1 RSELB_24_1_1 CLAMP_24_1_1 CLEAR_24_1_1 WL_24_5 PL_24_5 compact_word_driver
+Xwd_24_6 VDD VSS VPP CAS SEL_24_1_2 RSELB_24_1_2 CLAMP_24_1_2 CLEAR_24_1_2 WL_24_6 PL_24_6 compact_word_driver
+Xwd_24_7 VDD VSS VPP CAS SEL_24_1_3 RSELB_24_1_3 CLAMP_24_1_3 CLEAR_24_1_3 WL_24_7 PL_24_7 compact_word_driver
+Xpd_25_0 VDD VSS ROWSEL_25 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_25_0_0 SEL_25_0_1 SEL_25_0_2 SEL_25_0_3 RSELB_25_0_0 RSELB_25_0_1 RSELB_25_0_2 RSELB_25_0_3 CLAMP_25_0_0 CLAMP_25_0_1 CLAMP_25_0_2 CLAMP_25_0_3 CLEAR_25_0_0 CLEAR_25_0_1 CLEAR_25_0_2 CLEAR_25_0_3 SELLO_N compact_predecoder
+Xwd_25_0 VDD VSS VPP CAS SEL_25_0_0 RSELB_25_0_0 CLAMP_25_0_0 CLEAR_25_0_0 WL_25_0 PL_25_0 compact_word_driver
+Xwd_25_1 VDD VSS VPP CAS SEL_25_0_1 RSELB_25_0_1 CLAMP_25_0_1 CLEAR_25_0_1 WL_25_1 PL_25_1 compact_word_driver
+Xwd_25_2 VDD VSS VPP CAS SEL_25_0_2 RSELB_25_0_2 CLAMP_25_0_2 CLEAR_25_0_2 WL_25_2 PL_25_2 compact_word_driver
+Xwd_25_3 VDD VSS VPP CAS SEL_25_0_3 RSELB_25_0_3 CLAMP_25_0_3 CLEAR_25_0_3 WL_25_3 PL_25_3 compact_word_driver
+Xpd_25_1 VDD VSS ROWSEL_25 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_25_1_0 SEL_25_1_1 SEL_25_1_2 SEL_25_1_3 RSELB_25_1_0 RSELB_25_1_1 RSELB_25_1_2 RSELB_25_1_3 CLAMP_25_1_0 CLAMP_25_1_1 CLAMP_25_1_2 CLAMP_25_1_3 CLEAR_25_1_0 CLEAR_25_1_1 CLEAR_25_1_2 CLEAR_25_1_3 SELLO_N compact_predecoder
+Xwd_25_4 VDD VSS VPP CAS SEL_25_1_0 RSELB_25_1_0 CLAMP_25_1_0 CLEAR_25_1_0 WL_25_4 PL_25_4 compact_word_driver
+Xwd_25_5 VDD VSS VPP CAS SEL_25_1_1 RSELB_25_1_1 CLAMP_25_1_1 CLEAR_25_1_1 WL_25_5 PL_25_5 compact_word_driver
+Xwd_25_6 VDD VSS VPP CAS SEL_25_1_2 RSELB_25_1_2 CLAMP_25_1_2 CLEAR_25_1_2 WL_25_6 PL_25_6 compact_word_driver
+Xwd_25_7 VDD VSS VPP CAS SEL_25_1_3 RSELB_25_1_3 CLAMP_25_1_3 CLEAR_25_1_3 WL_25_7 PL_25_7 compact_word_driver
+Xpd_26_0 VDD VSS ROWSEL_26 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_26_0_0 SEL_26_0_1 SEL_26_0_2 SEL_26_0_3 RSELB_26_0_0 RSELB_26_0_1 RSELB_26_0_2 RSELB_26_0_3 CLAMP_26_0_0 CLAMP_26_0_1 CLAMP_26_0_2 CLAMP_26_0_3 CLEAR_26_0_0 CLEAR_26_0_1 CLEAR_26_0_2 CLEAR_26_0_3 SELLO_N compact_predecoder
+Xwd_26_0 VDD VSS VPP CAS SEL_26_0_0 RSELB_26_0_0 CLAMP_26_0_0 CLEAR_26_0_0 WL_26_0 PL_26_0 compact_word_driver
+Xwd_26_1 VDD VSS VPP CAS SEL_26_0_1 RSELB_26_0_1 CLAMP_26_0_1 CLEAR_26_0_1 WL_26_1 PL_26_1 compact_word_driver
+Xwd_26_2 VDD VSS VPP CAS SEL_26_0_2 RSELB_26_0_2 CLAMP_26_0_2 CLEAR_26_0_2 WL_26_2 PL_26_2 compact_word_driver
+Xwd_26_3 VDD VSS VPP CAS SEL_26_0_3 RSELB_26_0_3 CLAMP_26_0_3 CLEAR_26_0_3 WL_26_3 PL_26_3 compact_word_driver
+Xpd_26_1 VDD VSS ROWSEL_26 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_26_1_0 SEL_26_1_1 SEL_26_1_2 SEL_26_1_3 RSELB_26_1_0 RSELB_26_1_1 RSELB_26_1_2 RSELB_26_1_3 CLAMP_26_1_0 CLAMP_26_1_1 CLAMP_26_1_2 CLAMP_26_1_3 CLEAR_26_1_0 CLEAR_26_1_1 CLEAR_26_1_2 CLEAR_26_1_3 SELLO_N compact_predecoder
+Xwd_26_4 VDD VSS VPP CAS SEL_26_1_0 RSELB_26_1_0 CLAMP_26_1_0 CLEAR_26_1_0 WL_26_4 PL_26_4 compact_word_driver
+Xwd_26_5 VDD VSS VPP CAS SEL_26_1_1 RSELB_26_1_1 CLAMP_26_1_1 CLEAR_26_1_1 WL_26_5 PL_26_5 compact_word_driver
+Xwd_26_6 VDD VSS VPP CAS SEL_26_1_2 RSELB_26_1_2 CLAMP_26_1_2 CLEAR_26_1_2 WL_26_6 PL_26_6 compact_word_driver
+Xwd_26_7 VDD VSS VPP CAS SEL_26_1_3 RSELB_26_1_3 CLAMP_26_1_3 CLEAR_26_1_3 WL_26_7 PL_26_7 compact_word_driver
+Xpd_27_0 VDD VSS ROWSEL_27 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_27_0_0 SEL_27_0_1 SEL_27_0_2 SEL_27_0_3 RSELB_27_0_0 RSELB_27_0_1 RSELB_27_0_2 RSELB_27_0_3 CLAMP_27_0_0 CLAMP_27_0_1 CLAMP_27_0_2 CLAMP_27_0_3 CLEAR_27_0_0 CLEAR_27_0_1 CLEAR_27_0_2 CLEAR_27_0_3 SELLO_N compact_predecoder
+Xwd_27_0 VDD VSS VPP CAS SEL_27_0_0 RSELB_27_0_0 CLAMP_27_0_0 CLEAR_27_0_0 WL_27_0 PL_27_0 compact_word_driver
+Xwd_27_1 VDD VSS VPP CAS SEL_27_0_1 RSELB_27_0_1 CLAMP_27_0_1 CLEAR_27_0_1 WL_27_1 PL_27_1 compact_word_driver
+Xwd_27_2 VDD VSS VPP CAS SEL_27_0_2 RSELB_27_0_2 CLAMP_27_0_2 CLEAR_27_0_2 WL_27_2 PL_27_2 compact_word_driver
+Xwd_27_3 VDD VSS VPP CAS SEL_27_0_3 RSELB_27_0_3 CLAMP_27_0_3 CLEAR_27_0_3 WL_27_3 PL_27_3 compact_word_driver
+Xpd_27_1 VDD VSS ROWSEL_27 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_27_1_0 SEL_27_1_1 SEL_27_1_2 SEL_27_1_3 RSELB_27_1_0 RSELB_27_1_1 RSELB_27_1_2 RSELB_27_1_3 CLAMP_27_1_0 CLAMP_27_1_1 CLAMP_27_1_2 CLAMP_27_1_3 CLEAR_27_1_0 CLEAR_27_1_1 CLEAR_27_1_2 CLEAR_27_1_3 SELLO_N compact_predecoder
+Xwd_27_4 VDD VSS VPP CAS SEL_27_1_0 RSELB_27_1_0 CLAMP_27_1_0 CLEAR_27_1_0 WL_27_4 PL_27_4 compact_word_driver
+Xwd_27_5 VDD VSS VPP CAS SEL_27_1_1 RSELB_27_1_1 CLAMP_27_1_1 CLEAR_27_1_1 WL_27_5 PL_27_5 compact_word_driver
+Xwd_27_6 VDD VSS VPP CAS SEL_27_1_2 RSELB_27_1_2 CLAMP_27_1_2 CLEAR_27_1_2 WL_27_6 PL_27_6 compact_word_driver
+Xwd_27_7 VDD VSS VPP CAS SEL_27_1_3 RSELB_27_1_3 CLAMP_27_1_3 CLEAR_27_1_3 WL_27_7 PL_27_7 compact_word_driver
+Xpd_28_0 VDD VSS ROWSEL_28 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_28_0_0 SEL_28_0_1 SEL_28_0_2 SEL_28_0_3 RSELB_28_0_0 RSELB_28_0_1 RSELB_28_0_2 RSELB_28_0_3 CLAMP_28_0_0 CLAMP_28_0_1 CLAMP_28_0_2 CLAMP_28_0_3 CLEAR_28_0_0 CLEAR_28_0_1 CLEAR_28_0_2 CLEAR_28_0_3 SELLO_N compact_predecoder
+Xwd_28_0 VDD VSS VPP CAS SEL_28_0_0 RSELB_28_0_0 CLAMP_28_0_0 CLEAR_28_0_0 WL_28_0 PL_28_0 compact_word_driver
+Xwd_28_1 VDD VSS VPP CAS SEL_28_0_1 RSELB_28_0_1 CLAMP_28_0_1 CLEAR_28_0_1 WL_28_1 PL_28_1 compact_word_driver
+Xwd_28_2 VDD VSS VPP CAS SEL_28_0_2 RSELB_28_0_2 CLAMP_28_0_2 CLEAR_28_0_2 WL_28_2 PL_28_2 compact_word_driver
+Xwd_28_3 VDD VSS VPP CAS SEL_28_0_3 RSELB_28_0_3 CLAMP_28_0_3 CLEAR_28_0_3 WL_28_3 PL_28_3 compact_word_driver
+Xpd_28_1 VDD VSS ROWSEL_28 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_28_1_0 SEL_28_1_1 SEL_28_1_2 SEL_28_1_3 RSELB_28_1_0 RSELB_28_1_1 RSELB_28_1_2 RSELB_28_1_3 CLAMP_28_1_0 CLAMP_28_1_1 CLAMP_28_1_2 CLAMP_28_1_3 CLEAR_28_1_0 CLEAR_28_1_1 CLEAR_28_1_2 CLEAR_28_1_3 SELLO_N compact_predecoder
+Xwd_28_4 VDD VSS VPP CAS SEL_28_1_0 RSELB_28_1_0 CLAMP_28_1_0 CLEAR_28_1_0 WL_28_4 PL_28_4 compact_word_driver
+Xwd_28_5 VDD VSS VPP CAS SEL_28_1_1 RSELB_28_1_1 CLAMP_28_1_1 CLEAR_28_1_1 WL_28_5 PL_28_5 compact_word_driver
+Xwd_28_6 VDD VSS VPP CAS SEL_28_1_2 RSELB_28_1_2 CLAMP_28_1_2 CLEAR_28_1_2 WL_28_6 PL_28_6 compact_word_driver
+Xwd_28_7 VDD VSS VPP CAS SEL_28_1_3 RSELB_28_1_3 CLAMP_28_1_3 CLEAR_28_1_3 WL_28_7 PL_28_7 compact_word_driver
+Xpd_29_0 VDD VSS ROWSEL_29 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_29_0_0 SEL_29_0_1 SEL_29_0_2 SEL_29_0_3 RSELB_29_0_0 RSELB_29_0_1 RSELB_29_0_2 RSELB_29_0_3 CLAMP_29_0_0 CLAMP_29_0_1 CLAMP_29_0_2 CLAMP_29_0_3 CLEAR_29_0_0 CLEAR_29_0_1 CLEAR_29_0_2 CLEAR_29_0_3 SELLO_N compact_predecoder
+Xwd_29_0 VDD VSS VPP CAS SEL_29_0_0 RSELB_29_0_0 CLAMP_29_0_0 CLEAR_29_0_0 WL_29_0 PL_29_0 compact_word_driver
+Xwd_29_1 VDD VSS VPP CAS SEL_29_0_1 RSELB_29_0_1 CLAMP_29_0_1 CLEAR_29_0_1 WL_29_1 PL_29_1 compact_word_driver
+Xwd_29_2 VDD VSS VPP CAS SEL_29_0_2 RSELB_29_0_2 CLAMP_29_0_2 CLEAR_29_0_2 WL_29_2 PL_29_2 compact_word_driver
+Xwd_29_3 VDD VSS VPP CAS SEL_29_0_3 RSELB_29_0_3 CLAMP_29_0_3 CLEAR_29_0_3 WL_29_3 PL_29_3 compact_word_driver
+Xpd_29_1 VDD VSS ROWSEL_29 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_29_1_0 SEL_29_1_1 SEL_29_1_2 SEL_29_1_3 RSELB_29_1_0 RSELB_29_1_1 RSELB_29_1_2 RSELB_29_1_3 CLAMP_29_1_0 CLAMP_29_1_1 CLAMP_29_1_2 CLAMP_29_1_3 CLEAR_29_1_0 CLEAR_29_1_1 CLEAR_29_1_2 CLEAR_29_1_3 SELLO_N compact_predecoder
+Xwd_29_4 VDD VSS VPP CAS SEL_29_1_0 RSELB_29_1_0 CLAMP_29_1_0 CLEAR_29_1_0 WL_29_4 PL_29_4 compact_word_driver
+Xwd_29_5 VDD VSS VPP CAS SEL_29_1_1 RSELB_29_1_1 CLAMP_29_1_1 CLEAR_29_1_1 WL_29_5 PL_29_5 compact_word_driver
+Xwd_29_6 VDD VSS VPP CAS SEL_29_1_2 RSELB_29_1_2 CLAMP_29_1_2 CLEAR_29_1_2 WL_29_6 PL_29_6 compact_word_driver
+Xwd_29_7 VDD VSS VPP CAS SEL_29_1_3 RSELB_29_1_3 CLAMP_29_1_3 CLEAR_29_1_3 WL_29_7 PL_29_7 compact_word_driver
+Xpd_30_0 VDD VSS ROWSEL_30 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_30_0_0 SEL_30_0_1 SEL_30_0_2 SEL_30_0_3 RSELB_30_0_0 RSELB_30_0_1 RSELB_30_0_2 RSELB_30_0_3 CLAMP_30_0_0 CLAMP_30_0_1 CLAMP_30_0_2 CLAMP_30_0_3 CLEAR_30_0_0 CLEAR_30_0_1 CLEAR_30_0_2 CLEAR_30_0_3 SELLO_N compact_predecoder
+Xwd_30_0 VDD VSS VPP CAS SEL_30_0_0 RSELB_30_0_0 CLAMP_30_0_0 CLEAR_30_0_0 WL_30_0 PL_30_0 compact_word_driver
+Xwd_30_1 VDD VSS VPP CAS SEL_30_0_1 RSELB_30_0_1 CLAMP_30_0_1 CLEAR_30_0_1 WL_30_1 PL_30_1 compact_word_driver
+Xwd_30_2 VDD VSS VPP CAS SEL_30_0_2 RSELB_30_0_2 CLAMP_30_0_2 CLEAR_30_0_2 WL_30_2 PL_30_2 compact_word_driver
+Xwd_30_3 VDD VSS VPP CAS SEL_30_0_3 RSELB_30_0_3 CLAMP_30_0_3 CLEAR_30_0_3 WL_30_3 PL_30_3 compact_word_driver
+Xpd_30_1 VDD VSS ROWSEL_30 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_30_1_0 SEL_30_1_1 SEL_30_1_2 SEL_30_1_3 RSELB_30_1_0 RSELB_30_1_1 RSELB_30_1_2 RSELB_30_1_3 CLAMP_30_1_0 CLAMP_30_1_1 CLAMP_30_1_2 CLAMP_30_1_3 CLEAR_30_1_0 CLEAR_30_1_1 CLEAR_30_1_2 CLEAR_30_1_3 SELLO_N compact_predecoder
+Xwd_30_4 VDD VSS VPP CAS SEL_30_1_0 RSELB_30_1_0 CLAMP_30_1_0 CLEAR_30_1_0 WL_30_4 PL_30_4 compact_word_driver
+Xwd_30_5 VDD VSS VPP CAS SEL_30_1_1 RSELB_30_1_1 CLAMP_30_1_1 CLEAR_30_1_1 WL_30_5 PL_30_5 compact_word_driver
+Xwd_30_6 VDD VSS VPP CAS SEL_30_1_2 RSELB_30_1_2 CLAMP_30_1_2 CLEAR_30_1_2 WL_30_6 PL_30_6 compact_word_driver
+Xwd_30_7 VDD VSS VPP CAS SEL_30_1_3 RSELB_30_1_3 CLAMP_30_1_3 CLEAR_30_1_3 WL_30_7 PL_30_7 compact_word_driver
+Xpd_31_0 VDD VSS ROWSEL_31 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_31_0_0 SEL_31_0_1 SEL_31_0_2 SEL_31_0_3 RSELB_31_0_0 RSELB_31_0_1 RSELB_31_0_2 RSELB_31_0_3 CLAMP_31_0_0 CLAMP_31_0_1 CLAMP_31_0_2 CLAMP_31_0_3 CLEAR_31_0_0 CLEAR_31_0_1 CLEAR_31_0_2 CLEAR_31_0_3 SELLO_N compact_predecoder
+Xwd_31_0 VDD VSS VPP CAS SEL_31_0_0 RSELB_31_0_0 CLAMP_31_0_0 CLEAR_31_0_0 WL_31_0 PL_31_0 compact_word_driver
+Xwd_31_1 VDD VSS VPP CAS SEL_31_0_1 RSELB_31_0_1 CLAMP_31_0_1 CLEAR_31_0_1 WL_31_1 PL_31_1 compact_word_driver
+Xwd_31_2 VDD VSS VPP CAS SEL_31_0_2 RSELB_31_0_2 CLAMP_31_0_2 CLEAR_31_0_2 WL_31_2 PL_31_2 compact_word_driver
+Xwd_31_3 VDD VSS VPP CAS SEL_31_0_3 RSELB_31_0_3 CLAMP_31_0_3 CLEAR_31_0_3 WL_31_3 PL_31_3 compact_word_driver
+Xpd_31_1 VDD VSS ROWSEL_31 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_31_1_0 SEL_31_1_1 SEL_31_1_2 SEL_31_1_3 RSELB_31_1_0 RSELB_31_1_1 RSELB_31_1_2 RSELB_31_1_3 CLAMP_31_1_0 CLAMP_31_1_1 CLAMP_31_1_2 CLAMP_31_1_3 CLEAR_31_1_0 CLEAR_31_1_1 CLEAR_31_1_2 CLEAR_31_1_3 SELLO_N compact_predecoder
+Xwd_31_4 VDD VSS VPP CAS SEL_31_1_0 RSELB_31_1_0 CLAMP_31_1_0 CLEAR_31_1_0 WL_31_4 PL_31_4 compact_word_driver
+Xwd_31_5 VDD VSS VPP CAS SEL_31_1_1 RSELB_31_1_1 CLAMP_31_1_1 CLEAR_31_1_1 WL_31_5 PL_31_5 compact_word_driver
+Xwd_31_6 VDD VSS VPP CAS SEL_31_1_2 RSELB_31_1_2 CLAMP_31_1_2 CLEAR_31_1_2 WL_31_6 PL_31_6 compact_word_driver
+Xwd_31_7 VDD VSS VPP CAS SEL_31_1_3 RSELB_31_1_3 CLAMP_31_1_3 CLEAR_31_1_3 WL_31_7 PL_31_7 compact_word_driver
+Xpd_32_0 VDD VSS ROWSEL_32 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_32_0_0 SEL_32_0_1 SEL_32_0_2 SEL_32_0_3 RSELB_32_0_0 RSELB_32_0_1 RSELB_32_0_2 RSELB_32_0_3 CLAMP_32_0_0 CLAMP_32_0_1 CLAMP_32_0_2 CLAMP_32_0_3 CLEAR_32_0_0 CLEAR_32_0_1 CLEAR_32_0_2 CLEAR_32_0_3 SELLO_N compact_predecoder
+Xwd_32_0 VDD VSS VPP CAS SEL_32_0_0 RSELB_32_0_0 CLAMP_32_0_0 CLEAR_32_0_0 WL_32_0 PL_32_0 compact_word_driver
+Xwd_32_1 VDD VSS VPP CAS SEL_32_0_1 RSELB_32_0_1 CLAMP_32_0_1 CLEAR_32_0_1 WL_32_1 PL_32_1 compact_word_driver
+Xwd_32_2 VDD VSS VPP CAS SEL_32_0_2 RSELB_32_0_2 CLAMP_32_0_2 CLEAR_32_0_2 WL_32_2 PL_32_2 compact_word_driver
+Xwd_32_3 VDD VSS VPP CAS SEL_32_0_3 RSELB_32_0_3 CLAMP_32_0_3 CLEAR_32_0_3 WL_32_3 PL_32_3 compact_word_driver
+Xpd_32_1 VDD VSS ROWSEL_32 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_32_1_0 SEL_32_1_1 SEL_32_1_2 SEL_32_1_3 RSELB_32_1_0 RSELB_32_1_1 RSELB_32_1_2 RSELB_32_1_3 CLAMP_32_1_0 CLAMP_32_1_1 CLAMP_32_1_2 CLAMP_32_1_3 CLEAR_32_1_0 CLEAR_32_1_1 CLEAR_32_1_2 CLEAR_32_1_3 SELLO_N compact_predecoder
+Xwd_32_4 VDD VSS VPP CAS SEL_32_1_0 RSELB_32_1_0 CLAMP_32_1_0 CLEAR_32_1_0 WL_32_4 PL_32_4 compact_word_driver
+Xwd_32_5 VDD VSS VPP CAS SEL_32_1_1 RSELB_32_1_1 CLAMP_32_1_1 CLEAR_32_1_1 WL_32_5 PL_32_5 compact_word_driver
+Xwd_32_6 VDD VSS VPP CAS SEL_32_1_2 RSELB_32_1_2 CLAMP_32_1_2 CLEAR_32_1_2 WL_32_6 PL_32_6 compact_word_driver
+Xwd_32_7 VDD VSS VPP CAS SEL_32_1_3 RSELB_32_1_3 CLAMP_32_1_3 CLEAR_32_1_3 WL_32_7 PL_32_7 compact_word_driver
+Xpd_33_0 VDD VSS ROWSEL_33 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_33_0_0 SEL_33_0_1 SEL_33_0_2 SEL_33_0_3 RSELB_33_0_0 RSELB_33_0_1 RSELB_33_0_2 RSELB_33_0_3 CLAMP_33_0_0 CLAMP_33_0_1 CLAMP_33_0_2 CLAMP_33_0_3 CLEAR_33_0_0 CLEAR_33_0_1 CLEAR_33_0_2 CLEAR_33_0_3 SELLO_N compact_predecoder
+Xwd_33_0 VDD VSS VPP CAS SEL_33_0_0 RSELB_33_0_0 CLAMP_33_0_0 CLEAR_33_0_0 WL_33_0 PL_33_0 compact_word_driver
+Xwd_33_1 VDD VSS VPP CAS SEL_33_0_1 RSELB_33_0_1 CLAMP_33_0_1 CLEAR_33_0_1 WL_33_1 PL_33_1 compact_word_driver
+Xwd_33_2 VDD VSS VPP CAS SEL_33_0_2 RSELB_33_0_2 CLAMP_33_0_2 CLEAR_33_0_2 WL_33_2 PL_33_2 compact_word_driver
+Xwd_33_3 VDD VSS VPP CAS SEL_33_0_3 RSELB_33_0_3 CLAMP_33_0_3 CLEAR_33_0_3 WL_33_3 PL_33_3 compact_word_driver
+Xpd_33_1 VDD VSS ROWSEL_33 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_33_1_0 SEL_33_1_1 SEL_33_1_2 SEL_33_1_3 RSELB_33_1_0 RSELB_33_1_1 RSELB_33_1_2 RSELB_33_1_3 CLAMP_33_1_0 CLAMP_33_1_1 CLAMP_33_1_2 CLAMP_33_1_3 CLEAR_33_1_0 CLEAR_33_1_1 CLEAR_33_1_2 CLEAR_33_1_3 SELLO_N compact_predecoder
+Xwd_33_4 VDD VSS VPP CAS SEL_33_1_0 RSELB_33_1_0 CLAMP_33_1_0 CLEAR_33_1_0 WL_33_4 PL_33_4 compact_word_driver
+Xwd_33_5 VDD VSS VPP CAS SEL_33_1_1 RSELB_33_1_1 CLAMP_33_1_1 CLEAR_33_1_1 WL_33_5 PL_33_5 compact_word_driver
+Xwd_33_6 VDD VSS VPP CAS SEL_33_1_2 RSELB_33_1_2 CLAMP_33_1_2 CLEAR_33_1_2 WL_33_6 PL_33_6 compact_word_driver
+Xwd_33_7 VDD VSS VPP CAS SEL_33_1_3 RSELB_33_1_3 CLAMP_33_1_3 CLEAR_33_1_3 WL_33_7 PL_33_7 compact_word_driver
+Xpd_34_0 VDD VSS ROWSEL_34 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_34_0_0 SEL_34_0_1 SEL_34_0_2 SEL_34_0_3 RSELB_34_0_0 RSELB_34_0_1 RSELB_34_0_2 RSELB_34_0_3 CLAMP_34_0_0 CLAMP_34_0_1 CLAMP_34_0_2 CLAMP_34_0_3 CLEAR_34_0_0 CLEAR_34_0_1 CLEAR_34_0_2 CLEAR_34_0_3 SELLO_N compact_predecoder
+Xwd_34_0 VDD VSS VPP CAS SEL_34_0_0 RSELB_34_0_0 CLAMP_34_0_0 CLEAR_34_0_0 WL_34_0 PL_34_0 compact_word_driver
+Xwd_34_1 VDD VSS VPP CAS SEL_34_0_1 RSELB_34_0_1 CLAMP_34_0_1 CLEAR_34_0_1 WL_34_1 PL_34_1 compact_word_driver
+Xwd_34_2 VDD VSS VPP CAS SEL_34_0_2 RSELB_34_0_2 CLAMP_34_0_2 CLEAR_34_0_2 WL_34_2 PL_34_2 compact_word_driver
+Xwd_34_3 VDD VSS VPP CAS SEL_34_0_3 RSELB_34_0_3 CLAMP_34_0_3 CLEAR_34_0_3 WL_34_3 PL_34_3 compact_word_driver
+Xpd_34_1 VDD VSS ROWSEL_34 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_34_1_0 SEL_34_1_1 SEL_34_1_2 SEL_34_1_3 RSELB_34_1_0 RSELB_34_1_1 RSELB_34_1_2 RSELB_34_1_3 CLAMP_34_1_0 CLAMP_34_1_1 CLAMP_34_1_2 CLAMP_34_1_3 CLEAR_34_1_0 CLEAR_34_1_1 CLEAR_34_1_2 CLEAR_34_1_3 SELLO_N compact_predecoder
+Xwd_34_4 VDD VSS VPP CAS SEL_34_1_0 RSELB_34_1_0 CLAMP_34_1_0 CLEAR_34_1_0 WL_34_4 PL_34_4 compact_word_driver
+Xwd_34_5 VDD VSS VPP CAS SEL_34_1_1 RSELB_34_1_1 CLAMP_34_1_1 CLEAR_34_1_1 WL_34_5 PL_34_5 compact_word_driver
+Xwd_34_6 VDD VSS VPP CAS SEL_34_1_2 RSELB_34_1_2 CLAMP_34_1_2 CLEAR_34_1_2 WL_34_6 PL_34_6 compact_word_driver
+Xwd_34_7 VDD VSS VPP CAS SEL_34_1_3 RSELB_34_1_3 CLAMP_34_1_3 CLEAR_34_1_3 WL_34_7 PL_34_7 compact_word_driver
+Xpd_35_0 VDD VSS ROWSEL_35 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_35_0_0 SEL_35_0_1 SEL_35_0_2 SEL_35_0_3 RSELB_35_0_0 RSELB_35_0_1 RSELB_35_0_2 RSELB_35_0_3 CLAMP_35_0_0 CLAMP_35_0_1 CLAMP_35_0_2 CLAMP_35_0_3 CLEAR_35_0_0 CLEAR_35_0_1 CLEAR_35_0_2 CLEAR_35_0_3 SELLO_N compact_predecoder
+Xwd_35_0 VDD VSS VPP CAS SEL_35_0_0 RSELB_35_0_0 CLAMP_35_0_0 CLEAR_35_0_0 WL_35_0 PL_35_0 compact_word_driver
+Xwd_35_1 VDD VSS VPP CAS SEL_35_0_1 RSELB_35_0_1 CLAMP_35_0_1 CLEAR_35_0_1 WL_35_1 PL_35_1 compact_word_driver
+Xwd_35_2 VDD VSS VPP CAS SEL_35_0_2 RSELB_35_0_2 CLAMP_35_0_2 CLEAR_35_0_2 WL_35_2 PL_35_2 compact_word_driver
+Xwd_35_3 VDD VSS VPP CAS SEL_35_0_3 RSELB_35_0_3 CLAMP_35_0_3 CLEAR_35_0_3 WL_35_3 PL_35_3 compact_word_driver
+Xpd_35_1 VDD VSS ROWSEL_35 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_35_1_0 SEL_35_1_1 SEL_35_1_2 SEL_35_1_3 RSELB_35_1_0 RSELB_35_1_1 RSELB_35_1_2 RSELB_35_1_3 CLAMP_35_1_0 CLAMP_35_1_1 CLAMP_35_1_2 CLAMP_35_1_3 CLEAR_35_1_0 CLEAR_35_1_1 CLEAR_35_1_2 CLEAR_35_1_3 SELLO_N compact_predecoder
+Xwd_35_4 VDD VSS VPP CAS SEL_35_1_0 RSELB_35_1_0 CLAMP_35_1_0 CLEAR_35_1_0 WL_35_4 PL_35_4 compact_word_driver
+Xwd_35_5 VDD VSS VPP CAS SEL_35_1_1 RSELB_35_1_1 CLAMP_35_1_1 CLEAR_35_1_1 WL_35_5 PL_35_5 compact_word_driver
+Xwd_35_6 VDD VSS VPP CAS SEL_35_1_2 RSELB_35_1_2 CLAMP_35_1_2 CLEAR_35_1_2 WL_35_6 PL_35_6 compact_word_driver
+Xwd_35_7 VDD VSS VPP CAS SEL_35_1_3 RSELB_35_1_3 CLAMP_35_1_3 CLEAR_35_1_3 WL_35_7 PL_35_7 compact_word_driver
+Xpd_36_0 VDD VSS ROWSEL_36 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_36_0_0 SEL_36_0_1 SEL_36_0_2 SEL_36_0_3 RSELB_36_0_0 RSELB_36_0_1 RSELB_36_0_2 RSELB_36_0_3 CLAMP_36_0_0 CLAMP_36_0_1 CLAMP_36_0_2 CLAMP_36_0_3 CLEAR_36_0_0 CLEAR_36_0_1 CLEAR_36_0_2 CLEAR_36_0_3 SELLO_N compact_predecoder
+Xwd_36_0 VDD VSS VPP CAS SEL_36_0_0 RSELB_36_0_0 CLAMP_36_0_0 CLEAR_36_0_0 WL_36_0 PL_36_0 compact_word_driver
+Xwd_36_1 VDD VSS VPP CAS SEL_36_0_1 RSELB_36_0_1 CLAMP_36_0_1 CLEAR_36_0_1 WL_36_1 PL_36_1 compact_word_driver
+Xwd_36_2 VDD VSS VPP CAS SEL_36_0_2 RSELB_36_0_2 CLAMP_36_0_2 CLEAR_36_0_2 WL_36_2 PL_36_2 compact_word_driver
+Xwd_36_3 VDD VSS VPP CAS SEL_36_0_3 RSELB_36_0_3 CLAMP_36_0_3 CLEAR_36_0_3 WL_36_3 PL_36_3 compact_word_driver
+Xpd_36_1 VDD VSS ROWSEL_36 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_36_1_0 SEL_36_1_1 SEL_36_1_2 SEL_36_1_3 RSELB_36_1_0 RSELB_36_1_1 RSELB_36_1_2 RSELB_36_1_3 CLAMP_36_1_0 CLAMP_36_1_1 CLAMP_36_1_2 CLAMP_36_1_3 CLEAR_36_1_0 CLEAR_36_1_1 CLEAR_36_1_2 CLEAR_36_1_3 SELLO_N compact_predecoder
+Xwd_36_4 VDD VSS VPP CAS SEL_36_1_0 RSELB_36_1_0 CLAMP_36_1_0 CLEAR_36_1_0 WL_36_4 PL_36_4 compact_word_driver
+Xwd_36_5 VDD VSS VPP CAS SEL_36_1_1 RSELB_36_1_1 CLAMP_36_1_1 CLEAR_36_1_1 WL_36_5 PL_36_5 compact_word_driver
+Xwd_36_6 VDD VSS VPP CAS SEL_36_1_2 RSELB_36_1_2 CLAMP_36_1_2 CLEAR_36_1_2 WL_36_6 PL_36_6 compact_word_driver
+Xwd_36_7 VDD VSS VPP CAS SEL_36_1_3 RSELB_36_1_3 CLAMP_36_1_3 CLEAR_36_1_3 WL_36_7 PL_36_7 compact_word_driver
+Xpd_37_0 VDD VSS ROWSEL_37 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_37_0_0 SEL_37_0_1 SEL_37_0_2 SEL_37_0_3 RSELB_37_0_0 RSELB_37_0_1 RSELB_37_0_2 RSELB_37_0_3 CLAMP_37_0_0 CLAMP_37_0_1 CLAMP_37_0_2 CLAMP_37_0_3 CLEAR_37_0_0 CLEAR_37_0_1 CLEAR_37_0_2 CLEAR_37_0_3 SELLO_N compact_predecoder
+Xwd_37_0 VDD VSS VPP CAS SEL_37_0_0 RSELB_37_0_0 CLAMP_37_0_0 CLEAR_37_0_0 WL_37_0 PL_37_0 compact_word_driver
+Xwd_37_1 VDD VSS VPP CAS SEL_37_0_1 RSELB_37_0_1 CLAMP_37_0_1 CLEAR_37_0_1 WL_37_1 PL_37_1 compact_word_driver
+Xwd_37_2 VDD VSS VPP CAS SEL_37_0_2 RSELB_37_0_2 CLAMP_37_0_2 CLEAR_37_0_2 WL_37_2 PL_37_2 compact_word_driver
+Xwd_37_3 VDD VSS VPP CAS SEL_37_0_3 RSELB_37_0_3 CLAMP_37_0_3 CLEAR_37_0_3 WL_37_3 PL_37_3 compact_word_driver
+Xpd_37_1 VDD VSS ROWSEL_37 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_37_1_0 SEL_37_1_1 SEL_37_1_2 SEL_37_1_3 RSELB_37_1_0 RSELB_37_1_1 RSELB_37_1_2 RSELB_37_1_3 CLAMP_37_1_0 CLAMP_37_1_1 CLAMP_37_1_2 CLAMP_37_1_3 CLEAR_37_1_0 CLEAR_37_1_1 CLEAR_37_1_2 CLEAR_37_1_3 SELLO_N compact_predecoder
+Xwd_37_4 VDD VSS VPP CAS SEL_37_1_0 RSELB_37_1_0 CLAMP_37_1_0 CLEAR_37_1_0 WL_37_4 PL_37_4 compact_word_driver
+Xwd_37_5 VDD VSS VPP CAS SEL_37_1_1 RSELB_37_1_1 CLAMP_37_1_1 CLEAR_37_1_1 WL_37_5 PL_37_5 compact_word_driver
+Xwd_37_6 VDD VSS VPP CAS SEL_37_1_2 RSELB_37_1_2 CLAMP_37_1_2 CLEAR_37_1_2 WL_37_6 PL_37_6 compact_word_driver
+Xwd_37_7 VDD VSS VPP CAS SEL_37_1_3 RSELB_37_1_3 CLAMP_37_1_3 CLEAR_37_1_3 WL_37_7 PL_37_7 compact_word_driver
+Xpd_38_0 VDD VSS ROWSEL_38 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_38_0_0 SEL_38_0_1 SEL_38_0_2 SEL_38_0_3 RSELB_38_0_0 RSELB_38_0_1 RSELB_38_0_2 RSELB_38_0_3 CLAMP_38_0_0 CLAMP_38_0_1 CLAMP_38_0_2 CLAMP_38_0_3 CLEAR_38_0_0 CLEAR_38_0_1 CLEAR_38_0_2 CLEAR_38_0_3 SELLO_N compact_predecoder
+Xwd_38_0 VDD VSS VPP CAS SEL_38_0_0 RSELB_38_0_0 CLAMP_38_0_0 CLEAR_38_0_0 WL_38_0 PL_38_0 compact_word_driver
+Xwd_38_1 VDD VSS VPP CAS SEL_38_0_1 RSELB_38_0_1 CLAMP_38_0_1 CLEAR_38_0_1 WL_38_1 PL_38_1 compact_word_driver
+Xwd_38_2 VDD VSS VPP CAS SEL_38_0_2 RSELB_38_0_2 CLAMP_38_0_2 CLEAR_38_0_2 WL_38_2 PL_38_2 compact_word_driver
+Xwd_38_3 VDD VSS VPP CAS SEL_38_0_3 RSELB_38_0_3 CLAMP_38_0_3 CLEAR_38_0_3 WL_38_3 PL_38_3 compact_word_driver
+Xpd_38_1 VDD VSS ROWSEL_38 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_38_1_0 SEL_38_1_1 SEL_38_1_2 SEL_38_1_3 RSELB_38_1_0 RSELB_38_1_1 RSELB_38_1_2 RSELB_38_1_3 CLAMP_38_1_0 CLAMP_38_1_1 CLAMP_38_1_2 CLAMP_38_1_3 CLEAR_38_1_0 CLEAR_38_1_1 CLEAR_38_1_2 CLEAR_38_1_3 SELLO_N compact_predecoder
+Xwd_38_4 VDD VSS VPP CAS SEL_38_1_0 RSELB_38_1_0 CLAMP_38_1_0 CLEAR_38_1_0 WL_38_4 PL_38_4 compact_word_driver
+Xwd_38_5 VDD VSS VPP CAS SEL_38_1_1 RSELB_38_1_1 CLAMP_38_1_1 CLEAR_38_1_1 WL_38_5 PL_38_5 compact_word_driver
+Xwd_38_6 VDD VSS VPP CAS SEL_38_1_2 RSELB_38_1_2 CLAMP_38_1_2 CLEAR_38_1_2 WL_38_6 PL_38_6 compact_word_driver
+Xwd_38_7 VDD VSS VPP CAS SEL_38_1_3 RSELB_38_1_3 CLAMP_38_1_3 CLEAR_38_1_3 WL_38_7 PL_38_7 compact_word_driver
+Xpd_39_0 VDD VSS ROWSEL_39 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_39_0_0 SEL_39_0_1 SEL_39_0_2 SEL_39_0_3 RSELB_39_0_0 RSELB_39_0_1 RSELB_39_0_2 RSELB_39_0_3 CLAMP_39_0_0 CLAMP_39_0_1 CLAMP_39_0_2 CLAMP_39_0_3 CLEAR_39_0_0 CLEAR_39_0_1 CLEAR_39_0_2 CLEAR_39_0_3 SELLO_N compact_predecoder
+Xwd_39_0 VDD VSS VPP CAS SEL_39_0_0 RSELB_39_0_0 CLAMP_39_0_0 CLEAR_39_0_0 WL_39_0 PL_39_0 compact_word_driver
+Xwd_39_1 VDD VSS VPP CAS SEL_39_0_1 RSELB_39_0_1 CLAMP_39_0_1 CLEAR_39_0_1 WL_39_1 PL_39_1 compact_word_driver
+Xwd_39_2 VDD VSS VPP CAS SEL_39_0_2 RSELB_39_0_2 CLAMP_39_0_2 CLEAR_39_0_2 WL_39_2 PL_39_2 compact_word_driver
+Xwd_39_3 VDD VSS VPP CAS SEL_39_0_3 RSELB_39_0_3 CLAMP_39_0_3 CLEAR_39_0_3 WL_39_3 PL_39_3 compact_word_driver
+Xpd_39_1 VDD VSS ROWSEL_39 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_39_1_0 SEL_39_1_1 SEL_39_1_2 SEL_39_1_3 RSELB_39_1_0 RSELB_39_1_1 RSELB_39_1_2 RSELB_39_1_3 CLAMP_39_1_0 CLAMP_39_1_1 CLAMP_39_1_2 CLAMP_39_1_3 CLEAR_39_1_0 CLEAR_39_1_1 CLEAR_39_1_2 CLEAR_39_1_3 SELLO_N compact_predecoder
+Xwd_39_4 VDD VSS VPP CAS SEL_39_1_0 RSELB_39_1_0 CLAMP_39_1_0 CLEAR_39_1_0 WL_39_4 PL_39_4 compact_word_driver
+Xwd_39_5 VDD VSS VPP CAS SEL_39_1_1 RSELB_39_1_1 CLAMP_39_1_1 CLEAR_39_1_1 WL_39_5 PL_39_5 compact_word_driver
+Xwd_39_6 VDD VSS VPP CAS SEL_39_1_2 RSELB_39_1_2 CLAMP_39_1_2 CLEAR_39_1_2 WL_39_6 PL_39_6 compact_word_driver
+Xwd_39_7 VDD VSS VPP CAS SEL_39_1_3 RSELB_39_1_3 CLAMP_39_1_3 CLEAR_39_1_3 WL_39_7 PL_39_7 compact_word_driver
+Xpd_40_0 VDD VSS ROWSEL_40 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_40_0_0 SEL_40_0_1 SEL_40_0_2 SEL_40_0_3 RSELB_40_0_0 RSELB_40_0_1 RSELB_40_0_2 RSELB_40_0_3 CLAMP_40_0_0 CLAMP_40_0_1 CLAMP_40_0_2 CLAMP_40_0_3 CLEAR_40_0_0 CLEAR_40_0_1 CLEAR_40_0_2 CLEAR_40_0_3 SELLO_N compact_predecoder
+Xwd_40_0 VDD VSS VPP CAS SEL_40_0_0 RSELB_40_0_0 CLAMP_40_0_0 CLEAR_40_0_0 WL_40_0 PL_40_0 compact_word_driver
+Xwd_40_1 VDD VSS VPP CAS SEL_40_0_1 RSELB_40_0_1 CLAMP_40_0_1 CLEAR_40_0_1 WL_40_1 PL_40_1 compact_word_driver
+Xwd_40_2 VDD VSS VPP CAS SEL_40_0_2 RSELB_40_0_2 CLAMP_40_0_2 CLEAR_40_0_2 WL_40_2 PL_40_2 compact_word_driver
+Xwd_40_3 VDD VSS VPP CAS SEL_40_0_3 RSELB_40_0_3 CLAMP_40_0_3 CLEAR_40_0_3 WL_40_3 PL_40_3 compact_word_driver
+Xpd_40_1 VDD VSS ROWSEL_40 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_40_1_0 SEL_40_1_1 SEL_40_1_2 SEL_40_1_3 RSELB_40_1_0 RSELB_40_1_1 RSELB_40_1_2 RSELB_40_1_3 CLAMP_40_1_0 CLAMP_40_1_1 CLAMP_40_1_2 CLAMP_40_1_3 CLEAR_40_1_0 CLEAR_40_1_1 CLEAR_40_1_2 CLEAR_40_1_3 SELLO_N compact_predecoder
+Xwd_40_4 VDD VSS VPP CAS SEL_40_1_0 RSELB_40_1_0 CLAMP_40_1_0 CLEAR_40_1_0 WL_40_4 PL_40_4 compact_word_driver
+Xwd_40_5 VDD VSS VPP CAS SEL_40_1_1 RSELB_40_1_1 CLAMP_40_1_1 CLEAR_40_1_1 WL_40_5 PL_40_5 compact_word_driver
+Xwd_40_6 VDD VSS VPP CAS SEL_40_1_2 RSELB_40_1_2 CLAMP_40_1_2 CLEAR_40_1_2 WL_40_6 PL_40_6 compact_word_driver
+Xwd_40_7 VDD VSS VPP CAS SEL_40_1_3 RSELB_40_1_3 CLAMP_40_1_3 CLEAR_40_1_3 WL_40_7 PL_40_7 compact_word_driver
+Xpd_41_0 VDD VSS ROWSEL_41 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_41_0_0 SEL_41_0_1 SEL_41_0_2 SEL_41_0_3 RSELB_41_0_0 RSELB_41_0_1 RSELB_41_0_2 RSELB_41_0_3 CLAMP_41_0_0 CLAMP_41_0_1 CLAMP_41_0_2 CLAMP_41_0_3 CLEAR_41_0_0 CLEAR_41_0_1 CLEAR_41_0_2 CLEAR_41_0_3 SELLO_N compact_predecoder
+Xwd_41_0 VDD VSS VPP CAS SEL_41_0_0 RSELB_41_0_0 CLAMP_41_0_0 CLEAR_41_0_0 WL_41_0 PL_41_0 compact_word_driver
+Xwd_41_1 VDD VSS VPP CAS SEL_41_0_1 RSELB_41_0_1 CLAMP_41_0_1 CLEAR_41_0_1 WL_41_1 PL_41_1 compact_word_driver
+Xwd_41_2 VDD VSS VPP CAS SEL_41_0_2 RSELB_41_0_2 CLAMP_41_0_2 CLEAR_41_0_2 WL_41_2 PL_41_2 compact_word_driver
+Xwd_41_3 VDD VSS VPP CAS SEL_41_0_3 RSELB_41_0_3 CLAMP_41_0_3 CLEAR_41_0_3 WL_41_3 PL_41_3 compact_word_driver
+Xpd_41_1 VDD VSS ROWSEL_41 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_41_1_0 SEL_41_1_1 SEL_41_1_2 SEL_41_1_3 RSELB_41_1_0 RSELB_41_1_1 RSELB_41_1_2 RSELB_41_1_3 CLAMP_41_1_0 CLAMP_41_1_1 CLAMP_41_1_2 CLAMP_41_1_3 CLEAR_41_1_0 CLEAR_41_1_1 CLEAR_41_1_2 CLEAR_41_1_3 SELLO_N compact_predecoder
+Xwd_41_4 VDD VSS VPP CAS SEL_41_1_0 RSELB_41_1_0 CLAMP_41_1_0 CLEAR_41_1_0 WL_41_4 PL_41_4 compact_word_driver
+Xwd_41_5 VDD VSS VPP CAS SEL_41_1_1 RSELB_41_1_1 CLAMP_41_1_1 CLEAR_41_1_1 WL_41_5 PL_41_5 compact_word_driver
+Xwd_41_6 VDD VSS VPP CAS SEL_41_1_2 RSELB_41_1_2 CLAMP_41_1_2 CLEAR_41_1_2 WL_41_6 PL_41_6 compact_word_driver
+Xwd_41_7 VDD VSS VPP CAS SEL_41_1_3 RSELB_41_1_3 CLAMP_41_1_3 CLEAR_41_1_3 WL_41_7 PL_41_7 compact_word_driver
+Xpd_42_0 VDD VSS ROWSEL_42 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_42_0_0 SEL_42_0_1 SEL_42_0_2 SEL_42_0_3 RSELB_42_0_0 RSELB_42_0_1 RSELB_42_0_2 RSELB_42_0_3 CLAMP_42_0_0 CLAMP_42_0_1 CLAMP_42_0_2 CLAMP_42_0_3 CLEAR_42_0_0 CLEAR_42_0_1 CLEAR_42_0_2 CLEAR_42_0_3 SELLO_N compact_predecoder
+Xwd_42_0 VDD VSS VPP CAS SEL_42_0_0 RSELB_42_0_0 CLAMP_42_0_0 CLEAR_42_0_0 WL_42_0 PL_42_0 compact_word_driver
+Xwd_42_1 VDD VSS VPP CAS SEL_42_0_1 RSELB_42_0_1 CLAMP_42_0_1 CLEAR_42_0_1 WL_42_1 PL_42_1 compact_word_driver
+Xwd_42_2 VDD VSS VPP CAS SEL_42_0_2 RSELB_42_0_2 CLAMP_42_0_2 CLEAR_42_0_2 WL_42_2 PL_42_2 compact_word_driver
+Xwd_42_3 VDD VSS VPP CAS SEL_42_0_3 RSELB_42_0_3 CLAMP_42_0_3 CLEAR_42_0_3 WL_42_3 PL_42_3 compact_word_driver
+Xpd_42_1 VDD VSS ROWSEL_42 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_42_1_0 SEL_42_1_1 SEL_42_1_2 SEL_42_1_3 RSELB_42_1_0 RSELB_42_1_1 RSELB_42_1_2 RSELB_42_1_3 CLAMP_42_1_0 CLAMP_42_1_1 CLAMP_42_1_2 CLAMP_42_1_3 CLEAR_42_1_0 CLEAR_42_1_1 CLEAR_42_1_2 CLEAR_42_1_3 SELLO_N compact_predecoder
+Xwd_42_4 VDD VSS VPP CAS SEL_42_1_0 RSELB_42_1_0 CLAMP_42_1_0 CLEAR_42_1_0 WL_42_4 PL_42_4 compact_word_driver
+Xwd_42_5 VDD VSS VPP CAS SEL_42_1_1 RSELB_42_1_1 CLAMP_42_1_1 CLEAR_42_1_1 WL_42_5 PL_42_5 compact_word_driver
+Xwd_42_6 VDD VSS VPP CAS SEL_42_1_2 RSELB_42_1_2 CLAMP_42_1_2 CLEAR_42_1_2 WL_42_6 PL_42_6 compact_word_driver
+Xwd_42_7 VDD VSS VPP CAS SEL_42_1_3 RSELB_42_1_3 CLAMP_42_1_3 CLEAR_42_1_3 WL_42_7 PL_42_7 compact_word_driver
+Xpd_43_0 VDD VSS ROWSEL_43 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_43_0_0 SEL_43_0_1 SEL_43_0_2 SEL_43_0_3 RSELB_43_0_0 RSELB_43_0_1 RSELB_43_0_2 RSELB_43_0_3 CLAMP_43_0_0 CLAMP_43_0_1 CLAMP_43_0_2 CLAMP_43_0_3 CLEAR_43_0_0 CLEAR_43_0_1 CLEAR_43_0_2 CLEAR_43_0_3 SELLO_N compact_predecoder
+Xwd_43_0 VDD VSS VPP CAS SEL_43_0_0 RSELB_43_0_0 CLAMP_43_0_0 CLEAR_43_0_0 WL_43_0 PL_43_0 compact_word_driver
+Xwd_43_1 VDD VSS VPP CAS SEL_43_0_1 RSELB_43_0_1 CLAMP_43_0_1 CLEAR_43_0_1 WL_43_1 PL_43_1 compact_word_driver
+Xwd_43_2 VDD VSS VPP CAS SEL_43_0_2 RSELB_43_0_2 CLAMP_43_0_2 CLEAR_43_0_2 WL_43_2 PL_43_2 compact_word_driver
+Xwd_43_3 VDD VSS VPP CAS SEL_43_0_3 RSELB_43_0_3 CLAMP_43_0_3 CLEAR_43_0_3 WL_43_3 PL_43_3 compact_word_driver
+Xpd_43_1 VDD VSS ROWSEL_43 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_43_1_0 SEL_43_1_1 SEL_43_1_2 SEL_43_1_3 RSELB_43_1_0 RSELB_43_1_1 RSELB_43_1_2 RSELB_43_1_3 CLAMP_43_1_0 CLAMP_43_1_1 CLAMP_43_1_2 CLAMP_43_1_3 CLEAR_43_1_0 CLEAR_43_1_1 CLEAR_43_1_2 CLEAR_43_1_3 SELLO_N compact_predecoder
+Xwd_43_4 VDD VSS VPP CAS SEL_43_1_0 RSELB_43_1_0 CLAMP_43_1_0 CLEAR_43_1_0 WL_43_4 PL_43_4 compact_word_driver
+Xwd_43_5 VDD VSS VPP CAS SEL_43_1_1 RSELB_43_1_1 CLAMP_43_1_1 CLEAR_43_1_1 WL_43_5 PL_43_5 compact_word_driver
+Xwd_43_6 VDD VSS VPP CAS SEL_43_1_2 RSELB_43_1_2 CLAMP_43_1_2 CLEAR_43_1_2 WL_43_6 PL_43_6 compact_word_driver
+Xwd_43_7 VDD VSS VPP CAS SEL_43_1_3 RSELB_43_1_3 CLAMP_43_1_3 CLEAR_43_1_3 WL_43_7 PL_43_7 compact_word_driver
+Xpd_44_0 VDD VSS ROWSEL_44 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_44_0_0 SEL_44_0_1 SEL_44_0_2 SEL_44_0_3 RSELB_44_0_0 RSELB_44_0_1 RSELB_44_0_2 RSELB_44_0_3 CLAMP_44_0_0 CLAMP_44_0_1 CLAMP_44_0_2 CLAMP_44_0_3 CLEAR_44_0_0 CLEAR_44_0_1 CLEAR_44_0_2 CLEAR_44_0_3 SELLO_N compact_predecoder
+Xwd_44_0 VDD VSS VPP CAS SEL_44_0_0 RSELB_44_0_0 CLAMP_44_0_0 CLEAR_44_0_0 WL_44_0 PL_44_0 compact_word_driver
+Xwd_44_1 VDD VSS VPP CAS SEL_44_0_1 RSELB_44_0_1 CLAMP_44_0_1 CLEAR_44_0_1 WL_44_1 PL_44_1 compact_word_driver
+Xwd_44_2 VDD VSS VPP CAS SEL_44_0_2 RSELB_44_0_2 CLAMP_44_0_2 CLEAR_44_0_2 WL_44_2 PL_44_2 compact_word_driver
+Xwd_44_3 VDD VSS VPP CAS SEL_44_0_3 RSELB_44_0_3 CLAMP_44_0_3 CLEAR_44_0_3 WL_44_3 PL_44_3 compact_word_driver
+Xpd_44_1 VDD VSS ROWSEL_44 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_44_1_0 SEL_44_1_1 SEL_44_1_2 SEL_44_1_3 RSELB_44_1_0 RSELB_44_1_1 RSELB_44_1_2 RSELB_44_1_3 CLAMP_44_1_0 CLAMP_44_1_1 CLAMP_44_1_2 CLAMP_44_1_3 CLEAR_44_1_0 CLEAR_44_1_1 CLEAR_44_1_2 CLEAR_44_1_3 SELLO_N compact_predecoder
+Xwd_44_4 VDD VSS VPP CAS SEL_44_1_0 RSELB_44_1_0 CLAMP_44_1_0 CLEAR_44_1_0 WL_44_4 PL_44_4 compact_word_driver
+Xwd_44_5 VDD VSS VPP CAS SEL_44_1_1 RSELB_44_1_1 CLAMP_44_1_1 CLEAR_44_1_1 WL_44_5 PL_44_5 compact_word_driver
+Xwd_44_6 VDD VSS VPP CAS SEL_44_1_2 RSELB_44_1_2 CLAMP_44_1_2 CLEAR_44_1_2 WL_44_6 PL_44_6 compact_word_driver
+Xwd_44_7 VDD VSS VPP CAS SEL_44_1_3 RSELB_44_1_3 CLAMP_44_1_3 CLEAR_44_1_3 WL_44_7 PL_44_7 compact_word_driver
+Xpd_45_0 VDD VSS ROWSEL_45 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_45_0_0 SEL_45_0_1 SEL_45_0_2 SEL_45_0_3 RSELB_45_0_0 RSELB_45_0_1 RSELB_45_0_2 RSELB_45_0_3 CLAMP_45_0_0 CLAMP_45_0_1 CLAMP_45_0_2 CLAMP_45_0_3 CLEAR_45_0_0 CLEAR_45_0_1 CLEAR_45_0_2 CLEAR_45_0_3 SELLO_N compact_predecoder
+Xwd_45_0 VDD VSS VPP CAS SEL_45_0_0 RSELB_45_0_0 CLAMP_45_0_0 CLEAR_45_0_0 WL_45_0 PL_45_0 compact_word_driver
+Xwd_45_1 VDD VSS VPP CAS SEL_45_0_1 RSELB_45_0_1 CLAMP_45_0_1 CLEAR_45_0_1 WL_45_1 PL_45_1 compact_word_driver
+Xwd_45_2 VDD VSS VPP CAS SEL_45_0_2 RSELB_45_0_2 CLAMP_45_0_2 CLEAR_45_0_2 WL_45_2 PL_45_2 compact_word_driver
+Xwd_45_3 VDD VSS VPP CAS SEL_45_0_3 RSELB_45_0_3 CLAMP_45_0_3 CLEAR_45_0_3 WL_45_3 PL_45_3 compact_word_driver
+Xpd_45_1 VDD VSS ROWSEL_45 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_45_1_0 SEL_45_1_1 SEL_45_1_2 SEL_45_1_3 RSELB_45_1_0 RSELB_45_1_1 RSELB_45_1_2 RSELB_45_1_3 CLAMP_45_1_0 CLAMP_45_1_1 CLAMP_45_1_2 CLAMP_45_1_3 CLEAR_45_1_0 CLEAR_45_1_1 CLEAR_45_1_2 CLEAR_45_1_3 SELLO_N compact_predecoder
+Xwd_45_4 VDD VSS VPP CAS SEL_45_1_0 RSELB_45_1_0 CLAMP_45_1_0 CLEAR_45_1_0 WL_45_4 PL_45_4 compact_word_driver
+Xwd_45_5 VDD VSS VPP CAS SEL_45_1_1 RSELB_45_1_1 CLAMP_45_1_1 CLEAR_45_1_1 WL_45_5 PL_45_5 compact_word_driver
+Xwd_45_6 VDD VSS VPP CAS SEL_45_1_2 RSELB_45_1_2 CLAMP_45_1_2 CLEAR_45_1_2 WL_45_6 PL_45_6 compact_word_driver
+Xwd_45_7 VDD VSS VPP CAS SEL_45_1_3 RSELB_45_1_3 CLAMP_45_1_3 CLEAR_45_1_3 WL_45_7 PL_45_7 compact_word_driver
+Xpd_46_0 VDD VSS ROWSEL_46 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_46_0_0 SEL_46_0_1 SEL_46_0_2 SEL_46_0_3 RSELB_46_0_0 RSELB_46_0_1 RSELB_46_0_2 RSELB_46_0_3 CLAMP_46_0_0 CLAMP_46_0_1 CLAMP_46_0_2 CLAMP_46_0_3 CLEAR_46_0_0 CLEAR_46_0_1 CLEAR_46_0_2 CLEAR_46_0_3 SELLO_N compact_predecoder
+Xwd_46_0 VDD VSS VPP CAS SEL_46_0_0 RSELB_46_0_0 CLAMP_46_0_0 CLEAR_46_0_0 WL_46_0 PL_46_0 compact_word_driver
+Xwd_46_1 VDD VSS VPP CAS SEL_46_0_1 RSELB_46_0_1 CLAMP_46_0_1 CLEAR_46_0_1 WL_46_1 PL_46_1 compact_word_driver
+Xwd_46_2 VDD VSS VPP CAS SEL_46_0_2 RSELB_46_0_2 CLAMP_46_0_2 CLEAR_46_0_2 WL_46_2 PL_46_2 compact_word_driver
+Xwd_46_3 VDD VSS VPP CAS SEL_46_0_3 RSELB_46_0_3 CLAMP_46_0_3 CLEAR_46_0_3 WL_46_3 PL_46_3 compact_word_driver
+Xpd_46_1 VDD VSS ROWSEL_46 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_46_1_0 SEL_46_1_1 SEL_46_1_2 SEL_46_1_3 RSELB_46_1_0 RSELB_46_1_1 RSELB_46_1_2 RSELB_46_1_3 CLAMP_46_1_0 CLAMP_46_1_1 CLAMP_46_1_2 CLAMP_46_1_3 CLEAR_46_1_0 CLEAR_46_1_1 CLEAR_46_1_2 CLEAR_46_1_3 SELLO_N compact_predecoder
+Xwd_46_4 VDD VSS VPP CAS SEL_46_1_0 RSELB_46_1_0 CLAMP_46_1_0 CLEAR_46_1_0 WL_46_4 PL_46_4 compact_word_driver
+Xwd_46_5 VDD VSS VPP CAS SEL_46_1_1 RSELB_46_1_1 CLAMP_46_1_1 CLEAR_46_1_1 WL_46_5 PL_46_5 compact_word_driver
+Xwd_46_6 VDD VSS VPP CAS SEL_46_1_2 RSELB_46_1_2 CLAMP_46_1_2 CLEAR_46_1_2 WL_46_6 PL_46_6 compact_word_driver
+Xwd_46_7 VDD VSS VPP CAS SEL_46_1_3 RSELB_46_1_3 CLAMP_46_1_3 CLEAR_46_1_3 WL_46_7 PL_46_7 compact_word_driver
+Xpd_47_0 VDD VSS ROWSEL_47 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_47_0_0 SEL_47_0_1 SEL_47_0_2 SEL_47_0_3 RSELB_47_0_0 RSELB_47_0_1 RSELB_47_0_2 RSELB_47_0_3 CLAMP_47_0_0 CLAMP_47_0_1 CLAMP_47_0_2 CLAMP_47_0_3 CLEAR_47_0_0 CLEAR_47_0_1 CLEAR_47_0_2 CLEAR_47_0_3 SELLO_N compact_predecoder
+Xwd_47_0 VDD VSS VPP CAS SEL_47_0_0 RSELB_47_0_0 CLAMP_47_0_0 CLEAR_47_0_0 WL_47_0 PL_47_0 compact_word_driver
+Xwd_47_1 VDD VSS VPP CAS SEL_47_0_1 RSELB_47_0_1 CLAMP_47_0_1 CLEAR_47_0_1 WL_47_1 PL_47_1 compact_word_driver
+Xwd_47_2 VDD VSS VPP CAS SEL_47_0_2 RSELB_47_0_2 CLAMP_47_0_2 CLEAR_47_0_2 WL_47_2 PL_47_2 compact_word_driver
+Xwd_47_3 VDD VSS VPP CAS SEL_47_0_3 RSELB_47_0_3 CLAMP_47_0_3 CLEAR_47_0_3 WL_47_3 PL_47_3 compact_word_driver
+Xpd_47_1 VDD VSS ROWSEL_47 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_47_1_0 SEL_47_1_1 SEL_47_1_2 SEL_47_1_3 RSELB_47_1_0 RSELB_47_1_1 RSELB_47_1_2 RSELB_47_1_3 CLAMP_47_1_0 CLAMP_47_1_1 CLAMP_47_1_2 CLAMP_47_1_3 CLEAR_47_1_0 CLEAR_47_1_1 CLEAR_47_1_2 CLEAR_47_1_3 SELLO_N compact_predecoder
+Xwd_47_4 VDD VSS VPP CAS SEL_47_1_0 RSELB_47_1_0 CLAMP_47_1_0 CLEAR_47_1_0 WL_47_4 PL_47_4 compact_word_driver
+Xwd_47_5 VDD VSS VPP CAS SEL_47_1_1 RSELB_47_1_1 CLAMP_47_1_1 CLEAR_47_1_1 WL_47_5 PL_47_5 compact_word_driver
+Xwd_47_6 VDD VSS VPP CAS SEL_47_1_2 RSELB_47_1_2 CLAMP_47_1_2 CLEAR_47_1_2 WL_47_6 PL_47_6 compact_word_driver
+Xwd_47_7 VDD VSS VPP CAS SEL_47_1_3 RSELB_47_1_3 CLAMP_47_1_3 CLEAR_47_1_3 WL_47_7 PL_47_7 compact_word_driver
+Xpd_48_0 VDD VSS ROWSEL_48 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_48_0_0 SEL_48_0_1 SEL_48_0_2 SEL_48_0_3 RSELB_48_0_0 RSELB_48_0_1 RSELB_48_0_2 RSELB_48_0_3 CLAMP_48_0_0 CLAMP_48_0_1 CLAMP_48_0_2 CLAMP_48_0_3 CLEAR_48_0_0 CLEAR_48_0_1 CLEAR_48_0_2 CLEAR_48_0_3 SELLO_N compact_predecoder
+Xwd_48_0 VDD VSS VPP CAS SEL_48_0_0 RSELB_48_0_0 CLAMP_48_0_0 CLEAR_48_0_0 WL_48_0 PL_48_0 compact_word_driver
+Xwd_48_1 VDD VSS VPP CAS SEL_48_0_1 RSELB_48_0_1 CLAMP_48_0_1 CLEAR_48_0_1 WL_48_1 PL_48_1 compact_word_driver
+Xwd_48_2 VDD VSS VPP CAS SEL_48_0_2 RSELB_48_0_2 CLAMP_48_0_2 CLEAR_48_0_2 WL_48_2 PL_48_2 compact_word_driver
+Xwd_48_3 VDD VSS VPP CAS SEL_48_0_3 RSELB_48_0_3 CLAMP_48_0_3 CLEAR_48_0_3 WL_48_3 PL_48_3 compact_word_driver
+Xpd_48_1 VDD VSS ROWSEL_48 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_48_1_0 SEL_48_1_1 SEL_48_1_2 SEL_48_1_3 RSELB_48_1_0 RSELB_48_1_1 RSELB_48_1_2 RSELB_48_1_3 CLAMP_48_1_0 CLAMP_48_1_1 CLAMP_48_1_2 CLAMP_48_1_3 CLEAR_48_1_0 CLEAR_48_1_1 CLEAR_48_1_2 CLEAR_48_1_3 SELLO_N compact_predecoder
+Xwd_48_4 VDD VSS VPP CAS SEL_48_1_0 RSELB_48_1_0 CLAMP_48_1_0 CLEAR_48_1_0 WL_48_4 PL_48_4 compact_word_driver
+Xwd_48_5 VDD VSS VPP CAS SEL_48_1_1 RSELB_48_1_1 CLAMP_48_1_1 CLEAR_48_1_1 WL_48_5 PL_48_5 compact_word_driver
+Xwd_48_6 VDD VSS VPP CAS SEL_48_1_2 RSELB_48_1_2 CLAMP_48_1_2 CLEAR_48_1_2 WL_48_6 PL_48_6 compact_word_driver
+Xwd_48_7 VDD VSS VPP CAS SEL_48_1_3 RSELB_48_1_3 CLAMP_48_1_3 CLEAR_48_1_3 WL_48_7 PL_48_7 compact_word_driver
+Xpd_49_0 VDD VSS ROWSEL_49 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_49_0_0 SEL_49_0_1 SEL_49_0_2 SEL_49_0_3 RSELB_49_0_0 RSELB_49_0_1 RSELB_49_0_2 RSELB_49_0_3 CLAMP_49_0_0 CLAMP_49_0_1 CLAMP_49_0_2 CLAMP_49_0_3 CLEAR_49_0_0 CLEAR_49_0_1 CLEAR_49_0_2 CLEAR_49_0_3 SELLO_N compact_predecoder
+Xwd_49_0 VDD VSS VPP CAS SEL_49_0_0 RSELB_49_0_0 CLAMP_49_0_0 CLEAR_49_0_0 WL_49_0 PL_49_0 compact_word_driver
+Xwd_49_1 VDD VSS VPP CAS SEL_49_0_1 RSELB_49_0_1 CLAMP_49_0_1 CLEAR_49_0_1 WL_49_1 PL_49_1 compact_word_driver
+Xwd_49_2 VDD VSS VPP CAS SEL_49_0_2 RSELB_49_0_2 CLAMP_49_0_2 CLEAR_49_0_2 WL_49_2 PL_49_2 compact_word_driver
+Xwd_49_3 VDD VSS VPP CAS SEL_49_0_3 RSELB_49_0_3 CLAMP_49_0_3 CLEAR_49_0_3 WL_49_3 PL_49_3 compact_word_driver
+Xpd_49_1 VDD VSS ROWSEL_49 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_49_1_0 SEL_49_1_1 SEL_49_1_2 SEL_49_1_3 RSELB_49_1_0 RSELB_49_1_1 RSELB_49_1_2 RSELB_49_1_3 CLAMP_49_1_0 CLAMP_49_1_1 CLAMP_49_1_2 CLAMP_49_1_3 CLEAR_49_1_0 CLEAR_49_1_1 CLEAR_49_1_2 CLEAR_49_1_3 SELLO_N compact_predecoder
+Xwd_49_4 VDD VSS VPP CAS SEL_49_1_0 RSELB_49_1_0 CLAMP_49_1_0 CLEAR_49_1_0 WL_49_4 PL_49_4 compact_word_driver
+Xwd_49_5 VDD VSS VPP CAS SEL_49_1_1 RSELB_49_1_1 CLAMP_49_1_1 CLEAR_49_1_1 WL_49_5 PL_49_5 compact_word_driver
+Xwd_49_6 VDD VSS VPP CAS SEL_49_1_2 RSELB_49_1_2 CLAMP_49_1_2 CLEAR_49_1_2 WL_49_6 PL_49_6 compact_word_driver
+Xwd_49_7 VDD VSS VPP CAS SEL_49_1_3 RSELB_49_1_3 CLAMP_49_1_3 CLEAR_49_1_3 WL_49_7 PL_49_7 compact_word_driver
+Xpd_50_0 VDD VSS ROWSEL_50 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_50_0_0 SEL_50_0_1 SEL_50_0_2 SEL_50_0_3 RSELB_50_0_0 RSELB_50_0_1 RSELB_50_0_2 RSELB_50_0_3 CLAMP_50_0_0 CLAMP_50_0_1 CLAMP_50_0_2 CLAMP_50_0_3 CLEAR_50_0_0 CLEAR_50_0_1 CLEAR_50_0_2 CLEAR_50_0_3 SELLO_N compact_predecoder
+Xwd_50_0 VDD VSS VPP CAS SEL_50_0_0 RSELB_50_0_0 CLAMP_50_0_0 CLEAR_50_0_0 WL_50_0 PL_50_0 compact_word_driver
+Xwd_50_1 VDD VSS VPP CAS SEL_50_0_1 RSELB_50_0_1 CLAMP_50_0_1 CLEAR_50_0_1 WL_50_1 PL_50_1 compact_word_driver
+Xwd_50_2 VDD VSS VPP CAS SEL_50_0_2 RSELB_50_0_2 CLAMP_50_0_2 CLEAR_50_0_2 WL_50_2 PL_50_2 compact_word_driver
+Xwd_50_3 VDD VSS VPP CAS SEL_50_0_3 RSELB_50_0_3 CLAMP_50_0_3 CLEAR_50_0_3 WL_50_3 PL_50_3 compact_word_driver
+Xpd_50_1 VDD VSS ROWSEL_50 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_50_1_0 SEL_50_1_1 SEL_50_1_2 SEL_50_1_3 RSELB_50_1_0 RSELB_50_1_1 RSELB_50_1_2 RSELB_50_1_3 CLAMP_50_1_0 CLAMP_50_1_1 CLAMP_50_1_2 CLAMP_50_1_3 CLEAR_50_1_0 CLEAR_50_1_1 CLEAR_50_1_2 CLEAR_50_1_3 SELLO_N compact_predecoder
+Xwd_50_4 VDD VSS VPP CAS SEL_50_1_0 RSELB_50_1_0 CLAMP_50_1_0 CLEAR_50_1_0 WL_50_4 PL_50_4 compact_word_driver
+Xwd_50_5 VDD VSS VPP CAS SEL_50_1_1 RSELB_50_1_1 CLAMP_50_1_1 CLEAR_50_1_1 WL_50_5 PL_50_5 compact_word_driver
+Xwd_50_6 VDD VSS VPP CAS SEL_50_1_2 RSELB_50_1_2 CLAMP_50_1_2 CLEAR_50_1_2 WL_50_6 PL_50_6 compact_word_driver
+Xwd_50_7 VDD VSS VPP CAS SEL_50_1_3 RSELB_50_1_3 CLAMP_50_1_3 CLEAR_50_1_3 WL_50_7 PL_50_7 compact_word_driver
+Xpd_51_0 VDD VSS ROWSEL_51 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_51_0_0 SEL_51_0_1 SEL_51_0_2 SEL_51_0_3 RSELB_51_0_0 RSELB_51_0_1 RSELB_51_0_2 RSELB_51_0_3 CLAMP_51_0_0 CLAMP_51_0_1 CLAMP_51_0_2 CLAMP_51_0_3 CLEAR_51_0_0 CLEAR_51_0_1 CLEAR_51_0_2 CLEAR_51_0_3 SELLO_N compact_predecoder
+Xwd_51_0 VDD VSS VPP CAS SEL_51_0_0 RSELB_51_0_0 CLAMP_51_0_0 CLEAR_51_0_0 WL_51_0 PL_51_0 compact_word_driver
+Xwd_51_1 VDD VSS VPP CAS SEL_51_0_1 RSELB_51_0_1 CLAMP_51_0_1 CLEAR_51_0_1 WL_51_1 PL_51_1 compact_word_driver
+Xwd_51_2 VDD VSS VPP CAS SEL_51_0_2 RSELB_51_0_2 CLAMP_51_0_2 CLEAR_51_0_2 WL_51_2 PL_51_2 compact_word_driver
+Xwd_51_3 VDD VSS VPP CAS SEL_51_0_3 RSELB_51_0_3 CLAMP_51_0_3 CLEAR_51_0_3 WL_51_3 PL_51_3 compact_word_driver
+Xpd_51_1 VDD VSS ROWSEL_51 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_51_1_0 SEL_51_1_1 SEL_51_1_2 SEL_51_1_3 RSELB_51_1_0 RSELB_51_1_1 RSELB_51_1_2 RSELB_51_1_3 CLAMP_51_1_0 CLAMP_51_1_1 CLAMP_51_1_2 CLAMP_51_1_3 CLEAR_51_1_0 CLEAR_51_1_1 CLEAR_51_1_2 CLEAR_51_1_3 SELLO_N compact_predecoder
+Xwd_51_4 VDD VSS VPP CAS SEL_51_1_0 RSELB_51_1_0 CLAMP_51_1_0 CLEAR_51_1_0 WL_51_4 PL_51_4 compact_word_driver
+Xwd_51_5 VDD VSS VPP CAS SEL_51_1_1 RSELB_51_1_1 CLAMP_51_1_1 CLEAR_51_1_1 WL_51_5 PL_51_5 compact_word_driver
+Xwd_51_6 VDD VSS VPP CAS SEL_51_1_2 RSELB_51_1_2 CLAMP_51_1_2 CLEAR_51_1_2 WL_51_6 PL_51_6 compact_word_driver
+Xwd_51_7 VDD VSS VPP CAS SEL_51_1_3 RSELB_51_1_3 CLAMP_51_1_3 CLEAR_51_1_3 WL_51_7 PL_51_7 compact_word_driver
+Xpd_52_0 VDD VSS ROWSEL_52 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_52_0_0 SEL_52_0_1 SEL_52_0_2 SEL_52_0_3 RSELB_52_0_0 RSELB_52_0_1 RSELB_52_0_2 RSELB_52_0_3 CLAMP_52_0_0 CLAMP_52_0_1 CLAMP_52_0_2 CLAMP_52_0_3 CLEAR_52_0_0 CLEAR_52_0_1 CLEAR_52_0_2 CLEAR_52_0_3 SELLO_N compact_predecoder
+Xwd_52_0 VDD VSS VPP CAS SEL_52_0_0 RSELB_52_0_0 CLAMP_52_0_0 CLEAR_52_0_0 WL_52_0 PL_52_0 compact_word_driver
+Xwd_52_1 VDD VSS VPP CAS SEL_52_0_1 RSELB_52_0_1 CLAMP_52_0_1 CLEAR_52_0_1 WL_52_1 PL_52_1 compact_word_driver
+Xwd_52_2 VDD VSS VPP CAS SEL_52_0_2 RSELB_52_0_2 CLAMP_52_0_2 CLEAR_52_0_2 WL_52_2 PL_52_2 compact_word_driver
+Xwd_52_3 VDD VSS VPP CAS SEL_52_0_3 RSELB_52_0_3 CLAMP_52_0_3 CLEAR_52_0_3 WL_52_3 PL_52_3 compact_word_driver
+Xpd_52_1 VDD VSS ROWSEL_52 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_52_1_0 SEL_52_1_1 SEL_52_1_2 SEL_52_1_3 RSELB_52_1_0 RSELB_52_1_1 RSELB_52_1_2 RSELB_52_1_3 CLAMP_52_1_0 CLAMP_52_1_1 CLAMP_52_1_2 CLAMP_52_1_3 CLEAR_52_1_0 CLEAR_52_1_1 CLEAR_52_1_2 CLEAR_52_1_3 SELLO_N compact_predecoder
+Xwd_52_4 VDD VSS VPP CAS SEL_52_1_0 RSELB_52_1_0 CLAMP_52_1_0 CLEAR_52_1_0 WL_52_4 PL_52_4 compact_word_driver
+Xwd_52_5 VDD VSS VPP CAS SEL_52_1_1 RSELB_52_1_1 CLAMP_52_1_1 CLEAR_52_1_1 WL_52_5 PL_52_5 compact_word_driver
+Xwd_52_6 VDD VSS VPP CAS SEL_52_1_2 RSELB_52_1_2 CLAMP_52_1_2 CLEAR_52_1_2 WL_52_6 PL_52_6 compact_word_driver
+Xwd_52_7 VDD VSS VPP CAS SEL_52_1_3 RSELB_52_1_3 CLAMP_52_1_3 CLEAR_52_1_3 WL_52_7 PL_52_7 compact_word_driver
+Xpd_53_0 VDD VSS ROWSEL_53 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_53_0_0 SEL_53_0_1 SEL_53_0_2 SEL_53_0_3 RSELB_53_0_0 RSELB_53_0_1 RSELB_53_0_2 RSELB_53_0_3 CLAMP_53_0_0 CLAMP_53_0_1 CLAMP_53_0_2 CLAMP_53_0_3 CLEAR_53_0_0 CLEAR_53_0_1 CLEAR_53_0_2 CLEAR_53_0_3 SELLO_N compact_predecoder
+Xwd_53_0 VDD VSS VPP CAS SEL_53_0_0 RSELB_53_0_0 CLAMP_53_0_0 CLEAR_53_0_0 WL_53_0 PL_53_0 compact_word_driver
+Xwd_53_1 VDD VSS VPP CAS SEL_53_0_1 RSELB_53_0_1 CLAMP_53_0_1 CLEAR_53_0_1 WL_53_1 PL_53_1 compact_word_driver
+Xwd_53_2 VDD VSS VPP CAS SEL_53_0_2 RSELB_53_0_2 CLAMP_53_0_2 CLEAR_53_0_2 WL_53_2 PL_53_2 compact_word_driver
+Xwd_53_3 VDD VSS VPP CAS SEL_53_0_3 RSELB_53_0_3 CLAMP_53_0_3 CLEAR_53_0_3 WL_53_3 PL_53_3 compact_word_driver
+Xpd_53_1 VDD VSS ROWSEL_53 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_53_1_0 SEL_53_1_1 SEL_53_1_2 SEL_53_1_3 RSELB_53_1_0 RSELB_53_1_1 RSELB_53_1_2 RSELB_53_1_3 CLAMP_53_1_0 CLAMP_53_1_1 CLAMP_53_1_2 CLAMP_53_1_3 CLEAR_53_1_0 CLEAR_53_1_1 CLEAR_53_1_2 CLEAR_53_1_3 SELLO_N compact_predecoder
+Xwd_53_4 VDD VSS VPP CAS SEL_53_1_0 RSELB_53_1_0 CLAMP_53_1_0 CLEAR_53_1_0 WL_53_4 PL_53_4 compact_word_driver
+Xwd_53_5 VDD VSS VPP CAS SEL_53_1_1 RSELB_53_1_1 CLAMP_53_1_1 CLEAR_53_1_1 WL_53_5 PL_53_5 compact_word_driver
+Xwd_53_6 VDD VSS VPP CAS SEL_53_1_2 RSELB_53_1_2 CLAMP_53_1_2 CLEAR_53_1_2 WL_53_6 PL_53_6 compact_word_driver
+Xwd_53_7 VDD VSS VPP CAS SEL_53_1_3 RSELB_53_1_3 CLAMP_53_1_3 CLEAR_53_1_3 WL_53_7 PL_53_7 compact_word_driver
+Xpd_54_0 VDD VSS ROWSEL_54 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_54_0_0 SEL_54_0_1 SEL_54_0_2 SEL_54_0_3 RSELB_54_0_0 RSELB_54_0_1 RSELB_54_0_2 RSELB_54_0_3 CLAMP_54_0_0 CLAMP_54_0_1 CLAMP_54_0_2 CLAMP_54_0_3 CLEAR_54_0_0 CLEAR_54_0_1 CLEAR_54_0_2 CLEAR_54_0_3 SELLO_N compact_predecoder
+Xwd_54_0 VDD VSS VPP CAS SEL_54_0_0 RSELB_54_0_0 CLAMP_54_0_0 CLEAR_54_0_0 WL_54_0 PL_54_0 compact_word_driver
+Xwd_54_1 VDD VSS VPP CAS SEL_54_0_1 RSELB_54_0_1 CLAMP_54_0_1 CLEAR_54_0_1 WL_54_1 PL_54_1 compact_word_driver
+Xwd_54_2 VDD VSS VPP CAS SEL_54_0_2 RSELB_54_0_2 CLAMP_54_0_2 CLEAR_54_0_2 WL_54_2 PL_54_2 compact_word_driver
+Xwd_54_3 VDD VSS VPP CAS SEL_54_0_3 RSELB_54_0_3 CLAMP_54_0_3 CLEAR_54_0_3 WL_54_3 PL_54_3 compact_word_driver
+Xpd_54_1 VDD VSS ROWSEL_54 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_54_1_0 SEL_54_1_1 SEL_54_1_2 SEL_54_1_3 RSELB_54_1_0 RSELB_54_1_1 RSELB_54_1_2 RSELB_54_1_3 CLAMP_54_1_0 CLAMP_54_1_1 CLAMP_54_1_2 CLAMP_54_1_3 CLEAR_54_1_0 CLEAR_54_1_1 CLEAR_54_1_2 CLEAR_54_1_3 SELLO_N compact_predecoder
+Xwd_54_4 VDD VSS VPP CAS SEL_54_1_0 RSELB_54_1_0 CLAMP_54_1_0 CLEAR_54_1_0 WL_54_4 PL_54_4 compact_word_driver
+Xwd_54_5 VDD VSS VPP CAS SEL_54_1_1 RSELB_54_1_1 CLAMP_54_1_1 CLEAR_54_1_1 WL_54_5 PL_54_5 compact_word_driver
+Xwd_54_6 VDD VSS VPP CAS SEL_54_1_2 RSELB_54_1_2 CLAMP_54_1_2 CLEAR_54_1_2 WL_54_6 PL_54_6 compact_word_driver
+Xwd_54_7 VDD VSS VPP CAS SEL_54_1_3 RSELB_54_1_3 CLAMP_54_1_3 CLEAR_54_1_3 WL_54_7 PL_54_7 compact_word_driver
+Xpd_55_0 VDD VSS ROWSEL_55 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_55_0_0 SEL_55_0_1 SEL_55_0_2 SEL_55_0_3 RSELB_55_0_0 RSELB_55_0_1 RSELB_55_0_2 RSELB_55_0_3 CLAMP_55_0_0 CLAMP_55_0_1 CLAMP_55_0_2 CLAMP_55_0_3 CLEAR_55_0_0 CLEAR_55_0_1 CLEAR_55_0_2 CLEAR_55_0_3 SELLO_N compact_predecoder
+Xwd_55_0 VDD VSS VPP CAS SEL_55_0_0 RSELB_55_0_0 CLAMP_55_0_0 CLEAR_55_0_0 WL_55_0 PL_55_0 compact_word_driver
+Xwd_55_1 VDD VSS VPP CAS SEL_55_0_1 RSELB_55_0_1 CLAMP_55_0_1 CLEAR_55_0_1 WL_55_1 PL_55_1 compact_word_driver
+Xwd_55_2 VDD VSS VPP CAS SEL_55_0_2 RSELB_55_0_2 CLAMP_55_0_2 CLEAR_55_0_2 WL_55_2 PL_55_2 compact_word_driver
+Xwd_55_3 VDD VSS VPP CAS SEL_55_0_3 RSELB_55_0_3 CLAMP_55_0_3 CLEAR_55_0_3 WL_55_3 PL_55_3 compact_word_driver
+Xpd_55_1 VDD VSS ROWSEL_55 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_55_1_0 SEL_55_1_1 SEL_55_1_2 SEL_55_1_3 RSELB_55_1_0 RSELB_55_1_1 RSELB_55_1_2 RSELB_55_1_3 CLAMP_55_1_0 CLAMP_55_1_1 CLAMP_55_1_2 CLAMP_55_1_3 CLEAR_55_1_0 CLEAR_55_1_1 CLEAR_55_1_2 CLEAR_55_1_3 SELLO_N compact_predecoder
+Xwd_55_4 VDD VSS VPP CAS SEL_55_1_0 RSELB_55_1_0 CLAMP_55_1_0 CLEAR_55_1_0 WL_55_4 PL_55_4 compact_word_driver
+Xwd_55_5 VDD VSS VPP CAS SEL_55_1_1 RSELB_55_1_1 CLAMP_55_1_1 CLEAR_55_1_1 WL_55_5 PL_55_5 compact_word_driver
+Xwd_55_6 VDD VSS VPP CAS SEL_55_1_2 RSELB_55_1_2 CLAMP_55_1_2 CLEAR_55_1_2 WL_55_6 PL_55_6 compact_word_driver
+Xwd_55_7 VDD VSS VPP CAS SEL_55_1_3 RSELB_55_1_3 CLAMP_55_1_3 CLEAR_55_1_3 WL_55_7 PL_55_7 compact_word_driver
+Xpd_56_0 VDD VSS ROWSEL_56 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_56_0_0 SEL_56_0_1 SEL_56_0_2 SEL_56_0_3 RSELB_56_0_0 RSELB_56_0_1 RSELB_56_0_2 RSELB_56_0_3 CLAMP_56_0_0 CLAMP_56_0_1 CLAMP_56_0_2 CLAMP_56_0_3 CLEAR_56_0_0 CLEAR_56_0_1 CLEAR_56_0_2 CLEAR_56_0_3 SELLO_N compact_predecoder
+Xwd_56_0 VDD VSS VPP CAS SEL_56_0_0 RSELB_56_0_0 CLAMP_56_0_0 CLEAR_56_0_0 WL_56_0 PL_56_0 compact_word_driver
+Xwd_56_1 VDD VSS VPP CAS SEL_56_0_1 RSELB_56_0_1 CLAMP_56_0_1 CLEAR_56_0_1 WL_56_1 PL_56_1 compact_word_driver
+Xwd_56_2 VDD VSS VPP CAS SEL_56_0_2 RSELB_56_0_2 CLAMP_56_0_2 CLEAR_56_0_2 WL_56_2 PL_56_2 compact_word_driver
+Xwd_56_3 VDD VSS VPP CAS SEL_56_0_3 RSELB_56_0_3 CLAMP_56_0_3 CLEAR_56_0_3 WL_56_3 PL_56_3 compact_word_driver
+Xpd_56_1 VDD VSS ROWSEL_56 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_56_1_0 SEL_56_1_1 SEL_56_1_2 SEL_56_1_3 RSELB_56_1_0 RSELB_56_1_1 RSELB_56_1_2 RSELB_56_1_3 CLAMP_56_1_0 CLAMP_56_1_1 CLAMP_56_1_2 CLAMP_56_1_3 CLEAR_56_1_0 CLEAR_56_1_1 CLEAR_56_1_2 CLEAR_56_1_3 SELLO_N compact_predecoder
+Xwd_56_4 VDD VSS VPP CAS SEL_56_1_0 RSELB_56_1_0 CLAMP_56_1_0 CLEAR_56_1_0 WL_56_4 PL_56_4 compact_word_driver
+Xwd_56_5 VDD VSS VPP CAS SEL_56_1_1 RSELB_56_1_1 CLAMP_56_1_1 CLEAR_56_1_1 WL_56_5 PL_56_5 compact_word_driver
+Xwd_56_6 VDD VSS VPP CAS SEL_56_1_2 RSELB_56_1_2 CLAMP_56_1_2 CLEAR_56_1_2 WL_56_6 PL_56_6 compact_word_driver
+Xwd_56_7 VDD VSS VPP CAS SEL_56_1_3 RSELB_56_1_3 CLAMP_56_1_3 CLEAR_56_1_3 WL_56_7 PL_56_7 compact_word_driver
+Xpd_57_0 VDD VSS ROWSEL_57 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_57_0_0 SEL_57_0_1 SEL_57_0_2 SEL_57_0_3 RSELB_57_0_0 RSELB_57_0_1 RSELB_57_0_2 RSELB_57_0_3 CLAMP_57_0_0 CLAMP_57_0_1 CLAMP_57_0_2 CLAMP_57_0_3 CLEAR_57_0_0 CLEAR_57_0_1 CLEAR_57_0_2 CLEAR_57_0_3 SELLO_N compact_predecoder
+Xwd_57_0 VDD VSS VPP CAS SEL_57_0_0 RSELB_57_0_0 CLAMP_57_0_0 CLEAR_57_0_0 WL_57_0 PL_57_0 compact_word_driver
+Xwd_57_1 VDD VSS VPP CAS SEL_57_0_1 RSELB_57_0_1 CLAMP_57_0_1 CLEAR_57_0_1 WL_57_1 PL_57_1 compact_word_driver
+Xwd_57_2 VDD VSS VPP CAS SEL_57_0_2 RSELB_57_0_2 CLAMP_57_0_2 CLEAR_57_0_2 WL_57_2 PL_57_2 compact_word_driver
+Xwd_57_3 VDD VSS VPP CAS SEL_57_0_3 RSELB_57_0_3 CLAMP_57_0_3 CLEAR_57_0_3 WL_57_3 PL_57_3 compact_word_driver
+Xpd_57_1 VDD VSS ROWSEL_57 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_57_1_0 SEL_57_1_1 SEL_57_1_2 SEL_57_1_3 RSELB_57_1_0 RSELB_57_1_1 RSELB_57_1_2 RSELB_57_1_3 CLAMP_57_1_0 CLAMP_57_1_1 CLAMP_57_1_2 CLAMP_57_1_3 CLEAR_57_1_0 CLEAR_57_1_1 CLEAR_57_1_2 CLEAR_57_1_3 SELLO_N compact_predecoder
+Xwd_57_4 VDD VSS VPP CAS SEL_57_1_0 RSELB_57_1_0 CLAMP_57_1_0 CLEAR_57_1_0 WL_57_4 PL_57_4 compact_word_driver
+Xwd_57_5 VDD VSS VPP CAS SEL_57_1_1 RSELB_57_1_1 CLAMP_57_1_1 CLEAR_57_1_1 WL_57_5 PL_57_5 compact_word_driver
+Xwd_57_6 VDD VSS VPP CAS SEL_57_1_2 RSELB_57_1_2 CLAMP_57_1_2 CLEAR_57_1_2 WL_57_6 PL_57_6 compact_word_driver
+Xwd_57_7 VDD VSS VPP CAS SEL_57_1_3 RSELB_57_1_3 CLAMP_57_1_3 CLEAR_57_1_3 WL_57_7 PL_57_7 compact_word_driver
+Xpd_58_0 VDD VSS ROWSEL_58 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_58_0_0 SEL_58_0_1 SEL_58_0_2 SEL_58_0_3 RSELB_58_0_0 RSELB_58_0_1 RSELB_58_0_2 RSELB_58_0_3 CLAMP_58_0_0 CLAMP_58_0_1 CLAMP_58_0_2 CLAMP_58_0_3 CLEAR_58_0_0 CLEAR_58_0_1 CLEAR_58_0_2 CLEAR_58_0_3 SELLO_N compact_predecoder
+Xwd_58_0 VDD VSS VPP CAS SEL_58_0_0 RSELB_58_0_0 CLAMP_58_0_0 CLEAR_58_0_0 WL_58_0 PL_58_0 compact_word_driver
+Xwd_58_1 VDD VSS VPP CAS SEL_58_0_1 RSELB_58_0_1 CLAMP_58_0_1 CLEAR_58_0_1 WL_58_1 PL_58_1 compact_word_driver
+Xwd_58_2 VDD VSS VPP CAS SEL_58_0_2 RSELB_58_0_2 CLAMP_58_0_2 CLEAR_58_0_2 WL_58_2 PL_58_2 compact_word_driver
+Xwd_58_3 VDD VSS VPP CAS SEL_58_0_3 RSELB_58_0_3 CLAMP_58_0_3 CLEAR_58_0_3 WL_58_3 PL_58_3 compact_word_driver
+Xpd_58_1 VDD VSS ROWSEL_58 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_58_1_0 SEL_58_1_1 SEL_58_1_2 SEL_58_1_3 RSELB_58_1_0 RSELB_58_1_1 RSELB_58_1_2 RSELB_58_1_3 CLAMP_58_1_0 CLAMP_58_1_1 CLAMP_58_1_2 CLAMP_58_1_3 CLEAR_58_1_0 CLEAR_58_1_1 CLEAR_58_1_2 CLEAR_58_1_3 SELLO_N compact_predecoder
+Xwd_58_4 VDD VSS VPP CAS SEL_58_1_0 RSELB_58_1_0 CLAMP_58_1_0 CLEAR_58_1_0 WL_58_4 PL_58_4 compact_word_driver
+Xwd_58_5 VDD VSS VPP CAS SEL_58_1_1 RSELB_58_1_1 CLAMP_58_1_1 CLEAR_58_1_1 WL_58_5 PL_58_5 compact_word_driver
+Xwd_58_6 VDD VSS VPP CAS SEL_58_1_2 RSELB_58_1_2 CLAMP_58_1_2 CLEAR_58_1_2 WL_58_6 PL_58_6 compact_word_driver
+Xwd_58_7 VDD VSS VPP CAS SEL_58_1_3 RSELB_58_1_3 CLAMP_58_1_3 CLEAR_58_1_3 WL_58_7 PL_58_7 compact_word_driver
+Xpd_59_0 VDD VSS ROWSEL_59 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_59_0_0 SEL_59_0_1 SEL_59_0_2 SEL_59_0_3 RSELB_59_0_0 RSELB_59_0_1 RSELB_59_0_2 RSELB_59_0_3 CLAMP_59_0_0 CLAMP_59_0_1 CLAMP_59_0_2 CLAMP_59_0_3 CLEAR_59_0_0 CLEAR_59_0_1 CLEAR_59_0_2 CLEAR_59_0_3 SELLO_N compact_predecoder
+Xwd_59_0 VDD VSS VPP CAS SEL_59_0_0 RSELB_59_0_0 CLAMP_59_0_0 CLEAR_59_0_0 WL_59_0 PL_59_0 compact_word_driver
+Xwd_59_1 VDD VSS VPP CAS SEL_59_0_1 RSELB_59_0_1 CLAMP_59_0_1 CLEAR_59_0_1 WL_59_1 PL_59_1 compact_word_driver
+Xwd_59_2 VDD VSS VPP CAS SEL_59_0_2 RSELB_59_0_2 CLAMP_59_0_2 CLEAR_59_0_2 WL_59_2 PL_59_2 compact_word_driver
+Xwd_59_3 VDD VSS VPP CAS SEL_59_0_3 RSELB_59_0_3 CLAMP_59_0_3 CLEAR_59_0_3 WL_59_3 PL_59_3 compact_word_driver
+Xpd_59_1 VDD VSS ROWSEL_59 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_59_1_0 SEL_59_1_1 SEL_59_1_2 SEL_59_1_3 RSELB_59_1_0 RSELB_59_1_1 RSELB_59_1_2 RSELB_59_1_3 CLAMP_59_1_0 CLAMP_59_1_1 CLAMP_59_1_2 CLAMP_59_1_3 CLEAR_59_1_0 CLEAR_59_1_1 CLEAR_59_1_2 CLEAR_59_1_3 SELLO_N compact_predecoder
+Xwd_59_4 VDD VSS VPP CAS SEL_59_1_0 RSELB_59_1_0 CLAMP_59_1_0 CLEAR_59_1_0 WL_59_4 PL_59_4 compact_word_driver
+Xwd_59_5 VDD VSS VPP CAS SEL_59_1_1 RSELB_59_1_1 CLAMP_59_1_1 CLEAR_59_1_1 WL_59_5 PL_59_5 compact_word_driver
+Xwd_59_6 VDD VSS VPP CAS SEL_59_1_2 RSELB_59_1_2 CLAMP_59_1_2 CLEAR_59_1_2 WL_59_6 PL_59_6 compact_word_driver
+Xwd_59_7 VDD VSS VPP CAS SEL_59_1_3 RSELB_59_1_3 CLAMP_59_1_3 CLEAR_59_1_3 WL_59_7 PL_59_7 compact_word_driver
+Xpd_60_0 VDD VSS ROWSEL_60 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_60_0_0 SEL_60_0_1 SEL_60_0_2 SEL_60_0_3 RSELB_60_0_0 RSELB_60_0_1 RSELB_60_0_2 RSELB_60_0_3 CLAMP_60_0_0 CLAMP_60_0_1 CLAMP_60_0_2 CLAMP_60_0_3 CLEAR_60_0_0 CLEAR_60_0_1 CLEAR_60_0_2 CLEAR_60_0_3 SELLO_N compact_predecoder
+Xwd_60_0 VDD VSS VPP CAS SEL_60_0_0 RSELB_60_0_0 CLAMP_60_0_0 CLEAR_60_0_0 WL_60_0 PL_60_0 compact_word_driver
+Xwd_60_1 VDD VSS VPP CAS SEL_60_0_1 RSELB_60_0_1 CLAMP_60_0_1 CLEAR_60_0_1 WL_60_1 PL_60_1 compact_word_driver
+Xwd_60_2 VDD VSS VPP CAS SEL_60_0_2 RSELB_60_0_2 CLAMP_60_0_2 CLEAR_60_0_2 WL_60_2 PL_60_2 compact_word_driver
+Xwd_60_3 VDD VSS VPP CAS SEL_60_0_3 RSELB_60_0_3 CLAMP_60_0_3 CLEAR_60_0_3 WL_60_3 PL_60_3 compact_word_driver
+Xpd_60_1 VDD VSS ROWSEL_60 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_60_1_0 SEL_60_1_1 SEL_60_1_2 SEL_60_1_3 RSELB_60_1_0 RSELB_60_1_1 RSELB_60_1_2 RSELB_60_1_3 CLAMP_60_1_0 CLAMP_60_1_1 CLAMP_60_1_2 CLAMP_60_1_3 CLEAR_60_1_0 CLEAR_60_1_1 CLEAR_60_1_2 CLEAR_60_1_3 SELLO_N compact_predecoder
+Xwd_60_4 VDD VSS VPP CAS SEL_60_1_0 RSELB_60_1_0 CLAMP_60_1_0 CLEAR_60_1_0 WL_60_4 PL_60_4 compact_word_driver
+Xwd_60_5 VDD VSS VPP CAS SEL_60_1_1 RSELB_60_1_1 CLAMP_60_1_1 CLEAR_60_1_1 WL_60_5 PL_60_5 compact_word_driver
+Xwd_60_6 VDD VSS VPP CAS SEL_60_1_2 RSELB_60_1_2 CLAMP_60_1_2 CLEAR_60_1_2 WL_60_6 PL_60_6 compact_word_driver
+Xwd_60_7 VDD VSS VPP CAS SEL_60_1_3 RSELB_60_1_3 CLAMP_60_1_3 CLEAR_60_1_3 WL_60_7 PL_60_7 compact_word_driver
+Xpd_61_0 VDD VSS ROWSEL_61 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_61_0_0 SEL_61_0_1 SEL_61_0_2 SEL_61_0_3 RSELB_61_0_0 RSELB_61_0_1 RSELB_61_0_2 RSELB_61_0_3 CLAMP_61_0_0 CLAMP_61_0_1 CLAMP_61_0_2 CLAMP_61_0_3 CLEAR_61_0_0 CLEAR_61_0_1 CLEAR_61_0_2 CLEAR_61_0_3 SELLO_N compact_predecoder
+Xwd_61_0 VDD VSS VPP CAS SEL_61_0_0 RSELB_61_0_0 CLAMP_61_0_0 CLEAR_61_0_0 WL_61_0 PL_61_0 compact_word_driver
+Xwd_61_1 VDD VSS VPP CAS SEL_61_0_1 RSELB_61_0_1 CLAMP_61_0_1 CLEAR_61_0_1 WL_61_1 PL_61_1 compact_word_driver
+Xwd_61_2 VDD VSS VPP CAS SEL_61_0_2 RSELB_61_0_2 CLAMP_61_0_2 CLEAR_61_0_2 WL_61_2 PL_61_2 compact_word_driver
+Xwd_61_3 VDD VSS VPP CAS SEL_61_0_3 RSELB_61_0_3 CLAMP_61_0_3 CLEAR_61_0_3 WL_61_3 PL_61_3 compact_word_driver
+Xpd_61_1 VDD VSS ROWSEL_61 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_61_1_0 SEL_61_1_1 SEL_61_1_2 SEL_61_1_3 RSELB_61_1_0 RSELB_61_1_1 RSELB_61_1_2 RSELB_61_1_3 CLAMP_61_1_0 CLAMP_61_1_1 CLAMP_61_1_2 CLAMP_61_1_3 CLEAR_61_1_0 CLEAR_61_1_1 CLEAR_61_1_2 CLEAR_61_1_3 SELLO_N compact_predecoder
+Xwd_61_4 VDD VSS VPP CAS SEL_61_1_0 RSELB_61_1_0 CLAMP_61_1_0 CLEAR_61_1_0 WL_61_4 PL_61_4 compact_word_driver
+Xwd_61_5 VDD VSS VPP CAS SEL_61_1_1 RSELB_61_1_1 CLAMP_61_1_1 CLEAR_61_1_1 WL_61_5 PL_61_5 compact_word_driver
+Xwd_61_6 VDD VSS VPP CAS SEL_61_1_2 RSELB_61_1_2 CLAMP_61_1_2 CLEAR_61_1_2 WL_61_6 PL_61_6 compact_word_driver
+Xwd_61_7 VDD VSS VPP CAS SEL_61_1_3 RSELB_61_1_3 CLAMP_61_1_3 CLEAR_61_1_3 WL_61_7 PL_61_7 compact_word_driver
+Xpd_62_0 VDD VSS ROWSEL_62 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_62_0_0 SEL_62_0_1 SEL_62_0_2 SEL_62_0_3 RSELB_62_0_0 RSELB_62_0_1 RSELB_62_0_2 RSELB_62_0_3 CLAMP_62_0_0 CLAMP_62_0_1 CLAMP_62_0_2 CLAMP_62_0_3 CLEAR_62_0_0 CLEAR_62_0_1 CLEAR_62_0_2 CLEAR_62_0_3 SELLO_N compact_predecoder
+Xwd_62_0 VDD VSS VPP CAS SEL_62_0_0 RSELB_62_0_0 CLAMP_62_0_0 CLEAR_62_0_0 WL_62_0 PL_62_0 compact_word_driver
+Xwd_62_1 VDD VSS VPP CAS SEL_62_0_1 RSELB_62_0_1 CLAMP_62_0_1 CLEAR_62_0_1 WL_62_1 PL_62_1 compact_word_driver
+Xwd_62_2 VDD VSS VPP CAS SEL_62_0_2 RSELB_62_0_2 CLAMP_62_0_2 CLEAR_62_0_2 WL_62_2 PL_62_2 compact_word_driver
+Xwd_62_3 VDD VSS VPP CAS SEL_62_0_3 RSELB_62_0_3 CLAMP_62_0_3 CLEAR_62_0_3 WL_62_3 PL_62_3 compact_word_driver
+Xpd_62_1 VDD VSS ROWSEL_62 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_62_1_0 SEL_62_1_1 SEL_62_1_2 SEL_62_1_3 RSELB_62_1_0 RSELB_62_1_1 RSELB_62_1_2 RSELB_62_1_3 CLAMP_62_1_0 CLAMP_62_1_1 CLAMP_62_1_2 CLAMP_62_1_3 CLEAR_62_1_0 CLEAR_62_1_1 CLEAR_62_1_2 CLEAR_62_1_3 SELLO_N compact_predecoder
+Xwd_62_4 VDD VSS VPP CAS SEL_62_1_0 RSELB_62_1_0 CLAMP_62_1_0 CLEAR_62_1_0 WL_62_4 PL_62_4 compact_word_driver
+Xwd_62_5 VDD VSS VPP CAS SEL_62_1_1 RSELB_62_1_1 CLAMP_62_1_1 CLEAR_62_1_1 WL_62_5 PL_62_5 compact_word_driver
+Xwd_62_6 VDD VSS VPP CAS SEL_62_1_2 RSELB_62_1_2 CLAMP_62_1_2 CLEAR_62_1_2 WL_62_6 PL_62_6 compact_word_driver
+Xwd_62_7 VDD VSS VPP CAS SEL_62_1_3 RSELB_62_1_3 CLAMP_62_1_3 CLEAR_62_1_3 WL_62_7 PL_62_7 compact_word_driver
+Xpd_63_0 VDD VSS ROWSEL_63 GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RDG RPOR SEL_63_0_0 SEL_63_0_1 SEL_63_0_2 SEL_63_0_3 RSELB_63_0_0 RSELB_63_0_1 RSELB_63_0_2 RSELB_63_0_3 CLAMP_63_0_0 CLAMP_63_0_1 CLAMP_63_0_2 CLAMP_63_0_3 CLEAR_63_0_0 CLEAR_63_0_1 CLEAR_63_0_2 CLEAR_63_0_3 SELLO_N compact_predecoder
+Xwd_63_0 VDD VSS VPP CAS SEL_63_0_0 RSELB_63_0_0 CLAMP_63_0_0 CLEAR_63_0_0 WL_63_0 PL_63_0 compact_word_driver
+Xwd_63_1 VDD VSS VPP CAS SEL_63_0_1 RSELB_63_0_1 CLAMP_63_0_1 CLEAR_63_0_1 WL_63_1 PL_63_1 compact_word_driver
+Xwd_63_2 VDD VSS VPP CAS SEL_63_0_2 RSELB_63_0_2 CLAMP_63_0_2 CLEAR_63_0_2 WL_63_2 PL_63_2 compact_word_driver
+Xwd_63_3 VDD VSS VPP CAS SEL_63_0_3 RSELB_63_0_3 CLAMP_63_0_3 CLEAR_63_0_3 WL_63_3 PL_63_3 compact_word_driver
+Xpd_63_1 VDD VSS ROWSEL_63 GSEL_4 GSEL_5 GSEL_6 GSEL_7 PSEL PREL RDG RPOR SEL_63_1_0 SEL_63_1_1 SEL_63_1_2 SEL_63_1_3 RSELB_63_1_0 RSELB_63_1_1 RSELB_63_1_2 RSELB_63_1_3 CLAMP_63_1_0 CLAMP_63_1_1 CLAMP_63_1_2 CLAMP_63_1_3 CLEAR_63_1_0 CLEAR_63_1_1 CLEAR_63_1_2 CLEAR_63_1_3 SELLO_N compact_predecoder
+Xwd_63_4 VDD VSS VPP CAS SEL_63_1_0 RSELB_63_1_0 CLAMP_63_1_0 CLEAR_63_1_0 WL_63_4 PL_63_4 compact_word_driver
+Xwd_63_5 VDD VSS VPP CAS SEL_63_1_1 RSELB_63_1_1 CLAMP_63_1_1 CLEAR_63_1_1 WL_63_5 PL_63_5 compact_word_driver
+Xwd_63_6 VDD VSS VPP CAS SEL_63_1_2 RSELB_63_1_2 CLAMP_63_1_2 CLEAR_63_1_2 WL_63_6 PL_63_6 compact_word_driver
+Xwd_63_7 VDD VSS VPP CAS SEL_63_1_3 RSELB_63_1_3 CLAMP_63_1_3 CLEAR_63_1_3 WL_63_7 PL_63_7 compact_word_driver
+Xsense SIN_0 SIN_1 SIN_2 SIN_3 SIN_4 SIN_5 SIN_6 SIN_7 SIN_8 SIN_9 SIN_10 SIN_11 SIN_12 SIN_13 SIN_14 SIN_15 SIN_16 SIN_17 SIN_18 SIN_19 SIN_20 SIN_21 VDD VSS RDG DO_0 DO_1 DO_2 DO_3 DO_4 DO_5 DO_6 DO_7 DO_8 DO_9 DO_10 DO_11 DO_12 DO_13 DO_14 DO_15 DO_16 DO_17 DO_18 DO_19 DO_20 DO_21 RDY compact_sense
+Xbl_0 VDD VSS GSEL_0 BITSEL_0 RDG PINH BL_0 SIN_0 compact_bl_driver
+Xbl_1 VDD VSS GSEL_0 BITSEL_1 RDG PINH BL_1 SIN_1 compact_bl_driver
+Xbl_2 VDD VSS GSEL_0 BITSEL_2 RDG PINH BL_2 SIN_2 compact_bl_driver
+Xbl_3 VDD VSS GSEL_0 BITSEL_3 RDG PINH BL_3 SIN_3 compact_bl_driver
+Xbl_4 VDD VSS GSEL_0 BITSEL_4 RDG PINH BL_4 SIN_4 compact_bl_driver
+Xbl_5 VDD VSS GSEL_0 BITSEL_5 RDG PINH BL_5 SIN_5 compact_bl_driver
+Xbl_6 VDD VSS GSEL_0 BITSEL_6 RDG PINH BL_6 SIN_6 compact_bl_driver
+Xbl_7 VDD VSS GSEL_0 BITSEL_7 RDG PINH BL_7 SIN_7 compact_bl_driver
+Xbl_8 VDD VSS GSEL_0 BITSEL_8 RDG PINH BL_8 SIN_8 compact_bl_driver
+Xbl_9 VDD VSS GSEL_0 BITSEL_9 RDG PINH BL_9 SIN_9 compact_bl_driver
+Xbl_10 VDD VSS GSEL_0 BITSEL_10 RDG PINH BL_10 SIN_10 compact_bl_driver
+Xbl_11 VDD VSS GSEL_0 BITSEL_11 RDG PINH BL_11 SIN_11 compact_bl_driver
+Xbl_12 VDD VSS GSEL_0 BITSEL_12 RDG PINH BL_12 SIN_12 compact_bl_driver
+Xbl_13 VDD VSS GSEL_0 BITSEL_13 RDG PINH BL_13 SIN_13 compact_bl_driver
+Xbl_14 VDD VSS GSEL_0 BITSEL_14 RDG PINH BL_14 SIN_14 compact_bl_driver
+Xbl_15 VDD VSS GSEL_0 BITSEL_15 RDG PINH BL_15 SIN_15 compact_bl_driver
+Xbl_16 VDD VSS GSEL_0 BITSEL_16 RDG PINH BL_16 SIN_16 compact_bl_driver
+Xbl_17 VDD VSS GSEL_0 BITSEL_17 RDG PINH BL_17 SIN_17 compact_bl_driver
+Xbl_18 VDD VSS GSEL_0 BITSEL_18 RDG PINH BL_18 SIN_18 compact_bl_driver
+Xbl_19 VDD VSS GSEL_0 BITSEL_19 RDG PINH BL_19 SIN_19 compact_bl_driver
+Xbl_20 VDD VSS GSEL_0 BITSEL_20 RDG PINH BL_20 SIN_20 compact_bl_driver
+Xbl_21 VDD VSS GSEL_0 BITSEL_21 RDG PINH BL_21 SIN_21 compact_bl_driver
+Xbl_22 VDD VSS GSEL_1 BITSEL_0 RDG PINH BL_22 SIN_0 compact_bl_driver
+Xbl_23 VDD VSS GSEL_1 BITSEL_1 RDG PINH BL_23 SIN_1 compact_bl_driver
+Xbl_24 VDD VSS GSEL_1 BITSEL_2 RDG PINH BL_24 SIN_2 compact_bl_driver
+Xbl_25 VDD VSS GSEL_1 BITSEL_3 RDG PINH BL_25 SIN_3 compact_bl_driver
+Xbl_26 VDD VSS GSEL_1 BITSEL_4 RDG PINH BL_26 SIN_4 compact_bl_driver
+Xbl_27 VDD VSS GSEL_1 BITSEL_5 RDG PINH BL_27 SIN_5 compact_bl_driver
+Xbl_28 VDD VSS GSEL_1 BITSEL_6 RDG PINH BL_28 SIN_6 compact_bl_driver
+Xbl_29 VDD VSS GSEL_1 BITSEL_7 RDG PINH BL_29 SIN_7 compact_bl_driver
+Xbl_30 VDD VSS GSEL_1 BITSEL_8 RDG PINH BL_30 SIN_8 compact_bl_driver
+Xbl_31 VDD VSS GSEL_1 BITSEL_9 RDG PINH BL_31 SIN_9 compact_bl_driver
+Xbl_32 VDD VSS GSEL_1 BITSEL_10 RDG PINH BL_32 SIN_10 compact_bl_driver
+Xbl_33 VDD VSS GSEL_1 BITSEL_11 RDG PINH BL_33 SIN_11 compact_bl_driver
+Xbl_34 VDD VSS GSEL_1 BITSEL_12 RDG PINH BL_34 SIN_12 compact_bl_driver
+Xbl_35 VDD VSS GSEL_1 BITSEL_13 RDG PINH BL_35 SIN_13 compact_bl_driver
+Xbl_36 VDD VSS GSEL_1 BITSEL_14 RDG PINH BL_36 SIN_14 compact_bl_driver
+Xbl_37 VDD VSS GSEL_1 BITSEL_15 RDG PINH BL_37 SIN_15 compact_bl_driver
+Xbl_38 VDD VSS GSEL_1 BITSEL_16 RDG PINH BL_38 SIN_16 compact_bl_driver
+Xbl_39 VDD VSS GSEL_1 BITSEL_17 RDG PINH BL_39 SIN_17 compact_bl_driver
+Xbl_40 VDD VSS GSEL_1 BITSEL_18 RDG PINH BL_40 SIN_18 compact_bl_driver
+Xbl_41 VDD VSS GSEL_1 BITSEL_19 RDG PINH BL_41 SIN_19 compact_bl_driver
+Xbl_42 VDD VSS GSEL_1 BITSEL_20 RDG PINH BL_42 SIN_20 compact_bl_driver
+Xbl_43 VDD VSS GSEL_1 BITSEL_21 RDG PINH BL_43 SIN_21 compact_bl_driver
+Xbl_44 VDD VSS GSEL_2 BITSEL_0 RDG PINH BL_44 SIN_0 compact_bl_driver
+Xbl_45 VDD VSS GSEL_2 BITSEL_1 RDG PINH BL_45 SIN_1 compact_bl_driver
+Xbl_46 VDD VSS GSEL_2 BITSEL_2 RDG PINH BL_46 SIN_2 compact_bl_driver
+Xbl_47 VDD VSS GSEL_2 BITSEL_3 RDG PINH BL_47 SIN_3 compact_bl_driver
+Xbl_48 VDD VSS GSEL_2 BITSEL_4 RDG PINH BL_48 SIN_4 compact_bl_driver
+Xbl_49 VDD VSS GSEL_2 BITSEL_5 RDG PINH BL_49 SIN_5 compact_bl_driver
+Xbl_50 VDD VSS GSEL_2 BITSEL_6 RDG PINH BL_50 SIN_6 compact_bl_driver
+Xbl_51 VDD VSS GSEL_2 BITSEL_7 RDG PINH BL_51 SIN_7 compact_bl_driver
+Xbl_52 VDD VSS GSEL_2 BITSEL_8 RDG PINH BL_52 SIN_8 compact_bl_driver
+Xbl_53 VDD VSS GSEL_2 BITSEL_9 RDG PINH BL_53 SIN_9 compact_bl_driver
+Xbl_54 VDD VSS GSEL_2 BITSEL_10 RDG PINH BL_54 SIN_10 compact_bl_driver
+Xbl_55 VDD VSS GSEL_2 BITSEL_11 RDG PINH BL_55 SIN_11 compact_bl_driver
+Xbl_56 VDD VSS GSEL_2 BITSEL_12 RDG PINH BL_56 SIN_12 compact_bl_driver
+Xbl_57 VDD VSS GSEL_2 BITSEL_13 RDG PINH BL_57 SIN_13 compact_bl_driver
+Xbl_58 VDD VSS GSEL_2 BITSEL_14 RDG PINH BL_58 SIN_14 compact_bl_driver
+Xbl_59 VDD VSS GSEL_2 BITSEL_15 RDG PINH BL_59 SIN_15 compact_bl_driver
+Xbl_60 VDD VSS GSEL_2 BITSEL_16 RDG PINH BL_60 SIN_16 compact_bl_driver
+Xbl_61 VDD VSS GSEL_2 BITSEL_17 RDG PINH BL_61 SIN_17 compact_bl_driver
+Xbl_62 VDD VSS GSEL_2 BITSEL_18 RDG PINH BL_62 SIN_18 compact_bl_driver
+Xbl_63 VDD VSS GSEL_2 BITSEL_19 RDG PINH BL_63 SIN_19 compact_bl_driver
+Xbl_64 VDD VSS GSEL_2 BITSEL_20 RDG PINH BL_64 SIN_20 compact_bl_driver
+Xbl_65 VDD VSS GSEL_2 BITSEL_21 RDG PINH BL_65 SIN_21 compact_bl_driver
+Xbl_66 VDD VSS GSEL_3 BITSEL_0 RDG PINH BL_66 SIN_0 compact_bl_driver
+Xbl_67 VDD VSS GSEL_3 BITSEL_1 RDG PINH BL_67 SIN_1 compact_bl_driver
+Xbl_68 VDD VSS GSEL_3 BITSEL_2 RDG PINH BL_68 SIN_2 compact_bl_driver
+Xbl_69 VDD VSS GSEL_3 BITSEL_3 RDG PINH BL_69 SIN_3 compact_bl_driver
+Xbl_70 VDD VSS GSEL_3 BITSEL_4 RDG PINH BL_70 SIN_4 compact_bl_driver
+Xbl_71 VDD VSS GSEL_3 BITSEL_5 RDG PINH BL_71 SIN_5 compact_bl_driver
+Xbl_72 VDD VSS GSEL_3 BITSEL_6 RDG PINH BL_72 SIN_6 compact_bl_driver
+Xbl_73 VDD VSS GSEL_3 BITSEL_7 RDG PINH BL_73 SIN_7 compact_bl_driver
+Xbl_74 VDD VSS GSEL_3 BITSEL_8 RDG PINH BL_74 SIN_8 compact_bl_driver
+Xbl_75 VDD VSS GSEL_3 BITSEL_9 RDG PINH BL_75 SIN_9 compact_bl_driver
+Xbl_76 VDD VSS GSEL_3 BITSEL_10 RDG PINH BL_76 SIN_10 compact_bl_driver
+Xbl_77 VDD VSS GSEL_3 BITSEL_11 RDG PINH BL_77 SIN_11 compact_bl_driver
+Xbl_78 VDD VSS GSEL_3 BITSEL_12 RDG PINH BL_78 SIN_12 compact_bl_driver
+Xbl_79 VDD VSS GSEL_3 BITSEL_13 RDG PINH BL_79 SIN_13 compact_bl_driver
+Xbl_80 VDD VSS GSEL_3 BITSEL_14 RDG PINH BL_80 SIN_14 compact_bl_driver
+Xbl_81 VDD VSS GSEL_3 BITSEL_15 RDG PINH BL_81 SIN_15 compact_bl_driver
+Xbl_82 VDD VSS GSEL_3 BITSEL_16 RDG PINH BL_82 SIN_16 compact_bl_driver
+Xbl_83 VDD VSS GSEL_3 BITSEL_17 RDG PINH BL_83 SIN_17 compact_bl_driver
+Xbl_84 VDD VSS GSEL_3 BITSEL_18 RDG PINH BL_84 SIN_18 compact_bl_driver
+Xbl_85 VDD VSS GSEL_3 BITSEL_19 RDG PINH BL_85 SIN_19 compact_bl_driver
+Xbl_86 VDD VSS GSEL_3 BITSEL_20 RDG PINH BL_86 SIN_20 compact_bl_driver
+Xbl_87 VDD VSS GSEL_3 BITSEL_21 RDG PINH BL_87 SIN_21 compact_bl_driver
+Xbl_88 VDD VSS GSEL_4 BITSEL_0 RDG PINH BL_88 SIN_0 compact_bl_driver
+Xbl_89 VDD VSS GSEL_4 BITSEL_1 RDG PINH BL_89 SIN_1 compact_bl_driver
+Xbl_90 VDD VSS GSEL_4 BITSEL_2 RDG PINH BL_90 SIN_2 compact_bl_driver
+Xbl_91 VDD VSS GSEL_4 BITSEL_3 RDG PINH BL_91 SIN_3 compact_bl_driver
+Xbl_92 VDD VSS GSEL_4 BITSEL_4 RDG PINH BL_92 SIN_4 compact_bl_driver
+Xbl_93 VDD VSS GSEL_4 BITSEL_5 RDG PINH BL_93 SIN_5 compact_bl_driver
+Xbl_94 VDD VSS GSEL_4 BITSEL_6 RDG PINH BL_94 SIN_6 compact_bl_driver
+Xbl_95 VDD VSS GSEL_4 BITSEL_7 RDG PINH BL_95 SIN_7 compact_bl_driver
+Xbl_96 VDD VSS GSEL_4 BITSEL_8 RDG PINH BL_96 SIN_8 compact_bl_driver
+Xbl_97 VDD VSS GSEL_4 BITSEL_9 RDG PINH BL_97 SIN_9 compact_bl_driver
+Xbl_98 VDD VSS GSEL_4 BITSEL_10 RDG PINH BL_98 SIN_10 compact_bl_driver
+Xbl_99 VDD VSS GSEL_4 BITSEL_11 RDG PINH BL_99 SIN_11 compact_bl_driver
+Xbl_100 VDD VSS GSEL_4 BITSEL_12 RDG PINH BL_100 SIN_12 compact_bl_driver
+Xbl_101 VDD VSS GSEL_4 BITSEL_13 RDG PINH BL_101 SIN_13 compact_bl_driver
+Xbl_102 VDD VSS GSEL_4 BITSEL_14 RDG PINH BL_102 SIN_14 compact_bl_driver
+Xbl_103 VDD VSS GSEL_4 BITSEL_15 RDG PINH BL_103 SIN_15 compact_bl_driver
+Xbl_104 VDD VSS GSEL_4 BITSEL_16 RDG PINH BL_104 SIN_16 compact_bl_driver
+Xbl_105 VDD VSS GSEL_4 BITSEL_17 RDG PINH BL_105 SIN_17 compact_bl_driver
+Xbl_106 VDD VSS GSEL_4 BITSEL_18 RDG PINH BL_106 SIN_18 compact_bl_driver
+Xbl_107 VDD VSS GSEL_4 BITSEL_19 RDG PINH BL_107 SIN_19 compact_bl_driver
+Xbl_108 VDD VSS GSEL_4 BITSEL_20 RDG PINH BL_108 SIN_20 compact_bl_driver
+Xbl_109 VDD VSS GSEL_4 BITSEL_21 RDG PINH BL_109 SIN_21 compact_bl_driver
+Xbl_110 VDD VSS GSEL_5 BITSEL_0 RDG PINH BL_110 SIN_0 compact_bl_driver
+Xbl_111 VDD VSS GSEL_5 BITSEL_1 RDG PINH BL_111 SIN_1 compact_bl_driver
+Xbl_112 VDD VSS GSEL_5 BITSEL_2 RDG PINH BL_112 SIN_2 compact_bl_driver
+Xbl_113 VDD VSS GSEL_5 BITSEL_3 RDG PINH BL_113 SIN_3 compact_bl_driver
+Xbl_114 VDD VSS GSEL_5 BITSEL_4 RDG PINH BL_114 SIN_4 compact_bl_driver
+Xbl_115 VDD VSS GSEL_5 BITSEL_5 RDG PINH BL_115 SIN_5 compact_bl_driver
+Xbl_116 VDD VSS GSEL_5 BITSEL_6 RDG PINH BL_116 SIN_6 compact_bl_driver
+Xbl_117 VDD VSS GSEL_5 BITSEL_7 RDG PINH BL_117 SIN_7 compact_bl_driver
+Xbl_118 VDD VSS GSEL_5 BITSEL_8 RDG PINH BL_118 SIN_8 compact_bl_driver
+Xbl_119 VDD VSS GSEL_5 BITSEL_9 RDG PINH BL_119 SIN_9 compact_bl_driver
+Xbl_120 VDD VSS GSEL_5 BITSEL_10 RDG PINH BL_120 SIN_10 compact_bl_driver
+Xbl_121 VDD VSS GSEL_5 BITSEL_11 RDG PINH BL_121 SIN_11 compact_bl_driver
+Xbl_122 VDD VSS GSEL_5 BITSEL_12 RDG PINH BL_122 SIN_12 compact_bl_driver
+Xbl_123 VDD VSS GSEL_5 BITSEL_13 RDG PINH BL_123 SIN_13 compact_bl_driver
+Xbl_124 VDD VSS GSEL_5 BITSEL_14 RDG PINH BL_124 SIN_14 compact_bl_driver
+Xbl_125 VDD VSS GSEL_5 BITSEL_15 RDG PINH BL_125 SIN_15 compact_bl_driver
+Xbl_126 VDD VSS GSEL_5 BITSEL_16 RDG PINH BL_126 SIN_16 compact_bl_driver
+Xbl_127 VDD VSS GSEL_5 BITSEL_17 RDG PINH BL_127 SIN_17 compact_bl_driver
+Xbl_128 VDD VSS GSEL_5 BITSEL_18 RDG PINH BL_128 SIN_18 compact_bl_driver
+Xbl_129 VDD VSS GSEL_5 BITSEL_19 RDG PINH BL_129 SIN_19 compact_bl_driver
+Xbl_130 VDD VSS GSEL_5 BITSEL_20 RDG PINH BL_130 SIN_20 compact_bl_driver
+Xbl_131 VDD VSS GSEL_5 BITSEL_21 RDG PINH BL_131 SIN_21 compact_bl_driver
+Xbl_132 VDD VSS GSEL_6 BITSEL_0 RDG PINH BL_132 SIN_0 compact_bl_driver
+Xbl_133 VDD VSS GSEL_6 BITSEL_1 RDG PINH BL_133 SIN_1 compact_bl_driver
+Xbl_134 VDD VSS GSEL_6 BITSEL_2 RDG PINH BL_134 SIN_2 compact_bl_driver
+Xbl_135 VDD VSS GSEL_6 BITSEL_3 RDG PINH BL_135 SIN_3 compact_bl_driver
+Xbl_136 VDD VSS GSEL_6 BITSEL_4 RDG PINH BL_136 SIN_4 compact_bl_driver
+Xbl_137 VDD VSS GSEL_6 BITSEL_5 RDG PINH BL_137 SIN_5 compact_bl_driver
+Xbl_138 VDD VSS GSEL_6 BITSEL_6 RDG PINH BL_138 SIN_6 compact_bl_driver
+Xbl_139 VDD VSS GSEL_6 BITSEL_7 RDG PINH BL_139 SIN_7 compact_bl_driver
+Xbl_140 VDD VSS GSEL_6 BITSEL_8 RDG PINH BL_140 SIN_8 compact_bl_driver
+Xbl_141 VDD VSS GSEL_6 BITSEL_9 RDG PINH BL_141 SIN_9 compact_bl_driver
+Xbl_142 VDD VSS GSEL_6 BITSEL_10 RDG PINH BL_142 SIN_10 compact_bl_driver
+Xbl_143 VDD VSS GSEL_6 BITSEL_11 RDG PINH BL_143 SIN_11 compact_bl_driver
+Xbl_144 VDD VSS GSEL_6 BITSEL_12 RDG PINH BL_144 SIN_12 compact_bl_driver
+Xbl_145 VDD VSS GSEL_6 BITSEL_13 RDG PINH BL_145 SIN_13 compact_bl_driver
+Xbl_146 VDD VSS GSEL_6 BITSEL_14 RDG PINH BL_146 SIN_14 compact_bl_driver
+Xbl_147 VDD VSS GSEL_6 BITSEL_15 RDG PINH BL_147 SIN_15 compact_bl_driver
+Xbl_148 VDD VSS GSEL_6 BITSEL_16 RDG PINH BL_148 SIN_16 compact_bl_driver
+Xbl_149 VDD VSS GSEL_6 BITSEL_17 RDG PINH BL_149 SIN_17 compact_bl_driver
+Xbl_150 VDD VSS GSEL_6 BITSEL_18 RDG PINH BL_150 SIN_18 compact_bl_driver
+Xbl_151 VDD VSS GSEL_6 BITSEL_19 RDG PINH BL_151 SIN_19 compact_bl_driver
+Xbl_152 VDD VSS GSEL_6 BITSEL_20 RDG PINH BL_152 SIN_20 compact_bl_driver
+Xbl_153 VDD VSS GSEL_6 BITSEL_21 RDG PINH BL_153 SIN_21 compact_bl_driver
+Xbl_154 VDD VSS GSEL_7 BITSEL_0 RDG PINH BL_154 SIN_0 compact_bl_driver
+Xbl_155 VDD VSS GSEL_7 BITSEL_1 RDG PINH BL_155 SIN_1 compact_bl_driver
+Xbl_156 VDD VSS GSEL_7 BITSEL_2 RDG PINH BL_156 SIN_2 compact_bl_driver
+Xbl_157 VDD VSS GSEL_7 BITSEL_3 RDG PINH BL_157 SIN_3 compact_bl_driver
+Xbl_158 VDD VSS GSEL_7 BITSEL_4 RDG PINH BL_158 SIN_4 compact_bl_driver
+Xbl_159 VDD VSS GSEL_7 BITSEL_5 RDG PINH BL_159 SIN_5 compact_bl_driver
+Xbl_160 VDD VSS GSEL_7 BITSEL_6 RDG PINH BL_160 SIN_6 compact_bl_driver
+Xbl_161 VDD VSS GSEL_7 BITSEL_7 RDG PINH BL_161 SIN_7 compact_bl_driver
+Xbl_162 VDD VSS GSEL_7 BITSEL_8 RDG PINH BL_162 SIN_8 compact_bl_driver
+Xbl_163 VDD VSS GSEL_7 BITSEL_9 RDG PINH BL_163 SIN_9 compact_bl_driver
+Xbl_164 VDD VSS GSEL_7 BITSEL_10 RDG PINH BL_164 SIN_10 compact_bl_driver
+Xbl_165 VDD VSS GSEL_7 BITSEL_11 RDG PINH BL_165 SIN_11 compact_bl_driver
+Xbl_166 VDD VSS GSEL_7 BITSEL_12 RDG PINH BL_166 SIN_12 compact_bl_driver
+Xbl_167 VDD VSS GSEL_7 BITSEL_13 RDG PINH BL_167 SIN_13 compact_bl_driver
+Xbl_168 VDD VSS GSEL_7 BITSEL_14 RDG PINH BL_168 SIN_14 compact_bl_driver
+Xbl_169 VDD VSS GSEL_7 BITSEL_15 RDG PINH BL_169 SIN_15 compact_bl_driver
+Xbl_170 VDD VSS GSEL_7 BITSEL_16 RDG PINH BL_170 SIN_16 compact_bl_driver
+Xbl_171 VDD VSS GSEL_7 BITSEL_17 RDG PINH BL_171 SIN_17 compact_bl_driver
+Xbl_172 VDD VSS GSEL_7 BITSEL_18 RDG PINH BL_172 SIN_18 compact_bl_driver
+Xbl_173 VDD VSS GSEL_7 BITSEL_19 RDG PINH BL_173 SIN_19 compact_bl_driver
+Xbl_174 VDD VSS GSEL_7 BITSEL_20 RDG PINH BL_174 SIN_20 compact_bl_driver
+Xbl_175 VDD VSS GSEL_7 BITSEL_21 RDG PINH BL_175 SIN_21 compact_bl_driver
+.ends

@@ -1,0 +1,38 @@
+* expanding   symbol:  compact_word_driver.sym # of pins=10
+** sym_path: design/compact_macro/compact_word_driver.sym
+** sch_path: design/compact_macro/compact_word_driver.sch
+.subckt compact_word_driver VDD VSS VPP CAS SEL RSELB CLAMP CLEAR WL PL
+*.ipin VDD
+*.ipin VSS
+*.ipin VPP
+*.ipin CAS
+*.ipin SEL
+*.ipin RSELB
+*.ipin CLAMP
+*.ipin CLEAR
+*.iopin WL
+*.iopin PL
+XRdiv0 PG VPP VDD ppolyf_u_1k_6p0 r_width=1u r_length=80u m=1
+XRdiv1 TAP PG VDD ppolyf_u_1k_6p0 r_width=1u r_length=80u m=1
+XRdiv2 SINK TAP VDD ppolyf_u_1k_6p0 r_width=1u r_length=80u m=1
+XMshift SINK VDD FOOT VSS nfet_10v0_asym L=0.60u W=8u nf=2 ad='8u * 1.48u' as='8u * 0.48u' pd='2 * (8u + 1.48u)' ps='2 * (8u + 0.48u)' nrd=0 nrs=0 sa=0 sb=0 sd=0 m=1
+XMswitch FOOT SEL VSS VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+XMpass MID PG VPP VPP pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
+XMcasc TOP CAS MID MID pfet_06v0 L=0.55u W=8u nf=1 ad='int((nf+1)/2) * 8u/nf * 0.18u' as='int((nf+2)/2) * 8u/nf * 0.18u' pd='2*int((nf+1)/2) * (8u/nf + 0.18u)' ps='2*int((nf+2)/2) * (8u/nf + 0.18u)' nrd='0.18u / 8u' nrs='0.18u / 8u' sa=0 sb=0 sd=0 m=1
+XMhold CAS MID MID MID pfet_06v0 L=0.55u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+Dpwell VSS VPP diode_nw2ps_06v0 area='5.57u * 13.44u ' pj='2*5.57u + 2*13.44u ' m=1
+Dmwell VSS MID diode_nw2ps_06v0 area='4.46u * 33.56u ' pj='2*4.46u + 2*33.56u ' m=1
+XRlim0 L1 TOP VDD ppolyf_u_1k_6p0 r_width=1u r_length=36u m=1
+XRlim1 L2 L1 VDD ppolyf_u_1k_6p0 r_width=1u r_length=36u m=1
+XRlim2 PL L2 VDD ppolyf_u_1k_6p0 r_width=1u r_length=36u m=1
+XMclamp PL CLAMP VSS VSS nfet_10v0_asym L=0.60u W=24u nf=2 ad='24u * 1.48u' as='24u * 0.48u' pd='2 * (24u + 1.48u)' ps='2 * (24u + 0.48u)' nrd=0 nrs=0 sa=0 sb=0 sd=0 m=1
+XRfeedr0 F1 VPP VDD ppolyf_u_1k_6p0 r_width=1u r_length=40u m=1
+XRfeedr1 F2 F1 VDD ppolyf_u_1k_6p0 r_width=1u r_length=40u m=1
+XRfeedr2 F3 F2 VDD ppolyf_u_1k_6p0 r_width=1u r_length=40u m=1
+XMfollow F3 SEL FS VSS nfet_10v0_asym L=0.60u W=8u nf=2 ad='8u * 1.48u' as='8u * 0.48u' pd='2 * (8u + 1.48u)' ps='2 * (8u + 0.48u)' nrd=0 nrs=0 sa=0 sb=0 sd=0 m=1
+XRiso0 WL FS VDD ppolyf_u_1k_6p0 r_width=1u r_length=80u m=1
+XMread WL RSELB VDD VDD pfet_06v0 L=0.55u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+XMclear WL CLEAR VSS VSS nfet_06v0 L=0.70u W=24u nf=1 ad='int((nf+1)/2) * 24u/nf * 0.18u' as='int((nf+2)/2) * 24u/nf * 0.18u' pd='2*int((nf+1)/2) * (24u/nf + 0.18u)' ps='2*int((nf+2)/2) * (24u/nf + 0.18u)' nrd='0.18u / 24u' nrs='0.18u / 24u' sa=0 sb=0 sd=0 m=1
+XRbleed0 VSS FS VSS ppolyf_u_1k_6p0 r_width=1u r_length=120u m=1
+Dwell VSS PL diode_dw2ps area='5.16u * 194.9u ' pj='2*5.16u + 2*194.9u ' m=1
+.ends

@@ -41,7 +41,9 @@
 # design/tools/gen_bd_detect_schematic.py, and the compact-macro cell array
 # (issue #929) from design/compact_macro/gen_compact_array.py and the
 # compact-macro sense path (issue #928) from
-# design/compact_macro/gen_compact_sense.py; all six generators share
+# design/compact_macro/gen_compact_sense.py, and the compact-macro periphery
+# and macro top (issue #932) from
+# design/compact_macro/gen_compact_periphery.py; all seven generators share
 # design/tools/xschem_emit.py.
 #
 # The compact-macro array (design/compact_macro/) is a second driver beside
@@ -49,6 +51,10 @@
 # COMPACT_NETLISTS. design/compact_macro/check_array.py re-reads those
 # netlists. The sense path (design/compact_macro/compact_sense*.sch) is a
 # third: the same export, from compact_sense_library.sch, into SENSE_NETLISTS.
+# The compact-macro periphery and top (design/compact_macro/compact_*.sch,
+# cm_*.sch) are a fourth: the same export, from compact_periphery_library.sch,
+# into PERIPHERY_NETLISTS. design/compact_macro/check_periphery.py re-reads
+# those netlists with the array's and the sense path's.
 #
 # The only transformations applied to xschem's output are path normalization
 # and continuation-line unwrapping (see below):
@@ -79,6 +85,13 @@ COMPACT_NETLISTS=(compact_cell compact_word compact_array)
 # Netlists exported from compact_sense_library.sch: the sense path's bank,
 # slice and reference (issue #928).
 SENSE_NETLISTS=(compact_sense compact_sense_slice compact_sense_reference)
+# Netlists exported from compact_periphery_library.sch: the pad-free macro top,
+# the periphery and its blocks and logic cells (issue #932). compact_array and
+# compact_sense are exported by the two drivers above.
+PERIPHERY_NETLISTS=(compact_macro compact_periphery compact_control compact_decode compact_cas
+  compact_predecoder compact_word_driver compact_bl_driver
+  cm_inv cm_nand2 cm_nand3 cm_nor2 cm_nor4 cm_tg cm_tgw cm_dlat cm_bit
+  cm_winv cm_slew)
 
 CHECK_ONLY=0
 case "${1:-}" in
@@ -133,6 +146,7 @@ run_generator tools/gen_test_path_schematic.py "test-path schematic" reproduces
 run_generator tools/gen_bd_detect_schematic.py "breakdown-detect schematic" reproduces
 run_generator compact_macro/gen_compact_array.py "compact-macro array schematics" reproduce
 run_generator compact_macro/gen_compact_sense.py "compact-macro sense schematics" reproduce
+run_generator compact_macro/gen_compact_periphery.py "compact-macro periphery schematics" reproduce
 
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "${SCRATCH}"' EXIT
@@ -196,9 +210,10 @@ export_stage() {
 export_stage "${ARRAY_DRIVER}" array "${ARRAY_NETLISTS[@]}"
 export_stage "${COMPACT_DRIVER}" compact "${COMPACT_NETLISTS[@]}"
 export_stage "${DESIGN_DIR}/compact_macro/compact_sense_library.sch" sense "${SENSE_NETLISTS[@]}"
+export_stage "${DESIGN_DIR}/compact_macro/compact_periphery_library.sch" periphery "${PERIPHERY_NETLISTS[@]}"
 
 # Normalize the absolute paths xschem stamps into the block header comments.
-for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}" "${SENSE_NETLISTS[@]}"; do
+for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}" "${SENSE_NETLISTS[@]}" "${PERIPHERY_NETLISTS[@]}"; do
   src="${SCRATCH}/${cell}.spice"
   if [[ ! -f "${src}" ]]; then
     echo "ERROR: klt netlist did not emit ${cell}.spice." >&2
@@ -227,7 +242,7 @@ done
 
 status=0
 mkdir -p "${NETLIST_DIR}"
-for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}" "${SENSE_NETLISTS[@]}"; do
+for cell in "${CELLS[@]}" "${ARRAY_NETLISTS[@]}" "${COMPACT_NETLISTS[@]}" "${SENSE_NETLISTS[@]}" "${PERIPHERY_NETLISTS[@]}"; do
   src="${SCRATCH}/${cell}.spice"
   dst="${NETLIST_DIR}/${cell}.spice"
   if [[ "${CHECK_ONLY}" -eq 1 ]]; then
