@@ -9,8 +9,33 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #994**: refactor(sim): share fleet submission and report persistence between the compact macro drivers
+- **PR #991**: feat(compact-macro): periphery and pad-free macro top schematic (#932)
+- **PR #992**: refactor(sim): share stopped-run finalization between the compact macro yield and disturb recorders
+- **PR #986**: sense(compact-macro): on-macro current-threshold sense path, read margin and read time (#928)
+- **PR #989**: refactor(sim): share saved-deck report loading across the three deck-runner models
+- **Issue #993** (closed): Share compact macro fleet submission and report persistence policy
+- **Issue #932** (closed): Compact macro 8a: periphery and macro top-level schematic (decoders, level shifters, limiter, control)
+- **Issue #990** (closed): Share stopped-run request finalization between compact macro yield and disturb recorders
+- **Issue #928** (closed): Compact macro 6/9: word-parallel on-macro sensing, read margin and retention
+- **Issue #964** (closed): Share saved-deck report loading across the three deck-runner models
+
 ### 2026-12-27
 
+- **PR #988**: evidence(breakdown-detect): extended-ramp fe_lat timing record at 225 settings (#815)
+- **PR #987**: evidence(compact-macro-yield): programming yield against pulse width at 8.09, 8.49 and 8.75 V
+- **PR #985**: evidence(compact-macro-disturb): rerun the unmeasured benches with stocks in one run (#984)
+- **PR #982**: layout(compact-macro): draw, netlist and verify the 64 x 176 cell array (issue #929)
+- **PR #983**: Compact macro 5/9: disturb of unselected cells over a programming session, and soak condition
+- **PR #981**: fix(compact-macro-bias): derive well-table headings from their bench columns
+- **Issue #815** (closed): Breakdown detect 3/7: schematic and netlist, with threshold, latency and assertion time across PVT
+- **Issue #926** (closed): Compact macro 4/9: programming yield against pulse width at 8.09, 8.49 and 8.75 V
+- **Issue #984** (closed): Compact macro disturb: run the unmeasured benches from #927
+- **Issue #929** (closed): Compact macro 7/9: cell-array schematic and layout with DRC and LVS
+- **Issue #927** (closed): Compact macro 5/9: disturb of unselected cells over a programming session, and soak condition
+- **Issue #980** (closed): Derive compact bias well-table headings from their bench columns
 - **PR #978**: sim(compact-macro-bias): stock card completes the 52 cold corners under the step tolerance
 - **PR #975**: Compact macro 4/9: stock card's cold formed-bit fall; 188 measured, 52 still unresolved, held-bench sensitivity
 - **PR #977**: chore: remove unused imports and never-read locals from layout, render and model scripts
@@ -738,11 +763,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #206** (closed): Run 3 test chip: top-level floorplan, instance counts and pad budget
 - **Issue #197** (closed): T1 item 2 (layout, analog): artifact-anchored envelope binding cell_candidate1.gds and its generator
 - **Issue #127** (closed): Measure V_bd and carry Candidates 2 and 3 until then (operator ruling 2026-10-20)
-
-### 2026-10-28
-
-- **PR #200**: feat: cite compound ERC+LVS evidence as 11.analog at klt 0.8.0
-- **Issue #196** (closed): T1 item 11 (Power delivery, analog partition): cite compound ERC+LVS evidence
-- **PR #193**: feat(sim): V_bd sensitivity re-run records and per-candidate comparison
-- **Issue #130** (closed): Re-run program- and read-bias benches with sourced V_bd and compare candidates
 
