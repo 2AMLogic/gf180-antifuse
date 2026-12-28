@@ -70,13 +70,15 @@ C_BL_F = read.C_BL_F
 C_PL_F = 100e-15                              # the parent's plate line capacitance per word
 EDGE_V = 1.5
 T_RD_LIMIT, T_BRY_LIMIT, T_REL_LIMIT = 15e-6, 1e-6, 1e-6
+T_DOUT_LEAD = 50e-9                           # DOUT may change this long before BUSY falls, no more
 T_SU_PROV, T_H_PROV = 100e-9, 20e-9           # organization record section 4.4, provisional
 HIGH_V = 2.0
 #: Ceilings on the protocol's own readings, in V: a breach is a failed check, not device overstress.
 PROTOCOL_MAX = {"pl_idle": 0.3, "pl_u_max": 0.3, "wl_idle": 0.3,
                 **dict.fromkeys(("pl_ign1", "busy_ign1", "rdg_pulse", "busy_bvalid", "pl_bvalid", "busy_skew0",
                                  "pl_skew0", "pl_skew2", "xlok1", "xlok2", "dall_max_1", "doth_max_3",
-                                 "doth_max_5", "doth_max_6", "doth_max_8"), 0.5)}
+                                 "doth_max_5", "doth_max_6", "doth_max_8",
+                                 "busy_ign0", "pl_ign0", "pl_again", "psel_again"), 0.5)}
 #: Screens of bias record section 7 and the sense record's section 6.
 SCREENS = {"nfet_06v0": 6.0, "pfet_06v0": 6.0, "ppolyf_u_1k_6p0": 6.0, "nfet_10v0_asym": 10.0,
            "diode_nw2ps_06v0": 10.0, "diode_dw2ps": 10.0, "cap_mim_2f0_m4m5_noshield": None}
@@ -89,15 +91,19 @@ RD_EDGES = (12.0, 28.0, 48.0, 62.0, 74.0, 86.0, 101.0)
 RD_ENDS = (27.0, 29.0, 57.0, 71.0, 83.0, 95.0, 108.0)
 #: Ignored program requests: PROG while RD is high and held through BUSY falling; PROG with
 #: B = 22 and with B = 31; both strobes together; PROG 20 ns after RD (beyond t_SK).
-PROG_IGNORED = ((28.5, 34.5), (57.5, 58.0), (59.0, 59.5), (97.0, 99.0), (101.02, 102.0))
+PROG_IGNORED = ((26.998, 27.5), (28.5, 34.5), (57.5, 58.0), (59.0, 59.5), (97.0, 99.0), (101.02, 102.0))
 PROG_PULSE = (36.0, 39.5)
+PROG_AGAIN = (39.65, 41.8)                    # a second edge during release: it must bias nothing
+#: PROG rose while RD was high and RD falls 2 ns later (26.998 us, above), and the converse.
+RD_REFUSED = (34.498, 35.2)
 RD_SKEW0 = (97.0, 99.0)
 RD_IN_PULSE = (37.8, 38.5)                    # ignored while BUSY is high: the read path must stay off
 FORM_AT = 37.5                                # 1.5 us into the pulse, after the plate has settled
 T_REL_MAX_US = 6.5                            # PROG falling to the next request
 VPP_OFF, VPP_FLOAT = (72.0, 73.0), 84.0
 END = 112.0
-A_BITS = ((0, A_INTACT), (35.5, A_PROG), (36.5, A_INTACT), (47.5, A_PROG), (61.5, A_INTACT), (73.5, A_PROG))
+A_BITS = ((0, A_INTACT), (35.5, A_PROG), (36.5, A_INTACT), (47.5, A_PROG), (61.5, A_INTACT), (73.5, A_PROG),
+          (85.5, A_INTACT), (95.5, A_PROG))
 B_BITS = ((0, B_SEL), (36.5, B_OTHER), (57.0, 22), (58.5, 31), (60.5, B_SEL))
 # The fleet admits a few launches at a time (the parent's finding).
 IN_FLIGHT = 5
@@ -140,11 +146,11 @@ def stimulus():
                   f"Bb{k} b_{k} 0 V='v(vdd)*v(bk{k})'"]
     strobe = [(0, 0)]
     # RD_SKEW0 and RD_IN_PULSE are ignored, so they are not among the timed reads.
-    for on, off in sorted([*zip(RD_EDGES, RD_ENDS), RD_SKEW0, RD_IN_PULSE]):
+    for on, off in sorted([*zip(RD_EDGES, RD_ENDS), RD_SKEW0, RD_IN_PULSE, RD_REFUSED]):
         strobe += [(on, 0), (on + 5e-3, 1), (off, 1), (off + 5e-3, 0)]
     lines += ["Vrd rd 0 " + pwl(strobe), "Brd rdn 0 V='v(vdd)*v(rd)'"]
     strobe = [(0, 0)]
-    for on, off in sorted(PROG_IGNORED + (PROG_PULSE,)):
+    for on, off in sorted(PROG_IGNORED + (PROG_PULSE, PROG_AGAIN)):
         strobe += [(on, 0), (on + 5e-3, 1), (off, 1), (off + 5e-3, 0)]
     lines += ["Vprog prog 0 " + pwl(strobe), "Bprog progn 0 V='v(vdd)*v(prog)'"]
     lines.append(f"Vgfil gfil 0 {pwl([(0, 0), (FORM_AT, 0), (FORM_AT + 0.01, 1 / RF_TAIL)])}")
@@ -386,8 +392,6 @@ def protocol_probes(measure):
         "Bxlok2 xlok2 0 V='v(rdg)>1 ? v(prel) : 0'",
         "Bdall dall 0 V='" + max_expr([f"v(dout_{k})" for k in range(BITS)]) + "'",
         "Bdoth doth 0 V='" + max_expr([f"v(dout_{k})" for k in range(BITS) if k != B_SEL]) + "'",
-        # DOUT_<B_SEL> while a read runs and before RDY opens the latches (3.6 V otherwise).
-        f"Bdhold dhold 0 V='v(busy)>1 ? (v(rdy)<1 ? v(dout_{B_SEL}) : 3.6) : 3.6'",
         "Bdnew dnew 0 V='v(busy)<1 ? v(dall) : 0'",          # DOUT once BUSY has fallen
     ]
     # Timing.
@@ -397,6 +401,7 @@ def protocol_probes(measure):
                       f"TARG v({targ}) VAL={EDGE_V:g} {targ_ev} TD={td:g}u", unit)
 
     for k, edge in enumerate(RD_EDGES, start=1):
+        tt(f"tbry_{k}", "rdn", "RISE=1", "busy", "RISE=1", edge - 0.1)
         tt(f"trd_{k}", "rdn", "RISE=1", "busy", "FALL=1", edge - 0.1)
     tt("tbry_r", "rdn", "RISE=1", "busy", "RISE=1", RD_EDGES[0] - 0.1)
     tt("tbry_p", "progn", "RISE=1", "busy", "RISE=1", PROG_PULSE[0] - 0.1)
@@ -436,10 +441,16 @@ def protocol_probes(measure):
     measure("xlok2", "MAX v(xlok2)")
     measure("sello_min_pulse", f"MIN v(sello_n) FROM={p0:g}u TO={p1:g}u")
     # DOUT.
+    # DOUT's two changes, each as its lead on the BUSY pin's fall.
+    tt("tdout_rise", f"dout_{B_SEL}", "RISE=1", "busy", "FALL=1", RD_EDGES[2] - 0.1)
+    tt("tdout_fall", f"dout_{B_SEL}", "FALL=1", "busy", "FALL=1", RD_EDGES[3] - 0.1)
+    measure("pl_again", f"MAX v(pl) FROM={PROG_AGAIN[0] + 1.15:g}u TO={PROG_AGAIN[1]:g}u")
+    measure("psel_again", f"MAX v(psel) FROM={PROG_AGAIN[0]:g}u TO={PROG_AGAIN[1]:g}u")
+    measure("busy_ign0", "MAX v(busy) FROM=27u TO=27.9u")
+    measure("pl_ign0", "MAX v(pl) FROM=27u TO=27.9u")
     measure("dall_max_1", "MAX v(dall) FROM=21u TO=47.9u")
     measure(f"dout{B_SEL}_3", f"FIND v(dout_{B_SEL}) AT=56u")
     measure("doth_max_3", "MAX v(doth) FROM=48u TO=61.9u")
-    measure("dhold_min_4", f"MIN v(dhold) FROM={RD_EDGES[3] + 0.1:g}u TO={RD_ENDS[3]:g}u")
     measure("dnew_max_4", f"MAX v(dnew) FROM={RD_EDGES[3] + 0.1:g}u TO=73.9u")
     # The addressed word's selects across the ignored RD and the address change.
     for name, node in (("rowsel_min", f"rowsel_{R_SEL}"), ("gsel_min", f"gsel_{G_SEL}"),
@@ -462,7 +473,7 @@ def protocol_probes(measure):
     measure("vpp_float_v", "FIND v(vpp) AT=85u")
     measure("ivpp_rel", f"FIND i(vfeed) AT={p1 + 7:g}u", "A")
     # The CAS capacitors against the MIM's 6 V.
-    measure("castop_v", "MAX v(cas_Ccastop_ab)")
+    measure("castop_v", "MAX v(cas_Ccastop0_ab)")
     measure("casbot_v", "MAX v(cas_Ccasbot_ab)")
     measure("cas_v", "MAX v(cas)")
     return lines
@@ -471,7 +482,14 @@ def protocol_probes(measure):
 def electrical(v, vdd, vpp):
     """(name, broken) of every electrical check of one corner."""
     tail = f"dout{B_SEL}"
-    checks = [(f"t_RD read {k} over 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in range(1, len(RD_EDGES) + 1)]
+    reads = range(1, len(RD_EDGES) + 1)
+    checks = [(f"t_RD read {k} over 15 us", v[f"trd_{k}"] > T_RD_LIMIT) for k in reads]
+    # BUSY rises after the request and falls after it rose.
+    checks += [(f"BUSY did not rise then fall for read {k}",
+                not 0 < v[f"tbry_{k}"] <= T_BRY_LIMIT or v[f"trd_{k}"] <= v[f"tbry_{k}"]) for k in reads]
+    checks += [("BUSY did not rise then fall for the program pulse", v["tbry_p"] <= 0 or v["trel"] <= 0)]
+    checks += [(f"DOUT did not change just before BUSY fell ({edge})", not 0 <= v[f"tdout_{edge}"] <= T_DOUT_LEAD)
+               for edge in ("rise", "fall")]
     checks += [
         ("the pulse did not reach the plate", v["pl_pulse"] < vpp - 0.7),
         ("the word select rose before PROG", v["sel_before"] > 0.01),
@@ -479,12 +497,11 @@ def electrical(v, vdd, vpp):
          min(v["sel_rise"], v["sel_fall"]) < bench.SELECT_EDGE_NS * 1e-9),
         ("the select-low wired-OR never said low during the pulse", v["sello_min_pulse"] > 0.5),
         ("the programmed bit did not read 1 after the pulse", v[f"{tail}_3"] < HIGH_V),
-        ("the previous word was not held during the intact word's read", v["dhold_min_4"] < HIGH_V),
         ("the intact word did not read all 0", v["dnew_max_4"] > 0.5),
         ("an ignored edge moved the addressed word or bit during the pulse",
          min(v["rowsel_min"], v["gsel_min"], v["bitsel_min"]) < HIGH_V),
         ("the programmed bit did not read 1 with VPP at 0 V", v[f"{tail}_5"] < HIGH_V),
-        ("the programmed bit did not read 1 with VPP floating", v[f"{tail}_6"] < HIGH_V),
+        ("the intact word did not replace the programmed one with VPP floating", v[f"{tail}_6"] > 0.5),
         ("the read after the 20 ns skew was not accepted", v["busy_skew2"] < HIGH_V),
         ("the programmed bit did not read 1 after the 20 ns skew", v[f"{tail}_8"] < HIGH_V),
     ]

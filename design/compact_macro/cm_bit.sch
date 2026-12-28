@@ -56,7 +56,7 @@ C {devices/lab_pin.sym} 520 230 0 1 {name=l11 sig_type=std_logic lab=VSS}
 C {devices/lab_pin.sym} 520 200 0 1 {name=l12 sig_type=std_logic lab=VSS}
 C {symbols/cap_mim_2f0fF.sym} 700 0 0 0 {name=CN
 W=5u
-L=1u
+L=5u
 model=cap_mim_2f0_m4m5_noshield
 spiceprefix=X
 m=1}

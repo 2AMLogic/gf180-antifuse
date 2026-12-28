@@ -41,9 +41,11 @@ def passing_values():
                    "sello_min_pulse": 0.02, "pl_pulse": 8.4, "pl_idle": 0.01, "pl_u_max": 0.07, "wl_idle": 0.0,
                    "pl_ign1": 0.0, "busy_ign1": 0.0, "rdg_pulse": 0.0, "busy_bvalid": 0.0, "pl_bvalid": 0.0,
                    "busy_skew0": 0.0, "pl_skew0": 0.0, "pl_skew2": 0.0, "xlok1": 0.0, "xlok2": 0.0,
-                   "dall_max_1": 0.0, "dout5_3": 3.3, "doth_max_3": 0.0, "dnew_max_4": 0.0, "dhold_min_4": 3.3, "rowsel_min": 3.3, "gsel_min": 3.3,
+                   "dall_max_1": 0.0, "dout5_3": 3.3, "doth_max_3": 0.0, "dnew_max_4": 0.0, "tdout_rise": 5e-9, "tdout_fall": 5e-9, "busy_ign0": 0.0, "pl_ign0": 0.0, "pl_again": 0.0,
+                   "psel_again": 0.0, **{f"tbry_{k}": 5e-9 for k in range(1, 8)},
+                   "rowsel_min": 3.3, "gsel_min": 3.3,
                    "bitsel_min": 3.3, "dout5_5": 3.3,
-                   "doth_max_5": 0.0, "dout5_6": 3.3, "doth_max_6": 0.0, "dout5_8": 3.3, "doth_max_8": 0.0,
+                   "doth_max_5": 0.0, "dout5_6": 0.0, "doth_max_6": 0.0, "dout5_8": 3.3, "doth_max_8": 0.0,
                    "busy_skew2": 3.3, "lat_open_r": 3e-9, "lat_close_r": 11e-9, "lat_open_p": 3e-9,
                    "lat_close_p": 11e-9})
     for k in range(2, len(bench.RD_EDGES) + 1):
@@ -133,6 +135,28 @@ class Design(unittest.TestCase):
         body, _, _ = bench.deck("typical", VARIANT, "local", [27])
         self.assertIn(" 37.8u 0 37.805u 1 ", next(ln for ln in body.splitlines() if ln.startswith("Vrd rd ")))
 
+    def test_structure_check_catches_swapped_address_pins_and_an_undrawable_mim(self):
+        original = check.read
+
+        def swapped(text):
+            out = re.sub(r"(?m)^Xctl [^\n]*(\n\+[^\n]*)*",
+                         lambda m: re.sub(r"\bA_([01])\b", lambda a: f"A_{1 - int(a[1])}", m[0]), text)
+            self.assertNotEqual(out, text)
+            return out
+
+        for block, edit, message in (
+                ("compact_periphery", swapped, "the control's A_0 is on A_1"),
+                ("cm_bit", lambda t: t.replace("c_length=5u", "c_length=1u"), "outside the MIM rule")):
+            check.cache.clear()
+            check.failures.clear()
+            check.read = lambda name, block=block, edit=edit: edit(original(name)) if name == block else original(name)
+            try:
+                self.assertEqual(check.main(), 1, block)
+                self.assertTrue(any(message in f for f in check.failures), check.failures)
+            finally:
+                check.read = original
+                check.cache.clear()
+
     def test_a_drifted_netlist_does_not_consume_the_record_id(self):
         warning = "committed netlists changed since the run: ['x.spice']"
         with mock.patch.object(record, "load", return_value=({}, {}, [], [warning])), \
@@ -150,7 +174,7 @@ class Design(unittest.TestCase):
         bit = (ROOT / "design/netlists/cm_bit.spice").read_text()
         self.assertIn("Xq VDD VSS NB Q cm_inv", bit)                  # Q is the storage node, buffered
         ctl = (ROOT / "design/netlists/compact_control.spice").read_text()
-        for name in ("Xbit_pact", "Xbit_ract", "Xbit_pendp", "Xbit_pendr", "Xbit_rel1"):
+        for name in ("Xbit_pact", "Xbit_ract", "Xbit_pendp", "Xbit_pendr", "Xbit_rel1", "Xbit_end"):
             self.assertIn(f"\n{name} ", ctl)
         self.assertEqual(sum(ln.startswith("Xi_pdp") for ln in ctl.splitlines()), bench_edge_stages())
         self.assertIn("XRsello ", ctl)
@@ -247,7 +271,7 @@ class Deck(unittest.TestCase):
         self.assertEqual(self.limits["s_sel_MNO_ds"], 6.0)
         for name in ("trd_1", "trd_7", "trel", "tbry_p", "lat_close_r", "sel_rise"):
             self.assertEqual(spice[name].count("TD="), 2, spice[name])
-        self.assertIn("MAX v(cas_Ccastop_ab)", spice["castop_v"])
+        self.assertIn("MAX v(cas_Ccastop0_ab)", spice["castop_v"])
         self.assertIn("MAX v(cas_Ccasbot_ab)", spice["casbot_v"])
 
     def test_supplies_are_named_for_klt_and_start_at_zero(self):
@@ -292,6 +316,13 @@ class Grading(unittest.TestCase):
         self.assertIn("the programmed bit did not read 1 after the pulse", rows[1]["failed"])
         self.assertTrue(any("15 us" in f for f in rows[2]["failed"]))
         self.assertTrue(any("under 200 ns" in f for f in rows[3]["failed"]))
+
+    def test_a_busy_fall_before_its_rise_and_a_late_dout_fail(self):
+        _, _, values = self.request()
+        for name, value in (("trd_7", -0.11e-6), ("tbry_3", -1e-9), ("trel", -1e-6), ("tdout_fall", 250e-9),
+                            ("tdout_rise", -1e-9)):
+            broken = [n for n, bad in bench.electrical(dict(values, **{name: value}), 3.3, 8.5) if bad]
+            self.assertEqual(len(broken), 1, (name, broken))
 
     def test_a_repeated_corner_is_refused(self):
         request, limits, values = self.request()

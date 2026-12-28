@@ -337,9 +337,13 @@ Xbit_pendp VDD VSS EDGE_P PEND_P_D PEND_P cm_bit
 Xbit_pendr VDD VSS EDGE_R PEND_R_D PEND_R cm_bit
 Xn_aen VDD VSS ENLB BUSY_I AEN cm_nor2
 Xi_aenb VDD VSS AEN AENB cm_inv
-Xn_ignp VDD VSS BUSY RD IGN_PN cm_nor2
+Xn_seenr VDD VSS RD RD_D SEEN_RN cm_nor2
+Xi_seenr VDD VSS SEEN_RN SEEN_R cm_inv
+Xn_seenp VDD VSS PROG PROG_D SEEN_PN cm_nor2
+Xi_seenp VDD VSS SEEN_PN SEEN_P cm_inv
+Xn_ignp VDD VSS BUSY SEEN_R IGN_PN cm_nor2
 Xi_ignp VDD VSS IGN_PN IGN_P cm_inv
-Xn_ignr VDD VSS BUSY PROG IGN_RN cm_nor2
+Xn_ignr VDD VSS BUSY SEEN_P IGN_RN cm_nor2
 Xi_ignr VDD VSS IGN_RN IGN_R cm_inv
 Xlat_A_0 VDD VSS A_0 AEN AENB LA_0 cm_dlat
 Xlat_A_1 VDD VSS A_1 AEN AENB LA_1 cm_dlat
@@ -380,7 +384,49 @@ Xbit_ract VDD VSS ACC_R RDY_D RACT cm_bit
 Xn_busy VDD VSS PACT RACT BUSY_IN cm_nor2
 Xi_busy VDD VSS BUSY_IN BUSY_I cm_inv
 Xi_busy1 VDD VSS BUSY_I BUSY_B cm_inv
-Xi_busy2 VDD VSS BUSY_B BUSY cm_inv
+Xi_busy2 VDD VSS BUSY_B BUSY_N cm_inv
+Xi_busyd0 VDD VSS BUSY_N busyd_d0 cm_inv
+Xi_busyd1 VDD VSS busyd_d0 busyd_d1 cm_inv
+Xi_busyd2 VDD VSS busyd_d1 busyd_d2 cm_inv
+Xi_busyd3 VDD VSS busyd_d2 busyd_d3 cm_inv
+Xi_busyd4 VDD VSS busyd_d3 busyd_d4 cm_inv
+Xi_busyd5 VDD VSS busyd_d4 busyd_d5 cm_inv
+Xi_busyd6 VDD VSS busyd_d5 busyd_d6 cm_inv
+Xi_busyd7 VDD VSS busyd_d6 busyd_d7 cm_inv
+Xi_busyd8 VDD VSS busyd_d7 busyd_d8 cm_inv
+Xi_busyd9 VDD VSS busyd_d8 busyd_d9 cm_inv
+Xi_busyd10 VDD VSS busyd_d9 busyd_d10 cm_inv
+Xi_busyd11 VDD VSS busyd_d10 busyd_d11 cm_inv
+Xi_busyd12 VDD VSS busyd_d11 busyd_d12 cm_inv
+Xi_busyd13 VDD VSS busyd_d12 busyd_d13 cm_inv
+Xi_busyd14 VDD VSS busyd_d13 busyd_d14 cm_inv
+Xi_busyd15 VDD VSS busyd_d14 busyd_d15 cm_inv
+Xi_busyd16 VDD VSS busyd_d15 busyd_d16 cm_inv
+Xi_busyd17 VDD VSS busyd_d16 busyd_d17 cm_inv
+Xi_busyd18 VDD VSS busyd_d17 busyd_d18 cm_inv
+Xi_busyd19 VDD VSS busyd_d18 busyd_d19 cm_inv
+Xi_busyd20 VDD VSS busyd_d19 busyd_d20 cm_inv
+Xi_busyd21 VDD VSS busyd_d20 busyd_d21 cm_inv
+Xi_busyd22 VDD VSS busyd_d21 busyd_d22 cm_inv
+Xi_busyd23 VDD VSS busyd_d22 busyd_d23 cm_inv
+Xi_busyd24 VDD VSS busyd_d23 busyd_d24 cm_inv
+Xi_busyd25 VDD VSS busyd_d24 busyd_d25 cm_inv
+Xi_busyd26 VDD VSS busyd_d25 busyd_d26 cm_inv
+Xi_busyd27 VDD VSS busyd_d26 busyd_d27 cm_inv
+Xi_busyd28 VDD VSS busyd_d27 busyd_d28 cm_inv
+Xi_busyd29 VDD VSS busyd_d28 busyd_d29 cm_inv
+Xi_busyd30 VDD VSS busyd_d29 busyd_d30 cm_inv
+Xi_busyd31 VDD VSS busyd_d30 busyd_d31 cm_inv
+Xi_busyd32 VDD VSS busyd_d31 busyd_d32 cm_inv
+Xi_busyd33 VDD VSS busyd_d32 busyd_d33 cm_inv
+Xi_busyd34 VDD VSS busyd_d33 busyd_d34 cm_inv
+Xi_busyd35 VDD VSS busyd_d34 busyd_d35 cm_inv
+Xi_busyd36 VDD VSS busyd_d35 busyd_d36 cm_inv
+Xi_busyd37 VDD VSS busyd_d36 busyd_d37 cm_inv
+Xi_busyd38 VDD VSS busyd_d37 busyd_d38 cm_inv
+Xi_busyd39 VDD VSS busyd_d38 BUSY_D cm_inv
+Xn_busyo VDD VSS BUSY_N BUSY_D BUSYN cm_nor2
+Xi_busyo VDD VSS BUSYN BUSY cm_inv
 Xi_ractb VDD VSS RACT RACTB cm_inv
 Xn_pb VDD VSS PACT RACTB PBB cm_nand2
 Xi_pb VDD VSS PBB PB cm_inv
@@ -394,11 +440,14 @@ Xi_d1_m VDD VSS d1_rc d1_mb cm_inv
 Xi_d1_o VDD VSS d1_mb PREL_D cm_inv
 Xi_sello VDD VSS SELLO_N SELLO_B cm_inv
 Xi_sello2 VDD VSS SELLO_B SEL_LO cm_inv
-Xn_rel1 VDD VSS PREL_D PROGB SEL_LO REL1_N cm_nand3
+Xn_end VDD VSS PROG PACTB END_S cm_nor2
+Xbit_end VDD VSS END_S PACTB ENDED cm_bit
+Xi_endb VDD VSS ENDED ENDEDB cm_inv
+Xn_rel1 VDD VSS PREL_D ENDED SEL_LO REL1_N cm_nand3
 Xi_rel1 VDD VSS REL1_N REL1_S cm_inv
 Xi_pactb VDD VSS PACT PACTB cm_inv
 Xbit_rel1 VDD VSS REL1_S PACTB REL1 cm_bit
-Xn_psel VDD VSS PROG PREL_D PSELB cm_nand2
+Xn_psel VDD VSS PROG PREL_D ENDEDB PSELB cm_nand3
 Xi_psel VDD VSS PSELB PSEL cm_inv
 Xn_rpor VDD VSS RACT PSEL RPORN cm_nor2
 Xi_rpor VDD VSS RPORN RPOR cm_inv
@@ -409,26 +458,48 @@ Xi_rdg2 VDD VSS RDG_B RDG cm_inv
 XRsello SELLO_N VDD VSS ppolyf_u_1k_6p0 r_width=1u r_length=200u m=1
 Xn_den VDD VSS RACT RDY DENB cm_nand2
 Xi_den VDD VSS DENB DEN cm_inv
-Xdl_0 VDD VSS DO_0 DEN DENB DOUT_0 cm_dlat
-Xdl_1 VDD VSS DO_1 DEN DENB DOUT_1 cm_dlat
-Xdl_2 VDD VSS DO_2 DEN DENB DOUT_2 cm_dlat
-Xdl_3 VDD VSS DO_3 DEN DENB DOUT_3 cm_dlat
-Xdl_4 VDD VSS DO_4 DEN DENB DOUT_4 cm_dlat
-Xdl_5 VDD VSS DO_5 DEN DENB DOUT_5 cm_dlat
-Xdl_6 VDD VSS DO_6 DEN DENB DOUT_6 cm_dlat
-Xdl_7 VDD VSS DO_7 DEN DENB DOUT_7 cm_dlat
-Xdl_8 VDD VSS DO_8 DEN DENB DOUT_8 cm_dlat
-Xdl_9 VDD VSS DO_9 DEN DENB DOUT_9 cm_dlat
-Xdl_10 VDD VSS DO_10 DEN DENB DOUT_10 cm_dlat
-Xdl_11 VDD VSS DO_11 DEN DENB DOUT_11 cm_dlat
-Xdl_12 VDD VSS DO_12 DEN DENB DOUT_12 cm_dlat
-Xdl_13 VDD VSS DO_13 DEN DENB DOUT_13 cm_dlat
-Xdl_14 VDD VSS DO_14 DEN DENB DOUT_14 cm_dlat
-Xdl_15 VDD VSS DO_15 DEN DENB DOUT_15 cm_dlat
-Xdl_16 VDD VSS DO_16 DEN DENB DOUT_16 cm_dlat
-Xdl_17 VDD VSS DO_17 DEN DENB DOUT_17 cm_dlat
-Xdl_18 VDD VSS DO_18 DEN DENB DOUT_18 cm_dlat
-Xdl_19 VDD VSS DO_19 DEN DENB DOUT_19 cm_dlat
-Xdl_20 VDD VSS DO_20 DEN DENB DOUT_20 cm_dlat
-Xdl_21 VDD VSS DO_21 DEN DENB DOUT_21 cm_dlat
+Xdl_0 VDD VSS DO_0 DEN DENB DHOLD_0 cm_dlat
+Xdo_0 VDD VSS DHOLD_0 BUSY_B BUSY_I DOUT_0 cm_dlat
+Xdl_1 VDD VSS DO_1 DEN DENB DHOLD_1 cm_dlat
+Xdo_1 VDD VSS DHOLD_1 BUSY_B BUSY_I DOUT_1 cm_dlat
+Xdl_2 VDD VSS DO_2 DEN DENB DHOLD_2 cm_dlat
+Xdo_2 VDD VSS DHOLD_2 BUSY_B BUSY_I DOUT_2 cm_dlat
+Xdl_3 VDD VSS DO_3 DEN DENB DHOLD_3 cm_dlat
+Xdo_3 VDD VSS DHOLD_3 BUSY_B BUSY_I DOUT_3 cm_dlat
+Xdl_4 VDD VSS DO_4 DEN DENB DHOLD_4 cm_dlat
+Xdo_4 VDD VSS DHOLD_4 BUSY_B BUSY_I DOUT_4 cm_dlat
+Xdl_5 VDD VSS DO_5 DEN DENB DHOLD_5 cm_dlat
+Xdo_5 VDD VSS DHOLD_5 BUSY_B BUSY_I DOUT_5 cm_dlat
+Xdl_6 VDD VSS DO_6 DEN DENB DHOLD_6 cm_dlat
+Xdo_6 VDD VSS DHOLD_6 BUSY_B BUSY_I DOUT_6 cm_dlat
+Xdl_7 VDD VSS DO_7 DEN DENB DHOLD_7 cm_dlat
+Xdo_7 VDD VSS DHOLD_7 BUSY_B BUSY_I DOUT_7 cm_dlat
+Xdl_8 VDD VSS DO_8 DEN DENB DHOLD_8 cm_dlat
+Xdo_8 VDD VSS DHOLD_8 BUSY_B BUSY_I DOUT_8 cm_dlat
+Xdl_9 VDD VSS DO_9 DEN DENB DHOLD_9 cm_dlat
+Xdo_9 VDD VSS DHOLD_9 BUSY_B BUSY_I DOUT_9 cm_dlat
+Xdl_10 VDD VSS DO_10 DEN DENB DHOLD_10 cm_dlat
+Xdo_10 VDD VSS DHOLD_10 BUSY_B BUSY_I DOUT_10 cm_dlat
+Xdl_11 VDD VSS DO_11 DEN DENB DHOLD_11 cm_dlat
+Xdo_11 VDD VSS DHOLD_11 BUSY_B BUSY_I DOUT_11 cm_dlat
+Xdl_12 VDD VSS DO_12 DEN DENB DHOLD_12 cm_dlat
+Xdo_12 VDD VSS DHOLD_12 BUSY_B BUSY_I DOUT_12 cm_dlat
+Xdl_13 VDD VSS DO_13 DEN DENB DHOLD_13 cm_dlat
+Xdo_13 VDD VSS DHOLD_13 BUSY_B BUSY_I DOUT_13 cm_dlat
+Xdl_14 VDD VSS DO_14 DEN DENB DHOLD_14 cm_dlat
+Xdo_14 VDD VSS DHOLD_14 BUSY_B BUSY_I DOUT_14 cm_dlat
+Xdl_15 VDD VSS DO_15 DEN DENB DHOLD_15 cm_dlat
+Xdo_15 VDD VSS DHOLD_15 BUSY_B BUSY_I DOUT_15 cm_dlat
+Xdl_16 VDD VSS DO_16 DEN DENB DHOLD_16 cm_dlat
+Xdo_16 VDD VSS DHOLD_16 BUSY_B BUSY_I DOUT_16 cm_dlat
+Xdl_17 VDD VSS DO_17 DEN DENB DHOLD_17 cm_dlat
+Xdo_17 VDD VSS DHOLD_17 BUSY_B BUSY_I DOUT_17 cm_dlat
+Xdl_18 VDD VSS DO_18 DEN DENB DHOLD_18 cm_dlat
+Xdo_18 VDD VSS DHOLD_18 BUSY_B BUSY_I DOUT_18 cm_dlat
+Xdl_19 VDD VSS DO_19 DEN DENB DHOLD_19 cm_dlat
+Xdo_19 VDD VSS DHOLD_19 BUSY_B BUSY_I DOUT_19 cm_dlat
+Xdl_20 VDD VSS DO_20 DEN DENB DHOLD_20 cm_dlat
+Xdo_20 VDD VSS DHOLD_20 BUSY_B BUSY_I DOUT_20 cm_dlat
+Xdl_21 VDD VSS DO_21 DEN DENB DHOLD_21 cm_dlat
+Xdo_21 VDD VSS DHOLD_21 BUSY_B BUSY_I DOUT_21 cm_dlat
 .ends

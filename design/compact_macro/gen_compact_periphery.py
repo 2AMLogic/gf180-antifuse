@@ -60,7 +60,7 @@ W_N, W_P, L_N, L_P = "2u", "4u", "0.70u", "0.55u"
 W_B, W_BN = "4u", "4u"
 # The keeper inverter: weak enough for the set and reset devices to override.
 WK_N, WK_P, LK_N, LK_P = "1u", "2u", "2.0u", "1.5u"
-C_BIT = ("5u", "1u")                           # 10 fF MIM: the bit's power-up state
+C_BIT = ("5u", "5u")                           # 50 fF MIM, the PDK's least area: the power-up state
 # The slew-limited stage that drives a word select: both edges not faster than the
 # bias record's 200 ns at the fast corner (sim/compact-macro-periphery measures it).
 WS_N, WS_P, LS_N, LS_P = "0.5u", "0.5u", "32u", "16u"
@@ -69,6 +69,7 @@ C_SEL = ("5u", "10u")                          # 100 fF MIM on the word-select n
 # corner, long after a strobe's own edge has settled and before the pending bit's
 # decision is made.
 EDGE_STAGES, PEND_STAGES = 40, 80
+BUSY_STAGES = 40                               # BUSY pin fall behind the DOUT update
 # The program sequence's two delays: poly resistor and MIM capacitor, so they do
 # not scale with the logic. R x C = 300 ns and 3.6 us; the inverter trips at VDD/2.
 D1_R, D1_C = "300u", ("15u", "33u")            # clamp release -> word select: 1 pF, 300 ns
@@ -89,7 +90,8 @@ MID_WELL = ("4.46u", "33.56u")                 # 149.72 um^2, 76.04 um
 PLATE_WELL = ("5.16u", "194.9u")               # 1.0e-9, 400 um
 # CAS divider: four 300 sections, 30 pF and 10 pF MIM (2 fF/um^2).
 RAIL_L = 300
-C_CAS_TOP, C_CAS_BOT = ("300u", "50u"), ("100u", "50u")
+# The upper 30 pF is two units: one MIM device is at most 10,000 um^2 (MIMTM.8b).
+C_CAS_TOP, C_CAS_BOT = ("150u", "50u"), ("100u", "50u")
 # The wired-OR of the pre-drivers' "a word select is high": its pull-up.
 SELLO_R = "200u"
 # The bit line driver's devices (bias record section 2, "BL").
@@ -548,13 +550,14 @@ def gen_cas() -> tuple[str, str]:
         "cannot charge 512 cascode gates and MID wells during a ramp.",
         "",
         "The capacitors are the PDK's 2 fF/um^2 MIM, cap_mim_2f0_m4m5_noshield,",
-        "15,000 and 10,000 um^2. The model file states that device usable up to",
+        "two units of 7,500 and one of 5,000 um^2. The model file states that device usable up to",
         "6 V across it; sim/compact-macro-periphery reports the voltage each sees.",
         "Extracted values and the parasitic capacitances beside them are #931's.",
     ]
     s = Sch(c, flip_right_labels=True)
     chain(s, "Rrail", ["VPP", "R1", "CAS", "R3", "VSS"], RAIL_L, 400, 0, "VDD")
-    s.cap(MIM_SYM, "Ccastop", 400, -400, *C_CAS_TOP, "VPP", "CAS", model=MIM)
+    s.cap(MIM_SYM, "Ccastop0", 400, -400, *C_CAS_TOP, "VPP", "CAS", model=MIM)
+    s.cap(MIM_SYM, "Ccastop1", 550, -400, *C_CAS_TOP, "VPP", "CAS", model=MIM)
     s.cap(MIM_SYM, "Ccasbot", 700, -400, *C_CAS_BOT, "CAS", "VSS", model=MIM)
     for i, (k, n) in enumerate((("ipin", "VDD"), ("ipin", "VSS"), ("ipin", "VPP"))):
         s.port(k, n, -100, 300 + 40 * i)
@@ -587,7 +590,8 @@ def gen_control() -> tuple[str, str]:
         "accepted if its latched ignore flag is low and, for PROG, BVALID from the",
         "latched B is high: PACT or RACT sets and BUSY = PACT or RACT rises within",
         "t_BRY. A strobe held high gives one pulse only, so it starts nothing when",
-        "BUSY falls. The address and B latches are held shut while BUSY is high, so",
+        "BUSY falls. An ignore flag sees the other strobe as it is and as it was one",
+        "latch window earlier. The address and B latches are held shut while BUSY is high, so",
         "an ignored edge cannot move the running operation's address.",
         "Two edges inside one latch window latch both ignore flags and",
         "neither is accepted; the second of two edges farther apart sees the first",
@@ -595,12 +599,13 @@ def gen_control() -> tuple[str, str]:
         "",
         "Program sequence, PSEL and PREL. PREL = PACT and not RACT and not REL1:",
         "the plate clamp of the addressed word is released and the inhibit networks",
-        "of its 21 other columns are on. PSEL = PROG and PREL_D, PREL delayed by",
+        "of its 21 other columns are on. PSEL = PROG and PREL_D and not ENDED, PREL_D being PREL delayed by",
         "300 ns of poly and MIM: the word select follows, through its slew-limited",
         "stage, only while PROG is high. The cell is biased only while PROG is high",
-        "and the bias is over before BUSY falls.",
+        "and the bias is over before BUSY falls. ENDED sets at PROG's first fall",
+        "in the operation, so a later PROG edge cannot bias the word again.",
         "",
-        "Release. When PROG is low and SELLO_N (pulled up here) says every word select is low, REL1",
+        "Release. When ENDED and SELLO_N (pulled up here) says every word select is low, REL1",
         "sets: PREL falls, so the plate is clamped and the bit lines return to idle",
         "after the word line is cleared (CLEAR follows RPOR). REL1 through 3.6 us of",
         "poly and MIM resets PACT, and BUSY falls: t_REL. The delays are RC, not",
@@ -614,7 +619,9 @@ def gen_control() -> tuple[str, str]:
         "transparent; 300 ns of RC after it RACT resets, BUSY falls and RDG",
         "releases the switches. The RC is discharged as soon as RDY falls, so the",
         "next request is not held off. DOUT then holds the word until the",
-        "next read completes; a program pulse never opens the DOUT latches.",
+        "next read completes; a program pulse never opens the DOUT latches. A",
+        "second latch stage passes the word to DOUT only when the operation ends,",
+        "and the BUSY pin falls 40 inverter delays after that.",
         "",
         "Power-up. Every state bit (PACT, RACT, PEND_P, PEND_R, REL1) is a cm_bit:",
         "its capacitor node is discharged at power-up, so all are reset with both",
@@ -668,8 +675,12 @@ def gen_control() -> tuple[str, str]:
     cell(s, "cm_nor2", "Xn_aen", *pl.slot(), VDD="VDD", VSS="VSS", A="ENLB", B="BUSY_I", Z="AEN")
     inv("aenb", "AEN", "AENB")
     # The latches: address, B and the ignore flags, then DOUT.
-    or2("ignp", "BUSY", "RD", "IGN_P")
-    or2("ignr", "BUSY", "PROG", "IGN_R")
+    # The other strobe now, or one edge-pulse width ago: the latches close that long after
+    # the request edge, so a strobe that was high at the edge and fell since is still seen.
+    or2("seenr", "RD", "RD_D", "SEEN_R")
+    or2("seenp", "PROG", "PROG_D", "SEEN_P")
+    or2("ignp", "BUSY", "SEEN_R", "IGN_P")
+    or2("ignr", "BUSY", "SEEN_P", "IGN_R")
     for i, n in enumerate([f"A_{k}" for k in range(9)] + [f"B_{k}" for k in range(5)] + ["IGN_P", "IGN_R"]):
         out = {"IGN_P": "LIGN_P", "IGN_R": "LIGN_R"}.get(n, "L" + n)
         # The address and B latches stay shut while an operation runs, so an ignored edge
@@ -691,7 +702,11 @@ def gen_control() -> tuple[str, str]:
     # BUSY and the program phases.
     or2("busy", "PACT", "RACT", "BUSY_I")
     inv("busy1", "BUSY_I", "BUSY_B")
-    inv("busy2", "BUSY_B", "BUSY")
+    # The BUSY pin falls BUSY_STAGES inverters after the operation ends, so the DOUT output
+    # latches have passed the new word on by then.
+    inv("busy2", "BUSY_B", "BUSY_N")
+    delay("busyd", "BUSY_N", "BUSY_D", BUSY_STAGES)
+    or2("busyo", "BUSY_N", "BUSY_D", "BUSY")
     inv("ractb", "RACT", "RACTB")
     cell(s, "cm_nand2", "Xn_pb", *pl.slot(), VDD="VDD", VSS="VSS", A="PACT", B="RACTB", Z="PBB")
     inv("pb", "PBB", "PB")
@@ -701,12 +716,17 @@ def gen_control() -> tuple[str, str]:
     rc("d1", "PREL", "PREL_D", D1_R, D1_C)
     inv("sello", "SELLO_N", "SELLO_B")
     inv("sello2", "SELLO_B", "SEL_LO")
-    cell(s, "cm_nand3", "Xn_rel1", *pl.slot(), VDD="VDD", VSS="VSS", A="PREL_D", B="PROGB", C="SEL_LO",
+    # The accepted pulse ends at PROG's first fall: no later edge can select the word again.
+    cell(s, "cm_nor2", "Xn_end", *pl.slot(), VDD="VDD", VSS="VSS", A="PROG", B="PACTB", Z="END_S")
+    bit("end", SET="END_S", RST="PACTB", Q="ENDED")
+    inv("endb", "ENDED", "ENDEDB")
+    cell(s, "cm_nand3", "Xn_rel1", *pl.slot(), VDD="VDD", VSS="VSS", A="PREL_D", B="ENDED", C="SEL_LO",
          Z="REL1_N")
     inv("rel1", "REL1_N", "REL1_S")
     inv("pactb", "PACT", "PACTB")
     bit("rel1", SET="REL1_S", RST="PACTB", Q="REL1")
-    cell(s, "cm_nand2", "Xn_psel", *pl.slot(), VDD="VDD", VSS="VSS", A="PROG", B="PREL_D", Z="PSELB")
+    cell(s, "cm_nand3", "Xn_psel", *pl.slot(), VDD="VDD", VSS="VSS", A="PROG", B="PREL_D", C="ENDEDB",
+         Z="PSELB")
     inv("psel", "PSELB", "PSEL")
     or2("rpor", "RACT", "PSEL", "RPOR")
     inv("pinh", "PREL", "PINHB")
@@ -720,7 +740,10 @@ def gen_control() -> tuple[str, str]:
     inv("den", "DENB", "DEN")
     for b in range(BITS):
         cell(s, "cm_dlat", f"Xdl_{b}", *pl.slot(), VDD="VDD", VSS="VSS", D=f"DO_{b}", EN="DEN", ENB="DENB",
-             Q=f"DOUT_{b}")
+             Q=f"DHOLD_{b}")
+        # The output stage passes the captured word on only once the operation has ended.
+        cell(s, "cm_dlat", f"Xdo_{b}", *pl.slot(), VDD="VDD", VSS="VSS", D=f"DHOLD_{b}", EN="BUSY_B",
+             ENB="BUSY_I", Q=f"DOUT_{b}")
     for i, (n, d) in enumerate(CTL_LEFT):
         s.port({"in": "ipin", "iopin": "iopin"}[d], n, -200, 8000 + 40 * i)
     for i, (k, n) in enumerate((("opin", n) for n, _ in CTL_RIGHT)):

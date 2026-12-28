@@ -350,6 +350,12 @@ def check_decode():
     for pin in [p for p in ports if p.startswith(("ROWSEL_", "GSEL_", "BITSEL_"))]:
         if dec.get(pin) != pin:
             fail(f"{PER}: the decode's {pin} drives {dec.get(pin)}")
+    # ... and every address and data pin of the control is on the net of its own name.
+    for pin in ([f"A_{i}" for i in range(9)] + [f"B_{i}" for i in range(5)] + [f"LA_{i}" for i in range(9)] +
+                [f"LB_{i}" for i in range(5)] + [f"DOUT_{i}" for i in range(BITS)] +
+                [f"DO_{i}" for i in range(BITS)]):
+        if ctl.get(pin) != pin:
+            fail(f"{PER}: the control's {pin} is on {ctl.get(pin)}")
     for i in range(9):
         if dec.get(f"LA_{i}") != ctl.get(f"LA_{i}") or dec.get(f"LA_{i}") is None:
             fail(f"{PER}: LA_{i} is not from the control's latches")
@@ -474,12 +480,23 @@ def check_cas(spec):
                 or num(got.get("r_length")) != float(rail):
             fail(f"{CAS}: Rrail{i} is {c[:5] if c else None}, expected {m} {p} VDD {rail}u")
     top, bot = spec["cas"]
-    for name, nodes, pf in (("Ccastop", ["VPP", "CAS"], int(top)), ("Ccasbot", ["CAS", "VSS"], int(bot))):
+    for name, nodes, pf in (("Ccastop0", ["VPP", "CAS"], int(top) / 2), ("Ccastop1", ["VPP", "CAS"], int(top) / 2), ("Ccasbot", ["CAS", "VSS"], int(bot))):
         c = x.get(name.lower())
         got = kv(c[4:]) if c else {}
         area = float(got.get("c_width", "0u")[:-1]) * float(got.get("c_length", "0u")[:-1])
         if c is None or c[1:3] != nodes or c[3].lower() != "cap_mim_2f0_m4m5_noshield" or abs(area * 2e-15 - pf * 1e-12) > 0.05 * pf * 1e-12:
             fail(f"{CAS}: {name} is {c[:4] if c else None} {got}, expected {nodes} on the 2 fF/um^2 MIM at {pf} pF")
+
+
+def check_mim_areas():
+    """Every MIM device is drawable: 25 to 10,000 um^2 (rules MIMTM.8a and 8b)."""
+    for name in ("cm_bit", "cm_slew", "compact_cas", "compact_control"):
+        for card in (fields(ln) for ln in subckt(name)[1]):
+            if card and "cap_mim_2f0_m4m5_noshield" in card:
+                got = kv(card)
+                area = num(got.get("c_width")) * num(got.get("c_length"))
+                if not 25 <= area <= 10000:
+                    fail(f"{name}: {card[0]} is {area:g} um^2, outside the MIM rule's 25 to 10,000")
 
 
 def check_predecoder(spec):
@@ -536,11 +553,12 @@ def check_control():
         if dlat.get(f"B_{i}") != f"LB_{i}":
             fail(f"{CTL}: B_{i} is not latched onto LB_{i}")
     for i in range(BITS):
-        if dlat.get(f"DO_{i}") != f"DOUT_{i}":
-            fail(f"{CTL}: DO_{i} is not held onto DOUT_{i} by a latch")
+        if dlat.get(f"DO_{i}") != f"DHOLD_{i}" or dlat.get(f"DHOLD_{i}") != f"DOUT_{i}":
+            fail(f"{CTL}: DO_{i} is not held onto DOUT_{i} through its capture and output latches")
     for c in latches:
         data, got = c[3], (c[4], c[5])
         want_en = ("DEN", "DENB") if data.startswith("DO_") else \
+            ("BUSY_B", "BUSY_I") if data.startswith("DHOLD_") else \
             ("ENL", "ENLB") if data.startswith("IGN_") else ("AEN", "AENB")
         if got != want_en:
             fail(f"{CTL}: latch {c[0]} holds {data} but takes {got[0]}/{got[1]}, expected {want_en[0]}/{want_en[1]}")
@@ -555,7 +573,7 @@ def check_control():
     bits = {k: c for k, c in by_name(CTL).items() if c[-1].lower() == "cm_bit"}
     want = {"xbit_pendp": ("EDGE_P", "PEND_P_D", "PEND_P"), "xbit_pendr": ("EDGE_R", "PEND_R_D", "PEND_R"),
             "xbit_pact": ("ACC_P", "REL3", "PACT"), "xbit_ract": ("ACC_R", "RDY_D", "RACT"),
-            "xbit_rel1": ("REL1_S", "PACTB", "REL1")}
+            "xbit_rel1": ("REL1_S", "PACTB", "REL1"), "xbit_end": ("END_S", "PACTB", "ENDED")}
     for name, (s, r, q) in want.items():
         c = bits.get(name)
         if c is None or c[3:6] != [s, r, q]:
@@ -566,14 +584,14 @@ def check_control():
     # gate of the block a known function, the outputs are re-derived from the state bits.
     nets = {"BUSY": 0, "SELLO_N": 1}
     gates = {c[0].lower(): c for c in calls(CTL) if c[-1].lower() in GATES}
-    # PREL = PACT and not RACT and not REL1; PSEL = PROG and PREL_D; BUSY = PACT or RACT.
+    # PREL = PACT and not RACT and not REL1; PSEL = PROG and PREL_D and not ENDED.
     def expect(label, net, value):
         if nets.get(net) != value:
             fail(f"{CTL}: {label}: {net} = {nets.get(net)}, expected {value}")
-    for pact, ract, rel1, prog, prel_d in ((0, 0, 0, 0, 0), (1, 0, 0, 0, 0), (1, 0, 0, 1, 1), (1, 0, 1, 0, 1),
-                                           (1, 1, 0, 1, 1), (0, 1, 0, 1, 0)):
-        nets.update({"PACT": pact, "RACT": ract, "REL1": rel1, "PROG": prog, "PREL_D": prel_d})
-        for _ in range(60):
+    for pact, ract, rel1, prog, prel_d, ended in ((0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0), (1, 0, 0, 1, 1, 0), (1, 0, 1, 0, 1, 1),
+                                           (1, 1, 0, 1, 1, 0), (0, 1, 0, 1, 0, 0), (1, 0, 0, 1, 1, 1)):
+        nets.update({"PACT": pact, "RACT": ract, "REL1": rel1, "PROG": prog, "PREL_D": prel_d, "ENDED": ended})
+        for _ in range(120):
             changed = False
             for name, c in gates.items():
                 p, fn = GATES[c[-1].lower()]
@@ -586,9 +604,11 @@ def check_control():
             if not changed:
                 break
         expect(f"PACT {pact} RACT {ract} REL1 {rel1} PROG {prog}", "PREL", pact and not ract and not rel1)
-        expect(f"PACT {pact} RACT {ract} REL1 {rel1} PROG {prog} PREL_D {prel_d}", "PSEL", prog and prel_d)
+        expect(f"PACT {pact} RACT {ract} REL1 {rel1} PROG {prog} PREL_D {prel_d} ENDED {ended}", "PSEL",
+               prog and prel_d and not ended)
         expect(f"PACT {pact} RACT {ract}", "BUSY", pact or ract)
-        expect(f"PACT {pact} RACT {ract} PROG {prog} PREL_D {prel_d}", "RPOR", ract or (prog and prel_d))
+        expect(f"PACT {pact} RACT {ract} PROG {prog} PREL_D {prel_d} ENDED {ended}", "RPOR",
+               ract or (prog and prel_d and not ended))
     # The wired-OR pull-up and the edge delay lines.
     res = [c for c in (fields(ln) for ln in subckt(CTL)[1]) if c and c[0].lower().startswith("xr")]
     if not any(sorted(c[1:4]) == sorted(["VDD", "SELLO_N", "VSS"]) for c in res):
@@ -645,6 +665,7 @@ def main() -> int:
     check_word_driver(spec)
     check_bl_driver(spec)
     check_cas(spec)
+    check_mim_areas()
     check_control()
     for msg in failures:
         print("FAIL:", msg)

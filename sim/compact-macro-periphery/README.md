@@ -19,6 +19,8 @@ say:
 - whether a program pulse leaves `DOUT` alone, whether the addressed cell keeps
   the pulse when `A` and `B` change during it, and whether the array is ever
   program-biased while a read path is enabled;
+- that `BUSY` rises and then falls for every timed request, and that `DOUT`
+  changes no more than 50 ns before `BUSY` falls;
 - `t_RD` over seven reads including the first from powered idle, `t_BRY`,
   `t_REL`, the latch window that is `t_SU`, `t_H` and `t_SK`, against the
   provisional values of section 4.4;
@@ -66,20 +68,23 @@ full macro's extracted timing (#931).
 | Time | Event |
 |---|---|
 | 12 | `RD`: the first read, of an intact word (row 22, group 2); `BUSY` must fall within 15 µs |
+| 26.998 | `PROG` raised as `RD`, high since 12, falls 2 ns later (27): ignored |
 | 28, 28.5, 29 | `RD` accepted; `PROG` raised while `RD` is high and held to 34.5, past `BUSY` falling: ignored |
 | 35.5 | `A` = row 21, group 5; `B` = 5 |
 | 36 | `PROG` accepted: plate released at once, word select through its slew-limited stage |
+| 34.498 | `RD` raised as `PROG` falls 2 ns later (34.5): ignored |
 | 36.5 | `A` and `B` changed during the pulse |
 | 37.5 | the addressed filament formed at 3.75σ (138 kΩ) |
 | 37.8 | `RD` raised during the pulse: ignored, and `RDG` must stay low |
 | 39.5 | `PROG` falls: `t_REL` to `BUSY` low |
+| 39.65 → 41.8 | a second `PROG` pulse during release: no select, plate not re-biased |
 | 48 | `RD`: `DOUT` = bit 5 |
 | 57.5, 59 | `PROG` with `B` = 22, then with `B` = 31: `BUSY` must stay low |
 | 62 | `RD` of the intact word: `DOUT` = 0 |
 | 72 → 73 | `VPP` to 0 V |
 | 74 | `RD` of the programmed word with `VPP` at 0 V |
 | 84 | `VPP` disconnected (the bleeder discharges the pin) |
-| 86 | `RD` with `VPP` floating |
+| 86 | `RD` of the intact word with `VPP` floating: `DOUT` = 0, replacing the programmed word |
 | 97 | `PROG` and `RD` rise together: neither accepted |
 | 101, 101.02 | `RD` then `PROG` 20 ns later: the read accepted, `PROG` ignored |
 | 112 | end |

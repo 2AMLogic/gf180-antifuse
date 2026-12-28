@@ -14,7 +14,8 @@ v {xschem version=3.4.7 file_version=1.2
 * accepted if its latched ignore flag is low and, for PROG, BVALID from the
 * latched B is high: PACT or RACT sets and BUSY = PACT or RACT rises within
 * t_BRY. A strobe held high gives one pulse only, so it starts nothing when
-* BUSY falls. The address and B latches are held shut while BUSY is high, so
+* BUSY falls. An ignore flag sees the other strobe as it is and as it was one
+* latch window earlier. The address and B latches are held shut while BUSY is high, so
 * an ignored edge cannot move the running operation's address.
 * Two edges inside one latch window latch both ignore flags and
 * neither is accepted; the second of two edges farther apart sees the first
@@ -22,12 +23,13 @@ v {xschem version=3.4.7 file_version=1.2
 *
 * Program sequence, PSEL and PREL. PREL = PACT and not RACT and not REL1:
 * the plate clamp of the addressed word is released and the inhibit networks
-* of its 21 other columns are on. PSEL = PROG and PREL_D, PREL delayed by
+* of its 21 other columns are on. PSEL = PROG and PREL_D and not ENDED, PREL_D being PREL delayed by
 * 300 ns of poly and MIM: the word select follows, through its slew-limited
 * stage, only while PROG is high. The cell is biased only while PROG is high
-* and the bias is over before BUSY falls.
+* and the bias is over before BUSY falls. ENDED sets at PROG's first fall
+* in the operation, so a later PROG edge cannot bias the word again.
 *
-* Release. When PROG is low and SELLO_N (pulled up here) says every word select is low, REL1
+* Release. When ENDED and SELLO_N (pulled up here) says every word select is low, REL1
 * sets: PREL falls, so the plate is clamped and the bit lines return to idle
 * after the word line is cleared (CLEAR follows RPOR). REL1 through 3.6 us of
 * poly and MIM resets PACT, and BUSY falls: t_REL. The delays are RC, not
@@ -41,7 +43,9 @@ v {xschem version=3.4.7 file_version=1.2
 * transparent; 300 ns of RC after it RACT resets, BUSY falls and RDG
 * releases the switches. The RC is discharged as soon as RDY falls, so the
 * next request is not held off. DOUT then holds the word until the
-* next read completes; a program pulse never opens the DOUT latches.
+* next read completes; a program pulse never opens the DOUT latches. A
+* second latch stage passes the word to DOUT only when the operation ends,
+* and the BUSY pin falls 40 inverter delays after that.
 *
 * Power-up. Every state bit (PACT, RACT, PEND_P, PEND_R, REL1) is a cm_bit:
 * its capacitor node is discharged at power-up, so all are reset with both

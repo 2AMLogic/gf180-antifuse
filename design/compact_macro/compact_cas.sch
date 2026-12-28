@@ -11,7 +11,7 @@ v {xschem version=3.4.7 file_version=1.2
 * cannot charge 512 cascode gates and MID wells during a ramp.
 *
 * The capacitors are the PDK's 2 fF/um^2 MIM, cap_mim_2f0_m4m5_noshield,
-* 15,000 and 10,000 um^2. The model file states that device usable up to
+* two units of 7,500 and one of 5,000 um^2. The model file states that device usable up to
 * 6 V across it; sim/compact-macro-periphery reports the voltage each sees.
 * Extracted values and the parasitic capacitances beside them are #931's.
 }
@@ -56,24 +56,32 @@ m=1}
 C {devices/lab_pin.sym} 1000 -30 0 0 {name=l10 sig_type=std_logic lab=R3}
 C {devices/lab_pin.sym} 1000 30 0 0 {name=l11 sig_type=std_logic lab=VSS}
 C {devices/lab_pin.sym} 980 0 0 0 {name=l12 sig_type=std_logic lab=VDD}
-C {symbols/cap_mim_2f0fF.sym} 400 -400 0 0 {name=Ccastop
-W=300u
+C {symbols/cap_mim_2f0fF.sym} 400 -400 0 0 {name=Ccastop0
+W=150u
 L=50u
 model=cap_mim_2f0_m4m5_noshield
 spiceprefix=X
 m=1}
 C {devices/lab_pin.sym} 400 -430 0 0 {name=l13 sig_type=std_logic lab=VPP}
 C {devices/lab_pin.sym} 400 -370 0 0 {name=l14 sig_type=std_logic lab=CAS}
+C {symbols/cap_mim_2f0fF.sym} 550 -400 0 0 {name=Ccastop1
+W=150u
+L=50u
+model=cap_mim_2f0_m4m5_noshield
+spiceprefix=X
+m=1}
+C {devices/lab_pin.sym} 550 -430 0 0 {name=l15 sig_type=std_logic lab=VPP}
+C {devices/lab_pin.sym} 550 -370 0 0 {name=l16 sig_type=std_logic lab=CAS}
 C {symbols/cap_mim_2f0fF.sym} 700 -400 0 0 {name=Ccasbot
 W=100u
 L=50u
 model=cap_mim_2f0_m4m5_noshield
 spiceprefix=X
 m=1}
-C {devices/lab_pin.sym} 700 -430 0 0 {name=l15 sig_type=std_logic lab=CAS}
-C {devices/lab_pin.sym} 700 -370 0 0 {name=l16 sig_type=std_logic lab=VSS}
-C {devices/ipin.sym} -100 300 0 0 {name=p17 lab=VDD}
-C {devices/ipin.sym} -100 340 0 0 {name=p18 lab=VSS}
-C {devices/ipin.sym} -100 380 0 0 {name=p19 lab=VPP}
-C {devices/opin.sym} 1800 300 0 0 {name=p20 lab=CAS}
+C {devices/lab_pin.sym} 700 -430 0 0 {name=l17 sig_type=std_logic lab=CAS}
+C {devices/lab_pin.sym} 700 -370 0 0 {name=l18 sig_type=std_logic lab=VSS}
+C {devices/ipin.sym} -100 300 0 0 {name=p19 lab=VDD}
+C {devices/ipin.sym} -100 340 0 0 {name=p20 lab=VSS}
+C {devices/ipin.sym} -100 380 0 0 {name=p21 lab=VPP}
+C {devices/opin.sym} 1800 300 0 0 {name=p22 lab=CAS}
 T {VPP bleeder (4 x 300 squares) with the CAS tap and its 30 pF / 10 pF MIM divider} 0 600 0 0 0.5 0.5 {}

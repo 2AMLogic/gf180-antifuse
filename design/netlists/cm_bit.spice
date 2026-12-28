@@ -10,7 +10,7 @@
 Xsetb VDD VSS SET SETB cm_inv
 XMset N SETB VDD VDD pfet_06v0 L=0.55u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
 XMrst N RST VSS VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
-XCN N VSS cap_mim_2f0_m4m5_noshield c_width=5u c_length=1u m=1
+XCN N VSS cap_mim_2f0_m4m5_noshield c_width=5u c_length=5u m=1
 Xk1 VDD VSS N NB cm_winv
 Xk2 VDD VSS NB N cm_winv
 Xq VDD VSS NB Q cm_inv
