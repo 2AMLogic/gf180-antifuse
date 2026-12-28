@@ -274,12 +274,12 @@ Rules:
 3. After `t_SU` raise `RD`. The request is accepted if `BUSY` is low and
    `PROG` is low; `BUSY` rises within `t_BRY`.
 4. `BUSY` falls within `t_RD` of the accepted edge. From then `DOUT` holds
-   the word until the next read completes. `DOUT` changes to the new word
-   just before that falling edge of `BUSY`, at most `t_DO` ahead of it and
-   never after it.
+   the word until the next read completes.
 5. Lower `RD` before the next request. `DOUT` may be taken any time between
-   this falling edge of `BUSY` and `t_DO` before the next read's: the old word
-   is not held up to the next falling edge itself.
+   this falling edge of `BUSY` and the next read's.
+
+The committed periphery does not hold `DOUT` to the letter of steps 4 and 5:
+it changes `DOUT` shortly ahead of the next read's `BUSY` fall (OI-7).
 
 Rules:
 
@@ -304,20 +304,21 @@ Rules:
 |---|---|---|---|
 | `T_P` | `PROG` high time at an accepted program request | 1 µs to 100 s; first pulse at most 1 s, retries at most 10 s and 100 s | quoted, #922 |
 | `t_RD` | accepted `RD` edge to `BUSY` falling, read | at most 15 µs at every corner of `sim/harness/corners.py`, with `VDD` at 3.0 to 3.6 V and `VPP` off and on | target |
-| `t_SU` | `A`, `B` stable before an accepted edge | at least 100 ns | provisional; not yet measured over the grid on the committed control |
-| `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional; not yet measured over the grid on the committed control |
-| `t_DO` | `DOUT` changing to the new word ahead of the `BUSY` falling edge | 0 to 50 ns | provisional and unconfirmed: it narrows the hold of section 4.3; 2.8 to 5.5 ns at two local single corners (#932), not yet over the grid |
-| `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional; not yet measured over the grid on the committed control |
-| `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 1 µs | provisional; **not met** at two local single corners (2.0 and 2.7 µs, #932), not yet measured over the grid |
-| `t_SK` | skew within which two strobes count as rising together | none set | not set; to be taken from the periphery's sampling window, not yet measured over the grid on the committed control (#932) |
+| `t_SU` | `A`, `B` stable before an accepted edge | at least 100 ns | provisional; the latch opens 0.8 to 2.1 ns after the edge |
+| `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional; the latch closes 3.6 to 9.8 ns after the edge |
+| `t_DO` | `DOUT` changing to the new word ahead of the `BUSY` falling edge | 0 to 50 ns | measured 0.03 to 10.2 ns; conflicts with the hold of section 4.3 (OI-7) |
+| `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional; measured 6.7 to 20.3 ns |
+| `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 5 µs | provisional, revised from 1 µs by measurement: 1.7 to 4.2 µs |
+| `t_SK` | skew within which two strobes count as rising together | none set | not set; the sampling window closes 3.6 to 9.8 ns after the edge, and skews of 0 and 20 ns were simulated |
 
 A provisional value that the schematic cannot meet changes this table, not
-the protocol. No passed grid record of the committed periphery exists yet.
-The one committed run,
-`sim/compact-macro-periphery/records/20261228-081645-41fd69f.md`, is of an
-earlier control netlist and failed its read checks at every corner; no figure
-in this table is taken from it. The two local corners (typical 27 °C, 3.3 /
-8.5 V, and ff −40 °C, 3.6 / 8.09 V) are probes, not a record.
+the protocol. The measured figures are of
+[`sim/compact-macro-periphery/records/20261228-125128-7697d83.md`](../sim/compact-macro-periphery/records/20261228-125128-7697d83.md):
+95 of its 100 corners pass every check and none is over a device screen. The
+five ss 85 °C corners are **incomplete** (the DC operating point reported a
+nonconvergence warning), so no figure here covers them. The record is of the
+reduced array with a forced filament: it is not extracted timing (#931) and
+says nothing about yield.
 
 ## 5. `VPP`
 
@@ -409,9 +410,8 @@ characterization die, and the form of the sense scheme, which is #928's.
 - **OI-2: a higher `VPP` set point** (gf180-charge-pump#369). If one is
   adopted, the quoted range of section 5 changes by revision.
 - **OI-3: the provisional timing values** (`t_SU`, `t_H`, `t_BRY`,
-  `t_REL`, `t_DO`) and `t_SK`. Open: #932's grid record of the committed
-  periphery is outstanding (section 4.4). Two local corners already put
-  `t_REL` above its provisional 1 µs.
+  `t_REL`, `t_DO`) and `t_SK`. #932's grid record gives the measured figures
+  of section 4.4. Open: the five ss 85 °C corners, and a value for `t_SK`.
 - **OI-4: the pitch.** #924's 7.315 × 3.905 µm assumes the 6.0 V Minimum
   access device and no longer applies to the macro's array. #925 changed
   the access device to `nfet_10v0_asym` and asked for a per-word deep
@@ -425,6 +425,12 @@ characterization die, and the form of the sense scheme, which is #928's.
 - **OI-5: row drivers.** Whether the two blocks share one row driver each
   (64 in all) or each has its own (128) is a periphery choice for #925 and
   #932. The line counts of section 2.5 do not depend on it.
+- **OI-7: the `DOUT` hold.** Section 4.3 holds the old word until the next
+  read completes. The committed periphery changes `DOUT` up to 10.2 ns
+  ahead of the `BUSY` falling edge (`t_DO`, section 4.4). Either the protocol
+  is amended to hold the old word only until `t_DO` before that edge, or the
+  circuit is changed to move `DOUT` with or after it. For the operator;
+  section 4.3 is not amended here.
 
 ## 9. Acceptance criteria of #923
 

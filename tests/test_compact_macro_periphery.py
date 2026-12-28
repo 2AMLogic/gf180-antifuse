@@ -403,6 +403,11 @@ class Record(unittest.TestCase):
         self.assertIn("| `t_REL`, PROG fall to `BUSY` low | 2.60 |", text)
         self.assertIn("| typical 27 °C 3.3/8.5 V | pass |", text)
         self.assertIn("| Tightest pair |", text)
+        self.assertNotIn("Supersedes", text)
+        self.assertNotIn("rebuilt", text)
+        noted = record.render({**prov, "supersedes": "`old`.", "reconstructed": True}, {}, rows, [])
+        self.assertIn("Supersedes `old`.", noted)
+        self.assertIn("`provenance.json` was rebuilt on the collecting host", noted)
 
     def test_record_says_when_the_committed_netlists_changed(self):
         request, limits, values = passing_values()

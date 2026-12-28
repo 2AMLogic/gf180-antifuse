@@ -97,6 +97,11 @@ def render(prov, decks, rows, warnings):
            + (" (**changed since**: see the warnings)" if any("changed since" in w for w in warnings) else "")
            + ("; the tree was dirty when it ran" if prov["dirty"] else "") + ".", "",
            "The three decision records are PROPOSED; nothing here ratifies them.", ""]
+    if prov.get("supersedes"):
+        out += [f"Supersedes {prov['supersedes']}", ""]
+    if prov.get("reconstructed"):
+        out += ["`provenance.json` was rebuilt on the collecting host: the run was submitted elsewhere and "
+                "collected with `klt sim --attach`, which accepts a job only for the request it was submitted with.", ""]
     for w in warnings:
         out += [f"- **Warning.** {w}"]
     out += ["", "## 1. Corners", "",
@@ -133,7 +138,7 @@ def render(prov, decks, rows, warnings):
         out.append(line(f"`t_RD` read {k}", extrema(passed, f"trd_{k}", 1e6, "{:.2f}"), note))
     out.append(line("`t_BRY`, RD edge to `BUSY` high", extrema(passed, "tbry_r", 1e9, "{:.1f}"), "at most 1 µs"))
     out.append(line("`t_BRY`, PROG edge to `BUSY` high", extrema(passed, "tbry_p", 1e9, "{:.1f}"), "at most 1 µs"))
-    out.append(line("`t_REL`, PROG fall to `BUSY` low", extrema(passed, "trel", 1e6, "{:.2f}"), "at most 1 µs"))
+    out.append(line("`t_REL`, PROG fall to `BUSY` low", extrema(passed, "trel", 1e6, "{:.2f}"), "at most 5 µs"))
     out.append(line("Latch opens after the RD edge", extrema(passed, "lat_open_r", 1e9, "{:.1f}"), "`t_SU`: none beyond the edge"))
     out.append(line("Latch closes after the RD edge", extrema(passed, "lat_close_r", 1e9, "{:.1f}"), "`t_H` ≥ this"))
     out.append(line("Latch closes after the PROG edge", extrema(passed, "lat_close_p", 1e9, "{:.1f}"), "`t_H` ≥ this"))

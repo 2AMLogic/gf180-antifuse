@@ -95,9 +95,9 @@ from floating nodes.
 
 ## Grid
 
-The `sim/harness/corners.py` grid, typical/ff/ss/fs/sf at −40, 27 and 125 °C,
+The `sim/harness/corners.py` grid, typical/ff/ss/fs/sf at −40, 27, 85 and 125 °C,
 with the supplies zipped: (3.0 V, 8.09 V), (3.0, 8.75), (3.6, 8.09), (3.6, 8.75)
-and (3.3, 8.5): 75 corners. Each corner runs once, with every check on the same
+and (3.3, 8.5): 100 corners. Each corner runs once, with every check on the same
 transient; a corner is `pass` only if every measurement is finite, no terminal
 pair is over its screen and every electrical check holds.
 
@@ -105,6 +105,8 @@ pair is over its screen and every electrical check holds.
 
 See `records/`. The record gives every figure's extreme with its corner, the
 tightest pair of every device class, the warnings, and a ledger row per corner.
+Records are append-only: `20261228-081645-41fd69f` is superseded, being of an
+earlier control netlist and bench.
 
 ## Reproduce
 
