@@ -10,8 +10,8 @@ v {xschem version=3.4.7 file_version=1.2
 *
 * Word (row, group) is A[8:3] and A[2:0]; bit is B[4:0]; column = 22 x group
 * + bit. The array (#929) attaches word line and plate line to the word's
-* driver and every bit line to its column's driver; VB is the array's bulk
-* tie. The periphery carries the sense bank (#928) and the program path and
+* driver and every bit line to its column's driver; the array's bulk VB is
+* tied to VSS. The periphery carries the sense bank (#928) and the program path and
 * control of this issue.
 }
 G {}
@@ -2463,8 +2463,8 @@ C {devices/lab_pin.sym} 200 12190 0 1 {name=l2439 sig_type=std_logic lab=BL_174}
 C {devices/lab_pin.sym} 2200 1720 0 1 {name=l2440 sig_type=std_logic lab=BL_174}
 C {devices/lab_pin.sym} 200 12210 0 1 {name=l2441 sig_type=std_logic lab=BL_175}
 C {devices/lab_pin.sym} 2200 1740 0 1 {name=l2442 sig_type=std_logic lab=BL_175}
-C {devices/lab_pin.sym} 200 12230 0 1 {name=l2443 sig_type=std_logic lab=VB}
-C {devices/lab_pin.sym} 2200 1760 0 1 {name=l2444 sig_type=std_logic lab=VB}
+C {devices/lab_pin.sym} 200 12230 0 1 {name=l2443 sig_type=std_logic lab=VSS}
+C {devices/lab_pin.sym} 2200 1760 0 1 {name=l2444 sig_type=std_logic lab=VSS}
 C {devices/ipin.sym} -1000 1400 0 0 {name=p2445 lab=VDD}
 C {devices/ipin.sym} -1000 1440 0 0 {name=p2446 lab=VSS}
 C {devices/ipin.sym} -1000 1480 0 0 {name=p2447 lab=VPP}

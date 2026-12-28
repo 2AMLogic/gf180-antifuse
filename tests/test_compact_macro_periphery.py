@@ -3,10 +3,12 @@
 import copy
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +41,8 @@ def passing_values():
                    "sello_min_pulse": 0.02, "pl_pulse": 8.4, "pl_idle": 0.01, "pl_u_max": 0.07, "wl_idle": 0.0,
                    "pl_ign1": 0.0, "busy_ign1": 0.0, "rdg_pulse": 0.0, "busy_bvalid": 0.0, "pl_bvalid": 0.0,
                    "busy_skew0": 0.0, "pl_skew0": 0.0, "pl_skew2": 0.0, "xlok1": 0.0, "xlok2": 0.0,
-                   "dall_max_1": 0.0, "dout5_3": 3.3, "doth_max_3": 0.0, "dall_max_4": 0.0, "dout5_5": 3.3,
+                   "dall_max_1": 0.0, "dout5_3": 3.3, "doth_max_3": 0.0, "dnew_max_4": 0.0, "dhold_min_4": 3.3, "rowsel_min": 3.3, "gsel_min": 3.3,
+                   "bitsel_min": 3.3, "dout5_5": 3.3,
                    "doth_max_5": 0.0, "dout5_6": 3.3, "doth_max_6": 0.0, "dout5_8": 3.3, "doth_max_8": 0.0,
                    "busy_skew2": 3.3, "lat_open_r": 3e-9, "lat_close_r": 11e-9, "lat_open_p": 3e-9,
                    "lat_close_p": 11e-9})
@@ -91,6 +94,52 @@ class Design(unittest.TestCase):
             check.read = original
             check.cache.clear()
 
+    def test_structure_check_catches_swapped_decode_outputs_and_a_floating_bulk(self):
+        original = check.read
+
+        def swapped(text):
+            rows = text.splitlines()
+            hit = next(i for i, ln in enumerate(rows) if ln.startswith("Xdec "))
+            end = hit + 1
+            while end < len(rows) and rows[end].startswith("+"):
+                end += 1
+            card = " ".join([rows[hit]] + [ln[1:] for ln in rows[hit + 1:end]]).split()
+            a, b = card.index("GSEL_2"), card.index("GSEL_5")
+            card[a], card[b] = card[b], card[a]
+            return "\n".join(rows[:hit] + [" ".join(card)] + rows[end:])
+
+        for block, edit, message in (
+                ("compact_periphery", swapped, "the decode's GSEL_2 drives GSEL_5"),
+                ("compact_macro", lambda t: re.sub(r"(?m)^(Xarr[\s\S]*?)\bVSS\b(?=(?:\n\+)?[^\n]*compact_array)",
+                                                   r"\1VB", t), "VB is not tied to VSS")):
+            check.cache.clear()
+            check.failures.clear()
+            check.read = lambda name, block=block, edit=edit: edit(original(name)) if name == block else original(name)
+            try:
+                self.assertEqual(check.main(), 1, block)
+                self.assertTrue(any(message in f for f in check.failures), check.failures)
+            finally:
+                check.read = original
+                check.cache.clear()
+
+    def test_an_ignored_edge_cannot_open_the_address_latches(self):
+        ctl = (ROOT / "design/netlists/compact_control.spice").read_text()
+        self.assertIn("\nXn_aen VDD VSS ENLB BUSY_I AEN cm_nor2", ctl)
+        for k in range(9):
+            self.assertIn(f"\nXlat_A_{k} VDD VSS A_{k} AEN AENB LA_{k} cm_dlat", ctl)
+        self.assertIn("\nXlat_IGN_R VDD VSS IGN_R ENL ENLB LIGN_R cm_dlat", ctl)
+        body, _, _ = bench.deck("typical", VARIANT, "local", [27])
+        self.assertIn(" 37.8u 0 37.805u 1 ", next(ln for ln in body.splitlines() if ln.startswith("Vrd rd ")))
+
+    def test_a_drifted_netlist_does_not_consume_the_record_id(self):
+        warning = "committed netlists changed since the run: ['x.spice']"
+        with mock.patch.object(record, "load", return_value=({}, {}, [], [warning])), \
+                mock.patch.object(record, "render", return_value=""), \
+                mock.patch.object(record.report, "write_once") as write, \
+                mock.patch.object(sys, "argv", ["record.py", "x", "--publish"]):
+            self.assertEqual(record.main(), 1)
+        write.assert_not_called()
+
     def test_slew_stage_and_state_bit_are_built_as_designed(self):
         slew = (ROOT / "design/netlists/cm_slew.spice").read_text()
         self.assertEqual(slew.count("L=32u"), 2)                     # two 32 um NMOS in series
@@ -137,7 +186,9 @@ class Deck(unittest.TestCase):
         for sub in bench.NETLISTS:
             self.assertIn(f'.include "{sub}.spice"', lines)
         self.assertEqual(sum(ln.startswith("Xoffsw_") for ln in lines), 12)   # 6 off switches beside 2 drivers per live SIN
-        self.assertEqual(sum(ln.startswith("Ecopy") for ln in lines), 21)     # the other bits follow sin_i
+        self.assertEqual(sum(ln.startswith("Ecopy") for ln in lines), 20)     # the other bits follow slice 0's sin_i
+        bank = next(ln for ln in lines if ln.startswith("Xbank ")).split()
+        self.assertEqual(bank[1], "sin_i")
 
     def test_the_selected_word_and_column_are_the_records_addresses(self):
         lines = self.body.splitlines()
@@ -167,9 +218,9 @@ class Deck(unittest.TestCase):
 
     def test_replicas_and_supply_senses(self):
         lines = self.body.splitlines()
-        for card in ("Vufeed vpp urail 0", "Fbank vpp 0 Vufeed 510", "Vucasg cas ucasg 0", "Fcas cas 0 Vucasg 510",
+        for card in ("Vufeed vpp urail 0", "Fbank vpp 0 Vufeed 509", "Vucasg cas ucasg 0", "Fcas cas 0 Vucasg 509",
                      "Vfeed vpp srail 0", "Vbleeder vpp casvpp 0",
-                     "Btotal total 0 V='i(vfeed)+511*i(vufeed)+i(vbleeder)'", "Fpeer pl 0 Vpeerpl 20",
+                     "Btotal total 0 V='i(vfeed)+510*i(vufeed)+i(vbleeder)'", "Fpeer pl 0 Vpeerpl 20",
                      "Fcol bl 0 Vcolbl 62", "Cblcap bl 0 300f"):
             self.assertIn(card, lines)
         self.assertIn(f"Vgfil gfil 0 PWL(0u 0 37.5u 0 37.51u {1 / bench.RF_TAIL:g})", lines)
@@ -186,7 +237,10 @@ class Deck(unittest.TestCase):
         self.assertEqual(self.limits["wd_s_Mshift_ds"], 10.0)
         self.assertEqual(self.limits["wd_s_Mshift_gs"], 4.0)
         self.assertEqual(self.limits["wd_s_Rfeedr2_bc"], 6.0)
-        self.assertEqual(self.limits["pl_idle"], 0.3)
+        self.assertEqual(bench.PROTOCOL_MAX["pl_idle"], 0.3)
+        self.assertFalse(set(bench.PROTOCOL_MAX) & set(self.limits))      # protocol levels are not device screens
+        for key in ("cell_bit_rev", "cell_ibit_gdrev"):
+            self.assertEqual(self.limits[key], 4.0)
         self.assertNotIn("castop_v", self.limits)                    # the MIM has no screen
         self.assertEqual(self.limits["s_sel_MNO_ds"], 6.0)
         for name in ("trd_1", "trd_7", "trel", "tbry_p", "lat_close_r", "sel_rise"):

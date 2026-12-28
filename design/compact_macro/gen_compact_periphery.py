@@ -586,7 +586,9 @@ def gen_control() -> tuple[str, str]:
         "accepted if its latched ignore flag is low and, for PROG, BVALID from the",
         "latched B is high: PACT or RACT sets and BUSY = PACT or RACT rises within",
         "t_BRY. A strobe held high gives one pulse only, so it starts nothing when",
-        "BUSY falls. Two edges inside one latch window latch both ignore flags and",
+        "BUSY falls. The address and B latches are held shut while BUSY is high, so",
+        "an ignored edge cannot move the running operation's address.",
+        "Two edges inside one latch window latch both ignore flags and",
         "neither is accepted; the second of two edges farther apart sees the first",
         "strobe high. The latch window is t_SK and the sampling instant t_H.",
         "",
@@ -662,12 +664,17 @@ def gen_control() -> tuple[str, str]:
     delay("pendr", "PEND_R", "PEND_R_D", PEND_STAGES)
     bit("pendp", SET="EDGE_P", RST="PEND_P_D", Q="PEND_P")
     bit("pendr", SET="EDGE_R", RST="PEND_R_D", Q="PEND_R")
+    cell(s, "cm_nor2", "Xn_aen", *pl.slot(), VDD="VDD", VSS="VSS", A="ENLB", B="BUSY_I", Z="AEN")
+    inv("aenb", "AEN", "AENB")
     # The latches: address, B and the ignore flags, then DOUT.
     or2("ignp", "BUSY", "RD", "IGN_P")
     or2("ignr", "BUSY", "PROG", "IGN_R")
     for i, n in enumerate([f"A_{k}" for k in range(9)] + [f"B_{k}" for k in range(5)] + ["IGN_P", "IGN_R"]):
         out = {"IGN_P": "LIGN_P", "IGN_R": "LIGN_R"}.get(n, "L" + n)
-        cell(s, "cm_dlat", f"Xlat_{n}", *pl.slot(), VDD="VDD", VSS="VSS", D=n, EN="ENL", ENB="ENLB", Q=out)
+        # The address and B latches stay shut while an operation runs, so an ignored edge
+        # cannot move the decoder; the ignore flags still follow every edge.
+        en, enb = ("ENL", "ENLB") if n.startswith("IGN") else ("AEN", "AENB")
+        cell(s, "cm_dlat", f"Xlat_{n}", *pl.slot(), VDD="VDD", VSS="VSS", D=n, EN=en, ENB=enb, Q=out)
     inv("lignpb", "LIGN_P", "LIGN_PB")
     inv("lignrb", "LIGN_R", "LIGN_RB")
     # Acceptance.
@@ -868,8 +875,8 @@ def gen_macro() -> tuple[str, str]:
         "",
         "Word (row, group) is A[8:3] and A[2:0]; bit is B[4:0]; column = 22 x group",
         "+ bit. The array (#929) attaches word line and plate line to the word's",
-        "driver and every bit line to its column's driver; VB is the array's bulk",
-        "tie. The periphery carries the sense bank (#928) and the program path and",
+        "driver and every bit line to its column's driver; the array's bulk VB is",
+        "tied to VSS. The periphery carries the sense bank (#928) and the program path and",
         "control of this issue.",
     ]
     s = Sch(c, flip_right_labels=True)
@@ -899,10 +906,11 @@ def gen_macro() -> tuple[str, str]:
         s.lab(n, dx, dy, flip=dx > 0)
         dx, dy = arr[n]
         s.lab(n, 2000 + dx, dy, flip=dx > 0)
+    # The array bulk is VSS in every operating mode (bias record).
     dx, dy = per["VB"]
-    s.lab("VB", dx, dy, flip=dx > 0)
+    s.lab("VSS", dx, dy, flip=dx > 0)
     dx, dy = arr["VB"]
-    s.lab("VB", 2000 + dx, dy, flip=dx > 0)
+    s.lab("VSS", 2000 + dx, dy, flip=dx > 0)
     for i, (k, n) in enumerate((("ipin", n) for n, _ in MAC_LEFT)):
         s.port(k, n, -1000, 1400 + 40 * i)
     for i, (k, n) in enumerate((("opin", n) for n, _ in MAC_RIGHT)):

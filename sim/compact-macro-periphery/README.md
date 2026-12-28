@@ -38,17 +38,19 @@ revisited here: no supply loss runs while a bit is formed.
 
 The deck instantiates the committed blocks: `compact_control`, `compact_decode`,
 `compact_cas`, two `compact_predecoder` (the selected row in block 1 and the next
-row in block 0), two `compact_word_driver` (the addressed word and one of that
-other row), four `compact_bl_driver` (the addressed column and an inhibited column
+row in block 0), three `compact_word_driver` (the addressed word, one of that
+other row and the intact word), four `compact_bl_driver` (the addressed column and an inhibited column
 of the programmed word's group, and the same two of the intact word's group, each
 pair sharing the two live sense inputs) and the whole `compact_sense`
 bank, beside the #925 bench's reduced array: the addressed cell, one peer with
 20 current copies, a cell on the addressed bit line in the unselected row with
-62 copies and a cell of the inhibited column in that row with 62 copies, the
+62 copies and a cell of the inhibited column in that row with 62 copies, two
+intact cells of the intact word on its group's live bit lines, the
 plate line capacitances and the read bench's 300 fF bit lines and six further disabled
-switches per sense input.
+switches per sense input. Sense slice 0 sits directly on the intact bit line;
+the other intact slices copy its voltage.
 
-**The 510 unselected word drivers are a current copy of one unselected driver**
+**The 509 unselected word drivers are a current copy of one unselected driver**
 (the parent's `Fbank`), their cascode gate current a copy too (`Fcas`), and the
 172 other bit line networks are the four real ones. The deck has about 1,500
 devices where the macro has about 30,000, so a corner runs in minutes. The
@@ -124,7 +126,7 @@ the grid. One corner takes three to four minutes with one thread.
 Offline checks:
 
 ```sh
-python3 -I -m unittest tests.test_compact_macro_periphery
+python3 -I -m unittest discover -s tests -p test_compact_macro_periphery.py
 ```
 
 ## Counting corners

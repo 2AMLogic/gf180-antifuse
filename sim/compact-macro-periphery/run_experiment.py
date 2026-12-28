@@ -72,6 +72,11 @@ EDGE_V = 1.5
 T_RD_LIMIT, T_BRY_LIMIT, T_REL_LIMIT = 15e-6, 1e-6, 1e-6
 T_SU_PROV, T_H_PROV = 100e-9, 20e-9           # organization record section 4.4, provisional
 HIGH_V = 2.0
+#: Ceilings on the protocol's own readings, in V: a breach is a failed check, not device overstress.
+PROTOCOL_MAX = {"pl_idle": 0.3, "pl_u_max": 0.3, "wl_idle": 0.3,
+                **dict.fromkeys(("pl_ign1", "busy_ign1", "rdg_pulse", "busy_bvalid", "pl_bvalid", "busy_skew0",
+                                 "pl_skew0", "pl_skew2", "xlok1", "xlok2", "dall_max_1", "doth_max_3",
+                                 "doth_max_5", "doth_max_6", "doth_max_8"), 0.5)}
 #: Screens of bias record section 7 and the sense record's section 6.
 SCREENS = {"nfet_06v0": 6.0, "pfet_06v0": 6.0, "ppolyf_u_1k_6p0": 6.0, "nfet_10v0_asym": 10.0,
            "diode_nw2ps_06v0": 10.0, "diode_dw2ps": 10.0, "cap_mim_2f0_m4m5_noshield": None}
@@ -134,8 +139,8 @@ def stimulus():
         lines += [f"Vbk{k} bk{k} 0 " + steps([(t, (b >> k) & 1) for t, b in B_BITS]),
                   f"Bb{k} b_{k} 0 V='v(vdd)*v(bk{k})'"]
     strobe = [(0, 0)]
-    # RD_SKEW0 rises with a PROG edge and is ignored, so it is not one of the timed reads.
-    for on, off in sorted([*zip(RD_EDGES, RD_ENDS), RD_SKEW0]):
+    # RD_SKEW0 and RD_IN_PULSE are ignored, so they are not among the timed reads.
+    for on, off in sorted([*zip(RD_EDGES, RD_ENDS), RD_SKEW0, RD_IN_PULSE]):
         strobe += [(on, 0), (on + 5e-3, 1), (off, 1), (off + 5e-3, 0)]
     lines += ["Vrd rd 0 " + pwl(strobe), "Brd rdn 0 V='v(vdd)*v(rd)'"]
     strobe = [(0, 0)]
@@ -221,6 +226,9 @@ def instances():
                               f"clear_s_{i}", "wl", "pl"]))
     out.append(("Xwd_u", WD, ["vdd", "0", "urail", "ucasg", "sel_u_0", "rselb_u_0", "clamp_u_0",
                               "clear_u_0", "uwl", "upl"]))
+    # The intact word itself, on the pre-driver's selects of its own group.
+    out.append(("Xwd_i", WD, ["vdd", "0", "srail", "cas"] +
+                [f"{sig}_u_{G_OFF}" for sig in ("sel", "rselb", "clamp", "clear")] + ["iwl", "ipl"]))
     out.append(("Xbl_s", BL, ["vdd", "0", f"gsel_{G_SEL}", f"bitsel_{B_SEL}", "rdg", "pinh", "bl", "sin_sel"]))
     out.append(("Xbl_i", BL, ["vdd", "0", f"gsel_{G_SEL}", f"bitsel_{B_OTHER}", "rdg", "pinh", "inh", "sin_i"]))
     # The intact word's group shares the same two sense inputs, as the macro's groups do.
@@ -232,7 +240,7 @@ def instances():
 
 SENSE_PATHS = {"Xs_sel": "Xbank.Xs_5", "Xs_0": "Xbank.Xs_0", "Xref": "Xbank.Xref"}
 SENSE_WIRING = {"Xs_sel": ("vdd", "0", "sin_sel", read.VCLAMP, read.IREFG, f"do_{B_SEL}"),
-                "Xs_0": ("vdd", "0", "sin_0", read.VCLAMP, read.IREFG, "do_0"),
+                "Xs_0": ("vdd", "0", "sin_i", read.VCLAMP, read.IREFG, "do_0"),
                 "Xref": ("vdd", "0", "rdg", read.VCLAMP, read.IREFG, "rdy")}
 
 
@@ -255,6 +263,10 @@ def cell_lines(name, cn, wl, bl, pl, conductance, measure, lines):
         key = f"cell_{name}_{pair}"
         lines.append(f"B{key} {key} 0 V='abs(v({a})-v({b}))'")
         measure(key, f"MAX v({key})", screen=screen)
+    for suf, other in (("rev", bl), ("gdrev", wl)):          # reverse DS and DG, as for the drivers'
+        key = f"cell_{name}_{suf}"
+        lines.append(f"B{key} {key} 0 V='max(0,v({other})-v({cn}))'")
+        measure(key, f"MAX v({key})", screen=HV_GATE_SCREEN)
 
 
 def deck(process, variant_dir, backend="batch", temperatures=None, max_workers=1):
@@ -277,11 +289,11 @@ def deck(process, variant_dir, backend="batch", temperatures=None, max_workers=1
         *stimulus(),
         "Vfeed vpp srail 0",
         "Vufeed vpp urail 0",
-        "Fbank vpp 0 Vufeed 510",
+        "Fbank vpp 0 Vufeed 509",
         "Vucasg cas ucasg 0",
-        "Fcas cas 0 Vucasg 510",
+        "Fcas cas 0 Vucasg 509",
         "Vbleeder vpp casvpp 0",
-        "Btotal total 0 V='i(vfeed)+511*i(vufeed)+i(vbleeder)'",
+        "Btotal total 0 V='i(vfeed)+510*i(vufeed)+i(vbleeder)'",
     ]
     a, b = (" ".join(f"a_{k}" for k in range(9)), " ".join(f"b_{k}" for k in range(5)))
     la, lb = (" ".join(f"la_{k}" for k in range(9)), " ".join(f"lb_{k}" for k in range(5)))
@@ -300,9 +312,11 @@ def deck(process, variant_dir, backend="batch", temperatures=None, max_workers=1
     lines += [f'.lib "{variant_dir}/libs.tech/ngspice/sm141064.ngspice" mimcap_{skew}']
     lines += [f'.include "{sub}.spice"' for sub in NETLISTS]
     # The sense bank: bit 5 is the addressed column, every other bit an inhibited one.
-    sins = " ".join(f"sin_{k}" for k in range(BITS))
-    lines.append(f"Xbank {sins.replace(f'sin_{B_SEL}', 'sin_sel', 1)} vdd 0 rdg {do} rdy {BANK}")
-    lines += [f"Ecopy{k} sin_{k} 0 sin_i 0 1" for k in range(BITS) if k != B_SEL]
+    # Slice 0 is the real representative on the intact bit line `sin_i` (it sources the clamp
+    # current, as in the read bench); the other intact slices copy its voltage.
+    nodes = ["sin_sel" if k == B_SEL else "sin_i" if k == 0 else f"sin_{k}" for k in range(BITS)]
+    lines.append(f"Xbank {' '.join(nodes)} vdd 0 rdg {do} rdy {BANK}")
+    lines += [f"Ecopy{k} sin_{k} 0 sin_i 0 1" for k in range(1, BITS) if k != B_SEL]
     lines += off_switches("sin_sel", "s") + off_switches("sin_i", "i")
     # The reduced array (the parent's): the addressed cell, one of its 20 formed-or-intact
     # peers with 20 copies, a cell on the addressed bit line in an unselected row with 62
@@ -315,6 +329,10 @@ def deck(process, variant_dir, backend="batch", temperatures=None, max_workers=1
     cell_lines("other", "othercn", "otherwl", "otherbl", "otherpl", "0", measure, lines)
     lines += ["Votherpl upl otherpl 0", "Fother upl 0 Votherpl 20", "Votherwl uwl otherwl 0",
               "Fotherwl uwl 0 Votherwl 20", "Votherbl inh otherbl 0", "Fotherbl inh 0 Votherbl 62"]
+    # The intact word's cells on its group's two live bit lines.
+    cell_lines("ibit", "icn", "iwl", "oth", "ipl", "0", measure, lines)
+    cell_lines("iinh", "iicn", "iwl", "othi", "ipl", "0", measure, lines)
+    lines.append(f"Ciline ipl 0 {C_PL_F * 1e15:g}f")
     lines += [f"Cline pl 0 {C_PL_F * 1e15:g}f", f"Culine upl 0 {C_PL_F * 1e15:g}f",
               f"Cblcap bl 0 {C_BL_F * 1e15:g}f", f"Cinhcap inh 0 {C_BL_F * 1e15:g}f",
               f"Cothcap oth 0 {C_BL_F * 1e15:g}f", f"Cothicap othi 0 {C_BL_F * 1e15:g}f",
@@ -368,6 +386,9 @@ def protocol_probes(measure):
         "Bxlok2 xlok2 0 V='v(rdg)>1 ? v(prel) : 0'",
         "Bdall dall 0 V='" + max_expr([f"v(dout_{k})" for k in range(BITS)]) + "'",
         "Bdoth doth 0 V='" + max_expr([f"v(dout_{k})" for k in range(BITS) if k != B_SEL]) + "'",
+        # DOUT_<B_SEL> while a read runs and before RDY opens the latches (3.6 V otherwise).
+        f"Bdhold dhold 0 V='v(busy)>1 ? (v(rdy)<1 ? v(dout_{B_SEL}) : 3.6) : 3.6'",
+        "Bdnew dnew 0 V='v(busy)<1 ? v(dall) : 0'",          # DOUT once BUSY has fallen
     ]
     # Timing.
     def tt(name, trig, trig_ev, targ, targ_ev, td, unit="s"):
@@ -400,32 +421,37 @@ def protocol_probes(measure):
     measure("wl_pulse", f"MAX v(wl) FROM={p0 + 0.5:g}u TO={FORM_AT:g}u")
     measure("bl_pulse", f"MAX v(bl) FROM={p0 + 0.5:g}u TO={FORM_AT:g}u")
     measure("inh_pulse", f"MAX v(inh) FROM={p0 + 0.5:g}u TO={FORM_AT:g}u")
-    measure("pl_idle", f"MAX v(pl) FROM={p1 + 7:g}u TO={END:g}u", screen=0.3)
-    measure("pl_u_max", f"MAX v(upl) FROM=0 TO={END:g}u", screen=0.3)
-    measure("wl_idle", f"MAX v(wl) FROM={p1 + 7:g}u TO={RD_EDGES[2] - 0.1:g}u", screen=0.3)
-    measure("pl_ign1", "MAX v(pl) FROM=28u TO=35.9u", screen=0.5)
-    measure("busy_ign1", "MAX v(busy) FROM=34u TO=35.9u", screen=0.5)
-    measure("rdg_pulse", f"MAX v(rdg) FROM={p0:g}u TO={p1 + 1:g}u", screen=0.5)
-    measure("busy_bvalid", "MAX v(busy) FROM=57.5u TO=60.9u", screen=0.5)
-    measure("pl_bvalid", "MAX v(pl) FROM=57.5u TO=60.9u", screen=0.5)
-    measure("busy_skew0", "MAX v(busy) FROM=97u TO=100.9u", screen=0.5)
-    measure("pl_skew0", "MAX v(pl) FROM=97u TO=100.9u", screen=0.5)
-    measure("pl_skew2", "MAX v(pl) FROM=101u TO=112u", screen=0.5)
-    measure("xlok1", "MAX v(xlok1)", screen=0.5)
-    measure("xlok2", "MAX v(xlok2)", screen=0.5)
+    measure("pl_idle", f"MAX v(pl) FROM={p1 + 7:g}u TO={END:g}u")
+    measure("pl_u_max", f"MAX v(upl) FROM=0 TO={END:g}u")
+    measure("wl_idle", f"MAX v(wl) FROM={p1 + 7:g}u TO={RD_EDGES[2] - 0.1:g}u")
+    measure("pl_ign1", "MAX v(pl) FROM=28u TO=35.9u")
+    measure("busy_ign1", "MAX v(busy) FROM=34u TO=35.9u")
+    measure("rdg_pulse", f"MAX v(rdg) FROM={p0:g}u TO={p1 + 1:g}u")
+    measure("busy_bvalid", "MAX v(busy) FROM=57.5u TO=60.9u")
+    measure("pl_bvalid", "MAX v(pl) FROM=57.5u TO=60.9u")
+    measure("busy_skew0", "MAX v(busy) FROM=97u TO=100.9u")
+    measure("pl_skew0", "MAX v(pl) FROM=97u TO=100.9u")
+    measure("pl_skew2", "MAX v(pl) FROM=101u TO=112u")
+    measure("xlok1", "MAX v(xlok1)")
+    measure("xlok2", "MAX v(xlok2)")
     measure("sello_min_pulse", f"MIN v(sello_n) FROM={p0:g}u TO={p1:g}u")
     # DOUT.
-    measure("dall_max_1", "MAX v(dall) FROM=21u TO=47.9u", screen=0.5)
+    measure("dall_max_1", "MAX v(dall) FROM=21u TO=47.9u")
     measure(f"dout{B_SEL}_3", f"FIND v(dout_{B_SEL}) AT=56u")
-    measure("doth_max_3", "MAX v(doth) FROM=48u TO=61.9u", screen=0.5)
-    measure("dall_max_4", "MAX v(dall) FROM=62u TO=73.9u", screen=0.5)
+    measure("doth_max_3", "MAX v(doth) FROM=48u TO=61.9u")
+    measure("dhold_min_4", f"MIN v(dhold) FROM={RD_EDGES[3] + 0.1:g}u TO={RD_ENDS[3]:g}u")
+    measure("dnew_max_4", f"MAX v(dnew) FROM={RD_EDGES[3] + 0.1:g}u TO=73.9u")
+    # The addressed word's selects across the ignored RD and the address change.
+    for name, node in (("rowsel_min", f"rowsel_{R_SEL}"), ("gsel_min", f"gsel_{G_SEL}"),
+                       ("bitsel_min", f"bitsel_{B_SEL}")):
+        measure(name, f"MIN v({node}) FROM={p0 + 0.1:g}u TO={p1:g}u")
     measure(f"dout{B_SEL}_5", f"FIND v(dout_{B_SEL}) AT=82u")
-    measure("doth_max_5", "MAX v(doth) FROM=74u TO=85.9u", screen=0.5)
+    measure("doth_max_5", "MAX v(doth) FROM=74u TO=85.9u")
     measure(f"dout{B_SEL}_6", f"FIND v(dout_{B_SEL}) AT=94u")
-    measure("doth_max_6", "MAX v(doth) FROM=86u TO=96.9u", screen=0.5)
+    measure("doth_max_6", "MAX v(doth) FROM=86u TO=96.9u")
     measure(f"dout{B_SEL}_8", f"FIND v(dout_{B_SEL}) AT=107u")
-    measure("doth_max_8", "MAX v(doth) FROM=101u TO=112u", screen=0.5)
-    measure("busy_skew2", "MAX v(busy) FROM=101.01u TO=103u", screen=None)
+    measure("doth_max_8", "MAX v(doth) FROM=101u TO=112u")
+    measure("busy_skew2", "MAX v(busy) FROM=101.01u TO=103u")
     # Supply current and the plate's release.
     measure("ivpp_peak", "MAX v(total)", "A")
     measure("ivpp_pulse", f"MAX v(total) FROM={p0 + 0.5:g}u TO={p1:g}u", "A")
@@ -452,18 +478,17 @@ def electrical(v, vdd, vpp):
         ("the word-select edge crosses 10 to 90 % of VDD in under 200 ns",
          min(v["sel_rise"], v["sel_fall"]) < bench.SELECT_EDGE_NS * 1e-9),
         ("the select-low wired-OR never said low during the pulse", v["sello_min_pulse"] > 0.5),
-        (f"DOUT changed before the programmed word was read, or during the pulse", v["dall_max_1"] > 0.5),
         ("the programmed bit did not read 1 after the pulse", v[f"{tail}_3"] < HIGH_V),
-        ("an intact bit read 1 after the pulse", v["doth_max_3"] > 0.5),
-        ("the intact word did not read all 0", v["dall_max_4"] > 0.5),
+        ("the previous word was not held during the intact word's read", v["dhold_min_4"] < HIGH_V),
+        ("the intact word did not read all 0", v["dnew_max_4"] > 0.5),
+        ("an ignored edge moved the addressed word or bit during the pulse",
+         min(v["rowsel_min"], v["gsel_min"], v["bitsel_min"]) < HIGH_V),
         ("the programmed bit did not read 1 with VPP at 0 V", v[f"{tail}_5"] < HIGH_V),
-        ("an intact bit read 1 with VPP at 0 V", v["doth_max_5"] > 0.5),
         ("the programmed bit did not read 1 with VPP floating", v[f"{tail}_6"] < HIGH_V),
-        ("an intact bit read 1 with VPP floating", v["doth_max_6"] > 0.5),
         ("the read after the 20 ns skew was not accepted", v["busy_skew2"] < HIGH_V),
         ("the programmed bit did not read 1 after the 20 ns skew", v[f"{tail}_8"] < HIGH_V),
-        ("an intact bit read 1 after the 20 ns skew", v["doth_max_8"] > 0.5),
     ]
+    checks += [(f"{name} over {lim:g} V", v[name] > lim) for name, lim in PROTOCOL_MAX.items()]
     return checks
 
 

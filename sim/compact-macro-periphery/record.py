@@ -160,7 +160,10 @@ def render(prov, decks, rows, warnings):
                                ("dall_max_1", "`DOUT` before and through the program pulse (all bits)", "< 0.5 V"),
                                ("dout5_3", "`DOUT_5` after reading the programmed word", "> 2 V"),
                                ("doth_max_3", "the other 21 `DOUT` after reading the programmed word", "< 0.5 V"),
-                               ("dall_max_4", "`DOUT` after reading an intact word", "< 0.5 V"),
+                               ("dhold_min_4", "`DOUT_5` held while the intact word is read", "> 2 V"),
+                               ("dnew_max_4", "`DOUT` after reading an intact word", "< 0.5 V"),
+                               ("gsel_min", "Addressed group select through the pulse", "> 2 V"),
+                               ("bitsel_min", "Addressed bit select through the pulse", "> 2 V"),
                                ("dout5_5", "`DOUT_5` reading it with `VPP` at 0 V", "> 2 V"),
                                ("doth_max_5", "the other 21 with `VPP` at 0 V", "< 0.5 V"),
                                ("dout5_6", "`DOUT_5` reading it with `VPP` floating", "> 2 V"),
@@ -232,6 +235,10 @@ def main() -> int:
     root = HERE / ".work" / args.run_id
     prov, decks, rows, warnings = load(root)
     text = render(prov, decks, rows, warnings)
+    drifted = [w for w in warnings if "changed since" in w]
+    if args.publish and drifted:                 # before the record ID is consumed
+        print(f"not published: {drifted[0]}", file=sys.stderr)
+        return 1
     if args.publish:
         path = HERE / "records" / f"{args.run_id}.md"
         report.write_once(path, text)

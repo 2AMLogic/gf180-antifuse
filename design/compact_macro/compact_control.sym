@@ -13,7 +13,9 @@ v {xschem version=3.4.7 file_version=1.2
 * accepted if its latched ignore flag is low and, for PROG, BVALID from the
 * latched B is high: PACT or RACT sets and BUSY = PACT or RACT rises within
 * t_BRY. A strobe held high gives one pulse only, so it starts nothing when
-* BUSY falls. Two edges inside one latch window latch both ignore flags and
+* BUSY falls. The address and B latches are held shut while BUSY is high, so
+* an ignored edge cannot move the running operation's address.
+* Two edges inside one latch window latch both ignore flags and
 * neither is accepted; the second of two edges farther apart sees the first
 * strobe high. The latch window is t_SK and the sampling instant t_H.
 *

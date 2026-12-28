@@ -224,8 +224,8 @@ def check_top():
             continue
         if arr.get(p) != p or per.get(p) != p:
             fail(f"{TOP}: array port {p} is not wired to the periphery's port {p}")
-    if arr.get("VB") != "VB" or per.get("VB") != "VB":
-        fail(f"{TOP}: VB is not the array's and the periphery's VB")
+    if arr.get("VB") != "VSS" or per.get("VB") != "VSS":
+        fail(f"{TOP}: the array bulk VB is not tied to VSS (array {arr.get('VB')}, periphery {per.get('VB')})")
 
 
 def check_periphery():
@@ -346,6 +346,10 @@ def check_decode():
     x = by_name(PER)
     dec = ports_of(DEC, next(c for c in x.values() if c[-1].lower() == DEC), f"{PER}.Xdec")
     ctl = ports_of(CTL, next(c for c in x.values() if c[-1].lower() == CTL), f"{PER}.Xctl")
+    # ... and each one-hot output drives the net of its own name, which the drivers are checked on.
+    for pin in [p for p in ports if p.startswith(("ROWSEL_", "GSEL_", "BITSEL_"))]:
+        if dec.get(pin) != pin:
+            fail(f"{PER}: the decode's {pin} drives {dec.get(pin)}")
     for i in range(9):
         if dec.get(f"LA_{i}") != ctl.get(f"LA_{i}") or dec.get(f"LA_{i}") is None:
             fail(f"{PER}: LA_{i} is not from the control's latches")
@@ -535,11 +539,14 @@ def check_control():
         if dlat.get(f"DO_{i}") != f"DOUT_{i}":
             fail(f"{CTL}: DO_{i} is not held onto DOUT_{i} by a latch")
     for c in latches:
-        en, enb = c[4], c[5]
-        if (en, enb) not in (("ENL", "ENLB"), ("DEN", "DENB")):
-            fail(f"{CTL}: latch {c[0]} takes {en}/{enb}, not the request window or the DOUT hold")
-        if (en == "DEN") != c[3].startswith("DO_"):
-            fail(f"{CTL}: latch {c[0]} holds {c[3]} but is opened by {en}")
+        data, got = c[3], (c[4], c[5])
+        want_en = ("DEN", "DENB") if data.startswith("DO_") else \
+            ("ENL", "ENLB") if data.startswith("IGN_") else ("AEN", "AENB")
+        if got != want_en:
+            fail(f"{CTL}: latch {c[0]} holds {data} but takes {got[0]}/{got[1]}, expected {want_en[0]}/{want_en[1]}")
+    gate = by_name(CTL).get("xn_aen")
+    if gate is None or gate[-1].lower() != "cm_nor2" or gate[3:6] != ["ENLB", "BUSY_I", "AEN"]:
+        fail(f"{CTL}: the address latch enable is {gate}, not the request window while BUSY is low")
     bits = {k: c for k, c in by_name(CTL).items() if c[-1].lower() == "cm_bit"}
     want = {"xbit_pendp": ("EDGE_P", "PEND_P_D", "PEND_P"), "xbit_pendr": ("EDGE_R", "PEND_R_D", "PEND_R"),
             "xbit_pact": ("ACC_P", "REL3", "PACT"), "xbit_ract": ("ACC_R", "RDY_D", "RACT"),

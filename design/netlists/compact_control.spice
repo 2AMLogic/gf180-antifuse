@@ -335,24 +335,26 @@ Xi_pendr78 VDD VSS pendr_d77 pendr_d78 cm_inv
 Xi_pendr79 VDD VSS pendr_d78 PEND_R_D cm_inv
 Xbit_pendp VDD VSS EDGE_P PEND_P_D PEND_P cm_bit
 Xbit_pendr VDD VSS EDGE_R PEND_R_D PEND_R cm_bit
+Xn_aen VDD VSS ENLB BUSY_I AEN cm_nor2
+Xi_aenb VDD VSS AEN AENB cm_inv
 Xn_ignp VDD VSS BUSY RD IGN_PN cm_nor2
 Xi_ignp VDD VSS IGN_PN IGN_P cm_inv
 Xn_ignr VDD VSS BUSY PROG IGN_RN cm_nor2
 Xi_ignr VDD VSS IGN_RN IGN_R cm_inv
-Xlat_A_0 VDD VSS A_0 ENL ENLB LA_0 cm_dlat
-Xlat_A_1 VDD VSS A_1 ENL ENLB LA_1 cm_dlat
-Xlat_A_2 VDD VSS A_2 ENL ENLB LA_2 cm_dlat
-Xlat_A_3 VDD VSS A_3 ENL ENLB LA_3 cm_dlat
-Xlat_A_4 VDD VSS A_4 ENL ENLB LA_4 cm_dlat
-Xlat_A_5 VDD VSS A_5 ENL ENLB LA_5 cm_dlat
-Xlat_A_6 VDD VSS A_6 ENL ENLB LA_6 cm_dlat
-Xlat_A_7 VDD VSS A_7 ENL ENLB LA_7 cm_dlat
-Xlat_A_8 VDD VSS A_8 ENL ENLB LA_8 cm_dlat
-Xlat_B_0 VDD VSS B_0 ENL ENLB LB_0 cm_dlat
-Xlat_B_1 VDD VSS B_1 ENL ENLB LB_1 cm_dlat
-Xlat_B_2 VDD VSS B_2 ENL ENLB LB_2 cm_dlat
-Xlat_B_3 VDD VSS B_3 ENL ENLB LB_3 cm_dlat
-Xlat_B_4 VDD VSS B_4 ENL ENLB LB_4 cm_dlat
+Xlat_A_0 VDD VSS A_0 AEN AENB LA_0 cm_dlat
+Xlat_A_1 VDD VSS A_1 AEN AENB LA_1 cm_dlat
+Xlat_A_2 VDD VSS A_2 AEN AENB LA_2 cm_dlat
+Xlat_A_3 VDD VSS A_3 AEN AENB LA_3 cm_dlat
+Xlat_A_4 VDD VSS A_4 AEN AENB LA_4 cm_dlat
+Xlat_A_5 VDD VSS A_5 AEN AENB LA_5 cm_dlat
+Xlat_A_6 VDD VSS A_6 AEN AENB LA_6 cm_dlat
+Xlat_A_7 VDD VSS A_7 AEN AENB LA_7 cm_dlat
+Xlat_A_8 VDD VSS A_8 AEN AENB LA_8 cm_dlat
+Xlat_B_0 VDD VSS B_0 AEN AENB LB_0 cm_dlat
+Xlat_B_1 VDD VSS B_1 AEN AENB LB_1 cm_dlat
+Xlat_B_2 VDD VSS B_2 AEN AENB LB_2 cm_dlat
+Xlat_B_3 VDD VSS B_3 AEN AENB LB_3 cm_dlat
+Xlat_B_4 VDD VSS B_4 AEN AENB LB_4 cm_dlat
 Xlat_IGN_P VDD VSS IGN_P ENL ENLB LIGN_P cm_dlat
 Xlat_IGN_R VDD VSS IGN_R ENL ENLB LIGN_R cm_dlat
 Xi_lignpb VDD VSS LIGN_P LIGN_PB cm_inv
