@@ -88,42 +88,52 @@
  },
  "omitted_switching_bound": {
   "all_gate_area_um2": 95534.8,
+  "broadcast_by_driver_ma": {
+   "control": {
+    "peak": 7.5,
+    "sustained": 0.0681
+   },
+   "decode": {
+    "peak": 3.0,
+    "sustained": 0.0783
+   }
+  },
   "broadcast_charge_pc": 278.2,
   "broadcast_gate_area_um2": 17931.6,
-  "broadcast_peak_ma": 10.5,
-  "broadcast_sustained_ma": 0.1464,
   "broadcast_wire_um": 122572.3,
   "vdd_ramp_ma": 0.8942
  },
  "over_limit": [
-  "VDD peak drop 2042.67 mV over 75.0 mV",
-  "VDD sustained drop 335.25 mV over 30.0 mV",
-  "VDD sustained m2 current, margin 0.5",
-  "VDD sustained m3 current, margin 0.47",
-  "VDD sustained m4 current, margin 0.36",
-  "VDD sustained v2 current, margin 0.45",
-  "VDD sustained v3 current, margin 0.56",
-  "VSS peak drop 2070.66 mV over 75.0 mV",
-  "VSS sustained drop 337.7 mV over 30.0 mV",
+  "VDD peak drop 2154.56 mV over 75.0 mV",
+  "VDD sustained drop 337.88 mV over 30.0 mV",
+  "VDD sustained m2 current, margin 0.49",
+  "VDD sustained m3 current, margin 0.46",
+  "VDD sustained m4 current, margin 0.35",
+  "VDD sustained v2 current, margin 0.44",
+  "VDD sustained v3 current, margin 0.55",
+  "VSS peak drop 2175.15 mV over 75.0 mV",
+  "VSS sustained drop 340.23 mV over 30.0 mV",
   "VSS sustained m2 current, margin 0.39",
-  "VSS sustained m3 current, margin 0.46",
-  "VSS sustained m4 current, margin 0.36",
+  "VSS sustained m3 current, margin 0.45",
+  "VSS sustained m4 current, margin 0.35",
   "VSS sustained v2 current, margin 0.35",
-  "VSS sustained v3 current, margin 0.44",
-  "VPP peak drop 130.56 mV over 100.0 mV",
-  "VPP sustained drop 100.31 mV over 50.0 mV",
+  "VSS sustained v3 current, margin 0.43",
+  "VSS sustained v1 current, margin 0.91",
+  "VPP peak drop 132.81 mV over 100.0 mV",
+  "VPP sustained drop 101.96 mV over 50.0 mV",
   "VPP sustained v2 current, margin 0.98",
-  "VPP sustained v3 current, margin 0.98"
+  "VPP sustained v3 current, margin 0.98",
+  "VPP sustained v1 current, margin 0.98"
  ],
  "rails": {
   "VDD": {
    "effective_resistance_ohm": {
-    "cas": 71.9,
-    "control": 114.09,
-    "decode": 100.2,
-    "sense": 179.97,
-    "worst_bl_driver": 283.93,
-    "worst_row_slice": 188.52
+    "cas": 86.9,
+    "control": 151.51,
+    "decode": 117.1,
+    "sense": 263.67,
+    "worst_bl_driver": 298.93,
+    "worst_row_slice": 203.52
    },
    "loads_ma": {
     "bl": {
@@ -131,12 +141,12 @@
      "sustained": 0.0456
     },
     "control": {
-     "peak": 19.8016,
-     "sustained": 0.1715
+     "peak": 16.8016,
+     "sustained": 0.0932
     },
     "decode": {
-     "peak": 4.0974,
-     "sustained": 0.0108
+     "peak": 7.0974,
+     "sustained": 0.0891
     },
     "sense": {
      "peak": 5.67,
@@ -149,22 +159,29 @@
    },
    "network": {
     "device_taps": 22650,
-    "via_cuts": 79112,
+    "via_cuts": 101762,
     "wire_segments": 103203
    },
    "peak": {
     "budget_mv": 75.0,
-    "drop_mv": 2042.67,
-    "margin": 0.04,
-    "mode": "every block at once, a device at the far end of control",
+    "drop_mv": 2154.56,
+    "margin": 0.03,
+    "mode": "every block at once, a device at the far end of sense",
     "total_ma": 42.333,
     "vias": {
-     "v2": {
-      "current_ma": 1.7439,
+     "v1": {
+      "current_ma": 1.6519,
       "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.1,
-      "value": 1.7439
+      "value": 1.6519
+     },
+     "v2": {
+      "current_ma": 1.8048,
+      "enforced": false,
+      "limit_ma": 0.168,
+      "margin": 0.09,
+      "value": 1.8048
      },
      "v3": {
       "current_ma": 1.6519,
@@ -177,54 +194,54 @@
       "current_ma": 0.561,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.3,
+      "margin": 0.29,
       "value": 0.561
      }
     },
     "wires": {
      "m2": {
-      "current_ma": 1.7439,
+      "current_ma": 1.8048,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.1,
-      "value": 5.8129,
+      "margin": 0.09,
+      "value": 6.0161,
       "width_um": 0.3
      },
      "m3": {
       "current_ma": 1.6519,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.11,
+      "margin": 0.1,
       "value": 5.5062,
       "width_um": 0.3
      },
      "m4": {
-      "current_ma": 1.6219,
+      "current_ma": 42.3329,
       "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.11,
-      "value": 5.4065,
-      "width_um": 0.3
+      "value": 5.2916,
+      "width_um": 8.0
      },
      "m5": {
-      "current_ma": 21.8124,
+      "current_ma": 20.9794,
       "enforced": false,
       "limit_ma_um": 1.32,
-      "margin": 0.36,
-      "value": 3.6354,
+      "margin": 0.37,
+      "value": 3.4966,
       "width_um": 6.0
      }
     }
    },
    "sustained": {
     "budget_mv": 30.0,
-    "drop_mv": 335.25,
-    "margin": 0.09,
+    "drop_mv": 337.88,
+    "margin": 0.08,
     "mode": "every block at once, a device at the far end of sense",
     "required": [
      {
       "block": "distribution",
-      "current_ma": 0.1312,
+      "current_ma": 0.1311,
       "elements_over": 2,
       "layer": "m3",
       "required_width_um": 0.33,
@@ -317,25 +334,32 @@
     ],
     "total_ma": 5.699,
     "vias": {
+     "v1": {
+      "current_ma": 0.0456,
+      "enforced": true,
+      "limit_ma": 0.108,
+      "margin": 2.37,
+      "value": 0.0456
+     },
      "v2": {
       "current_ma": 0.2423,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 0.45,
+      "margin": 0.44,
       "value": 0.2423
      },
      "v3": {
       "current_ma": 0.1938,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 0.56,
+      "margin": 0.55,
       "value": 0.1938
      },
      "v4": {
       "current_ma": 0.0909,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 1.19,
+      "margin": 1.18,
       "value": 0.0909
      }
     },
@@ -344,7 +368,7 @@
       "current_ma": 0.2423,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.5,
+      "margin": 0.49,
       "value": 0.8076,
       "width_um": 0.3
      },
@@ -352,7 +376,7 @@
       "current_ma": 0.2589,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.47,
+      "margin": 0.46,
       "value": 0.8629,
       "width_um": 0.3
      },
@@ -360,7 +384,7 @@
       "current_ma": 4.5066,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.36,
+      "margin": 0.35,
       "value": 1.1266,
       "width_um": 4.0
      },
@@ -377,9 +401,9 @@
   },
   "VPP": {
    "effective_resistance_ohm": {
-    "cas": 169.56,
+    "cas": 184.56,
     "worst_bl_driver": 0.0,
-    "worst_row_slice": 870.38
+    "worst_row_slice": 885.38
    },
    "loads_ma": {
     "cas": {
@@ -397,16 +421,23 @@
    },
    "network": {
     "device_taps": 2049,
-    "via_cuts": 11899,
+    "via_cuts": 13948,
     "wire_segments": 14171
    },
    "peak": {
     "budget_mv": 100.0,
-    "drop_mv": 130.56,
-    "margin": 0.77,
+    "drop_mv": 132.81,
+    "margin": 0.75,
     "mode": "one word driver",
     "total_ma": 0.15,
     "vias": {
+     "v1": {
+      "current_ma": 0.59,
+      "enforced": false,
+      "limit_ma": 0.168,
+      "margin": 0.28,
+      "value": 0.59
+     },
      "v2": {
       "current_ma": 0.59,
       "enforced": false,
@@ -418,14 +449,14 @@
       "current_ma": 0.1808,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.93,
+      "margin": 0.92,
       "value": 0.1808
      },
      "v4": {
       "current_ma": 0.1808,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.93,
+      "margin": 0.92,
       "value": 0.1808
      }
     },
@@ -434,7 +465,7 @@
       "current_ma": 0.59,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.31,
+      "margin": 0.3,
       "value": 1.9667,
       "width_um": 0.3
      },
@@ -442,7 +473,7 @@
       "current_ma": 0.59,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.31,
+      "margin": 0.3,
       "value": 1.9667,
       "width_um": 0.3
      },
@@ -458,7 +489,7 @@
       "current_ma": 0.5356,
       "enforced": false,
       "limit_ma_um": 1.32,
-      "margin": 4.93,
+      "margin": 4.92,
       "value": 0.2678,
       "width_um": 2.0
      }
@@ -466,10 +497,17 @@
    },
    "sustained": {
     "budget_mv": 50.0,
-    "drop_mv": 100.31,
-    "margin": 0.5,
+    "drop_mv": 101.96,
+    "margin": 0.49,
     "mode": "a program pulse",
     "required": [
+     {
+      "block": "slice",
+      "current_ma": 0.11,
+      "elements_over": 1,
+      "layer": "v1",
+      "required_cuts": 2
+     },
      {
       "block": "slice",
       "current_ma": 0.11,
@@ -487,6 +525,13 @@
     ],
     "total_ma": 0.15,
     "vias": {
+     "v1": {
+      "current_ma": 0.11,
+      "enforced": true,
+      "limit_ma": 0.108,
+      "margin": 0.98,
+      "value": 0.11
+     },
      "v2": {
       "current_ma": 0.11,
       "enforced": true,
@@ -505,7 +550,7 @@
       "current_ma": 0.0022,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 49.09,
+      "margin": 48.33,
       "value": 0.0022
      }
     },
@@ -514,7 +559,7 @@
       "current_ma": 0.11,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 1.1,
+      "margin": 1.09,
       "value": 0.3667,
       "width_um": 0.3
      },
@@ -522,15 +567,15 @@
       "current_ma": 0.15,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 10.72,
+      "margin": 10.71,
       "value": 0.0375,
       "width_um": 4.0
      },
      "m4": {
-      "current_ma": 0.1102,
+      "current_ma": 0.1103,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 1.68,
+      "margin": 1.67,
       "value": 0.2397,
       "width_um": 0.46
      },
@@ -538,7 +583,7 @@
       "current_ma": 0.0066,
       "enforced": true,
       "limit_ma_um": 0.9,
-      "margin": 272.73,
+      "margin": 271.92,
       "value": 0.0033,
       "width_um": 2.0
      }
@@ -547,12 +592,12 @@
   },
   "VSS": {
    "effective_resistance_ohm": {
-    "cas": 67.52,
-    "control": 111.12,
-    "decode": 101.64,
-    "sense": 170.51,
-    "worst_bl_driver": 289.39,
-    "worst_row_slice": 165.72
+    "cas": 82.52,
+    "control": 147.93,
+    "decode": 117.89,
+    "sense": 242.59,
+    "worst_bl_driver": 305.23,
+    "worst_row_slice": 180.72
    },
    "loads_ma": {
     "bl": {
@@ -564,12 +609,12 @@
      "sustained": 0.0073
     },
     "control": {
-     "peak": 19.8016,
-     "sustained": 0.1715
+     "peak": 16.8016,
+     "sustained": 0.0932
     },
     "decode": {
-     "peak": 4.0974,
-     "sustained": 0.0108
+     "peak": 7.0974,
+     "sustained": 0.0891
     },
     "sense": {
      "peak": 5.67,
@@ -582,16 +627,23 @@
    },
    "network": {
     "device_taps": 24243,
-    "via_cuts": 84596,
+    "via_cuts": 108839,
     "wire_segments": 113754
    },
    "peak": {
     "budget_mv": 75.0,
-    "drop_mv": 2070.66,
-    "margin": 0.04,
-    "mode": "every block at once, a device at the far end of control",
+    "drop_mv": 2175.15,
+    "margin": 0.03,
+    "mode": "every block at once, a device at the far end of sense",
     "total_ma": 43.073,
     "vias": {
+     "v1": {
+      "current_ma": 2.09,
+      "enforced": false,
+      "limit_ma": 0.168,
+      "margin": 0.08,
+      "value": 2.09
+     },
      "v2": {
       "current_ma": 2.09,
       "enforced": false,
@@ -600,18 +652,18 @@
       "value": 2.09
      },
      "v3": {
-      "current_ma": 1.8019,
+      "current_ma": 1.8123,
       "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.09,
-      "value": 1.8019
+      "value": 1.8123
      },
      "v4": {
-      "current_ma": 0.5073,
+      "current_ma": 0.5058,
       "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.33,
-      "value": 0.5073
+      "value": 0.5058
      }
     },
     "wires": {
@@ -619,45 +671,45 @@
       "current_ma": 2.09,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.09,
+      "margin": 0.08,
       "value": 6.9667,
       "width_um": 0.3
      },
      "m3": {
-      "current_ma": 1.8019,
+      "current_ma": 1.8123,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.1,
-      "value": 6.0062,
+      "margin": 0.09,
+      "value": 6.0411,
       "width_um": 0.3
      },
      "m4": {
-      "current_ma": 1.6442,
+      "current_ma": 1.8123,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.11,
-      "value": 5.4805,
+      "margin": 0.09,
+      "value": 6.0411,
       "width_um": 0.3
      },
      "m5": {
-      "current_ma": 22.4247,
+      "current_ma": 21.5948,
       "enforced": false,
       "limit_ma_um": 1.32,
-      "margin": 0.35,
-      "value": 3.7375,
+      "margin": 0.36,
+      "value": 3.5991,
       "width_um": 6.0
      }
     }
    },
    "sustained": {
     "budget_mv": 30.0,
-    "drop_mv": 337.7,
-    "margin": 0.09,
+    "drop_mv": 340.23,
+    "margin": 0.08,
     "mode": "every block at once, a device at the far end of cas",
     "required": [
      {
       "block": "distribution",
-      "current_ma": 0.1258,
+      "current_ma": 0.1257,
       "elements_over": 2,
       "layer": "m3",
       "required_width_um": 0.32,
@@ -674,7 +726,7 @@
      {
       "block": "distribution",
       "current_ma": 5.8159,
-      "elements_over": 48,
+      "elements_over": 47,
       "layer": "m4",
       "required_width_um": 14.47,
       "width_um": 8.0
@@ -750,6 +802,13 @@
      {
       "block": "slice",
       "current_ma": 0.1175,
+      "elements_over": 1,
+      "layer": "v1",
+      "required_cuts": 2
+     },
+     {
+      "block": "slice",
+      "current_ma": 0.1175,
       "elements_over": 3,
       "layer": "v2",
       "required_cuts": 2
@@ -764,6 +823,13 @@
     ],
     "total_ma": 5.816,
     "vias": {
+     "v1": {
+      "current_ma": 0.1175,
+      "enforced": true,
+      "limit_ma": 0.108,
+      "margin": 0.91,
+      "value": 0.1175
+     },
      "v2": {
       "current_ma": 0.3055,
       "enforced": true,
@@ -775,14 +841,14 @@
       "current_ma": 0.2482,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 0.44,
+      "margin": 0.43,
       "value": 0.2482
      },
      "v4": {
       "current_ma": 0.0908,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 1.19,
+      "margin": 1.18,
       "value": 0.0908
      }
     },
@@ -799,7 +865,7 @@
       "current_ma": 0.2642,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.46,
+      "margin": 0.45,
       "value": 0.8806,
       "width_um": 0.3
      },
@@ -807,7 +873,7 @@
       "current_ma": 4.5066,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.36,
+      "margin": 0.35,
       "value": 1.1266,
       "width_um": 4.0
      },

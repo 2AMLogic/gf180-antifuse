@@ -82,12 +82,83 @@ class KnownNetwork(unittest.TestCase):
         (tap, _, _), = network.taps
         ohms = network.solve({tap: 1.0})[tap]
         rs, via = self.supply.R_SHEET, self.supply.R_VIA
-        expected = rs["m2"] * 99.13 / 2 + via + rs["m3"] * 50.0 / 2 + via
+        expected = rs["m2"] * 99.13 / 2 + via + rs["m3"] * 50.0 / 2 + via + via    # v2, v2, v1
         self.assertAlmostEqual(ohms, expected, delta=0.2)
+
+    def test_the_terminal_cut_carries_the_current_and_is_checked(self):
+        network = self.network(99000)
+        (tap, _, _), = network.taps
+        volts = network.solve({tap: 1.0})
+        current = abs(volts[network.a] - volts[network.b]) * network.g
+        (cut,) = [c for c, (layer, _) in zip(current, network.kinds) if layer == "v1"]
+        self.assertAlmostEqual(cut, 1.0, places=6)
+        self.assertAlmostEqual(network.resistance([tap])[tap], volts[tap], places=6)
 
     def test_an_open_rail_is_refused(self):
         with self.assertRaises((ValueError, TypeError)):
             self.network(120000)
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
+class WorstTap(unittest.TestCase):
+    """A branched rail: ten taps at the end of one branch, one tap alone at the end of a longer one."""
+
+    def test_a_concentrated_load_is_not_ranked_by_a_spread_one(self):
+        supply = load_supply()
+        boxes = {"m2": [(0, 0, 102000, 2000), (0, 0, 2000, 130000)], "m3": [], "m4": [], "m5": []}
+        cuts = [(99000 + 300 * k, 500, 99260 + 300 * k, 760) for k in range(10)] + [(500, 129000, 760, 129260)]
+        regions = {}
+        for layer in ("m1", "m2", "m3", "m4", "m5", "v1", "v2", "v3", "v4"):
+            regions[layer] = db.Region()
+            for box in boxes.get(layer, cuts if layer == "v1" else []):
+                regions[layer].insert(db.Box(*box))
+        network = supply.Network(boxes, regions, ("m2", 1000, 1000))
+        nodes = [n for n, _, _ in network.taps]
+        (alone,) = [n for n, _, y in network.taps if y > 100]
+        spread = network.solve({n: 1.0 / len(nodes) for n in nodes})
+        self.assertNotEqual(max(nodes, key=lambda n: spread[n]), alone)
+        resistance = network.resistance(nodes)
+        self.assertEqual(supply.worst_tap(nodes, resistance, 1.0), alone)
+        # exhaustive: no other placement of the load beside the spread one gives a higher voltage
+        picked = supply.worst_tap(nodes, resistance, 1.0, spread)
+        highest = {n: max((spread + network.solve({n: 1.0}))[nodes]) for n in nodes}
+        self.assertAlmostEqual(highest[picked], max(highest.values()), places=6)
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
+class InverseDiagonal(unittest.TestCase):
+    """The driving-point resistances of a meshed network, against a dense inverse."""
+
+    def test_selected_inversion_matches_a_dense_inverse(self):
+        import numpy as np
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.linalg import splu
+
+        supply = load_supply()
+        rng, side = np.random.default_rng(1), 12
+        dense = np.zeros((side * side, side * side))
+        for n in range(side * side):
+            for m in ([n + 1] if n % side < side - 1 else []) + ([n + side] if n + side < side * side else []):
+                g = rng.uniform(0.1, 10.0)
+                dense[[n, m], [n, m]] += g
+                dense[[n, m], [m, n]] -= g
+        dense[0, 0] += 1.0                            # the tie to the pin
+        factor = splu(coo_matrix(dense).tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
+                      options={"SymmetricMode": True})
+        np.testing.assert_allclose(supply.inverse_diagonal(factor), np.diag(np.linalg.inv(dense)), rtol=1e-9)
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
+class Margins(unittest.TestCase):
+    """A value just over a limit or budget never rounds up to a pass."""
+
+    def test_just_over_each_boundary_is_below_one(self):
+        supply = load_supply()
+        for limit in (30.0, 50.0, 75.0, 100.0, supply.I_VIA_DC * supply.EM_DERATE,
+                      supply.J_DC["m4"] * supply.EM_DERATE):
+            self.assertLess(supply.margin(limit, limit * (1 + 1e-9)), 1.0, limit)
+            self.assertGreaterEqual(supply.margin(limit, limit), 1.0, limit)
+        self.assertEqual(supply.margin(30.0, 30.10), 0.99)
 
 
 if __name__ == "__main__":

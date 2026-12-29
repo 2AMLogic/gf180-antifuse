@@ -133,7 +133,9 @@ limits, resistances, and the worst current density and via current by layer.
 **Loads.** No record holds a `VDD` or `VSS` current. They are a bound computed
 from the committed netlists, not a simulation: every gate charges once per
 operation (the fast ones within 5 ns), plus 200 µA of static current per sensed
-column and the inhibited bit lines' dividers. `VPP` uses the schematic bench's
+column and the inhibited bit lines' dividers. Each broadcast net is charged to
+the block that drives it: `PSEL`, `PREL`, `RDG`, `RPOR` and `PINH` to control,
+`GSEL_*` to the decoder. `VPP` uses the schematic bench's
 whole-macro figures (472 µA peak, 120 µA during a pulse), ×1.25 because five
 ss 85 °C corners are incomplete.
 
@@ -152,18 +154,23 @@ to 125 °C, applied to the sustained current. Budgets: 75 mV peak and 30 mV
 sustained on each of `VDD` and `VSS` (5 % of the 3.0 V minimum for the pair at
 peak); 100 mV and 50 mV on `VPP`.
 
-| Rail | Pin to worst load, Ω: #999 → now | Peak drop, mV (budget) | Sustained drop, mV (budget) | Worst sustained current / limit |
+| Rail | Pin to worst load, Ω | Peak drop, mV (budget) | Sustained drop, mV (budget) | Worst sustained current / limit |
 | --- | --- | ---: | ---: | --- |
-| `VDD` | 1884–2918 → 72–284 | 2043 (75) | 335 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.36) |
-| `VSS` | 1885–2905 → 68–289 | 2071 (75) | 338 (30) | Via2: 0.305 / 0.108 mA (margin 0.35) |
-| `VPP` | 3605–4232 → 170–870 | 131 (100) | 100 (50) | Via2: 0.11 / 0.108 mA (margin 0.98) |
+| `VDD` | 87–299 | 2155 (75) | 338 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
+| `VSS` | 83–305 | 2175 (75) | 340 (30) | Via2: 0.306 / 0.108 mA (margin 0.35) |
+| `VPP` | 185–885 | 133 (100) | 102 (50) | Via1 to Via3: 0.11 / 0.108 mA (margin 0.98) |
+
+The resistances include the device's own Via1 cut. The #999 stream measured
+1884–2918 (`VDD`), 1885–2905 (`VSS`) and 3605–4232 Ω (`VPP`) with an earlier
+analysis that left that 15 Ω cut out and ranked taps by a spread load, so those
+figures are low by at least that much.
 
 **Not met.** All three rails exceed both budgets, and the current limit is
 exceeded in places (margins under 1 in `supply.json`, listed in `over_limit`):
 
 - the sustained `VDD`/`VSS` figure is set by the sense bank's assumed 4.5 mA
-  through about 180 Ω, mostly the 0.3 µm wiring inside the block;
-- the peak figure adds about 20 mA of control switching, which a resistive
+  through about 250 Ω, mostly the 0.3 µm wiring inside the block;
+- the peak figure adds about 17 mA of control switching, which a resistive
   analysis charges to the wires although on-die capacitance would supply part of
   an edge of a few ns. None is drawn or assumed;
 - `VPP` is limited by the 0.46 µm track that runs 1.6 mm along a row slice.
@@ -183,8 +190,9 @@ block metal outside every cell. The largest are:
 | --- | --- |
 | Metal2 above the south block | 8 µm → 14.18 / 14.47 µm |
 | Metal4 columns between the blocks | 8 µm → 14.18 / 14.47 µm; 4 µm → 11.22 µm |
-| Sense block, Via2 | single cut → 3 cuts |
-| Sense block, 0.3 µm Metal2 and Metal3 | → 0.61 to 0.77 µm |
+| Sense block, Via2 and Via3 | single cut → 3 cuts |
+| Terminal cuts in the slices, Via1 (`VSS`, `VPP`) | single cut → 2 cuts |
+| Sense block, 0.3 µm Metal2 and Metal3 | → 0.49 to 0.77 µm |
 
 These are first-order: widening one path moves current, so rerun `supply.py`
 after any change. Peak limits are not enforced; their entries carry

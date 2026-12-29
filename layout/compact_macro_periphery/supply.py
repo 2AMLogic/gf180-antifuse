@@ -12,14 +12,16 @@ status is 1 if any rail is over a budget or a current limit.
 Each rail's Metal2 to Metal5 shapes are read from ``compact_periphery.gds.gz``
 and turned into a resistor network: every drawn box is a wire along its longer
 side (sheet resistance x length / width), boxes of one layer that overlap are
-joined, and every via cut is one resistor. Current leaves the rail at its Via1
-cuts, which are the device terminals, and enters at its labelled pin. A block's
-current is spread evenly over its own cuts, and one device's peak current is
-drawn again at the block's worst cut (the narrow necks: a single via stack and
-0.3 um wire). A selected row slice and a selected bit-line driver are small
-enough that their whole current is drawn at their worst cut. All loads of a
-mode are drawn at once. The record also gives each block's resistance from the
-pin to its worst cut.
+joined, and every via cut, Via1 included, is one resistor. Current leaves the
+rail below its Via1 cuts, which are the device terminals, and enters at its
+labelled pin. A block's current is spread evenly over its own cuts, and one
+device's peak current is drawn again at the block's worst cut (the narrow necks:
+a single via stack and 0.3 um wire). A selected row slice and a selected
+bit-line driver are small enough that their whole current is drawn at their
+worst cut. The worst cut is the one with the highest voltage once that current
+is drawn there: the other loads' drop at it plus the current times its own
+resistance to the pin. All loads of a mode are drawn at once. The record also
+gives each block's greatest resistance from the pin to a cut.
 
 Not in the network: Metal1 and contacts inside a device (below the Via1 cut),
 the resistance of the pin's external connection, and the substrate, which is a
@@ -103,14 +105,17 @@ C_WIRE_FF_UM = 0.25         # fF/um of broadcast wire
 VDD_MAX, OPERATION_S, EDGE_S = 3.6, 1.9e-6, 5e-9   # 1.9 us: the fastest read of the record
 FAST_L_UM = 1.0             # longer devices (slew stages, mirrors) move over microseconds
 BUS_DRIVER_MA = 1.5         # a broadcast net's driver (cm_inv) in saturation
-DRIVERS_AT_ONCE = 7         # PSEL, PREL, RPOR, PINH, RDG and one GSEL per block
+DRIVERS_AT_ONCE = 7         # the five control broadcasts and two GSEL (one per strip)
 DEVICE_MA = 1.5             # the peak of one device behind a single via stack
 # static, per column of the selected word while reading: at most 100 uA of cell current (1 V across a
 # 10 kohm filament) and the same again in the mirror; the reference's VCLAMP divider and mirrors
 SENSE_COLUMN_MA, SENSE_REFERENCE_MA = 0.2, 0.03
 # an inhibited bit line's divider, 16 and 64 kohm between VDD and VSS; its peak is the 16 kohm alone
 BL_STATIC_MA, BL_PEAK_MA = VDD_MAX / 80.0, VDD_MAX / 16.0
-BROADCAST = ("PSEL", "PREL", "RDG", "RPOR", "PINH") + tuple(f"GSEL_{g}" for g in range(8))
+# the broadcast nets, by the block that holds their drivers
+DRIVEN_BY = {"control": ("PSEL", "PREL", "RDG", "RPOR", "PINH"),
+             "decode": tuple(f"GSEL_{g}" for g in range(8))}
+BROADCAST = DRIVEN_BY["control"] + DRIVEN_BY["decode"]
 RAMP_S = 2e-6               # the bench's VDD ramp
 
 
@@ -185,13 +190,21 @@ def omitted_switching(width_um, height_um):
     # a net-name search that finds nothing is a bug in the search, never a finding
     require(on_broadcast > 0, "no gate found on any broadcast net")
     # each broadcast net runs up both strips and across the south block
-    wire = len(BROADCAST) * (2 * height_um + width_um)
-    charge = (on_broadcast * C_GATE_FF_UM2 + wire * C_WIRE_FF_UM) * 1e-15 * VDD_MAX
+    wire_each = 2 * height_um + width_um
+    charges, by_driver = {}, {}
+    for block, names in DRIVEN_BY.items():
+        area = gate_area(TOP, ports, set(names), [0.0, 0.0])
+        require(area > 0, f"no gate found on the {block} block's broadcast nets")
+        charges[block] = (area * C_GATE_FF_UM2 + len(names) * wire_each * C_WIRE_FF_UM) * 1e-15 * VDD_MAX
+    at_once = {"control": len(DRIVEN_BY["control"]), "decode": DRIVERS_AT_ONCE - len(DRIVEN_BY["control"])}
+    for block, charge in charges.items():
+        by_driver[block] = {"peak": at_once[block] * BUS_DRIVER_MA,
+                            "sustained": round(charge / OPERATION_S * 1e3, 4)}
     ramp = total[0] * C_GATE_FF_UM2 * CAP_FACTOR * 1e-15 * VDD_MAX / RAMP_S
     return {"broadcast_gate_area_um2": round(on_broadcast, 1), "all_gate_area_um2": round(total[0], 1),
-            "broadcast_wire_um": round(wire, 1), "broadcast_charge_pc": round(charge * 1e12, 1),
-            "broadcast_peak_ma": DRIVERS_AT_ONCE * BUS_DRIVER_MA,
-            "broadcast_sustained_ma": round(charge / OPERATION_S * 1e3, 4),
+            "broadcast_wire_um": round(len(BROADCAST) * wire_each, 1),
+            "broadcast_charge_pc": round(sum(charges.values()) * 1e12, 1),
+            "broadcast_by_driver_ma": by_driver,
             "vdd_ramp_ma": round(ramp * 1e3, 4)}
 
 
@@ -214,13 +227,14 @@ def load_groups(omitted):
     def fixed(peak, sustained):
         return {"peak": peak, "sustained": sustained}
 
-    broadcast = fixed(omitted["broadcast_peak_ma"], omitted["broadcast_sustained_ma"])
+    broadcast = omitted["broadcast_by_driver_ma"]
     static = BITS * SENSE_COLUMN_MA + SENSE_REFERENCE_MA
     driver = block_switching("compact_word_driver")
     predecoder = block_switching("compact_predecoder")
     vdd = {
-        "control": add(block_switching("compact_control"), broadcast),   # control drives the broadcast nets
-        "decode": block_switching("compact_decode"),
+        # each block also charges the broadcast nets it drives
+        "control": add(block_switching("compact_control"), broadcast["control"]),
+        "decode": add(block_switching("compact_decode"), broadcast["decode"]),
         "sense": add(block_switching("compact_sense"), fixed(static, static)),
         # one selected row: its predecoder on each side and one word driver
         "slice": add(predecoder, predecoder, driver),
@@ -407,7 +421,11 @@ class Network:
         for x, y in cuts("v1"):
             i = widest("m2", x, y)
             require(i is not None, f"a v1 cut at ({x}, {y}) has no Metal2")
-            taps.append((node("m2", i, x, y), x / 1000, y / 1000))
+            # the Via1 cut is a resistor of its own, from the Metal2 above it to the device terminal
+            terminal = new()
+            where.append((x / 1000, y / 1000))
+            vias.append((node("m2", i, x, y), terminal, "v1"))
+            taps.append((terminal, x / 1000, y / 1000))
         name, px, py = pin
         source = node(name, widest(name, px, py), px, py)
         for layer in WIRES:
@@ -435,7 +453,9 @@ class Network:
         _, component = connected_components(matrix, directed=False)
         self.source = of[source]
         self.live = np.flatnonzero((component == component[self.source]) & (np.arange(self.size) != self.source))
-        self.solver = splu(matrix[self.live][:, self.live].tocsc())
+        # symmetric ordering and no row pivoting, so the factors are L D L' (selected inversion needs that)
+        self.solver = splu(matrix[self.live][:, self.live].tocsc(), permc_spec="MMD_AT_PLUS_A",
+                           diag_pivot_thresh=0.0, options={"SymmetricMode": True})
         reached = component == component[self.source]
         self.taps = [(of[n], x, y) for n, x, y in taps]
         floating = [(x, y) for n, x, y in self.taps if not reached[n]]
@@ -452,6 +472,34 @@ class Network:
         volts = np.zeros(self.size)
         volts[self.live] = self.solver.solve(drawn[self.live])
         return volts
+
+    def resistance(self, nodes):
+        """{node: ohm from the pin, with that node alone drawing current}."""
+        diagonal = np.zeros(self.size)                # the pin itself has none
+        diagonal[self.live] = inverse_diagonal(self.solver)
+        return {n: float(diagonal[n]) for n in nodes}
+
+
+def inverse_diagonal(factor):
+    """The diagonal of the inverse of a symmetrically factored sparse matrix (Takahashi's recurrence).
+
+    One solve per node would do the same, too slowly for tens of thousands of device taps. Only the
+    entries of the inverse on the factor's own pattern are formed, from the last column back.
+    """
+    require(np.array_equal(factor.perm_r, factor.perm_c), "the factorization pivoted off the diagonal")
+    lower, pivot = factor.L.tocsc(), factor.U.diagonal()
+    size = len(pivot)
+    start, rows, values = lower.indptr.tolist(), lower.indices.tolist(), lower.data.tolist()
+    inverse = [None] * size                           # column -> {row >= column: entry}
+    for i in range(size - 1, -1, -1):
+        below = [(rows[p], values[p]) for p in range(start[i], start[i + 1]) if rows[p] > i]
+        column = {}
+        for j, _ in below:
+            column[j] = -sum(v * (inverse[j][k] if k >= j else inverse[k][j]) for k, v in below)
+        column[i] = 1.0 / pivot[i] - sum(v * column[k] for k, v in below)
+        inverse[i] = column
+    out = np.array([inverse[i][i] for i in range(size)])
+    return out[factor.perm_c]
 
 
 def group_taps(network, south, south_top):
@@ -470,12 +518,18 @@ def group_taps(network, south, south_top):
     return found
 
 
-def worst_tap(network, nodes):
-    spread = defaultdict(float)
-    for n in nodes:
-        spread[n] += 1.0 / len(nodes)
-    volts = network.solve(spread)
-    return max(nodes, key=lambda n: volts[n])
+def worst_tap(nodes, resistance, current, volts=None):
+    """The node of ``nodes`` that is highest once ``current`` mA is drawn there.
+
+    ``volts`` are the node voltages (mV) of the loads already drawn. In a resistive network this is also
+    the highest voltage any placement of that current among ``nodes`` can put on one of them.
+    """
+    return max(nodes, key=lambda n: (0.0 if volts is None else volts[n]) + current * resistance[n])
+
+
+def margin(limit, value):
+    """limit / value, rounded down: below 1 exactly when the unrounded value is over the limit."""
+    return math.floor(limit / max(value, 1e-9) * 100) / 100
 
 
 def block_at(x, y, south, south_top):
@@ -514,28 +568,24 @@ def required_sizes(found):
     return out
 
 
-def analyse(network, loads, ramp_ma, south, south_top):
+def analyse(network, loads, ramp_ma, budget_mv, south, south_top):
     """The worst drop, current density and via current of a rail over its modes."""
     found = group_taps(network, south, south_top)
-    worst = {key: worst_tap(network, nodes) for key, nodes in found.items()}
     for kind in set(loads) - {"rest"}:
         require(any(k[0] == kind for k in found), f"no {kind} load reaches the rail")
-    # the selected row: the one whose worst tap has the greatest resistance to the pin
-    resistance = {key: network.solve({n: 1.0})[n] for key, n in worst.items() if key[0] == "slice"}
-    row_key = max(resistance, key=resistance.get)
-    # the selected word: the column group whose 22 drivers are furthest
+    resistance = network.resistance([n for nodes in found.values() for n in nodes])
+    far = {key: max(nodes, key=resistance.get) for key, nodes in found.items()}
+    slices = [n for k in found if k[0] == "slice" for n in found[k]]
     drivers = sorted((k for k in found if k[0] == "bl"), key=lambda k: south["bl"][k[1]].left)
-    bl_resistance = {key: network.solve({worst[key]: 1.0})[worst[key]] for key in drivers}
-    selected_bl = sorted(bl_resistance, key=bl_resistance.get)[-BITS:]
     south_keys = {k: [(k, 0)] for k in ("control", "decode", "sense", "cas") if (k, 0) in found}
 
     # where each element of the network is: the block at its midpoint
     blocks = [block_at(*(np.add(network.where[a], network.where[b]) / 2), south, south_top)
               for a, b in zip(network.a, network.b)]
-    out = {"effective_resistance_ohm": {"worst_row_slice": round(float(resistance[row_key]), 2),
-                                        "worst_bl_driver": round(float(max(bl_resistance.values(), default=0)), 2),
-                                        **{k: round(float(network.solve({worst[k, 0]: 1.0})[worst[k, 0]]), 2)
-                                           for k in south_keys}}}
+    out = {"effective_resistance_ohm": {
+        "worst_row_slice": round(max(resistance[n] for n in slices), 2),
+        "worst_bl_driver": round(max((resistance[far[k]] for k in drivers), default=0.0), 2),
+        **{k: round(resistance[far[k, 0]], 2) for k in south_keys}}}
     for figure in ("peak", "sustained"):
         modes = {}
         def spread(drawn, key, current):
@@ -543,17 +593,18 @@ def analyse(network, loads, ramp_ma, south, south_top):
                 drawn[n] += current / len(found[key])
 
         if "rest" in loads:     # VPP: the peak at one sink at a time, the sustained currents together
-            far = worst[max(resistance, key=resistance.get)]
             if figure == "peak":
-                modes["the whole peak at the cascode bias"] = {worst["cas", 0]: loads["cas"]["peak"]}
-                modes["one word driver"] = {far: loads["slice"]["peak"]}
+                bias = worst_tap(found["cas", 0], resistance, loads["cas"]["peak"])
+                modes["the whole peak at the cascode bias"] = {bias: loads["cas"]["peak"]}
+                word = worst_tap(slices, resistance, loads["slice"]["peak"])
+                modes["one word driver"] = {word: loads["slice"]["peak"]}
             else:
                 drawn = defaultdict(float)
                 spread(drawn, ("cas", 0), loads["cas"][figure])
-                drawn[far] += loads["slice"][figure]
-                slices = [n for k in found if k[0] == "slice" for n in found[k]]
                 for n in slices:
                     drawn[n] += loads["rest"][figure] / len(slices)
+                word = worst_tap(slices, resistance, loads["slice"][figure], network.solve(drawn))
+                drawn[word] += loads["slice"][figure]
                 modes["a program pulse"] = drawn
         # one block's single device at a time, on top of every block's spread current
         for local in [k for k in south_keys if k in loads and "rest" not in loads]:
@@ -561,12 +612,16 @@ def analyse(network, loads, ramp_ma, south, south_top):
             for kind, keys in south_keys.items():
                 if kind in loads:
                     spread(drawn, keys[0], loads[kind][figure])
-            drawn[worst[row_key]] += loads["slice"][figure]
-            if "bl" in loads:
-                for key in selected_bl:
-                    drawn[worst[key]] += loads["bl"][figure]
+            volts = network.solve(drawn)
+            drawn[worst_tap(slices, resistance, loads["slice"][figure], volts)] += loads["slice"][figure]
+            if "bl" in loads:     # the selected word: the column group whose 22 drivers are worst
+                current = loads["bl"][figure]
+                taps = [worst_tap(found[k], resistance, current, volts) for k in drivers]
+                for n in sorted(taps, key=lambda n: volts[n] + current * resistance[n])[-BITS:]:
+                    drawn[n] += current
             if figure == "peak":
-                drawn[worst[south_keys[local][0]]] += DEVICE_MA
+                tap = worst_tap(found[south_keys[local][0]], resistance, DEVICE_MA, network.solve(drawn))
+                drawn[tap] += DEVICE_MA
             modes[f"every block at once, a device at the far end of {local}"] = drawn
         if figure == "peak":     # the supply transition: every device of the macro charges at once
             drawn = defaultdict(float)
@@ -574,11 +629,12 @@ def analyse(network, loads, ramp_ma, south, south_top):
                 drawn[n] += ramp_ma / len(network.taps)
             modes["supply ramp"] = drawn
         result = {"budget_mv": None, "drop_mv": 0.0, "wires": {}, "vias": {}}
-        sizes = {}
+        sizes, peaks, worst_drop = {}, {}, 0.0
         for mode, drawn in modes.items():
             volts = network.solve(drawn)
             drop = float(max(volts[n] for n, _, _ in network.taps))
-            if drop >= result["drop_mv"]:
+            if drop >= worst_drop:
+                worst_drop = drop
                 result.update(drop_mv=round(drop, 2), mode=mode, total_ma=round(float(sum(drawn.values())), 3))
             current = np.abs(volts[network.a] - volts[network.b]) * network.g        # mA
             if figure == "sustained":
@@ -586,7 +642,8 @@ def analyse(network, loads, ramp_ma, south, south_top):
             for value, (layer, width) in zip(current, network.kinds):
                 table = result["vias" if width is None else "wires"]
                 density = float(value if width is None else value / width)
-                if density > table.get(layer, {}).get("value", -1.0):
+                if density > peaks.get(layer, -1.0):
+                    peaks[layer] = density      # unrounded, for the margin
                     table[layer] = {"value": round(density, 4), "current_ma": round(float(value), 4),
                                     **({} if width is None else {"width_um": width})}
         # The current limits are average-current limits: the sustained figures are held to the DC ones.
@@ -594,12 +651,14 @@ def analyse(network, loads, ramp_ma, south, south_top):
         enforced = figure == "sustained"
         for layer, entry in result["wires"].items():
             limit = (J_DC if figure == "sustained" else J_AC)[layer] * EM_DERATE
-            entry.update(limit_ma_um=round(limit, 3), margin=round(limit / max(entry["value"], 1e-9), 2),
+            entry.update(limit_ma_um=round(limit, 3), margin=margin(limit, peaks[layer]),
                          enforced=enforced)
-        for entry in result["vias"].values():
+        for layer, entry in result["vias"].items():
             limit = (I_VIA_DC if figure == "sustained" else I_VIA_AC) * EM_DERATE
-            entry.update(limit_ma=round(limit, 5), margin=round(limit / max(entry["value"], 1e-9), 2),
+            entry.update(limit_ma=round(limit, 5), margin=margin(limit, peaks[layer]),
                          enforced=enforced)
+        result["budget_mv"] = budget_mv[figure]
+        result["margin"] = margin(budget_mv[figure], worst_drop)
         if enforced:
             result["required"] = required_sizes(sizes)
         out[figure] = result
@@ -621,13 +680,11 @@ def measure():
     rails, failed = {}, []
     for rail in ("VDD", "VSS", "VPP"):
         network = Network(boxes, nets[rail], pins[rail])
-        result = analyse(network, loads[rail], ramp[rail], south, south_top)
+        result = analyse(network, loads[rail], ramp[rail], BUDGET_MV[rail], south, south_top)
         result.update(network={"wire_segments": network.segments, "via_cuts": network.cuts,
                                "device_taps": len(network.taps)})
         for figure in ("peak", "sustained"):
             entry = result[figure]
-            entry["budget_mv"] = BUDGET_MV[rail][figure]
-            entry["margin"] = round(entry["budget_mv"] / max(entry["drop_mv"], 1e-9), 2)
             if entry["margin"] < 1:
                 failed.append(f"{rail} {figure} drop {entry['drop_mv']} mV over {entry['budget_mv']} mV")
             failed += [f"{rail} {figure} {layer} current, margin {e['margin']}"
