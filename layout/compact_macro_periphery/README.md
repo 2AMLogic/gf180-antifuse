@@ -173,6 +173,23 @@ a simulated or extracted `VDD` current is the first thing #931 should supply.
 Meeting these budgets needs wider distribution inside the blocks and slices,
 or a relaxed budget backed by such currents.
 
+**What the DC limits ask for.** `supply.json` → `rails.*.sustained.required`
+lists, per block and layer, every element over its derated DC limit: the width
+or the parallel cut count that would carry its worst current. `slice` is all
+metal above the south block, strip columns included; `distribution` is south
+block metal outside every cell. The largest are:
+
+| Where | Now → needed (`VDD` / `VSS`) |
+| --- | --- |
+| Metal2 above the south block | 8 µm → 14.18 / 14.47 µm |
+| Metal4 columns between the blocks | 8 µm → 14.18 / 14.47 µm; 4 µm → 11.22 µm |
+| Sense block, Via2 | single cut → 3 cuts |
+| Sense block, 0.3 µm Metal2 and Metal3 | → 0.61 to 0.77 µm |
+
+These are first-order: widening one path moves current, so rerun `supply.py`
+after any change. Peak limits are not enforced; their entries carry
+`"enforced": false`, and a margin below 1 there is not a pass.
+
 ## What is not done
 
 - **The supply budgets are not met** ([Supplies](#supplies)), and no

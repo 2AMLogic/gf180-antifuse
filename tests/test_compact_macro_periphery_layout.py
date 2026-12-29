@@ -112,10 +112,27 @@ class SupplySizing(unittest.TestCase):
 
     def test_every_exceeded_current_limit_is_listed(self):
         for rail, result in self.supply["rails"].items():
+            for figure in ("peak", "sustained"):
+                for table in ("wires", "vias"):
+                    for layer, entry in result[figure][table].items():
+                        line = f"{rail} {figure} {layer} current, margin {entry['margin']}"
+                        # only the DC limits are enforced; an unenforced margin must say so
+                        self.assertEqual(entry["enforced"], figure == "sustained", line)
+                        self.assertEqual(entry["enforced"] and entry["margin"] < 1.0,
+                                         line in self.supply["over_limit"], line)
+
+    def test_every_exceeded_sustained_limit_has_a_required_size(self):
+        for rail, result in self.supply["rails"].items():
+            required = result["sustained"]["required"]
             for table in ("wires", "vias"):
-                for layer, entry in result["sustained"][table].items():
-                    line = f"{rail} sustained {layer} current, margin {entry['margin']}"
-                    self.assertEqual(entry["margin"] < 1.0, line in self.supply["over_limit"], line)
+                over = {layer for layer, e in result["sustained"][table].items() if e["margin"] < 1.0}
+                sized = {r["layer"] for r in required if r["layer"].startswith("v") == (table == "vias")}
+                self.assertLessEqual(over, sized, rail)
+            for r in required:
+                if "required_cuts" in r:
+                    self.assertGreater(r["required_cuts"], 1, r)
+                else:
+                    self.assertGreater(r["required_width_um"], r["width_um"], r)
 
     def test_the_searched_loads_are_not_empty(self):
         self.assertGreater(self.supply["omitted_switching_bound"]["broadcast_gate_area_um2"], 0.0)

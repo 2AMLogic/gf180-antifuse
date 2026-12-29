@@ -161,18 +161,21 @@
     "vias": {
      "v2": {
       "current_ma": 1.7439,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.1,
       "value": 1.7439
      },
      "v3": {
       "current_ma": 1.6519,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.1,
       "value": 1.6519
      },
      "v4": {
       "current_ma": 0.561,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.3,
       "value": 0.561
@@ -181,6 +184,7 @@
     "wires": {
      "m2": {
       "current_ma": 1.7439,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.1,
       "value": 5.8129,
@@ -188,6 +192,7 @@
      },
      "m3": {
       "current_ma": 1.6519,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.11,
       "value": 5.5062,
@@ -195,6 +200,7 @@
      },
      "m4": {
       "current_ma": 1.6219,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.11,
       "value": 5.4065,
@@ -202,6 +208,7 @@
      },
      "m5": {
       "current_ma": 21.8124,
+      "enforced": false,
       "limit_ma_um": 1.32,
       "margin": 0.36,
       "value": 3.6354,
@@ -214,22 +221,119 @@
     "drop_mv": 335.25,
     "margin": 0.09,
     "mode": "every block at once, a device at the far end of sense",
+    "required": [
+     {
+      "block": "distribution",
+      "current_ma": 0.1312,
+      "elements_over": 2,
+      "layer": "m3",
+      "required_width_um": 0.33,
+      "width_um": 0.3
+     },
+     {
+      "block": "distribution",
+      "current_ma": 4.5066,
+      "elements_over": 7,
+      "layer": "m4",
+      "required_width_um": 11.22,
+      "width_um": 4.0
+     },
+     {
+      "block": "distribution",
+      "current_ma": 5.6986,
+      "elements_over": 47,
+      "layer": "m4",
+      "required_width_um": 14.18,
+      "width_um": 8.0
+     },
+     {
+      "block": "distribution",
+      "current_ma": 0.1461,
+      "elements_over": 39,
+      "layer": "v2",
+      "required_cuts": 2
+     },
+     {
+      "block": "distribution",
+      "current_ma": 0.1484,
+      "elements_over": 39,
+      "layer": "v3",
+      "required_cuts": 2
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.2423,
+      "elements_over": 24,
+      "layer": "m2",
+      "required_width_um": 0.61,
+      "width_um": 0.3
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.2589,
+      "elements_over": 29,
+      "layer": "m3",
+      "required_width_um": 0.65,
+      "width_um": 0.3
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.1938,
+      "elements_over": 1,
+      "layer": "m4",
+      "required_width_um": 0.49,
+      "width_um": 0.3
+     },
+     {
+      "block": "sense",
+      "current_ma": 2.314,
+      "elements_over": 5,
+      "layer": "m4",
+      "required_width_um": 5.76,
+      "width_um": 4.0
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.2423,
+      "elements_over": 46,
+      "layer": "v2",
+      "required_cuts": 3
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.1938,
+      "elements_over": 2,
+      "layer": "v3",
+      "required_cuts": 2
+     },
+     {
+      "block": "slice",
+      "current_ma": 5.6986,
+      "elements_over": 65,
+      "layer": "m2",
+      "required_width_um": 14.18,
+      "width_um": 8.0
+     }
+    ],
     "total_ma": 5.699,
     "vias": {
      "v2": {
       "current_ma": 0.2423,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 0.45,
       "value": 0.2423
      },
      "v3": {
       "current_ma": 0.1938,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 0.56,
       "value": 0.1938
      },
      "v4": {
       "current_ma": 0.0909,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 1.19,
       "value": 0.0909
@@ -238,6 +342,7 @@
     "wires": {
      "m2": {
       "current_ma": 0.2423,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 0.5,
       "value": 0.8076,
@@ -245,6 +350,7 @@
      },
      "m3": {
       "current_ma": 0.2589,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 0.47,
       "value": 0.8629,
@@ -252,6 +358,7 @@
      },
      "m4": {
       "current_ma": 4.5066,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 0.36,
       "value": 1.1266,
@@ -259,6 +366,7 @@
      },
      "m5": {
       "current_ma": 3.664,
+      "enforced": true,
       "limit_ma_um": 0.9,
       "margin": 1.47,
       "value": 0.6107,
@@ -301,18 +409,21 @@
     "vias": {
      "v2": {
       "current_ma": 0.59,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.28,
       "value": 0.59
      },
      "v3": {
       "current_ma": 0.1808,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.93,
       "value": 0.1808
      },
      "v4": {
       "current_ma": 0.1808,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.93,
       "value": 0.1808
@@ -321,6 +432,7 @@
     "wires": {
      "m2": {
       "current_ma": 0.59,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.31,
       "value": 1.9667,
@@ -328,6 +440,7 @@
      },
      "m3": {
       "current_ma": 0.59,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.31,
       "value": 1.9667,
@@ -335,6 +448,7 @@
      },
      "m4": {
       "current_ma": 0.15,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 1.84,
       "value": 0.3261,
@@ -342,6 +456,7 @@
      },
      "m5": {
       "current_ma": 0.5356,
+      "enforced": false,
       "limit_ma_um": 1.32,
       "margin": 4.93,
       "value": 0.2678,
@@ -354,22 +469,41 @@
     "drop_mv": 100.31,
     "margin": 0.5,
     "mode": "a program pulse",
+    "required": [
+     {
+      "block": "slice",
+      "current_ma": 0.11,
+      "elements_over": 1,
+      "layer": "v2",
+      "required_cuts": 2
+     },
+     {
+      "block": "slice",
+      "current_ma": 0.11,
+      "elements_over": 1,
+      "layer": "v3",
+      "required_cuts": 2
+     }
+    ],
     "total_ma": 0.15,
     "vias": {
      "v2": {
       "current_ma": 0.11,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 0.98,
       "value": 0.11
      },
      "v3": {
       "current_ma": 0.11,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 0.98,
       "value": 0.11
      },
      "v4": {
       "current_ma": 0.0022,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 49.09,
       "value": 0.0022
@@ -378,6 +512,7 @@
     "wires": {
      "m2": {
       "current_ma": 0.11,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 1.1,
       "value": 0.3667,
@@ -385,6 +520,7 @@
      },
      "m3": {
       "current_ma": 0.15,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 10.72,
       "value": 0.0375,
@@ -392,6 +528,7 @@
      },
      "m4": {
       "current_ma": 0.1102,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 1.68,
       "value": 0.2397,
@@ -399,6 +536,7 @@
      },
      "m5": {
       "current_ma": 0.0066,
+      "enforced": true,
       "limit_ma_um": 0.9,
       "margin": 272.73,
       "value": 0.0033,
@@ -456,18 +594,21 @@
     "vias": {
      "v2": {
       "current_ma": 2.09,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.08,
       "value": 2.09
      },
      "v3": {
       "current_ma": 1.8019,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.09,
       "value": 1.8019
      },
      "v4": {
       "current_ma": 0.5073,
+      "enforced": false,
       "limit_ma": 0.168,
       "margin": 0.33,
       "value": 0.5073
@@ -476,6 +617,7 @@
     "wires": {
      "m2": {
       "current_ma": 2.09,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.09,
       "value": 6.9667,
@@ -483,6 +625,7 @@
      },
      "m3": {
       "current_ma": 1.8019,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.1,
       "value": 6.0062,
@@ -490,6 +633,7 @@
      },
      "m4": {
       "current_ma": 1.6442,
+      "enforced": false,
       "limit_ma_um": 0.6,
       "margin": 0.11,
       "value": 5.4805,
@@ -497,6 +641,7 @@
      },
      "m5": {
       "current_ma": 22.4247,
+      "enforced": false,
       "limit_ma_um": 1.32,
       "margin": 0.35,
       "value": 3.7375,
@@ -509,22 +654,133 @@
     "drop_mv": 337.7,
     "margin": 0.09,
     "mode": "every block at once, a device at the far end of cas",
+    "required": [
+     {
+      "block": "distribution",
+      "current_ma": 0.1258,
+      "elements_over": 2,
+      "layer": "m3",
+      "required_width_um": 0.32,
+      "width_um": 0.3
+     },
+     {
+      "block": "distribution",
+      "current_ma": 4.5066,
+      "elements_over": 7,
+      "layer": "m4",
+      "required_width_um": 11.22,
+      "width_um": 4.0
+     },
+     {
+      "block": "distribution",
+      "current_ma": 5.8159,
+      "elements_over": 48,
+      "layer": "m4",
+      "required_width_um": 14.47,
+      "width_um": 8.0
+     },
+     {
+      "block": "distribution",
+      "current_ma": 0.1491,
+      "elements_over": 39,
+      "layer": "v2",
+      "required_cuts": 2
+     },
+     {
+      "block": "distribution",
+      "current_ma": 0.1514,
+      "elements_over": 39,
+      "layer": "v3",
+      "required_cuts": 2
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.3055,
+      "elements_over": 25,
+      "layer": "m2",
+      "required_width_um": 0.77,
+      "width_um": 0.3
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.2642,
+      "elements_over": 34,
+      "layer": "m3",
+      "required_width_um": 0.66,
+      "width_um": 0.3
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.2482,
+      "elements_over": 1,
+      "layer": "m4",
+      "required_width_um": 0.62,
+      "width_um": 0.3
+     },
+     {
+      "block": "sense",
+      "current_ma": 2.3401,
+      "elements_over": 6,
+      "layer": "m4",
+      "required_width_um": 5.83,
+      "width_um": 4.0
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.3055,
+      "elements_over": 46,
+      "layer": "v2",
+      "required_cuts": 3
+     },
+     {
+      "block": "sense",
+      "current_ma": 0.2482,
+      "elements_over": 24,
+      "layer": "v3",
+      "required_cuts": 3
+     },
+     {
+      "block": "slice",
+      "current_ma": 5.8159,
+      "elements_over": 65,
+      "layer": "m2",
+      "required_width_um": 14.47,
+      "width_um": 8.0
+     },
+     {
+      "block": "slice",
+      "current_ma": 0.1175,
+      "elements_over": 3,
+      "layer": "v2",
+      "required_cuts": 2
+     },
+     {
+      "block": "slice",
+      "current_ma": 0.1175,
+      "elements_over": 1,
+      "layer": "v3",
+      "required_cuts": 2
+     }
+    ],
     "total_ma": 5.816,
     "vias": {
      "v2": {
       "current_ma": 0.3055,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 0.35,
       "value": 0.3055
      },
      "v3": {
       "current_ma": 0.2482,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 0.44,
       "value": 0.2482
      },
      "v4": {
       "current_ma": 0.0908,
+      "enforced": true,
       "limit_ma": 0.108,
       "margin": 1.19,
       "value": 0.0908
@@ -533,6 +789,7 @@
     "wires": {
      "m2": {
       "current_ma": 0.3055,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 0.39,
       "value": 1.0184,
@@ -540,6 +797,7 @@
      },
      "m3": {
       "current_ma": 0.2642,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 0.46,
       "value": 0.8806,
@@ -547,6 +805,7 @@
      },
      "m4": {
       "current_ma": 4.5066,
+      "enforced": true,
       "limit_ma_um": 0.402,
       "margin": 0.36,
       "value": 1.1266,
@@ -554,6 +813,7 @@
      },
      "m5": {
       "current_ma": 3.5981,
+      "enforced": true,
       "limit_ma_um": 0.9,
       "margin": 1.5,
       "value": 0.5997,

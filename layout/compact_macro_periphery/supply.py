@@ -39,6 +39,7 @@ import functools
 import gzip
 import hashlib
 import json
+import math
 import sys
 import tempfile
 from collections import defaultdict
@@ -477,6 +478,42 @@ def worst_tap(network, nodes):
     return max(nodes, key=lambda n: volts[n])
 
 
+def block_at(x, y, south, south_top):
+    """The block a point (um) is in; "distribution" is the metal outside every block."""
+    if y > south_top:
+        return "slice"
+    return next((kind for kind, boxes in south.items()
+                 for b in boxes if b.left <= x <= b.right and b.bottom <= y <= b.top), "distribution")
+
+
+def require_sizes(network, current, blocks, found):
+    """Fold one mode's element currents (mA) into ``found`` {(block, layer, width): [mA, elements]}.
+
+    Only elements over their DC limit are kept: the largest current and the most elements of any mode.
+    """
+    over = defaultdict(list)
+    for n, (value, (layer, width)) in enumerate(zip(current, network.kinds)):
+        limit = (I_VIA_DC if width is None else J_DC[layer] * width) * EM_DERATE
+        if value > limit:
+            over[blocks[n], layer, width].append(float(value))
+    for key, values in over.items():
+        entry = found.setdefault(key, [0.0, 0])
+        entry[0], entry[1] = max(entry[0], max(values)), max(entry[1], len(values))
+
+
+def required_sizes(found):
+    """The width or the parallel cut count that would bring each element of ``found`` within its DC limit."""
+    out = []
+    for (block, layer, width), (value, elements) in sorted(found.items(), key=lambda i: (i[0][0], i[0][1], i[0][2] or 0)):
+        entry = {"block": block, "layer": layer, "current_ma": round(value, 4), "elements_over": elements}
+        if width is None:
+            entry["required_cuts"] = math.ceil(value / (I_VIA_DC * EM_DERATE))
+        else:
+            entry.update(width_um=width, required_width_um=math.ceil(value / (J_DC[layer] * EM_DERATE) * 100) / 100)
+        out.append(entry)
+    return out
+
+
 def analyse(network, loads, ramp_ma, south, south_top):
     """The worst drop, current density and via current of a rail over its modes."""
     found = group_taps(network, south, south_top)
@@ -492,6 +529,9 @@ def analyse(network, loads, ramp_ma, south, south_top):
     selected_bl = sorted(bl_resistance, key=bl_resistance.get)[-BITS:]
     south_keys = {k: [(k, 0)] for k in ("control", "decode", "sense", "cas") if (k, 0) in found}
 
+    # where each element of the network is: the block at its midpoint
+    blocks = [block_at(*(np.add(network.where[a], network.where[b]) / 2), south, south_top)
+              for a, b in zip(network.a, network.b)]
     out = {"effective_resistance_ohm": {"worst_row_slice": round(float(resistance[row_key]), 2),
                                         "worst_bl_driver": round(float(max(bl_resistance.values(), default=0)), 2),
                                         **{k: round(float(network.solve({worst[k, 0]: 1.0})[worst[k, 0]]), 2)
@@ -534,12 +574,15 @@ def analyse(network, loads, ramp_ma, south, south_top):
                 drawn[n] += ramp_ma / len(network.taps)
             modes["supply ramp"] = drawn
         result = {"budget_mv": None, "drop_mv": 0.0, "wires": {}, "vias": {}}
+        sizes = {}
         for mode, drawn in modes.items():
             volts = network.solve(drawn)
             drop = float(max(volts[n] for n, _, _ in network.taps))
             if drop >= result["drop_mv"]:
                 result.update(drop_mv=round(drop, 2), mode=mode, total_ma=round(float(sum(drawn.values())), 3))
             current = np.abs(volts[network.a] - volts[network.b]) * network.g        # mA
+            if figure == "sustained":
+                require_sizes(network, current, blocks, sizes)
             for value, (layer, width) in zip(current, network.kinds):
                 table = result["vias" if width is None else "wires"]
                 density = float(value if width is None else value / width)
@@ -547,13 +590,18 @@ def analyse(network, loads, ramp_ma, south, south_top):
                     table[layer] = {"value": round(density, 4), "current_ma": round(float(value), 4),
                                     **({} if width is None else {"width_um": width})}
         # The current limits are average-current limits: the sustained figures are held to the DC ones.
-        # A transient peak is set against the AC figure for information only.
+        # A transient peak is set against the AC figure for information only: "enforced" is false.
+        enforced = figure == "sustained"
         for layer, entry in result["wires"].items():
             limit = (J_DC if figure == "sustained" else J_AC)[layer] * EM_DERATE
-            entry.update(limit_ma_um=round(limit, 3), margin=round(limit / max(entry["value"], 1e-9), 2))
+            entry.update(limit_ma_um=round(limit, 3), margin=round(limit / max(entry["value"], 1e-9), 2),
+                         enforced=enforced)
         for entry in result["vias"].values():
             limit = (I_VIA_DC if figure == "sustained" else I_VIA_AC) * EM_DERATE
-            entry.update(limit_ma=round(limit, 5), margin=round(limit / max(entry["value"], 1e-9), 2))
+            entry.update(limit_ma=round(limit, 5), margin=round(limit / max(entry["value"], 1e-9), 2),
+                         enforced=enforced)
+        if enforced:
+            result["required"] = required_sizes(sizes)
         out[figure] = result
     return out
 
@@ -584,7 +632,7 @@ def measure():
                 failed.append(f"{rail} {figure} drop {entry['drop_mv']} mV over {entry['budget_mv']} mV")
             failed += [f"{rail} {figure} {layer} current, margin {e['margin']}"
                        for table in ("wires", "vias") for layer, e in entry[table].items()
-                       if figure == "sustained" and e["margin"] < 1]
+                       if e["enforced"] and e["margin"] < 1]
         result["loads_ma"] = {k: {f: round(v, 4) for f, v in part.items()} for k, part in loads[rail].items()}
         rails[rail] = result
     return {

@@ -39,6 +39,26 @@ class GateArea(unittest.TestCase):
 
 
 @unittest.skipIf(db is None, "klayout or scipy is not installed")
+class RequiredSizes(unittest.TestCase):
+    """The width and cut count asked of an element over its DC limit."""
+
+    def test_only_elements_over_the_limit_are_sized_for_their_worst_mode(self):
+        supply = load_supply()
+
+        class Elements:
+            kinds = [("m4", 4.0), ("v2", None), ("m4", 4.0)]
+
+        found = {}
+        for current in ([4.5, 0.1, 1.0], [2.0, 0.3, 1.0]):
+            supply.require_sizes(Elements, current, ["sense"] * 3, found)
+        self.assertEqual(supply.required_sizes(found), [
+            {"block": "sense", "layer": "m4", "current_ma": 4.5, "elements_over": 1,
+             "width_um": 4.0, "required_width_um": 11.2},
+            {"block": "sense", "layer": "v2", "current_ma": 0.3, "elements_over": 1, "required_cuts": 3},
+        ])
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
 class KnownNetwork(unittest.TestCase):
     """A pin on Metal2, a 100 x 2 um wire, a via cut, then a 50 x 2 um Metal3 wire to a device tap."""
 
