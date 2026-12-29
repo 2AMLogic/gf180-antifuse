@@ -85,7 +85,8 @@ jobs:
             tests/test_native_deck.py tests/test_compact_cell_pitch.py \
             tests/test_compact_macro_array.py \
             tests/test_compact_macro_periphery_interface.py \
-            tests/test_compact_macro_periphery_supply.py 2>&1 | tee "$log"
+            tests/test_compact_macro_periphery_supply.py \
+            tests/test_compact_macro_assembly.py 2>&1 | tee "$log"
           if grep -qE '\.\.\.\s*skipped' "$log"; then
             echo "::error::a KLayout-dependent test was skipped under the pinned wheel" >&2
             exit 1

@@ -11,6 +11,10 @@ omits the quarter-slot padring and contains **zero `37/0` (`Pad`) bondpad
 openings**, so a full-die chip-on-board pad-mask check (`KLayout.CheckPadMask
 --cob`) sees only the outer die frame's bondpads.
 
+The 512 × 22 compact macro is a separate block with its own views and outline:
+[`layout/compact_macro/`](../compact_macro/README.md) (issue #934). It does not
+change this macro.
+
 ## Outline and hot-swap invariants
 
 - **Fixed outline:** `(0.000, 0.000)–(896.000, 1274.000) µm` (`1.141504 mm²`),

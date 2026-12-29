@@ -1,0 +1,19 @@
+{
+ "connections": {
+  "BL": 176,
+  "PL": 512,
+  "VB_rings_to_VSS": 512,
+  "WL": 512
+ },
+ "controls_refused": {
+  "no-vb-strap": "VB does not reach VSS on metal",
+  "open": "array WL_0_1 at (1800.57, 1203.46) reaches no pin, not periphery WL_0_1",
+  "short": "WL_5_3 is shorted to WL_5_2"
+ },
+ "external_pins_on_their_own_net": 42,
+ "gds_sha256": "9800a9aa99a68b380634a656eca23f98d6ae64f4771609fbe29b7481814c45e2",
+ "inspected": "the delivered stream's own Metal1-Metal5 and vias, dummy fill included; nothing added",
+ "missing": 0,
+ "shorted": 0,
+ "swapped": 0
+}
