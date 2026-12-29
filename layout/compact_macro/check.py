@@ -52,18 +52,28 @@ def expand(name, msb=None):
     return [name] if msb is None else [f"{name}[{i}]" for i in range(int(msb) + 1)]
 
 
+# The only pin body the generator writes: one port, one layer, one rectangle.
+LEF_PIN_BODY = re.compile(r"    DIRECTION (\w+) ;\n    USE \w+ ;\n    PORT\n      LAYER (\w+) ;\n"
+                          r"        RECT ([^;\n]+) ;\n    END\n")
+
+
 def lef_pins(text):
-    """{pin: (direction, layer, rect)} and {layer: obstruction rects}."""
+    """{pin: (direction, layer, rect)} and {layer: obstruction rects}.
+
+    A pin of any other form is refused: a shape this did not read would go unchecked."""
     pins = {}
     for name, body in re.findall(r"^  PIN (\S+)\n(.*?)^  END \1$", text, re.M | re.S):
-        pins[name] = (re.search(r"DIRECTION (\w+)", body)[1].lower(), re.search(r"LAYER (\w+)", body)[1],
-                      tuple(float(v) for v in re.search(r"RECT ([^;]+);", body)[1].split()))
+        require(name not in pins, f"LEF declares {name} twice")
+        found = LEF_PIN_BODY.fullmatch(body)
+        require(found is not None, f"{name}: the LEF pin is not one port of one rectangle")
+        pins[name] = (found[1].lower(), found[2], tuple(float(v) for v in found[3].split()))
     obstruction, layer = {}, None
     for line in text.split("\n  OBS\n", 1)[1].split("\n  END\n", 1)[0].splitlines():
         words = line.split()
         if words[0] == "LAYER":
             layer = words[1]
         else:
+            require(words[0] == "RECT", f"{layer}: an obstruction shape that is not a rectangle")
             obstruction.setdefault(layer, []).append(tuple(float(v) for v in words[1:5]))
     return pins, obstruction
 
@@ -117,6 +127,8 @@ def box(rect):
 
 def check_stream(layout, lef, manifest):
     """The LEF against the delivered stream."""
+    pins, obstruction = lef_pins(lef)
+    require(set(obstruction) == set(generate.METAL_LAYERS), "the obstruction does not cover all routing layers")
     top = layout.top_cell()
     require(top.name == TOP and len(layout.top_cells()) == 1, "unexpected top cell")
     texts = [(cell.name, shape.text.string) for index in layout.layer_indices() for cell in layout.each_cell()
@@ -131,7 +143,6 @@ def check_stream(layout, lef, manifest):
     require((bbox.left, bbox.bottom, bbox.right, bbox.top) == (0, 0, nm(float(size[1])), nm(float(size[2]))),
             "the LEF size is not the stream's bounding box")
     external = connectivity.external_pins(layout)
-    pins, obstruction = lef_pins(lef)
     l2n, regions = connectivity.extract(layout)
     metal = {name: short for short, name in generate.LEF_LAYER.items()}
     nets = {}

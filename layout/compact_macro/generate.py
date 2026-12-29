@@ -27,7 +27,6 @@ import argparse
 import gzip
 import hashlib
 import json
-import platform
 import sys
 import tempfile
 from pathlib import Path
@@ -375,7 +374,7 @@ def build(keep_unfilled=None):
         "inputs_sha256": {str(p.relative_to(ROOT)):
                           sha256(gzip.decompress(p.read_bytes()) if p.suffix == ".gz" else p.read_bytes())
                           for p in inputs},
-        "tools": {"klayout_python": "0.30.13", "python": ".".join(platform.python_version_tuple()[:2])},
+        "tools": {"klayout_python": "0.30.13"},
         "array_origin_um": [round(v, 3) for v in offset],
         "outline_um": [width, height],
         "area_um2": round(area, 3), "area_mm2": round(area / 1e6, 6),

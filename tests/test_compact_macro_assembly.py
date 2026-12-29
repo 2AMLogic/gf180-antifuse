@@ -4,8 +4,9 @@ The record tests need only the standard library. The stream tests need klayout a
 """
 import gzip
 import hashlib
-import importlib.util
+import importlib
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -60,22 +61,52 @@ class Records(unittest.TestCase):
 class Stream(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Other blocks have modules of the same names, and another test in this process may have
+        # loaded one: set those aside while this block's are imported, then put them back.
+        names = ("generate", "connectivity", "check", "fill", "interface")
+        aside = {name: sys.modules.pop(name) for name in names if name in sys.modules}
+        path = list(sys.path)
         sys.path.insert(0, str(BLOCK))
-        modules = {}
-        for name in ("generate", "connectivity", "check"):
-            spec = importlib.util.spec_from_file_location(name, BLOCK / f"{name}.py")
-            modules[name] = sys.modules.get(name)
-            if modules[name] is None:
-                modules[name] = importlib.util.module_from_spec(spec)
-                sys.modules[name] = modules[name]
-                spec.loader.exec_module(modules[name])
-        cls.generate, cls.connectivity, cls.check = modules.values()
+        try:
+            cls.generate, cls.connectivity, cls.check = map(importlib.import_module, names[:3])
+        finally:
+            sys.path[:] = path
+            for name in names:
+                sys.modules.pop(name, None)
+            sys.modules.update(aside)
 
     def test_regeneration_is_byte_identical(self):
         for name, data in self.generate.build().items():
             committed = (gzip.decompress((BLOCK / f"{name}.gz").read_bytes()) if name.endswith(".gds")
                          else (BLOCK / name).read_bytes())
             self.assertEqual(data, committed, name)
+
+    def test_delivered_stream_is_connected(self):
+        record = load("connectivity.json")
+        del record["controls_refused"]
+        self.assertEqual(self.connectivity.measure(GDS), record)
+
+    def test_lef_edits_that_open_routing_are_refused(self):
+        lef = (BLOCK / "compact_macro.lef").read_text()
+        manifest = load("macro_manifest.json")
+        layout = self.connectivity.read(GDS)
+
+        def pin_rect_line(name):
+            body = lef.split(f"  PIN {name}\n", 1)[1].split(f"  END {name}\n", 1)[0]
+            return next(line for line in body.splitlines(True) if line.lstrip().startswith("RECT "))
+
+        first, second = pin_rect_line("A[0]"), pin_rect_line("A[1]")
+        head, obstruction = lef.split("\n  OBS\n", 1)
+        start = obstruction.index("    LAYER Metal1 ;")
+        end = obstruction.index("    LAYER Metal2 ;")
+        edits = {
+            "A[0]: the LEF pin is not one port": lef.replace(first, first + second, 1),
+            "does not cover all routing layers": f"{head}\n  OBS\n{obstruction[:start]}{obstruction[end:]}",
+        }
+        for message, edited in edits.items():
+            self.assertNotEqual(edited, lef)
+            with self.assertRaisesRegex(ValueError, re.escape(message)):
+                self.check.check_stream(layout.dup(), edited, manifest)
 
     def test_views(self):
         self.assertEqual(self.check.measure(), load("views.json"))

@@ -748,8 +748,7 @@
   }
  ],
  "tools": {
-  "klayout_python": "0.30.13",
-  "python": "3.13"
+  "klayout_python": "0.30.13"
  },
  "unfilled_gds_sha256": "94448494048a9bd1d3f1fefde07f59726376a5f6b051d044dbcac8270856611c",
  "views_sha256": {
