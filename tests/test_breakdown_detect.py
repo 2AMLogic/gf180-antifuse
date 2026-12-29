@@ -396,6 +396,11 @@ class Decks(unittest.TestCase):
             self.assertEqual(RE.main([]), 0)
         self.assertEqual(run.call_args.args[1].workers, 1)
 
+    def test_capture_shards_fit_the_job_ceiling(self):
+        # (units in one request, assumed serial seconds a unit): twice the measured 36 s / 75 s; fe_mc unmeasured
+        for name, units, unit_s in (("fe_intact", 225, 72), ("fe_idle", 225, 150), ("fe_mc", 45 * M.MC_N, 30)):
+            self.assertLessEqual(math.ceil(units / M.FE_HOSTS[name]) * unit_s + 120, 3600, name)
+
     def test_front_end_solver_options_and_shards(self):
         for name in ("fe_det", "fe_lat", "fe_stress"):
             body = self.body(name)
@@ -757,6 +762,39 @@ class Capture(unittest.TestCase):
                                            "fe_idle": complete("fe_idle", idle)}))
         self.assertIn("False detect on the intact cell: 225 of 225 units", text)
         self.assertIn(f"0 asserted detects over {225 * len(M.IDLE_RAMPS)} cases", text)
+
+
+def capture_matrix(name: str) -> object:
+    """A complete synthetic matrix of one capture deck: every reading 0 (nothing ever asserts)."""
+    values = {n: 0.0 for n in M.expected_names(name)}
+    rows = [M.Row(name, "c", key[0], key[1], {"vdd": key[2], "vpp": key[3]}, "pass", dict(values),
+                  sample=key[4] if len(key) > 4 else None) for key in sorted(M.unit_keys(name))]
+    return M.DeckResult(name, "pass", [], rows)
+
+
+class CaptureRecord(unittest.TestCase):
+    """The capture record itself, rendered through the shared entry point."""
+
+    def render(self, results):
+        return RENDER.render(RECORD_ID, results, {**PROV, "decks": list(M.CAPTURE_DECKS)}, None)
+
+    def test_a_complete_matrix_renders_every_section(self):
+        record = self.render({n: capture_matrix(n) for n in M.CAPTURE_DECKS})
+        self.assertIn("No false detect on the intact cell: 0 of 225 units", record)
+        self.assertIn("### Per PVT point and pad voltage", record)
+        self.assertIn("10 kohm across the cell", record)
+        self.assertIn("No case exceeds 0.3 V.", record)
+        self.assertIn(f"Readings start {M.FQ_SETTLED_NS:g} ns into the transient", record)
+        self.assertNotIn("{M.", record)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_missing_reading_withholds_that_decks_verdict(self):
+        for name, key in (("fe_intact", "r10k_mn_end"), ("fe_idle", "dc_mx"), ("fe_mc", "pre_mx")):
+            with self.subTest(name):
+                results = {n: capture_matrix(n) for n in M.CAPTURE_DECKS}
+                results[name].rows[0].values[key] = None
+                record = self.render(results)
+                self.assertIn(f"**No verdict from `{name}`**", record)
 
 
 class Record(unittest.TestCase):

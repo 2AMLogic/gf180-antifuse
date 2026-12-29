@@ -20,7 +20,6 @@ from pathlib import Path
 THIS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(THIS_DIR.parent))
 from harness.modload import load_module  # noqa: E402
-from harness import numfmt as NF  # noqa: E402
 
 M = sys.modules.get("sim_bd_model") or load_module(THIS_DIR / "model.py", "sim_bd_model")
 
@@ -48,6 +47,11 @@ def last_ns(row, key: str) -> float | None:
 
 
 def held_to_end(row, key: str) -> bool:
+    """Whether the condition still held at the window's end.
+
+    The two stamps are not symmetric here: a condition that first holds exactly
+    at the window's end stamps `<key>_first` = 0 and reads as never held.
+    """
     last = last_ns(row, key)
     return last is not None and last >= STOP_NS[row.deck] - T0_NS - 0.1
 
@@ -63,7 +67,7 @@ def point_label(key: tuple) -> str:
 
 
 def span(values: list[float]) -> str:
-    return f"{NF.fmt_num(min(values), '.4g')} .. {NF.fmt_num(max(values), '.4g')}" if values else "none"
+    return f"{min(values):.4g} .. {max(values):.4g}" if values else "none"
 
 
 def cycles(ns: float) -> str:
@@ -86,7 +90,8 @@ def mc_counts(rows) -> dict:
     events = [r for r in rows if first_ns(r, "bd") is not None]
     detected = [r for r in events if first_ns(r, "hd") is not None]
     early = [r for r in events if first_ns(r, "hi") is not None and first_ns(r, "hi") < first_ns(r, "bd")]
-    clean = [r for r in detected if r not in early]
+    early_draws = {r.sample for r in early}
+    clean = [r for r in detected if r.sample not in early_draws]
     return {"n": len(rows), "events": events, "detected": detected, "early": early,
             "bd": [first_ns(r, "bd") for r in events],
             "delay": [first_ns(r, "hd") - first_ns(r, "bd") for r in clean],
@@ -94,8 +99,11 @@ def mc_counts(rows) -> dict:
 
 
 def usable(results: dict, name: str):
+    """The deck's result if every expected unit passed with every reading, else None."""
     res = results.get(name)
-    return res if res is not None and not res.matrix_problem() else None
+    if res is None or res.matrix_problem() or not all(r.has_readings for r in res.rows):
+        return None
+    return res
 
 
 def by_point(res) -> dict:
@@ -108,6 +116,8 @@ def by_point(res) -> dict:
 def findings(results: dict) -> list[str]:
     out = []
     intact, idle, mc = (usable(results, n) for n in M.CAPTURE_DECKS)
+    out += [f"- **No verdict from `{n}`**: it has no complete matrix with every reading."
+            for n in M.CAPTURE_DECKS if n in results and not usable(results, n)]
     if intact:
         bad = [r for r in intact.rows if false_detect(r)]
         if bad:
@@ -209,7 +219,7 @@ def idle_table(results: dict) -> list[str]:
     for tag, ps in M.IDLE_RAMPS:
         rows.append(["DC level from t = 0" if ps is None else f"0 to the pad level in {ps} ps",
                      f"{sum(first_ns(r, f'{tag}_hi') is not None for r in res.rows)} of {len(res.rows)}",
-                     NF.fmt_num(max(r.get(f"{tag}_mx") for r in res.rows), ".3g"),
+                     f"{max(r.get(f'{tag}_mx') for r in res.rows):.3g}",
                      span([r.get(f"{tag}_rbt_end") - r.get(f"{tag}_vpp_end") for r in res.rows])])
     out = table(["Pad", "Asserted detects", "Largest BD_DET [V]", "RB_TOP less pad at the end [V]"], rows)
     exceptions = [f"- {point_label(point(r))}, {tag}: peak {r.get(f'{tag}_mx'):.3g} V"
@@ -238,7 +248,7 @@ def sections(results: dict) -> list[str]:
         "this from a formed cell (`spec/breakdown-detect-decision.md` section 10).", "", *fault_table(results),
         "### Idle and waiting", "",
         f"`PROG_EN` low, the intact path, the pad watched for {M.FQ_WATCH_NS:g} ns after the ramp starts "
-        "(`fe_idle`). Readings start {M.FQ_SETTLED_NS:g} ns into the transient: the "
+        f"(`fe_idle`). Readings start {M.FQ_SETTLED_NS:g} ns into the transient: the "
         "simulation starts with every node at 0 V under supplies already at their DC level, and that start-up is "
         "not a state the die passes through. The ramp times are the pin rise times of `sim/run3-pad-source-cell`. A slower ramp, such "
         "as a supply's own start-up, is not simulated.", "", *idle_table(results)]

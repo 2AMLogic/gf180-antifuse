@@ -155,7 +155,16 @@ FE_GMIN = 1e-12
 #: 61/151/102 s. The per-unit timeout does not guarantee these rates on the
 #: Spot fleet. A shard refused by the shared vCPU budget waits for capacity
 #: (`capacity_wait_s`); submit one deck at a time so the decks do not compete.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 2, "fe_idle": 2, "fe_mc": 1}
+#:
+#: The capture decks (issue #816). Single fleet units took about 36 s (fe_intact)
+#: and 75 s (fe_idle); the shards leave twice that under the ceiling: at most
+#: 45 units a job for fe_intact (below 77 s/unit) and 23 for fe_idle (below
+#: 151 s). fe_mc has no fleet unit time (one local unit passed in 428 s, about half
+#: what an fe_intact unit ran locally without finishing). One request is one process bundle,
+#: 45 settings x MC_N = 900 units of 301 ns; 8 jobs hold at most 113 units
+#: (below 30 s/unit, about 34,000 simulated ns a job). Changing MC_N changes
+#: this arithmetic.
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 5, "fe_idle": 10, "fe_mc": 8}
 
 
 #: ---- the front end's decks (issue #815) ----
