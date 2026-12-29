@@ -59,9 +59,38 @@
  },
  "deck": "klt's gf180mcu deck, reference.form subckt-call, both sides flattened, devices combined",
  "full_periphery": {
-  "layout_sha256": "c92cb235781f5a069aed13361657eedaf4d247e5809361eb22988e33e8b61b20",
-  "outcome": "no verdict: stopped by a 2700 s wall-clock limit (exit 124) in the compare stage",
-  "verdict": null
+  "category_counts": {
+   "device.body_unverified": 1,
+   "device.geometry_not_compared": 2,
+   "device.placeholder_value": 2,
+   "device.unmatched": 48587,
+   "net.merged": 12594,
+   "net.split": 12594,
+   "topology": 3,
+   "topology.flattened": 1
+  },
+  "counts": {
+   "devices": {
+    "layout": 30092,
+    "matched": 6311,
+    "reference": 31117
+   },
+   "nets": {
+    "layout": 15721,
+    "matched": 3124,
+    "reference": 15721
+   },
+   "pins": {
+    "layout": 1243,
+    "matched": 2268,
+    "reference": 1243
+   }
+  },
+  "layout_sha256": "2196dfd1337e9255c390648f2f0421f8d988364a0d204bbddb30737aee531b21",
+  "outcome": "mismatch (exit 3)",
+  "reference": "the committed klt netlist exports, concatenated (diode cards kept)",
+  "seconds": 1511,
+  "verdict": "mismatch"
  },
  "klt": "0.10.15.dev615+ga14b44f11295"
 }

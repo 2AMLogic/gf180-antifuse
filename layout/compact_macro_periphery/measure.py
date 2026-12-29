@@ -28,8 +28,12 @@ import klayout.db as db
 HERE = Path(__file__).resolve().parent
 NETLISTS = HERE.parents[1] / "design" / "netlists"
 GDS = HERE / "compact_periphery.gds.gz"
+ROW_PITCH, WEST_EDGE, EAST_EDGE, BL_Y = 25.3, -11.5, 1198.5, -2.9     # generate.py
+ARRAY_BOX = (-8.46, -3.36, 1195.41, 1619.45)
+BASELINE = {"width_um": 4670.5, "height_um": 5615.95, "area_um2": 26229294.5}      # PR #997
 TOP = "compact_periphery"
-# The groups the issue asks for. Level shifter and limiter are both inside compact_word_driver.
+# The groups the issue asks for. Level shifter and limiter are both inside compact_word_driver. The
+# predecoder and word-driver cells hold devices only: their wiring is in the row slice.
 GROUPS = {
     "row and group decoders": ("compact_decode", "compact_predecoder"),
     "word drivers (level shifters and limiters)": ("compact_word_driver",),
@@ -70,7 +74,7 @@ def size(cell):
 def pins(layout):
     """{name: (x, y)} of the top cell's labels."""
     out = {}
-    for spec in ((36, 10), (42, 10)):
+    for spec in ((36, 10), (42, 10), (46, 10)):
         index = layout.find_layer(*spec)
         if index is None:
             continue
@@ -82,11 +86,42 @@ def pins(layout):
 
 
 def edges(found):
-    """Which edge of the pin frame each label lies on."""
+    """Which edge each label lies on: three outer edges, or one of the three that face the array."""
     xs, ys = [p[0] for p in found.values()], [p[1] for p in found.values()]
     west, south, north = min(xs), min(ys), max(ys)
-    return {name: "west" if x == west else "south" if y == south else "north" if y == north else "inside"
-            for name, (x, y) in found.items()}
+
+    def edge(name, x, y):
+        if x == west:
+            return "west"
+        if y == south:
+            return "south"
+        if y == north:
+            return "north"
+        if name.startswith(("WL_", "PL_")):
+            return {WEST_EDGE: "array west", EAST_EDGE: "array east"}.get(x, "inside")
+        return "array south" if y == BL_Y else "inside"
+
+    return {name: edge(name, x, y) for name, (x, y) in found.items()}
+
+
+def area(width, height):
+    return round(width * height, 1)
+
+
+def regions(layout, placed):
+    """Where the outline goes: the two stacks of row slices, the south block, the array and the rest."""
+    width, height = size(layout.cell(TOP))
+    slice_w, _ = size(layout.cell("compact_row_slice"))
+    south_w, south_h = size(layout.cell("compact_south"))
+    # a slice is one row high: its bounding box is counted at the row pitch
+    rows = area(slice_w, ROW_PITCH * placed["compact_row_slice"])
+    south = area(south_w, south_h)
+    array = area(ARRAY_BOX[2] - ARRAY_BOX[0], ARRAY_BOX[3] - ARRAY_BOX[1])
+    outline = area(width, height)
+    return {"row slices, west and east (routing over the cells included)": rows,
+            "south block (routing included)": south,
+            "array footprint (not periphery)": array,
+            "strips, interface margins, VPP bus, logic stubs and empty corners": round(outline - rows - south - array, 1)}
 
 
 def measure():
@@ -100,6 +135,8 @@ def measure():
     groups = {g: round(sum(blocks[n]["total_area_um2"] for n in names), 1) for g, names in GROUPS.items()}
     width, height = size(layout.cell(TOP))
     outline = round(width * height, 1)
+    parts = regions(layout, placed)
+    periphery = round(outline - parts["array footprint (not periphery)"], 1)
     found = pins(layout)
     where = edges(found)
     logic = [n for n in found if n.startswith(("A_", "B_", "DOUT_")) or n in ("PROG", "RD", "BUSY")]
@@ -113,11 +150,14 @@ def measure():
         "gds_sha256": hashlib.sha256(gzip.decompress(GDS.read_bytes())).hexdigest(),
         "netlists_sha256": {n: hashlib.sha256((NETLISTS / f"{n}.spice").read_bytes()).hexdigest()
                             for n in NETLIST_NAMES},
-        "outline": {"width_um": width, "height_um": height, "area_um2": outline},
+        "outline": {"width_um": width, "height_um": height, "area_um2": outline,
+                    "without_the_array_um2": periphery},
+        "baseline_pr_997": {**BASELINE, "outline_ratio": round(outline / BASELINE["area_um2"], 4),
+                            "without_the_array_ratio": round(periphery / BASELINE["area_um2"], 4)},
+        "regions_um2": parts,
         "blocks": blocks,
         "groups_um2": groups,
         "block_cells_um2": round(sum(groups.values()), 1),
-        "routing_spacing_and_empty_um2": round(outline - sum(groups.values()), 1),
         "pins": {"count": len(found),
                  "logic_edges": dict(Counter(where[n] for n in logic)),
                  "supply_edges": {n: where[n] for n in ("VPP", "VDD", "VSS")},
