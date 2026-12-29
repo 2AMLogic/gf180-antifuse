@@ -46,8 +46,10 @@ of the stream, layer by layer, with a fresh draw of the pinned PDK's PCell.
 
 Choice (a) of the decision recorded on PR #1004 (auto-selected, not an operator
 ruling). Each dummy adds an off drain-extended device's capacitance to `s1` or
-`s2`. Its effect on timing is compared at schematic level by
-[`sim/breakdown-detect/dummy_ab.py`](../../sim/breakdown-detect/dummy_ab.py).
+`s2`. **Its effect on timing has not been measured.**
+[`sim/breakdown-detect/dummy_ab.py`](../../sim/breakdown-detect/dummy_ab.py)
+compares the timing deck with and without the dummies at schematic level; no
+result of it is recorded yet, so the #815 and #816 records do not cover them.
 The western finger is the dummy because KLT 0.9.2 leaves one terminal of an
 eastern finger unconnected when its source and drain are one net.
 
