@@ -230,15 +230,35 @@ class CommittedStream(unittest.TestCase):
         plate = db.Region(flat.begin_shapes_rec(layout.layer(*supply.FUSETOP)))
         cuts = [s for s in flat.shapes(layout.layer(*supply.METALS["v4"])).each()
                 if plate.merged().interacting(db.Region(s.bbox())).count()]
-        # all of one VPP plate's cuts
-        x, y = next((x, y) for n, x, y in network.taps if n == network.plates[0])
-        mine = [s for s in cuts if abs(s.bbox().center().x / 1000 - x) < 3 and abs(s.bbox().center().y / 1000 - y) < 3]
-        self.assertEqual(len(mine), 3)
-        for shape in mine:
-            flat.shapes(layout.layer(*supply.METALS["v4"])).erase(shape)
-        layout2 = self.network("VPP", layout)
-        with self.assertRaisesRegex(ValueError, "VPP: 2050 device terminals"):
-            supply.require_terminals("VPP", layout2)
+        def cuts_of(plate_node):
+            x, y = next((x, y) for n, x, y in network.taps if n == plate_node)
+            return sorted((s for s in cuts if abs(s.bbox().center().x / 1000 - x) < 3
+                           and abs(s.bbox().center().y / 1000 - y) < 3), key=lambda s: s.bbox().center().x)
+
+        first, second = cuts_of(network.plates[0]), cuts_of(network.plates[1])
+        self.assertEqual((len(first), len(second)), (3, 3))
+        v4 = flat.shapes(layout.layer(*supply.METALS["v4"]))
+        # the middle cut of one plate: the two left are 1.6 um apart and still one electrode
+        v4.erase(second[1])
+        damaged = self.network("VPP", layout)
+        supply.require_terminals("VPP", damaged)
+        self.assertEqual(len(damaged.plates), 2)
+        # and then every cut of the other: the surviving cuts must not count as two plates
+        for shape in first:
+            v4.erase(shape)
+        with self.assertRaisesRegex(ValueError, "VPP: 1 capacitor top plates"):
+            supply.require_terminals("VPP", self.network("VPP", layout))
+
+    def test_a_disconnected_capacitor_bottom_plate_is_refused(self):
+        supply = self.supply
+        layout = supply.read_layout()
+        cell, = [c for c in layout.each_cell() if c.name.split("$")[0] == "mim_5_10"]
+        shapes = cell.shapes(layout.layer(*supply.METALS["v4"]))
+        # the bottom plate's Via4, west of the plate
+        cut, = [s for s in shapes.each() if s.bbox().center() == db.Point(-1300, 1000)]
+        shapes.erase(cut)
+        with self.assertRaisesRegex(ValueError, "VSS: 11 capacitor bottom plates"):
+            supply.require_terminals("VSS", self.network("VSS", layout))
 
 
 @unittest.skipIf(db is None, "klayout or scipy is not installed")

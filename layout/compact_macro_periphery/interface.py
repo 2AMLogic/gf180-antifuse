@@ -322,6 +322,7 @@ def vpp_clearance(l2n, regions, found, pins):
     require(logic["clearance_um"] >= VPP_SPACING,
             f"VPP is {logic['clearance_um']} um from {logic['pin']}, under {VPP_SPACING} um")
     return {"pin_access_um": PIN_ACCESS, "logic_pins": logic, "VDD_pin": nearest(["VDD"]),
+            "VSS_pin": nearest(["VSS"]),
             "array_side_pins": nearest([n for n in pins if ARRAY_PIN.match(n)])}
 
 

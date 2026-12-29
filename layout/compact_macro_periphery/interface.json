@@ -115,6 +115,10 @@
    "clearance_um": 18.52,
    "pin": "VDD"
   },
+  "VSS_pin": {
+   "clearance_um": 18.52,
+   "pin": "VSS"
+  },
   "array_side_pins": {
    "clearance_um": 16.5,
    "pin": "BL_0"

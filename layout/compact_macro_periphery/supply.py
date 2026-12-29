@@ -72,7 +72,7 @@ METALS = {"m1": (34, 0), "v1": (35, 0), "m2": (36, 0), "v2": (38, 0), "m3": (42,
           "m4": (46, 0), "v4": (41, 0), "m5": (81, 0)}
 WIRES = ("m2", "m3", "m4", "m5")
 VIAS = {"v2": ("m2", "m3"), "v3": ("m3", "m4"), "v4": ("m4", "m5")}
-FUSETOP = (75, 0)
+FUSETOP, CAP_MK = (75, 0), (117, 5)
 
 # --- process figures: open_pdks gf180mcuD technology LEF (libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef) ---
 # Sheet and via resistance are the __max corner's; the LEF gives no temperature, so they are taken as
@@ -137,6 +137,9 @@ C_MIM_FF_UM2 = 2.0           # cap_mim_2f0
 # is not on the pin's net, so it cannot show up as a floating tap: the count is what catches it. A change
 # to the devices or their terminals must update these; a change to the distribution alone must not.
 TERMINALS = {"VDD": 22650, "VSS": 24243, "VPP": 2051}     # VPP: 2049 Via1 and compact_cas's two plates
+# The MIM plates on each rail: compact_cas's two tops on VPP; on VSS the bottoms of the 512 slew
+# capacitors and of 11 others.
+ELECTRODES = {"VDD": {"top": 0, "bottom": 0}, "VSS": {"top": 0, "bottom": 523}, "VPP": {"top": 2, "bottom": 0}}
 # an inhibited bit line's divider, 16 and 64 kohm between VDD and VSS; its peak is the 16 kohm alone
 BL_STATIC_MA, BL_PEAK_MA = VDD_MAX / 80.0, VDD_MAX / 16.0
 # the broadcast nets, by the block that holds their drivers
@@ -363,7 +366,20 @@ def cell_returns(network, words):
     return [static_at_sources(network, points, len(points), CELL_RETURN_MA / len(points)) for points in words]
 
 
+def bottom_plate_ramp_ma(area_um2):
+    """A bottom plate's return, mA: its whole marked area swinging VPP_MAX over the VPP ramp.
+
+    An upper bound: the marked area includes the plate's margin round the FuseTop, and the swing is over
+    that of any node of the macro's capacitors.
+    """
+    return C_MIM_FF_UM2 * area_um2 * VPP_MAX / VPP_RAMP_S * 1e-12
+
+
 def require_terminals(rail, network):
+    for side, found in (("top", network.plates), ("bottom", network.bottom_plates)):
+        expected = ELECTRODES[rail][side]
+        require(len(found) == expected,
+                f"{rail}: {len(found)} capacitor {side} plates on the pin's net, expected {expected}")
     require(len(network.taps) == TERMINALS[rail],
             f"{rail}: {len(network.taps)} device terminals on the pin's net, expected {TERMINALS[rail]}")
 
@@ -395,6 +411,8 @@ def extract_nets(layout):
     l2n.connect(plate, on_plate)
     l2n.connect(on_plate, regions["m5"])
     l2n.extract_netlist()
+    marker = db.Region(top.begin_shapes_rec(layout.layer(*CAP_MK)))
+    fusetops = db.Region(top.begin_shapes_rec(layout.layer(*FUSETOP)))
     pins = {}
     for name in ("m2", "m3"):
         for shape in top.shapes(layout.layer(METALS[name][0], 10)).each():
@@ -408,6 +426,8 @@ def extract_nets(layout):
         out[rail] = {layer: l2n.shapes_of_net(net, regions[layer], True).merged() for layer in METALS}
         # the MIM top plates on the rail, and the Via4 cuts that are their only connection
         out[rail]["fusetop"] = l2n.shapes_of_net(net, plate, True).merged()
+        # the MIM bottom plates on the rail: its Metal4 under the capacitor marker that carries a FuseTop
+        out[rail]["bottom_plate"] = (out[rail]["m4"] & marker).merged().interacting(fusetops)
         out[rail]["plate_v4"] = l2n.shapes_of_net(net, on_plate, True).merged()
     rails = {l2n.probe_net(regions[name], db.Point(x, y)).cluster_id: rail for rail, (name, x, y) in pins.items()}
     require(len(rails) == 3, "two supply rails are one net")
@@ -555,7 +575,14 @@ class Network:
             taps.append((terminal, x / 1000, y / 1000))
         plates = []
         if "plate_v4" in regions:
-            for group in landings(regions["fusetop"], cuts("plate_v4")):
+            # one electrode per FuseTop polygon, however far apart its cuts are
+            electrodes = defaultdict(list)
+            shapes = list(regions["fusetop"].each())
+            for x, y in sorted(cuts("plate_v4")):
+                found = [k for k, p in enumerate(shapes) if p.inside(db.Point(x, y))]
+                require(len(found) == 1, f"a plate cut at ({x}, {y}) is on {len(found)} plates")
+                electrodes[found[0]].append((x, y))
+            for group in electrodes.values():
                 x, y = group[0]
                 i = widest("m5", x, y)
                 require(i is not None, f"a plate cut at ({x}, {y}) has no Metal5")
@@ -564,6 +591,15 @@ class Network:
                 vias += [(above, terminal, "v4")] * len(group)
                 taps.append((terminal, x / 1000, y / 1000))
                 plates.append(terminal)
+        # A bottom plate is one node of its own Metal4: its feed (pad, Via4, Metal5) is wires and vias
+        # already, and it is no Via1 terminal, so no block's current is spread onto it.
+        bottoms = []
+        for shape in regions["bottom_plate"].each() if "bottom_plate" in regions else ():
+            box = shape.bbox()
+            x, y = box.center().x, box.center().y
+            i = widest("m4", x, y)
+            require(i is not None, f"a capacitor bottom plate at ({x}, {y}) has no Metal4")
+            bottoms.append((node("m4", i, x, y), x / 1000, y / 1000, box.width() * box.height() / 1e6))
         name, px, py = pin
         source = node(name, widest(name, px, py), px, py)
         for layer in WIRES:
@@ -597,7 +633,8 @@ class Network:
         reached = component == component[self.source]
         self.taps = [(of[n], x, y) for n, x, y in taps]
         self.plates = [of[n] for n in plates]
-        floating = [(x, y) for n, x, y in self.taps if not reached[n]]
+        self.bottom_plates = [(of[n], x, y, area) for n, x, y, area in bottoms]
+        floating = [(x, y) for n, x, y, *_ in self.taps + self.bottom_plates if not reached[n]]
         require(not floating, f"{len(floating)} device taps are not joined to the pin in metal, e.g. {floating[:3]}")
         self.a, self.b, self.g, self.kinds = a, b, g, kinds
         self.segments = sum(k[1] is not None for k in kinds)
@@ -806,6 +843,11 @@ def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static, return
             require(len(network.plates) == len(ramps),
                     f"{len(network.plates)} capacitor plates on VPP, expected {len(ramps)}")
             modes["the cascode capacitors charging"] = dict(zip(network.plates, ramps))
+        if figure == "peak" and network.bottom_plates:
+            drawn = defaultdict(float)
+            for n, _, _, area in network.bottom_plates:
+                drawn[n] += bottom_plate_ramp_ma(area)
+            modes["every capacitor bottom plate returning"] = drawn
         if figure == "peak":     # the supply transition: every device of the macro charges at once
             drawn = defaultdict(float)
             for n, _, _ in network.taps:
@@ -870,7 +912,9 @@ def measure():
         static = static_at_sources(network, sources[rail], *SENSE_SOURCES[rail][2:]) if rail in sources else {}
         result = analyse(network, loads[rail], ramp[rail], BUDGET_MV[rail], south, south_top, static, returns)
         result.update(network={"wire_segments": network.segments, "via_cuts": network.cuts,
-                               "device_taps": len(network.taps)})
+                               "device_taps": len(network.taps),
+                               "capacitor_top_plates": len(network.plates),
+                               "capacitor_bottom_plates": len(network.bottom_plates)})
         for figure in ("peak", "sustained"):
             entry = result[figure]
             if entry["margin"] < 1:

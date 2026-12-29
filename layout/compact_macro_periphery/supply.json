@@ -165,6 +165,8 @@
     }
    },
    "network": {
+    "capacitor_bottom_plates": 0,
+    "capacitor_top_plates": 0,
     "device_taps": 22650,
     "via_cuts": 101762,
     "wire_segments": 103203
@@ -427,6 +429,8 @@
     }
    },
    "network": {
+    "capacitor_bottom_plates": 0,
+    "capacitor_top_plates": 2,
     "device_taps": 2051,
     "via_cuts": 13954,
     "wire_segments": 14173
@@ -641,9 +645,11 @@
     }
    },
    "network": {
+    "capacitor_bottom_plates": 523,
+    "capacitor_top_plates": 0,
     "device_taps": 24243,
     "via_cuts": 108839,
-    "wire_segments": 113754
+    "wire_segments": 114271
    },
    "peak": {
     "budget_mv": 75.0,

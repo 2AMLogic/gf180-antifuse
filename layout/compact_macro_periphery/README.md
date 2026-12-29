@@ -131,8 +131,11 @@ resistor network and solves it; [`supply.json`](supply.json) records the loads,
 limits, resistances, and the worst current density and via current by layer.
 It first checks that each pin's net holds every device terminal of the rail
 (`TERMINALS`: 22,650 `VDD`, 24,243 `VSS`, 2,051 `VPP`: 2,049 Via1 landings and the two cascode
-capacitors' top plates), so that a branch lost in
-extraction is refused and cannot lower a reported drop. A change to the devices
+capacitors' top plates), and the expected MIM plates
+(`ELECTRODES`: those two tops on `VPP`; 523 bottom plates on `VSS`, 512 of them
+the slew capacitors'), so that a branch lost in
+extraction is refused and cannot lower a reported drop. A plate is one electrode
+however many of its cuts survive. A change to the devices
 must update these counts.
 
 **Loads.** No record holds a `VDD` or `VSS` current. They are a bound computed
@@ -154,8 +157,10 @@ ss 85 °C corners are incomplete. `compact_cas` puts two 15 pF MIM top plates on
 `VPP`, each fed by three Via4 cuts. They are terminals: the peak is also tried
 at them, each is charged 52.5 µA in a mode of its own (the 2.5 µs ramp with the
 other plate held still, an upper bound), and neither draws sustained current.
-The plate itself is one node. The `CAS`-to-`VSS` capacitor's bottom plate is not
-modelled as a `VSS` load.
+The plate itself is one node. Each of the 523 bottom plates on `VSS` (the
+`CAS`-to-`VSS` capacitor's among them) returns its marked area's charge in a
+peak mode of its own, all at once, as if swinging 8.75 V in 2.5 µs (0.31 mA in
+total, an upper bound); it sets no drop figure.
 
 **The `VSS` straps load `VPP`.** The Metal5 `VSS` straps run over the slices'
 Metal4 `VPP` tracks (94,530 µm² in plan view), at most 20.1 pF with fringe at
@@ -336,7 +341,7 @@ logic pin there, from the south, and draw nothing on the stub further north.**
 `interface.py` measures edge to edge, in plan view, from the whole extracted
 `VPP` net (Metal1 to Metal5) to each access area, and refuses less than 10 µm
 for a logic pin: **10.5 µm** to the nearest logic pin (`A_0`), 18.52 µm to the
-`VDD` pin and 16.5 µm to the nearest array-side pin. At the top of the quoted
+`VDD` and `VSS` pins and 16.5 µm to the nearest array-side pin. At the top of the quoted
 range, 8.75 V, 10 µm is under 1 V/µm (0.01 MV/cm), two orders of magnitude or
 more below the MV/cm fields at which inter-metal oxides break down. The PDK's
 metal rules do not depend on voltage and give no figure, so this is an
