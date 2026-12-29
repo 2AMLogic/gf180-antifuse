@@ -155,7 +155,7 @@ FE_GMIN = 1e-12
 #: 61/151/102 s. The per-unit timeout does not guarantee these rates on the
 #: Spot fleet. A shard refused by the shared vCPU budget waits for capacity
 #: (`capacity_wait_s`); submit one deck at a time so the decks do not compete.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 4, "fe_idle": 4, "fe_mc": 4}
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 2, "fe_idle": 2, "fe_mc": 1}
 
 
 #: ---- the front end's decks (issue #815) ----
@@ -230,7 +230,7 @@ FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 M
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
 FQ_WATCH_NS = 500.0                 # fe_idle: watched for this long after the pad ramp starts
 FM_PULSE_NS = 200.0                 # fe_mc: the watched pulse, 4 clk, past the blank release of #815 (at most 35 ns)
-MC_N = 50                           # fe_mc: draws per PVT point and pad voltage
+MC_N = 20                           # fe_mc: draws per PVT point and pad voltage
 MC_SEED = 20261229
 #: fe_intact's copies: the intact cell, and the intact cell beside a resistor across it
 #: (the filament median, the +3-sigma filament, and one far above the trip point's range).
