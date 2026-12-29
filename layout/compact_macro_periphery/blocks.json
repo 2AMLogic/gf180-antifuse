@@ -1,0 +1,68 @@
+{
+ "compact_bl_driver": {
+  "area_um2": 4100.5,
+  "column_strip_um": 9.8,
+  "height_um": 49.8,
+  "width_um": 82.34
+ },
+ "compact_cas": {
+  "area_um2": 31010.0,
+  "column_strip_um": 5.6,
+  "height_um": 71.6,
+  "width_um": 433.1
+ },
+ "compact_control": {
+  "area_um2": 810430.3,
+  "column_strip_um": 114.1,
+  "height_um": 381.3,
+  "width_um": 2125.44
+ },
+ "compact_decode": {
+  "area_um2": 105139.0,
+  "column_strip_um": 80.5,
+  "height_um": 501.45,
+  "width_um": 209.67
+ },
+ "compact_periphery": {
+  "area_um2": 26208725.6,
+  "column_strip_um": 881.5,
+  "height_um": 5613.95,
+  "width_um": 4668.5
+ },
+ "compact_predecoder": {
+  "area_um2": 28049.1,
+  "column_strip_um": 22.4,
+  "height_um": 70.2,
+  "width_um": 399.56
+ },
+ "compact_sense": {
+  "area_um2": 146179.2,
+  "column_strip_um": 36.4,
+  "height_um": 224.05,
+  "width_um": 652.44
+ },
+ "compact_sense_reference": {
+  "area_um2": 47765.9,
+  "column_strip_um": 7.0,
+  "height_um": 77.6,
+  "width_um": 615.54
+ },
+ "compact_sense_slice": {
+  "area_um2": 1874.4,
+  "column_strip_um": 7.0,
+  "height_um": 30.35,
+  "width_um": 61.76
+ },
+ "compact_word_driver": {
+  "area_um2": 10068.8,
+  "column_strip_um": 9.8,
+  "height_um": 56.31,
+  "width_um": 178.81
+ },
+ "slice (predecoder + 4 word drivers)": {
+  "area_um2": 97923.0,
+  "column_strip_um": 18.2,
+  "height_um": 234.12,
+  "width_um": 418.26
+ }
+}

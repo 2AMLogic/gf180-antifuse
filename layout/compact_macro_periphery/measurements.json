@@ -1,0 +1,120 @@
+{
+ "block_cells_um2": 10328450.3,
+ "blocks": {
+  "compact_bl_driver": {
+   "area_um2": 3962.4,
+   "height_um": 48.6,
+   "instances": 176,
+   "total_area_um2": 697375.0,
+   "width_um": 81.53
+  },
+  "compact_cas": {
+   "area_um2": 30433.2,
+   "height_um": 70.4,
+   "instances": 1,
+   "total_area_um2": 30433.2,
+   "width_um": 432.29
+  },
+  "compact_control": {
+   "area_um2": 807571.9,
+   "height_um": 380.1,
+   "instances": 1,
+   "total_area_um2": 807571.9,
+   "width_um": 2124.63
+  },
+  "compact_decode": {
+   "area_um2": 104482.2,
+   "height_um": 500.25,
+   "instances": 1,
+   "total_area_um2": 104482.2,
+   "width_um": 208.86
+  },
+  "compact_predecoder": {
+   "area_um2": 27513.8,
+   "height_um": 69.0,
+   "instances": 128,
+   "total_area_um2": 3521760.0,
+   "width_um": 398.75
+  },
+  "compact_sense": {
+   "area_um2": 144323.0,
+   "height_um": 221.65,
+   "instances": 1,
+   "total_area_um2": 144323.0,
+   "width_um": 651.13
+  },
+  "compact_word_driver": {
+   "area_um2": 9809.6,
+   "height_um": 55.11,
+   "instances": 512,
+   "total_area_um2": 5022505.0,
+   "width_um": 178.0
+  }
+ },
+ "gds_sha256": "85cc5a440c9ce6f7a67c86d837347522bc2f324c56eeff08a7428e591bd8a106",
+ "groups_um2": {
+  "bit-line drivers (with isolation switches)": 697375.0,
+  "cascode bias": 30433.2,
+  "control": 807571.9,
+  "row and group decoders": 3626242.2,
+  "sense path": 144323.0,
+  "word drivers (level shifters and limiters)": 5022505.0
+ },
+ "netlists_sha256": {
+  "cm_bit": "3927b13f98834682d58568ebe5b8f5f976ec87306aaf6cfdbd50559de6862ed6",
+  "cm_dlat": "2f6d8510fd33b0be359c2a220229596c199725c802e3d45dc0a541fa2d3afc06",
+  "cm_inv": "c97d34a57db14638505b6eae06611af065b6e853486fbc4081fbac4d6d2e2d05",
+  "cm_nand2": "2bdc9ba4bedafd2a148695f413334c05770f0fd294991b2df00772bef5d90134",
+  "cm_nand3": "27cfe74fc9c882bf0dd6354c1f9b7c64cbead92bbba20fd830d080955dbec4e1",
+  "cm_nor2": "600a94b2cf95673535dcbb4066d54b02bc3bf785da6af2e5aae52db6fa8087f9",
+  "cm_nor4": "6646839ca4b8ad173770381fb9e091c66d12126cdbed3a26dca6d623cb0e07e5",
+  "cm_slew": "8fd03b488b8a2907e0fb40006e501aa1bf95645b8204183a0ffa4994ea86e904",
+  "cm_tg": "ad335dd1357cb381df948864568dda7a66a75ac8ed81438836469a45dbaf82c7",
+  "cm_tgw": "9bf027b3fd2fbc9361c4e41ac9b052483c55ea12483002b8c0284697e496f0c9",
+  "cm_winv": "7fbc948de59f51011bf5c88eb448df1a201fbc9698b5110f3b5f960b77ccabb8",
+  "compact_bl_driver": "94bd90b7290d57bb569a1efb93c9758fce3279752dd1e715ea6b1aa45260cce6",
+  "compact_cas": "58804a6e9ef9ac97da3d9f374088dd8c714121779a7b28e43fc4e2c5afadd6e2",
+  "compact_control": "3f709efa76baaa3c3d14c0e2cb0311688b70e2802ad6db4381555dd6da6c4373",
+  "compact_decode": "39d4736ac797c087dc993e1574e380a15e1b68b5ae03223d7f28d9e43173544f",
+  "compact_periphery": "d6107123a7ef103acab85ee60dd75b1120fd7368499cedd6b9332df9c91a7cc3",
+  "compact_predecoder": "c9da3f7518147cba32e6de42ceb34b492dc25f147c3674093d7ff8400c85bbb0",
+  "compact_sense": "d41872ebf0d2f3dfd320e67b19e29977875b39d3073f1a9762c331e8c44dad86",
+  "compact_sense_reference": "a6b8c10395ef2f633787d6d5d1f521ed21190e2d90c9a1dd57d883984e06e350",
+  "compact_sense_slice": "8186447955c53cf912aad6a23faa4b38c29545afcaa95547913fdb3b5e9cea24",
+  "compact_word_driver": "6ee538517deae62c7ee1698a359bd93abae7107d4205fdbc18532d5fa878ab28"
+ },
+ "outline": {
+  "area_um2": 26229294.5,
+  "height_um": 5615.95,
+  "width_um": 4670.5
+ },
+ "pins": {
+  "array_edges": {
+   "south": 1201
+  },
+  "count": 1243,
+  "logic_edges": {
+   "north": 39
+  },
+  "supply_edges": {
+   "VDD": "north",
+   "VPP": "west",
+   "VSS": "north"
+  }
+ },
+ "routing_spacing_and_empty_um2": 15900844.2,
+ "vpp": {
+  "nearest_logic_pin": {
+   "distance_um": 5376.84,
+   "pin": "DOUT_21"
+  },
+  "nearest_other_pin": {
+   "distance_um": 240.114,
+   "pin": "BL_175"
+  },
+  "xy_um": [
+   -881.5,
+   235.12
+  ]
+ }
+}
