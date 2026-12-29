@@ -10,6 +10,7 @@
    38.202
   ],
   "cap_factor": 2.0,
+  "cell_return_ma": 2.2,
   "device_ma": 1.5,
   "drivers_at_once": 7,
   "edge_s": 5e-09,
@@ -111,14 +112,15 @@
   "VDD sustained m4 current, margin 0.35",
   "VDD sustained v2 current, margin 0.52",
   "VDD sustained v3 current, margin 0.53",
-  "VSS peak drop 2159.08 mV over 75.0 mV",
-  "VSS sustained drop 345.75 mV over 30.0 mV",
-  "VSS sustained m2 current, margin 0.54",
-  "VSS sustained m3 current, margin 0.44",
-  "VSS sustained m4 current, margin 0.35",
-  "VSS sustained v2 current, margin 0.54",
-  "VSS sustained v3 current, margin 0.68",
-  "VSS sustained v1 current, margin 0.91",
+  "VSS peak drop 2100.52 mV over 75.0 mV",
+  "VSS sustained drop 500.46 mV over 30.0 mV",
+  "VSS sustained m2 current, margin 0.05",
+  "VSS sustained m3 current, margin 0.09",
+  "VSS sustained m4 current, margin 0.13",
+  "VSS sustained v2 current, margin 0.04",
+  "VSS sustained v3 current, margin 0.04",
+  "VSS sustained v4 current, margin 0.23",
+  "VSS sustained v1 current, margin 0.08",
   "VPP peak drop 132.81 mV over 100.0 mV",
   "VPP sustained drop 101.96 mV over 50.0 mV",
   "VPP sustained v2 current, margin 0.98",
@@ -608,6 +610,10 @@
      "peak": 0.59,
      "sustained": 0.0073
     },
+    "cell": {
+     "peak": 2.2,
+     "sustained": 2.2
+    },
     "control": {
      "peak": 16.8016,
      "sustained": 0.0932
@@ -621,8 +627,8 @@
      "sustained": 0.0327
     },
     "sense": {
-     "peak": 5.67,
-     "sustained": 4.5066
+     "peak": 3.47,
+     "sustained": 2.3066
     },
     "slice": {
      "peak": 1.8019,
@@ -636,101 +642,93 @@
    },
    "peak": {
     "budget_mv": 75.0,
-    "drop_mv": 2159.08,
+    "drop_mv": 2100.52,
     "margin": 0.03,
     "mode": "every block at once, a device at the far end of sense",
     "total_ma": 43.073,
     "vias": {
      "v1": {
-      "current_ma": 2.09,
+      "current_ma": 2.9019,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.08,
-      "value": 2.09
+      "margin": 0.05,
+      "value": 2.9019
      },
      "v2": {
-      "current_ma": 2.09,
+      "current_ma": 4.0019,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.08,
-      "value": 2.09
+      "margin": 0.04,
+      "value": 4.0019
      },
      "v3": {
-      "current_ma": 1.8019,
+      "current_ma": 4.0019,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.09,
-      "value": 1.8019
+      "margin": 0.04,
+      "value": 4.0019
      },
      "v4": {
-      "current_ma": 0.5058,
+      "current_ma": 0.7264,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.33,
-      "value": 0.5058
+      "margin": 0.23,
+      "value": 0.7264
      }
     },
     "wires": {
      "m2": {
-      "current_ma": 2.09,
+      "current_ma": 4.0019,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.08,
-      "value": 6.9667,
+      "margin": 0.04,
+      "value": 13.3395,
       "width_um": 0.3
      },
      "m3": {
-      "current_ma": 1.8019,
+      "current_ma": 2.9019,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.09,
-      "value": 6.0062,
+      "margin": 0.06,
+      "value": 9.6728,
       "width_um": 0.3
      },
      "m4": {
-      "current_ma": 1.6911,
+      "current_ma": 43.0729,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.1,
-      "value": 5.6371,
-      "width_um": 0.3
+      "margin": 0.11,
+      "value": 5.3841,
+      "width_um": 8.0
      },
      "m5": {
-      "current_ma": 21.5948,
+      "current_ma": 21.0049,
       "enforced": false,
       "limit_ma_um": 1.32,
-      "margin": 0.36,
-      "value": 3.5991,
+      "margin": 0.37,
+      "value": 3.5008,
       "width_um": 6.0
      }
     }
    },
    "sustained": {
     "budget_mv": 30.0,
-    "drop_mv": 345.75,
-    "margin": 0.08,
+    "drop_mv": 500.46,
+    "margin": 0.05,
     "mode": "every block at once, a device at the far end of cas",
     "required": [
      {
       "block": "distribution",
-      "current_ma": 0.1257,
-      "elements_over": 2,
-      "layer": "m3",
-      "required_width_um": 0.32,
-      "width_um": 0.3
-     },
-     {
-      "block": "distribution",
-      "current_ma": 4.5066,
-      "elements_over": 7,
+      "current_ma": 2.3066,
+      "elements_over": 3,
       "layer": "m4",
-      "required_width_um": 11.22,
+      "required_width_um": 5.74,
       "width_um": 4.0
      },
      {
       "block": "distribution",
       "current_ma": 5.8322,
-      "elements_over": 47,
+      "elements_over": 37,
       "layer": "m4",
       "required_width_um": 14.51,
       "width_um": 8.0
@@ -751,49 +749,19 @@
      },
      {
       "block": "sense",
-      "current_ma": 0.1977,
-      "elements_over": 23,
-      "layer": "m2",
-      "required_width_um": 0.5,
-      "width_um": 0.3
-     },
-     {
-      "block": "sense",
-      "current_ma": 0.2735,
-      "elements_over": 93,
+      "current_ma": 0.1445,
+      "elements_over": 3,
       "layer": "m3",
-      "required_width_um": 0.69,
+      "required_width_um": 0.36,
       "width_um": 0.3
      },
      {
-      "block": "sense",
-      "current_ma": 0.1586,
-      "elements_over": 23,
-      "layer": "m4",
-      "required_width_um": 0.4,
+      "block": "slice",
+      "current_ma": 2.3175,
+      "elements_over": 512,
+      "layer": "m2",
+      "required_width_um": 5.77,
       "width_um": 0.3
-     },
-     {
-      "block": "sense",
-      "current_ma": 2.275,
-      "elements_over": 5,
-      "layer": "m4",
-      "required_width_um": 5.66,
-      "width_um": 4.0
-     },
-     {
-      "block": "sense",
-      "current_ma": 0.1977,
-      "elements_over": 46,
-      "layer": "v2",
-      "required_cuts": 2
-     },
-     {
-      "block": "sense",
-      "current_ma": 0.1586,
-      "elements_over": 46,
-      "layer": "v3",
-      "required_cuts": 2
      },
      {
       "block": "slice",
@@ -805,88 +773,127 @@
      },
      {
       "block": "slice",
-      "current_ma": 0.1175,
+      "current_ma": 1.2175,
+      "elements_over": 512,
+      "layer": "m3",
+      "required_width_um": 3.03,
+      "width_um": 0.3
+     },
+     {
+      "block": "slice",
+      "current_ma": 1.2175,
+      "elements_over": 1024,
+      "layer": "m3",
+      "required_width_um": 3.03,
+      "width_um": 0.38
+     },
+     {
+      "block": "slice",
+      "current_ma": 0.1561,
       "elements_over": 1,
+      "layer": "m4",
+      "required_width_um": 0.39,
+      "width_um": 0.38
+     },
+     {
+      "block": "slice",
+      "current_ma": 1.3508,
+      "elements_over": 8578,
+      "layer": "m4",
+      "required_width_um": 3.37,
+      "width_um": 0.46
+     },
+     {
+      "block": "slice",
+      "current_ma": 1.2175,
+      "elements_over": 1024,
       "layer": "v1",
-      "required_cuts": 2
+      "required_cuts": 12
      },
      {
       "block": "slice",
-      "current_ma": 0.1175,
-      "elements_over": 3,
+      "current_ma": 2.3175,
+      "elements_over": 3200,
       "layer": "v2",
-      "required_cuts": 2
+      "required_cuts": 22
      },
      {
       "block": "slice",
-      "current_ma": 0.1175,
-      "elements_over": 1,
+      "current_ma": 2.3175,
+      "elements_over": 2176,
       "layer": "v3",
-      "required_cuts": 2
+      "required_cuts": 22
+     },
+     {
+      "block": "slice",
+      "current_ma": 0.4666,
+      "elements_over": 5248,
+      "layer": "v4",
+      "required_cuts": 5
      }
     ],
     "total_ma": 5.849,
     "vias": {
      "v1": {
-      "current_ma": 0.1175,
+      "current_ma": 1.2175,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 0.91,
-      "value": 0.1175
+      "margin": 0.08,
+      "value": 1.2175
      },
      "v2": {
-      "current_ma": 0.1977,
+      "current_ma": 2.3175,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 0.54,
-      "value": 0.1977
+      "margin": 0.04,
+      "value": 2.3175
      },
      "v3": {
-      "current_ma": 0.1586,
+      "current_ma": 2.3175,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 0.68,
-      "value": 0.1586
+      "margin": 0.04,
+      "value": 2.3175
      },
      "v4": {
-      "current_ma": 0.0908,
+      "current_ma": 0.4666,
       "enforced": true,
       "limit_ma": 0.108,
-      "margin": 1.18,
-      "value": 0.0908
+      "margin": 0.23,
+      "value": 0.4666
      }
     },
     "wires": {
      "m2": {
-      "current_ma": 5.8486,
+      "current_ma": 2.3175,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.54,
-      "value": 0.7311,
-      "width_um": 8.0
+      "margin": 0.05,
+      "value": 7.725,
+      "width_um": 0.3
      },
      "m3": {
-      "current_ma": 0.2735,
+      "current_ma": 1.2175,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.44,
-      "value": 0.9117,
+      "margin": 0.09,
+      "value": 4.0583,
       "width_um": 0.3
      },
      "m4": {
-      "current_ma": 4.5066,
+      "current_ma": 1.3508,
       "enforced": true,
       "limit_ma_um": 0.402,
-      "margin": 0.35,
-      "value": 1.1266,
-      "width_um": 4.0
+      "margin": 0.13,
+      "value": 2.9365,
+      "width_um": 0.46
      },
      "m5": {
-      "current_ma": 3.7259,
+      "current_ma": 2.204,
       "enforced": true,
       "limit_ma_um": 0.9,
-      "margin": 1.44,
-      "value": 0.621,
+      "margin": 2.45,
+      "value": 0.3673,
       "width_um": 6.0
      }
     }

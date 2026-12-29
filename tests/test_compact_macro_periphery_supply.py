@@ -162,6 +162,63 @@ class Loads(unittest.TestCase):
         total = {rail: sum(part["sustained"] * (supply.BITS if kind == "bl" else 1)
                            for kind, part in loads[rail].items()) for rail in loads}
         self.assertAlmostEqual(total["VSS"], total["VDD"] + total["VPP"])
+        # the sense block returns its mirror legs; the cell legs go back through the selected word
+        cell = supply.BITS * supply.SENSE_LEG_MA
+        self.assertAlmostEqual(loads["VSS"]["cell"]["sustained"], cell)
+        self.assertAlmostEqual(loads["VSS"]["sense"]["sustained"], loads["VDD"]["sense"]["sustained"] - cell)
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
+class CommittedStream(unittest.TestCase):
+    """Extraction and solving on the committed periphery stream."""
+
+    def setUp(self):
+        self.supply = load_supply()
+
+    def network(self, rail, layout):
+        nets, pins = self.supply.extract_nets(layout)
+        boxes = {layer: self.supply.drawn_boxes(layout, self.supply.METALS[layer]) for layer in self.supply.WIRES}
+        return self.supply.Network(boxes, nets[rail], pins[rail])
+
+    def test_the_selected_words_clamp_carries_the_whole_cell_return(self):
+        import numpy as np
+        supply = self.supply
+        layout = supply.read_layout()
+        clamps = supply.clamp_sources(layout)            # before extraction flattens the hierarchy
+        network = self.network("VSS", layout)
+        supply.require_terminals("VSS", network)
+        returns = supply.cell_returns(network, clamps)
+        self.assertEqual(len({node for word in returns for node in word}), 2 * supply.WORDS)
+        self.assertAlmostEqual(sum(returns[0].values()), supply.BITS * supply.SENSE_LEG_MA)
+        unloaded = np.zeros(network.size)
+        via1 = np.array([layer == "v1" for layer, _ in network.kinds])
+        for word in (returns[0], returns[-1]):
+            _, current, _ = supply.envelope(network, unloaded, [word])
+            # each of the clamp's two terminal cuts carries half, and no other terminal cut carries any
+            loaded = current[via1][current[via1] > 1e-6]
+            np.testing.assert_allclose(loaded, [supply.CELL_RETURN_MA / 2] * 2, rtol=1e-6)
+        # over several words the envelope holds each word's own branch, not their sum
+        _, current, _ = supply.envelope(network, unloaded, [returns[0], returns[-1]])
+        self.assertEqual(int((current[via1] > 1e-6).sum()), 4)
+        self.assertAlmostEqual(float(current[via1].max()), supply.CELL_RETURN_MA / 2, places=6)
+
+    def test_a_severed_supply_branch_is_refused(self):
+        supply = self.supply
+        layout = supply.read_layout()
+        top = layout.cell(supply.TOP)
+        pin, = [s.text for layer in ("m3",) for s in top.shapes(layout.layer(supply.METALS[layer][0], 10)).each()
+                if s.is_text() and s.text.string == "VPP"]
+        # the Via2 array joining the east VPP strip to the bus, at the far end of the bus from the pin
+        shapes = top.shapes(layout.layer(*supply.METALS["v2"]))
+        near = [s for s in shapes.each() if abs(s.bbox().center().y - pin.y) < 5000 and s.bbox().center().x > 0]
+        east = max(s.bbox().center().x for s in near)
+        cuts = [s for s in near if east - s.bbox().center().x < 5000]
+        self.assertEqual(len(cuts), 18)
+        for shape in cuts:
+            shapes.erase(shape)
+        network = self.network("VPP", layout)             # no floating tap: the lost ones are off the net
+        with self.assertRaisesRegex(ValueError, "VPP: 1025 device terminals"):
+            supply.require_terminals("VPP", network)
 
 
 @unittest.skipIf(db is None, "klayout or scipy is not installed")

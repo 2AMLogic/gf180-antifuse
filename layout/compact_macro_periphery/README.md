@@ -129,6 +129,10 @@ a 0.3 µm Metal2 riser through single via cuts.
 [`supply.py`](supply.py) extracts each rail from the emitted stream into a
 resistor network and solves it; [`supply.json`](supply.json) records the loads,
 limits, resistances, and the worst current density and via current by layer.
+It first checks that each pin's net holds every device terminal of the rail
+(`TERMINALS`: 22,650 `VDD`, 24,243 `VSS`, 2,049 `VPP`), so that a branch lost in
+extraction is refused and cannot lower a reported drop. A change to the devices
+must update these counts.
 
 **Loads.** No record holds a `VDD` or `VSS` current. They are a bound computed
 from the committed netlists, not a simulation: every gate charges once per
@@ -136,8 +140,11 @@ operation (the fast ones within 5 ns), plus 200 µA of static current per sensed
 column and the inhibited bit lines' dividers. Of the 200 µA, `VDD` delivers
 100 µA to each of the two PFET sources of a sense slice (`XMPI`, `XMPO`) and
 `VSS` takes 100 µA from the source of `XMNO`; both are drawn at those terminals.
-The cell current's return to `VSS`, the sense reference and the switching
-current are spread evenly over their block's terminals. `VSS` also returns the
+In a read the selected word's 22 cell legs (2.2 mA) return to `VSS` through that
+word's plate clamp (`XMclamp`, two sources); every one of the 512 words is
+solved, the drop is the worst word's and each element's current its largest over
+the words. The sense reference and the switching current are spread evenly over
+their block's terminals. `VSS` also returns the
 33 µA the unselected word drivers draw from `VPP` during a pulse. Each broadcast net is charged to
 the block that drives it: `PSEL`, `PREL`, `RDG`, `RPOR` and `PINH` to control,
 `GSEL_*` to the decoder. `VPP` uses the schematic bench's
@@ -162,7 +169,7 @@ peak); 100 mV and 50 mV on `VPP`.
 | Rail | Pin to worst load, Ω | Peak drop, mV (budget) | Sustained drop, mV (budget) | Worst sustained current / limit |
 | --- | --- | ---: | ---: | --- |
 | `VDD` | 87–299 | 2140 (75) | 347 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
-| `VSS` | 83–305 | 2159 (75) | 346 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
+| `VSS` | 83–305 | 2101 (75) | 500 (30) | Via2 and Via3: 2.32 / 0.108 mA (margin 0.04) |
 | `VPP` | 185–885 | 133 (100) | 102 (50) | Via1 to Via3: 0.11 / 0.108 mA (margin 0.98) |
 
 The resistances include the device's own Via1 cut. The #999 stream measured
@@ -173,8 +180,10 @@ figures are low by at least that much.
 **Not met.** All three rails exceed both budgets, and the current limit is
 exceeded in places (margins under 1 in `supply.json`, listed in `over_limit`):
 
-- the sustained `VDD`/`VSS` figure is set by the sense bank's assumed 4.5 mA
-  through about 250 Ω, mostly the 0.3 µm wiring inside the block;
+- the sustained `VDD` figure is set by the sense bank's assumed 4.5 mA through
+  about 260 Ω, mostly the 0.3 µm wiring inside the block;
+- the sustained `VSS` figure is set by the 2.2 mA cell return through the
+  selected clamp's single riser cuts and 0.3 µm wiring;
 - the peak figure adds about 17 mA of control switching, which a resistive
   analysis charges to the wires although on-die capacitance would supply part of
   an edge of a few ns. None is drawn or assumed;
@@ -193,13 +202,18 @@ block metal outside every cell. The largest are:
 
 | Where | Now → needed (`VDD` / `VSS`) |
 | --- | --- |
+| Word clamp, Via2 and Via3 (`VSS`) | single cut → 22 cuts |
+| Word clamp, Via1 (`VSS`) | single cut → 12 cuts |
+| Word clamp, 0.3 µm Metal2 and Metal3 (`VSS`) | → 5.77 and 3.03 µm |
+| Slice Metal4 and Via4 on the return path (`VSS`) | 0.46 µm → 3.37 µm; single cut → 5 cuts |
 | Metal2 above the south block | 8 µm → 14.18 / 14.55 µm |
 | Metal4 columns between the blocks | 8 µm → 14.18 / 14.51 µm; 4 µm → 11.22 µm |
 | Sense block and distribution, Via2 and Via3 | single cut → 2 cuts |
-| Terminal cuts in the slices, Via1 (`VSS`, `VPP`) | single cut → 2 cuts |
+| Terminal cuts in the slices, Via1 (`VPP`) | single cut → 2 cuts |
 | Sense block, 0.3 µm Metal2 to Metal4 | → 0.40 to 0.69 µm |
 | Sense block, 4 µm Metal4 | → 5.66 µm |
 
+The clamp figures apply to all 512 word drivers, since any word can be selected.
 These are first-order: widening one path moves current, so rerun `supply.py`
 after any change. Peak limits are not enforced; their entries carry
 `"enforced": false`, and a margin below 1 there is not a pass.

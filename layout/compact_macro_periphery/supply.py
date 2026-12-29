@@ -22,7 +22,11 @@ a single via stack and 0.3 um wire). A selected row slice and a selected
 bit-line driver are small enough that their whole current is drawn at their
 worst cut. The worst cut is the one with the highest voltage once that current
 is drawn there: the other loads' drop at it plus the current times its own
-resistance to the pin. All loads of a mode are drawn at once. The record also
+resistance to the pin. All loads of a mode are drawn at once. On VSS the
+selected word's cell current returns through that word's plate clamp, and every
+word is solved in turn: drops are the worst word's, and each element's current
+is its largest over the words. A rail whose pin net does not hold the expected
+number of device terminals is refused. The record also
 gives each block's greatest resistance from the pin to a cut.
 
 Not in the network: Metal1 and contacts inside a device (below the Via1 cut),
@@ -115,11 +119,20 @@ SENSE_LEG_MA = 0.1
 SENSE_COLUMN_MA, SENSE_REFERENCE_MA = 2 * SENSE_LEG_MA, 0.03
 # The sources that carry a column's legs, per rail: (device cell of the slice, um of its source's Via1
 # (generate.py ``mos``), terminals, mA at each): XMPI and XMPO on VDD; XMNO on VSS, drawn as two halves
-# (XMCL's source is the column itself, not a rail). The cell current returns to VSS outside the slice,
-# so that half stays spread.
+# (XMCL's source is the column itself, not a rail). The cell current returns to VSS outside the slice
+# (``CELL_RETURN_MA``).
 SENSE_SOURCES = {"VDD": ("p_4_20", (1.18, 19.75), 2 * BITS, SENSE_LEG_MA),
                  "VSS": ("n_4_10", (1.18, 9.75), 2 * BITS, SENSE_LEG_MA / 2)}
 LANDING_UM = 1.0                 # cuts of one M1/M2 overlap this close are one terminal
+# In a read the cell legs leave the sense slices, cross the array and return to VSS together through the
+# selected word driver's plate clamp: XMclamp, an ``n10_24`` whose two sources are drawn at these points
+# (um; generate.py ``mos10``).
+CELL_RETURN_MA = BITS * SENSE_LEG_MA
+CLAMP_DEVICE, CLAMP_SOURCES, WORDS = "n10_24", ((-1.79, -5.7), (1.79, -5.7)), 512
+# The Via1 terminals of each rail on the drawn periphery. A branch lost in metal (or in its extraction)
+# is not on the pin's net, so it cannot show up as a floating tap: the count is what catches it. A change
+# to the devices or their terminals must update these; a change to the distribution alone must not.
+TERMINALS = {"VDD": 22650, "VSS": 24243, "VPP": 2049}
 # an inhibited bit line's divider, 16 and 64 kohm between VDD and VSS; its peak is the 16 kohm alone
 BL_STATIC_MA, BL_PEAK_MA = VDD_MAX / 80.0, VDD_MAX / 16.0
 # the broadcast nets, by the block that holds their drivers
@@ -257,6 +270,9 @@ def load_groups(omitted):
            "rest": fixed(0.0, max(VPP_PULSE_UA * 1e-3 * MARGIN - cas - DRIVER_MA["sustained"], 0.0))}
     # VSS returns what VDD and VPP deliver.
     vss = {k: dict(v) for k, v in vdd.items()}
+    # the cell legs' current does not return in the sense block: it is the selected word's (``analyse``)
+    vss["sense"] = {f: v - CELL_RETURN_MA for f, v in vss["sense"].items()}
+    vss["cell"] = fixed(CELL_RETURN_MA, CELL_RETURN_MA)
     vss["rest"] = dict(vpp["rest"])
     vss["cas"] = fixed(peak, cas)
     vss["slice"] = add(vdd["slice"], DRIVER_MA)
@@ -306,11 +322,41 @@ def sense_sources(layout):
     return out
 
 
+def clamp_sources(layout):
+    """[[(x, y) um, (x, y) um]]: the plate clamp's two sources in every word driver."""
+    out = []
+
+    def walk(cell, trans, in_driver):
+        for inst in cell.each_inst():
+            child = layout.cell(inst.cell_index)
+            name = child.name.split("$")[0]
+            require(not inst.is_regular_array(), f"an array of {name}: the word driver search does not expand it")
+            here = trans * inst.dcplx_trans
+            if in_driver and name == CLAMP_DEVICE:
+                points = [here * db.DPoint(*at) for at in CLAMP_SOURCES]
+                out.append([(p.x, p.y) for p in points])
+            walk(child, here, in_driver or name == "compact_word_driver")
+
+    walk(layout.cell(TOP), db.DCplxTrans(), False)
+    require(len(out) == WORDS, f"{len(out)} word clamps, expected {WORDS}")
+    return out
+
+
+def cell_returns(network, words):
+    """[{node: mA}]: the read's cell return on VSS, one entry per selectable word, shared by its sources."""
+    return [static_at_sources(network, points, len(points), CELL_RETURN_MA / len(points)) for points in words]
+
+
+def require_terminals(rail, network):
+    require(len(network.taps) == TERMINALS[rail],
+            f"{rail}: {len(network.taps)} device terminals on the pin's net, expected {TERMINALS[rail]}")
+
+
 def static_at_sources(network, points, count, each):
     """{node: mA}: ``each`` mA at each terminal of the rail found at ``points``."""
     at = {(round(x * 1000), round(y * 1000)): n for n, x, y in network.taps}
     nodes = [at[key] for key in ((round(x * 1000), round(y * 1000)) for x, y in points) if key in at]
-    require(len(set(nodes)) == len(nodes) == count, f"{len(nodes)} sense source terminals, expected {count}")
+    require(len(set(nodes)) == len(nodes) == count, f"{len(nodes)} source terminals, expected {count}")
     return {n: each for n in nodes}
 
 
@@ -640,13 +686,35 @@ def spread_load(drawn, nodes, current, pinned):
         drawn[n] += value
 
 
-def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static):
-    """The worst drop, current density and via current of a rail over its modes."""
+def envelope(network, volts, words):
+    """(drop mV, element currents mA, word) of one mode over every selectable word.
+
+    ``volts`` are the node voltages of the loads that do not depend on the word, and ``words`` the
+    per-word loads ({node: mA}) added one at a time. The currents are each element's largest over the
+    words; the drop and ``word`` (its index) are those of the worst one.
+    """
+    taps = np.array([n for n, _, _ in network.taps])
+    drop, current, worst = -math.inf, 0.0, None
+    for index, word in enumerate(words):
+        total = volts + network.solve(word) if word else volts
+        here = float(total[taps].max())
+        if here > drop:
+            drop, worst = here, index
+        current = np.maximum(current, np.abs(total[network.a] - total[network.b]) * network.g)
+    return drop, current, worst
+
+
+def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static, returns=()):
+    """The worst drop, current density and via current of a rail over its modes.
+
+    ``returns`` are the VSS cell returns, one per selectable word, drawn with every read-case mode.
+    """
     found = group_taps(network, south, south_top)
     vpp = "control" not in loads
     require(set(static) <= set(found.get(("sense", 0), ())), "a sense source is outside the sense block")
     pinned = {("sense", 0): static}
-    for kind in set(loads) - {"rest"}:
+    require(("cell" in loads) == bool(returns), "the cell return needs its word clamps, and only VSS has one")
+    for kind in set(loads) - {"rest", "cell"}:
         require(any(k[0] == kind for k in found), f"no {kind} load reaches the rail")
     resistance = network.resistance([n for nodes in found.values() for n in nodes])
     far = {key: max(nodes, key=resistance.get) for key, nodes in found.items()}
@@ -708,12 +776,12 @@ def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static):
         result = {"budget_mv": None, "drop_mv": 0.0, "wires": {}, "vias": {}}
         sizes, peaks, worst_drop = {}, {}, 0.0
         for mode, drawn in modes.items():
-            volts = network.solve(drawn)
-            drop = float(max(volts[n] for n, _, _ in network.taps))
+            words = returns if returns and mode != "supply ramp" else [{}]
+            drop, current, word = envelope(network, network.solve(drawn), words)      # mV, mA
             if drop >= worst_drop:
                 worst_drop = drop
-                result.update(drop_mv=round(drop, 2), mode=mode, total_ma=round(float(sum(drawn.values())), 3))
-            current = np.abs(volts[network.a] - volts[network.b]) * network.g        # mA
+                total = sum(drawn.values()) + sum(words[word].values())
+                result.update(drop_mv=round(drop, 2), mode=mode, total_ma=round(float(total), 3))
             if figure == "sustained":
                 require_sizes(network, current, blocks, sizes)
             for value, (layer, width) in zip(current, network.kinds):
@@ -747,6 +815,7 @@ def measure():
     south, south_top = placements(layout)
     size = layout.cell(TOP).dbbox()
     sources = sense_sources(layout)      # before extract_nets flattens the hierarchy
+    clamps = clamp_sources(layout)
     omitted = omitted_switching(size.width(), size.height())
     loads = load_groups(omitted)
     nets, pins = extract_nets(layout)
@@ -758,8 +827,10 @@ def measure():
     rails, failed = {}, []
     for rail in ("VDD", "VSS", "VPP"):
         network = Network(boxes, nets[rail], pins[rail])
+        require_terminals(rail, network)
+        returns = cell_returns(network, clamps) if rail == "VSS" else ()
         static = static_at_sources(network, sources[rail], *SENSE_SOURCES[rail][2:]) if rail in sources else {}
-        result = analyse(network, loads[rail], ramp[rail], BUDGET_MV[rail], south, south_top, static)
+        result = analyse(network, loads[rail], ramp[rail], BUDGET_MV[rail], south, south_top, static, returns)
         result.update(network={"wire_segments": network.segments, "via_cuts": network.cuts,
                                "device_taps": len(network.taps)})
         for figure in ("peak", "sustained"):
@@ -786,6 +857,7 @@ def measure():
                         "word_driver_vpp_ma": DRIVER_MA, "bus_driver_ma": BUS_DRIVER_MA,
                         "drivers_at_once": DRIVERS_AT_ONCE, "device_ma": DEVICE_MA, "cap_factor": CAP_FACTOR,
                         "sense_column_ma": SENSE_COLUMN_MA, "sense_reference_ma": SENSE_REFERENCE_MA,
+                        "cell_return_ma": CELL_RETURN_MA,
                         "bl_static_peak_ma": [BL_STATIC_MA, BL_PEAK_MA], "edge_s": EDGE_S,
                         "operation_s": OPERATION_S, "vdd_ramp_s": RAMP_S, "vpp_ramp_s": VPP_RAMP_S,
                         "c_m4_m5_af_um2_fringe_af_um": [C_M45_AF_UM2, C_M45_FRINGE_AF_UM]},
