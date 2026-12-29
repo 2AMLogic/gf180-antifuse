@@ -287,7 +287,7 @@ class PostLayoutDeck(unittest.TestCase):
 
     def test_leg_currents_are_summed_over_their_star_branches(self):
         text, nodes = self.DL.extracted_text((1, 1))
-        self.assertEqual(nodes["PROG_CURRENT"], [("BLG_I__t1", 18.7740083435)])
+        self.assertEqual(nodes["PROG_CURRENT"], [("BLG_I__t1", 18.8461867235)])
         self.assertEqual(len(nodes["READ_CURRENT"]), 5)              # one branch per read-switch finger
         self.assertEqual(sorted(t for t, _ in nodes["READ_CURRENT"]), [f"BLG_I__t{k}" for k in (2, 5, 6, 7, 8)])
         self.assertAlmostEqual(nodes["AMMETER_OHMS"], 30.2117, delta=1e-3)

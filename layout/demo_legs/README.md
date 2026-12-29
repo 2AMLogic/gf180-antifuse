@@ -13,14 +13,15 @@ return through the selected row is the selector's job (#633).
 
 | Stream | Cell | Pins | Size (um) |
 |---|---|---|---:|
-| `program_leg/program_leg.gds` | `program_leg` | `PROG_EN READ_EN VDD VSS BL VPP RB_TOP` | 140.78 x 31.46 |
+| `program_leg/program_leg.gds` | `program_leg` | `PROG_EN READ_EN VDD VSS BL VPP RB_TOP` | 141.46 x 31.46 |
 | `read_leg/read_leg.gds` | `read_leg` | `PROG_EN READ_EN VCLAMP IREF VDD VSS BL SENSE RDATA` | 143.92 x 31.34 |
 | `demo_legs.gds` | `demo_legs` | `PROG_EN READ_EN VDD VSS BLG_I VPP VCLAMP IREF RDATA RB_TOP` | 143.92 x 68.80 |
 
 The verified Run 3 assemblies and their sizing model take the nine-port
 GDS and SPICE reference from [`nine_port/`](nine_port/). These are the
-inputs recorded at commit `6ff41258` in `demo_analog/outline.json`.
-The footprint there describes the composed nine-port stream.
+inputs `demo_analog/outline.json` records by hash.
+The footprint there describes the composed nine-port stream. `generate.py`
+writes them from the port lists of `nine_port/reference.spice`.
 
 Each leg is one row of real PDK devices in netlist order: the twelve
 interlock transistors, then the leg's own devices. Every drawn size equals
@@ -35,7 +36,10 @@ to W = 20 um and W = 10 um.
 The ballast is the `ppolyf_u_2k` body `res_array` draws, with the Dualgate
 marker (55/0) enclosing the whole resistor so the LVS decks derive it as
 `ppolyf_u_2k_6p0` (`res_derivations.lvs`: `poly2 & sab & res_mk & resistor &
-dualgate`, DV.8 enclosure). The deck's own default is `poly_res = 1k`; every
+dualgate`, DV.8 enclosure). Both contacted heads are under P+, which the DRC
+deck's `HRES.*` selector needs ([coverage census](../README.md#hres-selector-coverage)).
+The resistor seed alone comes from klayout-tools 0.10.14, launched through
+`uvx` (`native_deck.RES_KLT`); the MOS seeds stay on 0.9.2. The deck's own default is `poly_res = 1k`; every
 run here passes `2k`.
 
 Every interface net has its pin on a fixed x lane shared by both legs, so
@@ -85,7 +89,7 @@ they are three Metal5 runs in [`demo_analog`](../demo_analog/README.md)'s
 | Check | Result |
 | --- | --- |
 | Curated deck (`klt drc --deck gf180mcu`) | `clean`, 0 violations on `program_leg`, `read_leg` and `demo_legs` (`drc_report.json` in each directory). |
-| Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers on each stream, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`). A standalone block cannot meet whole-die density; the top-level fill answers these (#636). No geometry rule fires. No waiver is applied. |
+| Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers on each stream, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`). A standalone block cannot meet whole-die density; the top-level fill answers these (#636). No geometry rule fires, with the ballast inside the deck's HRES selector. No waiver is applied. |
 | KLT 0.9.2 LVS | `match` on every cell with 0 errors. `program_leg`'s request maps `ppolyf_u_2k_6p0` to the deck's `ppolyf_u_2k` class and sets `poly_res = 2k`; the deck reads the ballast at 7500 ohm. Its warnings say the resistor geometry is compared by the native deck, not this one. |
 | Native GF180D LVS | Strict match for all three cells. In device/net/pin order, `demo_legs` matched 42/29/10, `program_leg` 20/16/7 and `read_leg` 22/18/9 (`native_results.json`, cross-reference databases under `native/`). Devices by class: `nfet_03v3` 18, `pfet_03v3` 17, `nfet_06v0` 3, `pfet_06v0` 3, `ppolyf_u_2k_6p0` 1 at L = 7.5 um, W = 2 um, R = 7500 ohm, A = 15 um^2, P = 19 um. |
 | Control: one ballast end opened | Every contact under the west end pad removed. The native comparer rejects it (1 device, 5 nets). |

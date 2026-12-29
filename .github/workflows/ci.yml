@@ -83,7 +83,7 @@ jobs:
             python -m unittest -v tests/test_array_open_area.py tests/test_gds_helpers.py \
             tests/test_native_deck.py tests/test_compact_cell_pitch.py \
             tests/test_compact_macro_array.py \
-            tests/test_compact_macro_periphery_interface.py 2>&1 | tee "$log"
+            tests/test_compact_macro_periphery_interface.py tests/test_compact_macro_assembly.py 2>&1 | tee "$log"
           if grep -qE '\.\.\.\s*skipped' "$log"; then
             echo "::error::a KLayout-dependent test was skipped under the pinned wheel" >&2
             exit 1
@@ -126,6 +126,9 @@ jobs:
 
       - name: Regenerate netlists and run the nine design checks
         run: ./design/check-netlists.sh
+
+      - name: Check HRES selector coverage of every committed high-sheet resistor
+        run: uv run --no-project --script scripts/check_hres_coverage.py --check
 
       - name: Check the Run 3 demo legs regenerate byte for byte
         run: uv run --no-project --script layout/demo_legs/generate.py --check

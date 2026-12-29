@@ -10,7 +10,7 @@
     }
   },
   "top": "demo_top",
-  "sha256": "3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
+  "sha256": "93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b",
   "dbu_um": 0.0005,
   "pins": {
     "array_3x3.BLG_I": {
@@ -43,7 +43,7 @@
         383.46,
         495.19
       ],
-      "island": 424
+      "island": 423
     },
     "array_3x3.PLG_I": {
       "layer": "81/0",
@@ -283,7 +283,7 @@
         113.08,
         294.93
       ],
-      "island": 424
+      "island": 423
     },
     "digital_n3.col_sel[0]": {
       "layer": "36/0",
@@ -339,7 +339,7 @@
         107.48,
         294.93
       ],
-      "island": 432
+      "island": 431
     },
     "digital_n3.read_en": {
       "layer": "36/0",
@@ -379,7 +379,7 @@
         120.92,
         294.93
       ],
-      "island": 1334
+      "island": 1335
     },
     "digital_n3.row_sel[1]": {
       "layer": "36/0",
@@ -435,7 +435,7 @@
         43.64,
         52.34
       ],
-      "island": 432
+      "island": 431
     },
     "legs.RDATA": {
       "layer": "42/0",

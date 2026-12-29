@@ -6,6 +6,14 @@ quarter-slot frame containing the external-VPP demo. The frame alone produced
 remaps dummy layers or writes the ID. The standalone DRC and LVS use the
 [original demo GDS](../README.md#standalone-findings).
 
+## Inherited implant gap
+
+The composed die below (`demo_quarter.oas`, SHA-256
+`6c1ceea53f538fed395a8d4a9930226b37b70778834ab38369d68b29d1903118`) predates
+#1000: its one high-sheet ballast has no P+ implant on either contacted head,
+so the DRC deck's HRES selector does not see it. The stream and its results are
+kept as recorded. The precheck has not been rerun on the corrected demo.
+
 ## Checked inputs
 
 | Input | Revision or SHA-256 |

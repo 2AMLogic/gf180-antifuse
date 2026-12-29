@@ -568,7 +568,7 @@
   ],
   "digital_macro": "rtl/pnr/antifuse_digital_top.gds",
   "output_oas": "run3_standalone_array_32x32.oas",
-  "output_oas_sha256": "68e37e3fe0d899f55b10a2ddabe0fefd79a29ac84f18bbfd513a68f56582138a",
+  "output_oas_sha256": "11fa01639c51d2710a0baa4b25e29d57c4e81b2671b977c4ca6937281099abf6",
   "pad_openings_count": 56,
   "padring_oas_sha256": "1dbfc2f2fab0fe05eab8b6bf5e126625eac1f4557ba9235c7489f92ef196f69f",
   "reference_cdl_sha256": "1e3080b005d25820eeabed7db39589dc90f98e15666e6afe021cb2493412cac3",
