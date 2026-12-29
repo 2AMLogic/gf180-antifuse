@@ -8,6 +8,10 @@ path, for layout/bd_detect: the block intact (strict match), one `cmp` riser
 removed (check.py's `riser_cut` control), and the PROG_EN / BD_DET pin texts
 exchanged. The deck, its switches and the summary record are native_deck.py's.
 
+The deck does not tell the 10 V device's drain from its source: the database
+lists XMINP and XMINN reversed and still marks them Match. Terminal order is
+checked from the stream by check.py, not here.
+
     KLAYOUT_BINARY=klayout uv run --no-project --script layout/bd_detect/native_lvs.py --output DIR
 """
 import argparse

@@ -16,6 +16,12 @@ The stock PCell cells of the stream are also compared, layer by layer, with a
 fresh draw of the pinned PDK's PCell: no shape inside one may be added, removed
 or moved (spec/pdk-pcell-drc-exception-decision.md).
 
+The 10 V device is asymmetric and neither LVS deck tells its drain from its
+source, so each placement's terminals are traced from the stream: the drain is
+the diffusion under the MVSD marker, the sources the ones outside it. The
+control is a scratch stream with the two 20 um switches reversed; it matches
+KLT LVS and the trace has to reject it.
+
     uv run --no-project --script layout/bd_detect/check.py      # PDK_ROOT set
 """
 import json
@@ -33,6 +39,9 @@ M2, TEXT, VIA4, FUSETOP = 36, 10, 41, 75
 # Populations of the block's reference: nets, devices (series segments counted) and pins.
 NETS, DEVICES, PINS = 78, 103, 6
 CUT_NET = "cmp"
+# The 10 V device's layers: COMP, poly, contact, Metal1 and the drain-side MVSD marker.
+COMP, POLY, CONTACT, M1, MVSD = 22, 30, 33, 34, 210
+SWITCHES = ("MXSWP", "MXSWN")
 sys.path.insert(0, str(LAYOUT))
 from gds_helpers import metal_stack_graph, write_gds  # noqa: E402
 from native_deck import run_klt_lvs  # noqa: E402
@@ -98,6 +107,106 @@ def expect_probe(layout, fault=None):
         if shorts != [a, b] or len(failed) != 1:
             raise ValueError(f"The pin bridge did not short exactly {a} and {b}: {failed}")
         return f"fails as it must: {a} and {b} on one island"
+
+
+def pcell_placements(layout, cell, trans=None):
+    """(PCell cell, its transform into the block) for every 10 V device in the stream."""
+    for inst in cell.each_inst():
+        child = layout.cell(inst.cell_index)
+        placed = inst.trans if trans is None else trans * inst.trans
+        if child.name.startswith("nfet_10v0_asym_"):
+            yield child, placed
+        else:
+            yield from pcell_placements(layout, child, placed)
+
+
+def pcell_contacts(layout, leaf):
+    """{(terminal, finger side): contact centres} of one PCell cell, in its own coordinates.
+
+    Sides are -1 (west) and 1 (east); the shared drain and the body ring are side 0.
+    """
+    def region(number):
+        return db.Region(leaf.begin_shapes_rec(layout.layer(number, 0))).merged()
+
+    comp, poly, contacts, mvsd = (region(n) for n in (COMP, POLY, CONTACT, MVSD))
+    channel = comp.interacting(mvsd)
+    groups = {
+        "D": contacts.interacting(channel & mvsd),
+        "S": contacts.interacting(channel).not_interacting(mvsd),
+        "G": contacts.interacting(poly),
+        "B": contacts.interacting(comp.not_interacting(mvsd)),
+    }
+    found = {}
+    for terminal, group in groups.items():
+        for one in group.each():
+            at = one.bbox().center()
+            side = 0 if terminal in "DB" else (1 if at.x > 0 else -1)
+            found.setdefault((terminal, side), []).append(at)
+    if sum(map(len, found.values())) != contacts.count():
+        raise ValueError(f"{leaf.name}: a contact is on no terminal or on two")
+    return found
+
+
+def expected_terminals():
+    """(drain, the two fingers' (gate, source), body) of each 10 V device, from the netlist."""
+    import generate
+
+    out = []
+    for _, (drain, gate, source, body), model, sizes in (c for c in generate.cards() if c[2] == "nfet_10v0_asym"):
+        other = (body, drain) if sizes["W"] in generate.DUMMIED else (gate, source)    # the tied-off finger
+        out.append((drain, tuple(sorted([(gate, source), other])), body))
+    return sorted(out)
+
+
+def expect_terminals(layout, probes, fault=False):
+    """Each 10 V placement's drain and outer source contacts reach the netlist's nets."""
+    top = layout.cell(TOP)
+    devices = [{key: [trans.trans(at) for at in points] for key, points in pcell_contacts(layout, leaf).items()}
+               for leaf, trans in pcell_placements(layout, top)]
+    island, _ = probe(layout)      # flattens, so the placements are collected first
+    names = {island(M2, db.Point(round(x / layout.dbu), round(y / layout.dbu))): net
+             for net, points in probes.items() for x, y in points}
+
+    def net_of(points):
+        found = {island(M1, at) for at in points}
+        return names.get(found.pop(), "?") if len(found) == 1 else "split"
+
+    traced = []
+    for device in devices:
+        nets = {key: net_of(points) for key, points in device.items()}
+        fingers = tuple(sorted((nets[("G", side)], nets[("S", side)]) for side in (-1, 1)))
+        traced.append((nets[("D", 0)], fingers, nets[("B", 0)]))
+    traced.sort()
+    want = expected_terminals()
+    if not fault:
+        if traced != want:
+            raise ValueError(f"10 V terminals are not the netlist's: {traced} against {want}")
+        return f"{len(traced)} devices, each drain, source, gate and body on the netlist's net"
+    # reversed switches: exactly the two switches differ, drain and sources exchanged
+    reversed_ones = [(s, ((g, d), (g, d)), b) for d, ((g, s), other), b in want if (g, s) == other]
+    kept = [device for device in want if device[1][0] != device[1][1]]
+    if len(reversed_ones) != len(SWITCHES) or traced != sorted(kept + reversed_ones):
+        raise ValueError(f"The reversed switches were not traced as such: {traced}")
+    return f"fails as it must: {', '.join(sorted(r[0] for r in reversed_ones))} on the switch drains"
+
+
+def reversed_switches(work):
+    """A scratch stream with D and S of the two switches exchanged: (stream, its probe points)."""
+    import generate
+
+    cards = generate.cards
+
+    def swapped():
+        return [(inst, [nodes[2], nodes[1], nodes[0], nodes[3]] if inst in SWITCHES else nodes, model, sizes)
+                for inst, nodes, model, sizes in cards()]
+
+    generate.seeds(work)
+    generate.cards = swapped
+    try:
+        record = generate.build(work, work)
+    finally:
+        generate.cards = cards
+    return work / f"{TOP}.gds", record["probes"]
 
 
 def fault_copy(kind, out):
@@ -189,6 +298,11 @@ def main():
     committed = json.loads((HERE / "lvs_report.json").read_text())
     if committed["status"] != "match" or committed["error_count"]:
         raise ValueError("The committed LVS report is not a match")
+    print(f"Intact 10 V terminals: {expect_terminals(read(gds), outline()['probes'])}")
+    work = Path(tempfile.mkdtemp())
+    swapped, probes = reversed_switches(work)
+    print(f"reversed_switch: terminals {expect_terminals(read(swapped), probes, fault=True)}; "
+          f"KLT LVS cannot tell ({expect_lvs(lvs(swapped, work), None)})")
     for kind in ("riser_cut", "pin_bridge"):
         work = Path(tempfile.mkdtemp())
         fault = work / f"{kind}.gds"

@@ -19,6 +19,7 @@ import gzip
 import hashlib
 import json
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -48,6 +49,39 @@ def dummy_netlist() -> str:
     return "\n".join(lines) + "\n"
 
 
+PADS = (min(M.PAD_V), max(M.PAD_V))
+
+
+def expected_units() -> frozenset:
+    """The (process, temperature, VDD, VPP) points each variant has to report."""
+    return frozenset(key for key in M.unit_keys("fe_lat") if key[3] in PADS)
+
+
+def problems(report: dict | None) -> list[str]:
+    """Why one variant's report cannot be compared; empty for a complete one.
+
+    Every expected point needs exactly one row that passed, converged and
+    carries every reading of the deck.
+    """
+    if report is None:
+        return ["no report"]
+    rows = M.rows_of("fe_lat", report)
+    want = expected_units()
+    counts = Counter(row.unit_key for row in rows)
+    found = {
+        "missing": len(want - counts.keys()),
+        "unexpected": len(counts.keys() - want),
+        "repeated": sum(n - 1 for n in counts.values()),
+        "non-passing": sum(row.status != "pass" for row in rows),
+        "non-converged": sum(any(f.endswith(":nonconvergence") for f in row.flags) for row in rows),
+        "without every reading": sum(not row.has_readings for row in rows),
+    }
+    out = [f"{n} {what}" for what, n in found.items() if n]
+    if report.get("status") not in ("pass", "pass_partial"):
+        out.append(f"report status {report.get('status')}")
+    return out
+
+
 def stage(variant: str, pdk, bdir: Path) -> Path:
     deck = M.fe_deck("fe_lat")
     bdir.mkdir(parents=True)
@@ -62,8 +96,7 @@ def stage(variant: str, pdk, bdir: Path) -> Path:
         lines[hits[0]] = ".include bd_detect_dummy.spice"
         body = "\n".join(lines) + "\n"
     (bdir / "body.spice").write_text(body)
-    pads = (min(M.PAD_V), max(M.PAD_V))
-    keep = [i for i, v in enumerate(supply["vpp"]) if v in pads]
+    keep = [i for i, v in enumerate(supply["vpp"]) if v in PADS]
     request = DECKS.request(pdk, deck, meas, {k: [v[i] for i in keep] for k, v in supply.items()})
     (bdir / "request.json").write_text(json.dumps(request, indent=2))
     return bdir / "request.json"
@@ -81,12 +114,19 @@ def main() -> int:
     with ThreadPoolExecutor(2) as pool:
         done = dict(zip(requests, pool.map(submit, requests)))
     tables, record = {}, {"netlist_sha256": hashlib.sha256(M.FE_NETLIST.read_bytes()).hexdigest()}
+    incomplete = False
     for variant, (report, diag) in done.items():
-        if report is None or "corners" not in report:
-            print(f"{variant}: no report: {diag[-2000:]} {K.error_of(report or {})}")
-            return 1
+        found = problems(report)
+        if found:
+            incomplete = True
+            print(f"{variant}: incomplete, not compared: {', '.join(found)} "
+                  f"(of {len(expected_units())} points) {K.error_of(report or {})} {diag[-2000:]}")
+        if report is None:
+            continue
         with gzip.open(out / variant / "report.json.gz", "wt") as stream:
             json.dump(report, stream)
+        if found:
+            continue
         rows = M.rows_of("fe_lat", report)
         tables[variant] = {M.setting(r): RENDER.timing_rows(r) for r in rows}
         remote = (report.get("environment") or {}).get("remote")
@@ -94,6 +134,8 @@ def main() -> int:
                            "jobs": K.remote_job_ids([remote]),
                            "body_sha256": hashlib.sha256((out / variant / "body.spice").read_bytes()).hexdigest(),
                            "rows": tables[variant]}
+    if incomplete:
+        return 1
     (out / "summary.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
     print(json.dumps({v: {k: record[v][k] for k in ("status", "units", "jobs")} for v in done}))
     return 0

@@ -99,11 +99,22 @@ The same PCell rules are recorded on the other blocks that use this PCell.
 | KLT 0.9.2 LVS (`lvs_report.json`) | `match`, 0 errors: 103/103 devices (series segments, fingers and dummies counted), 78/78 nets, 6/6 pins, each paired with its own name |
 | Native GF180D LVS (`native_lvs.py`, `native_results.json`) | strict match: 54 devices after series combination (`nfet_03v3` 19, `pfet_03v3` 19, `nfet_10v0_asym` 6, `nfet_06v0` 1, `ppolyf_u_2k_6p0` 7, `cap_mim_2f0fF` 2), 31 nets, 6 pins |
 | Physical probe (`check.py`) | 31 nets with a terminal or pin each on one island, no two shared, 6 pins each on their net |
+| 10 V terminals (`check.py`) | 4 placements: MVSD-side drain, outer sources, gates and body ring each on the netlist's net |
+| Control: D and S of `XMXSWP` / `XMXSWN` exchanged (scratch stream) | the terminal trace rejects it; KLT LVS still reads `match` |
 | Control: the `cmp` riser removed | probe fails on exactly `cmp`; KLT and native LVS reject it |
 | Control: the `RB_TOP` and `VSS` pin stubs bridged | probe fails on exactly those two; KLT LVS rejects it |
 | Control: `PROG_EN` / `BD_DET` pin texts exchanged, native deck | the circuit still reads `Match` and the same-name pin check rejects it |
 
 Limits of the two comparisons:
+
+- **Neither deck tells the drain of the asymmetric 10 V device from its
+  source.** The committed native database marks `MINP` as `Match` with layout
+  D/G/S/B `TAIL SDP S1 VSS` against schematic `S1 SDP TAIL VSS`, and `MINN`
+  the same way, although in the stream the drains reach `s1` and `s2`. Do not
+  take 10 V source/drain order from that database (or an extraction built on
+  it); take it from the drawn geometry, where the drain is under the MVSD
+  marker (210/0). `check.py` traces that for all four placements, dummy straps
+  included.
 
 - KLT's deck does not tell the 10 V device from another `nfet`, and compares no
   resistor length or capacitor value from a `subckt-call` reference. The native
