@@ -9,6 +9,7 @@
    46.417,
    38.202
   ],
+  "c_mim_ff_um2": 2.0,
   "cap_factor": 2.0,
   "cell_return_ma": 2.2,
   "device_ma": 1.5,
@@ -43,6 +44,10 @@
   "via_dc_ac_ma_per_cut": [
    0.18,
    0.28
+  ],
+  "vpp_plate_ramp_ma": [
+   0.0525,
+   0.0525
   ],
   "vpp_ramp_s": 2.5e-06,
   "vpp_ua_peak_pulse_idle": [
@@ -121,7 +126,7 @@
   "VSS sustained v3 current, margin 0.04",
   "VSS sustained v4 current, margin 0.23",
   "VSS sustained v1 current, margin 0.08",
-  "VPP peak drop 132.81 mV over 100.0 mV",
+  "VPP peak drop 141.02 mV over 100.0 mV",
   "VPP sustained drop 101.96 mV over 50.0 mV",
   "VPP sustained v2 current, margin 0.98",
   "VPP sustained v3 current, margin 0.98",
@@ -403,7 +408,7 @@
   },
   "VPP": {
    "effective_resistance_ohm": {
-    "cas": 184.56,
+    "cas": 239.02,
     "worst_bl_driver": 0.0,
     "worst_row_slice": 885.38
    },
@@ -422,23 +427,23 @@
     }
    },
    "network": {
-    "device_taps": 2049,
-    "via_cuts": 13948,
-    "wire_segments": 14171
+    "device_taps": 2051,
+    "via_cuts": 13954,
+    "wire_segments": 14173
    },
    "peak": {
     "budget_mv": 100.0,
-    "drop_mv": 132.81,
-    "margin": 0.75,
-    "mode": "one word driver",
-    "total_ma": 0.15,
+    "drop_mv": 141.02,
+    "margin": 0.7,
+    "mode": "the whole peak at the cascode bias",
+    "total_ma": 0.59,
     "vias": {
      "v1": {
-      "current_ma": 0.59,
+      "current_ma": 0.15,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.28,
-      "value": 0.59
+      "margin": 1.12,
+      "value": 0.15
      },
      "v2": {
       "current_ma": 0.59,
@@ -448,18 +453,18 @@
       "value": 0.59
      },
      "v3": {
-      "current_ma": 0.1808,
+      "current_ma": 0.59,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.92,
-      "value": 0.1808
+      "margin": 0.28,
+      "value": 0.59
      },
      "v4": {
-      "current_ma": 0.1808,
+      "current_ma": 0.59,
       "enforced": false,
       "limit_ma": 0.168,
-      "margin": 0.92,
-      "value": 0.1808
+      "margin": 0.28,
+      "value": 0.59
      }
     },
     "wires": {
@@ -472,11 +477,11 @@
       "width_um": 0.3
      },
      "m3": {
-      "current_ma": 0.59,
+      "current_ma": 0.3071,
       "enforced": false,
       "limit_ma_um": 0.6,
-      "margin": 0.3,
-      "value": 1.9667,
+      "margin": 0.58,
+      "value": 1.0235,
       "width_um": 0.3
      },
      "m4": {
@@ -488,12 +493,12 @@
       "width_um": 0.46
      },
      "m5": {
-      "current_ma": 0.5356,
+      "current_ma": 0.59,
       "enforced": false,
       "limit_ma_um": 1.32,
-      "margin": 4.92,
-      "value": 0.2678,
-      "width_um": 2.0
+      "margin": 1.78,
+      "value": 0.7375,
+      "width_um": 0.8
      }
     }
    },

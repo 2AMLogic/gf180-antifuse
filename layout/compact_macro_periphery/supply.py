@@ -14,7 +14,10 @@ and turned into a resistor network: every drawn box is a wire along its longer
 side (sheet resistance x length / width), boxes of one layer that overlap are
 joined, and every via cut, Via1 included, is one resistor. Current leaves the
 rail below its Via1 cuts and enters at its labelled pin. Adjacent Via1 cuts on
-one Metal1 and Metal2 landing are one device terminal, in parallel. The static
+one Metal1 and Metal2 landing are one device terminal, in parallel. A MIM
+capacitor's top plate is a terminal too, fed by the Via4 cuts onto its FuseTop;
+the plate is one node, draws no sustained current, and on VPP draws its charging
+current on the ramp. The static
 current of each sense column is drawn at the source terminals that carry it;
 the rest of a block's current is spread evenly over its own terminals. One
 device's peak current is drawn again at the block's worst cut (the narrow necks:
@@ -129,10 +132,11 @@ LANDING_UM = 1.0                 # cuts of one M1/M2 overlap this close are one 
 # (um; generate.py ``mos10``).
 CELL_RETURN_MA = BITS * SENSE_LEG_MA
 CLAMP_DEVICE, CLAMP_SOURCES, WORDS = "n10_24", ((-1.79, -5.7), (1.79, -5.7)), 512
-# The Via1 terminals of each rail on the drawn periphery. A branch lost in metal (or in its extraction)
+C_MIM_FF_UM2 = 2.0           # cap_mim_2f0
+# The Via1 and MIM top plate terminals of each rail on the drawn periphery. A branch lost in metal (or in its extraction)
 # is not on the pin's net, so it cannot show up as a floating tap: the count is what catches it. A change
 # to the devices or their terminals must update these; a change to the distribution alone must not.
-TERMINALS = {"VDD": 22650, "VSS": 24243, "VPP": 2049}
+TERMINALS = {"VDD": 22650, "VSS": 24243, "VPP": 2051}     # VPP: 2049 Via1 and compact_cas's two plates
 # an inhibited bit line's divider, 16 and 64 kohm between VDD and VSS; its peak is the 16 kohm alone
 BL_STATIC_MA, BL_PEAK_MA = VDD_MAX / 80.0, VDD_MAX / 16.0
 # the broadcast nets, by the block that holds their drivers
@@ -229,6 +233,18 @@ def omitted_switching(width_um, height_um):
             "broadcast_charge_pc": round(sum(charges.values()) * 1e12, 1),
             "broadcast_by_driver_ma": by_driver,
             "vdd_ramp_ma": round(ramp * 1e3, 4)}
+
+
+def plate_ramp_ma():
+    """mA into each MIM top plate on VPP as VPP ramps, with the other plate held still: an upper bound."""
+    out = []
+    for words in netlist_cards("compact_cas")[1]:
+        if any(w.startswith("cap_mim") for w in words) and words[1] == "VPP":
+            params = dict(w.split("=", 1) for w in words if "=" in w)
+            area = float(params["c_width"].rstrip("u")) * float(params["c_length"].rstrip("u"))
+            out += [area * C_MIM_FF_UM2 * 1e-15 * VPP_MAX / VPP_RAMP_S * 1e3] * int(params.get("m", 1))
+    require(out and len(set(out)) == 1, f"the VPP capacitors of compact_cas are not alike: {out}")
+    return out
 
 
 def strap_overlap(nets):
@@ -390,6 +406,9 @@ def extract_nets(layout):
         net = l2n.probe_net(regions[name], db.Point(x, y))
         require(net is not None, f"no metal at the {rail} pin")
         out[rail] = {layer: l2n.shapes_of_net(net, regions[layer], True).merged() for layer in METALS}
+        # the MIM top plates on the rail, and the Via4 cuts that are their only connection
+        out[rail]["fusetop"] = l2n.shapes_of_net(net, plate, True).merged()
+        out[rail]["plate_v4"] = l2n.shapes_of_net(net, on_plate, True).merged()
     rails = {l2n.probe_net(regions[name], db.Point(x, y)).cluster_id: rail for rail, (name, x, y) in pins.items()}
     require(len(rails) == 3, "two supply rails are one net")
     for name in ("m1", "m2", "m3"):
@@ -534,6 +553,17 @@ class Network:
             where.append((x / 1000, y / 1000))
             vias += [(above, terminal, "v1")] * len(group)
             taps.append((terminal, x / 1000, y / 1000))
+        plates = []
+        if "plate_v4" in regions:
+            for group in landings(regions["fusetop"], cuts("plate_v4")):
+                x, y = group[0]
+                i = widest("m5", x, y)
+                require(i is not None, f"a plate cut at ({x}, {y}) has no Metal5")
+                above, terminal = node("m5", i, x, y), new()
+                where.append((x / 1000, y / 1000))
+                vias += [(above, terminal, "v4")] * len(group)
+                taps.append((terminal, x / 1000, y / 1000))
+                plates.append(terminal)
         name, px, py = pin
         source = node(name, widest(name, px, py), px, py)
         for layer in WIRES:
@@ -566,6 +596,7 @@ class Network:
                            diag_pivot_thresh=0.0, options={"SymmetricMode": True})
         reached = component == component[self.source]
         self.taps = [(of[n], x, y) for n, x, y in taps]
+        self.plates = [of[n] for n in plates]
         floating = [(x, y) for n, x, y in self.taps if not reached[n]]
         require(not floating, f"{len(floating)} device taps are not joined to the pin in metal, e.g. {floating[:3]}")
         self.a, self.b, self.g, self.kinds = a, b, g, kinds
@@ -742,7 +773,9 @@ def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static, return
                 modes["one word driver"] = {word: loads["slice"]["peak"]}
             else:
                 drawn = defaultdict(float)
-                spread(drawn, ("cas", 0), loads["cas"][figure])
+                # no sustained current goes into a capacitor
+                spread_load(drawn, [n for n in found["cas", 0] if n not in network.plates],
+                            loads["cas"][figure], {})
                 for n in slices:
                     drawn[n] += loads["rest"][figure] / len(slices)
                 word = worst_tap(slices, resistance, loads["slice"][figure], network.solve(drawn))
@@ -768,6 +801,11 @@ def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static, return
                 tap = worst_tap(found[south_keys[local][0]], resistance, DEVICE_MA, network.solve(drawn))
                 drawn[tap] += DEVICE_MA
             modes[f"every block at once, a device at the far end of {local}"] = drawn
+        if figure == "peak" and vpp:
+            ramps = plate_ramp_ma()
+            require(len(network.plates) == len(ramps),
+                    f"{len(network.plates)} capacitor plates on VPP, expected {len(ramps)}")
+            modes["the cascode capacitors charging"] = dict(zip(network.plates, ramps))
         if figure == "peak":     # the supply transition: every device of the macro charges at once
             drawn = defaultdict(float)
             for n, _, _ in network.taps:
@@ -860,7 +898,8 @@ def measure():
                         "cell_return_ma": CELL_RETURN_MA,
                         "bl_static_peak_ma": [BL_STATIC_MA, BL_PEAK_MA], "edge_s": EDGE_S,
                         "operation_s": OPERATION_S, "vdd_ramp_s": RAMP_S, "vpp_ramp_s": VPP_RAMP_S,
-                        "c_m4_m5_af_um2_fringe_af_um": [C_M45_AF_UM2, C_M45_FRINGE_AF_UM]},
+                        "c_m4_m5_af_um2_fringe_af_um": [C_M45_AF_UM2, C_M45_FRINGE_AF_UM],
+                        "c_mim_ff_um2": C_MIM_FF_UM2, "vpp_plate_ramp_ma": [round(v, 4) for v in plate_ramp_ma()]},
         "rails": rails,
         "over_limit": failed,
     }

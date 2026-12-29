@@ -130,7 +130,8 @@ a 0.3 µm Metal2 riser through single via cuts.
 resistor network and solves it; [`supply.json`](supply.json) records the loads,
 limits, resistances, and the worst current density and via current by layer.
 It first checks that each pin's net holds every device terminal of the rail
-(`TERMINALS`: 22,650 `VDD`, 24,243 `VSS`, 2,049 `VPP`), so that a branch lost in
+(`TERMINALS`: 22,650 `VDD`, 24,243 `VSS`, 2,051 `VPP`: 2,049 Via1 landings and the two cascode
+capacitors' top plates), so that a branch lost in
 extraction is refused and cannot lower a reported drop. A change to the devices
 must update these counts.
 
@@ -149,7 +150,12 @@ their block's terminals. `VSS` also returns the
 the block that drives it: `PSEL`, `PREL`, `RDG`, `RPOR` and `PINH` to control,
 `GSEL_*` to the decoder. `VPP` uses the schematic bench's
 whole-macro figures (472 µA peak, 120 µA during a pulse), ×1.25 because five
-ss 85 °C corners are incomplete.
+ss 85 °C corners are incomplete. `compact_cas` puts two 15 pF MIM top plates on
+`VPP`, each fed by three Via4 cuts. They are terminals: the peak is also tried
+at them, each is charged 52.5 µA in a mode of its own (the 2.5 µs ramp with the
+other plate held still, an upper bound), and neither draws sustained current.
+The plate itself is one node. The `CAS`-to-`VSS` capacitor's bottom plate is not
+modelled as a `VSS` load.
 
 **The `VSS` straps load `VPP`.** The Metal5 `VSS` straps run over the slices'
 Metal4 `VPP` tracks (94,530 µm² in plan view), at most 20.1 pF with fringe at
@@ -170,7 +176,7 @@ peak); 100 mV and 50 mV on `VPP`.
 | --- | --- | ---: | ---: | --- |
 | `VDD` | 87–299 | 2140 (75) | 347 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
 | `VSS` | 83–305 | 2101 (75) | 500 (30) | Via2 and Via3: 2.32 / 0.108 mA (margin 0.04) |
-| `VPP` | 185–885 | 133 (100) | 102 (50) | Via1 to Via3: 0.11 / 0.108 mA (margin 0.98) |
+| `VPP` | 239–885 | 141 (100) | 102 (50) | Via1 to Via3: 0.11 / 0.108 mA (margin 0.98) |
 
 The resistances include the device's own Via1 cut. The #999 stream measured
 1884–2918 (`VDD`), 1885–2905 (`VSS`) and 3605–4232 Ω (`VPP`) with an earlier
@@ -187,7 +193,9 @@ exceeded in places (margins under 1 in `supply.json`, listed in `over_limit`):
 - the peak figure adds about 17 mA of control switching, which a resistive
   analysis charges to the wires although on-die capacitance would supply part of
   an edge of a few ns. None is drawn or assumed;
-- `VPP` is limited by the 0.46 µm track that runs 1.6 mm along a row slice.
+- sustained `VPP` is limited by the 0.46 µm track that runs 1.6 mm along a row
+  slice; its peak figure is the whole 0.59 mA placed on a capacitor plate, at the
+  end of that plate's single-cut feed.
 
 The currents are bounds and the result may be pessimistic by a large factor;
 a simulated or extracted `VDD` current is the first thing #931 should supply.

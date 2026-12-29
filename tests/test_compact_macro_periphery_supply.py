@@ -217,8 +217,28 @@ class CommittedStream(unittest.TestCase):
         for shape in cuts:
             shapes.erase(shape)
         network = self.network("VPP", layout)             # no floating tap: the lost ones are off the net
-        with self.assertRaisesRegex(ValueError, "VPP: 1025 device terminals"):
+        with self.assertRaisesRegex(ValueError, "VPP: 1027 device terminals"):
             supply.require_terminals("VPP", network)
+
+    def test_a_disconnected_capacitor_plate_is_refused(self):
+        supply = self.supply
+        layout = supply.read_layout()
+        network = self.network("VPP", layout)
+        supply.require_terminals("VPP", network)
+        self.assertEqual(len(network.plates), len(supply.plate_ramp_ma()))
+        flat = layout.cell(supply.TOP)
+        plate = db.Region(flat.begin_shapes_rec(layout.layer(*supply.FUSETOP)))
+        cuts = [s for s in flat.shapes(layout.layer(*supply.METALS["v4"])).each()
+                if plate.merged().interacting(db.Region(s.bbox())).count()]
+        # all of one VPP plate's cuts
+        x, y = next((x, y) for n, x, y in network.taps if n == network.plates[0])
+        mine = [s for s in cuts if abs(s.bbox().center().x / 1000 - x) < 3 and abs(s.bbox().center().y / 1000 - y) < 3]
+        self.assertEqual(len(mine), 3)
+        for shape in mine:
+            flat.shapes(layout.layer(*supply.METALS["v4"])).erase(shape)
+        layout2 = self.network("VPP", layout)
+        with self.assertRaisesRegex(ValueError, "VPP: 2050 device terminals"):
+            supply.require_terminals("VPP", layout2)
 
 
 @unittest.skipIf(db is None, "klayout or scipy is not installed")
