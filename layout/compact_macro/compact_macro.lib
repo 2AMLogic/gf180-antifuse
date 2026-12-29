@@ -1,0 +1,74 @@
+library (compact_macro) {
+  delay_model : table_lookup ;
+  time_unit : "1ns" ;
+  voltage_unit : "1V" ;
+  current_unit : "1mA" ;
+  capacitive_load_unit (1, pf) ;
+  nom_process : 1.0 ;
+  nom_temperature : 25.0 ;
+  nom_voltage : 3.3 ;
+  voltage_map (VDD, 3.3) ;
+  voltage_map (VSS, 0.0) ;
+  type (bus_A) {
+    base_type : array ;
+    data_type : bit ;
+    bit_width : 9 ;
+    bit_from : 8 ;
+    bit_to : 0 ;
+    downto : true ;
+  }
+  type (bus_B) {
+    base_type : array ;
+    data_type : bit ;
+    bit_width : 5 ;
+    bit_from : 4 ;
+    bit_to : 0 ;
+    downto : true ;
+  }
+  type (bus_DOUT) {
+    base_type : array ;
+    data_type : bit ;
+    bit_width : 22 ;
+    bit_from : 21 ;
+    bit_to : 0 ;
+    downto : true ;
+  }
+
+  cell (compact_macro) {
+    area : 12605134.112 ;
+    dont_touch : true ;
+    dont_use : true ;
+    pg_pin (VDD) {
+      pg_type : primary_power ;
+      voltage_name : "VDD" ;
+    }
+    pg_pin (VSS) {
+      pg_type : primary_ground ;
+      voltage_name : "VSS" ;
+    }
+    pin (VPP) {
+      direction : input ;
+    }
+    bus (A) {
+      bus_type : bus_A ;
+      direction : input ;
+    }
+    bus (B) {
+      bus_type : bus_B ;
+      direction : input ;
+    }
+    pin (PROG) {
+      direction : input ;
+    }
+    pin (RD) {
+      direction : input ;
+    }
+    pin (BUSY) {
+      direction : output ;
+    }
+    bus (DOUT) {
+      bus_type : bus_DOUT ;
+      direction : output ;
+    }
+  }
+}
