@@ -4,12 +4,12 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T14:35:00Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T18:03:15Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **PR #945** *(held)*
+_None._
 
 ## Very Important
 
@@ -38,7 +38,7 @@ _None._
 
 `loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
-_None._
+- **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level — open PR #1006 (approved)
 
 ## In Progress
 
@@ -52,38 +52,37 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **PR #1002** compact macro periphery
-- **PR #1006** breakdown detection decks
+- **#1002**: feat(layout): compact the south periphery and size supply routing (#996)
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **PR #945** demo placement *(held)*
+- **#1006**: feat(breakdown-detect): capture decks for intact pulse, idle pad and breakdown during the pulse (#816)
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#12**: Champion: Merge-Risk Hold Digest *(held)*
-- **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(held)*
-- **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(held)*
-- **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level
-- **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS
-- **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(held)*
-- **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(held)*
-- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2)
-- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(held)*
-- **#934**: Compact macro 8c: pad-free macro assembly, fill, DRC and LVS signoff, views and area *(held)*
-- **#935**: Retire the re-export facade on the simulation runners that only tests import *(held)*
-- **#996**: Compact macro: compact the south periphery and size supply routing
-- **#1003**: Compact macro periphery: supply rails exceed their voltage-drop budgets *(held)*
+- **#12**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
+- **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)* *(held)*
+- **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)* *(held)*
+- **#816**: Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level *(curated)*
+- **#817**: Breakdown detect 5/7: layout of the front end with DRC and LVS *(curated)*
+- **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(curated)* *(held)*
+- **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)* *(held)*
+- **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)*
+- **#858**: Refresh the array cells and 2.analog evidence after the Run 3 freeze *(curated)* *(held)*
+- **#934**: Compact macro 8c: pad-free macro assembly, fill, DRC and LVS signoff, views and area *(curated)* *(held)*
+- **#935**: Retire the re-export facade on the simulation runners that only tests import *(curated)* *(held)*
+- **#996**: Compact macro: compact the south periphery and size supply routing *(curated)*
+- **#1003**: Compact macro periphery: supply rails exceed their voltage-drop budgets *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#560**: Draw each Run 3 top-edge power pad in a single strip *(held)*
-- **#998**: Remove seven unused helpers and constants from the compact-macro and breakdown-detect scripts
-- **#1005**: Deduplicate stored-object footers and corner warning summaries in compact-macro recorders
+- **#560**: Draw each Run 3 top-edge power pad in a single strip *(hermit)* *(held)*
+- **#998**: Remove seven unused helpers and constants from the compact-macro and breakdown-detect scripts *(hermit)*
+- **#1005**: Deduplicate stored-object footers and corner warning summaries in compact-macro recorders *(hermit)*
 
 ## Epics
 
@@ -96,15 +95,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 5 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 9 |
-| PRs awaiting review | 2 |
+| Held, no other bucket | 7 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 11 |
+| Curated | 13 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 4 |
 <!-- guide:plan-body:end -->
