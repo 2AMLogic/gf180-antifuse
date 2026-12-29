@@ -12,6 +12,10 @@ LVS against the block's reference is run intact and on two faults made by
 editing top-level Metal2: one `cmp` riser removed, and two neighbouring pin
 stubs bridged. Either must fail both oracles.
 
+The stock PCell cells of the stream are also compared, layer by layer, with a
+fresh draw of the pinned PDK's PCell: no shape inside one may be added, removed
+or moved (spec/pdk-pcell-drc-exception-decision.md).
+
     uv run --no-project --script layout/bd_detect/check.py      # PDK_ROOT set
 """
 import json
@@ -27,7 +31,7 @@ KLT = Path(sys.executable).with_name("klt")
 TOP = "bd_detect"
 M2, TEXT, VIA4, FUSETOP = 36, 10, 41, 75
 # Populations of the block's reference: nets, devices (series segments counted) and pins.
-NETS, DEVICES, PINS = 78, 101, 6
+NETS, DEVICES, PINS = 78, 103, 6
 CUT_NET = "cmp"
 sys.path.insert(0, str(LAYOUT))
 from gds_helpers import metal_stack_graph, write_gds  # noqa: E402
@@ -152,9 +156,35 @@ def read(path):
     return layout
 
 
+def stock_pcells(layout, work):
+    """Each PCell cell of the stream is the pinned PDK's own draw, shape for shape."""
+    import generate
+
+    generate.seeds(work)
+    checked = []
+    for finger in generate.PCELL_FINGER.values():
+        name = f"nfet_10v0_asym_w{finger:g}".replace(".", "p")
+        fresh = read(work / f"{name}.gds")
+        fresh.top_cell().flatten(-1, True)
+        drawn = layout.cell(f"{name}_2f")
+        specs = {(i.layer, i.datatype) for one in (fresh, layout) for i in one.layer_infos()}
+        differing = []
+        for spec in sorted(specs):
+            a = db.Region(fresh.top_cell().begin_shapes_rec(fresh.layer(*spec)))
+            b = db.Region(drawn.begin_shapes_rec(layout.layer(*spec)))
+            b.transform(db.ICplxTrans(layout.dbu / fresh.dbu))     # the PCell draws on a finer grid
+            if not (a ^ b).is_empty():
+                differing.append(spec)
+        if differing or drawn.child_instances():
+            raise ValueError(f"{name}: the drawn cell differs from the stock PCell on {differing}")
+        checked.append(drawn.name)
+    return f"{', '.join(checked)} identical to the PDK draw"
+
+
 def main():
     gds = HERE / f"{TOP}.gds"
     print(f"Intact physical probe: {expect_probe(read(gds))}")
+    print(f"Stock PCells: {stock_pcells(read(gds), Path(tempfile.mkdtemp()))}")
     print(f"Intact LVS: {expect_lvs(lvs(gds, Path(tempfile.mkdtemp())), None)}")
     committed = json.loads((HERE / "lvs_report.json").read_text())
     if committed["status"] != "match" or committed["error_count"]:

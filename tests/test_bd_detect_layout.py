@@ -23,7 +23,7 @@ from harness.modload import load_module  # noqa: E402
 
 DENSITY = {"DCF.1b", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT.3"}
 INTERFACE = ("PROG_EN", "RB_TOP", "BL", "VDD", "VSS", "BD_DET")
-PCELLS = {"nfet_10v0_asym_w10_2f", "nfet_10v0_asym_w4_1f"}
+PCELLS = {"nfet_10v0_asym_w10_2f", "nfet_10v0_asym_w4_2f"}
 AREA_BUDGET_UM2 = 15000.0    # spec/breakdown-detect-decision.md, section 6
 
 
@@ -59,7 +59,7 @@ class Generator(unittest.TestCase):
         self.assertEqual(lines[0], ".subckt bd_detect " + " ".join(INTERFACE))
         self.assertEqual(lines[-1], ".ends")
         drawn = {line.split()[0][1:]: line.split() for line in lines[1:-1]}
-        self.assertEqual((len(cards), len(drawn)), (54, 99))
+        self.assertEqual((len(cards), len(drawn)), (54, 101))
         for inst, nodes, model, sizes in cards:
             if model.startswith("ppolyf"):
                 chain = [drawn[f"{inst}_{i}"] for i in range(GEN.SEGMENTS[inst])]
@@ -74,6 +74,10 @@ class Generator(unittest.TestCase):
                 self.assertEqual(drawn[inst][1:1 + len(nodes) + 1], [*nodes, model], inst)
         self.assertEqual(drawn["MXSWP"][-3:], ["W=20u", "nf=2", "m=1"])
         self.assertEqual(drawn["MINP"][-3:], ["W=4u", "nf=1", "m=1"])
+        # the second finger of each input PCell: off, gate on VSS, source on its drain
+        for inst, node in (("MINP", "s1"), ("MINN", "s2")):
+            self.assertEqual(drawn[f"{inst}_dum"][1:6], [node, "VSS", node, "VSS", "nfet_10v0_asym"])
+            self.assertEqual(drawn[f"{inst}_dum"][-3:], ["W=4u", "nf=1", "m=1"])
 
     def test_segments_stay_on_the_grid(self):
         self.assertEqual(GEN.split_length(215.03, 4), [53.76, 53.76, 53.755, 53.755])
@@ -84,14 +88,14 @@ class Generator(unittest.TestCase):
 class Outline(unittest.TestCase):
     def test_the_outline_binds_the_stream_the_netlist_and_the_budget(self):
         o = read("outline.json")
-        self.assertEqual((o["width_um"], o["height_um"]), (199.17, 73.5))
+        self.assertEqual((o["width_um"], o["height_um"]), (201.77, 73.5))
         self.assertLessEqual(o["area_um2"], AREA_BUDGET_UM2)
         self.assertEqual(o["gds_sha256"], digest(BLOCK / "bd_detect.gds"))
         self.assertEqual(o["inputs"]["design/netlists/bd_detect.spice"], digest(NETLIST))
         self.assertEqual(o["inputs"]["design/cells/bd_detect.sch"],
                          digest(ROOT / "design" / "cells" / "bd_detect.sch"))
         self.assertEqual(sorted(o["pins"]), sorted(INTERFACE))
-        self.assertIn("199.17 x 73.50 um = 14,639 um²", (BLOCK / "README.md").read_text())
+        self.assertIn("201.77 x 73.50 um = 14,830 um²", (BLOCK / "README.md").read_text())
 
 
 class VerificationReports(unittest.TestCase):
@@ -108,7 +112,7 @@ class VerificationReports(unittest.TestCase):
         report = read("drc_native_report.json")
         self.assert_binds_the_stream(report)
         self.assertEqual(report["rule_counts"], {**dict.fromkeys(DENSITY, 1),
-                                                 "CO.4": 58, "DF.6_MV": 3, "PL.4_MV": 3})
+                                                 "CO.4": 58, "DF.6_MV": 4, "PL.4_MV": 4})
         for marker in report["violations"]:
             self.assertIn(marker["cell"], {"bd_detect"} if marker["rule"] in DENSITY else PCELLS)
 
@@ -118,7 +122,7 @@ class VerificationReports(unittest.TestCase):
         self.assertEqual(report["environment"]["layout_sha256"], digest(BLOCK / "bd_detect.gds"))
         self.assertEqual(report["environment"]["reference_sha256"], digest(BLOCK / "reference.spice"))
         self.assertEqual(report["counts"], {"nets": {"layout": 78, "reference": 78, "matched": 78},
-                                            "devices": {"layout": 101, "reference": 101, "matched": 101},
+                                            "devices": {"layout": 103, "reference": 103, "matched": 103},
                                             "pins": {"layout": 6, "reference": 6, "matched": 6}})
         self.assertTrue(all(p["layout"] == p["reference"] for p in report["net_correspondence"] if p["pin"]))
 
@@ -129,9 +133,9 @@ class VerificationReports(unittest.TestCase):
         self.assertEqual(set(summary["cases"]), {"bd_detect", "riser_cut", "pin_swap"})
         case = summary["cases"]["bd_detect"]
         self.assertTrue(case["strict_match"])
-        self.assertEqual(case["pairs"], {"device": {"Match": 52}, "net": {"Match": 31}, "pin": {"Match": 6}})
+        self.assertEqual(case["pairs"], {"device": {"Match": 54}, "net": {"Match": 31}, "pin": {"Match": 6}})
         self.assertEqual(case["layout_devices"], {"cap_mim_2f0fF": 2, "nfet_03v3": 19, "nfet_06v0": 1,
-                                                  "nfet_10v0_asym": 4, "pfet_03v3": 19, "ppolyf_u_2k_6p0": 7})
+                                                  "nfet_10v0_asym": 6, "pfet_03v3": 19, "ppolyf_u_2k_6p0": 7})
         self.assertEqual(case["source_gds_sha256"], digest(BLOCK / "bd_detect.gds"))
         self.assertEqual(case["tested_gds_sha256"], case["source_gds_sha256"])
         self.assertEqual(case["source_reference_sha256"], digest(BLOCK / "reference.spice"))
@@ -146,7 +150,7 @@ class VerificationReports(unittest.TestCase):
             with gzip.open(BLOCK / "native" / case / "bd_detect.lvsdb.gz", "rb") as stream:
                 self.assertEqual(stream.read(15), b"#%lvsdb-klayout")
         cdl = (BLOCK / "native" / "bd_detect" / "reference.cdl").read_text().splitlines()
-        self.assertEqual(Counter(line[0] for line in cdl), {"M": 43, "R": 54, "C": 2, ".": 2})
+        self.assertEqual(Counter(line[0] for line in cdl), {"M": 45, "R": 54, "C": 2, ".": 2})
 
 
 if __name__ == "__main__":

@@ -140,9 +140,9 @@
       "matched": 78
     },
     "devices": {
-      "layout": 101,
-      "reference": 101,
-      "matched": 101
+      "layout": 103,
+      "reference": 103,
+      "matched": 103
     },
     "pins": {
       "layout": 6,
@@ -175,8 +175,8 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
-    "reference_sha256": "2a15afc0b8354c76bc9066972ab30a3a812daf10f2fbbb5301f6d541d15762cd",
+    "layout_sha256": "3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
+    "reference_sha256": "79472ac8b50bfac7daa6b2e3ce2d8434f791f5c254c08be5167735041aa14a09",
     "extracted_netlist": null
   },
   "provenance": {
@@ -202,7 +202,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
+      "content_hash": "sha256:3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
       "role": "layout"
     },
     "klayout_version_mismatch": true
@@ -362,7 +362,7 @@
       "pin": false
     },
     {
-      "layout": "\\$57",
+      "layout": "\\$60",
       "reference": "BLKC",
       "pin": false
     },
@@ -457,7 +457,7 @@
       "pin": false
     },
     {
-      "layout": "\\$58",
+      "layout": "\\$56",
       "reference": "RBL_1",
       "pin": false
     },
@@ -527,7 +527,7 @@
       "pin": false
     },
     {
-      "layout": "\\$59",
+      "layout": "\\$57",
       "reference": "RHL_5",
       "pin": false
     },
@@ -542,7 +542,7 @@
       "pin": false
     },
     {
-      "layout": "\\$11",
+      "layout": "\\$10",
       "reference": "RTN1_3",
       "pin": false
     },
@@ -552,12 +552,12 @@
       "pin": false
     },
     {
-      "layout": "\\$17",
+      "layout": "\\$15",
       "reference": "RTN1_5",
       "pin": false
     },
     {
-      "layout": "\\$16",
+      "layout": "\\$17",
       "reference": "RTN1_6",
       "pin": false
     },
@@ -572,7 +572,7 @@
       "pin": false
     },
     {
-      "layout": "\\$26",
+      "layout": "\\$25",
       "reference": "RTN2_2",
       "pin": false
     },
@@ -612,7 +612,7 @@
       "pin": false
     },
     {
-      "layout": "\\$10",
+      "layout": "\\$9",
       "reference": "RTP1_3",
       "pin": false
     },
@@ -622,12 +622,12 @@
       "pin": false
     },
     {
-      "layout": "\\$15",
+      "layout": "\\$14",
       "reference": "RTP1_5",
       "pin": false
     },
     {
-      "layout": "\\$14",
+      "layout": "\\$16",
       "reference": "RTP1_6",
       "pin": false
     },
@@ -642,7 +642,7 @@
       "pin": false
     },
     {
-      "layout": "\\$25",
+      "layout": "\\$24",
       "reference": "RTP2_2",
       "pin": false
     },
@@ -672,12 +672,12 @@
       "pin": false
     },
     {
-      "layout": "\\$56",
+      "layout": "\\$58",
       "reference": "S1",
       "pin": false
     },
     {
-      "layout": "\\$9",
+      "layout": "\\$11",
       "reference": "S2",
       "pin": false
     },
@@ -707,7 +707,7 @@
       "pin": false
     },
     {
-      "layout": "\\$60",
+      "layout": "\\$59",
       "reference": "TAIL",
       "pin": false
     },

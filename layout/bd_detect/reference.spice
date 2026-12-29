@@ -42,7 +42,9 @@ XRBN_2 RBN_2 RBN_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=55.905u m=1
 XRBN_3 RBN_3 swn VSS ppolyf_u_2k_6p0 r_width=1u r_length=55.905u m=1
 XMXSWN swn PROG_EN VSS VSS nfet_10v0_asym L=0.6u W=20u nf=2 m=1
 XMINP s1 sdp tail VSS nfet_10v0_asym L=0.6u W=4u nf=1 m=1
+XMINP_dum s1 VSS s1 VSS nfet_10v0_asym L=0.6u W=4u nf=1 m=1
 XMINN s2 sdn tail VSS nfet_10v0_asym L=0.6u W=4u nf=1 m=1
+XMINN_dum s2 VSS s2 VSS nfet_10v0_asym L=0.6u W=4u nf=1 m=1
 XMTAIL tail vb VSS VSS nfet_06v0 L=5u W=6u nf=1 m=1
 XMPM1 s1 s1 VDD VDD pfet_03v3 L=1u W=5u nf=1 m=1
 XMPM2 s2 s1 VDD VDD pfet_03v3 L=1u W=5u nf=1 m=1

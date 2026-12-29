@@ -18,8 +18,12 @@ differently from one card, and reference.spice states each:
 
 - a long poly resistor is a serpentine of equal straight segments in series;
 - the 20 um 10 V switches are the stock PCell's two 10 um fingers;
-- the 4 um 10 V input devices are the stock PCell with one finger removed,
-  because the PCell always draws two fingers of at least 4 um each.
+- the 4 um 10 V input devices are one finger of the stock PCell at w = 4 um.
+  The PCell always draws two fingers of at least 4 um each, so the other finger
+  is an off dummy: gate to VSS, source strapped to the shared drain.
+
+No shape inside a PCell instance is edited; the straps and vias are drawn over
+it (spec/pdk-pcell-drc-exception-decision.md).
 
 The MIM capacitors are between Metal4 and Metal5, the only MIM of the GF180MCU-D
 stack, although the netlist names the Metal2/Metal3 model (README).
@@ -68,7 +72,8 @@ ROW_LIMIT = 205.0       # um, the widest device row
 ANALOG_HEIGHT = 42.0    # um, a column of the block beside the serpentine stacks
 LOGIC_HEIGHT = 10.0     # um, a column of the other MOS
 PCELL = "gf180mcu_klayoutapi/nfet_10v0_asym"
-PCELL_FINGER = {20.0: (10.0, 2), 4.0: (4.0, 1)}    # total W -> (finger width, fingers drawn)
+PCELL_FINGER = {20.0: 10.0, 4.0: 4.0}    # netlist W -> finger width of the two-finger PCell
+DUMMIED = {4.0}    # netlist W drawn as one finger of the PCell, the other tied off
 
 
 def round_up(value):
@@ -247,47 +252,54 @@ def mos(draw, model, length, width):
 
 
 def ldmos(draw, work, width):
-    """The stock nfet_10v0_asym PCell, terminals on Metal2. Pins D, G, S, B.
+    """The stock nfet_10v0_asym PCell, unmodified, terminals on Metal2. Pins D, G, S, B.
 
-    Two fingers of ``finger`` um; for a one-finger device the eastern source,
-    gate and their contacts are removed (the drain, the drift region and the
-    closed tap ring stay).
+    Two fingers of ``finger`` um about a shared drain. They are in parallel,
+    except for a width in DUMMIED: there the eastern finger is the device and
+    the western one is off, its gate on the tap ring (VSS) and its source on
+    the drain, both strapped in Metal3. (KLT 0.9.2 leaves a terminal of an
+    eastern finger unconnected when its source and drain are one net, so the
+    western finger is the one tied off.)
     """
-    finger, fingers = PCELL_FINGER[width]
+    finger = PCELL_FINGER[width]
     name = f"nfet_10v0_asym_w{finger:g}".replace(".", "p")
     source = db.Layout()
     source.read(str(work / f"{name}.gds"))
     source.top_cell().flatten(-1, True)
-    leaf = draw.layout.create_cell(f"{name}_{fingers}f")
+    leaf = draw.layout.create_cell(f"{name}_2f")
     leaf.copy_tree(source.top_cell())
     gate_y = finger / 2 + 0.91
-    if fingers == 1:
-        removed = db.Box(250, round((-finger / 2 - 0.5) * 1000), 2000, round((finger / 2 + 1.2) * 1000))
-        for spec in (router.COMP, router.POLY, router.M1, router.CONTACT):
-            shapes = leaf.shapes(draw.layer(spec))
-            for shape in [s for s in shapes.each() if s.bbox().inside(removed)]:
-                shapes.erase(shape)
     cell = draw.layout.create_cell(f"n10_{width:g}")
     cell.insert(db.CellInstArray(leaf.cell_index(), db.Trans()))
     low = -finger / 2 + 0.3
     drain_y = finger / 2 - 0.3
-    sources = (-1.79, 1.79) if fingers == 2 else (-1.79,)
+    sources, gates = (-1.79, 1.79), (-0.94, 0.94)
     for x in sources:
         draw.via(cell, router.M1, router.V1, router.M2, x, low)
-    gates = (-0.94, 0.94) if fingers == 2 else (-0.94,)
     for x in gates:
         draw.via(cell, router.M1, router.V1, router.M2, x, gate_y)
-    if fingers == 2:      # the two sources and the two gate pads each share a Metal3 bar
-        for xs, y in ((sources, low), (gates, gate_y)):
-            for x in xs:
-                draw.via(cell, router.M2, router.V2, router.M3, x, y)
-            draw.box(cell, router.M3, xs[0], y - router.WIRE / 2, xs[1], y + router.WIRE / 2)
     draw.via(cell, router.M1, router.V1, router.M2, 0.0, drain_y)
     draw.via(cell, router.M1, router.V1, router.M2, 2.55, 0.0)
-    pins = [("D", 0.0, drain_y), ("G", gates[-1], gate_y), ("S", -1.79, low), ("B", 2.55, 0.0)]
+
+    def bar(x0, x1, y):
+        for x in (x0, x1):
+            draw.via(cell, router.M2, router.V2, router.M3, x, y)
+        draw.box(cell, router.M3, x0, y - router.WIRE / 2, x1, y + router.WIRE / 2)
+
+    if width in DUMMIED:
+        draw.via(cell, router.M1, router.V1, router.M2, 0.0, low)
+        draw.via(cell, router.M1, router.V1, router.M2, -2.55, gate_y)
+        bar(sources[0], 0.0, low)          # dummy source to the drain
+        bar(-2.55, gates[0], gate_y)       # dummy gate to the tap ring
+        source_x, gate, taken = sources[1], gates[1], (gates[0], sources[0])
+    else:      # the two sources and the two gate pads each share a Metal3 bar
+        bar(*sources, low)
+        bar(*gates, gate_y)
+        source_x, gate, taken = sources[0], gates[1], (gates[0], sources[1])
+    pins = [("D", 0.0, drain_y), ("G", gate, gate_y), ("S", source_x, low), ("B", 2.55, 0.0)]
     half = finger / 2 + 1.86
     item = router.Item(cell, [-3.24, -half - 0.5, 3.24, half + 0.5], pins, 1.0)
-    item.taken = (-0.94, 1.79) if fingers == 2 else ()
+    item.taken = taken
     return item
 
 
@@ -366,8 +378,12 @@ def reference(netlist):
             lines.append(f"X{inst} {' '.join(nodes)} {model} c_width={p['c_width']:g}u "
                          f"c_length={p['c_length']:g}u m=1")
         else:
-            fingers = PCELL_FINGER[p["W"]][1] if model == "nfet_10v0_asym" else 1
+            fingers = 2 if model == "nfet_10v0_asym" and p["W"] not in DUMMIED else 1
             lines.append(f"X{inst} {' '.join(nodes)} {model} L={p['L']:g}u W={p['W']:g}u nf={fingers} m=1")
+            if model == "nfet_10v0_asym" and p["W"] in DUMMIED:    # the tied-off finger
+                drain, _, _, body = nodes
+                lines.append(f"X{inst}_dum {drain} {body} {drain} {body} {model} "
+                             f"L={p['L']:g}u W={p['W']:g}u nf=1 m=1")
     lines.append(".ends")
     return "\n".join(lines) + "\n"
 
@@ -433,7 +449,7 @@ def build(destination, work):
 
 
 def seeds(work):
-    for finger, _ in PCELL_FINGER.values():
+    for finger in PCELL_FINGER.values():
         name = f"nfet_10v0_asym_w{finger:g}".replace(".", "p")
         run_klt_seed(KLT, work, ["--pdk-pcell", PCELL], {"w": finger, "l": 0.6}, name)
 

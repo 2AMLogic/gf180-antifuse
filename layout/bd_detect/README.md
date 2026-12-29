@@ -9,18 +9,18 @@ level (part 6), and nothing is extracted or simulated from it (part 7).
 
 ## Footprint
 
-**199.17 x 73.50 um = 14,639 um²**, the bounding box of the stream (also drawn
+**201.77 x 73.50 um = 14,830 um²**, the bounding box of the stream (also drawn
 as a PR-boundary rectangle on 0/0 in the cell `bd_detect_outline`, from
 x = -9.49 um).
 
 | Die (decision record section 8) | Front end | Budget | This block |
 |---|---|---|---|
 | Compact nine-bit demo | absent | none | not placed; the capture input stays tied low |
-| Standalone frame, the three variants of `layout/run3_standalone/` | present | at most 15,000 um² | 14,639 um², 361 um² (2.4 %) under; the `BD_DET` pad is not part of it |
-| Shared Run 3 die | decided in its own repository | at most 15,000 um² | the same 14,639 um² |
+| Standalone frame, the three variants of `layout/run3_standalone/` | present | at most 15,000 um² | 14,830 um², 170 um² (1.1 %) under; the `BD_DET` pad is not part of it |
+| Shared Run 3 die | decided in its own repository | at most 15,000 um² | the same 14,830 um² |
 
 The record's estimate was about 12,300 um². The margin left is small: routing
-added around this block in part 6 does not fit inside the 361 um².
+added around this block in part 6 does not fit inside the 170 um².
 
 ## What is drawn
 
@@ -33,12 +33,23 @@ risers, one Metal3 track per net and row, Metal4 trunks west of the rows; 0.3 um
 wires).
 
 Three things are drawn differently from one card. `reference.spice` states each.
+No shape inside a PCell instance is edited: `check.py` compares both PCell cells
+of the stream, layer by layer, with a fresh draw of the pinned PDK's PCell.
 
 | Card | As drawn |
 |---|---|
 | the nine `ppolyf_u_2k_6p0` | 1 um bodies in series segments of equal length: 8 in each of `RTP1`, `RTP2`, `RTN1`, `RTN2`; 6 in `RHL`; 4 in the others. P+ on every head, per the high-sheet poly rules; one substrate tap column per serpentine |
 | `XMXSWP`, `XMXSWN` (W = 20 um) | the stock PDK PCell, two 10 um fingers |
-| `XMINP`, `XMINN` (W = 4 um) | the stock PCell at w = 4 um **with one finger removed**. The PCell always draws two fingers of at least 4 um each, 8 um in all; the drain, drift region and closed tap ring are unchanged, the eastern source and gate are deleted |
+| `XMINP`, `XMINN` (W = 4 um) | one finger of the stock PCell at w = 4 um. The PCell always draws two fingers of at least 4 um each, so the other (western) finger is an off dummy: gate to the tap ring (`VSS`), source strapped to the shared drain (`s1`, `s2`). `reference.spice` lists it as `XMINP_dum`, `XMINN_dum` |
+
+### The dummy fingers
+
+Choice (a) of the decision recorded on PR #1004 (auto-selected, not an operator
+ruling). Each dummy adds an off drain-extended device's capacitance to `s1` or
+`s2`. Its effect on timing is compared at schematic level by
+[`sim/breakdown-detect/dummy_ab.py`](../../sim/breakdown-detect/dummy_ab.py).
+The western finger is the dummy because KLT 0.9.2 leaves one terminal of an
+eastern finger unconnected when its source and drain are one net.
 
 The hand-drawn transistors have one finger, their own body tap and, for a
 `pfet`, their own n-well. The `nfet_06v0` has its own Dualgate.
@@ -65,28 +76,26 @@ schematic is outside this issue and is reported on #817.
 ## DRC
 
 **Neither deck is clean.** No waiver is added or applied. Every geometry marker
-lies inside the two `nfet_10v0_asym` PCell variants; none is on geometry this
-repository draws.
+lies inside the two unmodified `nfet_10v0_asym` PCell cells; none is on geometry
+this repository draws.
 
 | Deck | Rule | Markers | Where |
 |---|---|---:|---|
 | Curated (`drc_report.json`) | `comp.enclosing.contact.1` | 116 | PCell |
 | Curated | `comp.width.mv.1` | 4 | PCell |
-| Native variant D, all decks (`drc_native_report.json`) | `CO.4` | 58 | PCell (42 at w = 10 um, 16 in the one-finger cell) |
-| Native | `DF.6_MV` | 3 | PCell |
-| Native | `PL.4_MV` | 3 | PCell |
+| Native variant D, all decks (`drc_native_report.json`) | `CO.4` | 58 | PCell (42 at w = 10 um, 16 at w = 4 um) |
+| Native | `DF.6_MV` | 4 | PCell |
+| Native | `PL.4_MV` | 4 | PCell |
 | Native | `DCF.1b`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` | 1 each | die-level density; top-level fill answers them |
 
-The same PCell rules are recorded on the other blocks that use this PCell. The
-one-finger cell is a modified PCell, so its markers are not covered by anything
-said about the stock one.
+The same PCell rules are recorded on the other blocks that use this PCell.
 
 ## LVS
 
 | Check | Result |
 |---|---|
-| KLT 0.9.2 LVS (`lvs_report.json`) | `match`, 0 errors: 101/101 devices (series segments and fingers counted), 78/78 nets, 6/6 pins, each paired with its own name |
-| Native GF180D LVS (`native_lvs.py`, `native_results.json`) | strict match: 52 devices after series combination (`nfet_03v3` 19, `pfet_03v3` 19, `nfet_10v0_asym` 4, `nfet_06v0` 1, `ppolyf_u_2k_6p0` 7, `cap_mim_2f0fF` 2), 31 nets, 6 pins |
+| KLT 0.9.2 LVS (`lvs_report.json`) | `match`, 0 errors: 103/103 devices (series segments, fingers and dummies counted), 78/78 nets, 6/6 pins, each paired with its own name |
+| Native GF180D LVS (`native_lvs.py`, `native_results.json`) | strict match: 54 devices after series combination (`nfet_03v3` 19, `pfet_03v3` 19, `nfet_10v0_asym` 6, `nfet_06v0` 1, `ppolyf_u_2k_6p0` 7, `cap_mim_2f0fF` 2), 31 nets, 6 pins |
 | Physical probe (`check.py`) | 31 nets with a terminal or pin each on one island, no two shared, 6 pins each on their net |
 | Control: the `cmp` riser removed | probe fails on exactly `cmp`; KLT and native LVS reject it |
 | Control: the `RB_TOP` and `VSS` pin stubs bridged | probe fails on exactly those two; KLT LVS rejects it |

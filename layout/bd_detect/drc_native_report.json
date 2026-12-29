@@ -11,18 +11,18 @@
   },
   "dbu_um": 0.001,
   "status": "violations",
-  "violation_count": 71,
+  "violation_count": 73,
   "rule_counts": {
     "CO.4": 58,
     "DCF.1b": 1,
-    "DF.6_MV": 3,
+    "DF.6_MV": 4,
     "M1.4": 1,
     "M2.4": 1,
     "M3.4": 1,
     "M4.4": 1,
     "M5.4": 1,
     "MT.3": 1,
-    "PL.4_MV": 3
+    "PL.4_MV": 4
   },
   "coverage": {
     "deck_layers": [],
@@ -2235,7 +2235,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2268,7 +2268,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2301,7 +2301,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2334,7 +2334,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2367,7 +2367,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2400,7 +2400,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2433,7 +2433,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2466,7 +2466,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2499,7 +2499,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2532,7 +2532,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2565,7 +2565,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2598,7 +2598,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2631,7 +2631,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2664,7 +2664,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2697,7 +2697,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2730,7 +2730,7 @@
       "description": "CO.4 : COMP overlap of contact. : 0.07\u00b5m",
       "check": "external",
       "layer": "CO.4",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
@@ -2769,7 +2769,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -2782,11 +2782,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -2828,13 +2828,29 @@
       "description": "DF.6_MV : Min. COMP extend beyond gate (it also means source/drain overhang). : 0.4\u00b5m",
       "check": "external",
       "layer": "DF.6_MV",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
         "left": -870,
         "bottom": -2400,
         "right": -870,
+        "top": 2400
+      },
+      "polygon": null
+    },
+    {
+      "rule": "DF.6_MV",
+      "description": "DF.6_MV : Min. COMP extend beyond gate (it also means source/drain overhang). : 0.4\u00b5m",
+      "check": "external",
+      "layer": "DF.6_MV",
+      "cell": "nfet_10v0_asym_w4_2f",
+      "source_cell": null,
+      "source_path": null,
+      "bbox": {
+        "left": 870,
+        "bottom": -2400,
+        "right": 870,
         "top": 2400
       },
       "polygon": null
@@ -2850,7 +2866,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -2863,11 +2879,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -2883,7 +2899,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -2896,11 +2912,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -2916,7 +2932,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -2929,11 +2945,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -2949,7 +2965,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -2962,11 +2978,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -2982,7 +2998,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -2995,11 +3011,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -3015,7 +3031,7 @@
       "bbox": {
         "left": -9490,
         "bottom": 0,
-        "right": 189680,
+        "right": 192280,
         "top": 73500
       },
       "polygon": [
@@ -3028,11 +3044,11 @@
           73500
         ],
         [
-          189680,
+          192280,
           73500
         ],
         [
-          189680,
+          192280,
           0
         ]
       ]
@@ -3074,13 +3090,29 @@
       "description": "PL.4_MV : Extension beyond COMP to form Poly2 end cap. : 0.22\u00b5m",
       "check": "external",
       "layer": "PL.4_MV",
-      "cell": "nfet_10v0_asym_w4_1f",
+      "cell": "nfet_10v0_asym_w4_2f",
       "source_cell": null,
       "source_path": null,
       "bbox": {
         "left": -870,
         "bottom": -2220,
         "right": -870,
+        "top": 2220
+      },
+      "polygon": null
+    },
+    {
+      "rule": "PL.4_MV",
+      "description": "PL.4_MV : Extension beyond COMP to form Poly2 end cap. : 0.22\u00b5m",
+      "check": "external",
+      "layer": "PL.4_MV",
+      "cell": "nfet_10v0_asym_w4_2f",
+      "source_cell": null,
+      "source_path": null,
+      "bbox": {
+        "left": 870,
+        "bottom": -2220,
+        "right": 870,
         "top": 2220
       },
       "polygon": null
@@ -3093,11 +3125,8 @@
     "klayout_version": "0.30.13",
     "pdk": {
       "name": "gf180mcuD",
-      "source": "search root: ~/.ciel",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu.drc",
@@ -3115,7 +3144,7 @@
       }
     },
     "input": {
-      "content_hash": "sha256:090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
+      "content_hash": "sha256:3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
       "role": "layout"
     },
     "klayout_version_mismatch": true

@@ -3130,11 +3130,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3167,11 +3167,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3204,11 +3204,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3241,11 +3241,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3278,11 +3278,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3315,11 +3315,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3352,11 +3352,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3389,11 +3389,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -3426,11 +3426,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3463,11 +3463,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3500,11 +3500,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3537,11 +3537,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3574,11 +3574,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3611,11 +3611,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3648,11 +3648,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3685,11 +3685,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148450,
@@ -3722,11 +3722,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3759,11 +3759,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3796,11 +3796,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3833,11 +3833,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3870,11 +3870,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3907,11 +3907,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3944,11 +3944,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -3981,11 +3981,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -4018,11 +4018,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4055,11 +4055,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4092,11 +4092,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4129,11 +4129,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4166,11 +4166,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4203,11 +4203,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4240,11 +4240,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4277,11 +4277,11 @@
       "check": "enclosing",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156730,
@@ -4388,11 +4388,11 @@
       "check": "width",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 148230,
@@ -4425,11 +4425,11 @@
       "check": "width",
       "layer": "Comp",
       "cell": "bd_detect",
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "source_path": [
         "analog",
         "n10_4",
-        "nfet_10v0_asym_w4_1f"
+        "nfet_10v0_asym_w4_2f"
       ],
       "bbox": {
         "left": 156510,
@@ -5164,13 +5164,13 @@
       "waived_count": 0
     },
     {
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "rule": "comp.enclosing.contact.1",
       "count": 32,
       "waived_count": 0
     },
     {
-      "source_cell": "nfet_10v0_asym_w4_1f",
+      "source_cell": "nfet_10v0_asym_w4_2f",
       "rule": "comp.width.mv.1",
       "count": 2,
       "waived_count": 0
@@ -5188,7 +5188,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
+      "content_hash": "sha256:3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
       "role": "layout"
     },
     "klayout_version_mismatch": true

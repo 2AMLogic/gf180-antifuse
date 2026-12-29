@@ -7,13 +7,13 @@
     "cap_mim_2f0fF": 2,
     "nfet_03v3": 19,
     "nfet_06v0": 1,
-    "nfet_10v0_asym": 4,
+    "nfet_10v0_asym": 6,
     "pfet_03v3": 19,
     "ppolyf_u_2k_6p0": 7
    },
    "pairs": {
     "device": {
-     "Match": 52
+     "Match": 54
     },
     "net": {
      "Match": 31
@@ -24,11 +24,11 @@
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
-   "source_reference_sha256": "2a15afc0b8354c76bc9066972ab30a3a812daf10f2fbbb5301f6d541d15762cd",
+   "source_gds_sha256": "3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
+   "source_reference_sha256": "79472ac8b50bfac7daa6b2e3ce2d8434f791f5c254c08be5167735041aa14a09",
    "strict_match": true,
-   "tested_cdl_sha256": "51a7d336338168ba15d3d9c9a6eae0ffc6be4fbbbf19ca8d2de14ed067b58fee",
-   "tested_gds_sha256": "090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae"
+   "tested_cdl_sha256": "8fe7467bd3548df3922773247bbc46dd253c00c94cc114f3ad940825f0fc663c",
+   "tested_gds_sha256": "3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9"
   },
   "pin_swap": {
    "circuit": "Match",
@@ -37,13 +37,13 @@
     "cap_mim_2f0fF": 2,
     "nfet_03v3": 19,
     "nfet_06v0": 1,
-    "nfet_10v0_asym": 4,
+    "nfet_10v0_asym": 6,
     "pfet_03v3": 19,
     "ppolyf_u_2k_6p0": 7
    },
    "pairs": {
     "device": {
-     "Match": 52
+     "Match": 54
     },
     "net": {
      "Match": 31
@@ -63,11 +63,11 @@
     ]
    ],
    "poly_res": "2k",
-   "source_gds_sha256": "090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
-   "source_reference_sha256": "2a15afc0b8354c76bc9066972ab30a3a812daf10f2fbbb5301f6d541d15762cd",
+   "source_gds_sha256": "3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
+   "source_reference_sha256": "79472ac8b50bfac7daa6b2e3ce2d8434f791f5c254c08be5167735041aa14a09",
    "strict_match": false,
-   "tested_cdl_sha256": "51a7d336338168ba15d3d9c9a6eae0ffc6be4fbbbf19ca8d2de14ed067b58fee",
-   "tested_gds_sha256": "7105eb47988285ec19ba10d363330c3f0e9ee9b76d3af8ccde8e8ee4a008d36a"
+   "tested_cdl_sha256": "8fe7467bd3548df3922773247bbc46dd253c00c94cc114f3ad940825f0fc663c",
+   "tested_gds_sha256": "358455b54e2bac6ef8baabafbf21e0e8b759caf608fbe947f3df15bd6484582e"
   },
   "riser_cut": {
    "circuit": "NoMatch",
@@ -76,13 +76,13 @@
     "cap_mim_2f0fF": 2,
     "nfet_03v3": 19,
     "nfet_06v0": 1,
-    "nfet_10v0_asym": 4,
+    "nfet_10v0_asym": 6,
     "pfet_03v3": 19,
     "ppolyf_u_2k_6p0": 7
    },
    "pairs": {
     "device": {
-     "Match": 51,
+     "Match": 53,
      "Mismatch": 1
     },
     "net": {
@@ -95,11 +95,11 @@
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
-   "source_reference_sha256": "2a15afc0b8354c76bc9066972ab30a3a812daf10f2fbbb5301f6d541d15762cd",
+   "source_gds_sha256": "3057533a6a34f3102c3e5018fdadcec1a281ea802acbbc867cde0947cc0916f9",
+   "source_reference_sha256": "79472ac8b50bfac7daa6b2e3ce2d8434f791f5c254c08be5167735041aa14a09",
    "strict_match": false,
-   "tested_cdl_sha256": "51a7d336338168ba15d3d9c9a6eae0ffc6be4fbbbf19ca8d2de14ed067b58fee",
-   "tested_gds_sha256": "d5666c7152ff36aa1d1b2b6fbe9a608b338084614b499588986037f772a664c5"
+   "tested_cdl_sha256": "8fe7467bd3548df3922773247bbc46dd253c00c94cc114f3ad940825f0fc663c",
+   "tested_gds_sha256": "f7b5a8969d80654edae6fffea99f3ff3e5d1d32f8fcbb74f219e315a750bab6f"
   }
  },
  "klayout_cli": "0.30.12",
