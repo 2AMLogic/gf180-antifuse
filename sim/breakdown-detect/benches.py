@@ -136,7 +136,8 @@ def wrapped_cell(formed: bool, z: float | None) -> str:
     return f"cell_candidate1_bd {dims} {M.state(formed, z)}"
 
 
-def path(L: list[str], orient: str, tag: str, cell11: str | None) -> None:
+def path(L: list[str], orient: str, tag: str, cell11: str | None, pad: str = "vpp_pad",
+         vddh: str = "vddh") -> None:
     """One copy of the committed path, as wired: the pad ammeter, the program leg (its RB_TOP
     tap on `rbt_<tag>`), the `ls_hv06` / `pg_n06` selectors and the nine cells at the drawn
     geometry, site (1,1) the cell `cell11` names (the breakdown-augmented cell in its state
@@ -145,13 +146,13 @@ def path(L: list[str], orient: str, tag: str, cell11: str | None) -> None:
     blg, plg = (f"line_{tag}", "0") if orient == "bl" else ("0", f"line_{tag}")
     geo = M.RPSM.drawn_geometry()
     width = M.RPSM.access_widths()["drawn"]
-    L += [f"VAMM_{u} vpp_pad vpp_{tag} 0 DC 0",
+    L += [f"VAMM_{u} {pad} vpp_{tag} 0 DC 0",
           f"XLEG_{u} prog_en read_en vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg",
           f"VLEG_{u} blg_{tag} line_{tag} 0 DC 0"]
     for i in range(3):
-        L += [f"XLC_{u}_{i} csel{i} vddl 0 cg_{tag}_{i} cgb_{tag}_{i} vddh ls_hv06",
+        L += [f"XLC_{u}_{i} csel{i} vddl 0 cg_{tag}_{i} cgb_{tag}_{i} {vddh} ls_hv06",
               f"XPC_{u}_{i} {blg} cg_{tag}_{i} bl_{tag}_{i} 0 pg_n06",
-              f"XLR_{u}_{i} rsel{i} vddl 0 wl_{tag}_{i} rgb_{tag}_{i} vddh ls_hv06",
+              f"XLR_{u}_{i} rsel{i} vddl 0 wl_{tag}_{i} rgb_{tag}_{i} {vddh} ls_hv06",
               f"XPR_{u}_{i} pl_{tag}_{i} wl_{tag}_{i} {plg} 0 pg_n06"]
     for r in range(3):
         for c in range(3):
@@ -467,7 +468,124 @@ def sig_body(pdk, body_dir: Path, deck) -> tuple[str, list[dict], dict]:
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
 
-FE_BODY = {"fe_det": fe_det_body, "fe_lat": fe_lat_body, "fe_stress": fe_stress_body}
+# ---------------------------------------------------------------------------
+# The capture decks (issue #816): intact pulse, idle / ramping pad, breakdown during the pulse
+# ---------------------------------------------------------------------------
+
+def stamps(L: list[str], meas: list[dict], key: str, level: str, t_from: float, t_to: float) -> None:
+    """The first and the last instant in ``[t_from, t_to]`` at which the condition ``level`` holds.
+
+    Two B-sources that nothing loads turn the condition into time stamps in ns:
+    the MAX of ``time`` while it holds is the last instant, the MAX of
+    ``t_to - time`` the first. A condition that never holds reads 0 in both, so
+    no measurement ever fails for want of an edge.
+    """
+    L += [f"BTL_{key} tl_{key} 0 V = '({level}) ? time*1e9 : 0'",
+          f"BTF_{key} tf_{key} 0 V = '({level}) ? ({fmt(t_to)}-time)*1e9 : 0'"]
+    window(meas, f"{key}_last", f"v(tl_{key})", t_from, t_to, "V", "MAX")
+    window(meas, f"{key}_first", f"v(tf_{key})", t_from, t_to, "V", "MAX")
+
+
+def high(tag: str) -> str:
+    """The condition `BD_DET` reads high on copy ``tag``: at least BD_HIGH_FRAC of VDD."""
+    return f"v(det_{tag}) >= {M.BD_HIGH_FRAC:g}*v(vdd)"
+
+
+def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
+    """The committed path with the front end through one whole pulse of FI_PULSE_NS.
+
+    Copy ``in`` is the intact cell. Each other copy is the same intact cell with
+    a resistor from the selected bit line to its plate line: an access path that
+    conducts while the oxide is whole (model.FAULTS).
+    """
+    L = [header(pdk, body_dir, "fe_intact: the intact cell and conducting-path faults with an intact oxide, "
+                                "through one whole pulse", fe=True).rstrip()]
+    L.append(".options rshunt=1e13")
+    supplies(L)
+    t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
+    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}",
+          f"BPEN prog_en_s 0 V = 'v(vdd)*({step(t0)} - {step(t1)})'", "RPEN prog_en_s prog_en 1"]
+    meas: list[dict] = []
+    for tag, ohms in M.FAULTS:
+        path(L, "bl", tag, wrapped_cell(False, None))
+        if ohms is not None:
+            L.append(f"RFLT_{tag.upper()} bl_{tag}_1 pl_{tag}_1 {fmt(ohms)}")
+        front_end(L, tag)
+        window(meas, f"{tag}_pre_mx", f"v(det_{tag})", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
+        stamps(L, meas, f"{tag}_hi", high(tag), t0, t1)
+        window(meas, f"{tag}_mx_after", f"v(det_{tag})", t0 + M.BLIND_TARGET_NS * 1e-9, t1, "V", "MAX")
+        window(meas, f"{tag}_mx_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MAX")
+        window(meas, f"{tag}_mn_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MIN")
+        find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1 - 1e-9)
+    points = M.points(M.fe_deck("fe_intact"))
+    return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
+
+
+def fe_idle_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
+    """The committed intact path with the front end and `PROG_EN` held low.
+
+    Copy ``dc`` holds the pad at its DC level from t = 0. Each other copy's pad
+    ramps from 0 to that level in one of the reference record's pin rise times
+    (model.IDLE_RAMPS), `VDDH_I` riding on it.
+    """
+    L = [header(pdk, body_dir, "fe_idle: PROG_EN low, the pad at its DC level and ramping at the reference "
+                                "record's pin rise times", fe=True).rstrip()]
+    L.append(".options rshunt=1e13")
+    supplies(L)
+    L += ["VPEN prog_en 0 DC 0"]
+    meas: list[dict] = []
+    t0, t1 = M.T0, M.T0 + M.FQ_WATCH_NS * 1e-9
+    for tag, ps in M.IDLE_RAMPS:
+        pad, vddh = "vpp_pad", "vddh"
+        if ps is not None:
+            pad, vddh = f"pad_{tag}", f"vddh_{tag}"
+            L += [f"BPAD_{tag} {pad} 0 V = 'v(vpp_pad)*min(max((time-{fmt(t0)})/{fmt(ps * 1e-12)},0),1)'",
+                  f"BVDDH_{tag} {vddh} 0 V = 'v(vdd) + v({pad})'"]
+        path(L, "bl", tag, wrapped_cell(False, None), pad=pad, vddh=vddh)
+        front_end(L, tag)
+        window(meas, f"{tag}_mx", f"v(det_{tag})", M.FQ_SETTLED_NS * 1e-9, t1, "V", "MAX")
+        stamps(L, meas, f"{tag}_hi", high(tag), M.FQ_SETTLED_NS * 1e-9, t1)
+        find(meas, f"{tag}_vpp_end", f"v({pad})", t1 - 1e-9)
+        find(meas, f"{tag}_rbt_end", f"v(rbt_{tag})", t1 - 1e-9)
+    points = M.points(M.fe_deck("fe_idle"))
+    return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
+
+
+def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
+    """One copy of the committed path with the front end; the cell breaks down during the pulse.
+
+    The selected cell integrates damage (``dyn=1``) and klt's `monte_carlo`
+    block draws its breakdown-time quantile and its filament, as in the
+    reference record's Monte Carlo decks. The model's state crossing 0.5 is the
+    instant of the transition.
+    """
+    L = [header(pdk, body_dir, "fe_mc: breakdown during the pulse, Monte Carlo over the assumed breakdown-time "
+                                "and filament distributions", fe=True).rstrip()]
+    L.append(".options rshunt=1e13")
+    supplies(L)
+    t0, t1 = M.T0, M.T0 + M.FM_PULSE_NS * 1e-9
+    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en_s 0 V = 'v(vdd)*({step(t0)})'", "RPEN prog_en_s prog_en 1",
+          f".param ubd_s={{min(max(aunif(0.5,0.5),{M.RPSM.UB_FLOOR:g}),{1 - M.RPSM.UB_FLOOR:g})}}",
+          ".param zrf_s={agauss(0,1,1)}"]
+    meas: list[dict] = []
+    geo, width = M.RPSM.drawn_geometry()["gmin"], M.RPSM.access_widths()["drawn"]
+    path(L, "bl", "mc", f"cell_candidate1_bd {M.RPS.DECKS.geometry_line(geo, width)} "
+                        "bden=1 prog=0 dyn=1 ubd={ubd_s} zrf={zrf_s}")
+    front_end(L, "mc")
+    window(meas, "pre_mx", "v(det_mc)", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
+    stamps(L, meas, "bd", "v(xc_mc_1_1.xbd.st) >= 0.5", t0, t1)
+    stamps(L, meas, "hi", high("mc"), t0, t1)
+    stamps(L, meas, "hd", f"{high('mc')} && v(xc_mc_1_1.xbd.st) >= 0.5", t0, t1)     # high after the transition
+    find(meas, "det_end", "v(det_mc)", t1 - 1e-9)
+    find(meas, "st_end", "v(xc_mc_1_1.xbd.st)", t1 - 1e-9, "1")
+    find(meas, "ubd", "v(xc_mc_1_1.xbd.ubdn)", t1 - 1e-9, "1")
+    find(meas, "zrf", "v(xc_mc_1_1.xbd.zrfn)", t1 - 1e-9, "1")
+    points = M.points(M.fe_deck("fe_mc"))
+    return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
+
+
+FE_BODY = {"fe_det": fe_det_body, "fe_lat": fe_lat_body, "fe_stress": fe_stress_body,
+           "fe_intact": fe_intact_body, "fe_idle": fe_idle_body, "fe_mc": fe_mc_body}
 
 
 def build(deck, pdk, body_dir: Path) -> tuple[dict[str, str], list[dict], dict]:
@@ -485,7 +603,7 @@ def build(deck, pdk, body_dir: Path) -> tuple[dict[str, str], list[dict], dict]:
 # Requests
 # ---------------------------------------------------------------------------
 
-def request(pdk, deck, meas: list[dict], supply: dict) -> dict:
+def request(pdk, deck, meas: list[dict], supply: dict, proc: str | None = None) -> dict:
     """One `klt sim` request over the deck's process, temperature and supply axes."""
     req = {
         "netlist": "body.spice",
@@ -499,6 +617,9 @@ def request(pdk, deck, meas: list[dict], supply: dict) -> dict:
                     "temperature_c": list(M.TEMPS), "supply_v": supply},
         "analysis": {"kind": "tran", "args": f"{fmt(M.TSTEP)} {fmt(stop_of(deck))} uic"},
     }
+    if proc is not None:                  # a Monte Carlo request: one process bundle, its own seed
+        req["corners"]["process"] = [c for c in req["corners"]["process"] if c["name"] == proc]
+        req["monte_carlo"] = {"n": M.MC_N, "seed": M.mc_seed(proc), "vary": M.RPSM.MC_VARY}
     if deck.fe:                           # one fleet job of every unit hit the ceiling or was interrupted: shard it
         req["remote"] = {"hosts": M.FE_HOSTS[deck.name]}
     return req
@@ -508,7 +629,10 @@ def stop_of(deck) -> float:
     """The transient's end: the signature window for a `sig` deck, the front end's own for an `fe` deck."""
     if deck.kind == "sig":
         return M.T_STOP
-    return {"fe_det": M.T0 + M.FE_DET_STOP_NS * 1e-9 + 1e-9,
+    return {"fe_intact": M.T0 + M.FI_PULSE_NS * 1e-9 + 1e-9,
+            "fe_idle": M.T0 + M.FQ_WATCH_NS * 1e-9,
+            "fe_mc": M.T0 + M.FM_PULSE_NS * 1e-9,
+            "fe_det": M.T0 + M.FE_DET_STOP_NS * 1e-9 + 1e-9,
             "fe_lat": M.FE_T0 + M.FE_LAT_STOP_NS * 1e-9,
             "fe_stress": M.FS_T0 + (M.FS_P1_NS + M.FS_GAP_NS + M.FS_P2_NS) * 1e-9 + 2e-9}[deck.name]
 

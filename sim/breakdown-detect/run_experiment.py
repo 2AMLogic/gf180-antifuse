@@ -118,6 +118,8 @@ def provenance_extras(pdk, params: dict) -> dict:
 def provenance(pdk, params: dict, decks) -> str:
     """The run's `run-provenance.json`."""
     issue = 815 if all(d.kind == "fe" for d in decks) else M.ISSUE
+    if all(d.name in M.CAPTURE_DECKS for d in decks):
+        issue = M.CAPTURE_ISSUE
     return DR.provenance(RUNNER, pdk, params, decks=decks, issue=issue)
 
 
@@ -164,7 +166,8 @@ def saved_results(root: Path, names) -> dict:
 def request_units(deck, pdk, _params: dict, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
     """Build one circuit body and request; the parsed parameters are used by provenance."""
     files, meas, supply = DECKS.build(deck, pdk, bdir)
-    return files, {"": DECKS.request(pdk, deck, meas, supply)}
+    return files, {sfx: DECKS.request(pdk, deck, meas, supply, proc=sfx.lstrip("_") or None)
+                   for sfx in deck.request_suffixes}
 
 
 # ---------------------------------------------------------------------------
