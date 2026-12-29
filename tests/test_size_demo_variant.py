@@ -248,6 +248,42 @@ class DemoSizing(unittest.TestCase):
             detect,
         )
 
+    def test_density_needed_for_each_compact_n3_row(self):
+        """Both pad conventions' misses depend on the placed density; the
+        record names the macro side and utilization each row would need."""
+        route = ROOT / "rtl/pnr/n3/a2/antifuse_digital_top.pnr"
+        pnr = json.loads(Path(f"{route}.report.json").read_text())
+        cell = pnr["core_area_um2"] * pnr["utilization_pct"] / 100
+        die_side = pnr["die_area_um2"] ** 0.5
+        margin = (die_side - pnr["core_area_um2"] ** 0.5) / 2
+        masters = dict(self.report["measured_gds_bbox_wh_um"])
+        variant = " ".join((ROOT / "spec/run3-demo-variant.md").read_text().split())
+        self.assertIn(
+            f"{cell:,.0f} µm² cell area and its {margin:.0f} µm die margin", variant
+        )
+
+        def fits(side, pads, total):
+            masters["digital_n3"] = [side, side]
+            estimate = sdv.pl_driven_10v_placement(
+                sdv.TARGET_N, masters, "digital_n3"
+            )
+            return estimate[pads][total] >= 0
+
+        for pads, total, label in (
+            ("four_pads", "lef_cell_margin_um2", "4 pads, LEF cell footprint"),
+            ("four_pads", "full_pitch_margin_um2", "4 pads, full ring pitch"),
+            ("five_pads", "lef_cell_margin_um2", "5 pads, LEF cell footprint"),
+            ("five_pads", "full_pitch_margin_um2", "5 pads, full ring pitch"),
+        ):
+            side = max(s for s in range(100, 400) if fits(s, pads, total))
+            needed = 100 * cell / (side - 2 * margin) ** 2
+            density = (
+                f"{needed:.1f} %"
+                if needed <= 100
+                else "above 100 % (not reachable at this cell area)"
+            )
+            self.assertIn(f"| {label} | {side} µm | {density} |", variant)
+
     def test_program_path_pad_budget_sensitivity(self):
         variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
             "by_digital_macro"

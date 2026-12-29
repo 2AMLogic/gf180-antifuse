@@ -288,15 +288,28 @@ Four dedicated pads assume shared WL bias. A fifth pad provides separate
 
 The two rows are not a like-for-like N comparison: the N=3 row measures the
 post-A2 route and the N=32 row the pre-A2 route. On these footprints the N=3
-core is 29,807 µm² larger, and no N=3 row is within 0.25 mm² under either pad
-convention. At the placed route's floorplan, no headroom remains for ballast
-changes, the shared high-side switch and shifter redesign, independent bias
-circuitry if needed, or detailed routing. Both macro estimates assume selector
-repacking, the present legs footprint and each route's own P&R floorplan
-density. The N=3 macro is placed at 42.253 % utilization (`rtl/pnr/n3/a2`,
-35 % target), and the compact core's width and height each follow its side µm
-for µm. A denser re-floorplan has not been run; the four-pad LEF row is only
-2,056 µm² over, so its sign is not settled for another floorplan. Final area,
+core is 29,807 µm² larger. At the placed route's density, no N=3 row is within
+0.25 mm² under either pad convention. At the placed route's floorplan, no
+headroom remains for ballast changes, the shared high-side switch and shifter
+redesign, independent bias circuitry if needed, or detailed routing. Both macro
+estimates assume selector repacking, the present legs footprint and each
+route's own P&R floorplan density. The N=3 macro is placed at 42.253 %
+utilization (`rtl/pnr/n3/a2`, 35 % target), and the compact core's width and
+height each follow its side µm for µm. A denser re-floorplan has not been run,
+so the N=3 misses are not settled for another floorplan under either pad
+convention; the four-pad LEF row is only 2,056 µm² over. Holding the route's
+26,891 µm² cell area and its 11 µm die margin per side, the sizing model puts
+each N=3 row within 0.25 mm² only as follows:
+
+| N=3 case | Largest macro side within 0.25 mm² | P&R utilization needed |
+| --- | ---: | ---: |
+| 4 pads, LEF cell footprint | 272 µm | 43.0 % |
+| 4 pads, full ring pitch | 214 µm | 72.9 % |
+| 5 pads, LEF cell footprint | 236 µm | 58.7 % |
+| 5 pads, full ring pitch | 150 µm | above 100 % (not reachable at this cell area) |
+
+These are model arithmetic, not routed results: no run shows that any higher
+density routes or meets timing. Final area,
 disturb margin and electrical compliance at 8 V remain open.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
