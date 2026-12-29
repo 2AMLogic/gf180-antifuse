@@ -9,13 +9,15 @@ The periphery of [`compact_periphery.spice`](../../design/netlists/compact_perip
 - the **native GF180D LVS is a strict match** and the stock DRC deck returns
   **no marker on geometry this repository draws** (the decks are not clean:
   see [DRC](#drc));
-- the outline is **4494.53 × 2804.55 µm (12.61 mm²)**, 10.65 mm² without the
-  array's footprint. That is 48 % of the 26.23 mm² of the PR #997 layout, and
-  still many times the die's 1.362 mm² reserve. #930 owns the outline decision.
+- the outline is **4531.54 × 2448.55 µm (11.10 mm²)**, 9.14 mm² without the
+  array's footprint: 12 % and 14 % under the PR #999 layout (#996). It is still
+  many times the die's 1.362 mm² reserve. #930 owns the outline decision;
+- the supplies are sized far above signal wiring but **do not meet the stated
+  voltage-drop budgets**: see [Supplies](#supplies).
 
 [GDS (gzipped)](compact_periphery.gds.gz) · [DRC record](drc/drc.json) ·
 [LVS record](lvs/result.json) · [Interface check](interface.json) ·
-[Measurements](measurements.json)
+[Measurements](measurements.json) · [Supply analysis](supply.json)
 
 ## Floorplan
 
@@ -27,14 +29,20 @@ rotation or mirroring. The array sits in the notch of a U.
 | West, rows 0 to 63 | one slice per array row: that row's predecoder and the word drivers of groups 0 to 3 |
 | East, rows 0 to 63 | the same slice cell mirrored: groups 4 to 7 |
 | South | the 176 bit-line drivers, row and group decoder, control, sense path and cascode bias |
-| Outer side of each slice stack | a Metal2 strip: row selects, shared slice nets and `VPP` |
-| Under the south block | the Metal3 bus that joins the two `VPP` columns |
+| Outer side of each slice stack | a Metal2 strip: row selects, shared slice nets, and 8 µm `VSS` and `VDD` and 2 µm `VPP` columns |
+| Under the south block | the 4 µm Metal3 bus that joins the two `VPP` columns |
 
 A slice is 25.3 µm high, the array's row pitch, and 1.58 mm wide. Its devices
 stack in columns with no two pins at one x, so any pin reaches any track by a
 straight Metal2 riser. Each net takes one horizontal track: Metal3 in the upper
 part of the row, Metal4 below it. The netlist is unchanged from #932, and there
 is one slice cell, placed 128 times.
+
+In the south block the cascode bias, control, decoder and sense path share the
+first row, the cascode bias next to the `VPP` column that feeds it; the 176
+bit-line drivers fill the rows above, ordered by bit and then group so that a
+row carries few `BITSEL` and `SIN` nets. The control block is placed in netlist
+order, which keeps connected gates together.
 
 ## Array interface
 
@@ -72,47 +80,95 @@ The array draws nothing on Metal4. These routes are `stitch()` in
 
 ## Area
 
-Measured from the stream by [`measure.py`](measure.py).
+Measured from the stream by [`measure.py`](measure.py), against the same
+measurement of the PR #999 stream.
 
-| Region | mm² |
-| --- | ---: |
-| Row slices, west and east, routing included | 5.317 |
-| South block, routing included | 5.181 |
-| Strips, interface margins, `VPP` bus, logic stubs, empty corners | 0.153 |
-| Array footprint inside the U (not periphery) | 1.954 |
-| **Outline** (4494.53 × 2804.55 µm) | **12.605** |
-| For comparison: the PR #997 outline, which held no array (4670.5 × 5615.95 µm) | 26.229 |
+| Region | #999 mm² | now mm² | change |
+| --- | ---: | ---: | ---: |
+| Row slices, west and east, routing included | 5.317 | 5.377 | +1 % |
+| South block, routing included | 5.181 | 3.592 | **−31 %** |
+| Strips, interface margins, `VPP` bus, logic stubs, empty corners | 0.153 | 0.173 | +13 % |
+| Array footprint inside the U (not periphery) | 1.954 | 1.954 | 0 |
+| **Outline** | **12.605** | **11.096** | **−12 %** |
+| Outline without the array | 10.651 | 9.142 | −14 % |
+| Width × height, µm | 4494.53 × 2804.55 | 4531.54 × 2448.55 | +37, −356 |
 
-| Block | One cell (µm) | Count | Total (mm²) | PR #997 total (mm²) |
+| Block | One cell (µm) | Count | Total (mm²) | #999 total (mm²) |
 | --- | --- | ---: | ---: | ---: |
-| `compact_word_driver`, devices only | 235.8 × 22.3 | 512 | 2.689 | 5.023 |
-| `compact_predecoder`, devices only | 615.6 × 23.0 | 128 | 1.808 | 3.522 |
-| `compact_decode` | 1044.5 × 175.1 | 1 | 0.183 | 0.104 |
-| `compact_control` | 2124.6 × 380.1 | 1 | 0.808 | 0.808 |
-| `compact_bl_driver` | 164.9 × 30.4 | 176 | 0.881 | 0.697 |
-| `compact_sense` | 1403.3 × 112.7 | 1 | 0.158 | 0.144 |
-| `compact_cas` | 432.3 × 70.4 | 1 | 0.030 | 0.030 |
+| `compact_word_driver`, devices only | 235.8 × 22.3 | 512 | 2.689 | 2.689 |
+| `compact_predecoder`, devices only | 615.6 × 23.0 | 128 | 1.808 | 1.808 |
+| `compact_decode` | 653.2 × 215.4 | 1 | 0.141 | 0.183 |
+| `compact_control` | 2083.4 × 256.9 | 1 | 0.535 | 0.808 |
+| `compact_bl_driver` | 164.9 × 30.4 | 176 | 0.881 | 0.881 |
+| `compact_sense` | 730.6 × 192.2 | 1 | 0.140 | 0.158 |
+| `compact_cas` | 447.5 × 114.5 | 1 | 0.051 | 0.030 |
 
-The word-driver and predecoder cells no longer hold their wiring, which runs
-over them in the slice, so these two rows do not compare like with like. Level
-shifter and limiter are inside `compact_word_driver`.
+The word-driver and predecoder cells hold no wiring, which runs over them in
+the slice. The level shifter and limiter are inside `compact_word_driver`.
 
-Tradeoffs:
+Tradeoffs and unmet goals:
 
-- Matching the row pitch removes the long routes from the drivers to one edge
-  and most of #997's 15.9 mm² of channel, spacing and empty space. Its cost is a
-  periphery on three sides of the array and slices 1.58 mm wide, so the outline
-  is 3.7 times the array's width.
-- The bit-line drivers became one narrow stack each, with no Metal4, so the 176
-  bit lines can rise on Metal4 at the array's columns. They and the decoder are
-  larger than in #997.
-- The south block is about as large as both slice stacks together and is mostly
-  routing channel. It is the next place to recover area (#996).
+- **Supply sizing costs 0.27 mm².** The same placement drawn with 0.3 µm
+  supplies measured 4494.53 × 2409.05 µm (10.83 mm², south block 3.406 mm²).
+  That is an intermediate build, not a committed stream. The Metal5 straps over
+  the slices cost no area; the strap tracks and supply columns grow the south
+  block, and the strip columns add 37 µm of width.
+- **The 1.362 mm² reserve is not approached** (#930, OI-4). The array alone is
+  1.954 mm², and the row slices are unchanged in this increment: they are now
+  the largest region.
+
+## Supplies
+
+`VDD` and `VSS` run on Metal5 straps over every row slice (6 and 3 µm) and
+south-block channel (6 µm), tapped about every 10 µm into the thin track that
+reaches the pins, with 4 µm Metal4 columns between a block's straps and 8 µm
+Metal2 columns in the strips. `VPP` has a 2 µm strap over the cascode bias and
+south channels, 2 µm strip columns and a 4 µm bus. A device is still reached by
+a 0.3 µm Metal2 riser through single via cuts.
+
+[`supply.py`](supply.py) extracts each rail from the emitted stream into a
+resistor network and solves it; [`supply.json`](supply.json) records the loads,
+limits, resistances, and the worst current density and via current by layer.
+
+**Loads.** No record holds a `VDD` or `VSS` current. They are a bound computed
+from the committed netlists, not a simulation: every gate charges once per
+operation (the fast ones within 5 ns), plus 200 µA of static current per sensed
+column and the inhibited bit lines' dividers. `VPP` uses the schematic bench's
+whole-macro figures (472 µA peak, 120 µA during a pulse), ×1.25 because five
+ss 85 °C corners are incomplete.
+
+**Limits.** Sheet and via resistance are the technology LEF's maximum corner,
+metal raised to 125 °C (×1.35). Current limits are the LEF's DC figures
+(0.67 mA/µm on Metal2 to Metal4, 1.5 on Metal5, 0.18 mA per cut) derated ×0.6
+to 125 °C, applied to the sustained current. Budgets: 75 mV peak and 30 mV
+sustained on each of `VDD` and `VSS` (5 % of the 3.0 V minimum for the pair at
+peak); 100 mV and 50 mV on `VPP`.
+
+| Rail | Pin to worst load, Ω: #999 → now | Peak drop, mV (budget) | Sustained drop, mV (budget) | Worst sustained current / limit |
+| --- | --- | ---: | ---: | --- |
+| `VDD` | 1884–2918 → 72–284 | 2043 (75) | 332 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.36) |
+| `VSS` | 1885–2905 → 68–289 | 2071 (75) | 334 (30) | Via2: 0.305 / 0.108 mA (margin 0.35) |
+| `VPP` | 3605–4232 → 170–870 | 131 (100) | 100 (50) | Via2: 0.11 / 0.108 mA (margin 0.98) |
+
+**Not met.** All three rails exceed both budgets, and the current limit is
+exceeded in places (margins under 1 in `supply.json`, listed in `over_limit`):
+
+- the sustained `VDD`/`VSS` figure is set by the sense bank's assumed 4.5 mA
+  through about 180 Ω, mostly the 0.3 µm wiring inside the block;
+- the peak figure adds about 20 mA of control switching, which a resistive
+  analysis charges to the wires although on-die capacitance would supply part of
+  an edge of a few ns. None is drawn or assumed;
+- `VPP` is limited by the 0.46 µm track that runs 1.6 mm along a row slice.
+
+The currents are bounds and the result may be pessimistic by a large factor;
+a simulated or extracted `VDD` current is the first thing #931 should supply.
+Meeting these budgets needs wider distribution inside the blocks and slices,
+or a relaxed budget backed by such currents.
 
 ## What is not done
 
-- **Supplies are signal wires.** `VDD`, `VSS` and `VPP` are 0.3 µm tracks with
-  no electromigration or IR-drop sizing (#996).
+- **The supply budgets are not met** ([Supplies](#supplies)), and no
+  decoupling capacitance is drawn.
 - **No guard rings** beyond each device's own body tap. The deck run here does
   not check latch-up.
 - The `WL` and `PL` routes over the array, fill and macro signoff are #934.
@@ -165,8 +221,10 @@ The reference has 1,243 top-level ports. The deck pairs 1,242: `VB` reaches no
 device and is purged from both sides, so it is checked by `interface.py`
 instead.
 
-**`klt lvs` does not match** (klt 0.10.15.dev615,
-[`klt-lvs/summary.json`](klt-lvs/summary.json)). On the full periphery it
+**`klt lvs` does not match** ([`klt-lvs/summary.json`](klt-lvs/summary.json)).
+The word-driver result was repeated on this generator with klt
+0.10.15.dev961 and is unchanged. **The full-periphery run was not repeated**:
+its recorded verdict is of the PR #999 stream (klt 0.10.15.dev615), where it
 reports a mismatch after about 25 minutes, pairing 6,311 of 30,092 layout
 devices. On one word driver with the diode cards removed it pairs 10 of 15, and
 the unpaired devices are its series chains of poly resistors, although their
@@ -200,6 +258,11 @@ extraction.
 | North, top of the west strip | `VDD`, `VSS` |
 | Facing the array | `WL`, `PL`, `BL`, `VB` |
 
+The supply pins moved with the wider strips (`VDD` at x = −1662.77, `VSS` at
+−1653.77, `VPP` at (−1672.77, −814.75)); every logic pin moved too, because
+the south block is shorter. Array-side pins are where they were. #934 must
+take the new stream and coordinates.
+
 This follows organization record §6, taking the west edge as the one facing
 the pump. §6 does not fix `VDD` and `VSS`.
 
@@ -211,8 +274,8 @@ logic pin, the southernmost 0.5 µm of its Metal2 stub. **#934 must connect to a
 logic pin there, from the south, and draw nothing on the stub further north.**
 `interface.py` measures edge to edge, in plan view, from the whole extracted
 `VPP` net (Metal1 to Metal5) to each access area, and refuses less than 10 µm
-for a logic pin: **10.35 µm** to the nearest logic pin (`A_0`), 18.6 µm to the
-`VDD` pin and 40.51 µm to the nearest array-side pin. At the top of the quoted
+for a logic pin: **10.5 µm** to the nearest logic pin (`A_0`), 18.52 µm to the
+`VDD` pin and 16.5 µm to the nearest array-side pin. At the top of the quoted
 range, 8.75 V, 10 µm is under 1 V/µm (0.01 MV/cm), two orders of magnitude or
 more below the MV/cm fields at which inter-metal oxides break down. The PDK's
 metal rules do not depend on voltage and give no figure, so this is an
@@ -225,6 +288,13 @@ carrying `A_0` overlaps it by 0.3 × 0.3 µm in plan view, one dielectric apart.
 `VPP` reaches the east slices by that bus and the cascode bias by the south
 block's routing. Inside the block `VPP` wires also run beside other nets at the
 routing space (0.3 µm or so, about 0.3 MV/cm).
+
+The supply routing adds these neighbours of `VPP` (#996): the Metal5 `VSS`
+strap of every row slice and of the cascode-bias and south channels overlaps a
+Metal4 `VPP` track in plan view, one dielectric apart, along the strap; the
+`VPP` straps run 4.4 µm from the `VDD` straps on Metal5; the strip's `VPP`
+column stays 3 µm from the `VDD` column; and the slice's `VPP` track, widened to
+0.46 µm, is 0.32 µm from its neighbours.
 
 ## Inputs that can still move
 
@@ -245,10 +315,13 @@ d=layout/compact_macro_periphery
 uv run --no-project --script $d/generate.py --check      # under 1 minute
 uv run --no-project --script $d/measure.py --check
 uv run --no-project --script $d/interface.py --check     # about 2 minutes
+uv run --no-project --script $d/supply.py --check        # about 5 minutes; exits 1 while a budget is unmet
 uv run --no-project --script $d/verify.py drc --output $d/drc   # about 6 minutes
 uv run --no-project --script $d/verify.py lvs --output $d/lvs   # about 15 minutes
 uv run --no-project --script $d/interface.py --composite /tmp/composite.gds
 uv run --no-project --script $d/verify.py drc --gds /tmp/composite.gds --top compact_interface --output $d/drc/interface
 python3 -m unittest discover -s tests -p 'test_compact_macro_periphery_layout.py'
 uv run --no-project --with klayout==0.30.13 python -m unittest tests/test_compact_macro_periphery_interface.py
+uv run --no-project --with klayout==0.30.13 --with numpy==2.3.5 --with scipy==1.16.3 \
+    python -m unittest tests/test_compact_macro_periphery_supply.py
 ```

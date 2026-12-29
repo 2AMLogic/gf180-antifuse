@@ -98,6 +98,33 @@ class PeripheryLayoutRecords(unittest.TestCase):
         self.assertGreaterEqual(interface["vpp_clearance"]["logic_pins"]["clearance_um"], 10.0)
 
 
+class SupplySizing(unittest.TestCase):
+    """supply.json describes the committed stream and load record (issue #996)."""
+
+    def setUp(self):
+        self.supply = record("supply.json")
+
+    def test_record_describes_the_committed_inputs(self):
+        self.assertEqual(self.supply["gds_sha256"], digest(gzip.decompress(GDS.read_bytes())))
+        netlists = BLOCK.parents[1] / "design" / "netlists"
+        for name, sha in self.supply["netlists_sha256"].items():
+            self.assertEqual(sha, digest((netlists / name).read_bytes()), name)
+
+    def test_every_exceeded_current_limit_is_listed(self):
+        for rail, result in self.supply["rails"].items():
+            for table in ("wires", "vias"):
+                for layer, entry in result["sustained"][table].items():
+                    line = f"{rail} sustained {layer} current, margin {entry['margin']}"
+                    self.assertEqual(entry["margin"] < 1.0, line in self.supply["over_limit"], line)
+
+    def test_every_unmet_budget_is_listed(self):
+        unmet = {f"{rail} {figure}" for rail, result in self.supply["rails"].items()
+                 for figure in ("peak", "sustained")
+                 if result[figure]["drop_mv"] > result[figure]["budget_mv"]}
+        listed = {" ".join(line.split()[:2]) for line in self.supply["over_limit"] if " drop " in line}
+        self.assertEqual(unmet, listed)
+
+
 class UnsupportedSchematicChanges(unittest.TestCase):
     """A netlist edit the layout cannot carry must stop the translation, not vanish from both sides of LVS."""
 

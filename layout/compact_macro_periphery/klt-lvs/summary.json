@@ -55,6 +55,10 @@
    },
    "reference": "the same without its three diode cards (a diagnostic edit)",
    "status": "mismatch"
+  },
+  "rerun_issue_996": {
+   "klt": "0.10.15.dev961+ged0128f4ade4",
+   "result": "unchanged: mismatch, same category and device counts, with and without the diode cards"
   }
  },
  "deck": "klt's gf180mcu deck, reference.form subckt-call, both sides flattened, devices combined",
@@ -87,6 +91,7 @@
    }
   },
   "layout_sha256": "2196dfd1337e9255c390648f2f0421f8d988364a0d204bbddb30737aee531b21",
+  "note": "of the PR #999 stream; not rerun on the issue #996 stream",
   "outcome": "mismatch (exit 3)",
   "reference": "the committed klt netlist exports, concatenated (diode cards kept)",
   "seconds": 1511,

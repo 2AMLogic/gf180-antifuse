@@ -2,11 +2,22 @@
  "baseline_pr_997": {
   "area_um2": 26229294.5,
   "height_um": 5615.95,
-  "outline_ratio": 0.4806,
+  "outline_ratio": 0.423,
   "width_um": 4670.5,
-  "without_the_array_ratio": 0.4061
+  "without_the_array_ratio": 0.3485
  },
- "block_cells_um2": 6556566.5,
+ "baseline_pr_999": {
+  "area_um2": 12605134.1,
+  "height_um": 2804.55,
+  "outline_ratio": 0.8803,
+  "row_slices_um2": 5316999.4,
+  "south_block_ratio": 0.6934,
+  "south_block_um2": 5181168.2,
+  "width_um": 4494.53,
+  "without_the_array_ratio": 0.8583,
+  "without_the_array_um2": 10651481.8
+ },
+ "block_cells_um2": 6245100.6,
  "blocks": {
   "compact_bl_driver": {
    "area_um2": 5003.2,
@@ -16,25 +27,25 @@
    "width_um": 164.85
   },
   "compact_cas": {
-   "area_um2": 30433.2,
-   "height_um": 70.4,
+   "area_um2": 51236.5,
+   "height_um": 114.5,
    "instances": 1,
-   "total_area_um2": 30433.2,
-   "width_um": 432.29
+   "total_area_um2": 51236.5,
+   "width_um": 447.48
   },
   "compact_control": {
-   "area_um2": 807571.9,
-   "height_um": 380.1,
+   "area_um2": 535230.6,
+   "height_um": 256.9,
    "instances": 1,
-   "total_area_um2": 807571.9,
-   "width_um": 2124.63
+   "total_area_um2": 535230.6,
+   "width_um": 2083.42
   },
   "compact_decode": {
-   "area_um2": 182895.5,
-   "height_um": 175.1,
+   "area_um2": 140699.3,
+   "height_um": 215.4,
    "instances": 1,
-   "total_area_um2": 182895.5,
-   "width_um": 1044.52
+   "total_area_um2": 140699.3,
+   "width_um": 653.2
   },
   "compact_predecoder": {
    "area_um2": 14128.2,
@@ -44,11 +55,11 @@
    "width_um": 615.61
   },
   "compact_sense": {
-   "area_um2": 158153.0,
-   "height_um": 112.7,
+   "area_um2": 140421.3,
+   "height_um": 192.2,
    "instances": 1,
-   "total_area_um2": 158153.0,
-   "width_um": 1403.31
+   "total_area_um2": 140421.3,
+   "width_um": 730.6
   },
   "compact_word_driver": {
    "area_um2": 5251.0,
@@ -58,13 +69,13 @@
    "width_um": 235.79
   }
  },
- "gds_sha256": "bd96627ad1fd81ed103c29681f3ec0c87a5a1de75a35abcc4b0244d710ec1d34",
+ "gds_sha256": "2a1934fe39cb92a255503431bc943e3f5dc4cbdbe6961bf3670afad27da1eaf0",
  "groups_um2": {
   "bit-line drivers (with isolation switches)": 880562.8,
-  "cascode bias": 30433.2,
-  "control": 807571.9,
-  "row and group decoders": 1991311.4,
-  "sense path": 158153.0,
+  "cascode bias": 51236.5,
+  "control": 535230.6,
+  "row and group decoders": 1949115.2,
+  "sense path": 140421.3,
   "word drivers (level shifters and limiters)": 2688534.2
  },
  "netlists_sha256": {
@@ -91,10 +102,10 @@
   "compact_word_driver": "6ee538517deae62c7ee1698a359bd93abae7107d4205fdbc18532d5fa878ab28"
  },
  "outline": {
-  "area_um2": 12605134.1,
-  "height_um": 2804.55,
-  "width_um": 4494.53,
-  "without_the_array_um2": 10651481.8
+  "area_um2": 11095702.3,
+  "height_um": 2448.55,
+  "width_um": 4531.54,
+  "without_the_array_um2": 9142050.0
  },
  "pins": {
   "array_edges": {
@@ -114,22 +125,22 @@
  },
  "regions_um2": {
   "array footprint (not periphery)": 1953652.3,
-  "row slices, west and east (routing over the cells included)": 5316999.4,
-  "south block (routing included)": 5181168.2,
-  "strips, interface margins, VPP bus, logic stubs and empty corners": 153314.2
+  "row slices, west and east (routing over the cells included)": 5376618.4,
+  "south block (routing included)": 3592449.0,
+  "strips, interface margins, VPP bus, logic stubs and empty corners": 172982.6
  },
  "vpp": {
   "nearest_logic_pin": {
-   "distance_um": 429.541,
+   "distance_um": 118.714,
    "pin": "DOUT_21"
   },
   "nearest_other_pin": {
-   "distance_um": 429.541,
+   "distance_um": 118.714,
    "pin": "DOUT_21"
   },
   "xy_um": [
-   -1654.17,
-   -1172.75
+   -1672.77,
+   -814.75
   ]
  }
 }
