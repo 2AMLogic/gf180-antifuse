@@ -112,7 +112,8 @@
       "layer": "0/0",
       "role": "block-footprint",
       "bbox_um": [-9.49, 0.0, 189.68, 73.5],
-      "readme_quote": "block of 199.17 x 73.50 um under the 15,000 um² budget"
+      "readme_quote": "199.17 um wide over y 0.00..73.50 um",
+      "quote_values": {"bottom": 1, "top": 3}
     }
   ]
 }

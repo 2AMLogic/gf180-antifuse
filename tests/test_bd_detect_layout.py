@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOCK = ROOT / "layout" / "bd_detect"
@@ -27,9 +28,14 @@ AREA_BUDGET_UM2 = 15000.0    # spec/breakdown-detect-decision.md, section 6
 
 
 def load_generator():
-    for module in ("klayout", "klayout.db"):
-        sys.modules.setdefault(module, types.ModuleType(module))
-    return load_module(BLOCK / "generate.py", "bd_detect_generate")
+    """The generator with any missing KLayout module stubbed for the load only.
+
+    A stub left in sys.modules would make later test files believe KLayout is installed.
+    """
+    with mock.patch.dict(sys.modules):
+        for module in ("klayout", "klayout.db"):
+            sys.modules.setdefault(module, types.ModuleType(module))
+        return load_module(BLOCK / "generate.py", "bd_detect_generate")
 
 
 GEN = load_generator()

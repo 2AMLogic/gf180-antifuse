@@ -22,6 +22,7 @@ CLAIM_CELLS = (
     "cell_candidate1_Amin_G2x",
     "cell_candidate1_A2x_G2x",
     "cell_candidate3_Amin_G2x",
+    "bd_detect",
 )
 KLAYOUT = shutil.which("klayout")
 
@@ -266,7 +267,7 @@ class MeasurementTests(unittest.TestCase):
     def test_real_tree_passes(self):
         r = run_check()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("9 geometry claims checked, 0 failed", r.stdout)
+        self.assertIn("10 geometry claims checked, 0 failed", r.stdout)
 
     def test_scratch_copy_passes(self):
         with tempfile.TemporaryDirectory() as d:
@@ -482,7 +483,7 @@ class MeasurementTests(unittest.TestCase):
             write_claims(root, rec)
             r = run_check(root)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("9 geometry claims checked, 0 failed", r.stdout)
+        self.assertIn("10 geometry claims checked, 0 failed", r.stdout)
 
     def test_quote_values_tolerance_boundary_end_to_end(self):
         """A coordinated 0.0001 um nudge (inside the 1 nm tolerance) passes;
