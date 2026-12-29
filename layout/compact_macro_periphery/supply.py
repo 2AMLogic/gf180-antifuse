@@ -13,8 +13,10 @@ Each rail's Metal2 to Metal5 shapes are read from ``compact_periphery.gds.gz``
 and turned into a resistor network: every drawn box is a wire along its longer
 side (sheet resistance x length / width), boxes of one layer that overlap are
 joined, and every via cut, Via1 included, is one resistor. Current leaves the
-rail below its Via1 cuts, which are the device terminals, and enters at its
-labelled pin. A block's current is spread evenly over its own cuts, and one
+rail below its Via1 cuts and enters at its labelled pin. Adjacent Via1 cuts on
+one Metal1 and Metal2 landing are one device terminal, in parallel. The static
+current of each sense column is drawn at the source terminals that carry it;
+the rest of a block's current is spread evenly over its own terminals. One
 device's peak current is drawn again at the block's worst cut (the narrow necks:
 a single via stack and 0.3 um wire). A selected row slice and a selected
 bit-line driver are small enough that their whole current is drawn at their
@@ -109,7 +111,15 @@ DRIVERS_AT_ONCE = 7         # the five control broadcasts and two GSEL (one per 
 DEVICE_MA = 1.5             # the peak of one device behind a single via stack
 # static, per column of the selected word while reading: at most 100 uA of cell current (1 V across a
 # 10 kohm filament) and the same again in the mirror; the reference's VCLAMP divider and mirrors
-SENSE_COLUMN_MA, SENSE_REFERENCE_MA = 0.2, 0.03
+SENSE_LEG_MA = 0.1
+SENSE_COLUMN_MA, SENSE_REFERENCE_MA = 2 * SENSE_LEG_MA, 0.03
+# The sources that carry a column's legs, per rail: (device cell of the slice, um of its source's Via1
+# (generate.py ``mos``), terminals, mA at each): XMPI and XMPO on VDD; XMNO on VSS, drawn as two halves
+# (XMCL's source is the column itself, not a rail). The cell current returns to VSS outside the slice,
+# so that half stays spread.
+SENSE_SOURCES = {"VDD": ("p_4_20", (1.18, 19.75), 2 * BITS, SENSE_LEG_MA),
+                 "VSS": ("n_4_10", (1.18, 9.75), 2 * BITS, SENSE_LEG_MA / 2)}
+LANDING_UM = 1.0                 # cuts of one M1/M2 overlap this close are one terminal
 # an inhibited bit line's divider, 16 and 64 kohm between VDD and VSS; its peak is the 16 kohm alone
 BL_STATIC_MA, BL_PEAK_MA = VDD_MAX / 80.0, VDD_MAX / 16.0
 # the broadcast nets, by the block that holds their drivers
@@ -247,6 +257,7 @@ def load_groups(omitted):
            "rest": fixed(0.0, max(VPP_PULSE_UA * 1e-3 * MARGIN - cas - DRIVER_MA["sustained"], 0.0))}
     # VSS returns what VDD and VPP deliver.
     vss = {k: dict(v) for k, v in vdd.items()}
+    vss["rest"] = dict(vpp["rest"])
     vss["cas"] = fixed(peak, cas)
     vss["slice"] = add(vdd["slice"], DRIVER_MA)
     return {"VDD": vdd, "VSS": vss, "VPP": vpp}
@@ -273,6 +284,34 @@ def placements(layout):
         cell = layout.cell(inst.cell_index)
         out[kinds[cell.name.split("$")[0]]].append(south.dtrans * inst.dbbox())
     return out, south.dbbox().top
+
+
+def sense_sources(layout):
+    """{rail: [(x, y) um]}: where the source of each device of ``SENSE_SOURCES`` sits in the sense slices."""
+    out = {rail: [] for rail in SENSE_SOURCES}
+
+    def walk(cell, trans, in_slice):
+        for inst in cell.each_inst():
+            child = layout.cell(inst.cell_index)
+            name = child.name.split("$")[0]
+            require(not inst.is_regular_array(), f"an array of {name}: the sense slice search does not expand it")
+            here = trans * inst.dcplx_trans
+            for rail, (device, at, _, _) in SENSE_SOURCES.items():
+                if in_slice and name == device:
+                    point = here * db.DPoint(*at)
+                    out[rail].append((point.x, point.y))
+            walk(child, here, in_slice or name == "compact_sense_slice")
+
+    walk(layout.cell(TOP), db.DCplxTrans(), False)
+    return out
+
+
+def static_at_sources(network, points, count, each):
+    """{node: mA}: ``each`` mA at each terminal of the rail found at ``points``."""
+    at = {(round(x * 1000), round(y * 1000)): n for n, x, y in network.taps}
+    nodes = [at[key] for key in ((round(x * 1000), round(y * 1000)) for x, y in points) if key in at]
+    require(len(set(nodes)) == len(nodes) == count, f"{len(nodes)} sense source terminals, expected {count}")
+    return {n: each for n in nodes}
 
 
 def extract_nets(layout):
@@ -353,6 +392,28 @@ class Buckets:
                         yield i, j
 
 
+def landings(overlap, cuts):
+    """The Via1 cuts (dbu centres) grouped by terminal: chains of near cuts in one M1-and-M2 polygon."""
+    shapes = list(overlap.merged().each())
+    near = Buckets([(b.left, b.bottom, b.right, b.top) for b in (p.bbox() for p in shapes)])
+    mine, out = defaultdict(list), []
+    for x, y in sorted(cuts):
+        found = [i for i in near.at(x, y) if shapes[i].inside(db.Point(x, y))]
+        if found:
+            mine[found[0]].append((x, y))
+        else:
+            out.append([(x, y)])
+    for members in mine.values():
+        groups = []
+        for x, y in members:
+            joined = [g for g in groups
+                      if any(math.hypot(x - a, y - b) <= LANDING_UM * 1000 for a, b in g)]
+            groups = [g for g in groups if g not in joined]
+            groups.append([c for g in joined for c in g] + [(x, y)])
+        out += groups
+    return out
+
+
 class Network:
     """The resistor network of one rail."""
 
@@ -418,13 +479,14 @@ class Network:
                 require(i is not None and j is not None, f"a {cut} cut at ({x}, {y}) has no wire")
                 vias.append((node(lower, i, x, y), node(upper, j, x, y), cut))
         taps = []
-        for x, y in cuts("v1"):
+        for group in landings(regions["m1"] & regions["m2"], cuts("v1")):
+            x, y = group[0]
             i = widest("m2", x, y)
             require(i is not None, f"a v1 cut at ({x}, {y}) has no Metal2")
-            # the Via1 cut is a resistor of its own, from the Metal2 above it to the device terminal
-            terminal = new()
+            # every Via1 cut is a resistor, from the Metal2 above it to its landing's one device terminal
+            above, terminal = node("m2", i, x, y), new()
             where.append((x / 1000, y / 1000))
-            vias.append((node("m2", i, x, y), terminal, "v1"))
+            vias += [(above, terminal, "v1")] * len(group)
             taps.append((terminal, x / 1000, y / 1000))
         name, px, py = pin
         source = node(name, widest(name, px, py), px, py)
@@ -568,9 +630,22 @@ def required_sizes(found):
     return out
 
 
-def analyse(network, loads, ramp_ma, budget_mv, south, south_top):
+def spread_load(drawn, nodes, current, pinned):
+    """Add a block's ``current`` to ``drawn``: ``pinned`` {node: mA} where it is, the rest evenly."""
+    rest = current - sum(pinned.values())
+    require(rest >= -1e-9, "the pinned loads exceed the block's current")
+    for n in nodes:
+        drawn[n] += rest / len(nodes)
+    for n, value in pinned.items():
+        drawn[n] += value
+
+
+def analyse(network, loads, ramp_ma, budget_mv, south, south_top, static):
     """The worst drop, current density and via current of a rail over its modes."""
     found = group_taps(network, south, south_top)
+    vpp = "control" not in loads
+    require(set(static) <= set(found.get(("sense", 0), ())), "a sense source is outside the sense block")
+    pinned = {("sense", 0): static}
     for kind in set(loads) - {"rest"}:
         require(any(k[0] == kind for k in found), f"no {kind} load reaches the rail")
     resistance = network.resistance([n for nodes in found.values() for n in nodes])
@@ -589,10 +664,9 @@ def analyse(network, loads, ramp_ma, budget_mv, south, south_top):
     for figure in ("peak", "sustained"):
         modes = {}
         def spread(drawn, key, current):
-            for n in found[key]:
-                drawn[n] += current / len(found[key])
+            spread_load(drawn, found[key], current, pinned.get(key, {}))
 
-        if "rest" in loads:     # VPP: the peak at one sink at a time, the sustained currents together
+        if vpp:     # VPP: the peak at one sink at a time, the sustained currents together
             if figure == "peak":
                 bias = worst_tap(found["cas", 0], resistance, loads["cas"]["peak"])
                 modes["the whole peak at the cascode bias"] = {bias: loads["cas"]["peak"]}
@@ -607,11 +681,14 @@ def analyse(network, loads, ramp_ma, budget_mv, south, south_top):
                 drawn[word] += loads["slice"][figure]
                 modes["a program pulse"] = drawn
         # one block's single device at a time, on top of every block's spread current
-        for local in [k for k in south_keys if k in loads and "rest" not in loads]:
+        for local in [k for k in south_keys if k in loads and not vpp]:
             drawn = defaultdict(float)
             for kind, keys in south_keys.items():
                 if kind in loads:
                     spread(drawn, keys[0], loads[kind][figure])
+            # VSS also returns what the unselected word drivers draw from VPP
+            for n in slices:
+                drawn[n] += loads.get("rest", {}).get(figure, 0.0) / len(slices)
             volts = network.solve(drawn)
             drawn[worst_tap(slices, resistance, loads["slice"][figure], volts)] += loads["slice"][figure]
             if "bl" in loads:     # the selected word: the column group whose 22 drivers are worst
@@ -669,6 +746,7 @@ def measure():
     layout = read_layout()
     south, south_top = placements(layout)
     size = layout.cell(TOP).dbbox()
+    sources = sense_sources(layout)      # before extract_nets flattens the hierarchy
     omitted = omitted_switching(size.width(), size.height())
     loads = load_groups(omitted)
     nets, pins = extract_nets(layout)
@@ -680,7 +758,8 @@ def measure():
     rails, failed = {}, []
     for rail in ("VDD", "VSS", "VPP"):
         network = Network(boxes, nets[rail], pins[rail])
-        result = analyse(network, loads[rail], ramp[rail], BUDGET_MV[rail], south, south_top)
+        static = static_at_sources(network, sources[rail], *SENSE_SOURCES[rail][2:]) if rail in sources else {}
+        result = analyse(network, loads[rail], ramp[rail], BUDGET_MV[rail], south, south_top, static)
         result.update(network={"wire_segments": network.segments, "via_cuts": network.cuts,
                                "device_taps": len(network.taps)})
         for figure in ("peak", "sustained"):

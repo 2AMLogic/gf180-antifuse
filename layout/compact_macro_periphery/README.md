@@ -133,7 +133,12 @@ limits, resistances, and the worst current density and via current by layer.
 **Loads.** No record holds a `VDD` or `VSS` current. They are a bound computed
 from the committed netlists, not a simulation: every gate charges once per
 operation (the fast ones within 5 ns), plus 200 µA of static current per sensed
-column and the inhibited bit lines' dividers. Each broadcast net is charged to
+column and the inhibited bit lines' dividers. Of the 200 µA, `VDD` delivers
+100 µA to each of the two PFET sources of a sense slice (`XMPI`, `XMPO`) and
+`VSS` takes 100 µA from the source of `XMNO`; both are drawn at those terminals.
+The cell current's return to `VSS`, the sense reference and the switching
+current are spread evenly over their block's terminals. `VSS` also returns the
+33 µA the unselected word drivers draw from `VPP` during a pulse. Each broadcast net is charged to
 the block that drives it: `PSEL`, `PREL`, `RDG`, `RPOR` and `PINH` to control,
 `GSEL_*` to the decoder. `VPP` uses the schematic bench's
 whole-macro figures (472 µA peak, 120 µA during a pulse), ×1.25 because five
@@ -156,8 +161,8 @@ peak); 100 mV and 50 mV on `VPP`.
 
 | Rail | Pin to worst load, Ω | Peak drop, mV (budget) | Sustained drop, mV (budget) | Worst sustained current / limit |
 | --- | --- | ---: | ---: | --- |
-| `VDD` | 87–299 | 2155 (75) | 338 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
-| `VSS` | 83–305 | 2175 (75) | 340 (30) | Via2: 0.306 / 0.108 mA (margin 0.35) |
+| `VDD` | 87–299 | 2140 (75) | 347 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
+| `VSS` | 83–305 | 2159 (75) | 346 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.35) |
 | `VPP` | 185–885 | 133 (100) | 102 (50) | Via1 to Via3: 0.11 / 0.108 mA (margin 0.98) |
 
 The resistances include the device's own Via1 cut. The #999 stream measured
@@ -188,11 +193,12 @@ block metal outside every cell. The largest are:
 
 | Where | Now → needed (`VDD` / `VSS`) |
 | --- | --- |
-| Metal2 above the south block | 8 µm → 14.18 / 14.47 µm |
-| Metal4 columns between the blocks | 8 µm → 14.18 / 14.47 µm; 4 µm → 11.22 µm |
-| Sense block, Via2 and Via3 | single cut → 3 cuts |
+| Metal2 above the south block | 8 µm → 14.18 / 14.55 µm |
+| Metal4 columns between the blocks | 8 µm → 14.18 / 14.51 µm; 4 µm → 11.22 µm |
+| Sense block and distribution, Via2 and Via3 | single cut → 2 cuts |
 | Terminal cuts in the slices, Via1 (`VSS`, `VPP`) | single cut → 2 cuts |
-| Sense block, 0.3 µm Metal2 and Metal3 | → 0.49 to 0.77 µm |
+| Sense block, 0.3 µm Metal2 to Metal4 | → 0.40 to 0.69 µm |
+| Sense block, 4 µm Metal4 | → 5.66 µm |
 
 These are first-order: widening one path moves current, so rerun `supply.py`
 after any change. Peak limits are not enforced; their entries carry

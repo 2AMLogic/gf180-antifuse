@@ -94,6 +94,25 @@ class KnownNetwork(unittest.TestCase):
         self.assertAlmostEqual(cut, 1.0, places=6)
         self.assertAlmostEqual(network.resistance([tap])[tap], volts[tap], places=6)
 
+    def test_two_cuts_on_one_landing_share_one_load(self):
+        boxes = {"m2": [(0, 0, 100000, 2000)], "m3": [], "m4": [], "m5": []}
+        cuts = [(99000, 500, 99260, 760), (99520, 500, 99780, 760)]
+        regions = {}
+        for layer in ("m1", "m2", "m3", "m4", "m5", "v1", "v2", "v3", "v4"):
+            regions[layer] = db.Region()
+            for box in {"m1": [(98900, 400, 99900, 900)], "v1": cuts}.get(layer, boxes.get(layer, [])):
+                regions[layer].insert(db.Box(*box))
+        network = self.supply.Network(boxes, regions, ("m2", 0, 1000))
+        (tap, _, _), = network.taps
+        volts = network.solve({tap: 0.110})
+        current = abs(volts[network.a] - volts[network.b]) * network.g
+        each = [c for c, (layer, _) in zip(current, network.kinds) if layer == "v1"]
+        self.assertEqual(len(each), 2)
+        for value in each:
+            self.assertAlmostEqual(value, 0.055, places=6)
+        wire = self.supply.R_SHEET["m2"] * 99.13 / 2
+        self.assertAlmostEqual(network.resistance([tap])[tap], wire + self.supply.R_VIA / 2, delta=0.2)
+
     def test_an_open_rail_is_refused(self):
         with self.assertRaises((ValueError, TypeError)):
             self.network(120000)
@@ -123,6 +142,26 @@ class WorstTap(unittest.TestCase):
         picked = supply.worst_tap(nodes, resistance, 1.0, spread)
         highest = {n: max((spread + network.solve({n: 1.0}))[nodes]) for n in nodes}
         self.assertAlmostEqual(highest[picked], max(highest.values()), places=6)
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
+class Loads(unittest.TestCase):
+    """Where a block's current is drawn, and what comes back on VSS."""
+
+    def test_pinned_current_stays_at_its_terminals(self):
+        supply = load_supply()
+        drawn = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0}
+        supply.spread_load(drawn, list(drawn), 1.0, {1: 0.4, 2: 0.2})
+        for node, value in {1: 0.5, 2: 0.3, 3: 0.1, 4: 0.1}.items():
+            self.assertAlmostEqual(drawn[node], value)
+
+    def test_vss_returns_every_sustained_load(self):
+        supply = load_supply()
+        groups = {k: {"peak": 1.0, "sustained": 1.0} for k in ("control", "decode")}
+        loads = supply.load_groups({"broadcast_by_driver_ma": groups})
+        total = {rail: sum(part["sustained"] * (supply.BITS if kind == "bl" else 1)
+                           for kind, part in loads[rail].items()) for rail in loads}
+        self.assertAlmostEqual(total["VSS"], total["VDD"] + total["VPP"])
 
 
 @unittest.skipIf(db is None, "klayout or scipy is not installed")

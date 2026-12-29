@@ -134,6 +134,10 @@ class SupplySizing(unittest.TestCase):
                 else:
                     self.assertGreater(r["required_width_um"], r["width_um"], r)
 
+    def test_vss_returns_what_vdd_and_vpp_deliver(self):
+        total = {rail: result["sustained"]["total_ma"] for rail, result in self.supply["rails"].items()}
+        self.assertAlmostEqual(total["VSS"], total["VDD"] + total["VPP"], delta=0.002)
+
     def test_the_searched_loads_are_not_empty(self):
         self.assertGreater(self.supply["omitted_switching_bound"]["broadcast_gate_area_um2"], 0.0)
         self.assertGreater(self.supply["vpp_strap_overlap"]["capacitance_pf"], 0.0)
@@ -141,7 +145,7 @@ class SupplySizing(unittest.TestCase):
     def test_every_unmet_budget_is_listed(self):
         unmet = {f"{rail} {figure}" for rail, result in self.supply["rails"].items()
                  for figure in ("peak", "sustained")
-                 if result[figure]["drop_mv"] > result[figure]["budget_mv"]}
+                 if result[figure]["margin"] < 1.0}       # drop_mv is rounded for display
         listed = {" ".join(line.split()[:2]) for line in self.supply["over_limit"] if " drop " in line}
         self.assertEqual(unmet, listed)
 
