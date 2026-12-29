@@ -9,8 +9,18 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #997**: feat(layout): compact-macro periphery layout with DRC and LVS (#933)
+- **PR #999**: feat(layout): pitch-match the compact-macro periphery to the array (#933)
+- **PR #1001**: feat(layout): compact macro assembly, fill, DRC and views (#934, LVS outstanding)
+- **PR #1007**: fix(layout): restore native HRES coverage of the high-sheet poly resistors (#1000)
+- **Issue #933** (closed): Compact macro 8b: periphery layout with DRC and LVS
+- **Issue #1000** (closed): Restore native HRES coverage for high-sheet poly resistors missing P+ heads
+
 ### 2026-12-28
 
+- **PR #995**: docs: Guide document maintenance update
 - **PR #994**: refactor(sim): share fleet submission and report persistence between the compact macro drivers
 - **PR #991**: feat(compact-macro): periphery and pad-free macro top schematic (#932)
 - **PR #992**: refactor(sim): share stopped-run finalization between the compact macro yield and disturb recorders
