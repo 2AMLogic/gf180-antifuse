@@ -127,6 +127,9 @@ jobs:
       - name: Regenerate netlists and run the nine design checks
         run: ./design/check-netlists.sh
 
+      - name: Check HRES selector coverage of every committed high-sheet resistor
+        run: uv run --no-project --script scripts/check_hres_coverage.py --check
+
       - name: Check the Run 3 demo legs regenerate byte for byte
         run: uv run --no-project --script layout/demo_legs/generate.py --check
 

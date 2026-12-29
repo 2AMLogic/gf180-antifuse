@@ -1280,3 +1280,17 @@ native gating, antenna and density counts are listed above. Five standard
 C2 Amin/G2x sites at L22–L26 still await integration into the 36-instance
 design. The top README gives the stage commands and pad mapping.
 [Direct-pad evidence](run3_top/README.md#evidence-regenerate-and-re-check)
+
+## HRES selector coverage
+
+The native GF180D deck applies its `HRES.*` rules only to Poly2 that interacts P+, SAB, RES_MK and RESISTOR. A high-sheet resistor without P+ heads is dropped, so a report without `HRES.*` markers proves nothing about it. `scripts/check_hres_coverage.py --check` (run in CI) reads every tracked GDS/OASIS stream, counts the resistor bodies and the ones the selector picks up, and fails on a body it misses or a contact outside P+. Its record is `scripts/hres_coverage.json` (#1000):
+
+| Current stream | Bodies selected / drawn |
+|---|---:|
+| `demo_legs` (`demo_legs.gds`, `program_leg.gds`, `nine_port/demo_legs.gds`) | 1 / 1 each |
+| `test_path` | 3 / 3 |
+| `antifuse_macro` | 1 / 1 |
+| `demo_analog`, `demo_top` | 1 / 1 each |
+| `run3_standalone` variants `array_32x32`, `region_i`, `demo_top` | 1 / 1 each |
+| `compact_macro_periphery` (flattened) | 5,995 / 5,995 |
+| Historical [`demo_top/precheck/demo_quarter.oas`](demo_top/precheck/README.md) | 0 / 1 |

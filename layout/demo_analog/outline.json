@@ -244,7 +244,7 @@
   "inputs": {
     "demo_legs": {
       "gds": "layout/demo_legs/nine_port/demo_legs.gds",
-      "sha256": "4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "sha256": "aec7ae9d5c93e8ce9b1c7ec1449cc755fa172a2e8c4562d1e2efc3bee0b05815",
       "reference": "layout/demo_legs/nine_port/reference.spice",
       "reference_sha256": "e0669dc98e2dfbfa567269166d9f1125fb5323a7316fd043731c0cf2f3f0411a"
     },

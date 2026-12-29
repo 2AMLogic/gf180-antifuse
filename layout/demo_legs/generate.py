@@ -239,6 +239,26 @@ def footprint(destination):
     return record
 
 
+def nine_port(destination, work):
+    """The nine-port revision the Run 3 assemblies place: the same legs without ``RB_TOP``.
+
+    Its port lists are those of the committed nine_port/reference.spice.
+    """
+    ports = {line.split()[1]: line.split()[2:]
+             for line in (HERE / "nine_port/reference.spice").read_text().splitlines()
+             if line.startswith(".subckt ")}
+    with tempfile.TemporaryDirectory() as temp:
+        legs = Path(temp)
+        for leg in LEGS:
+            draw_leg(leg, work, legs, ports=ports[leg], interface=ports[TOP])
+        compose(legs, interface=ports[TOP])
+        record = footprint(legs)
+        destination.mkdir(parents=True, exist_ok=True)
+        for name in (TOP + ".gds", "reference.spice"):
+            (destination / name).write_bytes((legs / name).read_bytes())
+    (destination / "footprint.json").write_text(json.dumps({"block": record["block"]}, indent=2) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -254,9 +274,11 @@ def main():
             draw_leg(leg, work, destination)
         compose(destination)
         footprint(destination)
+        nine_port(destination / "nine_port", work)
         if args.check:
             for item in [*(f"{leg}/{leg}.gds" for leg in LEGS), *(f"{leg}/reference.spice" for leg in LEGS),
-                         f"{TOP}.gds", "reference.spice", "footprint.json"]:
+                         f"{TOP}.gds", "reference.spice", "footprint.json",
+                         *(f"nine_port/{name}" for name in (f"{TOP}.gds", "reference.spice", "footprint.json"))]:
                 path = HERE / item
                 if path.suffix == ".gds":
                     check_stream(path, destination / item)

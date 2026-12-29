@@ -24,11 +24,11 @@
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "a97ea5a34222b14caa90f891f0620048b4d2cd4d81d012227b1e7c01e7eef6ae",
+   "source_gds_sha256": "b9e0e38fa6b3c3f7eabf41726e96519ebe757d2c97c3f9b8b7b7faa0acb9208d",
    "source_reference_sha256": "235523233952c351c1ddff1d5ea9e70ed45c7c6cb2d40fbda76be6efb15ad607",
    "strict_match": false,
    "tested_cdl_sha256": "46b1d53f05bfc5ac567fa42b9d6f11ffd351cf3dff56104e4db160864420e285",
-   "tested_gds_sha256": "f5194b447e7b30fc01e04b03ed7fbaa8a9e7f4001208de8e9aea8913417f8662"
+   "tested_gds_sha256": "8e5c6cd318922eef704779e3e41d8abbfd4015137dedab22949de934d454cbf0"
   },
   "pin_swap": {
    "circuit": "Match",
@@ -61,11 +61,11 @@
     ]
    ],
    "poly_res": "2k",
-   "source_gds_sha256": "a97ea5a34222b14caa90f891f0620048b4d2cd4d81d012227b1e7c01e7eef6ae",
+   "source_gds_sha256": "b9e0e38fa6b3c3f7eabf41726e96519ebe757d2c97c3f9b8b7b7faa0acb9208d",
    "source_reference_sha256": "235523233952c351c1ddff1d5ea9e70ed45c7c6cb2d40fbda76be6efb15ad607",
    "strict_match": false,
    "tested_cdl_sha256": "46b1d53f05bfc5ac567fa42b9d6f11ffd351cf3dff56104e4db160864420e285",
-   "tested_gds_sha256": "de7217ef1c5553dfadea26ac9dec4f868a30702c4673d5f5fc20e54323125c74"
+   "tested_gds_sha256": "13daa67143d1fe31174c7a30e7a3e89a31aede04ba2b6acee3d8a628f15131ae"
   },
   "test_path": {
    "circuit": "Match",
@@ -89,11 +89,11 @@
    },
    "pin_name_differences": [],
    "poly_res": "2k",
-   "source_gds_sha256": "a97ea5a34222b14caa90f891f0620048b4d2cd4d81d012227b1e7c01e7eef6ae",
+   "source_gds_sha256": "b9e0e38fa6b3c3f7eabf41726e96519ebe757d2c97c3f9b8b7b7faa0acb9208d",
    "source_reference_sha256": "235523233952c351c1ddff1d5ea9e70ed45c7c6cb2d40fbda76be6efb15ad607",
    "strict_match": true,
    "tested_cdl_sha256": "46b1d53f05bfc5ac567fa42b9d6f11ffd351cf3dff56104e4db160864420e285",
-   "tested_gds_sha256": "a97ea5a34222b14caa90f891f0620048b4d2cd4d81d012227b1e7c01e7eef6ae"
+   "tested_gds_sha256": "b9e0e38fa6b3c3f7eabf41726e96519ebe757d2c97c3f9b8b7b7faa0acb9208d"
   }
  },
  "klayout_cli": "0.30.12",

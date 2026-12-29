@@ -76,7 +76,7 @@ input hashes.
 | Control: `PROG_EN` / `READ_EN` pin texts exchanged | The probe fails on exactly the two enable pads' pin texts; LVS still reads match (the interlock is symmetric to a swap) and the same-name pin pairing shows `PROG_EN <-> READ_EN`. |
 | Control: `VSS` riser cut | The probe fails on the legs' `VSS` connection. **LVS still reads 70 nets**: this deck ties every NMOS body and substrate tie to one `connect_global` substrate node, so the p-substrate joins the two blocks' VSS whatever the metal does. The probe is the oracle for this run. |
 | Curated deck (`klt drc --deck gf180mcu`) | `clean`, 0 violations (`drc_report.json`). |
-| Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`), the same eight both blocks report on their own. A standalone block cannot meet whole-die density; the top-level fill answers these (#636). No geometry rule fires. No waiver is applied. |
+| Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`), the same eight both blocks report on their own. A standalone block cannot meet whole-die density; the top-level fill answers these (#636). No geometry rule fires, with the ballast inside the deck's HRES selector ([coverage census](../README.md#hres-selector-coverage)). No waiver is applied. |
 
 ## Extraction
 
@@ -87,7 +87,9 @@ and 753 C cards (lumped series R per net terminal, net-to-substrate and
 vertical-overlap coupling C), `body_bias: biased`. The nine MOS capacitors
 come out as linear `C` cards (4.4 fF/um^2 x W x L); the post-layout decks
 re-bind them to the PDK model. The 45-corner, 6 V program and read study used
-the pre-1 nm extraction (`91e923af…`).
+the pre-1 nm extraction (`91e923af…`). The committed extraction also
+postdates the resistor's P+ heads (#1000); the post-layout and pump records
+were not re-simulated on it.
 [`sim/demo-legs-post-layout/`](../../sim/demo-legs-post-layout/README.md)
 
 ## VPP device-limit gap against the #640 working contract (#639)

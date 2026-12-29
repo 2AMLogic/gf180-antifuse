@@ -325,7 +325,7 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
+    "layout_sha256": "93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b",
     "reference_sha256": "a86a0443ca4408ee0556e92f4d3f6f28e348a31d893522e0e092eeb2a90e23c1",
     "extracted_netlist": null
   },
@@ -352,7 +352,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
+      "content_hash": "sha256:93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b",
       "role": "layout"
     },
     "klayout_version_mismatch": false
@@ -660,7 +660,7 @@
       "pin": false
     },
     {
-      "layout": "\\$1298",
+      "layout": "\\$1299",
       "layout_id": 89,
       "reference": "ARRAY_LR_0_I_INB",
       "reference_id": 104,
@@ -814,7 +814,7 @@
       "pin": false
     },
     {
-      "layout": "\\$1571",
+      "layout": "\\$1531",
       "layout_id": 95,
       "reference": "BUSY",
       "reference_id": 37,
@@ -898,7 +898,7 @@
       "pin": true
     },
     {
-      "layout": "\\$1481",
+      "layout": "\\$1482",
       "layout_id": 94,
       "reference": "COL_SEL[1]",
       "reference_id": 45,
@@ -1074,7 +1074,7 @@
     },
     {
       "layout": "LEG_VDD",
-      "layout_id": 25,
+      "layout_id": 26,
       "reference": "LEG_VDD",
       "reference_id": 34,
       "pin": true
@@ -1298,7 +1298,7 @@
     },
     {
       "layout": "VPP",
-      "layout_id": 26,
+      "layout_id": 25,
       "reference": "VPP",
       "reference_id": 30,
       "pin": true

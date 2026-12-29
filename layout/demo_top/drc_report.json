@@ -737,7 +737,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6",
+      "content_hash": "sha256:93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b",
       "role": "layout"
     },
     "klayout_version_mismatch": true
