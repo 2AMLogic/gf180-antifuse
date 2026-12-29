@@ -2,12 +2,17 @@
   "historical": {
     "layout/demo_top/precheck/demo_quarter.oas": "6c1ceea53f538fed395a8d4a9930226b37b70778834ab38369d68b29d1903118"
   },
-  "streams_read": 93,
+  "streams_read": 94,
   "with_high_sheet_bodies": {
     "layout/antifuse_macro/antifuse_macro.gds": {
       "bare": 0,
       "bodies": 1,
       "selected": 1
+    },
+    "layout/bd_detect/bd_detect.gds": {
+      "bare": 0,
+      "bodies": 54,
+      "selected": 54
     },
     "layout/compact_macro/compact_macro.gds.gz": {
       "bare": 0,
