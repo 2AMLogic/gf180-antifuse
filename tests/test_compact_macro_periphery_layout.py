@@ -71,15 +71,31 @@ class PeripheryLayoutRecords(unittest.TestCase):
         for key in drc["pcell_rule_counts"]:
             self.assertIn(" nfet_10v0_asym", key)
 
+    def test_drc_with_the_proposed_array_routes_has_no_drawn_marker(self):
+        drc = record("drc/interface/drc.json")
+        self.assertEqual(drc["drawn_rule_counts"], {})
+        self.assertEqual(drc["total_markers"], sum(drc["die_level_rule_counts"].values())
+                         + sum(drc["pcell_rule_counts"].values()))
+
     def test_measurements_describe_the_committed_stream(self):
         measured = record("measurements.json")
         self.assertEqual(measured["gds_sha256"], digest(gzip.decompress(GDS.read_bytes())))
         netlists = BLOCK.parents[1] / "design" / "netlists"
         for name, sha in measured["netlists_sha256"].items():
             self.assertEqual(sha, digest((netlists / f"{name}.spice").read_bytes()), name)
-        self.assertEqual(measured["pins"]["logic_edges"], {"north": 39})
+        self.assertEqual(measured["pins"]["logic_edges"], {"south": 39})
         self.assertEqual(measured["pins"]["supply_edges"]["VPP"], "west")
-        self.assertEqual(measured["pins"]["array_edges"], {"south": 1201})
+        self.assertEqual(measured["pins"]["array_edges"],
+                         {"array west": 512, "array east": 512, "array south": 177})
+
+    def test_interface_record_describes_both_streams(self):
+        interface = record("interface.json")
+        array = BLOCK.parent / "compact_macro_array" / "compact_array.gds"
+        self.assertEqual(interface["periphery_gds_sha256"], digest(gzip.decompress(GDS.read_bytes())))
+        self.assertEqual(interface["array_gds_sha256"], digest(array.read_bytes()))
+        self.assertEqual(interface["connectivity"],
+                         {"array_pins_matched": 1201, "other_pins_isolated": 42, "shorts": 0, "opens": 0})
+        self.assertGreaterEqual(interface["vpp_clearance"]["logic_pins"]["clearance_um"], 10.0)
 
 
 class UnsupportedSchematicChanges(unittest.TestCase):
@@ -120,6 +136,60 @@ class UnsupportedSchematicChanges(unittest.TestCase):
                 self.setUp()
                 self.edit("Dpwell", **{key: value})
                 self.assert_refused("Dpwell: not a documented")
+
+
+class ArrayInterface(unittest.TestCase):
+    """interface.py's pin comparison refuses a swapped connection or a wrong pitch."""
+
+    def setUp(self):
+        self.interface = load("interface")
+        # an array-like pin field, and a periphery whose pins face it
+        self.array, self.pins = {}, {}
+        for r in range(64):
+            for g in range(8):
+                for net, y, step in (("WL", 19.71, -0.7), ("PL", 0.97, 0.7)):
+                    name = f"{net}_{r}_{g}"
+                    self.array[name] = (g * 150.4 - 4.0, r * 25.3 + y, "m3")
+                    offset = 0.0 if net == "WL" else 0.18
+                    self.pins[name] = (-11.5 if g < 4 else 1198.5,
+                                       r * 25.3 + y + offset + step * (g % 4), "m3")
+        for c in range(176):
+            x = c // 22 * 150.4 + c % 22 * 6.3 - 1.73
+            self.array[f"BL_{c}"] = self.pins[f"BL_{c}"] = (x, -2.9, "m2")
+        self.array["VB"] = self.pins["VB"] = (-8.0, -2.9, "m2")
+
+    def swap(self, a, b):
+        self.pins[a], self.pins[b] = self.pins[b], self.pins[a]
+
+    def assert_refused(self, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.interface.compare(self.pins, self.array)
+
+    def test_matching_interface(self):
+        found = self.interface.compare(self.pins, self.array)
+        self.assertEqual(found["BL"]["offset_from_array_um"], [0.0, 0.0])
+
+    def test_swapped_bit_lines(self):
+        self.swap("BL_21", "BL_22")
+        self.assert_refused("not on the array's columns")
+
+    def test_swapped_rows(self):
+        self.swap("WL_3_5", "WL_4_5")
+        self.assert_refused("WL row")
+
+    def test_swapped_groups(self):
+        for r in range(64):
+            self.swap(f"PL_{r}_1", f"PL_{r}_2")
+        self.assert_refused("out of order")
+
+    def test_wrong_row_pitch(self):
+        x, y, layer = self.pins["PL_63_7"]
+        self.pins["PL_63_7"] = (x, y + 0.005, layer)
+        self.assert_refused("PL row")
+
+    def test_missing_pin(self):
+        del self.pins["WL_0_0"]
+        self.assert_refused("pins missing")
 
 
 class DeckRunner(unittest.TestCase):

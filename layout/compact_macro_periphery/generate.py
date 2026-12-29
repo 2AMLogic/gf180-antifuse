@@ -13,18 +13,26 @@ DIR receives ``<SUBCKT>.gds.gz`` (default ``compact_periphery``), ``reference.cd
 compares it with the committed files.
 
 The layout is placed and routed by rule, so it is regenerated whenever the
-netlists change:
+netlists change. It is drawn about the #929 array, in the array's coordinates:
 
-- every MOS, resistor and MIM card becomes drawn geometry at its schematic size;
-  the diode cards model well junctions and are not drawn (README);
+- every MOS, resistor and MIM card becomes drawn geometry at its schematic size
+  (a 6 V nfet wider than FOLD_WIDTH as two halves; the 10 V PCell as generated,
+  not turned); the diode cards model well junctions and are not drawn (README);
+- west and east of the array, one row slice per array row and side: that row's
+  predecoder and its four word drivers, at the array's 25.3 um row pitch. One
+  slice cell is placed 128 times, mirrored on the east. Its devices stack in
+  columns with no two pins at one x, and every net takes one horizontal track
+  (Metal3 in the upper part of the row, Metal4 below it) reached by Metal2
+  risers. WL and PL jog to their pins on the edge facing the array;
+- between the slices and their edge of the outline, a strip of Metal2 columns;
+- south of the array, every other block in rows with a routing channel above
+  each, as before; a net with a prescribed x (the bit lines, at the array's
+  columns, and the strip nets) rises to the block's north edge on a Metal4
+  column there. Other ports leave south;
 - the netlisted blocks (``BLOCKS``) are cells; the ``cm_*`` gates are flattened
-  into them;
-- a cell is rows of items with a routing channel above each row. A pin leaves
-  its item upward on Metal2 to a Metal3 track; nets that span rows, and ports,
-  take a column of their own in a strip west of the rows (Metal4 between
-  tracks, Metal2 to the cell edge). Each layer runs in one direction, tracks are
-  assigned by the left-edge rule and no two pins share an x, so the router
-  cannot short two nets.
+  into them.
+
+``interface.py`` checks the result against the array.
 """
 from __future__ import annotations
 
@@ -60,14 +68,34 @@ LDMOS_XTOR = (226, 0)
 PITCH = 0.7            # um, Metal3 track and Metal2/Metal4 column pitch
 WIRE = 0.3             # um, route width
 PAD, CUT = 0.38, 0.26  # um, via pad and cut
-PREDECODER_HEIGHT = 90.0   # um, so a row of predecoders costs no more than a row of word drivers
+# The array of #929 (layout/compact_macro_array/generate.py), which the periphery is drawn about.
+# All in the array's own coordinates, um.
+ROWS, GROUPS, BITS = 64, 8, 22
+ROW_PITCH, COLUMN_PITCH, WORD_PITCH = 25.3, 6.3, 150.4
+BL_X0, BL_Y = -1.73, -2.9        # BL_0's Metal2 column, and the y of the array's BL labels
+VB_X = -8.0                      # the array's Metal2 substrate return
+WL_Y, PL_Y = 19.71, 1.15         # a row's Metal3 word line and the middle of its plate strap, above the row origin
+ARRAY_BOX = (-8.46, -3.36, 1195.41, 1619.45)
+# --- the periphery about it ---
+IFACE_STEP = 0.7                 # um between the interface pins of a row's four groups, in y
+WEST_EDGE = -11.5                # the west interface: WL/PL pins of groups 0-3
+EAST_EDGE = 1198.5               # the east interface: WL/PL pins of groups 4-7
+SOUTH_TOP = -15.0                # the south block's top edge; only its BL and VB stubs reach the array
+SLICE_HEIGHT_MAX = 23.6          # um of devices in a row slice
+BL_DRIVER_DECKS = 20.0    # um, the bit-line driver's device height
+BLOCK_HEIGHT_MAX = 180.0  # um, preferred height of a south-block cell
+VPP_STRIP_GAP = 3.0       # um from the strip's VPP column to its 3.3 V columns
+STRIP_PD_PORTS = ("GSEL_0", "GSEL_1", "GSEL_2", "GSEL_3", "PSEL", "PREL", "RACT", "RPOR", "SELLO_N")
+MIM_LOW = 12.2             # um, a MIM plate's bottom edge in a row, above the Metal4 tracks
+COLUMN_LOW = 0.6                 # um, the lowest device above the row origin
+M4_LOW, M3_BASE = 0.45, 11.45    # um, a slice's Metal4 tracks run from M4_LOW to below M3_BASE, Metal3 above
+FOLD_WIDTH = 16.0                # um, a wider 6 V nfet is drawn as two halves (the deck combines them)
+MARGIN_TRUNKS = 400.0            # um reserved west of the south block's cells for its own trunk columns
 ROW_MARGIN = 1.0       # um between a row and the first track, and the last track and the next row
-MAX_STACK = 12         # resistor bars in one stack
-NEEDS_LOW_EDGE = re.compile(r"^(WL|PL)_\d+_\d+$|^BL_\d+$|^VB$")   # top-level array-side ports: south edge
-VPP_PORT = "VPP"
+MAX_STACK = 6          # resistor bars in one stack
 ANTENNA_RUN = 160.0    # um, the longest unbroken Metal3 track (ANT.16: 400 x a 6 V gate's area)
 JUMP = 1.4             # um, one Metal4 bridge
-VPP_SPACING = 10.0     # um, the VPP column to the nearest 3.3 V-domain port column (README, OI-1)
+VPP_SPACING = 10.0     # um, VPP metal to the logic pins (README, OI-1)
 
 
 # The well-junction exception: the only diode cards that may go undrawn and unreferenced (README,
@@ -242,9 +270,14 @@ class Item:
 
     def __init__(self, cell, box, pins, gap):
         self.cell, self.box, self.pins, self.gap = cell, box, pins, gap
+        self.low = False      # must sit on the floor of its column
+        self.high = False     # must sit above the slice's Metal4 tracks
+        self.taken = ()       # x of Metal2 pads that are no pin
 
     def renamed(self, mapping):
-        return Item(self.cell, self.box, [(mapping[n], x, y) for n, x, y in self.pins], self.gap)
+        item = Item(self.cell, self.box, [(mapping[n], x, y) for n, x, y in self.pins], self.gap)
+        item.low, item.high, item.taken = self.low, self.high, self.taken
+        return item
 
 
 def rows_of(a, b, step):
@@ -307,11 +340,13 @@ def mos10(draw, width):
         leaf.copy_tree(source.cell(name))
     cell.insert(db.CellInstArray(leaf.cell_index(), db.Trans()))
     gate_y = finger / 2 + 0.91
-    # the two sources share a Metal2 bar low in the device
+    # The PCell stays as generated: the deck sizes MDN.10d in x only, so it cannot be turned.
+    # The two sources share a Metal3 bar low in the device, so a Metal2 riser may pass under it.
     low = -finger / 2 + 0.3
     for x in (-1.79, 1.79):
         draw.via(cell, M1, V1, M2, x, low)
-    draw.box(cell, M2, -1.79 - WIRE / 2, low - WIRE / 2, 1.79 + WIRE / 2, low + WIRE / 2)
+        draw.via(cell, M2, V2, M3, x, low)
+    draw.box(cell, M3, -1.79, low - WIRE / 2, 1.79, low + WIRE / 2)
     # the two gate pads share a Metal3 bar
     for x in (-0.94, 0.94):
         draw.via(cell, M1, V1, M2, x, gate_y)
@@ -322,7 +357,10 @@ def mos10(draw, width):
     draw.via(cell, M1, V1, M2, 2.55, 0.0)
     pins = [("D", 0.0, drain_y), ("G", 0.94, gate_y), ("S", -1.79, low), ("B", 2.55, 0.0)]
     half = finger / 2 + 1.86
-    return Item(cell, [-3.24, -half - 0.5, 3.24, half + 0.5], pins, 4.0)
+    item = Item(cell, [-3.24, -half - 0.5, 3.24, half + 0.5], pins, 4.0)
+    item.low = True
+    item.taken = (-0.94, 1.79)     # Metal2 pads that are not pins: no other item's riser may cross them
+    return item
 
 
 def resistors(draw, name, bars, high):
@@ -395,7 +433,9 @@ def mim(draw, width, length):
         draw.via(cell, M3, V3, M4, x, y)
         draw.via(cell, M2, V2, M3, x, y)
         pins.append((pin, x, y))
-    return Item(cell, [west - 0.4, -0.6, east + 0.4, length + 0.6], pins, 1.8)
+    item = Item(cell, [west - 0.4, -0.6, east + 0.4, length + 0.6], pins, 1.8)
+    item.high = True
+    return item
 
 
 # --- place and route ------------------------------------------------------------------------------
@@ -404,7 +444,7 @@ def jumpers(x0, x1, pins):
     cuts, start = [], x0
     while x1 - start > ANTENNA_RUN:
         xa = round(start + ANTENNA_RUN - JUMP, 3)
-        while any(xa - 0.6 < px < xa + JUMP + 0.6 for px in pins):
+        while any(xa - 0.7 < px < xa + JUMP + 0.7 for px in pins):
             xa = round(xa - 0.1, 3)
         if xa <= start + 1.0:
             raise ValueError(f"no room for an antenna bridge near x = {start + ANTENNA_RUN}")
@@ -442,26 +482,156 @@ def assign_tracks(spans):
     return out, len(ends)
 
 
-def cluster(items):
-    """Top-level order: each predecoder followed by the word drivers it selects, then the bit-line
-    drivers, then the single blocks, so that the many select nets stay inside a row."""
-    drivers = [i for i in items if i.cell.name == "compact_word_driver"]
-    out, placed = [], set()
+def columns_of(items, limit, by_width):
+    """Group items into columns no higher than ``limit``.
+
+    In the given order, each item goes on the column in hand if it fits (netlist neighbours stay
+    neighbours). With ``by_width`` the floor-bound items start a column each and the others, widest
+    first, go on the first column they fit, so a long resistor bar shares its width.
+    """
+    def height_of(item):
+        return item.box[3] - item.box[1]
+
+    columns = []      # [items, top, gap of the top item]
+    if by_width:
+        # wide items (resistor stacks) first, then the floor-bound ones, then what fills the gaps
+        def phase(item):
+            return 1 if item.low else 0 if item.box[2] - item.box[0] > 20.0 else 2
+
+        items = sorted(items, key=lambda i: (phase(i), i.box[0] - i.box[2], -height_of(i)))
     for item in items:
-        if item.cell.name != "compact_predecoder":
-            continue
-        nets = {n for n, _, _ in item.pins if n not in ("VDD", "VSS", "VPP")}
-        fed = [d for d in drivers if id(d) not in placed
-               and len(nets & {n for n, _, _ in d.pins}) >= 3]
-        placed.update(id(d) for d in fed)
-        out += [item, *fed]
-    rest = [i for i in items if i.cell.name != "compact_predecoder" and id(i) not in placed]
-    rest.sort(key=lambda i: (i.cell.name != "compact_bl_driver", -(i.box[3] - i.box[1])))
-    return out + rest
+        found = None
+        for column in (columns if by_width else columns[-1:]):
+            if not item.low and not item.high and not column[0][0].high \
+                    and column[1] + max(item.gap, column[2]) + height_of(item) <= limit:
+                found = column
+                break
+        if found is None:
+            columns.append([[item], COLUMN_LOW + height_of(item), item.gap])
+        else:
+            found[1] += max(item.gap, found[2]) + height_of(item)
+            found[2] = item.gap
+            found[0].append(item)
+    return [column[0] for column in columns]
 
 
-def route(draw, name, items, ports, limit, top_level=False):
-    """Place ``items`` in rows, route them and return the block as an Item whose pins are its ports."""
+def stack(items, limit, by_width=False, lift_high=False, min_gap=0.66):
+    """Place items in columns at most ``limit`` um high.
+
+    Returns ([(item, dx, dy)], width). A column is widened until no two pins share an x to within
+    ``min_gap``, so any pin can be taken up or down to any track by a straight Metal2 riser.
+    """
+    placed, used = [], []          # used: x of every pin and other Metal2 pad placed
+    edge, side_gap = 0.0, 0.0
+    for column in columns_of(items, limit, by_width):
+        x0 = edge + max([side_gap] + [i.gap for i in column]) if placed else 0.0
+        y = MIM_LOW if column[0].high and lift_high else COLUMN_LOW
+        previous = 0.0
+        for item in column:
+            bx0, by0, bx1, by1 = item.box
+            y += max(item.gap, previous) if previous else 0.0
+            dy = round(y - by0, 3)
+            for step in range(2000):
+                dx = round(x0 - bx0 + step * 0.1, 3)
+                xs = sorted(px + dx for _, px, _ in item.pins)
+                extra = [x + dx for x in item.taken]
+                if all(abs(a - b) >= min_gap - 1e-9 for a in xs + extra for b in used) and \
+                        all(b - a >= min_gap - 1e-9 for a, b in zip(xs, xs[1:])):
+                    break
+            else:
+                raise ValueError(f"no free x for the pins of {item.cell.name}")
+            placed.append((item, dx, dy))
+            used += xs + extra
+            edge = max(edge, bx1 + dx)
+            y += by1 - by0
+            previous = item.gap
+        side_gap = max(i.gap for i in column)
+    return placed, edge
+
+
+def place(draw, name, items, limit, by_width=False, lift_high=False):
+    """A block cell of devices only (no wiring), and its pins in the cell's coordinates."""
+    cell = draw.layout.create_cell(name)
+    placed, width = stack(items, limit, by_width, lift_high)
+    pins = []
+    for item, dx, dy in placed:
+        cell.insert(db.CellInstArray(item.cell.cell_index(), db.Trans(round(dx * 1000), round(dy * 1000))))
+        pins += [(net, round(px + dx, 3), round(py + dy, 3)) for net, px, py in item.pins]
+    top = max(dy + item.box[3] for item, _, dy in placed)
+    return cell, pins, width, top
+
+
+def wire_tracks(draw, cell, nets, m4_only, obstacles):
+    """Route a slice: every net gets one horizontal track, Metal3 above M3_BASE or Metal4 below it.
+
+    ``nets`` {net: (pins [(x, y)], drops [x], (x0, x1))}: a pin reaches the track by a Metal2 riser,
+    a drop by a via down to a Metal2 column that the caller draws. ``obstacles`` {layer: [(x0, y0, x1,
+    y1)]} is the devices' own Metal3 and Metal4. Returns {net: (layer, y)}.
+    """
+    tracks = {M4: [round(M4_LOW + PITCH * t, 3) for t in range(int((M3_BASE - 0.7 - M4_LOW) / PITCH) + 1)],
+              M3: [round(M3_BASE + PITCH * t, 3) for t in range(int((ROW_PITCH - 0.55 - M3_BASE) / PITCH) + 1)]}
+    taken = {layer: [[] for _ in ys] for layer, ys in tracks.items()}
+    out = {}
+    clear = {M3: 0.45, M4: 1.1}          # track centre to an obstacle: wiring space, MIM plate space
+
+    def hits(layer, ty, x0, x1):
+        return any(a - clear[layer] < x1 and x0 < c + clear[layer] and b - clear[layer] < ty < d + clear[layer]
+                   for a, b, c, d in obstacles[layer])
+
+    def blocked(layer, ty, x0, x1, xs):
+        """The track on ``layer``, or (on Metal4) a Metal3 pad under one of its via stacks."""
+        return hits(layer, ty, x0, x1) or (layer == M4 and any(hits(M3, ty, x, x) for x in xs))
+
+    # the nets that must be on Metal4 first, then left to right
+    for net, (pins, drops, (x0, x1)) in sorted(nets.items(), key=lambda n: (n[0] not in m4_only, n[1][2], n[0])):
+        order = (M4,) if net in m4_only else (M4, M3) if x1 - x0 > ANTENNA_RUN else (M3, M4)
+        for layer in order:
+            free = next((i for i, spans in enumerate(taken[layer])
+                         if all(x0 >= b + PITCH or x1 + PITCH <= a for a, b in spans)
+                         and not blocked(layer, tracks[layer][i], x0, x1, [p[0] for p in pins] + drops)), None)
+            if free is not None:
+                taken[layer][free].append((x0, x1))
+                out[net] = (layer, tracks[layer][free])
+                break
+        else:
+            raise ValueError(f"{cell.name}: no track left for {net}")
+    for net, (layer, ty) in out.items():
+        pins, drops, (x0, x1) = nets[net]
+        xs = [px for px, _ in pins] + drops
+        # no bridge under a MIM plate (no Via3 may touch it) or onto a device's Metal3
+        keep_out = [x0 + 0.5 * i for a, _, c, _ in obstacles[M3] + obstacles[M4]
+                    for x0, width in [(a - 0.6, c - a + 1.2)] for i in range(int(width / 0.5) + 2)]
+        cuts = jumpers(max(x0, 0.0), x1, xs + keep_out) if layer == M3 else []
+        left = x0 - PAD / 2
+        for xa in cuts:
+            draw.box(cell, M3, left, ty - WIRE / 2, xa + PAD / 2, ty + WIRE / 2)
+            for x in (xa, xa + JUMP):
+                draw.via(cell, M3, V3, M4, x, ty)
+            draw.box(cell, M4, xa, ty - WIRE / 2, xa + JUMP, ty + WIRE / 2)
+            left = xa + JUMP - PAD / 2
+        draw.box(cell, layer, left, ty - WIRE / 2, x1 + PAD / 2, ty + WIRE / 2)
+        stops = sorted(set(xs) | {x for xa in cuts for x in (xa, xa + JUMP)})
+        for a, b in zip(stops, stops[1:]):
+            if b - a < PAD + 0.3:
+                draw.box(cell, layer, a, ty - PAD / 2, b, ty + PAD / 2)
+        for px, py in pins:
+            draw.box(cell, M2, px - WIRE / 2, min(py, ty) - WIRE / 2, px + WIRE / 2, max(py, ty) + WIRE / 2)
+            if abs(py - ty) < PAD + 0.3:    # two via pads this close leave a notch under the M2 space
+                draw.box(cell, M2, px - PAD / 2, min(py, ty), px + PAD / 2, max(py, ty))
+        for x in xs:
+            draw.via(cell, M2, V2, M3, x, ty)
+            if layer == M4:
+                draw.via(cell, M3, V3, M4, x, ty)
+    return out
+
+
+def route(draw, name, items, ports, limit, fixed=None, south=False):
+    """Place ``items`` in rows, route them and return the block as an Item whose pins are its ports.
+
+    ``fixed`` {net: [x]} gives nets columns at prescribed x, on Metal4 from the net's tracks to a
+    Metal2 stub at the block's top edge. With ``south`` the other ports leave downward.
+    """
+    fixed = fixed or {}
     cell = draw.layout.create_cell(name)
     rows = pack(items, limit)
     uses = {}
@@ -470,17 +640,16 @@ def route(draw, name, items, ports, limit, top_level=False):
             for net, _, _ in item.pins:
                 uses.setdefault(net, set()).add(r)
     # A port no device touches (VB, the array's substrate tie, passes through the netlist) is a bare stub.
-    missing = [p for p in ports if p not in uses]
-    if missing and (not top_level or missing != ["VB"]):
+    missing = [p for p in ports if p not in uses] + [n for n in fixed if n not in uses]
+    if missing:
         raise ValueError(f"{name}: ports with no connection {missing[:8]}")
-    columns = [n for n in uses if len(uses[n]) > 1 or n in ports]
+    columns = [n for n in uses if n not in fixed and (len(uses[n]) > 1 or n in ports)]
     # Columns, west of the rows. A port takes a Metal2 column of its own; a net spanning rows takes a
     # Metal4 column. The two layers share x, and Metal4 columns are shared by nets whose rows are
-    # disjoint. At the top level the VPP column is westmost, VPP_SPACING clear of the others.
-    vpp = top_level and VPP_PORT in columns
-    trunks = {n: (min(uses[n]), max(uses[n])) for n in columns if len(uses[n]) > 1 and not (vpp and n == VPP_PORT)}
+    # disjoint.
+    trunks = {n: (min(uses[n]), max(uses[n])) for n in columns if len(uses[n]) > 1}
     slot_of, count = assign_tracks({n: (PITCH * a, PITCH * b) for n, (a, b) in trunks.items()})
-    stubs = [n for n in columns if n in ports and not (vpp and n == VPP_PORT)]
+    stubs = [n for n in columns if n in ports]
     column_x, taken = {}, set()
     for net, slot in slot_of.items():
         column_x[net] = round(-3.0 - PITCH * slot, 3)
@@ -497,10 +666,9 @@ def route(draw, name, items, ports, limit, top_level=False):
             slot += 1
         column_x[net] = round(-3.0 - PITCH * slot, 3)
         taken.add(column_x[net])
-    west = min(column_x.values(), default=-3.0) - 0.5
-    if vpp:
-        column_x[VPP_PORT] = round(west + 0.5 - VPP_SPACING, 3)
-        west = column_x[VPP_PORT] - 0.5
+    west = own_west = min(column_x.values(), default=-3.0) - 0.5
+    avoid = [x for xs in fixed.values() for x in xs]
+    west = min([west] + [x - 0.5 for x in avoid])
     placed = []        # per row: (track spans, pins)
     y = 0.0
     tracks_y = {}      # net -> [track y]
@@ -525,7 +693,10 @@ def route(draw, name, items, ports, limit, top_level=False):
         for net in list(spans):
             if net in column_x:
                 spans[net] = (column_x[net], spans[net][1])
-        single = {n for n, (a, b) in spans.items() if n not in column_x and sum(p[0] == n for p in pins) < 2}
+            if net in fixed:
+                spans[net] = (min(spans[net][0], *fixed[net]), max(spans[net][1], *fixed[net]))
+        single = {n for n, (a, b) in spans.items()
+                  if n not in column_x and n not in fixed and sum(p[0] == n for p in pins) < 2}
         for net in single:      # an unconnected terminal inside one block
             del spans[net]
         track, count = assign_tracks(spans)
@@ -534,7 +705,7 @@ def route(draw, name, items, ports, limit, top_level=False):
         for net, ty in ys.items():
             x0, x1 = spans[net]
             # bridges stay east of the column strip, whose Metal4 trunks belong to other nets
-            cuts = jumpers(max(x0, 0.0), x1, [px for n, px, _ in pins if n == net])
+            cuts = jumpers(max(x0, 0.0), x1, [px for n, px, _ in pins if n == net] + avoid)
             left = x0 - PAD / 2
             for xa in cuts:
                 draw.box(cell, M3, left, ty - WIRE / 2, xa + PAD / 2, ty + WIRE / 2)
@@ -545,6 +716,7 @@ def route(draw, name, items, ports, limit, top_level=False):
             draw.box(cell, M3, left, ty - WIRE / 2, x1 + PAD / 2, ty + WIRE / 2)
             # two via pads closer than PAD + 0.28 leave a notch under the M3.2a space: fill it
             xs = sorted({px for n, px, _ in pins if n == net} | ({column_x[net]} if net in column_x else set())
+                        | set(fixed.get(net, ()))
                         | {x for xa in cuts for x in (xa, xa + JUMP)})
             for a, b in zip(xs, xs[1:]):
                 if b - a < PAD + 0.3:
@@ -561,32 +733,33 @@ def route(draw, name, items, ports, limit, top_level=False):
     out = []
     for net, cx in column_x.items():
         ys = sorted(tracks_y[net])
-        if len(ys) > 1 and not (top_level and net == VPP_PORT and len(uses[net]) == 1):
+        if len(ys) > 1:
             draw.box(cell, M4, cx - WIRE / 2, ys[0] - WIRE / 2, cx + WIRE / 2, ys[-1] + WIRE / 2)
             for ty in ys:
                 draw.via(cell, M3, V3, M4, cx, ty)
         if net not in ports:
             continue
-        if top_level and net == VPP_PORT:     # the pump edge: west, at its south end, on Metal3
-            draw.box(cell, M3, west, ys[0] - WIRE / 2, cx, ys[0] + WIRE / 2)
-            draw.label(cell, M3, net, west, ys[0])
-            out.append((net, cx, ys[0]))
-            continue
-        down = top_level and NEEDS_LOW_EDGE.match(net)
-        ty = ys[0] if down else ys[-1]
-        edge = low if down else height
+        ty = ys[0] if south else ys[-1]
+        edge = low if south else height
         draw.via(cell, M2, V2, M3, cx, ty)
         draw.box(cell, M2, cx - WIRE / 2, min(ty, edge), cx + WIRE / 2, max(ty, edge))
-        if top_level:
-            draw.label(cell, M2, net, cx, edge)
         out.append((net, cx, ty))
-    if missing:
-        cx = round(east + 2.0, 3)
-        draw.box(cell, M2, cx - WIRE / 2, low, cx + WIRE / 2, low + 1.0)
-        draw.label(cell, M2, missing[0], cx, low)
-        east = cx
-    box = [west, low if top_level else -1.2, east + 0.5, height]
-    return Item(cell, box, out, 1.8)
+    for net, xs in fixed.items():
+        ys = sorted(tracks_y[net])
+        for cx in xs:
+            # Metal4 from the lowest track to just under the top edge, then Metal2 out of the block
+            top = height - 0.3
+            draw.box(cell, M4, cx - WIRE / 2, ys[0] - WIRE / 2, cx + WIRE / 2, top)
+            for ty in ys:
+                draw.via(cell, M3, V3, M4, cx, ty)
+            for lower, cut, upper in ((M3, V3, M4), (M2, V2, M3)):
+                draw.via(cell, lower, cut, upper, cx, top)
+            draw.box(cell, M2, cx - WIRE / 2, top, cx + WIRE / 2, height)
+            out.append((net, cx, ys[0]))
+    box = [west, low if south else -1.2, max([east] + avoid) + 0.5, height]
+    item = Item(cell, box, out, 1.8)
+    item.local_west = own_west
+    return item
 
 
 class Builder:
@@ -602,41 +775,8 @@ class Builder:
             self.leaves[key] = make()
         return self.leaves[key]
 
-    def slices(self, items, top_ports):
-        """Wrap each predecoder and its drivers (as ``cluster`` ordered them) in a routed cell of its
-        own, so that the select nets between them take no top-level track."""
-        groups, out = [], []
-        for item in items:
-            if item.cell.name == "compact_predecoder":
-                groups.append([item])
-            elif groups and item.cell.name == "compact_word_driver":
-                groups[-1].append(item)
-            else:
-                out.append(item)
-        total = Counter(n for i in items for n, _, _ in i.pins)
-        wrapped = []
-        for k, group in enumerate(groups):
-            here = Counter(n for i in group for n, _, _ in i.pins)
-            ports = [n for n in here if total[n] > here[n] or n in top_ports]
-            widest = max(i.box[2] - i.box[0] for i in group)
-            best = None
-            for limit in (widest, widest + 185.0, widest + 370.0, widest + 740.0):
-                trial = route(self.draw, f"slice_{k}", group, ports, limit)
-                area = (trial.box[2] - trial.box[0]) * (trial.box[3] - trial.box[1])
-                if best is None or area < best[0]:
-                    best = (area, limit)
-                self.layout.delete_cell(trial.cell.cell_index())
-            wrapped.append(route(self.draw, f"slice_{k}", group, ports, best[1]))
-        if wrapped:
-            w = wrapped[0].box
-            self.report["slice (predecoder + 4 word drivers)"] = {
-                "width_um": round(w[2] - w[0], 3), "height_um": round(w[3] - w[1], 3),
-                "area_um2": round((w[2] - w[0]) * (w[3] - w[1]), 1), "column_strip_um": round(-w[0], 3)}
-        return wrapped + out
-
-    def block(self, name, top_level=False):
-        if name in self.blocks:
-            return self.blocks[name]
+    def devices(self, name):
+        """The drawn items of one block, each wired with the nets of its card."""
         items, bars = [], {False: [], True: []}
         for inst, nodes, model, p in flatten(self.netlists, name):
             if model in self.netlists:
@@ -646,8 +786,10 @@ class Builder:
                 length, width = um(p["L"]), um(p["W"])
                 if model == "nfet_06v0" and nodes[3] != "VSS":
                     raise ValueError(f"{name}/{inst}: an nfet_06v0 body off VSS needs a well")
-                leaf = self.leaf((model, length, width), lambda: mos(self.draw, model, length, width))
-                items.append(leaf.renamed(dict(zip("DGSB", nodes))))
+                halves = 2 if model == "nfet_06v0" and width > FOLD_WIDTH else 1
+                leaf = self.leaf((model, length, width / halves),
+                                 lambda: mos(self.draw, model, length, width / halves))
+                items += [leaf.renamed(dict(zip("DGSB", nodes))) for _ in range(halves)]
             elif model == "nfet_10v0_asym":
                 width = um(p["W"])
                 if um(p["L"]) != 0.6 or nodes[3] != "VSS":
@@ -665,9 +807,10 @@ class Builder:
             else:
                 raise ValueError(f"{name}/{inst}: no layout for {model}")
         for high, group in bars.items():
-            group.sort(key=lambda g: g[1])
-            for k in range(0, len(group), MAX_STACK):
-                part = group[k:k + MAX_STACK]
+            group.sort(key=lambda g: (-g[1][0], g[1][1]))
+            # long and short bars stack apart, so a short bar does not take a long one's width
+            stacks = [[g for g in group if g[1][0] >= 64.0], [g for g in group if g[1][0] < 64.0]]
+            for part in (run[k:k + MAX_STACK] for run in stacks for k in range(0, len(run), MAX_STACK)):
                 sizes = tuple(size for _, size in part)
                 leaf = self.leaf(("res", high) + sizes, lambda: resistors(
                     self.draw, f"res_{'hi' if high else 'lo'}_{len(self.leaves)}", list(sizes), high))
@@ -675,40 +818,257 @@ class Builder:
                 for i, (nodes, _) in enumerate(part):
                     mapping[f"A{i}"], mapping[f"B{i}"] = nodes[0], nodes[1]
                 items.append(leaf.renamed(mapping))
-        # Tall items first, so a row's height is set by items of like height; netlist order within a class.
-        if top_level:
-            items = self.slices(cluster(items), self.netlists[name][0])
-        else:
-            items.sort(key=lambda i: -math.ceil((i.box[3] - i.box[1]) / 6.0))
+        return items
+
+    def note(self, name, width, height):
+        self.report[name] = {"width_um": round(width, 3), "height_um": round(height, 3),
+                             "area_um2": round(width * height, 1)}
+
+    def block(self, name):
+        """A routed block cell: the smallest of a ladder of row widths that keeps the height limit."""
+        if name in self.blocks:
+            return self.blocks[name]
+        items = self.devices(name)
+        items.sort(key=lambda i: -math.ceil((i.box[3] - i.box[1]) / 6.0))
         ports = self.netlists[name][0]
         widest = max(i.box[2] - i.box[0] for i in items)
         area = sum((i.box[2] - i.box[0] + i.gap) * (i.box[3] - i.box[1] + 4.0) for i in items)
-        # Row width: the smallest-area one of a fixed ladder of candidates.
+        if name == "compact_bl_driver":
+            # Devices stacked into one narrow item under one channel: no Metal4 trunk and no track long
+            # enough for a bridge, so the array's bit-line columns can pass over it.
+            cell, pins, width, height = place(self.draw, f"{name}_devices", items, BL_DRIVER_DECKS, by_width=True)
+            items = [Item(cell, [0.0, 0.0, width, height + 0.5], pins, 1.8)]
+            limits, widest = [width], width
+        else:
+            limits = [max(widest, math.sqrt(area) * f) for f in (0.8, 1.3, 1.7, 2.2, 2.8, 3.5, 4.5, 6.0, 8.0)]
         best = None
-        for factor in (0.6, 0.8, 1.0, 1.3, 1.7, 2.2, 2.8, 3.5, 4.5):
-            limit = max(widest, math.sqrt(area) * factor)
-            trial = route(self.draw, name, items, ports, limit, top_level)
+        for limit in limits:
+            trial = route(self.draw, name, items, ports, limit)
             w, h = trial.box[2] - trial.box[0], trial.box[3] - trial.box[1]
-            flat = name != "compact_predecoder" or h <= PREDECODER_HEIGHT
-            score = (not flat, w * h)
+            score = (h > BLOCK_HEIGHT_MAX, w * h)
             if best is None or score < best[0]:
                 best = (score, limit)
             self.layout.delete_cell(trial.cell.cell_index())
-        block = route(self.draw, name, items, ports, best[1], top_level)
+        block = route(self.draw, name, items, ports, best[1])
+        if name == "compact_bl_driver" and not db.Region(block.cell.begin_shapes_rec(self.draw.layer(M4))).is_empty():
+            raise ValueError("compact_bl_driver uses Metal4, which the bit-line columns cross")
         self.blocks[name] = block
-        w, h = block.box[2] - block.box[0], block.box[3] - block.box[1]
-        strip = -block.box[0]
-        self.report[name] = {"width_um": round(w, 3), "height_um": round(h, 3), "area_um2": round(w * h, 1),
-                             "column_strip_um": round(strip, 3)}
+        self.note(name, block.box[2] - block.box[0], block.box[3] - block.box[1])
         return block
+
+    # --- the row slices ---------------------------------------------------------------------------
+    def slice_nets(self, row, side, cards):
+        """{local name: netlist net} of the predecoder and the four drivers of one row and side."""
+        nets = {}
+        parts = [("pd", "compact_predecoder", f"Xpd_{row}_{side}")]
+        parts += [(f"wd{k}", "compact_word_driver", f"Xwd_{row}_{4 * side + k}") for k in range(4)]
+        for tag, model, inst in parts:
+            nodes, found = cards.pop(inst)
+            if found != model:
+                raise ValueError(f"{inst}: expected {model}, found {found}")
+            nets.update({f"{tag}.{port}": net for port, net in zip(self.netlists[model][0], nodes)})
+        return nets
+
+    def row_slice(self, cards):
+        """The one slice cell and, per (row, side), the netlist net of each of its external nets.
+
+        West to east: the predecoder, the drivers of the side's four groups, and the jogs that
+        bring WL and PL to their interface pins. The east side places the same cell mirrored.
+        """
+        wiring = {(r, side): self.slice_nets(r, side, cards) for r in range(ROWS) for side in (0, 1)}
+        # Ports that carry one net are one node of the slice; every slice must agree on which do.
+        groups = {}
+        for port, net in wiring[0, 0].items():
+            groups.setdefault(net, []).append(port)
+        node = {port: ports[0] for ports in groups.values() for port in ports}
+        for key, nets in wiring.items():
+            if len(set(nets.values())) != len(groups) or \
+                    any(nets[p] != nets[first] for p, first in node.items()):
+                raise ValueError(f"slice {key} is not wired like slice (0, 0)")
+
+        def inside(tag, net):
+            return node.get(f"{tag}.{net}", f"{tag}.{net}")
+
+        pd_items = self.devices("compact_predecoder")
+        wd_items = self.devices("compact_word_driver")
+        parts = {}
+        for name, items, limit, by_width in (("compact_predecoder", pd_items, SLICE_HEIGHT_MAX, False),
+                                             ("compact_word_driver", wd_items, SLICE_HEIGHT_MAX, True)):
+            cell, pins, width, top = place(self.draw, name, items, limit, by_width, lift_high=True)
+            if top > SLICE_HEIGHT_MAX:
+                raise ValueError(f"{name}: {top} um of devices in a {ROW_PITCH} um row")
+            parts[name] = (cell, pins, width)
+            self.note(name, width, top - COLUMN_LOW)
+        slice_cell = self.layout.create_cell("compact_row_slice")
+        nets, x = {}, 0.0
+        for tag, name in [("pd", "compact_predecoder")] + [(f"wd{k}", "compact_word_driver") for k in range(4)]:
+            cell, pins, width = parts[name]
+            slice_cell.insert(db.CellInstArray(cell.cell_index(), db.Trans(round(x * 1000), 0)))
+            for net, px, py in pins:
+                nets.setdefault(inside(tag, net), []).append((round(px + x, 3), py))
+            x = round(x + width + 4.0, 3)
+        jogs = []           # (net, x, pin y)
+        for k in range(4):
+            for n, (port, pin_y) in enumerate((("WL", round(WL_Y - IFACE_STEP * k, 3)),
+                                               ("PL", round(PL_Y + IFACE_STEP * k, 3)))):
+                net, jx = inside(f"wd{k}", port), round(x + PITCH * (2 * k + n), 3)
+                nets[net].append((jx, pin_y))
+                jogs.append((net, jx, pin_y, port, k))
+        edge = round(x + PITCH * 7 + 1.0, 3)
+        # Common nets leave west to the strip's Metal2 columns; ROWSEL's column differs per row.
+        rowsel = node["pd.ROWSEL"]
+        common = sorted({inside("pd", p) for p in STRIP_PD_PORTS} | {node["wd0.VDD"], node["wd0.VSS"],
+                                                                      node["wd0.VPP"], node["wd0.CAS"]})
+        columns = [n for n in common if wiring[0, 0][n] != "VPP"]
+        first = -1.5 - PITCH * ROWS
+        column_x = {n: round(first - PITCH * i, 3) for i, n in enumerate(columns)}
+        vpp = next(n for n in common if wiring[0, 0][n] == "VPP")
+        column_x[vpp] = round(min(column_x.values()) - VPP_STRIP_GAP, 3)
+        spec = {}
+        for net, pins in nets.items():
+            drops = [column_x[net]] if net in column_x else []
+            xs = [px for px, _ in pins] + drops + ([round(-1.5 - PITCH * (ROWS - 1), 3)] if net == rowsel else [])
+            if len(pins) < 2 and not drops and net != rowsel:
+                continue
+            spec[net] = (pins, drops, (min(xs), max(xs)))
+        obstacles = {}
+        for layer in (M3, M4):
+            found = db.Region(slice_cell.begin_shapes_rec(self.draw.layer(layer))).merged()
+            obstacles[layer] = [(b.left / 1000, b.bottom / 1000, b.right / 1000, b.top / 1000)
+                                for b in (polygon.bbox() for polygon in found.each())]
+        track = wire_tracks(self.draw, slice_cell, spec, {net for net, *_ in jogs}, obstacles)
+        for net, jx, pin_y, _, _ in jogs:
+            self.draw.via(slice_cell, M2, V2, M3, jx, pin_y)
+            self.draw.box(slice_cell, M3, jx - PAD / 2, pin_y - WIRE / 2, edge, pin_y + WIRE / 2)
+        self.note("compact_row_slice", edge, ROW_PITCH)
+        return {"cell": slice_cell, "edge": edge, "column_x": column_x, "rowsel": rowsel, "track": track,
+                "wiring": wiring, "jogs": jogs}
+
+    # --- the whole periphery ----------------------------------------------------------------------
+    def periphery(self):
+        ports = self.netlists[TOP][0]
+        cards = {inst: (nodes, model) for inst, nodes, model, _ in flatten(self.netlists, TOP)}
+        sl = self.row_slice(cards)
+        draw, top = self.draw, self.layout.create_cell(TOP)
+        edge = sl["edge"]
+        west_x = round(WEST_EDGE - edge, 3)      # the slice origin, west side
+        east_x = round(EAST_EDGE + edge, 3)      # and east side, where it is mirrored
+        place_x = {0: lambda x: round(west_x + x, 3), 1: lambda x: round(east_x - x, 3)}
+
+        # the south block: everything that is not in a row
+        rest = []
+        for inst, (nodes, model) in cards.items():
+            if model not in self.netlists:
+                raise ValueError(f"{inst}: a device at the top level has no place")
+            child = self.block(model)
+            rest.append((inst, child.renamed(dict(zip(self.netlists[model][0], nodes)))))
+        rest.sort(key=lambda i: (i[0].startswith("Xbl_"), int(i[0][4:]) if i[0].startswith("Xbl_") else 0))
+        items = [item for _, item in rest]
+
+        bl_x = {f"BL_{g * BITS + b}": round(BL_X0 + g * WORD_PITCH + b * COLUMN_PITCH, 3)
+                for g in range(GROUPS) for b in range(BITS)}
+        strip = {}                               # net -> [absolute x of its strip columns]
+        for side in (0, 1):
+            for local, x in sl["column_x"].items():
+                strip.setdefault(sl["wiring"][0, side][local], []).append(place_x[side](x))
+        vpp_x = strip.pop("VPP")
+        rowsel_x = {}
+        for (r, side), wiring in sl["wiring"].items():
+            x = place_x[side](round(-1.5 - PITCH * r, 3))
+            rowsel_x.setdefault(wiring[sl["rowsel"]], []).append((r, side, x))
+        x_off = round(west_x + 1.0 + MARGIN_TRUNKS, 3)
+        fixed = {net: [x] for net, x in bl_x.items()}
+        fixed.update(strip)
+        fixed["VPP"] = vpp_x[:1]        # the cascode bias taps VPP: up to the west strip's column
+        fixed.update({net: [x for _, _, x in found] for net, found in rowsel_x.items()})
+        fixed = {net: [round(x - x_off, 3) for x in xs] for net, xs in fixed.items()}
+        south_ports = [p for p in ports if not (p.startswith(("WL_", "PL_", "BL_")) or p in ("VB", "VPP")
+                                                or p in fixed)]
+        south = route(draw, "compact_south", items, south_ports, round(east_x - x_off - 5.0, 3),
+                      fixed=fixed, south=True)
+        # its own trunk columns must stay clear of the west strip's columns
+        if x_off + south.local_west < west_x:
+            raise ValueError(f"the south block's trunk columns need {-south.local_west} um")
+        height = south.box[3]
+        y_off = round(SOUTH_TOP - height, 3)
+        top.insert(db.CellInstArray(south.cell.cell_index(), db.Trans(round(x_off * 1000), round(y_off * 1000))))
+        self.note("compact_south", south.box[2] - south.box[0], south.box[3] - south.box[1])
+
+        bus_y = round(y_off + south.box[1] - 4.0, 3)     # the VPP bus, under the south block's cells
+        bottom = round(bus_y - VPP_SPACING - 0.5, 3)     # the logic pins' edge, VPP_SPACING below the bus
+        rows_top = round(ROWS * ROW_PITCH, 3)
+
+        def column(x, y0, y1):
+            draw.box(top, M2, x - WIRE / 2, y0 - WIRE / 2, x + WIRE / 2, y1 + WIRE / 2)
+
+        # row slices, their interface pins and the strips
+        for (r, side), wiring in sl["wiring"].items():
+            y = round(r * ROW_PITCH, 3)
+            trans = db.DTrans(db.DTrans.R0, west_x, y) if side == 0 else db.DTrans(db.DTrans.M90, east_x, y)
+            top.insert(db.DCellInstArray(sl["cell"].cell_index(), trans))
+            for net, _, pin_y, port, k in sl["jogs"]:
+                name = wiring[net]
+                if name != f"{port}_{r}_{4 * side + k}":
+                    raise ValueError(f"row {r} side {side}: {port} of driver {k} is {name}")
+                draw.label(top, M3, name, place_x[side](edge), round(y + pin_y, 3))
+        for net, found in rowsel_x.items():
+            for r, side, x in found:
+                layer, ty = sl["track"][sl["rowsel"]]
+                ty = round(r * ROW_PITCH + ty, 3)
+                draw.via(top, M2, V2, M3, x, ty)
+                if layer == M4:
+                    draw.via(top, M3, V3, M4, x, ty)
+                column(x, SOUTH_TOP, ty)
+        low_track = {net: sl["track"][local][1] for side in (0, 1)
+                     for local, net in sl["wiring"][0, side].items() if local in sl["track"]}
+        for net, xs in strip.items():
+            reach = round((ROWS - 1) * ROW_PITCH + low_track[net], 3)
+            for x in xs:
+                column(x, SOUTH_TOP, rows_top if net in ("VDD", "VSS") else reach)
+        for net in ("VDD", "VSS"):
+            draw.label(top, M2, net, min(strip[net]), rows_top)
+        # VPP: a column in each strip, joined by a Metal3 bus, and its pin on the west edge
+        vpp_reach = round((ROWS - 1) * ROW_PITCH + low_track["VPP"], 3)
+        for x in vpp_x:
+            column(x, bus_y, vpp_reach)
+            draw.via(top, M2, V2, M3, x, bus_y)
+        west_edge = round(min(vpp_x) - 1.0, 3)
+        draw.box(top, M3, west_edge, bus_y - WIRE / 2, max(vpp_x) + PAD / 2, bus_y + WIRE / 2)
+        draw.label(top, M3, "VPP", west_edge, bus_y)
+        # logic pins: straight down past the bus to the south edge
+        for net, cx, _ in south.pins:
+            if net not in fixed:
+                x = round(x_off + cx, 3)
+                column(x, bottom + WIRE / 2, y_off + south.box[1])
+                draw.label(top, M2, net, x, bottom)
+        # the array's south edge: bit lines and the substrate return, by abutment
+        for net, x in list(bl_x.items()) + [("VB", VB_X)]:
+            draw.box(top, M2, x - WIRE / 2, SOUTH_TOP - 0.3, x + WIRE / 2, BL_Y + 0.2)
+            draw.label(top, M2, net, x, BL_Y)
+
+        # Dualgate over each region of devices; the array between them is not covered.
+        boxes = [(west_x - 1.0, -1.6, WEST_EDGE - 1.0, rows_top + 1.6),
+                 (EAST_EDGE + 1.0, -1.6, east_x + 1.0, rows_top + 1.6),
+                 (x_off - 1.0, y_off + south.box[1] - 1.0, x_off + south.box[2] + 1.0, SOUTH_TOP + 1.0)]
+        gate = db.Region()
+        for b in boxes:
+            gate.insert(db.Box(*(round(v * 1000) for v in b)))
+        markers = db.Region(top.begin_shapes_rec(draw.layer(LDMOS_XTOR)))
+        gate = gate.merged() - markers.merged().sized(600)
+        top.shapes(draw.layer(DUALGATE)).insert(gate)
+        self.note(TOP, top.dbbox().width(), top.dbbox().height())
+        return top
 
 
 def build(top=TOP):
     netlists = read_netlists()
     builder = Builder(netlists)
-    block = builder.block(top, top_level=True)
-    # One Dualgate over the whole block: every device in it is a 6 V or 10 V device. It keeps
-    # DV.2 clear of each 10 V PCell, which brings its own inside LDMOS_XTOR (MDN.7a).
+    if top == TOP:
+        builder.periphery()
+        return builder, netlists
+    block = builder.block(top)
+    for net, x, y in block.pins:
+        builder.draw.label(block.cell, M2, net, x, y)
     x0, y0, x1, y1 = block.box
     gate = db.Region(db.Box(*(round(v * 1000) for v in (x0 - 1.0, y0 - 1.0, x1 + 1.0, y1 + 1.0))))
     markers = db.Region(block.cell.begin_shapes_rec(builder.draw.layer(LDMOS_XTOR)))
