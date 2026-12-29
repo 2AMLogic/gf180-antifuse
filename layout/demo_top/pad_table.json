@@ -356,7 +356,7 @@
       "digital_n3": "sha256:d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
       "iso_level_shifter": "sha256:e0aae485c86695ed4cfdedd471f4ea9221195238b3335a6904270b77eacdec76",
       "iso_pass_gate": "sha256:6c1fbd4dcad6f4b3c9db162d441e1b2c290cbb7a4d5f7ba35785b9cbbef5b4de",
-      "legs": "sha256:4c18c9f0278e074a8830a228633df46c1e3a91c7f80d88629222d00f163c6296",
+      "legs": "sha256:aec7ae9d5c93e8ce9b1c7ec1449cc755fa172a2e8c4562d1e2efc3bee0b05815",
       "level_shifter": "sha256:ac5d09941fdfe9a94c0690ce4b66ea88c01f333b641546abacbf5add5dfd4928",
       "pass_gate": "sha256:e9ed59604e3311cc35faa205dd93fbb483ce4c4d48d9280386c18f3844b589a4"
     },

@@ -19,7 +19,7 @@
     "netlist_adaptation": null,
     "device_count": 76,
     "net_count": 38,
-    "netlist_sha256": "18b6660bcf78c4247fe663c6cf60224cec03673ce043a6415ac6d37088861e61",
+    "netlist_sha256": "fb95dd93b01b3022deb7fdab1c3433cdf723b44dd118a0eb69a628a48b5dc2b4",
     "model": {
       "capacitance": "net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net",
       "coupling": "vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled",
@@ -1097,8 +1097,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 30.601202,
-              "computed_ff": 30.601202,
+              "declared_ff": 30.770793,
+              "computed_ff": 30.770793,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -1146,8 +1146,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 31.038408,
-              "computed_ff": 31.038408,
+              "declared_ff": 31.207999,
+              "computed_ff": 31.207999,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -1195,8 +1195,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 31.475615,
-              "computed_ff": 31.475615,
+              "declared_ff": 31.645206,
+              "computed_ff": 31.645206,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -1930,8 +1930,8 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 145.47839,
-              "computed_ff": 145.47839,
+              "declared_ff": 145.987163,
+              "computed_ff": 145.987163,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
@@ -2017,10 +2017,7 @@
     "pdk": {
       "name": "gf180mcuD",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
     },
     "deck": {
       "name": "gf180mcu",
@@ -2039,7 +2036,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:a97ea5a34222b14caa90f891f0620048b4d2cd4d81d012227b1e7c01e7eef6ae",
+      "content_hash": "sha256:b9e0e38fa6b3c3f7eabf41726e96519ebe757d2c97c3f9b8b7b7faa0acb9208d",
       "role": "layout"
     }
   }

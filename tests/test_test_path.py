@@ -148,7 +148,7 @@ class PadTable(unittest.TestCase):
 class Outline(unittest.TestCase):
     def test_the_outline_binds_the_stream_and_the_netlist(self):
         o = read("outline.json")
-        self.assertEqual((o["width_um"], o["height_um"]), (196.78, 104.0))
+        self.assertEqual((o["width_um"], o["height_um"]), (196.78, 104.18))
         self.assertEqual(o["gds_sha256"], digest(BLOCK / "test_path.gds"))
         self.assertEqual(o["inputs"]["design/netlists/test_path.spice"], digest(NETLIST))
         self.assertEqual(o["inputs"]["design/cells/test_path.sch"],

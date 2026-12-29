@@ -154,13 +154,26 @@ def mos_seed_params(model, length, width, *, fingers=None):
     return params
 
 
+# The resistor seed alone comes from a later release than the blocks' MOS seeds:
+# res_array gives the high-sheet poly resistor its P+ heads from 0.10.14
+# (klayout-tools#10259). Without them the native deck's HRES selector drops the
+# body (issue #1000). The same release redraws every mos_array seed, so the
+# blocks' own pin stays where it is.
+RES_KLT_RELEASE = "0.10.14"
+RES_KLT = ("uvx", "--from", f"klayout-tools=={RES_KLT_RELEASE}", "--with", "klayout==0.30.13", "klt")
+
+
 def run_klt_seed(klt, work, generator_args, params, name, *, pdk="gf180mcuA"):
-    """Generate a seed GDS and save KLT's port report alongside it."""
+    """Generate a seed GDS and save KLT's port report alongside it.
+
+    ``klt`` is the executable, or the argv prefix that launches one.
+    """
     # The PDK reads USER while registering its external KLayout PCell library.
     env = os.environ.copy()
     if "USER" not in env:
         env["USER"] = getpass.getuser()
-    report = run([klt, "gen", *generator_args, "--pdk", pdk, "--params", json.dumps(params),
+    command = list(klt) if isinstance(klt, (list, tuple)) else [klt]
+    report = run([*command, "gen", *generator_args, "--pdk", pdk, "--params", json.dumps(params),
                   "--cell-name", name, "-o", str(work / (name + ".gds")), "--format", "json"], env=env)
     (work / (name + ".json")).write_text(report)
 
@@ -211,13 +224,14 @@ def generate_devices(klt, work, mos, res):
 
     ``mos`` maps a leaf name to (model, drawn L, drawn W, fingers) and ``res``
     to (model, L, W): the 6.0 V-area poly resistors, seeded as one snapped body.
+    The MOS come from ``klt``; the resistors from ``RES_KLT``.
     """
     for name, (model, length, width, fingers) in mos.items():
         run_klt_seed(klt, work, ["mos_array"], mos_seed_params(model, length, width, fingers=fingers), name)
     for name, (model, length, width) in res.items():
         params = dict(length_um=length, width_um=width, spacing_um=0.5, num=1,
                       dummy=0, rows=1, series=False, flavor="2k", snap=True)
-        run_klt_seed(klt, work, ["res_array"], params, name)
+        run_klt_seed(RES_KLT, work, ["res_array"], params, name)
 
 
 NETLISTS = Path(__file__).resolve().parents[1] / "design/netlists"

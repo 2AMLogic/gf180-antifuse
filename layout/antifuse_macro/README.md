@@ -38,7 +38,7 @@ change this macro.
   `array.BLG_I`) directly on a `1.680 µm` wide North `Metal4` boundary pin,
   keeping `region_i` free of extra 6 V switch drains on the `VPP` program node
   and requiring zero additional digital switch-enable ports. The standalone
-  `196.78 × 104.00 µm` [`layout/test_path`](../test_path/README.md) block stays
+  `196.78 × 104.18 µm` [`layout/test_path`](../test_path/README.md) block stays
   separate for optional top-level measurement-bus integration.
 
 ## Variants
@@ -52,7 +52,7 @@ change this macro.
 Without modifying the standalone characterization artifacts under
 `layout/demo_legs/`, `layout/array_32x32/`, or `layout/cell_candidate*/`, the
 pad-free macro generator constructs shuttle-ready transient sub-macros:
-- [`legs_1k_macro.py`](legs_1k_macro.py) builds `demo_legs` (`148.28 × 68.80 µm`,
+- [`legs_1k_macro.py`](legs_1k_macro.py) builds `demo_legs` (`148.96 × 68.80 µm`,
   identical `68.80 µm` height and 9 `Metal3` port coordinates) with `program_leg`
   ballast `RRB` realized as `ppolyf_u_1k_6p0` (`W = 2.0 µm`, `L = 15.0 µm`,
   `7.5` squares = `7.5 kΩ` nominal on `poly_res=1k` shuttle silicon).
@@ -71,7 +71,7 @@ pad-free macro generator constructs shuttle-ready transient sub-macros:
 
 Fixed sub-block placements across all three variants:
 - `antifuse_digital_top`: lower-left `(56.000, 56.000) µm` (`(56.000, 56.000)–(289.095, 289.095) µm` for `N = 32`; `(56.000, 56.000)–(267.190, 267.190) µm` for `N = 3`).
-- `demo_legs`: `(276.000, 380.000)–(424.280, 448.800) µm`.
+- `demo_legs`: `(276.000, 380.000)–(424.960, 448.800) µm`.
 
 ## Emitted views
 
