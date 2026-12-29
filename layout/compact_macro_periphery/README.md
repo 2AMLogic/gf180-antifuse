@@ -162,7 +162,17 @@ The reference has 1,243 top-level ports. The deck pairs 1,242: `VB` reaches no
 device and is purged from both sides, so it is checked by `interface.py`
 instead.
 
-KLT_LVS
+**`klt lvs` does not match** (klt 0.10.15.dev615,
+[`klt-lvs/summary.json`](klt-lvs/summary.json)). On the full periphery it
+reports a mismatch after about 25 minutes, pairing 6,311 of 30,092 layout
+devices. On one word driver with the diode cards removed it pairs 10 of 15, and
+the unpaired devices are its series chains of poly resistors, although their
+combined length and width agree on both sides; the cause is not established
+(reported as 2AMLogic/klayout-tools#11871).
+The native verdict is the one claimed. To rerun, concatenate the netlists the
+block reaches and compare with `reference.form` `subckt-call`, `flatten_layout`,
+`flatten_reference` and `combine_devices` on. `generate.py --top
+compact_word_driver` draws the single driver.
 
 ### Diode cards
 
