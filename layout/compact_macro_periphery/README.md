@@ -137,6 +137,14 @@ column and the inhibited bit lines' dividers. `VPP` uses the schematic bench's
 whole-macro figures (472 µA peak, 120 µA during a pulse), ×1.25 because five
 ss 85 °C corners are incomplete.
 
+**The `VSS` straps load `VPP`.** The Metal5 `VSS` straps run over the slices'
+Metal4 `VPP` tracks (94,530 µm² in plan view), at most 20.1 pF with fringe at
+the PDK's maximum capacitance corner. Over the bench's 2.5 µs ramp to 8.75 V that
+is 70 µA, which `supply.py` adds to the `VPP` and `VSS` ramp load: it changes no
+drop figure above, and `VPP` current with it (660 µA) stays within 1.4 × the
+record's 472 µA peak. The current scales inversely with the ramp time, so a
+faster `VPP` edge than the bench's needs it rechecked (#931).
+
 **Limits.** Sheet and via resistance are the technology LEF's maximum corner,
 metal raised to 125 °C (×1.35). Current limits are the LEF's DC figures
 (0.67 mA/µm on Metal2 to Metal4, 1.5 on Metal5, 0.18 mA per cut) derated ×0.6
@@ -146,8 +154,8 @@ peak); 100 mV and 50 mV on `VPP`.
 
 | Rail | Pin to worst load, Ω: #999 → now | Peak drop, mV (budget) | Sustained drop, mV (budget) | Worst sustained current / limit |
 | --- | --- | ---: | ---: | --- |
-| `VDD` | 1884–2918 → 72–284 | 2043 (75) | 332 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.36) |
-| `VSS` | 1885–2905 → 68–289 | 2071 (75) | 334 (30) | Via2: 0.305 / 0.108 mA (margin 0.35) |
+| `VDD` | 1884–2918 → 72–284 | 2043 (75) | 335 (30) | Metal4: 1.13 / 0.402 mA/µm (margin 0.36) |
+| `VSS` | 1885–2905 → 68–289 | 2071 (75) | 338 (30) | Via2: 0.305 / 0.108 mA (margin 0.35) |
 | `VPP` | 3605–4232 → 170–870 | 131 (100) | 100 (50) | Via2: 0.11 / 0.108 mA (margin 0.98) |
 
 **Not met.** All three rails exceed both budgets, and the current limit is

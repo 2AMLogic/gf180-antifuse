@@ -117,6 +117,10 @@ class SupplySizing(unittest.TestCase):
                     line = f"{rail} sustained {layer} current, margin {entry['margin']}"
                     self.assertEqual(entry["margin"] < 1.0, line in self.supply["over_limit"], line)
 
+    def test_the_searched_loads_are_not_empty(self):
+        self.assertGreater(self.supply["omitted_switching_bound"]["broadcast_gate_area_um2"], 0.0)
+        self.assertGreater(self.supply["vpp_strap_overlap"]["capacitance_pf"], 0.0)
+
     def test_every_unmet_budget_is_listed(self):
         unmet = {f"{rail} {figure}" for rail, result in self.supply["rails"].items()
                  for figure in ("peak", "sustained")

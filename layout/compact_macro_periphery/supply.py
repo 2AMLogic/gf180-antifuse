@@ -35,6 +35,7 @@ drivers. VPP uses the whole-macro figures of record
 from __future__ import annotations
 
 import argparse
+import functools
 import gzip
 import hashlib
 import json
@@ -76,6 +77,10 @@ J_AC = {"m2": 1.0, "m3": 1.0, "m4": 1.0, "m5": 2.2}         # mA/um of width, he
 # (0.67 mA/um x 0.26 um = 0.17 mA). LEF's own unit for a cut layer is per um2, 15 times lower; under that
 # reading the single via under any 1 mA device would fail, so it is not used. #931 should confirm.
 I_VIA_DC, I_VIA_AC = 0.18, 0.28                              # mA per cut
+# Metal4 to Metal5 capacitance: gf180mcuD.tech (magic), the largest of its three corners: plate, and the
+# fringe from a Metal4 edge up to Metal5.
+C_M45_AF_UM2, C_M45_FRINGE_AF_UM = 46.417, 38.202
+VPP_RAMP_S = 2.5e-6                          # the bench's VPP ramp, 0 to VPP_MAX
 # --- budgets -----------------------------------------------------------------------------------------
 # VDD: the proposed range is 3.0 to 3.6 V (organization record). VDD drop plus VSS rise at the envelope
 # peak stays under 150 mV, 5 % of the minimum, and 30 mV sustained each. VPP: the bench requires the
@@ -117,6 +122,7 @@ def require(condition, message):
 
 
 # --- loads -------------------------------------------------------------------------------------------
+@functools.lru_cache(maxsize=None)
 def netlist_cards(name):
     text = (NETLISTS / f"{name}.spice").read_text().replace("\n+", " ")
     ports, cards = [], []
@@ -131,16 +137,25 @@ def netlist_cards(name):
     return ports, cards
 
 
-def gate_area(name, nets, wanted, total):
-    """Gate area in um2 on the ``wanted`` nets; ``total`` gets [all, fast] under this instance."""
+@functools.lru_cache(maxsize=None)
+def is_subcircuit(word):
+    return (NETLISTS / f"{word}.spice").is_file()
+
+
+def gate_area(name, nets, wanted, total, path=""):
+    """Gate area in um2 on the ``wanted`` nets; ``total`` gets [all, fast] under this instance.
+
+    ``nets`` names the subcircuit's ports as the caller knows them. A net internal to a subcircuit at
+    ``path`` is ``path`` plus its name, so the top cell's internal nets keep their own names all the way down.
+    """
     ports, cards = netlist_cards(name)
     wiring = dict(zip(ports, nets))
     found = 0.0
     for words in cards:
-        model_at = next((i for i, w in enumerate(words) if (NETLISTS / f"{w}.spice").is_file()), None)
+        model_at = next((i for i, w in enumerate(words) if is_subcircuit(w)), None)
         if model_at is not None:
-            child = [wiring.get(n, f"{words[0]}.{n}") for n in words[1:model_at]]
-            found += gate_area(words[model_at], child, wanted, total)
+            child = [wiring.get(n, path + n) for n in words[1:model_at]]
+            found += gate_area(words[model_at], child, wanted, total, f"{path}{words[0]}.")
             continue
         if not any("fet_" in w for w in words):
             continue
@@ -148,7 +163,7 @@ def gate_area(name, nets, wanted, total):
         width, length = float(params["W"].rstrip("u")), float(params["L"].rstrip("u"))
         total[0] += width * length
         total[1] += width * length if length <= FAST_L_UM else 0.0
-        if wiring.get(words[2], words[2]) in wanted:
+        if wiring.get(words[2], path + words[2]) in wanted:
             found += width * length
     return found
 
@@ -166,6 +181,8 @@ def omitted_switching(width_um, height_um):
     ports, _ = netlist_cards(TOP)
     total = [0.0, 0.0]
     on_broadcast = gate_area(TOP, ports, set(BROADCAST), total)
+    # a net-name search that finds nothing is a bug in the search, never a finding
+    require(on_broadcast > 0, "no gate found on any broadcast net")
     # each broadcast net runs up both strips and across the south block
     wire = len(BROADCAST) * (2 * height_um + width_um)
     charge = (on_broadcast * C_GATE_FF_UM2 + wire * C_WIRE_FF_UM) * 1e-15 * VDD_MAX
@@ -175,6 +192,17 @@ def omitted_switching(width_um, height_um):
             "broadcast_peak_ma": DRIVERS_AT_ONCE * BUS_DRIVER_MA,
             "broadcast_sustained_ma": round(charge / OPERATION_S * 1e3, 4),
             "vdd_ramp_ma": round(ramp * 1e3, 4)}
+
+
+def strap_overlap(nets):
+    """The plate capacitance the VSS straps add to VPP (Metal5 over Metal4), and its ramp current."""
+    overlap = (nets["VPP"]["m4"] & nets["VSS"]["m5"]).merged()
+    area, edge = overlap.area() / 1e6, sum(p.perimeter() for p in overlap.each()) / 1e3
+    require(area > 0, "no VSS Metal5 over VPP Metal4: the overlap search is broken or the straps moved")
+    # every edge of the overlap is charged a fringe: an upper bound
+    farad = (area * C_M45_AF_UM2 + edge * C_M45_FRINGE_AF_UM) * 1e-18
+    return {"area_um2": round(area, 1), "perimeter_um": round(edge, 1), "capacitance_pf": round(farad * 1e12, 2),
+            "ramp_ma": round(farad * VPP_MAX / VPP_RAMP_S * 1e3, 4)}
 
 
 def load_groups(omitted):
@@ -536,9 +564,11 @@ def measure():
     size = layout.cell(TOP).dbbox()
     omitted = omitted_switching(size.width(), size.height())
     loads = load_groups(omitted)
-    ramp = {"VDD": omitted["vdd_ramp_ma"], "VPP": VPP_PEAK_UA * 1e-3 * MARGIN}
-    ramp["VSS"] = ramp["VDD"] + ramp["VPP"]
     nets, pins = extract_nets(layout)
+    overlap = strap_overlap(nets)
+    # the record's VPP peak has no layout wiring in it, so the strap overlap is added to it
+    ramp = {"VDD": omitted["vdd_ramp_ma"], "VPP": VPP_PEAK_UA * 1e-3 * MARGIN + overlap["ramp_ma"]}
+    ramp["VSS"] = ramp["VDD"] + ramp["VPP"]
     boxes = {layer: drawn_boxes(layout, METALS[layer]) for layer in WIRES}
     rails, failed = {}, []
     for rail in ("VDD", "VSS", "VPP"):
@@ -563,6 +593,7 @@ def measure():
                             for p in sorted(NETLISTS.glob("c*.spice"))},
         "omitted_switching_bound": omitted,
         "ramp_current_ma": {k: round(v, 4) for k, v in ramp.items()},
+        "vpp_strap_overlap": overlap,
         "assumptions": {"load_margin": MARGIN, "r_sheet_ohm_sq_125c": {k: round(v, 4) for k, v in R_SHEET.items()},
                         "r_via_ohm": R_VIA, "em_derate_to_125c": EM_DERATE, "j_dc_ma_um": J_DC, "j_ac_ma_um": J_AC,
                         "via_dc_ac_ma_per_cut": [round(I_VIA_DC, 5), round(I_VIA_AC, 5)],
@@ -572,7 +603,8 @@ def measure():
                         "drivers_at_once": DRIVERS_AT_ONCE, "device_ma": DEVICE_MA, "cap_factor": CAP_FACTOR,
                         "sense_column_ma": SENSE_COLUMN_MA, "sense_reference_ma": SENSE_REFERENCE_MA,
                         "bl_static_peak_ma": [BL_STATIC_MA, BL_PEAK_MA], "edge_s": EDGE_S,
-                        "operation_s": OPERATION_S, "vdd_ramp_s": RAMP_S},
+                        "operation_s": OPERATION_S, "vdd_ramp_s": RAMP_S, "vpp_ramp_s": VPP_RAMP_S,
+                        "c_m4_m5_af_um2_fringe_af_um": [C_M45_AF_UM2, C_M45_FRINGE_AF_UM]},
         "rails": rails,
         "over_limit": failed,
     }

@@ -12,14 +12,38 @@ except ImportError:
 BLOCK = Path(__file__).resolve().parents[1] / "layout" / "compact_macro_periphery"
 
 
+def load_supply():
+    spec = importlib.util.spec_from_file_location("periphery_supply", BLOCK / "supply.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipIf(db is None, "klayout or scipy is not installed")
+class GateArea(unittest.TestCase):
+    """The gate area on a named net, found through the hierarchy of the committed netlists."""
+
+    def setUp(self):
+        self.supply = load_supply()
+
+    def area(self, nets):
+        ports, _ = self.supply.netlist_cards(self.supply.TOP)
+        return self.supply.gate_area(self.supply.TOP, ports, set(nets), [0.0, 0.0])
+
+    def test_the_top_cells_internal_nets_are_followed_into_its_children(self):
+        for net in self.supply.BROADCAST:
+            self.assertGreater(self.area([net]), 0.0, net)
+
+    def test_a_childs_internal_net_is_not_a_top_net(self):
+        self.assertEqual(self.area(["no_such_net"]), 0.0)
+
+
 @unittest.skipIf(db is None, "klayout or scipy is not installed")
 class KnownNetwork(unittest.TestCase):
     """A pin on Metal2, a 100 x 2 um wire, a via cut, then a 50 x 2 um Metal3 wire to a device tap."""
 
     def setUp(self):
-        spec = importlib.util.spec_from_file_location("periphery_supply", BLOCK / "supply.py")
-        self.supply = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.supply)
+        self.supply = load_supply()
 
     def network(self, second_wire_x):
         boxes = {"m2": [(0, 0, 100000, 2000), (149000, 0, 150200, 1200)],
