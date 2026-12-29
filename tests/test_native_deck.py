@@ -168,7 +168,10 @@ class KltHelpers(unittest.TestCase):
         seeds = []
         for call in invoke.call_args_list:
             command = call.args[0]
-            seeds.append((command[2], command[command.index("--cell-name") + 1],
+            # the MOS come from the caller's klt, the resistors from the pinned later release
+            launcher = command[:command.index("gen")]
+            self.assertEqual(launcher, list(native_deck.RES_KLT) if "res_array" in command else ["klt"])
+            seeds.append((command[len(launcher) + 1], command[command.index("--cell-name") + 1],
                           json.loads(command[command.index("--params") + 1])))
         self.assertEqual(seeds, [
             ("mos_array", "nfet_06v0_w10_l07", native_deck.mos_seed_params("nfet_06v0", 0.7, 10.0, fingers=5)),

@@ -169,6 +169,26 @@ the record's tables mark each miss at its corner):
   threshold-relative delay exists there, and the output still rises 379–424 ns
   after the step. No step lacks a threshold, a rise or data in this record.
 
+## What the capture needs stated (#816)
+
+Three more decks attach the same front end to the committed path. They have
+their own record, rendered by `capture.py`:
+
+```sh
+python3 sim/breakdown-detect/run_experiment.py --only fe_intact,fe_idle,fe_mc --workers 3
+```
+
+| Deck | Stimulus | Reads |
+|---|---|---|
+| `fe_intact` | `PROG_EN` high for 500 ns; the intact cell, and the intact cell beside a 10 kohm, 81.7 kohm or 1 Mohm resistor from its bit line to its plate line | the first and last instant `BD_DET` reads high, and its level over the last 50 ns |
+| `fe_idle` | `PROG_EN` low; the pad at its DC level, or ramping from 0 in the pin rise times of `sim/run3-pad-source-cell` (10 ps .. 5 ns) | any instant `BD_DET` reads high |
+| `fe_mc` | one copy, the cell integrating damage (`dyn=1`), 200 ns of pulse; klt `monte_carlo` draws the breakdown-time quantile and the filament, one request per process bundle | the transition instant, whether `BD_DET` is high after it, and the delay |
+
+All three run over 5 process bundles x 3 temperatures x 3 `VDD` x 5 pad
+voltages with the front-end solver settings above (gmin 1e-12 S, rshunt
+1e13 ohm). Times are stamps kept by unloaded B-sources, so a condition that
+never holds reads 0 and no measurement fails for want of an edge.
+
 ## Results so far
 
 The corrected record covers both decks and all 450 simulated units. Each unit has

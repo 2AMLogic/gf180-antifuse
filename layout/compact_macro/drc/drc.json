@@ -1,0 +1,35 @@
+{
+ "deck": "gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+ "deck_sha256": "e7c7d2597890cfcb4cf0e5312f5652051a119fb3e1cc1772a6e5c04594bc65d8",
+ "deck_vars": {
+  "decks": "all",
+  "threads": "1",
+  "variant": "D"
+ },
+ "declared_categories": 763,
+ "die_level_rule_counts": {},
+ "drawn_rule_counts": {},
+ "elapsed_deck_s": 702,
+ "input_sha256": "fe22ce1023b51f5dfa3c08dd286da0d7b598de01ad8dda1f0fbbe07b4ac2d882",
+ "klayout_cli": "0.30.12",
+ "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+ "pcell_rule_counts": {
+  "CO.4 nfet_10v0_asym": 16,
+  "DF.6_MV nfet_10v0_asym": 2,
+  "DF.6_MV nfet_10v0_asym_w12:m90": 2,
+  "DF.6_MV nfet_10v0_asym_w12:r0": 2,
+  "DF.6_MV nfet_10v0_asym_w4:m90": 2,
+  "DF.6_MV nfet_10v0_asym_w4:r0": 2,
+  "PL.4_MV nfet_10v0_asym": 2,
+  "PL.4_MV nfet_10v0_asym_w12:m90": 2,
+  "PL.4_MV nfet_10v0_asym_w12:r0": 2,
+  "PL.4_MV nfet_10v0_asym_w4:m90": 2,
+  "PL.4_MV nfet_10v0_asym_w4:r0": 2
+ },
+ "rule_counts": {
+  "CO.4": 16,
+  "DF.6_MV": 10,
+  "PL.4_MV": 10
+ },
+ "total_markers": 36
+}

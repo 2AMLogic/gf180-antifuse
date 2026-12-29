@@ -28,6 +28,7 @@ from harness import klt as K  # noqa: E402
 from harness.modload import load_module  # noqa: E402
 
 M = sys.modules.get("sim_bd_model") or load_module(THIS_DIR / "model.py", "sim_bd_model")
+CAPTURE = load_module(THIS_DIR / "capture.py", "sim_bd_capture")
 
 DECKS = ("sig_bl", "sig_pl")
 SECTION = {"sig_bl": 4, "sig_pl": 5}
@@ -819,7 +820,7 @@ def render_front_end(rid, results, prov, note, supersedes):
     out += ["> Every number is conditional on the assumed breakdown model in "
             "`design/breakdown/breakdown_params.spice`. The seven fixed filament draws span "
             "−3σ through +3σ. These are schematic simulations.", ""]
-    for name in M.FE_DECKS:
+    for name in M.FE815_DECKS:
         out += [deck_status(name, results), ""]
     out += front_end_sections(results)
     return "\n".join(out) + "\n"
@@ -932,6 +933,8 @@ def front_end_sections(results):
 
 def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool = True,
            supersedes: str | None = None) -> str:
+    if set(prov["decks"]) <= set(M.CAPTURE_DECKS):
+        return CAPTURE.render(rid, results, prov, note, supersedes, [deck_status(n, results) for n in prov["decks"]])
     has_fe = bool(set(prov["decks"]).intersection(M.FE_DECKS))
     if has_fe and not set(prov["decks"]).intersection(DECKS):
         return render_front_end(rid, results, prov, note, supersedes)
@@ -981,7 +984,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     out += ["", f"**{len(results)} deck(s), {units} simulated units, "
              + ("none carrying an engine diagnostic.**" if not flagged else
                 f"{flagged} carrying an engine diagnostic, each listed above.**")]
-    expected = set(DECKS + M.FE_DECKS) if has_fe else set(DECKS)
+    expected = set(DECKS + M.FE815_DECKS) if has_fe else set(DECKS)
     if not complete or set(results) != expected or any(r.matrix_problem() for r in results.values()):
         out += ["", "This record covers the decks named above only; it is not a complete run of `plan()`."]
     out += measured(prov, params)
@@ -1037,6 +1040,8 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
                 "The preceding sections characterize the leg signature. The following decks attach the "
                 "schematic detector selected in #814 and use the targets in section 6 of "
                 "`spec/breakdown-detect-decision.md`.", "", *front_end_sections(results)]
+    if set(results).intersection(M.CAPTURE_DECKS):
+        out += ["", *CAPTURE.sections(results)]
     return "\n".join(out) + "\n"
 
 

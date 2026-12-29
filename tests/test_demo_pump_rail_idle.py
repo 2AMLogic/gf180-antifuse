@@ -85,7 +85,9 @@ class RailIdleRecord(unittest.TestCase):
     def test_committed_record_matches_renderer_and_provenance(self):
         self.assertEqual(self.rec["schema"], "demo-pump-rail-idle/1")
         self.assertEqual((self.records / f"{ri.RECORD_STEM}.md").read_text(), ri.render_markdown(self.rec))
-        self.assertEqual(self.rec["extracted_analog_sha256"], ri.M.sha256_file(ri.M.DL.EXTRACTED))
+        # The record predates issue #1000's P+ heads: it binds to the extraction it simulated, kept beside it.
+        self.assertEqual(self.rec["extracted_analog_sha256"],
+                         ri.M.sha256_file(self.records / "extracted-analog-23cfc2f2.spice"))
         self.assertEqual(self.rec["staged_input_sha256"]["decks/charge_pump_hv.spice"],
                          ri.M.PUMP_PROVENANCE["sha256"])
         self.assertEqual(self.rec["execution"]["backend"], "batch")

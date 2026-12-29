@@ -31,7 +31,7 @@ devices and the three resistors.
 
 Generated — do not edit:
 
-- `test_path.gds` — top cell `test_path`, 196.78 x 104.00 um on the 1 nm grid.
+- `test_path.gds` — top cell `test_path`, 196.78 x 104.18 um on the 1 nm grid.
 - `reference.spice` — the LVS reference: one flat subcircuit in schematic order.
 - `outline.json` — the rows, the lanes, the pins and a probe point on every net.
 
@@ -49,7 +49,7 @@ fourteen on one line at the top right (`outline.json`, `pins`).
 
 | Row | Devices | Width (um) | Channels |
 |---|---:|---:|---:|
-| `resistor` | 3 | 125.32 | 4 |
+| `resistor` | 3 | 129.76 | 4 |
 | `switch` | 7 | 77.64 | 15 |
 | `logic_b` (the rungs' gates) | 18 | 111.52 | 15 |
 | `logic_a` (the other four gates) | 24 | 148.36 | 19 |
@@ -62,6 +62,8 @@ uv run --no-project --script layout/test_path/generate.py --check    # byte-comp
 The script's PEP-723 header pins `klayout==0.30.13` and
 `klayout-tools==0.9.2`; `--check` regenerates into a scratch directory and
 compares the stream (`gds_helpers.check_stream`) and the two records. The
+resistor seeds come from klayout-tools 0.10.14, which the generator launches
+through `uvx` (`native_deck.RES_KLT`, for the P+ heads). The
 seeds come from `klt gen mos_array` and `res_array` through the shared
 helpers of `layout/native_deck.py` and `layout/gds_helpers.py` (issue #839),
 the ones [`layout/demo_legs`](../demo_legs/README.md) draws through, so both
@@ -76,7 +78,7 @@ blocks parse the netlists, seed their leaves and copy them the same way.
 | Control: the force switch's gate lane cut | The probe fails on exactly `G_T` (two islands); LVS extracts 39 nets against 38 and returns mismatch |
 | Control: the `BTF` and `BLG_I` pin pads bridged | The probe fails on exactly those two pins (one island); LVS 37 against 38, mismatch |
 | Curated deck (`klt drc --deck gf180mcu`) | `clean`, 0 violations (`drc_report.json`) |
-| Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`). A standalone block cannot meet whole-die density; the top-level fill answers them. No geometry rule fires. No waiver is applied. |
+| Native GF180D deck, variant D, all decks, 771 rule categories | 8 markers, all die-level density minimums: `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` (`drc_native_report.json`). A standalone block cannot meet whole-die density; the top-level fill answers them. No geometry rule fires, with all three rungs inside the deck's HRES selector ([coverage census](../README.md#hres-selector-coverage)). No waiver is applied. |
 | Native GF180D LVS (`native_lvs.py`) | Strict match for `test_path`: 52 devices (`nfet_03v3` 21, `pfet_03v3` 21, `nfet_06v0` 7, `ppolyf_u_2k_6p0` 3), 38 nets, 14 pins (`native_results.json`) |
 | Control: the gate lane cut, native deck | `NoMatch`: 49 devices match and 3 do not, 36 nets match and 3 do not |
 | Control: `TS_EN` / `SN_EN` pin texts exchanged, native deck | The circuit still reads `Match` and the same-name pin check rejects it (`TS_EN <-> SN_EN`) |

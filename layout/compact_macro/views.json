@@ -1,0 +1,42 @@
+{
+ "area": {
+  "area_mm2": 12.605134,
+  "area_um2_per_bit": 1119.064,
+  "bits": 11264,
+  "die_reserve_mm2": 1.362,
+  "fits_die_reserve": false,
+  "growth_over_933_mm2": 0.0,
+  "height_um": 2804.55,
+  "periphery_933_outline_mm2": 12.605,
+  "scaled_array_32x32_reference_mm2": 1.872365,
+  "times_die_reserve": 9.255,
+  "times_scaled_reference": 6.732,
+  "width_um": 4494.53
+ },
+ "fill_removal": {
+  "byte_identical": true,
+  "filled_minus_fill_gds_sha256": "94448494048a9bd1d3f1fefde07f59726376a5f6b051d044dbcac8270856611c",
+  "unfilled_gds_sha256": "94448494048a9bd1d3f1fefde07f59726376a5f6b051d044dbcac8270856611c"
+ },
+ "gds_sha256": "9800a9aa99a68b380634a656eca23f98d6ae64f4771609fbe29b7481814c45e2",
+ "stream": {
+  "other_metal_in_pin_openings": 0,
+  "outline_um": [
+   4494.53,
+   2804.55
+  ],
+  "pad_37_0_shapes": 0,
+  "pin_rectangles_on_own_metal": 42,
+  "texts": 42
+ },
+ "text_views": {
+  "bus_names_gds_cdl_to_lef_verilog_liberty": {
+   "A": "A_<i> = A[<i>], i = 0..8",
+   "B": "B_<i> = B[<i>], i = 0..4",
+   "DOUT": "DOUT_<i> = DOUT[<i>], i = 0..21"
+  },
+  "inputs": 19,
+  "outputs": 23,
+  "pins": 42
+ }
+}
