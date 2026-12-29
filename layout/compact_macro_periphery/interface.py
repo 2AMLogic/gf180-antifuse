@@ -14,17 +14,23 @@ Reads both committed streams in the array's coordinates and writes
 - the interface routes that #934 still has to draw are drawn into a scratch
   composite (never into either committed stream), its metal connectivity is
   extracted, and each periphery pin must reach its own array conductor and no
-  other pin's: nothing missing, duplicated or crossed;
-- the clearance from ``VPP`` metal to the 3.3 V pins is measured.
+  other pin's: nothing missing, duplicated or crossed. Both blocks are probed at
+  their labels and again inside themselves, away from the abutment and the
+  added routes, so that the other block's metal cannot stand in for a break;
+- the plan-view clearance from all ``VPP`` metal to each pin's access area (its
+  metal within ``PIN_ACCESS`` of the label) is measured, and must be at least
+  ``VPP_SPACING`` for the logic pins.
 
 ``--composite`` also writes that composite, for a DRC run over both blocks.
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import gzip
 import hashlib
 import json
+import math
 import re
 import sys
 import tempfile
@@ -39,7 +45,17 @@ ROWS, GROUPS, BITS = 64, 8, 22
 ROW_PITCH, COLUMN_PITCH, WORD_PITCH = 25.3, 6.3, 150.4
 WL_TRACK_Y = 19.71                  # um, a word's Metal3 WL track above its row origin
 PL_DROP_X, WL_DROP_X = 3.15, 9.45   # um from a word's origin: where the proposed routes come down
-METALS = {"m1": (34, 0), "v1": (35, 0), "m2": (36, 0), "v2": (38, 0), "m3": (42, 0), "v3": (40, 0), "m4": (46, 0)}
+PL_STRAP_Y = 1.15                   # um, a word's Metal1 plate strap above its row origin
+# Where each block is probed inside itself, away from the abutment and the added routes.
+PERIPHERY_BL_Y = -15.0              # um, the south block's top edge, below the whole array
+PERIPHERY_INSET = 1.0               # um west (east) of a west (east) WL/PL pin, into the slice
+ARRAY_BL_Y = 1612.0                 # um, the far end of a bit line
+ARRAY_FAR_X = 130.0                 # um from a word's origin, the far end of its WL track and PL strap
+PIN_ACCESS = 0.5                    # um: a pin may be connected to this far from its label
+VPP_SPACING = 10.0                  # um, the stated VPP to logic pin clearance (README, OI-1)
+METALS = {"m1": (34, 0), "v1": (35, 0), "m2": (36, 0), "v2": (38, 0), "m3": (42, 0), "v3": (40, 0), "m4": (46, 0),
+          "v4": (41, 0), "m5": (81, 0)}
+FUSETOP = (75, 0)                   # the MIM top plate: a Via4 on it does not reach Metal4
 LABELLED = ("m1", "m2", "m3")
 ARRAY_PIN = re.compile(r"^(WL|PL)_(\d+)_(\d+)$|^BL_(\d+)$|^VB$")
 LOGIC_PIN = re.compile(r"^([AB]_\d+|DOUT_\d+|PROG|RD|BUSY)$")
@@ -180,14 +196,21 @@ def extract(layout):
     """Flat metal-and-via connectivity of a layout (no devices: poly resistors stay open)."""
     layout.flatten(layout.top_cell().cell_index(), -1, True)
     l2n = db.LayoutToNetlist(db.RecursiveShapeIterator(layout, layout.top_cell(), []))
-    regions = {}
-    for name, spec in METALS.items():
-        regions[name] = l2n.make_polygon_layer(layout.layer(*spec), name)
-        l2n.connect(regions[name])
+    regions = {name: l2n.make_polygon_layer(layout.layer(*spec), name) for name, spec in METALS.items()}
+    top_plate = l2n.make_polygon_layer(layout.layer(*FUSETOP), "fusetop")
+    on_plate = regions["v4"] & top_plate
+    regions["v4"] = regions["v4"] - top_plate
+    l2n.register(regions["v4"], "v4_to_m4")
+    l2n.register(on_plate, "v4_to_fusetop")
+    for region in list(regions.values()) + [top_plate, on_plate]:
+        l2n.connect(region)
     order = list(METALS)
     for lower, upper in zip(order, order[1:]):
         l2n.connect(regions[lower], regions[upper])
+    l2n.connect(top_plate, on_plate)
+    l2n.connect(on_plate, regions["m5"])
     l2n.extract_netlist()
+    regions["fusetop"], regions["v4_to_fusetop"] = top_plate, on_plate
     return l2n, regions
 
 
@@ -197,8 +220,31 @@ def probe(l2n, regions, x, y, layer):
     return net
 
 
+def inside_periphery(name, pin):
+    """A point on the periphery's own conductor of an array pin, clear of the array and its routes."""
+    x, y, layer = pin
+    if name == "VB" or name.startswith("BL_"):
+        return x, PERIPHERY_BL_Y, layer
+    return x + (-PERIPHERY_INSET if x < 0 else PERIPHERY_INSET), y, layer
+
+
+def inside_array(name, labelled):
+    """Points on the array's own conductor: every label, and the far end of a WL, PL or BL."""
+    match = ARRAY_PIN.match(name)
+    if match.group(1):
+        net, row, group = match.group(1), int(match.group(2)), int(match.group(3))
+        above, layer = (WL_TRACK_Y, "m3") if net == "WL" else (PL_STRAP_Y, "m1")
+        return labelled + [(group * WORD_PITCH + ARRAY_FAR_X, row * ROW_PITCH + above, layer)]
+    if name == "VB":
+        return labelled              # one label on each word's ring
+    return labelled + [(labelled[0][0], ARRAY_BL_Y, labelled[0][2])]
+
+
 def connectivity(layout, periphery, others, array):
-    """Each periphery array pin meets its own array conductor, and no two pins share a net."""
+    """Each periphery array pin meets its own array conductor, and no two pins share a net.
+
+    ``array`` is {name: [(x, y, layer), ...]}, every label of that name.
+    """
     l2n, regions = extract(layout)
     owner, found = {}, {}
     for name, (x, y, layer) in list(periphery.items()) + list(others.items()):
@@ -208,31 +254,61 @@ def connectivity(layout, periphery, others, array):
         owner[key] = name
         found[name] = net
     for name in array_names():
-        x, y, layer = array[name]
-        key = probe(l2n, regions, x, y, layer).cluster_id
-        require(key == found[name].cluster_id,
-                f"array {name} reaches {owner.get(key, 'no periphery pin')}, not periphery {name}")
+        key = found[name].cluster_id
+        inner = probe(l2n, regions, *inside_periphery(name, periphery[name])).cluster_id
+        require(inner == key, f"periphery {name} is open between its pin and the block")
+        for x, y, layer in inside_array(name, array[name]):
+            reached = probe(l2n, regions, x, y, layer).cluster_id
+            require(reached == key, f"array {name} at ({x}, {y}) reaches "
+                                    f"{owner.get(reached, 'no periphery pin')}, not periphery {name}")
     return l2n, regions, found
 
 
+def array_pins(found):
+    """{name: [(x, y, layer), ...]} of the array's labels: VB once per word, every other name once."""
+    out = {}
+    for name, x, y, layer in found:
+        out.setdefault(name, []).append((x, y, layer))
+    counts = collections.Counter({name: len(points) for name, points in out.items()})
+    wrong = sorted(n for n, c in counts.items() if c != (ROWS * GROUPS if n == "VB" else 1))
+    require(not wrong, f"the array labels {wrong[:4]} {[counts[n] for n in wrong[:4]]} times")
+    return out
+
+
+def polygon_distance(a, b):
+    """Plan-view edge-to-edge distance between two polygons; 0 where they overlap or touch."""
+    if not db.Region(a).interacting(db.Region(b)).is_empty():
+        return 0.0
+
+    def to_segment(p, edge):
+        dx, dy = edge.p2.x - edge.p1.x, edge.p2.y - edge.p1.y
+        t = ((p.x - edge.p1.x) * dx + (p.y - edge.p1.y) * dy) / float(dx * dx + dy * dy or 1)
+        t = max(0.0, min(1.0, t))
+        return math.hypot(p.x - edge.p1.x - t * dx, p.y - edge.p1.y - t * dy)
+
+    return min(to_segment(p, edge) for one, other in ((a, b), (b, a))
+               for corner in one.each_edge() for p in (corner.p1,) for edge in other.each_edge())
+
+
 def vpp_clearance(l2n, regions, found, pins):
-    """Plan-view distance from any VPP metal, on any layer, to each pin's label point."""
+    """Edge-to-edge plan-view distance from all VPP metal, on any layer, to each pin's access area."""
     shapes = db.Region()
     for region in regions.values():
         shapes += l2n.shapes_of_net(found["VPP"], region, True)
     shapes.merge()
-    edges = shapes.edges()
+    half = round(PIN_ACCESS * 1000)
 
     def distance(name):
-        x, y, _ = pins[name]
-        point = db.Point(round(x * 1000), round(y * 1000))
+        x, y, layer = pins[name]
+        px, py = round(x * 1000), round(y * 1000)
+        window = db.Region(db.Box(px - half, py - half, px + half, py + half))
+        access = (l2n.shapes_of_net(found[name], regions[layer], True) & window).merged()
+        require(not access.is_empty(), f"{name} has no metal at its label")
         reach = 1000
         while reach < 10_000_000:
-            near = edges.interacting(db.Region(db.Box(point.x - reach, point.y - reach,
-                                                      point.x + reach, point.y + reach)))
+            near = shapes & db.Region(access.bbox().enlarged(reach, reach))
             if not near.is_empty():
-                best = min(edge.distance_abs(point) if 0 <= edge_projection(edge, point) <= 1
-                           else min(edge.p1.distance(point), edge.p2.distance(point)) for edge in near.each())
+                best = min(polygon_distance(a, b) for a in access.each() for b in near.merged().each())
                 if best <= reach:
                     return round(best / 1000, 3)
             reach *= 2
@@ -242,29 +318,28 @@ def vpp_clearance(l2n, regions, found, pins):
         value, name = min((distance(n), n) for n in names)
         return {"pin": name, "clearance_um": value}
 
-    return {"logic_pins": nearest([n for n in pins if LOGIC_PIN.match(n)]), "VDD_pin": nearest(["VDD"]),
+    logic = nearest([n for n in pins if LOGIC_PIN.match(n)])
+    require(logic["clearance_um"] >= VPP_SPACING,
+            f"VPP is {logic['clearance_um']} um from {logic['pin']}, under {VPP_SPACING} um")
+    return {"pin_access_um": PIN_ACCESS, "logic_pins": logic, "VDD_pin": nearest(["VDD"]),
             "array_side_pins": nearest([n for n in pins if ARRAY_PIN.match(n)])}
 
 
-def edge_projection(edge, point):
-    dx, dy = edge.p2.x - edge.p1.x, edge.p2.y - edge.p1.y
-    return ((point.x - edge.p1.x) * dx + (point.y - edge.p1.y) * dy) / float(dx * dx + dy * dy or 1)
-
-
-def measure(composite_out=None):
-    periphery_layout, array_layout = read(PERIPHERY), read(ARRAY)
+def measure(composite_out=None, periphery_layout=None, array_layout=None):
+    """The record. The layouts default to the committed streams (a test passes damaged ones)."""
+    periphery_layout = periphery_layout or read(PERIPHERY)
+    array_layout = array_layout or read(ARRAY)
     found = labels(periphery_layout)
     names = [n for n, *_ in found]
     require(len(names) == len(set(names)), "the periphery labels a pin twice")
     pins = {n: (x, y, layer) for n, x, y, layer in found}
     periphery = {n: p for n, p in pins.items() if ARRAY_PIN.match(n)}
     others = {n: p for n, p in pins.items() if not ARRAY_PIN.match(n)}
-    array = {}
-    for name, x, y, layer in labels(array_layout):
-        array.setdefault(name, (x, y, layer))      # VB is labelled on every word's ring
+    array = array_pins(labels(array_layout))
     require(sorted(periphery) == sorted(array_names()) == sorted(array), "array-side pin sets differ")
-    comparison = compare(periphery, array)
-    layout = composite(periphery_layout, array_layout, periphery, array)
+    first = {name: points[0] for name, points in array.items()}
+    comparison = compare(periphery, first)
+    layout = composite(periphery_layout, array_layout, periphery, first)
     if composite_out:
         options = db.SaveLayoutOptions()
         options.format = "GDS2"

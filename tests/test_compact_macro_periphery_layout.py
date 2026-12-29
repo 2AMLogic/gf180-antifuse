@@ -192,6 +192,32 @@ class ArrayInterface(unittest.TestCase):
         self.assert_refused("pins missing")
 
 
+class SharedSliceWiring(unittest.TestCase):
+    """One slice cell serves every row and side, so a netlist that differs in one row must be refused."""
+
+    def setUp(self):
+        self.generator = load("generate")
+        netlists = self.generator.read_netlists()
+        cards = {inst: (nodes, model) for inst, nodes, model, _
+                 in self.generator.flatten(netlists, self.generator.TOP)}
+        builder = types.SimpleNamespace(netlists=netlists)
+        self.wiring = {(r, side): self.generator.Builder.slice_nets(builder, r, side, cards)
+                       for r in range(64) for side in (0, 1)}
+
+    def swap(self, key, a, b):
+        nets = self.wiring[key]
+        self.assertNotEqual(nets[a], nets[b])
+        nets[a], nets[b] = nets[b], nets[a]
+
+    def test_committed_netlists_fit_one_slice(self):
+        self.generator.slice_plan(self.wiring)
+
+    def test_swapped_strip_columns_in_one_row(self):
+        self.swap((1, 0), "pd.GSEL_0", "pd.GSEL_1")
+        with self.assertRaisesRegex(ValueError, r"slice \(1, 0\): strip column pd\.GSEL_0"):
+            self.generator.slice_plan(self.wiring)
+
+
 class DeckRunner(unittest.TestCase):
     """verify.py lvs with the deck replaced: what it hashes and what it returns."""
 

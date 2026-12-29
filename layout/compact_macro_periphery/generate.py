@@ -95,7 +95,8 @@ ROW_MARGIN = 1.0       # um between a row and the first track, and the last trac
 MAX_STACK = 6          # resistor bars in one stack
 ANTENNA_RUN = 160.0    # um, the longest unbroken Metal3 track (ANT.16: 400 x a 6 V gate's area)
 JUMP = 1.4             # um, one Metal4 bridge
-VPP_SPACING = 10.0     # um, VPP metal to the logic pins (README, OI-1)
+VPP_SPACING = 10.0     # um, VPP metal to the logic pins' access areas (README, OI-1)
+PIN_ACCESS = 0.5       # um of a pin's metal about its label that #934 may connect to (interface.py)
 
 
 # The well-junction exception: the only diode cards that may go undrawn and unreferenced (README,
@@ -762,6 +763,41 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
     return item
 
 
+def slice_plan(wiring):
+    """(node of each local name, the nets on strip columns, the row select) for the one slice cell.
+
+    ``wiring`` is {(row, side): {local name: netlist net}}. One cell serves every (row, side), so it
+    refuses a netlist the cell cannot carry: ports tied in one slice and not in another, a strip
+    column whose net changes from row to row (the column takes row 0's), or a slice-internal net
+    that another slice also uses.
+    """
+    # Ports that carry one net are one node of the slice; every slice must agree on which do.
+    groups = {}
+    for port, net in wiring[0, 0].items():
+        groups.setdefault(net, []).append(port)
+    node = {port: ports[0] for ports in groups.values() for port in ports}
+    for key, nets in wiring.items():
+        if len(set(nets.values())) != len(groups) or \
+                any(nets[p] != nets[first] for p, first in node.items()):
+            raise ValueError(f"slice {key} is not wired like slice (0, 0)")
+    common = sorted({node[f"pd.{p}"] for p in STRIP_PD_PORTS}
+                    | {node[f"wd0.{p}"] for p in ("VDD", "VSS", "VPP", "CAS")})
+    for (row, side), nets in wiring.items():
+        for port in common:
+            if nets[port] != wiring[0, side][port]:
+                raise ValueError(f"slice {(row, side)}: strip column {port} is {nets[port]}, "
+                                 f"not {wiring[0, side][port]} as in row 0")
+    rowsel = node["pd.ROWSEL"]
+    leaves = set(common) | {rowsel} | {node.get(f"wd{k}.{p}", f"wd{k}.{p}")
+                                       for k in range(4) for p in ("WL", "PL")}
+    users = Counter(net for nets in wiring.values() for net in set(nets.values()))
+    for key, nets in wiring.items():
+        for port, net in nets.items():
+            if node[port] not in leaves and users[net] > 1:
+                raise ValueError(f"slice {key}: {port} stays inside the slice, but other slices use {net}")
+    return node, common, rowsel
+
+
 class Builder:
     def __init__(self, netlists):
         self.netlists = netlists
@@ -876,15 +912,7 @@ class Builder:
         bring WL and PL to their interface pins. The east side places the same cell mirrored.
         """
         wiring = {(r, side): self.slice_nets(r, side, cards) for r in range(ROWS) for side in (0, 1)}
-        # Ports that carry one net are one node of the slice; every slice must agree on which do.
-        groups = {}
-        for port, net in wiring[0, 0].items():
-            groups.setdefault(net, []).append(port)
-        node = {port: ports[0] for ports in groups.values() for port in ports}
-        for key, nets in wiring.items():
-            if len(set(nets.values())) != len(groups) or \
-                    any(nets[p] != nets[first] for p, first in node.items()):
-                raise ValueError(f"slice {key} is not wired like slice (0, 0)")
+        node, common, rowsel = slice_plan(wiring)
 
         def inside(tag, net):
             return node.get(f"{tag}.{net}", f"{tag}.{net}")
@@ -916,9 +944,6 @@ class Builder:
                 jogs.append((net, jx, pin_y, port, k))
         edge = round(x + PITCH * 7 + 1.0, 3)
         # Common nets leave west to the strip's Metal2 columns; ROWSEL's column differs per row.
-        rowsel = node["pd.ROWSEL"]
-        common = sorted({inside("pd", p) for p in STRIP_PD_PORTS} | {node["wd0.VDD"], node["wd0.VSS"],
-                                                                      node["wd0.VPP"], node["wd0.CAS"]})
         columns = [n for n in common if wiring[0, 0][n] != "VPP"]
         first = -1.5 - PITCH * ROWS
         column_x = {n: round(first - PITCH * i, 3) for i, n in enumerate(columns)}
@@ -995,7 +1020,8 @@ class Builder:
         self.note("compact_south", south.box[2] - south.box[0], south.box[3] - south.box[1])
 
         bus_y = round(y_off + south.box[1] - 4.0, 3)     # the VPP bus, under the south block's cells
-        bottom = round(bus_y - VPP_SPACING - 0.5, 3)     # the logic pins' edge, VPP_SPACING below the bus
+        # the logic pins' edge: the access area above it still clears the bus by VPP_SPACING
+        bottom = round(bus_y - VPP_SPACING - PIN_ACCESS - 0.5, 3)
         rows_top = round(ROWS * ROW_PITCH, 3)
 
         def column(x, y0, y1):

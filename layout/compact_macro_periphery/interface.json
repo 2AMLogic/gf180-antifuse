@@ -104,7 +104,7 @@
   "shorts": 0
  },
  "frame": "array coordinates, no rotation or mirroring of either stream",
- "periphery_gds_sha256": "600e20c720ebe95cc18ac48f3d448c3dece1c77fc397efbef978f39d7fc208c4",
+ "periphery_gds_sha256": "bd96627ad1fd81ed103c29681f3ec0c87a5a1de75a35abcc4b0244d710ec1d34",
  "routes_left_to_934": {
   "BL_and_VB": "none: the periphery's Metal2 stubs overlap the array's metal",
   "PL": "512 Metal4 routes from the pin to the word, a via stack onto the Metal1 plate strap",
@@ -112,16 +112,17 @@
  },
  "vpp_clearance": {
   "VDD_pin": {
-   "clearance_um": 19.1,
+   "clearance_um": 18.6,
    "pin": "VDD"
   },
   "array_side_pins": {
-   "clearance_um": 41.01,
+   "clearance_um": 40.51,
    "pin": "WL_0_0"
   },
   "logic_pins": {
    "clearance_um": 10.35,
    "pin": "A_0"
-  }
+  },
+  "pin_access_um": 0.5
  }
 }

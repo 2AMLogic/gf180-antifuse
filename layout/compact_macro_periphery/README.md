@@ -9,7 +9,7 @@ The periphery of [`compact_periphery.spice`](../../design/netlists/compact_perip
 - the **native GF180D LVS is a strict match** and the stock DRC deck returns
   **no marker on geometry this repository draws** (the decks are not clean:
   see [DRC](#drc));
-- the outline is **4494.53 × 2804.05 µm (12.60 mm²)**, 10.65 mm² without the
+- the outline is **4494.53 × 2804.55 µm (12.61 mm²)**, 10.65 mm² without the
   array's footprint. That is 48 % of the 26.23 mm² of the PR #997 layout, and
   still many times the die's 1.362 mm² reserve. #930 owns the outline decision.
 
@@ -48,9 +48,12 @@ is one slice cell, placed 128 times.
 
 [`interface.py`](interface.py) reads both streams, pairs every pin by name and
 refuses a wrong pitch, offset or group order. It then draws the routes listed
-below into a scratch composite, extracts the metal connectivity and requires
-each periphery pin to reach its own array conductor and no other pin's: 1,201
-matched, no short, no open. `VB` is the shared substrate return. No periphery
+below into a scratch composite, extracts the metal connectivity (Metal1 to
+Metal5; a Via4 on a FuseTop stops at the plate) and requires each periphery pin
+to reach its own array conductor and no other pin's: 1,201 matched, no short,
+no open. Both blocks are also probed inside themselves, away from the abutment
+and the added routes, and all 512 labelled `VB` rings are probed, so one
+block's metal cannot hide a break in the other's. `VB` is the shared substrate return. No periphery
 device touches it, so its pin is a Metal2 stub that abuts the array's trunk.
 
 The array's word and plate lines are local to each word, so a pin at the edge
@@ -75,9 +78,9 @@ Measured from the stream by [`measure.py`](measure.py).
 | --- | ---: |
 | Row slices, west and east, routing included | 5.317 |
 | South block, routing included | 5.181 |
-| Strips, interface margins, `VPP` bus, logic stubs, empty corners | 0.151 |
+| Strips, interface margins, `VPP` bus, logic stubs, empty corners | 0.153 |
 | Array footprint inside the U (not periphery) | 1.954 |
-| **Outline** (4494.53 × 2804.05 µm) | **12.603** |
+| **Outline** (4494.53 × 2804.55 µm) | **12.605** |
 | For comparison: the PR #997 outline, which held no array (4670.5 × 5615.95 µm) | 26.229 |
 
 | Block | One cell (µm) | Count | Total (mm²) | PR #997 total (mm²) |
@@ -202,19 +205,26 @@ the pump. §6 does not fix `VDD` and `VSS`.
 
 ### `VPP` to 3.3 V pin spacing (OI-1)
 
-**Stated: at least 10 µm between `VPP` metal and any logic pin.** Measured on
-the extracted `VPP` net, all layers, in plan view: **10.35 µm** to the nearest
-logic pin (`A_0`), 19.1 µm to the `VDD` pin and 41 µm to the nearest array-side
-pin. At the top of the quoted range, 8.75 V, 10 µm is under 1 V/µm (0.01
-MV/cm), two orders of magnitude or more below the MV/cm fields at which
-inter-metal oxides break down. The PDK's metal rules do not depend on voltage
-and give no figure, so this is an engineering margin, not a foundry rule. It
-costs a 10.5 µm band along the south edge. #934 should keep it in the macro.
+**Stated: at least 10 µm between `VPP` metal and any logic pin's access
+area.** The access area is the pin's metal within 0.5 µm of its label: for a
+logic pin, the southernmost 0.5 µm of its Metal2 stub. **#934 must connect to a
+logic pin there, from the south, and draw nothing on the stub further north.**
+`interface.py` measures edge to edge, in plan view, from the whole extracted
+`VPP` net (Metal1 to Metal5) to each access area, and refuses less than 10 µm
+for a logic pin: **10.35 µm** to the nearest logic pin (`A_0`), 18.6 µm to the
+`VDD` pin and 40.51 µm to the nearest array-side pin. At the top of the quoted
+range, 8.75 V, 10 µm is under 1 V/µm (0.01 MV/cm), two orders of magnitude or
+more below the MV/cm fields at which inter-metal oxides break down. The PDK's
+metal rules do not depend on voltage and give no figure, so this is an
+engineering margin, not a foundry rule. It costs an 11 µm band along the south
+edge.
 
-The figure covers pins only. `VPP` reaches the east slices by a Metal3 bus
-under the south block, which the logic pins' Metal2 stubs cross one dielectric
-below, and the cascode bias by the south block's routing. Inside the block `VPP` wires also run beside other nets at the routing
-space (0.3 µm or so, about 0.3 MV/cm).
+**The figure does not cover the stubs north of the access areas.** They are
+internal wiring at 3.3 V, and they pass under the Metal3 `VPP` bus: the stub
+carrying `A_0` overlaps it by 0.3 × 0.3 µm in plan view, one dielectric apart.
+`VPP` reaches the east slices by that bus and the cascode bias by the south
+block's routing. Inside the block `VPP` wires also run beside other nets at the
+routing space (0.3 µm or so, about 0.3 MV/cm).
 
 ## Inputs that can still move
 
@@ -234,10 +244,11 @@ From the repository root, with the pinned `open_pdks` under `PDK_ROOT` and a
 d=layout/compact_macro_periphery
 uv run --no-project --script $d/generate.py --check      # under 1 minute
 uv run --no-project --script $d/measure.py --check
-uv run --no-project --script $d/interface.py --check     # about 1 minute
+uv run --no-project --script $d/interface.py --check     # about 2 minutes
 uv run --no-project --script $d/verify.py drc --output $d/drc   # about 6 minutes
 uv run --no-project --script $d/verify.py lvs --output $d/lvs   # about 15 minutes
 uv run --no-project --script $d/interface.py --composite /tmp/composite.gds
 uv run --no-project --script $d/verify.py drc --gds /tmp/composite.gds --top compact_interface --output $d/drc/interface
-python3 -m unittest tests/test_compact_macro_periphery_layout.py
+python3 -m unittest discover -s tests -p 'test_compact_macro_periphery_layout.py'
+uv run --no-project --with klayout==0.30.13 python -m unittest tests/test_compact_macro_periphery_interface.py
 ```
