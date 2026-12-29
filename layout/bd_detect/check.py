@@ -1,0 +1,170 @@
+# /// script
+# dependencies = ["klayout==0.30.13", "klayout-tools==0.9.2"]
+# ///
+"""Verify the routed breakdown-detect front end: a physical probe and LVS fault controls.
+
+The physical probe (KLayout LayoutToNetlist over the Metal1-Metal5 stack)
+follows the metal of outline.json: every net's probe points sit on one metal
+island, no two nets share one, and each of the six pin texts sits on its own
+net's island. A Via4 on a MIM top plate (FuseTop) stops at the plate.
+
+LVS against the block's reference is run intact and on two faults made by
+editing top-level Metal2: one `cmp` riser removed, and two neighbouring pin
+stubs bridged. Either must fail both oracles.
+
+    uv run --no-project --script layout/bd_detect/check.py      # PDK_ROOT set
+"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import klayout.db as db
+
+HERE = Path(__file__).resolve().parent
+LAYOUT = HERE.parent
+KLT = Path(sys.executable).with_name("klt")
+TOP = "bd_detect"
+M2, TEXT, VIA4, FUSETOP = 36, 10, 41, 75
+# Populations of the block's reference: nets, devices (series segments counted) and pins.
+NETS, DEVICES, PINS = 78, 101, 6
+CUT_NET = "cmp"
+sys.path.insert(0, str(LAYOUT))
+from gds_helpers import metal_stack_graph, write_gds  # noqa: E402
+from native_deck import run_klt_lvs  # noqa: E402
+
+
+def outline():
+    return json.loads((HERE / "outline.json").read_text())
+
+
+def bridged_pins():
+    """The two pins whose stubs stand closest in x."""
+    order = sorted(outline()["pins"].items(), key=lambda p: p[1][0])
+    a, b = min(zip(order, order[1:]), key=lambda pair: pair[1][1][0] - pair[0][1][0])
+    return sorted((a[0], b[0]))
+
+
+def probe(layout):
+    """(island, texts) over the committed or a faulted stream; the layout is flattened here."""
+    top = layout.cell(TOP)
+    top.flatten(-1, True)
+    plates = db.Region(top.begin_shapes_rec(layout.layer(FUSETOP, 0)))
+    vias = db.Region(top.begin_shapes_rec(layout.layer(VIA4, 0))).outside(plates)
+    top.shapes(layout.layer(VIA4, 0)).clear()
+    top.shapes(layout.layer(VIA4, 0)).insert(vias)
+    _, _, island = metal_stack_graph(layout, top)
+    texts = {t.string: t for t in db.Texts(top.shapes(layout.layer(M2, TEXT))).each()}
+    return island, texts
+
+
+def expect_probe(layout, fault=None):
+    """The connectivity rules; `fault` names the control that must break one of them."""
+    island, texts = probe(layout)
+    o = outline()
+
+    def cluster(x, y):
+        return island(M2, db.Point(round(x / layout.dbu), round(y / layout.dbu)))
+
+    net_islands = {net: {cluster(x, y) for x, y in points} for net, points in o["probes"].items()}
+    split = sorted(net for net, found in net_islands.items() if len(found) != 1)
+    owners = {}
+    for net, found in net_islands.items():
+        for one in found:
+            owners.setdefault(one, []).append(net)
+    shorts = sorted({net for nets in owners.values() if len(nets) > 1 for net in nets})
+    failed = []
+    if split:
+        failed.append(f"nets on more than one island: {split}")
+    if shorts:
+        failed.append(f"nets shorted: {shorts}")
+    if sorted(texts) != sorted(o["pins"]) or any(
+            island(M2, db.Point(texts[n].x, texts[n].y)) != cluster(*o["pins"][n]) for n in texts):
+        failed.append("a pin text is missing or off its net")
+    if fault is None:
+        if failed:
+            raise ValueError("Physical probe failed: " + "; ".join(failed))
+        return f"{len(net_islands)} nets each on one island, {len(texts)} pins each on their net"
+    if fault == "riser_cut":
+        if split != [CUT_NET] or len(failed) != 1:
+            raise ValueError(f"The riser cut did not split exactly {CUT_NET}: {failed}")
+        return f"fails as it must: {CUT_NET} on two islands"
+    if fault == "pin_bridge":
+        a, b = bridged_pins()
+        if shorts != [a, b] or len(failed) != 1:
+            raise ValueError(f"The pin bridge did not short exactly {a} and {b}: {failed}")
+        return f"fails as it must: {a} and {b} on one island"
+
+
+def fault_copy(kind, out):
+    """The committed stream with one top-level Metal2 edit."""
+    layout = db.Layout()
+    layout.read(str(HERE / f"{TOP}.gds"))
+    top = layout.cell(TOP)
+    metal = layout.layer(M2, 0)
+    o = outline()
+
+    def point(x, y):
+        return db.Point(round(x / layout.dbu), round(y / layout.dbu))
+
+    if kind == "riser_cut":
+        at = point(*o["probes"][CUT_NET][0])
+        victims = [s for s in top.shapes(metal).each() if s.bbox().contains(at)]
+        if not victims:
+            raise ValueError(f"No top-level Metal2 at {at}")
+        for shape in victims:
+            top.shapes(metal).erase(shape)
+    elif kind == "pin_bridge":
+        a, b = bridged_pins()
+        (x0, y0), (x1, _) = o["pins"][a], o["pins"][b]
+        top.shapes(metal).insert(db.Box(point(min(x0, x1), y0 - 0.15), point(max(x0, x1), y0 + 0.15)))
+    else:
+        raise ValueError(kind)
+    write_gds(layout, out)
+
+
+def expect_lvs(report, fault):
+    counts = report["counts"]
+    paired = {(p["layout"], p["reference"]) for p in report["net_correspondence"] if p["pin"]}
+    if fault is None:
+        ports = (HERE / "reference.spice").read_text().splitlines()[0].split()[2:]
+        if (report["status"] != "match" or report["error_count"]
+                or any(set(counts[k].values()) != {n} for k, n in (("nets", NETS), ("devices", DEVICES), ("pins", PINS)))
+                or paired != {(n, n) for n in ports}):
+            raise ValueError(f"Incomplete comparison: {counts} {sorted(paired)}")
+        return f"match, {NETS}/{NETS} nets, {DEVICES}/{DEVICES} devices, {PINS}/{PINS} same-named pins"
+    if report["status"] != "mismatch" or not report["error_count"]:
+        raise ValueError(f"The {fault} was not rejected: {report['status']} {counts}")
+    expected = NETS + 1 if fault == "riser_cut" else NETS - 1
+    if counts["nets"]["layout"] != expected:
+        raise ValueError(f"The {fault} did not change the net count by one: {counts}")
+    return f"mismatch rejected ({counts['nets']['layout']} layout nets against {counts['nets']['reference']})"
+
+
+def lvs(gds, work):
+    return run_klt_lvs(KLT, HERE / "lvs_request.json", gds, HERE / "reference.spice", work,
+                       expected_exit=(0, 3))
+
+
+def read(path):
+    layout = db.Layout()
+    layout.read(str(path))
+    return layout
+
+
+def main():
+    gds = HERE / f"{TOP}.gds"
+    print(f"Intact physical probe: {expect_probe(read(gds))}")
+    print(f"Intact LVS: {expect_lvs(lvs(gds, Path(tempfile.mkdtemp())), None)}")
+    committed = json.loads((HERE / "lvs_report.json").read_text())
+    if committed["status"] != "match" or committed["error_count"]:
+        raise ValueError("The committed LVS report is not a match")
+    for kind in ("riser_cut", "pin_bridge"):
+        work = Path(tempfile.mkdtemp())
+        fault = work / f"{kind}.gds"
+        fault_copy(kind, fault)
+        print(f"{kind}: probe {expect_probe(read(fault), kind)}; LVS {expect_lvs(lvs(fault, work), kind)}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,101 @@
+.subckt bd_detect PROG_EN RB_TOP BL VDD VSS BD_DET
+XRTP1_0 RB_TOP RTP1_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_1 RTP1_1 RTP1_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_2 RTP1_2 RTP1_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_3 RTP1_3 RTP1_4 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_4 RTP1_4 RTP1_5 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_5 RTP1_5 RTP1_6 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_6 RTP1_6 RTP1_7 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP1_7 RTP1_7 mp VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_0 mp RTP2_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_1 RTP2_1 RTP2_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_2 RTP2_2 RTP2_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_3 RTP2_3 RTP2_4 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_4 RTP2_4 RTP2_5 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_5 RTP2_5 RTP2_6 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_6 RTP2_6 RTP2_7 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTP2_7 RTP2_7 sdp VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRBP_0 sdp RBP_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.76u m=1
+XRBP_1 RBP_1 RBP_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.76u m=1
+XRBP_2 RBP_2 RBP_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.755u m=1
+XRBP_3 RBP_3 swp VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.755u m=1
+XMXSWP swp PROG_EN VSS VSS nfet_10v0_asym L=0.6u W=20u nf=2 m=1
+XRTN1_0 BL RTN1_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_1 RTN1_1 RTN1_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_2 RTN1_2 RTN1_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_3 RTN1_3 RTN1_4 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_4 RTN1_4 RTN1_5 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_5 RTN1_5 RTN1_6 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_6 RTN1_6 RTN1_7 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN1_7 RTN1_7 mn VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_0 mn RTN2_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_1 RTN2_1 RTN2_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_2 RTN2_2 RTN2_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_3 RTN2_3 RTN2_4 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_4 RTN2_4 RTN2_5 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_5 RTN2_5 RTN2_6 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_6 RTN2_6 RTN2_7 VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRTN2_7 RTN2_7 sdn VSS ppolyf_u_2k_6p0 r_width=1u r_length=53.735u m=1
+XRBN_0 sdn RBN_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=55.91u m=1
+XRBN_1 RBN_1 RBN_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=55.91u m=1
+XRBN_2 RBN_2 RBN_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=55.905u m=1
+XRBN_3 RBN_3 swn VSS ppolyf_u_2k_6p0 r_width=1u r_length=55.905u m=1
+XMXSWN swn PROG_EN VSS VSS nfet_10v0_asym L=0.6u W=20u nf=2 m=1
+XMINP s1 sdp tail VSS nfet_10v0_asym L=0.6u W=4u nf=1 m=1
+XMINN s2 sdn tail VSS nfet_10v0_asym L=0.6u W=4u nf=1 m=1
+XMTAIL tail vb VSS VSS nfet_06v0 L=5u W=6u nf=1 m=1
+XMPM1 s1 s1 VDD VDD pfet_03v3 L=1u W=5u nf=1 m=1
+XMPM2 s2 s1 VDD VDD pfet_03v3 L=1u W=5u nf=1 m=1
+XMPG s3 s2 VDD VDD pfet_03v3 L=1u W=5u nf=1 m=1
+XMNL s3 vb VSS VSS nfet_03v3 L=2u W=1u nf=1 m=1
+XMNC cmp s3 VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPC cmp s3 VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPS vbias penb VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XRBIAS_0 vb RBIAS_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=44.21u m=1
+XRBIAS_1 RBIAS_1 RBIAS_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=44.21u m=1
+XRBIAS_2 RBIAS_2 RBIAS_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=44.21u m=1
+XRBIAS_3 RBIAS_3 vbias VSS ppolyf_u_2k_6p0 r_width=1u r_length=44.21u m=1
+XMNB vb vb VSS VSS nfet_03v3 L=2u W=1u nf=1 m=1
+XMNI penb PROG_EN VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPI penb PROG_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XRBL_0 blkc RBL_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=58.61u m=1
+XRBL_1 RBL_1 RBL_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=58.61u m=1
+XRBL_2 RBL_2 RBL_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=58.605u m=1
+XRBL_3 RBL_3 PROG_EN VSS ppolyf_u_2k_6p0 r_width=1u r_length=58.605u m=1
+XCBL blkc VDD cap_mim_2f0_m2m3_noshield c_width=5u c_length=5u m=1
+XMBR blkc penb VSS VSS nfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNR vb penb VSS VSS nfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNB1 blk1 blkc VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPB1 blk1 blkc VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNB2 blk blk1 VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPB2 blk blk1 VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPD1a nand3 cmp VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPD1b nand3 blk VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPD1c nand3 PROG_EN VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMND1a nand3 cmp D1_m1 VSS nfet_03v3 L=0.28u W=3u nf=1 m=1
+XMND1b D1_m1 blk D1_m2 VSS nfet_03v3 L=0.28u W=3u nf=1 m=1
+XMND1c D1_m2 PROG_EN VSS VSS nfet_03v3 L=0.28u W=3u nf=1 m=1
+XMND2 dec nand3 VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPD2 dec nand3 VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMHS hld nand3 VDD VDD pfet_03v3 L=0.28u W=4u nf=1 m=1
+XRHL_0 VSS RHL_1 VSS ppolyf_u_2k_6p0 r_width=1u r_length=41.37u m=1
+XRHL_1 RHL_1 RHL_2 VSS ppolyf_u_2k_6p0 r_width=1u r_length=41.37u m=1
+XRHL_2 RHL_2 RHL_3 VSS ppolyf_u_2k_6p0 r_width=1u r_length=41.37u m=1
+XRHL_3 RHL_3 RHL_4 VSS ppolyf_u_2k_6p0 r_width=1u r_length=41.37u m=1
+XRHL_4 RHL_4 RHL_5 VSS ppolyf_u_2k_6p0 r_width=1u r_length=41.365u m=1
+XRHL_5 RHL_5 hld VSS ppolyf_u_2k_6p0 r_width=1u r_length=41.365u m=1
+XCHL hld VSS cap_mim_2f0_m2m3_noshield c_width=25u c_length=10u m=1
+XMHR hld penb VSS VSS nfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNH1 hld1 hld VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPH1 hld1 hld VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNH2 hold hld1 VSS VSS nfet_03v3 L=0.28u W=1u nf=1 m=1
+XMPH2 hold hld1 VDD VDD pfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPG1a G1_pm dec VDD VDD pfet_03v3 L=0.28u W=4u nf=1 m=1
+XMPG1b n1 hold G1_pm VDD pfet_03v3 L=0.28u W=4u nf=1 m=1
+XMNG1a n1 dec VSS VSS nfet_03v3 L=0.28u W=2u nf=1 m=1
+XMNG1b n1 hold VSS VSS nfet_03v3 L=0.28u W=2u nf=1 m=1
+XMPG2a G2_pm n1 VDD VDD pfet_03v3 L=0.28u W=8u nf=1 m=1
+XMPG2b BD_DET penb G2_pm VDD pfet_03v3 L=0.28u W=8u nf=1 m=1
+XMNG2a BD_DET n1 VSS VSS nfet_03v3 L=0.28u W=4u nf=1 m=1
+XMNG2b BD_DET penb VSS VSS nfet_03v3 L=0.28u W=4u nf=1 m=1
+.ends

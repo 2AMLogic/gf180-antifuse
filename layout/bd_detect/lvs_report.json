@@ -1,0 +1,735 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/bd_detect/bd_detect.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/bd_detect/reference.spice",
+    "scope": "repo"
+  },
+  "top": "bd_detect",
+  "reference_top": "BD_DETECT",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": "gf180mcu",
+    "device_map": {
+      "ppolyf_u_2k_6p0": {
+        "kind": "resistor",
+        "class": "ppolyf_u_2k"
+      },
+      "cap_mim_2f0_m2m3_noshield": {
+        "kind": "capacitor",
+        "class": "cap_mim_2f0_m4m5_noshield"
+      }
+    }
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": true,
+    "flatten_reference": true,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "cap_mim_2f0_m4m5_noshield",
+      "device_kind": "capacitor",
+      "layout_devices": 2,
+      "reference_devices": 2,
+      "compared": [],
+      "not_compared": [
+        {
+          "parameter": "C",
+          "reason": "placeholder_value"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "ppolyf_u_2k",
+      "device_kind": "resistor",
+      "layout_devices": 54,
+      "reference_devices": 54,
+      "compared": [],
+      "not_compared": [
+        {
+          "parameter": "R",
+          "reason": "placeholder_value"
+        },
+        {
+          "parameter": "L",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "W",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatch_count": 5,
+  "error_count": 0,
+  "category_counts": {
+    "device.geometry_not_compared": 2,
+    "device.placeholder_value": 2,
+    "topology": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 78,
+      "reference": 78,
+      "matched": 78
+    },
+    "devices": {
+      "layout": 101,
+      "reference": 101,
+      "matched": 101
+    },
+    "pins": {
+      "layout": 6,
+      "reference": 6,
+      "matched": 6
+    }
+  },
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "bjt",
+    "cap_mim_2f0_m4m5_noshield",
+    "cap_nmos_03v3",
+    "cap_nmos_03v3_dn",
+    "cap_pmos_03v3",
+    "cap_pmos_03v3_dn",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_dn",
+    "cap_pmos_06v0",
+    "cap_pmos_06v0_dn",
+    "cap_nmos_03v3_b",
+    "cap_pmos_03v3_b",
+    "cap_nmos_06v0_b",
+    "cap_pmos_06v0_b",
+    "resistor",
+    "diode_nd2ps_06v0",
+    "diode_pd2nw_06v0"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.13",
+    "netgen_binary": null,
+    "layout_sha256": "090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
+    "reference_sha256": "2a15afc0b8354c76bc9066972ab30a3a812daf10f2fbbb5301f6d541d15762cd",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "2k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": true
+      },
+      "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
+    },
+    "input": {
+      "content_hash": "sha256:090ed44bc3d0a56ff759ac544deb32b071eff30c6c95b2bb6e9c544a6a3093ae",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": true
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'cap_mim_2f0_m4m5_noshield' is a capacitor class, whose ['A', 'P'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this capacitor's geometry could differ between the two sides by any amount and this run would still report 'match'. No parameter of this class was compared at all: the remaining parameter(s) were separately excluded from this run (see the device.placeholder_value/device.parameter_excluded entries), so the two sides were paired on topology alone. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "cap_mim_2f0_m4m5_noshield"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "capacitor",
+        "compared_parameters": [],
+        "not_compared_parameters": [
+          "A",
+          "P"
+        ],
+        "layout_devices": 2,
+        "reference_devices": 2
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'ppolyf_u_2k' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. No parameter of this class was compared at all: the remaining parameter(s) were separately excluded from this run (see the device.placeholder_value/device.parameter_excluded entries), so the two sides were paired on topology alone. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "ppolyf_u_2k"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "resistor",
+        "compared_parameters": [],
+        "not_compared_parameters": [
+          "A",
+          "L",
+          "P",
+          "W"
+        ],
+        "layout_devices": 54,
+        "reference_devices": 54
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.placeholder_value",
+      "severity": "warning",
+      "description": "reference device class 'CAP_MIM_2F0_M4M5_NOSHIELD' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'C' value is the literal 0 placeholder on all 2 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'C' was therefore excluded from this compare on both sides (layout: 2 instance(s), C 5.4516000000000005e-14..5.141809999999999e-13) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'C' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "CAP_MIM_2F0_M4M5_NOSHIELD"
+      },
+      "property": null,
+      "details": {
+        "parameter": "C",
+        "device_kind": "capacitor",
+        "reference_devices": 2,
+        "layout_devices": 2,
+        "layout_values": [
+          5.4516000000000005e-14,
+          5.141809999999999e-13
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.placeholder_value",
+      "severity": "warning",
+      "description": "reference device class 'PPOLYF_U_2K' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 54 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 54 instance(s), R 82730..117220) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "PPOLYF_U_2K"
+      },
+      "property": null,
+      "details": {
+        "parameter": "R",
+        "device_kind": "resistor",
+        "reference_devices": 54,
+        "layout_devices": 54,
+        "layout_values": [
+          82730.0,
+          82740.0,
+          88420.0,
+          107470.0,
+          107510.0,
+          107520.0,
+          111810.0,
+          111820.0,
+          117210.0,
+          117220.0
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'bjt'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "bjt"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "BD_DET",
+      "reference": "BD_DET",
+      "pin": true
+    },
+    {
+      "layout": "BL",
+      "reference": "BL",
+      "pin": true
+    },
+    {
+      "layout": "\\$72",
+      "reference": "BLK",
+      "pin": false
+    },
+    {
+      "layout": "\\$71",
+      "reference": "BLK1",
+      "pin": false
+    },
+    {
+      "layout": "\\$57",
+      "reference": "BLKC",
+      "pin": false
+    },
+    {
+      "layout": "\\$70",
+      "reference": "CMP",
+      "pin": false
+    },
+    {
+      "layout": "\\$64",
+      "reference": "D1_M1",
+      "pin": false
+    },
+    {
+      "layout": "\\$73",
+      "reference": "D1_M2",
+      "pin": false
+    },
+    {
+      "layout": "\\$74",
+      "reference": "DEC",
+      "pin": false
+    },
+    {
+      "layout": "\\$66",
+      "reference": "G1_PM",
+      "pin": false
+    },
+    {
+      "layout": "\\$68",
+      "reference": "G2_PM",
+      "pin": false
+    },
+    {
+      "layout": "\\$62",
+      "reference": "HLD",
+      "pin": false
+    },
+    {
+      "layout": "\\$75",
+      "reference": "HLD1",
+      "pin": false
+    },
+    {
+      "layout": "\\$76",
+      "reference": "HOLD",
+      "pin": false
+    },
+    {
+      "layout": "\\$20",
+      "reference": "MN",
+      "pin": false
+    },
+    {
+      "layout": "\\$18",
+      "reference": "MP",
+      "pin": false
+    },
+    {
+      "layout": "\\$67",
+      "reference": "N1",
+      "pin": false
+    },
+    {
+      "layout": "\\$77",
+      "reference": "NAND3",
+      "pin": false
+    },
+    {
+      "layout": "\\$78",
+      "reference": "PENB",
+      "pin": false
+    },
+    {
+      "layout": "PROG_EN",
+      "reference": "PROG_EN",
+      "pin": true
+    },
+    {
+      "layout": "\\$48",
+      "reference": "RBIAS_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$50",
+      "reference": "RBIAS_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$51",
+      "reference": "RBIAS_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$58",
+      "reference": "RBL_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$61",
+      "reference": "RBL_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$63",
+      "reference": "RBL_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$42",
+      "reference": "RBN_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$44",
+      "reference": "RBN_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$46",
+      "reference": "RBN_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$40",
+      "reference": "RBP_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$43",
+      "reference": "RBP_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$45",
+      "reference": "RBP_3",
+      "pin": false
+    },
+    {
+      "layout": "RB_TOP",
+      "reference": "RB_TOP",
+      "pin": true
+    },
+    {
+      "layout": "\\$49",
+      "reference": "RHL_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$52",
+      "reference": "RHL_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$53",
+      "reference": "RHL_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$55",
+      "reference": "RHL_4",
+      "pin": false
+    },
+    {
+      "layout": "\\$59",
+      "reference": "RHL_5",
+      "pin": false
+    },
+    {
+      "layout": "\\$4",
+      "reference": "RTN1_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$7",
+      "reference": "RTN1_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$11",
+      "reference": "RTN1_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$13",
+      "reference": "RTN1_4",
+      "pin": false
+    },
+    {
+      "layout": "\\$17",
+      "reference": "RTN1_5",
+      "pin": false
+    },
+    {
+      "layout": "\\$16",
+      "reference": "RTN1_6",
+      "pin": false
+    },
+    {
+      "layout": "\\$21",
+      "reference": "RTN1_7",
+      "pin": false
+    },
+    {
+      "layout": "\\$23",
+      "reference": "RTN2_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$26",
+      "reference": "RTN2_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$31",
+      "reference": "RTN2_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$30",
+      "reference": "RTN2_4",
+      "pin": false
+    },
+    {
+      "layout": "\\$33",
+      "reference": "RTN2_5",
+      "pin": false
+    },
+    {
+      "layout": "\\$36",
+      "reference": "RTN2_6",
+      "pin": false
+    },
+    {
+      "layout": "\\$38",
+      "reference": "RTN2_7",
+      "pin": false
+    },
+    {
+      "layout": "\\$2",
+      "reference": "RTP1_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$6",
+      "reference": "RTP1_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$10",
+      "reference": "RTP1_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$12",
+      "reference": "RTP1_4",
+      "pin": false
+    },
+    {
+      "layout": "\\$15",
+      "reference": "RTP1_5",
+      "pin": false
+    },
+    {
+      "layout": "\\$14",
+      "reference": "RTP1_6",
+      "pin": false
+    },
+    {
+      "layout": "\\$19",
+      "reference": "RTP1_7",
+      "pin": false
+    },
+    {
+      "layout": "\\$22",
+      "reference": "RTP2_1",
+      "pin": false
+    },
+    {
+      "layout": "\\$25",
+      "reference": "RTP2_2",
+      "pin": false
+    },
+    {
+      "layout": "\\$29",
+      "reference": "RTP2_3",
+      "pin": false
+    },
+    {
+      "layout": "\\$28",
+      "reference": "RTP2_4",
+      "pin": false
+    },
+    {
+      "layout": "\\$32",
+      "reference": "RTP2_5",
+      "pin": false
+    },
+    {
+      "layout": "\\$35",
+      "reference": "RTP2_6",
+      "pin": false
+    },
+    {
+      "layout": "\\$37",
+      "reference": "RTP2_7",
+      "pin": false
+    },
+    {
+      "layout": "\\$56",
+      "reference": "S1",
+      "pin": false
+    },
+    {
+      "layout": "\\$9",
+      "reference": "S2",
+      "pin": false
+    },
+    {
+      "layout": "\\$65",
+      "reference": "S3",
+      "pin": false
+    },
+    {
+      "layout": "\\$41",
+      "reference": "SDN",
+      "pin": false
+    },
+    {
+      "layout": "\\$39",
+      "reference": "SDP",
+      "pin": false
+    },
+    {
+      "layout": "\\$34",
+      "reference": "SWN",
+      "pin": false
+    },
+    {
+      "layout": "\\$8",
+      "reference": "SWP",
+      "pin": false
+    },
+    {
+      "layout": "\\$60",
+      "reference": "TAIL",
+      "pin": false
+    },
+    {
+      "layout": "\\$47",
+      "reference": "VB",
+      "pin": false
+    },
+    {
+      "layout": "\\$54",
+      "reference": "VBIAS",
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "reference": "VDD",
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "reference": "VSS",
+      "pin": true
+    }
+  ]
+}

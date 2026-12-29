@@ -104,6 +104,15 @@
       "bbox_um": [5.23, 2.75, 5.65, 3.17],
       "readme_quote": "gate pad (x DX+0.43..DX+0.85, y 2.75..3.17)",
       "quote_values": {"bottom": 1, "top": 3}
+    },
+    {
+      "id": "bd-detect-footprint",
+      "cell": "bd_detect",
+      "subcell": "bd_detect_outline",
+      "layer": "0/0",
+      "role": "block-footprint",
+      "bbox_um": [-9.49, 0.0, 189.68, 73.5],
+      "readme_quote": "block of 199.17 x 73.50 um under the 15,000 um² budget"
     }
   ]
 }
