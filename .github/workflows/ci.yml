@@ -145,3 +145,10 @@ jobs:
           uv run --no-project --script layout/test_path/generate.py --check
           uv run --no-project --script layout/test_path/check.py
           python3 -I layout/test_path/pad_table.py --check
+
+      - name: Check the breakdown-detect front end
+        run: |
+          source design/lib-pdk-root.sh
+          export PDK_ROOT="$(resolve_pdk_root gf180mcuD)"
+          uv run --no-project --script layout/bd_detect/generate.py --check
+          uv run --no-project --script layout/bd_detect/check.py
