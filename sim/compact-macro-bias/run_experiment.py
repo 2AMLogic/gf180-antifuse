@@ -2,10 +2,8 @@
 
 import argparse
 import itertools
-import json
 import math
 import os
-import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -583,23 +581,10 @@ def run(benches=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None):
     env = sim_env(paths)
     rid = report.allocate_record_id(HERE, HERE)
     root = HERE / ".work" / rid
-    provenance = {
-        "run": rid,
-        "backend": backend,
-        "benches": benches,
-        "temperatures_c": temperatures,
-        "revision": paths.revision,
-        "variant_dir": str(paths.variant_dir),
-        "models": {
-            f.name: deck_runner.sha256(f)
-            for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)
-        },
-        "dirty": report.git_is_dirty(HERE),
-        "driver": deck_runner.sha256(Path(__file__)),
-        "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
-    }
-    print(f"Run {rid}", flush=True)
-    report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
+    deck_runner.write_run_provenance(
+        root, HERE, Path(__file__), paths,
+        {"benches": benches, "temperatures_c": temperatures},
+    )
     deadline = time.monotonic() + submit_budget_s
 
     def campaign(job):

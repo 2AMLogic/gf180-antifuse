@@ -815,7 +815,7 @@ class FleetCampaign(unittest.TestCase):
         with (
             mock.patch.object(bias, "HERE", Path(tmp)),
             mock.patch.object(bias.pdk, "resolve_pdk", return_value=paths),
-            mock.patch.object(bias.subprocess, "check_output", return_value="klt"),
+            mock.patch.object(deck_runner.subprocess, "check_output", return_value="klt"),
             mock.patch.object(
                 klt,
                 "run_klt",

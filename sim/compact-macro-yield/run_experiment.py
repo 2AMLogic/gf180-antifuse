@@ -14,8 +14,6 @@ every probability is arithmetic on the assumed constants of
 
 import argparse
 import itertools
-import json
-import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -204,26 +202,12 @@ def run(kinds=KINDS, submit_budget_s=SUBMIT_BUDGET_S, temperatures=None):
     env = bench.sim_env(paths)
     rid = report.allocate_record_id(HERE, HERE)
     root = HERE / ".work" / rid
-    provenance = {
-        "run": rid,
-        "backend": backend,
-        "benches": kinds,
-        "temperatures_c": temperatures,
-        "revision": paths.revision,
-        "variant_dir": str(paths.variant_dir),
-        "models": {
-            f.name: deck_runner.sha256(f)
-            for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)
-        },
-        "params": deck_runner.sha256(PARAMS),
-        "dirty": report.git_is_dirty(HERE),
-        "driver": deck_runner.sha256(Path(__file__)),
-        "disturb_driver": deck_runner.sha256(Path(disturb.__file__)),
-        "bias_driver": deck_runner.sha256(Path(bench.__file__)),
-        "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
-    }
-    print(f"Run {rid}", flush=True)
-    report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
+    deck_runner.write_run_provenance(
+        root, HERE, Path(__file__), paths,
+        {"benches": kinds, "temperatures_c": temperatures},
+        input_hashes={"params": deck_runner.sha256(PARAMS)},
+        parent_drivers={"disturb_driver": Path(disturb.__file__), "bias_driver": Path(bench.__file__)},
+    )
     deadline = time.monotonic() + submit_budget_s
 
     def campaign(job):

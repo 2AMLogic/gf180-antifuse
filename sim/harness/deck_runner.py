@@ -55,7 +55,8 @@ the runner can select their stored reports without rebuilding the deck.
 
 Outside that family, the compact macro drivers (``sim/compact-macro-bias``,
 ``-disturb``, ``-yield`` and ``-read``) stage one directory ``<kind>-<process>``
-at a time and share two write-once policies here. ``submit_and_persist`` sends
+at a time and share two write-once policies here. They and
+``sim/compact-macro-periphery`` open a run with ``write_run_provenance``. ``submit_and_persist`` sends
 one staged request to the fleet: the campaign's absolute deadline, the capacity
 wait and retry budget, the refusal marker and the save-before-grade order live
 here, and each driver passes its own ``SUBMIT_ERROR`` name. ``finalize_stopped``
@@ -166,6 +167,35 @@ def provenance(runner, pdk, *extra, decks, issue=None) -> str:
         "inputs": input_hashes(runner, pdk, names), "decks": names,
         **runner.provenance_extras(pdk, *extra),
     }, indent=2, sort_keys=True) + "\n"
+
+
+def write_run_provenance(root: Path, here: Path, driver: Path, paths, selection: dict, *,
+                         input_hashes: dict | None = None, parent_drivers: dict | None = None) -> None:
+    """Write a compact macro run's ``provenance.json``, announcing the run id first.
+
+    ``root`` is the run directory, named by the run id; ``here`` the tree
+    checked for uncommitted changes and ``driver`` the submitting script;
+    ``paths`` the resolved PDK. ``selection`` is what the driver chose to run
+    and ``input_hashes`` the extra files it hashed, both recorded in the given
+    order, as is ``parent_drivers`` (``{recorded key: script}``). A missing
+    ``klt`` or an existing file raises: there is no fallback version here,
+    unlike ``provenance``.
+    """
+    record = {
+        "run": root.name,
+        "backend": "batch",
+        **selection,
+        "revision": paths.revision,
+        "variant_dir": str(paths.variant_dir),
+        "models": {f.name: sha256(f) for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)},
+        **(input_hashes or {}),
+        "dirty": R.git_is_dirty(here),
+        "driver": sha256(driver),
+        **{key: sha256(path) for key, path in (parent_drivers or {}).items()},
+        "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
+    }
+    print(f"Run {root.name}", flush=True)
+    R.write_once(root / "provenance.json", json.dumps(record, indent=2))
 
 
 # ---------------------------------------------------------------------------
