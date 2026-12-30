@@ -24,9 +24,7 @@ Stdlib only (klt is the only external tool; set KLT to override its path).
 
 The library itself lives in the siblings model.py (constants, request/bench
 builders, analysis and statistics) and render.py (the record renderers);
-this file is the CLI driver and re-exports their surface, so loading
-run_experiment.py as a library (as the tests do)
-keeps every attribute unchanged.
+this file is the CLI driver.
 """
 
 from __future__ import annotations
@@ -46,7 +44,7 @@ sys.path.insert(0, str(SIM_DIR))
 
 from harness import evidence_store as ES  # noqa: E402
 from harness import klt as K  # noqa: E402
-from harness.modload import facade_hooks, load_module  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
 
@@ -58,10 +56,6 @@ M = load_module(THIS_DIR / "model.py", "sim_prl_model")
 RENDER = load_module(THIS_DIR / "render.py", "sim_prl_render")
 
 WORK = THIS_DIR / ".work"          # git-ignored scratch (host-specific paths)
-
-
-# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
 # ---------------------------------------------------------------------------

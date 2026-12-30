@@ -41,20 +41,11 @@ from harness.modload import load_module  # noqa: E402
 RUNNERS = (
     ("array-slice-bench", "sim/array-slice-bench/run_bench.py", ("M", "RENDER")),
     ("cell-breakdown-model", "sim/cell-breakdown-model/run_experiment.py", ("M", "BIAS", "DECKS", "RENDER")),
-    ("demo-legs-post-layout", "sim/demo-legs-post-layout/run_experiment.py", ("M", "DECKS", "RENDER")),
     ("demo-pump-integration", "sim/demo-pump-integration/run_experiment.py", ("M", "DECKS", "RENDER")),
     ("klt-campaign", "sim/cell-device-characterization/klt/run_klt_campaign.py", ("M", "RENDER")),
-    ("post-layout-campaign", "sim/cell-device-characterization/klt/post-layout/run_post_layout_campaign.py",
-     ("M", "RENDER")),
     ("characterization-report", "sim/characterization-report/build_report.py", ("M", "LOADERS", "RENDER")),
-    ("hv-pad-protection", "sim/hv-pad-protection/run_experiment.py", ("M", "RENDER")),
-    ("integrated-transition", "sim/integrated-transition/run_bench.py", ("RENDER",)),
     ("program-bias-scheme", "sim/program-bias-scheme/run_experiment.py", ("M", "RENDER")),
-    ("program-read-legs", "sim/program-read-legs/run_experiment.py", ("M", "RENDER")),
-    ("programming-yield", "sim/programming-yield/run_experiment.py", ("M", "RENDER")),
     ("run3-pad-source-cell", "sim/run3-pad-source-cell/run_experiment.py", ("M", "DECKS", "RENDER")),
-    ("run3-test-path", "sim/run3-test-path/run_experiment.py", ("M", "DECKS", "RENDER")),
-    ("breakdown-detect", "sim/breakdown-detect/run_experiment.py", ("M", "DECKS", "RENDER")),
 )
 
 

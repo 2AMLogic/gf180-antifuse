@@ -5,7 +5,7 @@ The per-bench record sections (`render_prog`, `render_read`, `render_excl`),
 the per-corner tables and the full record (`render`) from the `klt sim`
 reports, shaped by model.py's `corners_of` and analysed by its `analyze_*`
 helpers. Imports one-way from model.py (loaded via harness.modload under the
-fixed unique name, reusing the copy the CLI facade already loaded); nothing in
+fixed unique name, reusing the copy the CLI already loaded); nothing in
 model.py imports this module. Model constants and helpers are read live
 through `M.` at call time.
 """

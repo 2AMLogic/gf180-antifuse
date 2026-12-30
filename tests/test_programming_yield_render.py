@@ -4,7 +4,7 @@ The three-module split (#466 / PR #467) left the record renderer without a
 committed check: the ephemeral before/after render diff used as the split's
 acceptance gate left nothing behind, and records/*.md are frozen evidence
 produced by older code, so they cannot serve as golden files directly. These
-tests load the runner facade with harness.modload (as
+tests load the runner with harness.modload (as
 tests/test_program_bias_render.py does), render two saved runs from
 sim/programming-yield/corners/ and compare the full Markdown record against
 committed golden fixtures under tests/fixtures/render/ (test artifacts, not
@@ -33,8 +33,8 @@ def _load():
 
 
 RE = _load()
-BY_N = {c.n: c for c in RE.CHAR.CANDIDATES}
-PARAMS, _ERR = RE.CHECK.parse_params((RE.BD_DIR / "breakdown_params.spice").read_text())
+BY_N = {c.n: c for c in RE.M.CHAR.CANDIDATES}
+PARAMS, _ERR = RE.M.CHECK.parse_params((RE.M.BD_DIR / "breakdown_params.spice").read_text())
 CORNERS = ROOT / "sim" / "programming-yield" / "corners"
 C1_RID = "20261013-200244-7932822"
 C3_RID = "20261013-200250-7932822"
@@ -43,13 +43,13 @@ FROZEN = time.struct_time((2026, 11, 22, 12, 34, 56, 6, 326, 0))
 
 
 def _render(cand_n: int, rid: str) -> tuple[str, dict | None, dict]:
-    """Load and render one saved run through the runner facade, clock frozen."""
+    """Load and render one saved run through the runner's siblings, clock frozen."""
     with mock.patch.dict(RE.M.PARAMS, PARAMS), \
          mock.patch.object(RE.RENDER, "stored_bd_record", return_value=STORED_BD[cand_n]), \
          mock.patch("time.gmtime", return_value=FROZEN):
-        groups, readtab, rerr = RE.load_run(BY_N[cand_n], rid, base_dir=CORNERS / rid)
-        out = RE.render_record(BY_N[cand_n], rid, groups, readtab, rerr, PARAMS, False,
-                               RE.I_BOUND_DEFAULT, 100, None, None)
+        groups, readtab, rerr = RE.M.load_run(BY_N[cand_n], rid, base_dir=CORNERS / rid)
+        out = RE.RENDER.render_record(BY_N[cand_n], rid, groups, readtab, rerr, PARAMS, False,
+                               RE.M.I_BOUND_DEFAULT, 100, None, None)
     return out, readtab, groups
 
 
@@ -68,21 +68,6 @@ class GoldenRecord(unittest.TestCase):
         self.assertIn("read decision: NOT EVALUATED for Candidate 3", out)
         self.assertIn("**upper bounds** on a full read-decision yield", out)
         self.assertNotIn("Programmed-read table", out)
-
-
-class FacadeSurface(unittest.TestCase):
-    def test_facade_resolves_pre_split_surface(self):
-        self.assertIs(RE.load_run, RE.M.load_run)
-        self.assertIs(RE.render_record, RE.RENDER.render_record)
-        self.assertIs(RE.I_BOUND_DEFAULT, RE.M.I_BOUND_DEFAULT)
-        self.assertIs(RE.PARAMS, RE.M.PARAMS)
-
-    def test_params_mutation_reads_through_facade_and_is_restored(self):
-        self.assertNotIn("probe", RE.PARAMS)
-        with mock.patch.dict(RE.M.PARAMS, {"probe": {"value": 1.0}}):
-            self.assertIn("probe", RE.PARAMS)
-            self.assertEqual(RE.PARAMS["probe"], {"value": 1.0})
-        self.assertNotIn("probe", RE.PARAMS)
 
 
 if __name__ == "__main__":

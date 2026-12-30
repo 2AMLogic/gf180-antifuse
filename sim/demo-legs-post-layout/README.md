@@ -223,8 +223,7 @@ sim/demo-legs-post-layout/
   model.py            library: bench constants, extraction resolver, corner grading and analysis
   benches.py          library: SPICE deck and `klt sim` request builders
   render.py           library: Markdown record and table renderers
-  run_experiment.py   CLI driver (probe, run, resume, render-only); library facade re-exporting
-                      model.py + benches.py + render.py; stdlib only
+  run_experiment.py   CLI driver (probe, run, resume, render-only); stdlib only
   records/, corners/  written by each run (append-only)
   .work/              git-ignored local probe debris with host paths
 ```

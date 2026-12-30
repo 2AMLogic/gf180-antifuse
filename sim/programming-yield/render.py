@@ -7,7 +7,7 @@ record under records/: the provenance header and success criteria, the
 execution job list, the programmed-read table, the per-sizing yield tables,
 the worst-corner table, the sampler check and the access-path current
 distribution. Imports one-way from model.py (loaded via harness.modload
-under its fixed unique name, reusing the copy the CLI facade already
+under its fixed unique name, reusing the copy the CLI already
 loaded); nothing in model.py imports this module.
 """
 

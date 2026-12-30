@@ -6,7 +6,7 @@ and the table builders they share) is kept apart from the disk writes in
 ``write_records``. Each of the seven Markdown table blocks is built once per
 record (``build_blocks``) and reused by the record and the per-region
 measurement view. The CLI driver, ``klt sim`` orchestration and slice grading
-stay in run_bench.py, which re-exports this surface.
+stay in run_bench.py.
 """
 
 from __future__ import annotations

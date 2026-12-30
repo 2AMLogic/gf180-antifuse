@@ -14,7 +14,7 @@ class BreakdownParamReaders(unittest.TestCase):
     def setUpClass(cls):
         oxide = load_module(ROOT / "scripts/breakdown_oxide_model.py", "breakdown_oxide_model")
         pad = load_module(ROOT / "sim/hv-pad-protection/run_experiment.py", "hv_pad_run")
-        cls.readers = {"oxide": oxide.read_params, "pad": pad.read_params}
+        cls.readers = {"oxide": oxide.read_params, "pad": pad.M.read_params}
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -8,9 +8,7 @@ Report validation (``dut_error`` pins a report to the leg's DUT by sha256,
 ``runs/<run-id>/summary.json`` (one row per cell, per metric, per leg, at the
 single bound corner -- nothing is averaged). The Markdown README renderer is the
 sibling render.py; the CLI entry point is run_post_layout_campaign.py, which
-loads this module (and render.py) via harness.modload and re-exports this
-surface, so consumers keep loading run_post_layout_campaign as the library (the
-tests do). render.py imports one-way from this module; nothing here imports it
+loads this module (and render.py) via harness.modload. render.py imports one-way from this module; nothing here imports it
 or the CLI.
 
 Report decoding (``load_report``, ``ioff_points``, ``ron_points``, ``meas``) and

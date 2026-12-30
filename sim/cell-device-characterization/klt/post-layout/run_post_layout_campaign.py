@@ -28,9 +28,7 @@ directories under `runs/` are the append-only evidence).
 
 The library itself lives in the sibling model.py (report validation, metric
 decoding and `collect`) and render.py (the results README); this file is the
-submission/CLI driver and re-exports their surface, so loading
-run_post_layout_campaign.py as a library (as the tests do) keeps every
-attribute unchanged.
+submission/CLI driver.
 """
 
 from __future__ import annotations
@@ -49,15 +47,11 @@ sys.path.insert(0, str(REPO / "sim"))
 
 from harness import report as R  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
-from harness.modload import facade_hooks, load_module  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 RK = load_module(KLT / "run_klt_campaign.py", "run_klt_campaign")
 M = load_module(HERE / "model.py", "sim_cdc_klt_postlayout_model")
 RENDER = load_module(HERE / "render.py", "sim_cdc_klt_postlayout_render")
-
-
-# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
 
 
 RUNS_DIR = HERE / "runs"
@@ -90,16 +84,6 @@ def submit_all(rundir: Path, parallel: int, only_missing: bool = False) -> None:
     RK.submit_jobs(rundir, jobs, parallel, submit_one, only_missing=only_missing)
 
 
-def render_readme(summary: dict, *, timestamp: str | None = None,
-                  status_fn=None) -> str:
-    """render.py's renderer, with `body_bias_status` read off this facade's
-    namespace when it has been patched there (as before the split); an explicit
-    `status_fn` wins."""
-    if status_fn is None:
-        status_fn = globals().get("body_bias_status", M.body_bias_status)
-    return RENDER.render_readme(summary, timestamp=timestamp, status_fn=status_fn)
-
-
 def write_summary(rundir: Path, summary: dict) -> Path:
     """Write the summary without ever overwriting evidence.
 
@@ -122,7 +106,7 @@ def write_summary(rundir: Path, summary: dict) -> Path:
 def ingest(rundir: Path) -> None:
     summary = M.collect(rundir)
     write_summary(rundir, summary)
-    (HERE / "README.md").write_text(render_readme(summary))
+    (HERE / "README.md").write_text(RENDER.render_readme(summary))
     for n in M.PROBE_ORDER:
         c = summary["cells"][str(n)]
         print(f"c{n}: ioff {NF.sci(c['ioff']['schematic'])} -> {NF.sci(c['ioff']['extracted'])} A; "

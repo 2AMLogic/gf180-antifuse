@@ -5,7 +5,7 @@ The deck bodies (`prog_body`, `read_body`, `excl_body`) built on the deck copy
 of the extraction, the per-bench `klt sim` requests (`make_request`) and the
 deck files rendered for submission (`deck_files`). Imports one-way from
 model.py (loaded via harness.modload under its fixed unique name, reusing the
-copy the CLI facade already loaded); nothing in model.py imports this module.
+copy the CLI already loaded); nothing in model.py imports this module.
 Model constants are read live through `M.` at call time.
 """
 

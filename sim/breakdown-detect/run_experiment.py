@@ -40,9 +40,7 @@ Full record on the batch fleet (never a local grid):
 
 The library itself lives in the siblings model.py (constants, the settling
 and separation rules, saved-report loaders), benches.py (deck and request
-builders) and render.py (the record renderer); this file is the CLI driver
-and re-exports their surface, so loading run_experiment.py as a library keeps
-every attribute unchanged.
+builders) and render.py (the record renderer); this file is the CLI driver.
 
 stdlib only; needs `klt` on PATH and a gf180mcuD install the PDK resolver
 finds (sim/harness/pdk.py).
@@ -67,7 +65,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness import deck_runner as DR  # noqa: E402
 from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
-from harness.modload import facade_hooks, load_module  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
 # bare `import`, which under python3 -I has no script dir on sys.path and
@@ -77,9 +75,6 @@ M = load_module(THIS_DIR / "model.py", "sim_bd_model")
 DECKS = load_module(THIS_DIR / "benches.py", "sim_bd_benches")
 RENDER = load_module(THIS_DIR / "render.py", "sim_bd_render")
 
-
-# Library surface of model.py/benches.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
 
 # This module is the deck-runner's view of the experiment: sim/harness/deck_runner.py
 # reads M, DECKS, RENDER, THIS_DIR and REPO_ROOT through it and calls the hooks below.

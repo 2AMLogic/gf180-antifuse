@@ -5,7 +5,7 @@ results README.
 ``render_readme`` produces the text of ``post-layout/README.md`` (rewritten by
 the latest ingest; the run directories under ``runs/`` are the append-only
 evidence). Imports one-way from model.py (loaded via harness.modload under its
-fixed unique name, reusing the copy the CLI facade already loaded); nothing in
+fixed unique name, reusing the copy the CLI already loaded); nothing in
 model.py imports this module.
 """
 

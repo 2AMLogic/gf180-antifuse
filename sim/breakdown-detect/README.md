@@ -340,13 +340,13 @@ sim/breakdown-detect/
   model.py              library: bench constants, the observables, the settling and separation rules, saved-report loaders
   benches.py            library: deck and `klt sim` request builders, the netlist snapshot
   render.py             library: the record renderer
-  run_experiment.py     CLI driver; re-exports the library modules (stdlib only)
+  run_experiment.py     CLI driver (stdlib only)
   netlist-snapshots/    frozen DUT sources per record
   records/              append-only summaries
 ```
 
 `model.py`, `benches.py` and `render.py` import one-way (model first) and are
-loaded by `run_experiment.py` through `harness.modload.facade_hooks` under
+loaded by `run_experiment.py` through `harness.modload.load_module` under
 fixed `sys.modules` names. `model.py` imports `sim/run3-pad-source-cell` as a
 library (the drawn geometry, the `pad` decks' PVT matrix and timing, the
 filament quantiles), so those are identical by construction. Offline tests:

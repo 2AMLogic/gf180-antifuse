@@ -6,8 +6,7 @@ terminal resolution (the deck copy of the extraction), and the pure per-corner
 grading and analysis. The SPICE deck and `klt sim` request builders live in
 the sibling benches.py, the Markdown record renderers in render.py. The CLI
 entry point is run_experiment.py, which loads this module (and benches.py,
-render.py) via harness.modload and re-exports this surface, so consumers keep
-loading run_experiment.py as the library. benches.py and render.py import
+render.py) via harness.modload. benches.py and render.py import
 one-way from this module; nothing here imports them or the CLI.
 
 stdlib only; the harness (sim/harness) and sim/cell-breakdown-model are used

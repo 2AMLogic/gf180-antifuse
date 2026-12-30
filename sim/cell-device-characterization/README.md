@@ -282,7 +282,7 @@ sim/cell-device-characterization/
                                (runs/<run-id>/summary.json)
   klt/post-layout/render.py    library: the results README (render_readme)
   klt/post-layout/run_post_layout_campaign.py   CLI driver: submits through run_klt_campaign.py's shared helpers,
-                               ingests through model.py + render.py; library facade re-exporting both
+                               ingests through model.py + render.py
   testbench/, corners/, netlist-snapshots/, records/   legacy harness evidence and every record (append-only);
                                klt records are records/<run-id>-c<N>.md (access bench) and <run-id>-c<N>-cv.md (C-V)
 ```

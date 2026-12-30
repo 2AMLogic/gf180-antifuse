@@ -1,8 +1,6 @@
-"""Facade and offline rendering tests for sim/integrated-transition (issues #524, #690).
+"""Offline rendering tests for sim/integrated-transition (issues #524, #690).
 
-render.py holds the Markdown/CSV renderers; run_bench.py is the CLI facade
-re-exporting it through ``__getattr__`` / ``__dir__`` only -- the CLI
-qualifies its own calls ``RENDER.*`` and re-binds nothing eagerly (#690).
+run_bench.py is the CLI; render.py holds the Markdown/CSV renderers.
 The rendering test re-grades the committed report archives offline (no
 simulator) and checks the rendered text is byte-identical to the committed
 measurement files.
@@ -25,11 +23,6 @@ IT = ROOT / "sim" / "integrated-transition"
 RB = load_module(IT / "run_bench.py", "it_facade_run_bench")
 RID = "20261016-054944-66fb0003"
 
-# The render.py names the CLI re-bound eagerly before #690: each must still
-# resolve, now read through the facade.
-EAGER_ALIASES = {"summary_lines": "RENDER", "write_records": "RENDER"}
-
-
 def _row_cells(line):
     """Cells of a GFM table row, split on unescaped pipes only."""
     parts = [p.strip() for p in re.split(r"(?<!\\)\|", line)]
@@ -40,33 +33,12 @@ def _row_cells(line):
     return parts
 
 
-class Facade(unittest.TestCase):
-    def test_dir_lists_render_and_facade_names(self):
-        d = dir(RB)
-        for n in ("table_armed", "csv_rows", "render_record", "render_measurement_md", "write_records",
-                  "CHECKS", "STATEMENT", "main", "grade_slice", "compact", "RENDER"):
-            self.assertIn(n, d, n)
-
+class DeadCode(unittest.TestCase):
     def test_dead_code_is_gone(self):
         self.assertFalse(hasattr(RB, "sub_name"))
-        self.assertNotIn("report_paths", inspect.signature(RB.write_records).parameters)
+        self.assertNotIn("report_paths", inspect.signature(RB.RENDER.write_records).parameters)
         self.assertNotIn("hashlib", (IT / "run_bench.py").read_text())
         self.assertNotIn("defaultdict", (IT / "analyze.py").read_text())
-
-
-class NoEagerRebindings(unittest.TestCase):
-    def test_sibling_surface_is_read_through_not_rebound(self):
-        self.assertEqual(len(EAGER_ALIASES), 2)
-        for name, src in EAGER_ALIASES.items():
-            with self.subTest(name=name):
-                self.assertNotIn(name, vars(RB), f"{name} is eagerly re-bound again")
-                self.assertIn(name, dir(RB))
-                self.assertIs(getattr(RB, name), getattr(getattr(RB, src), name))
-
-    def test_make_bench_stays_bound_directly(self):
-        # analyze.py is not a facade_hooks source, so B = A.B is a real binding
-        # the CLI needs (RB.B would not resolve through __getattr__).
-        self.assertIs(RB.B, RB.A.B)
 
 
 class DroppedParameters(unittest.TestCase):
@@ -76,13 +48,13 @@ class DroppedParameters(unittest.TestCase):
 
 class TableShape(unittest.TestCase):
     def test_table_pulse_header_escapes_abs_value_pipes(self):
-        header, delim = RB.table_pulse([])[:2]
+        header, delim = RB.RENDER.table_pulse([])[:2]
         self.assertEqual(len(_row_cells(header)), len(_row_cells(delim)))
         self.assertEqual(header.count("max \\|avg\\| (A)"), 2)
         self.assertNotIn("max |avg|", header)
 
     def test_every_table_block_header_matches_its_delimiter_row(self):
-        for name, lines in RB.build_blocks([], {}).items():
+        for name, lines in RB.RENDER.build_blocks([], {}).items():
             with self.subTest(block=name):
                 self.assertEqual(len(_row_cells(lines[0])), len(_row_cells(lines[1])))
 
@@ -97,14 +69,14 @@ class JobProvenance(unittest.TestCase):
         ):
             with self.subTest(report=path):
                 comp = RB.compact(json.loads(path.read_text()))
-                self.assertEqual(RB.jobs_lines({"slice_i_ii": {("typical", "A"): comp}}),
+                self.assertEqual(RB.RENDER.jobs_lines({"slice_i_ii": {("typical", "A"): comp}}),
                                  ["- `slice_i_ii` / `typical` / tier A: " + expected])
 
     def test_zero_jobs_keeps_coverage_and_engine(self):
         comp = RB.compact(json.loads(REPORT_09.read_text()))
         for remote in (None, {"fleet": [], "job_id": "unused"}, {"fleet": [None]}):
             with self.subTest(remote=remote):
-                lines = RB.jobs_lines({"slice_i_ii": {("ss", "B"): {**comp, "remote": remote}}})
+                lines = RB.RENDER.jobs_lines({"slice_i_ii": {("ss", "B"): {**comp, "remote": remote}}})
                 self.assertEqual(lines, ["- `slice_i_ii` / `ss` / tier B: 45 units (pass 6, fail 0, error 39, "
                                          "inconclusive 0); 0 job(s) (details unavailable); engine ngspice 47"])
 
@@ -120,12 +92,12 @@ class OfflineRender(unittest.TestCase):
             rows += r
             RB.A.merge_stress(stress, st)
             bad += b
-        blocks = RB.build_blocks(rows, stress)
+        blocks = RB.RENDER.build_blocks(rows, stress)
         meas = ROOT / "measurements" / "integrated-transition"
-        self.assertEqual(RB.render_measurement_md(RID, blocks), (meas / f"{RID}.md").read_text())
-        self.assertEqual("\n".join(RB.csv_rows(rows)) + "\n", (meas / f"{RID}.csv").read_text())
+        self.assertEqual(RB.RENDER.render_measurement_md(RID, blocks), (meas / f"{RID}.md").read_text())
+        self.assertEqual("\n".join(RB.RENDER.csv_rows(rows)) + "\n", (meas / f"{RID}.csv").read_text())
         n_units = sum(len(c["points"]) for cs in comps.values() for c in cs.values())
-        rec = RB.render_record(RID, blocks, n_units, len(rows), bad, True,
+        rec = RB.RENDER.render_record(RID, blocks, n_units, len(rows), bad, True,
                                dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), "0" * 12, comps)
         self.assertIn(f"# Record {RID}", rec)
         saved = (IT / "records" / f"{RID}.md").read_text()
@@ -133,7 +105,7 @@ class OfflineRender(unittest.TestCase):
                          [line for line in saved.splitlines() if " job(s) " in line])
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
-            RB.write_records(RID, rows, stress, comps, bad, True, dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc),
+            RB.RENDER.write_records(RID, rows, stress, comps, bad, True, dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc),
                              "0" * 12, repo=td, here=td / "sim")
             self.assertEqual((td / "sim" / "records" / f"{RID}.md").read_text(), rec)
 
