@@ -70,21 +70,6 @@ def read_provenance(root):
     return provenance
 
 
-def diagnostics(result):
-    """``{corner key: [codes]}`` for every corner with an engine warning or error."""
-    out = {}
-    for c in result["corners"]:
-        codes = [
-            f"{d.get('code')} ({d.get('severity')})"
-            for d in c.get("diagnostics") or []
-            if d.get("severity") in ("warning", "error")
-        ]
-        if c["status"] != "pass" or codes:
-            supply = c["supply_v"]
-            out[(c["process"], c["temperature_c"], supply["vdd"], supply["vamp"])] = codes or [c["status"]]
-    return out
-
-
 def load(root, paths, stopped=False):
     """Every bench's corner rows, with the decks regenerated and the reports' hashes checked."""
     provenance = read_provenance(root)
@@ -125,7 +110,7 @@ def load(root, paths, stopped=False):
                 versions.add(env["engine_version"])
             hashes[d.name] = (env["netlist_sha256"], deck_runner.sha256(d / "report.json.gz"))
             results[kind].extend(bench.grade(request, result, provenance["backend"]))
-            found = diagnostics(result)
+            found = report.corner_diagnostics(result)
             if found:
                 warnings[d.name] = found
     return provenance, results, sorted(versions), hashes, warnings
@@ -410,14 +395,6 @@ def extrema(pairs, select=lambda r: True, value=lambda r: r):
     return (min(vals, key=lambda x: x[0])[1], max(vals, key=lambda x: x[0])[1])
 
 
-def stored_objects(manifest, repo_root, objects):
-    return (
-        f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
-        "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
-        + "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
-    )
-
-
 def record_body(text):
     """A committed record without the raw-files footer that publication appended."""
     return text.split("\n[Stored objects](")[0]
@@ -430,7 +407,7 @@ def publish(content, path, run_id, root, repo_root):
     """
     objects = evidence_store.publish_run(HERE.name, run_id, root, repo_root)
     manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
-    report.write_once(path, content + stored_objects(manifest, repo_root, objects))
+    report.write_once(path, content + report.stored_objects(manifest, repo_root, objects))
 
 
 def recover(run_id, repo_root, paths):
@@ -443,7 +420,7 @@ def recover(run_id, repo_root, paths):
     with tempfile.TemporaryDirectory() as tmp:
         root = evidence_store.fetch_run(HERE.name, run_id, repo_root, dest=Path(tmp) / run_id)
         content = render(*load(root, paths), params())
-    return content + stored_objects(manifest, repo_root, json.loads(manifest.read_text())["entries"])
+    return content + report.stored_objects(manifest, repo_root, json.loads(manifest.read_text())["entries"])
 
 
 CORNER_COLUMNS = (

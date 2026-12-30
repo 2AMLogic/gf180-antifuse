@@ -266,3 +266,26 @@ def load_deck_reports(res, bdir: Path, rows_of, *, suffixes: Iterable[str] = (""
                          **extras(None)})
         res.status = "submit-error"
     return res
+
+
+def stored_objects(manifest, repo_root, objects):
+    return (
+        f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
+        "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
+        + "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
+    )
+
+
+def corner_diagnostics(result):
+    """``{corner key: [codes]}`` for every corner with an engine warning or error."""
+    out = {}
+    for c in result["corners"]:
+        codes = [
+            f"{d.get('code')} ({d.get('severity')})"
+            for d in c.get("diagnostics") or []
+            if d.get("severity") in ("warning", "error")
+        ]
+        if c["status"] != "pass" or codes:
+            supply = c["supply_v"]
+            out[(c["process"], c["temperature_c"], supply["vdd"], supply["vamp"])] = codes or [c["status"]]
+    return out

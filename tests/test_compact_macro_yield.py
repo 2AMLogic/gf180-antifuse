@@ -432,7 +432,7 @@ class Record(unittest.TestCase):
         self.assertEqual(record.mc_agreement(curve_map, curve_map)[0], 2 * record.mc_agreement(curve_map)[0])
 
     def test_record_body_drops_only_the_publication_footer(self):
-        footer = record.stored_objects(Path("/r/m.json"), Path("/r"), [])
+        footer = record.report.stored_objects(Path("/r/m.json"), Path("/r"), [])
         self.assertEqual(record.record_body("body\n" + footer), "body\n")
 
     def test_render_tables_and_checks(self):

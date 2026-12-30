@@ -80,20 +80,6 @@ def read_provenance(root):
 decode = bench.decode
 
 
-def diagnostics(result):
-    """``{corner key: [codes]}`` for every corner with an engine warning or error."""
-    out = {}
-    for c in result["corners"]:
-        codes = [
-            f"{d.get('code')} ({d.get('severity')})" for d in c.get("diagnostics") or []
-            if d.get("severity") in ("warning", "error")
-        ]
-        if c["status"] != "pass" or codes:
-            supply = c["supply_v"]
-            out[(c["process"], c["temperature_c"], supply["vdd"], supply["vamp"])] = codes or [c["status"]]
-    return out
-
-
 def decks(provenance):
     """``(name, kind, process, point)`` of every deck the run planned."""
     out = [(f"{kind}-{process}", kind, process, None) for kind in provenance["benches"] for process in corners.MOS_CORNERS]
@@ -292,7 +278,7 @@ def load(root, paths, stopped=False):
             rows = grade(request, limits, result, provenance["backend"])
             if env.get("engine_version"):
                 versions.add(env["engine_version"])
-            found = diagnostics(result)
+            found = report.corner_diagnostics(result)
             if found:
                 warnings[name] = found
         else:
@@ -795,14 +781,6 @@ NOT_STORED = (
 )
 
 
-def stored_objects(manifest, repo_root, objects):
-    return (
-        f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
-        "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
-        + "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
-    )
-
-
 def stored_files(run_dir):
     """The run's files to store: everything except the staged netlist copies.
 
@@ -826,7 +804,7 @@ def publish(content, path, run_id, root, repo_root):
         report.write_once(path, content + NOT_STORED)
         raise
     manifest = evidence_store.manifest_path(repo_root, HERE.name, run_id)
-    report.write_once(path, content + stored_objects(manifest, repo_root, objects))
+    report.write_once(path, content + report.stored_objects(manifest, repo_root, objects))
 
 
 def main():

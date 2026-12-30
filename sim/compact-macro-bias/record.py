@@ -1306,21 +1306,13 @@ def main():
             objects = evidence_store.publish_run(
                 HERE.name, root.name, root, repo_root
             )
-            content += stored_objects(manifest, repo_root, objects)
+            content += report.stored_objects(manifest, repo_root, objects)
     if not args.publish:
         # Only --publish installs the append-only record.
         sys.stdout.write(content)
         print(f"Preview only; {path.name} is written by --publish", file=sys.stderr)
         return
     report.write_once(path, content)
-
-
-def stored_objects(manifest, repo_root, objects):
-    return (
-        f"\n[Stored objects](../../../{manifest.relative_to(repo_root)})\n\n"
-        "| Object | Bytes | SHA-256 |\n|---|---:|---|\n"
-        + "".join(f"| {o['name']} | {o['size']} | `{o['sha256']}` |\n" for o in objects)
-    )
 
 
 def stored_run(run_id, repo_root):
@@ -1351,7 +1343,7 @@ def recover(run_id, repo_root):
     """The record of an already stored run, from its manifest and stored inputs."""
     loaded, objects = stored_run(run_id, repo_root)
     content = render(*loaded)
-    content += stored_objects(
+    content += report.stored_objects(
         evidence_store.manifest_path(repo_root, HERE.name, run_id), repo_root, objects
     )
     return content
