@@ -33,7 +33,6 @@ import json
 import math
 import os
 import re
-import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -613,22 +612,12 @@ def run(temperatures=None, processes=corners.MOS_CORNERS, submit_budget_s=SUBMIT
     env = sim_env(paths)
     rid = report.allocate_record_id(HERE, HERE)
     root = HERE / ".work" / rid
-    provenance = {
-        "run": rid,
-        "backend": backend,
-        "temperatures_c": temperatures,
-        "processes": list(processes),
-        "supplies": SUPPLIES,
-        "revision": paths.revision,
-        "variant_dir": str(paths.variant_dir),
-        "models": {f.name: deck_runner.sha256(f) for f in (paths.design_ngspice, paths.sm141064, paths.smbb000149)},
-        "netlists": {f"{sub}.spice": deck_runner.sha256(NETLIST_DIR / f"{sub}.spice") for sub in NETLISTS},
-        "dirty": report.git_is_dirty(HERE),
-        "driver": deck_runner.sha256(Path(__file__)),
-        "klt": subprocess.check_output(["klt", "--version"], text=True).strip(),
-    }
-    print(f"Run {rid}", flush=True)
-    report.write_once(root / "provenance.json", json.dumps(provenance, indent=2))
+    deck_runner.write_run_provenance(
+        root, HERE, Path(__file__), paths,
+        {"temperatures_c": temperatures, "processes": list(processes), "supplies": SUPPLIES},
+        input_hashes={"netlists": {f"{sub}.spice": deck_runner.sha256(NETLIST_DIR / f"{sub}.spice")
+                                   for sub in NETLISTS}},
+    )
     deadline = time.monotonic() + submit_budget_s
 
     def campaign(process):

@@ -17,7 +17,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness import corners, klt, pdk
+from harness import corners, deck_runner, klt, pdk
 from harness.modload import load_module
 
 bench = load_module(ROOT / "sim/compact-macro-read/run_experiment.py", "compact_read")
@@ -439,7 +439,7 @@ class Campaign(unittest.TestCase):
         with mock.patch.object(bench, "HERE", Path(tmp)), \
                 mock.patch.object(bench, "ThreadPoolExecutor", Pool), \
                 mock.patch.object(bench.pdk, "resolve_pdk", return_value=paths), \
-                mock.patch.object(bench.subprocess, "check_output", return_value="klt test"), \
+                mock.patch.object(deck_runner.subprocess, "check_output", return_value="klt test"), \
                 mock.patch.object(klt, "run_klt", side_effect=fleet), \
                 mock.patch.object(bench, "decode", wraps=bench.decode) as decode, \
                 mock.patch.object(bench, "mc_rows", wraps=bench.mc_rows) as mc_rows, \
