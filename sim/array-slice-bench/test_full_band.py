@@ -3,7 +3,6 @@
     python3 -m unittest discover -s sim/array-slice-bench -p 'test_full_band.py'
 """
 
-import json
 import sys
 import unittest
 from pathlib import Path

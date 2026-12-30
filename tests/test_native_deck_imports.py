@@ -42,6 +42,10 @@ SCRIPTS = (
     (LAYOUT / "test_path/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
                                                  "run_native_lvs", "write_summary")),
     (LAYOUT / "test_path/generate.py", None, RUN3_GENERATOR),
+    (LAYOUT / "bd_detect/generate.py", None, ("digest", "run_klt_seed")),
+    (LAYOUT / "bd_detect/check.py", None, ("run_klt_lvs",)),
+    (LAYOUT / "bd_detect/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
+                                                 "run_native_lvs", "write_summary")),
     (LAYOUT / "run3_standalone/reference_cdl.py", LAYOUT / "run3_standalone", ("cdl_line",)),
 )
 

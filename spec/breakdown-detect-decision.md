@@ -521,9 +521,14 @@ already 42,656 µm² over 0.25 mm², before omitted circuitry and routing
 demo as this macro is placed today (42.253 % P&R utilization; a denser
 re-floorplan has not been run). A fifth pad site costs 104 x 350 µm =
 36,400 µm² at full pitch (the N = 3 five-pad estimate there is 79,056 µm² over
-0.25 mm²). On that die the capture is right-censored on every pulse and the bench-side
-alternative (OPEN-D4 of `spec/time-to-breakdown-decision.md`) is what
-remains.
+0.25 mm²). On that die, with the digital `VSS` tie of #946 installed, a pulse
+launched with capture enabled (`TTB_CTRL.TTB_EN` = 1) and run to completion
+returns the raw no-detect code (`TTB_STATUS.TTB_CENS`); with capture disabled
+no result is recorded. The placed stream does not yet carry that tie, so
+`bd_detect` is undriven and the code is not guaranteed. With the front end
+absent, the no-detect code gives no lower bound on oxide survival. The
+bench-side alternative (OPEN-D4 of `spec/time-to-breakdown-decision.md`) is
+what remains.
 
 **Why the standalone frame does.** Its core is 1052 x 1647 µm (1,732,644
 µm²), every variant places `demo_legs`, and the `VPP` program leg reaches

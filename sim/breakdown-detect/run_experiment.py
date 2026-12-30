@@ -16,8 +16,9 @@ post-breakdown value of each observable of the leg. The signature decks are subm
              `BLG_I` at 0 V: the PL-driven comparison, labeled apart.
 
 Part 3 (#815) adds fe_det (detector attached to each path), fe_lat (ideal
-post-blank stimuli) and fe_stress (intact path at first enable and re-enable).
-Run just these three with --only fe_det,fe_lat,fe_stress.
+post-blank stimuli: the drop ramp to 0.65 V at 0.2 mV/ns, seven steps, the hold)
+and fe_stress (intact path at first enable and re-enable). Run just these three
+with --only fe_det,fe_lat,fe_stress, or the timing deck alone with --only fe_lat.
 
 Each copy reads V(RB_TOP), V(BL), the switch drop, the ballast drop and the
 leg current in its two branches (the VPP feed, the BL branch) before the
@@ -117,6 +118,8 @@ def provenance_extras(pdk, params: dict) -> dict:
 def provenance(pdk, params: dict, decks) -> str:
     """The run's `run-provenance.json`."""
     issue = 815 if all(d.kind == "fe" for d in decks) else M.ISSUE
+    if all(d.name in M.CAPTURE_DECKS for d in decks):
+        issue = M.CAPTURE_ISSUE
     return DR.provenance(RUNNER, pdk, params, decks=decks, issue=issue)
 
 
@@ -129,7 +132,7 @@ def evidence_problem(res) -> str | None:
         return problem
     for row in res.rows:
         if not row.has_readings:
-            missing = sorted(n for n in M.expected_names(res.name) if row.get(n) is None)
+            missing = sorted(n for n in row.required_names if row.get(n) is None)
             return f"{res.name} {M.setting(row)}: {len(missing)} missing measurement(s): " + ", ".join(missing[:5])
         if res.name == "fe_lat":
             for node, axis in (("r_vdd", "vdd"), ("r_vpp", "vpp"), ("r_bl", "vpp")):
@@ -148,7 +151,11 @@ def saved_results(root: Path, names) -> dict:
         digest = hashlib.sha256(body).hexdigest()
         if any(job.get("netlist_sha256") not in (None, digest) for job in result.jobs):
             raise ValueError(f"{name}: saved body.spice differs from the simulated netlist")
-        options = [option for line in body.decode().splitlines() if line.lower().startswith(".options ")
+        lines = body.decode().splitlines()
+        if name == "fe_lat" and any(line.startswith("BRB_R ") and line.endswith(", 0.52)'") for line in lines):
+            for row in result.rows:
+                row.ramp_samples_ns = M.FE_RAMP_052_NS
+        options = [option for line in lines if line.lower().startswith(".options ")
                    for option in line.split()[1:]]
         if not any(option.lower().startswith("gmin=") for option in options):
             raise ValueError(f"{name}: missing gmin in saved body.spice")
@@ -159,7 +166,8 @@ def saved_results(root: Path, names) -> dict:
 def request_units(deck, pdk, _params: dict, bdir: Path) -> tuple[dict[str, str], dict[str, dict]]:
     """Build one circuit body and request; the parsed parameters are used by provenance."""
     files, meas, supply = DECKS.build(deck, pdk, bdir)
-    return files, {"": DECKS.request(pdk, deck, meas, supply)}
+    return files, {sfx: DECKS.request(pdk, deck, meas, supply, proc=sfx.lstrip("_") or None)
+                   for sfx in deck.request_suffixes}
 
 
 # ---------------------------------------------------------------------------
@@ -267,7 +275,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--corner", default=None, metavar="PROCESS:TEMP", help="--probe corner (default: first process, 27 C)")
     ap.add_argument("--point", type=int, default=0, metavar="N", help="--probe supply setting (0 first, -1 last)")
     ap.add_argument("--only", default=None, metavar="DECK,...", help="submit only these decks")
-    ap.add_argument("--workers", type=int, default=4, help="concurrent fleet submits (never local simulation)")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="concurrent deck submits to the fleet (never local simulation)")
     ap.add_argument("--note", default=None, help="free-text run note carried into the record")
     ap.add_argument("--resume", default=None, metavar="RECORD_ID")
     ap.add_argument("--defer", action="store_true",

@@ -96,7 +96,6 @@ def render_ballast(a: dict) -> str:
 
 
 def render_margin(cand: int, a: dict) -> str:
-    c = B.CANDIDATES[cand]
     out = []
     keys = [f"{s}_{z}" for s, _ in B.SIDES for z, _m in B.SIZINGS]
     names = {"U": "unprogrammed", "Plo": f"programmed, R_prog={B.R_PROG_ASSUMED['lo']/1e3:.0f}k (ASSUMED)",

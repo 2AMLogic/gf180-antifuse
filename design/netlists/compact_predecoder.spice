@@ -1,0 +1,56 @@
+* expanding   symbol:  compact_predecoder.sym # of pins=28
+** sym_path: design/compact_macro/compact_predecoder.sym
+** sch_path: design/compact_macro/compact_predecoder.sch
+.subckt compact_predecoder VDD VSS ROWSEL GSEL_0 GSEL_1 GSEL_2 GSEL_3 PSEL PREL RACT RPOR SEL_0 SEL_1 SEL_2 SEL_3 RSELB_0 RSELB_1 RSELB_2 RSELB_3 CLAMP_0 CLAMP_1 CLAMP_2 CLAMP_3 CLEAR_0 CLEAR_1 CLEAR_2 CLEAR_3 SELLO_N
+*.ipin VDD
+*.ipin VSS
+*.ipin ROWSEL
+*.ipin GSEL_0
+*.ipin GSEL_1
+*.ipin GSEL_2
+*.ipin GSEL_3
+*.ipin PSEL
+*.ipin PREL
+*.ipin RACT
+*.ipin RPOR
+*.opin SEL_0
+*.opin SEL_1
+*.opin SEL_2
+*.opin SEL_3
+*.opin RSELB_0
+*.opin RSELB_1
+*.opin RSELB_2
+*.opin RSELB_3
+*.opin CLAMP_0
+*.opin CLAMP_1
+*.opin CLAMP_2
+*.opin CLAMP_3
+*.opin CLEAR_0
+*.opin CLEAR_1
+*.opin CLEAR_2
+*.opin CLEAR_3
+*.iopin SELLO_N
+Xn_sel0 VDD VSS ROWSEL GSEL_0 PSEL SELB_0 cm_nand3
+Xslew0 VDD VSS SELB_0 SEL_0 cm_slew
+Xn_rsel0 VDD VSS ROWSEL GSEL_0 RACT RSELB_0 cm_nand3
+Xn_clear0 VDD VSS ROWSEL GSEL_0 RPOR CLEAR_0 cm_nand3
+Xn_clamp0 VDD VSS ROWSEL GSEL_0 PREL CLAMP_0 cm_nand3
+Xn_sel1 VDD VSS ROWSEL GSEL_1 PSEL SELB_1 cm_nand3
+Xslew1 VDD VSS SELB_1 SEL_1 cm_slew
+Xn_rsel1 VDD VSS ROWSEL GSEL_1 RACT RSELB_1 cm_nand3
+Xn_clear1 VDD VSS ROWSEL GSEL_1 RPOR CLEAR_1 cm_nand3
+Xn_clamp1 VDD VSS ROWSEL GSEL_1 PREL CLAMP_1 cm_nand3
+Xn_sel2 VDD VSS ROWSEL GSEL_2 PSEL SELB_2 cm_nand3
+Xslew2 VDD VSS SELB_2 SEL_2 cm_slew
+Xn_rsel2 VDD VSS ROWSEL GSEL_2 RACT RSELB_2 cm_nand3
+Xn_clear2 VDD VSS ROWSEL GSEL_2 RPOR CLEAR_2 cm_nand3
+Xn_clamp2 VDD VSS ROWSEL GSEL_2 PREL CLAMP_2 cm_nand3
+Xn_sel3 VDD VSS ROWSEL GSEL_3 PSEL SELB_3 cm_nand3
+Xslew3 VDD VSS SELB_3 SEL_3 cm_slew
+Xn_rsel3 VDD VSS ROWSEL GSEL_3 RACT RSELB_3 cm_nand3
+Xn_clear3 VDD VSS ROWSEL GSEL_3 RPOR CLEAR_3 cm_nand3
+Xn_clamp3 VDD VSS ROWSEL GSEL_3 PREL CLAMP_3 cm_nand3
+Xn_lo VDD VSS SEL_0 SEL_1 SEL_2 SEL_3 SELLO cm_nor4
+Xi_any VDD VSS SELLO SELANY cm_inv
+XMord SELLO_N SELANY VSS VSS nfet_06v0 L=0.70u W=2u nf=1 ad='int((nf+1)/2) * 2u/nf * 0.18u' as='int((nf+2)/2) * 2u/nf * 0.18u' pd='2*int((nf+1)/2) * (2u/nf + 0.18u)' ps='2*int((nf+2)/2) * (2u/nf + 0.18u)' nrd='0.18u / 2u' nrs='0.18u / 2u' sa=0 sb=0 sd=0 m=1
+.ends

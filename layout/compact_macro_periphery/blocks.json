@@ -1,0 +1,62 @@
+{
+ "compact_bl_driver": {
+  "area_um2": 5326.0,
+  "height_um": 32.15,
+  "width_um": 165.66
+ },
+ "compact_cas": {
+  "area_um2": 31010.0,
+  "height_um": 71.6,
+  "width_um": 433.1
+ },
+ "compact_control": {
+  "area_um2": 810430.3,
+  "height_um": 381.3,
+  "width_um": 2125.44
+ },
+ "compact_decode": {
+  "area_um2": 184291.7,
+  "height_um": 176.3,
+  "width_um": 1045.33
+ },
+ "compact_periphery": {
+  "area_um2": 12605134.1,
+  "height_um": 2804.55,
+  "width_um": 4494.53
+ },
+ "compact_predecoder": {
+  "area_um2": 14128.2,
+  "height_um": 22.95,
+  "width_um": 615.61
+ },
+ "compact_row_slice": {
+  "area_um2": 40092.2,
+  "height_um": 25.3,
+  "width_um": 1584.67
+ },
+ "compact_sense": {
+  "area_um2": 161671.8,
+  "height_um": 115.1,
+  "width_um": 1404.62
+ },
+ "compact_sense_reference": {
+  "area_um2": 47765.9,
+  "height_um": 77.6,
+  "width_um": 615.54
+ },
+ "compact_sense_slice": {
+  "area_um2": 2056.8,
+  "height_um": 63.5,
+  "width_um": 32.39
+ },
+ "compact_south": {
+  "area_um2": 5181883.5,
+  "height_um": 1153.75,
+  "width_um": 4491.34
+ },
+ "compact_word_driver": {
+  "area_um2": 5251.0,
+  "height_um": 22.27,
+  "width_um": 235.79
+ }
+}

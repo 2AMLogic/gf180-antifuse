@@ -1,0 +1,39 @@
+{
+ "circuit_pairs": [
+  {
+   "layout": "compact_array",
+   "layout_devices": {
+    "cap_nmos_03v3": 11264,
+    "nfet_10v0_asym": 11264
+   },
+   "pairs": {
+    "device": {
+     "Match": 22528
+    },
+    "net": {
+     "Match": 12465
+    },
+    "pin": {
+     "Match": 1201
+    }
+   },
+   "pin_name_differences": [],
+   "schematic": "COMPACT_ARRAY",
+   "status": "Match"
+  }
+ ],
+ "deck": "gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
+ "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
+ "klayout_cli": "0.30.12",
+ "layout_sha256": "7b4ef0af81da8cce968b081dfcbfb9192cfd2972c0cdcfd15ee5bdb25d1d2235",
+ "match": true,
+ "netlists": {
+  "compact_array": "68549529becbaeef7e0a3f6704524c059a1250e7fac25431bbe357de646f25b8",
+  "compact_cell": "723c019ac7faec524e3e7ca800621b891380451b474c6f1b2d84a195a4670494",
+  "compact_word": "14f241366489b4abd04723877d65bb13692d78d2bbc1e87371bfaf37f97fca36"
+ },
+ "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+ "reference_cdl_sha256": "5a6b64d26151e0e2b61fb5b82499fc72cb1a49e52d55756c5f61092c16479b98",
+ "run_mode": "flat",
+ "switches": "variant=D, top_lvl_pins, combine, purge, purge_nets"
+}

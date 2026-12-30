@@ -1,0 +1,71 @@
+{
+ "category_counts": {
+  "device.geometry_not_compared": 2,
+  "device.unmatched": 45056,
+  "net.unmatched": 23552,
+  "topology": 4,
+  "topology.flattened": 1
+ },
+ "category_error_counts": {
+  "device.unmatched": 45056,
+  "net.unmatched": 23552,
+  "topology": 2
+ },
+ "confirmed_causes": [],
+ "counts": {
+  "devices": {
+   "layout": 22528,
+   "matched": 0,
+   "reference": 22528
+  },
+  "nets": {
+   "layout": 12465,
+   "matched": 689,
+   "reference": 12465
+  },
+  "pins": {
+   "layout": 1201,
+   "matched": 1713,
+   "reference": 1201
+  }
+ },
+ "diagnosis": "The report names the two unmapped capacitor classes. That they are the whole cause is not confirmed on the full array: the two-word controls in klt-tile/ isolate the capacitor class and value on a routed tile, where every access FET pairs; they do not explain why no device paired here.",
+ "error_count": 68610,
+ "mismatch_count": 68615,
+ "mismatch_tally": {
+  "device.geometry_not_compared both CAP_NMOS_03V3": 1,
+  "device.geometry_not_compared both cap_nmos_03v3_dn": 1,
+  "device.unmatched layout cap_nmos_03v3_dn": 11264,
+  "device.unmatched layout nfet": 11264,
+  "device.unmatched reference CAP_NMOS_03V3": 11264,
+  "device.unmatched reference NFET": 11264,
+  "net.unmatched layout": 11776,
+  "net.unmatched reference": 11776,
+  "topology layout bjt": 1,
+  "topology layout cap_nmos_03v3_dn": 1,
+  "topology layout pfet": 1,
+  "topology reference CAP_NMOS_03V3": 1,
+  "topology.flattened reference": 1
+ },
+ "observed": [
+  "stream 7b4ef0af, the committed stream",
+  "two error-level topology findings: device classes 'cap_nmos_03v3_dn' and 'CAP_NMOS_03V3' could not be mapped to a counterpart",
+  "11,264 unmatched cap_nmos_03v3_dn (layout) and 11,264 unmatched CAP_NMOS_03V3 (reference)",
+  "11,264 unmatched nfet (layout) and 11,264 unmatched NFET (reference)",
+  "no device paired; 23,552 net comparisons unmatched; both sides count 22,528 devices, 12,465 nets, 1,201 pins"
+ ],
+ "schema": "gf180-antifuse.klt-lvs-summary/1",
+ "status": "mismatch",
+ "tool": {
+  "deck": "gf180mcu",
+  "deck_content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
+  "deck_released": true,
+  "elapsed_s": 2475,
+  "klayout_version": "0.30.13",
+  "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+  "klt_version": "0.10.0",
+  "layout_sha256": "7b4ef0af81da8cce968b081dfcbfb9192cfd2972c0cdcfd15ee5bdb25d1d2235",
+  "reference_sha256": "cf1585de7bcce858500d55e29f70122b227d7d1eeb3d7762180ce25a82dbbb73",
+  "request": "klt-0.10.0-flat.request.json"
+ }
+}

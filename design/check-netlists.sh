@@ -4,12 +4,12 @@
 #
 #   design/check-netlists.sh [--skip-regen]
 #
-# --skip-regen skips step 1 (the reproducibility step, including the generator
+# Nine checks (below). --skip-regen skips step 1 (the reproducibility step, including the generator
 # --check runs inside regen-netlists.sh) so the script needs neither klt nor
-# xschem; steps 2-7 are unchanged. design/run_analog_cold_start.sh uses it.
+# xschem; steps 2-9 are unchanged. design/run_analog_cold_start.sh uses it.
 # Without the flag the behaviour is exactly as before.
 #
-# Seven checks, all of which must pass:
+# Nine checks, all of which must pass:
 #
 #   1. Reproducibility - design/regen-netlists.sh --check: a fresh klt netlist
 #      export of every cell schematic is byte-identical to what is committed.
@@ -60,6 +60,31 @@
 #      must be recorded in design/geometry-basis.json; a recorded entry whose
 #      numbers no longer match the tree fails too, so the record cannot go
 #      silently stale. Needs no ngspice, PDK or klt.
+#
+# One further check covers the compact-macro cell array (issue #929):
+#
+#   8. Compact-macro array - design/compact_macro/check_array.py: the committed
+#      compact_cell / compact_word / compact_array netlists elaborate to
+#      11,264 capacitors and 11,264 nfet_10v0_asym access devices on 512 WL,
+#      512 PL and 176 BL nets, 22 cells to a word and 64 to a bit line, with
+#      the bias record's terminal assignment (drain at CN, gate WL, sources
+#      BL, bulk VB), with the counts and sizes re-read from the two PROPOSED
+#      records the array rests on. Structure only; the layout record is
+#      layout/compact_macro_array/. Needs no ngspice, PDK or klt.
+#
+# One further check covers the compact-macro periphery and top (issue #932):
+#
+#   9. Compact-macro periphery and top - design/compact_macro/check_periphery.py:
+#       the committed compact_macro / compact_periphery and their blocks elaborate
+#       to 512 word drivers on 512 distinct plate lines, 176 bit line drivers on
+#       the bit positions' sense inputs, 128 row pre-drivers, one decode, one
+#       control, one CAS divider and the sense bank; the decode is evaluated at
+#       every address (row = A[8:3], column group = A[2:0], bit = B[4:0], B = 22
+#       to 31 selecting none); the top-level ports are exactly the organization
+#       record's; the word and bit line drivers carry the bias record's devices,
+#       sizes and section lengths, read from the record's text. Structure only;
+#       the protocol and timing record is sim/compact-macro-periphery/. Needs no
+#       ngspice, PDK or klt.
 #
 # The two geometry levels used here are a mechanism check, NOT the split-axis
 # levels from spec/split-axis-plan.md. The capacitor half of that plan's
@@ -370,6 +395,14 @@ awk -v d0="$(feval 'v(det0)')" -v d1="$(feval 'v(det1)')" -v d2="$(feval 'v(det2
 echo
 echo "== 7. drawn vs simulated geometry basis (issue #292) =="
 python3 -I "${DESIGN_DIR}/check-geometry-basis.py"
+
+echo
+echo "== 8. compact-macro array structure (issue #929) =="
+python3 -I "${DESIGN_DIR}/compact_macro/check_array.py"
+
+echo
+echo "== 9. compact-macro periphery and top structure (issue #932) =="
+python3 -I "${DESIGN_DIR}/compact_macro/check_periphery.py"
 
 echo
 echo "All checks passed."

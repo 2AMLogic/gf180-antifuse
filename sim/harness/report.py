@@ -1,7 +1,8 @@
 """Record-id allocation, git provenance, the append-only record writer, the
 committed form of a klt report (written by ``klt_report_payload``, read back
-by ``read_report`` / ``report_paths``), and the shared ``--check`` / write
-driver of the generated-bench CLIs.
+by ``read_report`` / ``report_paths`` and collected into a deck result by
+``load_deck_reports``), and the shared ``--check`` / write driver of the
+generated-bench CLIs.
 
 Ports the shape of gf180-bandgap's ``sim/harness/report.py``: a
 ``<record-id>`` is ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``; nothing under
@@ -13,9 +14,11 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterable
 from datetime import datetime, timezone
@@ -71,11 +74,17 @@ def allocate_record_id(experiment_dir: Path, repo_root: Path | None = None) -> s
 
 
 def write_once(path: Path, content: str) -> None:
-    """Write content to path, refusing to overwrite an existing file."""
+    """Install the whole file or none of it, never over an existing one.
+
+    A process stopped partway through leaves ``path`` absent, never truncated.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         raise FileExistsError(f"refusing to overwrite existing evidence file: {path}")
-    path.write_text(content)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        draft = Path(tmp) / path.name
+        draft.write_text(content)
+        os.link(draft, path)
 
 
 def git_out(repo_root: Path, *args: str) -> str:
@@ -211,3 +220,49 @@ def report_paths(bdir: Path, *, suffixes: Iterable[str] | None = None) -> list[P
         available = {path.name for path in bdir.iterdir() if path.is_file()}
         return [bdir / name for name in select_report_names(available, suffixes)]
     return sorted(p for p in bdir.iterdir() if re.fullmatch(r"report.*\.json(\.gz)?", p.name))
+
+
+def load_deck_reports(res, bdir: Path, rows_of, *, suffixes: Iterable[str] = ("",), job_metadata=None):
+    """Fill ``res``, an experiment's empty deck result for the deck ``res.name``, from the saved reports under ``bdir``.
+
+    The one body behind the deck experiments' ``load_deck``: each hands in its
+    own result (``name``, ``status`` of ``missing``, ``jobs``, ``rows``) and
+    row decoder ``rows_of(deck, report)``, the deck's request ``suffixes`` and,
+    where it records more per job, ``job_metadata(report)``. -> ``res`` itself;
+    a submit error is carried, not raised.
+
+    * one job per report read, in ``report_paths`` order: ``{status, remote,
+      error, file, engine}`` then what ``job_metadata(report)`` adds; its rows
+      are ``rows_of(res.name, report)``;
+    * a report that cannot be read (``OSError`` / ``ValueError``) is a
+      four-field ``unreadable`` job carrying the error text, and the deck is
+      ``error``;
+    * the deck status starts ``missing``: a report that did not pass sets it to
+      its own (``error`` without one), a passing one only while it is still
+      ``missing``;
+    * a saved ``submit-error.txt`` is the deck's one job (status
+      ``submit-error``, with ``job_metadata(None)``) only when no report was
+      found.
+    """
+    extras = job_metadata or (lambda _report: {})
+    for path in report_paths(bdir, suffixes=suffixes):
+        try:
+            report = read_report(path)
+        except (OSError, ValueError) as exc:
+            res.jobs.append({"status": "unreadable", "remote": None, "error": str(exc), "file": path.name})
+            res.status = "error"
+            continue
+        env = report.get("environment") or {}
+        res.jobs.append({"status": report.get("status", "?"), "remote": env.get("remote"), "error": None,
+                         "file": path.name, "engine": env.get("engine_version"), **extras(report)})
+        res.rows.extend(rows_of(res.name, report))
+        if report.get("status") not in ("pass", "pass_partial"):
+            res.status = report.get("status", "error")
+        elif res.status == "missing":
+            res.status = report.get("status", "pass")
+    err = bdir / "submit-error.txt"
+    if err.is_file() and not res.jobs:
+        res.jobs.append({"status": "submit-error", "remote": None, "error": err.read_text(), "file": err.name,
+                         **extras(None)})
+        res.status = "submit-error"
+    return res

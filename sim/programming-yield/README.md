@@ -281,3 +281,11 @@ client, and the jobs here ran on a matching runner (each record's job list
 states the runner version and compatibility). The requests still use only
 `.meas` measurements and single-library process bundles, so they run on
 either.
+
+## Related
+
+The [compact macro yield bench](../compact-macro-yield/README.md) asks the
+same question for the compact macro's proposed program path (#926): one
+long transient per corner carries the damage integral, and the width curve
+is read from it, instead of one transient per sample as here. Its Monte
+Carlo draws the breakdown quantile in the reduction, not in the deck.

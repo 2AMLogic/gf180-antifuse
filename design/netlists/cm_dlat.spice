@@ -1,0 +1,15 @@
+* expanding   symbol:  cm_dlat.sym # of pins=6
+** sym_path: design/compact_macro/cm_dlat.sym
+** sch_path: design/compact_macro/cm_dlat.sch
+.subckt cm_dlat VDD VSS D EN ENB Q
+*.ipin VDD
+*.ipin VSS
+*.ipin D
+*.ipin EN
+*.ipin ENB
+*.opin Q
+Xtg_in VDD VSS D EN ENB NL cm_tgw
+Xi1 VDD VSS NL NQB cm_inv
+Xi2 VDD VSS NQB Q cm_inv
+Xtg_fb VDD VSS Q ENB EN NL cm_tg
+.ends

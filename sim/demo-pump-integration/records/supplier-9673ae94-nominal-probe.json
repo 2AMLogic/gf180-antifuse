@@ -1,0 +1,66 @@
+{
+  "band_miss_v": -8.7997,
+  "bench": "pump_ride_b1m_vbd9",
+  "corner": "nominal",
+  "deck_sha256": "7747eecde623ffad65c42852b7c0a6fc886dc8c7b12d9ea51ec4db5a44ac1341",
+  "engine": "ngspice-47",
+  "extracted_analog_sha256": "23cfc2f278e56955dc5ef64c1c85dbfd9bb37b9f76c2c713c17f70f917b559d0",
+  "issue": 958,
+  "measurements": {
+    "pgood_pre": 0.00206077,
+    "st_end": 0.0,
+    "vpp_at_1p0": 0.67294,
+    "vpp_hold_max": 7.49434,
+    "vpp_hold_min": 0.877436,
+    "vpp_mid": 6.4942,
+    "vpp_peak": 8.65515,
+    "vpp_pre": 0.700311,
+    "vpp_rec_6p4": 8.56936,
+    "vpp_sw_min": 0.877436
+  },
+  "netlist": {
+    "commit": "fdcd1ce64c617288bee5c49820726963c8f7e9a8",
+    "path": "design/charge_pump_hv.spice",
+    "repo": "2AMLogic/gf180-charge-pump",
+    "sha256": "9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36"
+  },
+  "open_pdks_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "peak_excess_v": 0.0,
+  "pinned_netlist_comparison": {
+    "commit": "dfb683c7f5c4a82b87b9f593fb4a76e45887e0fa",
+    "sha256": "c320153119bfa88c7d512f51d904fcfa216375b89018f7c050e0ba03f2cfa6d8",
+    "vpp_peak_max": 10.2252,
+    "vpp_pre_max": 8.84721,
+    "vpp_pre_min": 8.2571
+  },
+  "schema": "demo-pump-supplier-probe/1",
+  "staged_input_sha256": {
+    "decks/af_breakdown.spice": "25fd7893964727ea67dfa0e0832dc3908f652c9998a666dbaf98b6ed9f8f4486",
+    "decks/breakdown_params.spice": "33dfcdf713cd1fcb6413f8ee79d3ea2b0667ae9ebebc0cb57123d676e873e87a",
+    "decks/charge_pump_hv.spice": "9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36",
+    "decks/extracted.spice": "7c8f7f3cdf407fe55058011e781a812210733ccf4aebb56f5353fbb3426160af",
+    "decks/models/SOURCES": "4bce2141f3d03d3d84e2ea53fa295a4c05a975546e843503fb6ffcebcb908e19",
+    "decks/models/design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "decks/models/sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "decks/models/sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "decks/models/sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "decks/models/smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363",
+    "decks/models/smbb000149.spice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "working_contract": {
+    "backfeed_max_ua": 50.0,
+    "commit": "cf2ff73df7f6a928520c9c4dea6c024d7ac77fec",
+    "pl_driven_45corner_c1_assumed8v_max_ua": 102.0,
+    "pl_driven_45corner_c1_floor7v_max_ua": 105.8,
+    "pl_driven_45corner_c1_max_ua": 112.7,
+    "pr": 640,
+    "provisional_hard_short_ma": 1.8,
+    "read_settle_ns": 400.0,
+    "recovery_us": 6.4,
+    "vpp_adj_nom_v": 9.75,
+    "vpp_clamp_max_v": 10.0,
+    "vpp_light_load_max_v": 9.7,
+    "vpp_light_load_min_v": 9.5,
+    "vpp_light_load_nom_v": 9.6
+  }
+}

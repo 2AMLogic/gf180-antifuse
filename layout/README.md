@@ -4,9 +4,16 @@ The [Region I array core](array_region_i/README.md) routes all 352 Candidate 1 b
 
 The [3 × 3 demo array](array_3x3/README.md) draws rows 0–2 and columns 0–2 of the same array with their three row and three column selection pairs, from the same generators (#633).
 
-The [Candidate 1 cell pitch study](compact_cell_pitch/README.md) tiles `cell_candidate1` at candidate pitches on the native deck and finds the smallest clean one, 7.315 × 3.905 µm = 28.565 µm² per cell with and without the Region I wiring (#924).
+The [Candidate 1 cell pitch study](compact_cell_pitch/README.md) tiles `cell_candidate1` at candidate pitches on the native deck and finds the smallest clean one, 7.315 × 3.905 µm = 28.565 µm² per cell with and without the Region I wiring (#924). That pitch assumes the 6.0 V Minimum access device and no per-word well; the compact macro's array, measured in [`compact_macro_array/`](compact_macro_array/README.md), is 6.3 × 25.3 µm per cell.
+
+The [compact-macro cell array](compact_macro_array/README.md) draws the 11,264-cell array of the compact macro (#929): the bias record's `cap_nmos_03v3` 1/0.28 µm cell with the `nfet_10v0_asym` access device at 8/0.6 µm and a deep n-well per word, in the 64 × 176 organization. It measures 6.3 × 25.3 µm per cell and 173.4 µm² per bit (1.954 mm², 1203.87 × 1622.81 µm), outside the reserved outline, with no native DRC marker on this repository's geometry, a matching native LVS and every substrate ring routed to the `VB` return on metal.
+
+The [compact-macro periphery](compact_macro_periphery/README.md) places and routes the #932 periphery schematic (#933) about that array: row slices west and east at the array's 25.3 µm row pitch and a south block whose bit lines abut it at 6.3 µm, checked pin by pin against the array, with a strict native LVS match and no native DRC marker on drawn geometry. The outline is 4494.53 × 2804.05 µm (12.60 mm², including the array's notch), far outside the reserved outline; the 1,024 word and plate routes over the array are left to macro assembly.
 
 The Run 3 demo's [program and read legs](demo_legs/README.md) are drawn from the committed leg schematics as one routed block with a single `VPP` pin, verified on both LVS decks, measured against the PR #599 allowance and extracted for the [post-layout record](../sim/demo-legs-post-layout/README.md). The [routed analog assembly](demo_analog/README.md) places that block beside the 3 × 3 array and connects the legs' `BLG_I` to the array's `BLG_I`, the legs' `VSS` to the array's `VSS`, and the array's `PLG_I` plate return to `VSS` on Metal5: probed physically, LVS-matched pin for pin, DRC on both decks, and extracted for the post-layout record.
+
+The [breakdown-detect front end](bd_detect/README.md) (#817) is drawn from its committed schematic as one block 201.77 um wide over y 0.00..73.50 um, under the 15,000 um² budget; it matches on both LVS decks, its DRC markers are the stock 10 V PCell's and whole-die density, and it is not yet placed beside the program leg.
+
 The demo's [bit-line test path](test_path/README.md) is drawn from its committed schematic as one
 routed block (issue #781): seven `nfet_06v0` switches between the Region I bit-line bus and
 the force, sense and protected pads, four calibration rungs, and a gate in front of every
@@ -1276,3 +1283,17 @@ native gating, antenna and density counts are listed above. Five standard
 C2 Amin/G2x sites at L22–L26 still await integration into the 36-instance
 design. The top README gives the stage commands and pad mapping.
 [Direct-pad evidence](run3_top/README.md#evidence-regenerate-and-re-check)
+
+## HRES selector coverage
+
+The native GF180D deck applies its `HRES.*` rules only to Poly2 that interacts P+, SAB, RES_MK and RESISTOR. A high-sheet resistor without P+ heads is dropped, so a report without `HRES.*` markers proves nothing about it. `scripts/check_hres_coverage.py --check` (run in CI) reads every tracked GDS/OASIS stream, counts the resistor bodies and the ones the selector picks up, and fails on a body it misses or a contact outside P+. Its record is `scripts/hres_coverage.json` (#1000):
+
+| Current stream | Bodies selected / drawn |
+|---|---:|
+| `demo_legs` (`demo_legs.gds`, `program_leg.gds`, `nine_port/demo_legs.gds`) | 1 / 1 each |
+| `test_path` | 3 / 3 |
+| `antifuse_macro` | 1 / 1 |
+| `demo_analog`, `demo_top` | 1 / 1 each |
+| `run3_standalone` variants `array_32x32`, `region_i`, `demo_top` | 1 / 1 each |
+| `compact_macro_periphery` (flattened) | 5,995 / 5,995 |
+| Historical [`demo_top/precheck/demo_quarter.oas`](demo_top/precheck/README.md) | 0 / 1 |

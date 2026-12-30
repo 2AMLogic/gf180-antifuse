@@ -454,7 +454,7 @@ establish routing density. [Placement generator](../layout/demo_top/generate_dem
   [5LM pad LEF at the design PDK pin](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_io/blob/40cdef6d74ec5c9b7d596c147df94c98366afc5b/cells/asig_5p0/gf180mcu_fd_io__asig_5p0_5lm.lef#L15-L20)
 - **Estimated placement.** Round each macro dimension up to whole µm. Stack
   the digital macro and the measured `demo_legs` block on the left. The block
-  (`layout/demo_legs/demo_legs.gds`, sha256 `4c18c9f0…`, PR #650) is the
+  (`layout/demo_legs/nine_port/demo_legs.gds`, sha256 `aec7ae9d…`) is the
   bounding box of both legs, their interlocks and the Metal4 join between
   them: **143.92 × 68.80 µm, `9,901.696 µm²`**, `56.08 µm` narrower and
   `18.80 µm` taller than the `200 × 50 µm` allowance it replaces; the model

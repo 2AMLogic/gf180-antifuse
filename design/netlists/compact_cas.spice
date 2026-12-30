@@ -1,0 +1,16 @@
+* expanding   symbol:  compact_cas.sym # of pins=4
+** sym_path: design/compact_macro/compact_cas.sym
+** sch_path: design/compact_macro/compact_cas.sch
+.subckt compact_cas VDD VSS VPP CAS
+*.ipin VDD
+*.ipin VSS
+*.ipin VPP
+*.opin CAS
+XRrail0 R1 VPP VDD ppolyf_u_1k_6p0 r_width=1u r_length=300u m=1
+XRrail1 CAS R1 VDD ppolyf_u_1k_6p0 r_width=1u r_length=300u m=1
+XRrail2 R3 CAS VDD ppolyf_u_1k_6p0 r_width=1u r_length=300u m=1
+XRrail3 VSS R3 VDD ppolyf_u_1k_6p0 r_width=1u r_length=300u m=1
+XCcastop0 VPP CAS cap_mim_2f0_m4m5_noshield c_width=150u c_length=50u m=1
+XCcastop1 VPP CAS cap_mim_2f0_m4m5_noshield c_width=150u c_length=50u m=1
+XCcasbot CAS VSS cap_mim_2f0_m4m5_noshield c_width=100u c_length=50u m=1
+.ends

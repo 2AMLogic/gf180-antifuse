@@ -180,8 +180,6 @@ def render_markdown(rec: dict) -> str:
         oxide_peaks[c] < 9.0 and m["st_end"] < 0.1 for c, m in miss_meas.items()
     )
     p8_leg = [res["pump_ride_b1m_vbd8"][c]["leg_roles"][r]["max_v"] for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
-    ext_leg = [res[b][c]["leg_roles"][r]["max_v"] for b in ("ext_vpp9p6_ride_b1m_vbd9", "ext_vpp9p6_vdd_b1m_vbd9")
-               for c in M.SENTINELS for r in M.ROLE_LIMITS if r != "cl"]
     p8_rec = [res["pump_ride_b1m_vbd8"][c]["measurements"]["vpp_rec_6p4"] for c in M.SENTINELS]
     p8_cl = [res["pump_ride_b1m_vbd8"][c]["leg_roles"]["cl"] for c in M.SENTINELS]
     p8_cl_worst = max(p8_cl, key=lambda role: role["max_v"])

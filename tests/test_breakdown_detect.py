@@ -59,6 +59,7 @@ import check_markdown_tables as CMT  # noqa: E402
 
 EXP = ROOT / "sim" / "breakdown-detect"
 RE = load_module(EXP / "run_experiment.py", "bd_run_experiment")
+CAPTURE = load_module(EXP / "capture.py", "sim_bd_capture")
 M, DECKS, RENDER = RE.M, RE.DECKS, RE.RENDER
 REQUEST_KEYS = {"netlist", "engine", "backend", "batch", "measurements", "options", "models", "corners", "analysis", "remote"}
 DECK_NAMES = ("sig_bl", "sig_pl")
@@ -164,8 +165,9 @@ def overlapping_rows(deck: str) -> list:
 # ---------------------------------------------------------------------------
 
 class Model(unittest.TestCase):
-    def test_plan_names_the_two_signature_and_three_front_end_decks(self):
-        self.assertEqual([d.name for d in M.plan()], [*DECK_NAMES, "fe_det", "fe_lat", "fe_stress"])
+    def test_plan_names_the_signature_front_end_and_capture_decks(self):
+        self.assertEqual([d.name for d in M.plan()],
+                         [*DECK_NAMES, "fe_det", "fe_lat", "fe_stress", "fe_intact", "fe_idle", "fe_mc"])
         self.assertEqual([d.orient for d in M.plan() if d.kind == "sig"], ["bl", "pl"])
         self.assertEqual(RENDER.DECKS, DECK_NAMES)
 
@@ -384,6 +386,21 @@ class Decks(unittest.TestCase):
         with self.assertRaises(KeyError):
             M.fe_deck("fe_typo")
 
+    def test_latency_shards_fit_the_job_budget_and_decks_submit_one_at_a_time(self):
+        units = 225                                     # fe_lat's PVT units
+        unit_ns = M.FE_T0 * 1e9 + M.FE_LAT_STOP_NS
+        self.assertLessEqual(units * unit_ns / M.FE_HOSTS["fe_lat"], 110_000)
+        with mock.patch.object(RE, "run", return_value=0) as run, \
+                mock.patch.object(RE.M.BM, "check_environment", return_value=(self.pdk, None, 0)), \
+                redirect_stdout(StringIO()):
+            self.assertEqual(RE.main([]), 0)
+        self.assertEqual(run.call_args.args[1].workers, 1)
+
+    def test_capture_shards_fit_the_job_ceiling(self):
+        # (units in one request, assumed serial seconds a unit): twice the measured 36 s / 75 s; fe_mc unmeasured
+        for name, units, unit_s in (("fe_intact", 225, 72), ("fe_idle", 225, 150), ("fe_mc", 45 * M.MC_N, 30)):
+            self.assertLessEqual(math.ceil(units / M.FE_HOSTS[name]) * unit_s + 120, 3600, name)
+
     def test_front_end_solver_options_and_shards(self):
         for name in ("fe_det", "fe_lat", "fe_stress"):
             body = self.body(name)
@@ -393,6 +410,35 @@ class Decks(unittest.TestCase):
             deck = M.fe_deck(name)
             req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3])
             self.assertEqual(req["remote"], {"hosts": M.FE_HOSTS[name]})
+        self.assertIn(".options rshunt=1e13", self.body("fe_det"))
+        self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_det"))
+        self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8", self.body("fe_stress"))
+        self.assertIn("RPEN prog_en_s prog_en 1", self.body("fe_stress"))
+        self.assertIn("RPEN_OIB pen_oib_s pen_oib 1", self.body("fe_stress"))
+
+    def test_capture_decks_pin_their_stimuli_and_columns(self):
+        for name in M.CAPTURE_DECKS:
+            _, files, measurements, _ = self.built[name]
+            self.assertIn("bd_detect.spice", files["body.spice"])
+            self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
+        intact, idle, mc = (self.body(n) for n in M.CAPTURE_DECKS)
+        self.assertEqual(intact.count(" bd_detect\n"), len(M.FAULTS))
+        self.assertIn("RFLT_R10K bl_r10k_1 pl_r10k_1 1.000000e+04", intact)
+        self.assertNotIn("RFLT_IN", intact)
+        self.assertNotIn("dyn=1", intact)
+        self.assertIn("VPEN prog_en 0 DC 0", idle)
+        self.assertNotIn("BPEN", idle)
+        for _tag, ps in M.IDLE_RAMPS[1:]:
+            self.assertIn(f"min(max((time-1.000000e-07)/{M.fmt(ps * 1e-12)},0),1)", idle)
+        self.assertIn("bden=1 prog=0 dyn=1 ubd={ubd_s} zrf={zrf_s}", mc)
+        self.assertEqual(mc.count(" bd_detect\n"), 1)
+        deck = M.fe_deck("fe_mc")
+        for suffix, proc in zip(deck.request_suffixes, PROCS):
+            req = DECKS.request(self.pdk, deck, self.built["fe_mc"][2], self.built["fe_mc"][3], proc=proc)
+            self.assertEqual([c["name"] for c in req["corners"]["process"]], [proc], suffix)
+            self.assertEqual(req["monte_carlo"], {"n": M.MC_N, "seed": M.mc_seed(proc), "vary": "mismatch"})
+            self.assertEqual(req["backend"], "batch")
+            self.assertEqual(req["batch"]["capacity_wait_s"], 600)
 
     def test_stress_uses_actual_instance_and_ports(self):
         body = self.body("fe_stress").lower()
@@ -407,8 +453,13 @@ class Decks(unittest.TestCase):
         self.assertIsNone(limits["minp", "dg"])
         self.assertIsNone(limits["minp", "sb"])
         self.assertIn("etp_mp_rb_top tp_mp_rb_top 0 xfe_in.mp top_in 1", body)
+        self.assertIn("xfe_oib pen_oib vpp_pad vpp_pad vdd 0 det_oib bd_detect", body)
+        self.assertIn("soib_swp vpp_pad xfe_oib.swp oib_chg 0 oib_sw", body)
+        self.assertIn("etp_oib_mp_rb_top tp_oib_mp_rb_top 0 xfe_oib.mp vpp_pad 1", body)
         names = {m["name"] for m in self.built["fe_stress"][2]}
         self.assertTrue({"max_mp_rb_top", "min_mp_rb_top", "rbp_p2_max", "rbp_s2_p200", "rbp_idle"} <= names)
+        self.assertTrue({"in_pre_rb_top", "in_pre_swp", "oib_pre_vpp", "oib_pre_swp",
+                         "oib_min_sdp_swp", "oib_rbp_min", "oib_rbp_s_p200"} <= names)
         self.assertTrue({"iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd"} <= names)
 
     def test_front_end_stimuli_and_provenance(self):
@@ -427,6 +478,10 @@ class Decks(unittest.TestCase):
             self.assertIn(f"xfe_{tag} pen vpp_pad bl_{tag} vdd 0 det_{tag} bd_detect", lat)
         self.assertIn("sseen vdd seen hfrac 0 high_seen", lat)
         names = {m["name"]: m["spice"] for m in self.built["fe_lat"][2]}
+        self.assertIn("min(2.000000e+05*max(time-1.200000e-06,0), 0.65)", lat)
+        for probe in ("r_cmp_p3250", "r_d_p3250"):
+            self.assertIn("AT=4.450000e-06", names[probe])
+        self.assertGreater(DECKS.stop_of(M.fe_deck("fe_lat")), 4.45e-6)
         for name, node in (("r_vdd", "vdd"), ("r_vpp", "vpp_pad"), ("r_bl", "bl_r")):
             self.assertIn(f"FIND v({node})", names[name])
 
@@ -637,6 +692,111 @@ class Decks(unittest.TestCase):
 # The record
 # ---------------------------------------------------------------------------
 
+def capture_row(deck: str, values: dict, vdd: float = 3.3, sample: int | None = None) -> object:
+    return M.Row(deck, "tt", "typical", 27, {"vdd": vdd, "vpp": 9.85}, "pass", values, sample=sample)
+
+
+def stamped(deck: str, key: str, first: float | None, last: float | None) -> dict:
+    """The stamp readings of a condition held from `first` to `last` ns after PROG_EN (None: never)."""
+    if first is None:
+        return {f"{key}_first": 0.0, f"{key}_last": 0.0}
+    return {f"{key}_first": CAPTURE.STOP_NS[deck] - CAPTURE.T0_NS - first, f"{key}_last": CAPTURE.T0_NS + last}
+
+
+class Capture(unittest.TestCase):
+    """Issue #816: what the capture needs stated."""
+
+    def test_stamps_read_back_as_instants_after_prog_en(self):
+        row = capture_row("fe_intact", stamped("fe_intact", "in_hi", 40.0, 250.0))
+        self.assertAlmostEqual(CAPTURE.first_ns(row, "in_hi"), 40.0)
+        self.assertAlmostEqual(CAPTURE.last_ns(row, "in_hi"), 250.0)
+        self.assertFalse(CAPTURE.held_to_end(row, "in_hi"))
+        self.assertTrue(CAPTURE.false_detect(row))
+        self.assertTrue(CAPTURE.late_false_detect(row))
+        quiet = capture_row("fe_intact", stamped("fe_intact", "in_hi", None, None))
+        self.assertIsNone(CAPTURE.first_ns(quiet, "in_hi"))
+        self.assertFalse(CAPTURE.false_detect(quiet) or CAPTURE.late_false_detect(quiet))
+        held = capture_row("fe_intact", stamped("fe_intact", "in_hi", 40.0, M.FI_PULSE_NS))
+        self.assertTrue(CAPTURE.held_to_end(held, "in_hi"))
+
+    def test_an_output_high_before_the_transition_is_counted_and_left_out_of_the_delay(self):
+        def draw(n, bd, hi, hd):
+            values = {}
+            for key, t in (("bd", bd), ("hi", hi), ("hd", hd)):
+                values.update(stamped("fe_mc", key, t, None if t is None else 150.0))
+            return capture_row("fe_mc", values, sample=n)
+
+        counts = CAPTURE.mc_counts([draw(0, 10.0, 30.0, 30.0),       # rose after the transition
+                                    draw(1, 50.0, 30.0, 50.0),       # already high: not caused by it
+                                    draw(2, 10.0, None, None),       # missed
+                                    draw(3, None, None, None)])      # no event
+        self.assertEqual((counts["n"], len(counts["events"]), len(counts["detected"]), len(counts["early"])),
+                         (4, 3, 2, 1))
+        self.assertEqual([round(x, 6) for x in counts["delay"]], [20.0])
+
+    def test_monte_carlo_units_are_keyed_by_draw_and_requests_split_by_process(self):
+        self.assertEqual(len(M.unit_keys("fe_intact")), 225)
+        self.assertEqual(len(M.unit_keys("fe_idle")), 225)
+        self.assertEqual(len(M.unit_keys("fe_mc")), 225 * M.MC_N)
+        deck = M.fe_deck("fe_mc")
+        self.assertTrue(deck.mc)
+        self.assertEqual(deck.request_suffixes, tuple(f"_{p}" for p in PROCS))
+        self.assertEqual(M.fe_deck("fe_idle").request_suffixes, ("",))
+        self.assertEqual(len({M.mc_seed(p) for p in PROCS}), 5)
+        report = {"corners": [{"corner_id": "typical/vdd=3.3/27C/mc7", "process": "typical", "temperature_c": 27,
+                               "supply_v": {"vdd": 3.3, "vpp": 9.5}, "status": "pass", "measurements": []}]}
+        row, = M.rows_of("fe_mc", report)
+        self.assertEqual(row.unit_key, ("typical", 27.0, 3.3, 9.5, 7))
+
+    def test_idle_exceptions_and_false_detects_are_findings(self):
+        def complete(name, values):
+            keys = sorted(M.unit_keys(name))
+            return M.DeckResult(name, "pass", [{"status": "pass"}],
+                                [M.Row(name, "c", p, t, {"vdd": vdd, "vpp": vpp}, "pass", dict(values))
+                                 for p, t, vdd, vpp in keys])
+
+        intact = {n: 0.0 for n in M.FE_INTACT_NAMES}
+        intact.update(stamped("fe_intact", "in_hi", 40.0, 250.0))
+        idle = {n: 0.0 for n in M.FE_IDLE_NAMES}
+        text = "\n".join(CAPTURE.findings({"fe_intact": complete("fe_intact", intact),
+                                           "fe_idle": complete("fe_idle", idle)}))
+        self.assertIn("False detect on the intact cell: 225 of 225 units", text)
+        self.assertIn(f"0 asserted detects over {225 * len(M.IDLE_RAMPS)} cases", text)
+
+
+def capture_matrix(name: str) -> object:
+    """A complete synthetic matrix of one capture deck: every reading 0 (nothing ever asserts)."""
+    values = {n: 0.0 for n in M.expected_names(name)}
+    rows = [M.Row(name, "c", key[0], key[1], {"vdd": key[2], "vpp": key[3]}, "pass", dict(values),
+                  sample=key[4] if len(key) > 4 else None) for key in sorted(M.unit_keys(name))]
+    return M.DeckResult(name, "pass", [], rows)
+
+
+class CaptureRecord(unittest.TestCase):
+    """The capture record itself, rendered through the shared entry point."""
+
+    def render(self, results):
+        return RENDER.render(RECORD_ID, results, {**PROV, "decks": list(M.CAPTURE_DECKS)}, None)
+
+    def test_a_complete_matrix_renders_every_section(self):
+        record = self.render({n: capture_matrix(n) for n in M.CAPTURE_DECKS})
+        self.assertIn("No false detect on the intact cell: 0 of 225 units", record)
+        self.assertIn("### Per PVT point and pad voltage", record)
+        self.assertIn("10 kohm across the cell", record)
+        self.assertIn("No case exceeds 0.3 V.", record)
+        self.assertIn(f"Readings start {M.FQ_SETTLED_NS:g} ns into the transient", record)
+        self.assertNotIn("{M.", record)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_missing_reading_withholds_that_decks_verdict(self):
+        for name, key in (("fe_intact", "r10k_mn_end"), ("fe_idle", "dc_mx"), ("fe_mc", "pre_mx")):
+            with self.subTest(name):
+                results = {n: capture_matrix(n) for n in M.CAPTURE_DECKS}
+                results[name].rows[0].values[key] = None
+                record = self.render(results)
+                self.assertIn(f"**No verdict from `{name}`**", record)
+
+
 class Record(unittest.TestCase):
     def test_runner_warning_uses_the_displayed_jobs_across_reports(self):
         partial = remote_block(REPORT_09)
@@ -651,6 +811,49 @@ class Record(unittest.TestCase):
         status = RENDER.deck_status("sig_bl", {"sig_bl": res})
         self.assertIn("fleet job `klt-sim-25aa612ecc7f, older`, runner klt `0.9.0, 0.7.0` "
                       "(`runner_version_check: warn`", status)
+
+    def test_extended_ramp_resolves_large_step_delays_above_the_old_ceiling(self):
+        row = M.Row("fe_lat", "sf", "sf", -40, {"vdd": 3.63, "vpp": 9.85}, "pass",
+                    dict.fromkeys(M.FE_LAT_NAMES, 0.0))
+        for ns in M.FE_RAMP_SAMPLES_NS:
+            row.values[f"r_cmp_{M.ttag(ns)}"] = 3.63 if ns >= 2800 else 0.0
+        for ns in M.FE_LAT_SAMPLE_NS:
+            row.values[f"l_zm3_bd_{M.ttag(ns)}"] = 3.63 if ns >= 51 else 0.0
+        timing, delays = RENDER.timing_rows(row)
+        self.assertAlmostEqual(float(timing[1].split()[0]), 0.559)
+        self.assertEqual(delays[1], "50.8 **MISS** / 1.016")
+        self.assertEqual(delays[-1], "step below measured threshold; no rise by 450 ns after step")
+
+        # A step below the measured trip can still raise the output: keep both observations.
+        for ns in M.FE_LAT_SAMPLE_NS:
+            row.values[f"l_zp3_bd_{M.ttag(ns)}"] = 3.63 if ns >= 425 else 0.0
+        _, below = RENDER.timing_rows(row)
+        self.assertEqual(below[-1], "step below measured threshold; rise 424 ns after step / 8.480 cycles")
+
+        del row.values["r_cmp_p2800"]
+        self.assertFalse(row.has_readings)
+        timing, delays = RENDER.timing_rows(row)
+        self.assertEqual(timing[1], "missing")
+        no_rise = "trip threshold unavailable; no rise by 450 ns after step"
+        self.assertEqual(delays[1], "trip threshold unavailable; rise 50.8 ns after step / 1.016 cycles")
+        self.assertEqual(delays[2:-1], [no_rise] * 5)
+        self.assertEqual(delays[-1], "trip threshold unavailable; rise 424 ns after step / 8.480 cycles")
+
+    def test_original_saved_ramp_uses_its_own_sample_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bdir = root / "fe_lat"
+            bdir.mkdir()
+            body = ".options gmin=1e-12\nBRB_R bl_r 0 V = 'v(vpp_pad) - min(2e5*max(time-1.2e-6,0), 0.52)'\n"
+            (bdir / "body.spice").write_text(body)
+            report = {"status": "pass", "corners": [{"supply_v": {"vdd": 3.63, "vpp": 9.85},
+                      "measurements": [{"name": key, "value": 0.0} for key in M.FE_LAT_052_NAMES]}]}
+            (bdir / "report.json").write_text(json.dumps(report))
+            row, = RE.saved_results(root, ["fe_lat"])["fe_lat"].rows
+            self.assertTrue(row.has_readings)
+            timing, delays = RENDER.timing_rows(row)
+            self.assertEqual(timing[1], "no trip through 0.52 V **MISS**")
+            self.assertEqual(delays[1:], ["trip threshold unavailable; no rise by 450 ns after step"] * 7)
 
     def test_front_end_timing_distinguishes_target_misses_from_absent_readings(self):
         row = M.Row("fe_lat", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
@@ -688,7 +891,7 @@ class Record(unittest.TestCase):
                 (root / name / "body.spice").write_bytes(body)
                 report = {"status": "pass", "environment": {"netlist_sha256": hashlib.sha256(body).hexdigest()}}
                 (root / name / "report.json").write_text(json.dumps(report))
-            for names in (M.FE_DECKS, ("sig_bl", *M.FE_DECKS)):
+            for names in (M.FE815_DECKS, ("sig_bl", *M.FE815_DECKS)):
                 record = RENDER.render(RECORD_ID, RE.saved_results(root, names), {**PROV, "decks": names}, None)
                 self.assertIn("| `fe_det` | `gmin=1e-13` |", record)
                 self.assertIn("| `fe_lat` | `gmin=1e-12` |", record)
@@ -718,9 +921,17 @@ class Record(unittest.TestCase):
         row = M.Row("fe_stress", "tt", "typical", 27, {"vdd": 3.3, "vpp": 9.85}, "pass",
                     dict.fromkeys(M.FE_STRESS_NAMES, 0.0))
         row.values["min_sdp_swp"] = -7.5
-        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100")
+        row.values["oib_pre_vpp"] = 9.85
+        row.values["oib_pre_sdp"] = 9.848
+        row.values["oib_rbp_min"] = -9.78
+        row.values["oib_min_sdp_swp"] = -9.78
+        row.values["oib_max_swp_vss"] = 11.58
+        res = M.DeckResult("fe_stress", "pass", [], [row], solver_options="gmin=1e-12 rshunt=1e13 itl4=100 abstol=1e-8")
         record = RENDER.render(RECORD_ID, {"fe_stress": res}, {**PROV, "decks": ["fe_stress"]}, None)
         self.assertIn("pn 7.5 **MISS** / 6 V", record)
+        self.assertIn("pn 9.78 **MISS** / 6 V", record)
+        self.assertIn("ds 11.58 **MISS** / 10 V", record)
+        self.assertIn("OI-B charged-chain re-enable at 9.85 V", record)
         self.assertIn("rating unknown", record)
         self.assertEqual(list(CMT.mismatches(record)), [])
         self.assertAlmostEqual(RENDER.time_over([(0, -8), (8, 8)], 6), 2)

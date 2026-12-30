@@ -10,7 +10,13 @@ retention), their pass/fail criteria, SPI sequences and required fields live in
 
 - `TEMPLATE.md` — record template. Copy it; do not fill it in place.
 - `records/<record-id>.md` — one file per record (create the file; the
-  directory is kept by `records/.gitkeep`).
+  directory is kept by `records/.gitkeep`). This includes time-to-breakdown and
+  `tddb` records.
+- `TEMPLATE-time-to-breakdown.md` — template for a time-to-breakdown record of
+  the nine-bit demo (`Quantity: time_to_breakdown`), following the **Proposed**
+  `spec/run3-bench-plan.md` §14.
+- `TEMPLATE-tddb.md` — template for a constant-voltage `tddb` record, following
+  the **Proposed** `spec/tddb-weibull-plan-proposed.md` §2.
 - `TEMPLATE-run3.md` — template for the Run 3 direct-pad chip (no SPI path).
 - `TEMPLATE-run3-demo-direct.md` — template for a direct resistance record of the Run 3
   nine-bit demo through the bit-line test path (`spec/run3-bench-plan.md` §13); one record
@@ -57,6 +63,28 @@ whose tags differ from the record header, duplicate or out-of-range cells
 declared counts or fraction not matching the table, unfilled template
 placeholders, and (with `--base`) any modification, rename or deletion of a
 record that exists at the base ref.
+
+### Breakdown records
+
+`time_to_breakdown` and `tddb` records live in `records/` and are read by the
+same command, including `--base`. They have one row per pulse or per instance,
+not a success fraction. Both formats are Proposed; checking them ratifies
+nothing. The two sections define different `censor` values, and each quantity
+is checked against its own section.
+
+- `time_to_breakdown` fails on: more than one measurement cell, `VPP` or width
+  in a record; `censor` contradicting `ttb_status`; `first_cycle` without a
+  cited settled-low pre-pulse observation; a wrong `delivered_cycles`; a `t_bd`
+  value with an unqualified detector or sampling; a single-pulse `t_bd` without
+  intact-at-launch (a cross-pulse bound citing both ends is accepted);
+  `reads_n` not matching the reads listed; a gap in a site's pulse numbers;
+  declared counts not matching the rows.
+- `tddb` fails on: a missing §2 field; a `censor` value outside §2; a row whose
+  split tags, `stress_V` or `temp` differ from the header; a right-censored row
+  not at `N_max`; declared counts not matching the rows.
+
+The check reads what the rows say. It does not verify a cited qualification or
+observation.
 
 ## Append-only
 

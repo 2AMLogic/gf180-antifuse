@@ -383,11 +383,11 @@ def render_device_limits(a, cand, params, results) -> None:
                 cids = [c for c in r.values if M.level_label(cand, params, stim, M.corner_level(c)) == h
                         and r.outcome[c]["kind"] == "pass"]
                 for k in M.TERMINAL_PAIRS:
-                    best, at = None, ""
+                    best = None
                     for c in cids:
                         x = M.abs_extreme(r.values[c], k)
                         if x is not None and (best is None or x > best):
-                            best, at = x, c
+                            best = x
                     if best is None:
                         cells.append("n/a")
                         continue

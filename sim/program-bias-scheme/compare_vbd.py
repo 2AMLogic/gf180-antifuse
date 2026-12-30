@@ -118,7 +118,6 @@ def gwd_table(a, base, man) -> None:
 
 
 def read_table(a, base, man) -> None:
-    cand = {c.n: c for c in PBS.CHAR.CANDIDATES}[3]
     a("### Candidate 3 read bias (`bias_op`, 45 PVT corners, 4 sizing x geometry sub-configs)")
     a("")
     a("Programmed (worst filament rf_wc, `I_prog`, minimum over corners) and unprogrammed (`I_zero,f`, maximum over corners, "
@@ -129,7 +128,6 @@ def read_table(a, base, man) -> None:
     a("|---|---|---|---|---|---|---|---|")
     stats = {}
     for case in CASES:
-        p = params_for(base, case, 3)
         res = CB.results_from_reports(man[case]["bias"], benches=(CB.BIAS_BENCH,))[CB.BIAS_BENCH]
         stats[case] = {s.name: CB.bias_stats(res.values, res.corner_status, s) for s in CB.BIAS_SCENARIOS}
     def key(t):

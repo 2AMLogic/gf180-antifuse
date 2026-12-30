@@ -36,7 +36,6 @@ REPO = Path(__file__).resolve().parent.parent
 SIM = REPO / "sim"
 PL = SIM / "cell-device-characterization" / "klt" / "post-layout"
 sys.path.insert(0, str(SIM))
-from harness import klt as K  # noqa: E402
 from harness import numfmt as NF  # noqa: E402
 from harness import report as R  # noqa: E402
 from harness.modload import load_module  # noqa: E402

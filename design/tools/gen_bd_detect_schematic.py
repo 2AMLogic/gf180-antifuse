@@ -44,7 +44,7 @@ from pathlib import Path
 # Shared emitter. regen-netlists.sh runs this under `python3 -I`, which leaves
 # the script directory off sys.path, so it is added explicitly.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from xschem_emit import Sch, sym_pin_offsets, sym_text, write_or_check  # noqa: E402
+from xschem_emit import Sch, sym_text, write_or_check  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent.parent
 CELLS = REPO / "design" / "cells"

@@ -44,6 +44,7 @@ sys.path[:0] = [str(HERE), str(LAYOUT_DIR)]
 
 import pad_config as cfg  # noqa: E402
 from native_deck import digest, scrub  # noqa: E402
+from gds_helpers import metal_stack_graph, opens_and_shorts, placed_pins  # noqa: E402
 
 PADRING_OAS = HERE / "padring/padring_0p5x0p5.oas"
 PADRING_META = HERE / "padring/padring_meta.json"
@@ -89,50 +90,21 @@ def physical_probe(variant: str) -> dict:
     top = ly.cell(top_name)
     if top is None:
         raise ValueError(f"Missing top cell {top_name} in {oas_path}")
-    dbu = ly.dbu
     if top.dbbox() != db.DBox(*cfg.DIE_AREA_UM):
         raise ValueError(f"{variant}: die bbox {top.dbbox()} != {cfg.DIE_AREA_UM}")
 
-    # Collect placed transforms of core blocks for pin coordinate lookup
-    inst_trans = {}
-    for inst in top.each_inst():
-        inst_trans[inst.cell.name] = inst.dtrans
-
-    def cell_pin_pt(cell_name: str, layer: int, pin_name: str) -> tuple[float, float]:
-        cell = ly.cell(cell_name)
-        tr = inst_trans[cell_name]
-        for s in cell.shapes(ly.layer(layer, 10)).each():
-            if s.is_text() and s.text.string == pin_name:
-                pt = tr * db.DPoint(s.text.x * dbu, s.text.y * dbu)
-                return round(pt.x, 3), round(pt.y, 3)
-        raise ValueError(f"Missing pin {cell_name}.{pin_name} on layer {layer}")
+    cell_pin_pt = placed_pins(ly, top)
 
     # Build hierarchical M2..M5 + Via2..Via4 connectivity graph via DeepShapeStore
     # (~6 s per full 1936 x 2531 um die vs ~160 s flat).
-    dss = db.DeepShapeStore()
-    graph = db.LayoutToNetlist(dss)
-    conductors = {}
-    probe_metals = (M2, M3, M4, M5)
-    probe_vias = (V2, V3, V4)
-    for lnum in probe_metals:
-        reg = db.Region(top.begin_shapes_rec(ly.layer(lnum, 0)), dss)
-        graph.register(reg, f"metal_{lnum}")
-        graph.connect(reg)
-        conductors[lnum] = reg
-    for i, lnum in enumerate(probe_vias):
-        reg = db.Region(top.begin_shapes_rec(ly.layer(lnum, 0)), dss)
-        graph.register(reg, f"via_{lnum}")
-        graph.connect(reg)
-        graph.connect(conductors[probe_metals[i]], reg)
-        graph.connect(reg, conductors[probe_metals[i + 1]])
-    graph.extract_netlist()
+    store = db.DeepShapeStore()
+    _, _, island = metal_stack_graph(ly, top, store=store, first=M2)
 
     def net_at(layer: int, x: float, y: float):
-        probe = db.DPoint(x, y)
-        net = graph.probe_net(conductors[layer], probe)
-        if net is None:
-            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}")
-        return net.cluster_id
+        try:
+            return island(layer, db.DPoint(x, y))
+        except ValueError:
+            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}") from None
 
     array_name = {"array_32x32": "array_32x32", "region_i": "array_region_i_addressed", "demo_top": "array_3x3"}[variant]
     n_rows, n_cols = {"array_32x32": (32, 32), "region_i": (32, 11), "demo_top": (3, 3)}[variant]
@@ -220,16 +192,7 @@ def physical_probe(variant: str) -> dict:
             (site_layer, *cell_pin_pt("current_adc_site", site_layer, pin_name)),
         ]
 
-    opens = []
-    cluster_to_net: dict[int, list[str]] = {}
-    for net_name, pts in sorted(expected_nets.items()):
-        cids = [net_at(l, x, y) for l, x, y in pts]
-        if len(set(cids)) != 1:
-            opens.append({"net": net_name, "clusters": cids})
-        else:
-            cluster_to_net.setdefault(cids[0], []).append(net_name)
-
-    shorts = [names for names in cluster_to_net.values() if len(names) > 1]
+    opens, shorts = opens_and_shorts(expected_nets, net_at)
     return {
         "pass": not opens and not shorts,
         "cob_pad_openings_matched": len(die_pads),

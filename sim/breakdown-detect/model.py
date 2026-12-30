@@ -22,6 +22,7 @@ those of the record this experiment extends, identical by construction.
 from __future__ import annotations
 
 import math
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -49,6 +50,7 @@ BM = RPS.BM
 
 EXPERIMENT = "breakdown-detect"
 ISSUE = 813
+CAPTURE_ISSUE = 816
 PARENT = 783
 
 fmt = NF.fmt
@@ -69,7 +71,9 @@ SCHEMATIC_CELL = RPSM.SCHEMATIC_CELL
 #: The breakdown-detect front end of spec/breakdown-detect-decision.md (issue #815):
 #: the committed netlist its `fe` decks attach to the path.
 FE_NETLIST = NETLISTS / "bd_detect.spice"
-FE_DECKS = ("fe_det", "fe_lat", "fe_stress")
+FE815_DECKS = ("fe_det", "fe_lat", "fe_stress")        # the front end's characterization (#815)
+CAPTURE_DECKS = ("fe_intact", "fe_idle", "fe_mc")      # what the capture needs stated (#816)
+FE_DECKS = FE815_DECKS + CAPTURE_DECKS
 #: The LVS reference of the committed 3 x 3 GDS: the drawn geometry of both
 #: leaves, read at run time (sim/run3-pad-source-cell's `drawn_geometry`).
 LAYOUT_REFERENCE = RPSM.LAYOUT_REFERENCE
@@ -144,11 +148,23 @@ GMIN = 1e-13
 FE_GMIN = 1e-12
 #: Empirical budgets from the first sharded run: 75 units/job for fe_det (eight
 #: full paths/unit), about 110,000 simulated ns/job for latency and stress.
-#: Round up 225/75, 225*3810/110000 and 135*1602/110000 to get 3, 8 and 2.
-#: At most 75/29/68 units share a job. With 120 s of overhead, fitting the
-#: 3600 s ceiling requires average serial unit times below 46/120/51 s.
-#: The per-unit timeout does not guarantee these rates on the Spot fleet.
-FE_HOSTS = {"fe_det": 3, "fe_lat": 8, "fe_stress": 2}
+#: A fe_lat unit is 4460 ns, so 225*4460/110000 = 9.1 gives 10 jobs (at most
+#: 23 units each). fe_det needs 225/75 = 3 and fe_stress 135*1602/110000 = 2;
+#: both use 4. At most 57/23/34 units share a job. With 120 s of overhead,
+#: fitting the 3600 s ceiling requires average serial unit times below
+#: 61/151/102 s. The per-unit timeout does not guarantee these rates on the
+#: Spot fleet. A shard refused by the shared vCPU budget waits for capacity
+#: (`capacity_wait_s`); submit one deck at a time so the decks do not compete.
+#:
+#: The capture decks (issue #816). Single fleet units took about 36 s (fe_intact)
+#: and 75 s (fe_idle); the shards leave twice that under the ceiling: at most
+#: 45 units a job for fe_intact (below 77 s/unit) and 23 for fe_idle (below
+#: 151 s). fe_mc has no fleet unit time (one local unit passed in 428 s, about half
+#: what an fe_intact unit ran locally without finishing). One request is one process bundle,
+#: 45 settings x MC_N = 900 units of 301 ns; 8 jobs hold at most 113 units
+#: (below 30 s/unit, about 34,000 simulated ns a job). Changing MC_N changes
+#: this arithmetic.
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 5, "fe_idle": 10, "fe_mc": 8}
 
 
 #: ---- the front end's decks (issue #815) ----
@@ -190,13 +206,17 @@ FET6_RATING_V = 6.0                 # `nfet_06v0`
 #: binding minimum (fs / 125 C, VDD 2.97 V, VPP 9.5 V), the hardest detection.
 FE_T0 = 1e-6                        # PROG_EN rises: the chains have settled from the uic start
 FE_SETTLE_NS = 200.0                # after PROG_EN, before the first S step: the taps are at rest
-FE_RAMP_K = 0.2e-3                  # V/ns: S ramps 0 .. 0.52 V over 2.6 us on the ramp instance
+FE_RAMP_K = 0.2e-3                  # V/ns on the trip-point ramp
 FE_S_HI = 0.6                       # V: hold and formed-at-enable stimuli
 FE_HOLD_OFF_NS = 450.0              # end the hold test by deasserting PROG_EN
 FE_LAT_SAMPLE_NS = (tuple(0.5 * i for i in range(1, 41)) + tuple(range(21, 61))
                     + tuple(range(65, 451, 5)))
-FE_RAMP_DT_NS = 10.0
-FE_RAMP_SAMPLES_NS = tuple(FE_RAMP_DT_NS * i for i in range(1, 261))
+FE_RAMP_DT_NS = 10
+FE_RAMP_SAMPLES_NS = tuple(range(FE_RAMP_DT_NS, 3250 + 1, FE_RAMP_DT_NS))
+FE_RAMP_MAX_V = FE_RAMP_K * FE_RAMP_SAMPLES_NS[-1]
+# The original 0.52 V bench sampled through 2600 ns. Its saved body identifies
+# this grid when re-rendering the published campaign.
+FE_RAMP_052_NS = tuple(t for t in FE_RAMP_SAMPLES_NS if t <= 2600)
 FE_LAT_STOP_NS = FE_SETTLE_NS + FE_RAMP_SAMPLES_NS[-1] + 10.0
 FE_HOLD_SAMPLES_NS = tuple(range(471))
 FE_B_SAMPLES_NS = tuple(float(i) for i in range(0, 61)) + tuple(5.0 * i for i in range(13, 41))
@@ -205,10 +225,27 @@ FS_T0 = 1e-7                        # first enable
 FS_P1_NS = 200.0                    # PROG_EN high
 FS_GAP_NS = 1100.0                  # PROG_EN low: the open dividers follow the floating line
 FS_P2_NS = 200.0                    # re-enable
+FS_OIB_CHG_NS = 1000.0              # end of OI-B precharge (400 ns before re-enable)
+FS_OIB_WIN_NS = 1100.0              # start of OI-B stress window (free 9.85 V idle + re-enable)
 FS_SAMPLE_NS = tuple(range(0, 201, 2))  # both 200 ns pulses, for time over the poly designation
 FS_VPP = ("vdd", 9.5, 9.85)
 RES_ELEMENTS = ("rtp1", "rtp2", "rbp", "rtn1", "rtn2", "rbn")
+CHAIN_NODES = ("mp", "sdp", "swp", "mn", "sdn", "swn")
 FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus blank release
+
+
+# The capture decks (#816)
+FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
+FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
+FQ_WATCH_NS = 500.0                 # fe_idle: watched for this long after the pad ramp starts
+FM_PULSE_NS = 200.0                 # fe_mc: the watched pulse, 4 clk, past the blank release of #815 (at most 35 ns)
+MC_N = 20                           # fe_mc: draws per PVT point and pad voltage
+MC_SEED = 20261229
+#: fe_intact's copies: the intact cell, and the intact cell beside a resistor across it
+#: (the filament median, the +3-sigma filament, and one far above the trip point's range).
+FAULTS = (("in", None), ("r10k", 1.0e4), ("r82k", 8.17e4), ("r1m", 1.0e6))
+#: fe_idle's copies: the DC pad and the reference record's pin rise times [ps].
+IDLE_RAMPS = (("dc", None), *((f"t{ps}", ps) for ps in RPSM.TRP_PS_FIXED))
 
 
 class TerminalPair(NamedTuple):
@@ -343,9 +380,18 @@ class Deck:
     def name(self) -> str:
         return self.fe if self.fe else f"sig_{self.orient}"
 
+    @property
+    def mc(self) -> bool:
+        """A Monte Carlo deck: one request per process bundle, its reports gzipped."""
+        return self.fe == "fe_mc"
+
+    @property
+    def request_suffixes(self) -> tuple[str, ...]:
+        return tuple(f"_{p[0]}" for p in PROCESS) if self.mc else ("",)
+
 
 def plan() -> tuple[Deck, ...]:
-    """The two signature decks followed by the three schematic front-end decks."""
+    """The two signature decks followed by the schematic front-end decks."""
     return tuple(Deck(o) for o in ORIENTS) + tuple(Deck(fe=name) for name in FE_DECKS)
 
 
@@ -369,10 +415,18 @@ def points(deck: Deck | None = None) -> list[dict[str, float]]:
     return [{"vdd": vdd, "vpp": vpp} for vdd in VDD_V for vpp in PAD_V]
 
 
+def mc_seed(process: str) -> int:
+    """A distinct `monte_carlo.seed` per process bundle: independent sample sets."""
+    return MC_SEED + 1000 * [p[0] for p in PROCESS].index(process)
+
+
 def unit_keys(deck: str | Deck) -> frozenset:
     """The (process, temperature, VDD, VPP) coordinates one deck is expected to report."""
     deck = deck.name if isinstance(deck, Deck) else deck
-    return frozenset((p[0], temp, s["vdd"], s["vpp"]) for p in PROCESS for temp in TEMPS for s in points(fe_deck(deck)))
+    keys = ((p[0], temp, s["vdd"], s["vpp"]) for p in PROCESS for temp in TEMPS for s in points(fe_deck(deck)))
+    if fe_deck(deck).mc:                                   # one unit per draw
+        return frozenset((*key, n) for key in keys for n in range(MC_N))
+    return frozenset(keys)
 
 
 # ---------------------------------------------------------------------------
@@ -587,14 +641,30 @@ FE_LAT_NAMES = frozenset(
     | {f"h_bd_{ttag(s)}" for s in FE_HOLD_SAMPLES_NS}
     | {f"b_{q}_{ttag(s)}" for q in ("bd", "blk") for s in FE_B_SAMPLES_NS}
     | {"b_bd_off"})
+FE_LAT_052_NAMES = FE_LAT_NAMES.difference(
+    f"r_{q}_{ttag(t)}" for t in FE_RAMP_SAMPLES_NS if t > FE_RAMP_052_NS[-1] for q in ("cmp", "d"))
 FE_STRESS_NAMES = frozenset(
     ("iq_vpp", "iq_vdd", "ion_vpp", "ion_vdd", "bd_pre_mx", "bd_p1_mx", "bd_p2_mx", "bd_off_mx", "vdd_mx",
      *(f"{op}_{p.probe}" for p in TERMINALS for op in ("min", "max")),
      *(f"{k}_p{w}_{op}" for k in RES_ELEMENTS for w in (1, 2) for op in ("min", "max")),
      *(f"{k}_s{w}_{ttag(t)}" for k in RES_ELEMENTS for w in (1, 2) for t in FS_SAMPLE_NS),
      *(f"{k}_idle" for k in RES_ELEMENTS),
+     *(f"in_pre_{n}" for n in ("rb_top", "bl", *CHAIN_NODES)),
+     "oib_pre_vpp", *(f"oib_pre_{n}" for n in CHAIN_NODES),
+     *(f"oib_{op}_{p.probe}" for p in TERMINALS for op in ("min", "max")),
+     *(f"oib_{k}_{op}" for k in RES_ELEMENTS for op in ("min", "max")),
+     *(f"oib_{k}_s_{ttag(t)}" for k in RES_ELEMENTS for t in FS_SAMPLE_NS),
      "vddf_max", "pen_max"))
-EXPECTED_NAMES = {"sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
+STAMPS = ("last", "first")
+FE_INTACT_NAMES = frozenset(
+    f"{tag}_{n}" for tag, _ in FAULTS
+    for n in ("pre_mx", "mx_after", "mx_end", "mn_end", "dbal_end", *(f"hi_{s}" for s in STAMPS)))
+FE_IDLE_NAMES = frozenset(
+    f"{tag}_{n}" for tag, _ in IDLE_RAMPS for n in ("mx", "vpp_end", "rbt_end", *(f"hi_{s}" for s in STAMPS)))
+FE_MC_NAMES = frozenset(
+    ("pre_mx", "det_end", "st_end", "ubd", "zrf", *(f"{k}_{s}" for k in ("bd", "hi", "hd") for s in STAMPS)))
+EXPECTED_NAMES = {"fe_intact": FE_INTACT_NAMES, "fe_idle": FE_IDLE_NAMES, "fe_mc": FE_MC_NAMES,
+                  "sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
 
 
 def expected_names(deck: str | Deck) -> frozenset:
@@ -615,6 +685,8 @@ class Row:
     status: str
     values: dict[str, float | None]
     flags: tuple[str, ...] = ()      # klt diagnostics of the unit, as `<severity>:<code>`
+    ramp_samples_ns: tuple = FE_RAMP_SAMPLES_NS
+    sample: int | None = None        # the draw's index in a Monte Carlo deck
 
     @property
     def corner(self) -> str:
@@ -626,11 +698,18 @@ class Row:
 
     @property
     def unit_key(self) -> tuple:
-        return self.process, self.temp_c, self.supply.get("vdd"), self.supply.get("vpp")
+        key = self.process, self.temp_c, self.supply.get("vdd"), self.supply.get("vpp")
+        return key if self.sample is None else (*key, self.sample)
+
+    @property
+    def required_names(self) -> frozenset:
+        if self.deck == "fe_lat" and self.ramp_samples_ns == FE_RAMP_052_NS:
+            return FE_LAT_052_NAMES
+        return expected_names(self.deck)
 
     @property
     def has_readings(self) -> bool:
-        return all(self.get(name) is not None for name in expected_names(self.deck))
+        return all(self.get(name) is not None for name in self.required_names)
 
 
 @dataclass
@@ -681,6 +760,9 @@ read_report = R.read_report
 report_paths = R.report_paths
 
 
+MC_ID = re.compile(r"/mc(\d+)(/|$)")
+
+
 def rows_of(deck: str, report: dict) -> list[Row]:
     out = []
     for c in report.get("corners") or []:
@@ -691,36 +773,26 @@ def rows_of(deck: str, report: dict) -> list[Row]:
         flags = tuple(sorted(f"{d.get('severity')}:{d.get('code')}" for d in c.get("diagnostics") or [] if d.get("code")))
         out.append(Row(deck, c.get("corner_id", ""), c.get("process", ""), float(c.get("temperature_c", 0.0)),
                        {k.lower(): float(v) for k, v in (c.get("supply_v") or {}).items()},
-                       c.get("status", ""), vals, flags))
+                       c.get("status", ""), vals, flags,
+                       sample=int(mc.group(1)) if (mc := MC_ID.search(c.get("corner_id") or "")) else None))
     return out
+
+
+def job_metadata(report: dict | None) -> dict:
+    """A detector job's fields beyond the common ones: the report-level diagnostic codes and the simulated
+    netlist's hash (``saved_results`` checks it against ``body.spice`` before a render); for a submit error,
+    no engine and no diagnostics."""
+    if report is None:
+        return {"engine": None, "diagnostics": []}
+    return {"netlist_sha256": (report.get("environment") or {}).get("netlist_sha256"),
+            "diagnostics": sorted(f"{d.get('severity')}:{d.get('code')}" for d in report.get("diagnostics") or []
+                                  if d.get("code"))}
 
 
 def load_deck(deck: str, bdir: Path) -> DeckResult:
     """Collect a deck's saved reports; a submit error is carried, not raised."""
-    res = DeckResult(deck)
-    for path in R.report_paths(bdir, suffixes=("",)):
-        try:
-            report = read_report(path)
-        except (OSError, ValueError) as exc:
-            res.jobs.append({"status": "unreadable", "remote": None, "error": str(exc), "file": path.name})
-            res.status = "error"
-            continue
-        env = report.get("environment") or {}
-        res.jobs.append({"status": report.get("status", "?"), "remote": env.get("remote"), "error": None,
-                         "file": path.name, "engine": env.get("engine_version"), "netlist_sha256": env.get("netlist_sha256"),
-                         "diagnostics": sorted(f"{d.get('severity')}:{d.get('code')}" for d in report.get("diagnostics") or []
-                                               if d.get("code"))})
-        res.rows.extend(rows_of(deck, report))
-        if report.get("status") not in ("pass", "pass_partial"):
-            res.status = report.get("status", "error")
-        elif res.status == "missing":
-            res.status = report.get("status", "pass")
-    err = bdir / "submit-error.txt"
-    if err.is_file() and not res.jobs:
-        res.jobs.append({"status": "submit-error", "remote": None, "error": err.read_text(), "file": err.name,
-                         "engine": None, "diagnostics": []})
-        res.status = "submit-error"
-    return res
+    suffixes = fe_deck(deck).request_suffixes
+    return R.load_deck_reports(DeckResult(deck), bdir, rows_of, suffixes=suffixes, job_metadata=job_metadata)
 
 
 def job_ids(res: DeckResult) -> list[str]:

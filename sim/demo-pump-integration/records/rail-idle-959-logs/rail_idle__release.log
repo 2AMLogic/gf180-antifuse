@@ -1,0 +1,329 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * shared-rail disabled-pump isolation and idle bias [release]
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+ Reference value :  1.09747e-07
+ Reference value :  4.08580e-07
+ Reference value :  8.12026e-07
+ Reference value :  8.30262e-07
+ Reference value :  8.32843e-07
+ Reference value :  1.00662e-06
+ Reference value :  3.39464e-06
+ Reference value :  8.97154e-06
+ Reference value :  1.46944e-05
+ Reference value :  2.42944e-05
+ Reference value :  3.45944e-05
+ Reference value :  4.58944e-05
+ Reference value :  5.80944e-05
+ Reference value :  7.05944e-05
+ Reference value :  8.33944e-05
+ Reference value :  9.60944e-05
+No. of Data Rows : 1415
+
+  Measurements for Transient Analysis
+
+d_vpp               =  1.00000e+01
+d_vdd               =  2.97000e+00
+d_isrc              =  4.04221e-06
+d_isrc_early        =  4.04221e-06
+d_isrc_ramp_max     =  1.79207e-02 at=  1.18715e-05
+d_isrc_ramp_min     =  -1.34319e-02 at=  2.00000e-06
+d_i_iso             =  6.81698e-12
+d_i_leg             =  1.11795e-11
+d_i_kp              =  6.22427e-12
+d_vpump             =  3.71115e-02
+u_vpp               =  2.96963e+00
+u_vdd               =  2.97000e+00
+u_delta             =  -3.73029e-04
+u_delta_early       =  -3.73030e-04
+u_i_iso             =  -9.80263e-13
+u_i_leg             =  2.86309e-12
+u_i_kp              =  -1.80068e-06
+u_vpump             =  3.70808e-02
+d_xiso_ds_mx        =  7.83890e-01 at=  8.47980e-07
+d_xiso_ds_mn        =  -9.96313e+00 at=  6.36944e-05
+d_xiso_gs_mx        =  1.72222e-01 at=  8.47086e-07
+d_xiso_gs_mn        =  -3.83109e-01 at=  5.48656e-06
+d_xiso_gd_mx        =  9.96313e+00 at=  6.37944e-05
+d_xiso_gd_mn        =  -6.12550e-01 at=  8.48946e-07
+d_xiso_gb_mx        =  1.72222e-01 at=  8.47086e-07
+d_xiso_gb_mn        =  -3.83109e-01 at=  5.48656e-06
+d_xiso_db_mx        =  7.83890e-01 at=  8.47980e-07
+d_xiso_db_mn        =  -9.96313e+00 at=  6.36944e-05
+d_xiso_sb_mx        =  0.00000e+00 at=  1.00000e-04
+d_xiso_sb_mn        =  0.00000e+00 at=  1.00000e-04
+d_xnen_ds_mx        =  1.00000e+01 at=  1.00000e-04
+d_xnen_ds_mn        =  2.48083e-10 at=  1.00000e-09
+d_xnen_gs_mx        =  0.00000e+00 at=  1.00000e-04
+d_xnen_gs_mn        =  0.00000e+00 at=  1.00000e-04
+d_xnen_gd_mx        =  -2.48083e-10 at=  1.00000e-09
+d_xnen_gd_mn        =  -1.00000e+01 at=  1.00000e-04
+d_xnen_gb_mx        =  0.00000e+00 at=  1.00000e-04
+d_xnen_gb_mn        =  0.00000e+00 at=  1.00000e-04
+d_xnen_db_mx        =  1.00000e+01 at=  1.00000e-04
+d_xnen_db_mn        =  2.48083e-10 at=  1.00000e-09
+d_xnen_sb_mx        =  0.00000e+00 at=  1.00000e-04
+d_xnen_sb_mn        =  0.00000e+00 at=  1.00000e-04
+d_xkp_ds_mx         =  2.97000e+00 at=  2.00000e-06
+d_xkp_ds_mn         =  -7.03000e+00 at=  1.00000e-04
+d_xkp_gs_mx         =  2.26013e-01 at=  6.36576e-07
+d_xkp_gs_mn         =  -6.26650e+00 at=  8.29321e-06
+d_xkp_gd_mx         =  7.02999e+00 at=  9.46944e-05
+d_xkp_gd_mn         =  -2.97000e+00 at=  2.00000e-06
+d_xkp_gb_mx         =  2.26013e-01 at=  6.36576e-07
+d_xkp_gb_mn         =  -6.26650e+00 at=  8.29321e-06
+d_xkp_db_mx         =  2.97000e+00 at=  2.00000e-06
+d_xkp_db_mn         =  -7.03000e+00 at=  1.00000e-04
+d_xkp_sb_mx         =  0.00000e+00 at=  1.00000e-04
+d_xkp_sb_mn         =  0.00000e+00 at=  1.00000e-04
+d_xndet_ds_mx       =  2.96957e+00 at=  5.28656e-06
+d_xndet_ds_mn       =  1.18245e-04 at=  1.00000e-09
+d_xndet_gs_mx       =  1.40137e+00 at=  1.22069e-05
+d_xndet_gs_mn       =  2.86477e-06 at=  1.00000e-09
+d_xndet_gd_mx       =  1.39766e+00 at=  1.22069e-05
+d_xndet_gd_mn       =  -2.81693e+00 at=  2.60012e-06
+d_xndet_gb_mx       =  1.40137e+00 at=  1.22069e-05
+d_xndet_gb_mn       =  2.86477e-06 at=  1.00000e-09
+d_xndet_db_mx       =  2.96957e+00 at=  5.28656e-06
+d_xndet_db_mn       =  1.18245e-04 at=  1.00000e-09
+d_xndet_sb_mx       =  0.00000e+00 at=  1.00000e-04
+d_xndet_sb_mn       =  0.00000e+00 at=  1.00000e-04
+d_xngk_ds_mx        =  9.99999e+00 at=  9.46944e-05
+d_xngk_ds_mn        =  3.84885e-06 at=  2.00000e-06
+d_xngk_gs_mx        =  2.96957e+00 at=  5.28656e-06
+d_xngk_gs_mn        =  1.18245e-04 at=  1.00000e-09
+d_xngk_gd_mx        =  2.96939e+00 at=  5.28656e-06
+d_xngk_gd_mn        =  -9.99641e+00 at=  9.46944e-05
+d_xngk_gb_mx        =  2.96957e+00 at=  5.28656e-06
+d_xngk_gb_mn        =  1.18245e-04 at=  1.00000e-09
+d_xngk_db_mx        =  9.99999e+00 at=  9.46944e-05
+d_xngk_db_mn        =  3.84885e-06 at=  2.00000e-06
+d_xngk_sb_mx        =  0.00000e+00 at=  1.00000e-04
+d_xngk_sb_mn        =  0.00000e+00 at=  1.00000e-04
+d_xrdta_across_mx   =  4.32614e+00 at=  1.20000e-05
+d_xrdta_across_mn   =  -3.30690e-04 at=  1.02973e-06
+d_xrdta_suba_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrdta_suba_mn     =  0.00000e+00 at=  2.00000e-06
+d_xrdta_subb_mx     =  5.70152e+00 at=  1.22069e-05
+d_xrdta_subb_mn     =  3.55613e-08 at=  1.00000e-09
+d_xrdtb_across_mx   =  4.30015e+00 at=  1.22069e-05
+d_xrdtb_across_mn   =  -3.68252e-04 at=  7.94775e-07
+d_xrdtb_suba_mx     =  5.70152e+00 at=  1.22069e-05
+d_xrdtb_suba_mn     =  3.55613e-08 at=  1.00000e-09
+d_xrdtb_subb_mx     =  1.40137e+00 at=  1.22069e-05
+d_xrdtb_subb_mn     =  2.86477e-06 at=  1.00000e-09
+d_xrdba_across_mx   =  7.00682e-01 at=  1.22069e-05
+d_xrdba_across_mn   =  2.16324e-06 at=  1.00000e-09
+d_xrdba_suba_mx     =  1.40137e+00 at=  1.22069e-05
+d_xrdba_suba_mn     =  2.86477e-06 at=  1.00000e-09
+d_xrdba_subb_mx     =  7.00689e-01 at=  1.22069e-05
+d_xrdba_subb_mn     =  7.01524e-07 at=  1.00000e-09
+d_xrdbb_across_mx   =  7.00689e-01 at=  1.22069e-05
+d_xrdbb_across_mn   =  7.01524e-07 at=  1.00000e-09
+d_xrdbb_suba_mx     =  7.00689e-01 at=  1.22069e-05
+d_xrdbb_suba_mn     =  7.01524e-07 at=  1.00000e-09
+d_xrdbb_subb_mx     =  0.00000e+00 at=  1.00000e-04
+d_xrdbb_subb_mn     =  0.00000e+00 at=  1.00000e-04
+d_xrxa_across_mx    =  1.48321e+00 at=  9.52944e-05
+d_xrxa_across_mn    =  2.17689e-04 at=  5.38656e-06
+d_xrxa_suba_mx      =  2.97000e+00 at=  1.00000e-04
+d_xrxa_suba_mn      =  2.97000e-03 at=  1.00000e-09
+d_xrxa_subb_mx      =  2.96978e+00 at=  5.38656e-06
+d_xrxa_subb_mn      =  2.85380e-05 at=  1.00000e-09
+d_xrxb_across_mx    =  1.53469e+00 at=  8.52779e-06
+d_xrxb_across_mn    =  -2.47829e-04 at=  3.46850e-09
+d_xrxb_suba_mx      =  2.96978e+00 at=  5.38656e-06
+d_xrxb_suba_mn      =  2.85380e-05 at=  1.00000e-09
+d_xrxb_subb_mx      =  2.96957e+00 at=  5.28656e-06
+d_xrxb_subb_mn      =  1.18245e-04 at=  1.00000e-09
+d_xrgka_across_mx   =  3.28217e+00 at=  8.46051e-06
+d_xrgka_across_mn   =  -9.27839e-02 at=  7.01167e-07
+d_xrgka_suba_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgka_suba_mn     =  0.00000e+00 at=  2.00000e-06
+d_xrgka_subb_mx     =  1.00000e+01 at=  9.47944e-05
+d_xrgka_subb_mn     =  8.95142e-07 at=  1.00000e-09
+d_xrgkb_across_mx   =  3.01990e+00 at=  8.26832e-06
+d_xrgkb_across_mn   =  -1.38900e-01 at=  6.19761e-07
+d_xrgkb_suba_mx     =  1.00000e+01 at=  9.47944e-05
+d_xrgkb_suba_mn     =  8.95142e-07 at=  1.00000e-09
+d_xrgkb_subb_mx     =  9.99999e+00 at=  9.46944e-05
+d_xrgkb_subb_mn     =  3.84885e-06 at=  2.00000e-06
+d_xrgia_across_mx   =  2.04834e-01 at=  5.48656e-06
+d_xrgia_across_mn   =  -7.24522e-02 at=  8.70028e-07
+d_xrgia_suba_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgia_suba_mn     =  0.00000e+00 at=  2.00000e-06
+d_xrgia_subb_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgia_subb_mn     =  2.27785e-08 at=  1.00000e-09
+d_xrgib_across_mx   =  1.78275e-01 at=  5.38656e-06
+d_xrgib_across_mn   =  -1.28280e-01 at=  8.44244e-07
+d_xrgib_suba_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgib_suba_mn     =  2.27785e-08 at=  1.00000e-09
+d_xrgib_subb_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgib_subb_mn     =  6.50497e-07 at=  1.00000e-09
+d_xrgla_across_mx   =  1.27480e-01 at=  8.44244e-07
+d_xrgla_across_mn   =  -1.14907e-02 at=  1.27373e-06
+d_xrgla_suba_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgla_suba_mn     =  6.50497e-07 at=  1.00000e-09
+d_xrgla_subb_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrgla_subb_mn     =  2.27871e-08 at=  1.00000e-09
+d_xrglb_across_mx   =  7.67723e-02 at=  4.48656e-06
+d_xrglb_across_mn   =  -8.87305e-03 at=  1.27373e-06
+d_xrglb_suba_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrglb_suba_mn     =  2.27871e-08 at=  1.00000e-09
+d_xrglb_subb_mx     =  1.00000e+01 at=  1.00000e-04
+d_xrglb_subb_mn     =  2.48083e-10 at=  1.00000e-09
+u_xiso_ds_mx        =  -1.50703e-03 at=  1.00000e-09
+u_xiso_ds_mn        =  -2.93276e+00 at=  6.68944e-05
+u_xiso_gs_mx        =  3.89786e-07 at=  1.00000e-04
+u_xiso_gs_mn        =  -8.24329e-01 at=  8.18628e-07
+u_xiso_gd_mx        =  2.93276e+00 at=  6.69944e-05
+u_xiso_gd_mn        =  1.05704e-03 at=  1.00280e-09
+u_xiso_gb_mx        =  3.89786e-07 at=  1.00000e-04
+u_xiso_gb_mn        =  -8.24329e-01 at=  8.18628e-07
+u_xiso_db_mx        =  -1.50703e-03 at=  1.00000e-09
+u_xiso_db_mn        =  -2.93276e+00 at=  6.68944e-05
+u_xiso_sb_mx        =  0.00000e+00 at=  1.00000e-04
+u_xiso_sb_mn        =  0.00000e+00 at=  1.00000e-04
+u_xnen_ds_mx        =  2.96963e+00 at=  1.00000e-04
+u_xnen_ds_mn        =  4.22564e-07 at=  1.00000e-09
+u_xnen_gs_mx        =  0.00000e+00 at=  1.00000e-04
+u_xnen_gs_mn        =  0.00000e+00 at=  1.00000e-04
+u_xnen_gd_mx        =  -4.22564e-07 at=  1.00000e-09
+u_xnen_gd_mn        =  -2.96963e+00 at=  1.00000e-04
+u_xnen_gb_mx        =  0.00000e+00 at=  1.00000e-04
+u_xnen_gb_mn        =  0.00000e+00 at=  1.00000e-04
+u_xnen_db_mx        =  2.96963e+00 at=  1.00000e-04
+u_xnen_db_mn        =  4.22564e-07 at=  1.00000e-09
+u_xnen_sb_mx        =  0.00000e+00 at=  1.00000e-04
+u_xnen_sb_mn        =  0.00000e+00 at=  1.00000e-04
+u_xkp_ds_mx         =  5.18431e-01 at=  3.31812e-07
+u_xkp_ds_mn         =  -6.98098e-03 at=  8.32604e-07
+u_xkp_gs_mx         =  -3.69133e-04 at=  1.01751e-09
+u_xkp_gs_mn         =  -2.96953e+00 at=  9.99472e-05
+u_xkp_gd_mx         =  -1.78184e-03 at=  1.00000e-09
+u_xkp_gd_mn         =  -2.96991e+00 at=  1.20100e-05
+u_xkp_gb_mx         =  -3.69133e-04 at=  1.01751e-09
+u_xkp_gb_mn         =  -2.96953e+00 at=  9.99472e-05
+u_xkp_db_mx         =  5.18431e-01 at=  3.31812e-07
+u_xkp_db_mn         =  -6.98098e-03 at=  8.32604e-07
+u_xkp_sb_mx         =  0.00000e+00 at=  1.00000e-04
+u_xkp_sb_mn         =  0.00000e+00 at=  1.00000e-04
+u_xndet_ds_mx       =  2.96976e+00 at=  1.34069e-05
+u_xndet_ds_mn       =  3.67445e-04 at=  1.00000e-09
+u_xndet_gs_mx       =  4.16552e-01 at=  1.27373e-06
+u_xndet_gs_mn       =  9.24432e-06 at=  1.00000e-09
+u_xndet_gd_mx       =  -3.58201e-04 at=  1.00000e-09
+u_xndet_gd_mn       =  -2.55371e+00 at=  1.04715e-05
+u_xndet_gb_mx       =  4.16552e-01 at=  1.27373e-06
+u_xndet_gb_mn       =  9.24432e-06 at=  1.00000e-09
+u_xndet_db_mx       =  2.96976e+00 at=  1.34069e-05
+u_xndet_db_mn       =  3.67445e-04 at=  1.00000e-09
+u_xndet_sb_mx       =  0.00000e+00 at=  1.00000e-04
+u_xndet_sb_mn       =  0.00000e+00 at=  1.00000e-04
+u_xngk_ds_mx        =  9.94344e-01 at=  6.28320e-07
+u_xngk_ds_mn        =  -1.99666e-03 at=  8.31580e-07
+u_xngk_gs_mx        =  2.96976e+00 at=  1.34069e-05
+u_xngk_gs_mn        =  3.67445e-04 at=  1.00000e-09
+u_xngk_gd_mx        =  2.96966e+00 at=  1.34069e-05
+u_xngk_gd_mn        =  -1.58716e-01 at=  5.62482e-07
+u_xngk_gb_mx        =  2.96976e+00 at=  1.34069e-05
+u_xngk_gb_mn        =  3.67445e-04 at=  1.00000e-09
+u_xngk_db_mx        =  9.94344e-01 at=  6.28320e-07
+u_xngk_db_mn        =  -1.99666e-03 at=  8.31580e-07
+u_xngk_sb_mx        =  0.00000e+00 at=  1.00000e-04
+u_xngk_sb_mn        =  0.00000e+00 at=  1.00000e-04
+u_xrdta_across_mx   =  1.35510e+00 at=  1.00000e-06
+u_xrdta_across_mn   =  1.53839e-03 at=  1.00000e-09
+u_xrdta_suba_mx     =  2.96963e+00 at=  9.99472e-05
+u_xrdta_suba_mn     =  1.55784e-03 at=  1.00000e-09
+u_xrdta_subb_mx     =  1.69314e+00 at=  1.27373e-06
+u_xrdta_subb_mn     =  1.94527e-05 at=  1.00000e-09
+u_xrdtb_across_mx   =  1.27679e+00 at=  1.00000e-04
+u_xrdtb_across_mn   =  1.02084e-05 at=  1.00000e-09
+u_xrdtb_suba_mx     =  1.69314e+00 at=  1.27373e-06
+u_xrdtb_suba_mn     =  1.94527e-05 at=  1.00000e-09
+u_xrdtb_subb_mx     =  4.16552e-01 at=  1.27373e-06
+u_xrdtb_subb_mn     =  9.24432e-06 at=  1.00000e-09
+u_xrdba_across_mx   =  2.08275e-01 at=  1.27373e-06
+u_xrdba_across_mn   =  6.98057e-06 at=  1.00000e-09
+u_xrdba_suba_mx     =  4.16552e-01 at=  1.27373e-06
+u_xrdba_suba_mn     =  9.24432e-06 at=  1.00000e-09
+u_xrdba_subb_mx     =  2.08277e-01 at=  1.27373e-06
+u_xrdba_subb_mn     =  2.26375e-06 at=  1.00000e-09
+u_xrdbb_across_mx   =  2.08277e-01 at=  1.27373e-06
+u_xrdbb_across_mn   =  2.26375e-06 at=  1.00000e-09
+u_xrdbb_suba_mx     =  2.08277e-01 at=  1.27373e-06
+u_xrdbb_suba_mn     =  2.26375e-06 at=  1.00000e-09
+u_xrdbb_subb_mx     =  0.00000e+00 at=  1.00000e-04
+u_xrdbb_subb_mn     =  0.00000e+00 at=  1.00000e-04
+u_xrxa_across_mx    =  9.05856e-01 at=  1.00000e-06
+u_xrxa_across_mn    =  1.21092e-04 at=  1.34069e-05
+u_xrxa_suba_mx      =  2.97000e+00 at=  1.00000e-04
+u_xrxa_suba_mn      =  2.97000e-03 at=  1.00000e-09
+u_xrxa_subb_mx      =  2.96988e+00 at=  1.34069e-05
+u_xrxa_subb_mn      =  3.08408e-05 at=  1.00000e-09
+u_xrxb_across_mx    =  6.27740e-01 at=  8.12026e-07
+u_xrxb_across_mn    =  -1.77071e-03 at=  1.08499e-08
+u_xrxb_suba_mx      =  2.96988e+00 at=  1.34069e-05
+u_xrxb_suba_mn      =  3.08408e-05 at=  1.00000e-09
+u_xrxb_subb_mx      =  2.96976e+00 at=  1.34069e-05
+u_xrxb_subb_mn      =  3.67445e-04 at=  1.00000e-09
+u_xrgka_across_mx   =  1.71136e+00 at=  1.00000e-06
+u_xrgka_across_mn   =  1.55140e-03 at=  1.00000e-09
+u_xrgka_suba_mx     =  2.96963e+00 at=  9.99472e-05
+u_xrgka_suba_mn     =  1.55784e-03 at=  1.00000e-09
+u_xrgka_subb_mx     =  1.48486e+00 at=  9.98944e-05
+u_xrgka_subb_mn     =  6.43348e-06 at=  1.00000e-09
+u_xrgkb_across_mx   =  1.48477e+00 at=  9.98944e-05
+u_xrgkb_across_mn   =  -2.93508e-01 at=  5.26972e-07
+u_xrgkb_suba_mx     =  1.48486e+00 at=  9.98944e-05
+u_xrgkb_suba_mn     =  6.43348e-06 at=  1.00000e-09
+u_xrgkb_subb_mx     =  9.94344e-01 at=  6.28320e-07
+u_xrgkb_subb_mn     =  -1.99666e-03 at=  8.31580e-07
+u_xrgia_across_mx   =  4.51210e-01 at=  8.20858e-07
+u_xrgia_across_mn   =  -1.94840e-07 at=  1.00000e-04
+u_xrgia_suba_mx     =  2.96963e+00 at=  9.99472e-05
+u_xrgia_suba_mn     =  1.55784e-03 at=  1.00000e-09
+u_xrgia_subb_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrgia_subb_mn     =  9.33497e-05 at=  1.00000e-09
+u_xrgib_across_mx   =  3.77724e-01 at=  1.02973e-06
+u_xrgib_across_mn   =  -6.48056e-03 at=  1.93743e-08
+u_xrgib_suba_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrgib_suba_mn     =  9.33497e-05 at=  1.00000e-09
+u_xrgib_subb_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrgib_subb_mn     =  1.10798e-03 at=  1.00280e-09
+u_xrgla_across_mx   =  3.92145e-01 at=  8.47086e-07
+u_xrgla_across_mn   =  2.41328e-07 at=  1.00000e-04
+u_xrgla_suba_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrgla_suba_mn     =  1.10798e-03 at=  1.00280e-09
+u_xrgla_subb_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrgla_subb_mn     =  3.88137e-05 at=  1.00000e-09
+u_xrglb_across_mx   =  2.71178e-01 at=  8.67884e-07
+u_xrglb_across_mn   =  2.41117e-07 at=  9.98944e-05
+u_xrglb_suba_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrglb_suba_mn     =  3.88137e-05 at=  1.00000e-09
+u_xrglb_subb_mx     =  2.96963e+00 at=  1.00000e-04
+u_xrglb_subb_mn     =  4.22564e-07 at=  1.00000e-09
+
+
+Total analysis time (seconds) = 3.95515
+
+Total elapsed time (seconds) = 4.183 
+
+Total DRAM available = 31549.395 MB.
+DRAM currently available = 30577.223 MB.
+Maximum ngspice program size =   34.367 MB.
+Current ngspice program size =   26.484 MB.
+
+Shared ngspice pages =    9.598 MB.
+Text (code) pages =    6.375 MB.
+Stack = 0 bytes.
+Library pages =   17.000 MB.
+

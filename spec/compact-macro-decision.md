@@ -93,7 +93,9 @@ The footprint is columns × 7.315 µm by rows × 3.905 µm, the pitch #924
 found for this cell
 ([`layout/compact_cell_pitch/README.md`](../layout/compact_cell_pitch/README.md)).
 It is 0.322 mm² of cells in every row of the table and includes no
-periphery.
+periphery. That pitch assumes the 6.0 V access device; the measured pitch
+of the cell the macro uses is 6.3 × 25.3 µm (OI-4), so these footprints and
+the choice's fourth reason no longer hold as numbers.
 
 **Choice: 64 × 176.** The reasons, in order of weight:
 
@@ -112,8 +114,10 @@ periphery.
    path sees from the array come from 63 cells, not from 127 or 511
    (`spec/architecture.md` §3, item 2).
 4. **It fits the reserved outline.** Placed as two 88-column blocks it is
-   644 × 500 µm, inside 1042.6 × 1306.4 µm either way up (section 6).
-   512 × 22 is 1,999 µm long before it is folded.
+   644 × 500 µm, inside 1042.6 × 1306.4 µm either way up (section 6), at
+   the #924 pitch. At the measured pitch of the bias record's cell the
+   array is 1203.87 × 1622.81 µm and exceeds it (OI-4); the other four
+   reasons do not depend on the pitch.
 5. **Small decodes.** 64 rows, 8 column groups and 22 bits to a group. The
    largest one-hot decode is 64 lines, or 176 columns in two stages;
    `rtl/antifuse_decode.v` takes 2 to 256.
@@ -274,6 +278,9 @@ Rules:
 5. Lower `RD` before the next request. `DOUT` may be taken any time between
    this falling edge of `BUSY` and the next read's.
 
+The committed periphery does not hold `DOUT` to the letter of steps 4 and 5:
+it changes `DOUT` shortly ahead of the next read's `BUSY` fall (OI-7).
+
 Rules:
 
 - **Waiting for the end of a read.** `BUSY` may be high for a shorter time
@@ -297,14 +304,21 @@ Rules:
 |---|---|---|---|
 | `T_P` | `PROG` high time at an accepted program request | 1 µs to 100 s; first pulse at most 1 s, retries at most 10 s and 100 s | quoted, #922 |
 | `t_RD` | accepted `RD` edge to `BUSY` falling, read | at most 15 µs at every corner of `sim/harness/corners.py`, with `VDD` at 3.0 to 3.6 V and `VPP` off and on | target |
-| `t_SU` | `A`, `B` stable before an accepted edge | at least 100 ns | provisional target; #932 replaces it |
-| `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional target; #932 replaces it |
-| `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional target; #932 replaces it |
-| `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 1 µs | provisional target; #932 replaces it |
-| `t_SK` | skew within which two strobes count as rising together | none set | #932 reports it |
+| `t_SU` | `A`, `B` stable before an accepted edge | at least 100 ns | provisional; the latch opens 0.8 to 2.1 ns after the edge |
+| `t_H` | `A`, `B` stable after an accepted edge | at least 20 ns | provisional; the latch closes 3.6 to 9.8 ns after the edge |
+| `t_DO` | `DOUT` changing to the new word ahead of the `BUSY` falling edge | 0 to 50 ns | measured 0.03 to 10.2 ns; conflicts with the hold of section 4.3 (OI-7) |
+| `t_BRY` | accepted edge to `BUSY` high | at most 1 µs | provisional; measured 6.7 to 20.3 ns |
+| `t_REL` | `PROG` falling edge to `BUSY` low and the array idle | at most 5 µs | provisional, revised from 1 µs by measurement: 1.7 to 4.2 µs |
+| `t_SK` | skew within which two strobes count as rising together | none set | not set; the sampling window closes 3.6 to 9.8 ns after the edge, and skews of 0 and 20 ns were simulated |
 
 A provisional value that the schematic cannot meet changes this table, not
-the protocol.
+the protocol. The measured figures are of
+[`sim/compact-macro-periphery/records/20261228-125128-7697d83.md`](../sim/compact-macro-periphery/records/20261228-125128-7697d83.md):
+95 of its 100 corners pass every check and none is over a device screen. The
+five ss 85 °C corners are **incomplete** (the DC operating point reported a
+nonconvergence warning), so no figure here covers them. The record is of the
+reduced array with a forced filament: it is not extracted timing (#931) and
+says nothing about yield.
 
 ## 5. `VPP`
 
@@ -344,10 +358,13 @@ because #922 holds the interface. They are targets for the layout parts
 (#933, #934), not results.
 
 - **Outline.** The die reserves 1042.6 × 1306.4 µm (1.362 mm²) for the
-  array, and the macro should fit inside it. This organization's cells take
-  644 × 500 µm (0.322 mm²) as two 644 × 250 µm blocks, stacked, or the same
-  turned by 90°. The periphery has to fit in what remains. Scaled from
-  `array_32x32` the macro would be 1.87 mm², outside the reserve.
+  array, and the macro should fit inside it. At the #924 pitch this
+  organization's cells take 644 × 500 µm (0.322 mm²) as two 644 × 250 µm
+  blocks, stacked, or the same turned by 90°. The drawn array of the bias
+  record's cell is 1203.87 × 1622.81 µm (1.954 mm², #929) and exceeds the
+  reserve in every placement (OI-4). The periphery has to fit in what
+  remains. Scaled from `array_32x32` the macro would be 1.87 mm², outside
+  the reserve.
 - **Pin sides.** `VPP` on the edge that faces the pump, at one end of it, so
   that the programming voltage exists on one wire between two blocks and
   nowhere else. All logic pins, `A`, `B`, `PROG`, `RD`, `BUSY` and `DOUT`,
@@ -382,7 +399,7 @@ characterization die, and the form of the sense scheme, which is #928's.
 | Yield against pulse width | #926 |
 | Disturb for each class of section 2.5, for 64 × 128 and for this organization; the soak condition | #927 |
 | Sense scheme and its reference; read time against `t_RD`; read margin; retention | #928 |
-| Array schematic and layout in this organization at the #924 pitch | #929 |
+| Array schematic and layout in this organization, at the measured pitch | #929 (drawn; the pitch and outline are OI-4's) |
 | Decoders, selectors and control; the provisional timing values; top-level simulation | #932 |
 | Periphery layout, pin sides, `VPP` spacing | #933 |
 | Assembly, fill, area against the outline | #934 (tracked by #930) |
@@ -393,13 +410,27 @@ characterization die, and the form of the sense scheme, which is #928's.
 - **OI-2: a higher `VPP` set point** (gf180-charge-pump#369). If one is
   adopted, the quoted range of section 5 changes by revision.
 - **OI-3: the provisional timing values** (`t_SU`, `t_H`, `t_BRY`,
-  `t_REL`) and `t_SK`. #932 replaces them with measured values.
+  `t_REL`, `t_DO`) and `t_SK`. #932's grid record gives the measured figures
+  of section 4.4. Open: the five ss 85 °C corners, and a value for `t_SK`.
 - **OI-4: the pitch.** #924's 7.315 × 3.905 µm assumes the 6.0 V Minimum
-  access device. If #925 changes the access device, the footprint
-  arithmetic of sections 2.3 and 6 changes; the organization does not.
-- **OI-5: row drivers.** Whether the two blocks share one row driver each
-  (64 in all) or each has its own (128) is a periphery choice for #925 and
-  #932. The line counts of section 2.5 do not depend on it.
+  access device and no longer applies to the macro's array. #925 changed
+  the access device to `nfet_10v0_asym` and asked for a per-word deep
+  n-well, and #929 measured the resulting cell at **6.3 × 25.3 µm, 173.4 µm²
+  per bit, a 1203.87 × 1622.81 µm outline and 1.954 mm²**
+  ([`layout/compact_macro_array/README.md`](../layout/compact_macro_array/README.md)).
+  The footprint arithmetic of sections 2.3 and 6 changes with it and the
+  section 6 outline is exceeded by 15 % in width and 24 % in height in the
+  best placement; the organization does not. Whether the outline moves or
+  the cell shrinks is for #930.
+- **OI-5: row drivers.** Settled by #932: each of the two blocks has its
+  own, 128 in all (`compact_predecoder`), not 64 shared between the blocks.
+  The line counts of section 2.5 do not depend on it.
+- **OI-7: the `DOUT` hold.** Section 4.3 holds the old word until the next
+  read completes. The committed periphery changes `DOUT` up to 10.2 ns
+  ahead of the `BUSY` falling edge (`t_DO`, section 4.4). Either the protocol
+  is amended to hold the old word only until `t_DO` before that edge, or the
+  circuit is changed to move `DOUT` with or after it. For the operator;
+  section 4.3 is not amended here.
 
 ## 9. Acceptance criteria of #923
 

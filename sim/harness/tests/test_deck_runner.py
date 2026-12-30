@@ -30,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
 from harness import deck_runner as DR  # noqa: E402
 from harness import evidence_store as ES  # noqa: E402
+from harness import klt as K  # noqa: E402
 from harness import report as R  # noqa: E402
 from harness.tests.test_evidence_store import GET_STUB  # noqa: E402
 
@@ -586,6 +587,221 @@ class DeckRunnerTest(unittest.TestCase):
         run.assert_called_once_with(["klt", "--version"], capture_output=True, text=True, timeout=30)
         with mock.patch.object(DR.subprocess, "run", side_effect=OSError("no klt")):
             self.assertEqual(self.real_klt_version(self.runner), "unknown")
+
+
+class FinalizeStoppedTest(unittest.TestCase):
+    """``finalize_stopped`` on a stand-in driver: what a stopped run's decks become, written once."""
+
+    UNSENT = {"error": None, "diagnostic": "the driver ended before this request was sent"}
+    REFUSAL = {"error": {"code": "batch_no_capacity"}, "diagnostic": ""}
+    PROCESSES = ("typical", "ff", "ss", "fs", "sf")
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name).resolve() / "run"
+        self.paths = SimpleNamespace(variant_dir="/models/gf180mcuD")
+        self.provenance = {"benches": ["one", "two"], "variant_dir": "/models/gf180mcuD", "backend": "batch",
+                           "temperatures_c": [27]}
+        self.bench = ModuleType("finalize_stopped_probe_driver")
+        self.bench.SUBMIT_ERROR = "submit-error.json"
+        self.bench.deck = mock.Mock(side_effect=self.deck)
+
+    def deck(self, process, kind, variant_dir, backend, temperatures, paths):
+        return f"* {kind} {process} {variant_dir} {backend} {temperatures}\n", {"kind": kind, "process": process}
+
+    def files(self):
+        return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def built(self):
+        """``(kind, process)`` of every deck the stand-in driver was asked to build, in order."""
+        return [(call.args[1], call.args[0]) for call in self.bench.deck.call_args_list]
+
+    def stopped(self):
+        """The decks a stopped driver leaves behind: one saved report, one refusal of its own, one staged request."""
+        saved = self.root / "one-typical"
+        for name, text in (("body.spice", "* saved\n"), ("request.json", '{"saved": true}'),
+                           ("report.json.gz", "gz"), ("report.json.sha256", "sha\n")):
+            R.write_once(saved / name, text)
+        refused = self.root / "one-ff"
+        for name, text in (("body.spice", "* refused\n"), ("request.json", '{"refused": true}'),
+                           ("submit-error.json", json.dumps(self.REFUSAL, indent=2))):
+            R.write_once(refused / name, text)
+        staged = self.root / "one-ss"
+        for name, text in (("body.spice", "* staged\n"), ("request.json", '{"staged": true}')):
+            R.write_once(staged / name, text)
+
+    def finalize(self, bench=None, report_digest="report.json.sha256"):
+        DR.finalize_stopped(self.root, self.provenance, self.paths, bench or self.bench, report_digest)
+
+    def test_a_saved_report_and_the_drivers_own_submit_error_are_left_as_they_are(self):
+        self.stopped()
+        before = self.files()
+        self.finalize()
+        after = self.files()
+        for name, data in before.items():
+            self.assertEqual(after[name], data, name)
+        self.assertNotIn("one-typical/submit-error.json", after)
+        self.assertEqual(self.built(), [("one", "fs"), ("one", "sf")] + [("two", p) for p in self.PROCESSES])
+        added = {f"{kind}-{process}/{name}" for kind, process in self.built() for name in ("body.spice", "request.json", "submit-error.json")}
+        self.assertEqual(set(after) - set(before), added | {"one-ss/submit-error.json"})
+
+    def test_a_staged_request_gets_only_the_unsent_marker(self):
+        self.stopped()
+        self.finalize()
+        after = self.files()
+        self.assertEqual(sorted(n for n in after if n.startswith("one-ss/")),
+                         ["one-ss/body.spice", "one-ss/request.json", "one-ss/submit-error.json"])
+        self.assertEqual(after["one-ss/submit-error.json"], json.dumps(self.UNSENT, indent=2).encode())
+        self.assertNotIn(("one", "ss"), self.built())
+
+    def test_an_absent_request_is_staged_by_the_drivers_deck_builder_as_the_driver_stages_it(self):
+        self.stopped()
+        self.finalize()
+        after = self.files()
+        for kind, process in self.built():
+            self.bench.deck.assert_any_call(process, kind, "/models/gf180mcuD", "batch", [27], self.paths)
+            body, request = self.deck(process, kind, "/models/gf180mcuD", "batch", [27], self.paths)
+            self.assertEqual(after[f"{kind}-{process}/body.spice"], body.encode())
+            self.assertEqual(after[f"{kind}-{process}/request.json"], json.dumps(request, indent=2).encode())
+            self.assertEqual(after[f"{kind}-{process}/submit-error.json"], json.dumps(self.UNSENT, indent=2).encode())
+        for name in ("request.json", "submit-error.json"):
+            self.assertFalse(after[f"two-fs/{name}"].endswith(b"\n"), name)
+
+    def test_repeating_writes_nothing_and_leaves_every_byte_as_it_was(self):
+        self.stopped()
+        self.finalize()
+        first = self.files()
+        with mock.patch.object(R, "write_once", side_effect=AssertionError("rewrote a finalized deck")) as write:
+            self.finalize()
+        write.assert_not_called()
+        self.assertEqual(self.files(), first)
+
+    def test_the_digest_and_the_marker_are_the_names_the_caller_passes(self):
+        R.write_once(self.root / "one-typical" / "report.json.sha256", "sha\n")
+        R.write_once(self.root / "one-ff" / "submit-error.json", "{}")
+        R.write_once(self.root / "one-ss" / "request.json", "{}")
+        other = ModuleType("finalize_stopped_probe_driver_other")
+        other.SUBMIT_ERROR, other.deck = "refused.json", self.bench.deck
+        self.finalize(bench=other, report_digest="report.json.md5")
+        after = self.files()
+        decks = [(kind, process) for kind in ("one", "two") for process in self.PROCESSES]
+        self.assertEqual({n for n in after if n.endswith("refused.json")}, {f"{k}-{p}/refused.json" for k, p in decks})
+        self.assertEqual([n for n in after if n.endswith("submit-error.json")], ["one-ff/submit-error.json"])
+        self.assertEqual(after["one-ff/submit-error.json"], b"{}")
+        self.assertEqual(self.built(), [d for d in decks if d != ("one", "ss")])
+        self.assertNotIn("one-ss/body.spice", after)
+
+
+class SubmitAndPersistTest(unittest.TestCase):
+    """``submit_and_persist`` under a clock that reads what it is told and a stand-in fleet."""
+
+    DEADLINE = 100.0
+    DIAGNOSTIC = "exit 1 (stand-in fleet)"
+    SPENT = {"error": None, "diagnostic": "submit budget spent before this request was sent"}
+    GZIP_HEADER = b"\x1f\x8b\x08\x08\x00\x00\x00\x00\x02\xffreport.json\x00"    # deflate, FNAME report.json, mtime 0
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name).resolve() / "run"
+        self.request = {"netlist": "body.spice", "corners": {"process": [{"name": "typical"}]}}
+        self.request_bytes = json.dumps(self.request, indent=2).encode()
+        self.env = {"PDK_ROOT": "/models"}
+
+    def submit(self, reads, reply, name, submit_error="submit-error.json"):
+        """One deck under this policy: ``reads`` is the clock, in order; the fleet answers ``(reply, DIAGNOSTIC)``.
+
+        -> (result, stdout, clock, fleet, {deck-relative file: bytes}).
+        """
+        directory = self.root / name
+        clock = mock.Mock(side_effect=reads)
+        fleet = mock.Mock(return_value=(reply, self.DIAGNOSTIC))
+        output = io.StringIO()
+        with (mock.patch.object(DR, "time", SimpleNamespace(monotonic=clock)),
+              mock.patch.object(DR.K, "run_klt", fleet),
+              redirect_stdout(output)):
+            result = DR.submit_and_persist(directory, self.request, "batch", self.env, self.DEADLINE, submit_error)
+        files = {p.relative_to(directory).as_posix(): p.read_bytes() for p in directory.rglob("*") if p.is_file()}
+        return result, output.getvalue(), clock, fleet, files
+
+    def assert_launched_once(self, name, fleet, budget_s):
+        """The one launch: the staged request, the deck's own scratch, the 600 s capacity wait and the retry budget left."""
+        call, = fleet.call_args_list
+        directory = self.root / name
+        self.assertEqual(call.args, (directory / "request.json", directory / ".work", "batch"))
+        self.assertEqual(call.kwargs, {
+            "env": self.env, "capacity_wait_s": 600,
+            "retry": K.RetryPolicy(max_submits=10_000, base_s=60, max_s=600, budget_s=budget_s, backoff=True),
+        })
+
+    def test_each_fleet_reply_leaves_its_own_record(self):
+        """The return signal, the exact marker or report bytes, the launch and the stdout for every kind of reply."""
+        passing = fleet_report()
+        refused = {"status": "error", "error": {"code": "batch_no_capacity"}, "corners": []}
+        partial, failed, empty_error = ({**passing, "status": "pass_partial"}, {**passing, "status": "fail"},
+                                        {**passing, "error": {}})
+        d = self.DIAGNOSTIC
+        cases = (
+            # label, clock reads, reply, -> result, marker, stdout
+            ("spent", [self.DEADLINE + 1], None, None, self.SPENT, "spent not sent: submit budget spent\n"),
+            ("none", [99.0, 97.0], None, None, {"error": None, "diagnostic": d}, f"none submission failed:\n{d}\n"),
+            ("refused", [99.0, 97.0], refused, None, {"error": refused["error"], "diagnostic": d},
+             f"refused submission failed:\n{d}\n" + json.dumps(refused["error"], indent=2) + "\n"),
+            ("pass", [99.0, 97.0], passing, passing, None, ""),
+            ("pass_partial", [99.0, 97.0], partial, partial, None, ""),
+            ("fail", [99.0, 97.0], failed, failed, None, ""),
+            ("empty_error", [99.0, 97.0], empty_error, empty_error, None, ""),
+        )
+        for label, reads, reply, expected, marker, stdout in cases:
+            with self.subTest(label):
+                result, out, clock, fleet, files = self.submit(reads, reply, name=label)
+                self.assertEqual(result, expected)
+                self.assertEqual(out, stdout)
+                self.assertEqual(files["request.json"], self.request_bytes)
+                if marker is not None:      # a refusal: the marker keeps why, and no report is saved
+                    self.assertEqual(files, {"request.json": self.request_bytes,
+                                             "submit-error.json": json.dumps(marker, indent=2).encode()})
+                else:                       # saved, gzipped with its digest, before the caller grades it
+                    text, full_sha = R.klt_report_payload(reply, indent=2)
+                    self.assertEqual(set(files), {"request.json", "report.json.gz", "report.json.sha256"})
+                    self.assertTrue(files["report.json.gz"].startswith(self.GZIP_HEADER))
+                    self.assertEqual(gzip.decompress(files["report.json.gz"]), text.encode())
+                    self.assertEqual(files["report.json.sha256"], (full_sha + "\n").encode())
+                if label == "spent":        # the deadline is read once and the fleet is never asked
+                    self.assertEqual(clock.call_count, 1)
+                    fleet.assert_not_called()
+                else:                       # once for the deadline, once for the budget left: 100 - 97
+                    self.assertEqual(clock.call_count, 2)
+                    self.assert_launched_once(label, fleet, budget_s=3.0)
+
+    def test_the_deadline_is_strict_and_the_budget_left_is_never_negative(self):
+        """A request staged exactly at the deadline is still sent; the second clock read sets a budget of at least 0."""
+        for i, (reads, budget_s) in enumerate((([self.DEADLINE, self.DEADLINE], 0.0), ([99.0, self.DEADLINE + 1], 0.0))):
+            with self.subTest(reads=reads):
+                name = f"deck{i}"
+                result, _, clock, fleet, files = self.submit(reads, fleet_report(), name)
+                self.assertEqual(result, fleet_report())
+                self.assertEqual(clock.call_count, 2)
+                self.assert_launched_once(name, fleet, budget_s=budget_s)
+                self.assertIn("report.json.gz", files)
+
+    def test_the_marker_is_written_under_the_drivers_own_name(self):
+        result, out, _, fleet, files = self.submit([self.DEADLINE + 1], fleet_report(), "deck", submit_error="refused.json")
+        self.assertIsNone(result)
+        fleet.assert_not_called()
+        self.assertEqual(files, {"request.json": self.request_bytes,
+                                "refused.json": json.dumps(self.SPENT, indent=2).encode()})
+        self.assertEqual(out, "deck not sent: submit budget spent\n")
+
+    def test_every_write_is_write_once(self):
+        """A repeated call on a staged deck rewrites none of its bytes."""
+        self.submit([99.0, 97.0], fleet_report(), "deck")
+        before = {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        with self.assertRaises(FileExistsError):
+            self.submit([99.0, 97.0], fleet_report(), "deck")
+        self.assertEqual({p.relative_to(self.root).as_posix(): p.read_bytes()
+                          for p in self.root.rglob("*") if p.is_file()}, before)
 
 
 if __name__ == "__main__":

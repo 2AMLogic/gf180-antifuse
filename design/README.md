@@ -17,6 +17,10 @@ Schematics (xschem) and the SPICE netlists derived from them.
 4. The bit-line test path of
    [`spec/run3-test-path-decision.md`](../spec/run3-test-path-decision.md)
    (see "Bit-line test path" below).
+5. The compact-macro cell array (#929), sense path (#928) and periphery and
+   top (#932) under [`compact_macro/`](compact_macro/), on the PROPOSED
+   compact-macro records (see "The compact-macro sense path" and "The
+   compact-macro periphery and top" below).
 
 Nothing else.
 
@@ -106,6 +110,85 @@ access half (`wacc`/`lacc`) remains a PDK design-rule lookup, deliberately
 out of scope for this first drop of sources; choosing those numbers is
 follow-on work, and nothing in this directory should be read as asserting
 either half's final values.
+
+## The compact-macro cell array
+
+[`compact_macro/`](compact_macro/) holds the schematic of the compact macro's
+cell array (issue #929): `compact_cell` is the PROPOSED bias record's cell
+(`cap_nmos_03v3` W/L = 1/0.28 µm with its gate on CN, in series with
+`nfet_10v0_asym` at 8/0.6 µm in two 4 µm fingers, gate WL, sources BL, bulk
+VB, drain at CN); `compact_word` puts 22 of them on one word line and one
+plate line; `compact_array` instantiates 512 words in the 64 × 176
+organization of the PROPOSED organization record. The three are emitted by
+[`compact_macro/gen_compact_array.py`](compact_macro/gen_compact_array.py),
+netlisted by `regen-netlists.sh` from `compact_macro/compact_library.sch`
+into `netlists/compact_{cell,word,array}.spice`, and re-read by
+[`compact_macro/check_array.py`](compact_macro/check_array.py) (step 8 of
+`check-netlists.sh`): 11,264 capacitors and 11,264 access devices on 512 WL,
+512 PL and 176 BL nets, 22 cells to a word and 64 to a bit line, with the
+counts and sizes read back from the two records. The layout is
+[`layout/compact_macro_array/`](../layout/compact_macro_array/README.md).
+The array's wells are layout: a schematic has none, and VB is the bulk the
+substrate ties share.
+
+## The compact-macro sense path
+
+[`compact_macro/`](compact_macro/) also holds the sense path (issue #928):
+`compact_sense_slice` is one bit's circuit beyond the array's 6 V isolation
+switch, a source follower holding the sense input at about 1 V, a current
+mirror of the bit current and a comparison against the reference current at a
+high-impedance node (`DO` = 1 for a programmed bit); `compact_sense_reference`
+makes the clamp bias from a divider across `VDD`, the reference current in a
+replica of the front end whose cell is `RREF`, 600 kΩ, so the trip point is a
+filament resistance of `RREF` to first order, and `RDY` with an `I_ref`-charged
+MIM capacitor into an inverter; `compact_sense` is 22 slices and one
+reference, with supplies `VDD` and `VSS` only and no `IREF`, `VCLAMP` or test
+pin. The three are emitted by
+[`compact_macro/gen_compact_sense.py`](compact_macro/gen_compact_sense.py),
+netlisted by `regen-netlists.sh` from `compact_macro/compact_sense_library.sch`
+into `netlists/compact_sense{,_slice,_reference}.spice`, and re-read by
+`tests/test_compact_macro_read.py`. Every device is a 6 V one at `VDD` or
+below. The scheme and its evidence are the PROPOSED
+[`spec/compact-macro-sense-decision.md`](../spec/compact-macro-sense-decision.md)
+and [`sim/compact-macro-read/`](../sim/compact-macro-read/README.md); the
+DOUT hold latch and `BUSY` are the periphery's, below.
+
+## The compact-macro periphery and top
+
+[`compact_macro/`](compact_macro/) also holds the periphery and the pad-free
+top (issue #932), emitted by
+[`compact_macro/gen_compact_periphery.py`](compact_macro/gen_compact_periphery.py)
+and netlisted by `regen-netlists.sh` from
+`compact_macro/compact_periphery_library.sch`:
+
+- `compact_word_driver`: one final WL/PL driver, the PROPOSED bias record's
+  circuit device for device (PL level shift, cascode select, 3 × 36-square
+  limiter, WL follower with its feed, iso and bleed resistors, read pull-up,
+  clear, PL clamp); 512, one per word, each on its own plate line.
+- `compact_bl_driver`: one bit line's return, inhibit network and 6 V isolation
+  switch with its gates; 176. `INH` = `PINH` and `GSEL` and not `BITSEL`.
+- `compact_predecoder`: one row pre-driver per block (128): the four word
+  selects of a row in a block, each through `cm_slew`, the slew-limited stage
+  that keeps the word-select edge at the bias record's 200 ns or slower; their
+  read select, clear and clamp; the select-low open-drain wired-OR.
+- `compact_decode`: row 6 → 64, column group 3 → 8, bit 5 → 22 and `BVALID`
+  from the latched address, so `B` = 22 to 31 selects no bit.
+- `compact_cas`: the VPP bleeder (4 × 300 squares) with the CAS tap and its
+  30 pF / 10 pF MIM divider.
+- `compact_control`: the organization record's section 4 protocol with no clock
+  and no reset port: edge-detected requests, address and ignore-flag latches,
+  power-up-safe state bits (`cm_bit`), the program sequence (clamp release,
+  word select, release once every word select is low), the `DOUT` hold latches
+  and `BUSY`.
+- `compact_periphery` and `compact_macro`: the blocks above around the #928
+  sense bank and the #929 array. `compact_macro`'s ports are exactly `VDD VSS
+  VPP A[8:0] B[4:0] PROG RD BUSY DOUT[21:0]`.
+- `cm_*`: the logic cells (6 V devices at the bias record's least lengths).
+
+[`compact_macro/check_periphery.py`](compact_macro/check_periphery.py)
+re-reads the committed netlists, evaluates the decode at every address and
+fails on any drift from the two records. The protocol and timing evidence is
+[`sim/compact-macro-periphery/`](../sim/compact-macro-periphery/README.md).
 
 ## Program leg and read leg
 
@@ -344,6 +427,14 @@ evidence — see below. The cornered per-region bench for the array slices is
 | `gen_array.py` | **Generator** for everything under `array/` and `mux/` (schematics, symbols, driver). `--check` diffs instead of writing. |
 | `array/`, `mux/` | **Generated** xschem sources: the 32x32 array, the two slices, level shifters, pass-gates, and `array/array_library.sch` (netlist driver). |
 | `check-array.py` | Region-map drift check (see above). stdlib only. |
+| `compact_macro/` | **Generated** xschem sources of the compact-macro cell array (issue #929): `compact_cell`, `compact_word`, `compact_array` and `compact_library.sch` (netlist driver). |
+| `compact_macro/` | **Generated** xschem sources of the compact-macro sense path (issue #928): `compact_sense_slice`, `compact_sense_reference`, `compact_sense` and `compact_sense_library.sch` (netlist driver). |
+| `compact_macro/gen_compact_sense.py` | **Generator** for the sense-path sources. `--check` diffs instead of writing. |
+| `compact_macro/gen_compact_array.py` | **Generator** for `compact_macro/`. `--check` diffs instead of writing. |
+| `compact_macro/check_array.py` | Compact-macro array structure check (see above). stdlib only. |
+| `compact_macro/` | **Generated** xschem sources of the compact-macro periphery and top (issue #932): `compact_word_driver`, `compact_bl_driver`, `compact_predecoder`, `compact_decode`, `compact_cas`, `compact_control`, `compact_periphery`, `compact_macro`, the `cm_*` logic cells and `compact_periphery_library.sch` (netlist driver). |
+| `compact_macro/gen_compact_periphery.py` | **Generator** for the periphery and top sources. `--check` diffs instead of writing. |
+| `compact_macro/check_periphery.py` | Compact-macro periphery and top structure check (check 9 below). stdlib only. |
 | `check-geometry-basis.py` | Drawn-vs-simulated geometry-basis check (check 7 below; issue #292). stdlib only; validates `geometry-basis.json`. |
 | `geometry-basis.json` | The acknowledged drawn-vs-simulated divergence record that `check-geometry-basis.py` validates (issue #292). |
 | `cells/{leg_interlock,program_leg,read_leg}.sch` / `.sym` | Program-leg / read-leg blocks (generated, see above). |

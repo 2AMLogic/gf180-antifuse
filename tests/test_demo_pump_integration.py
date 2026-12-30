@@ -359,7 +359,9 @@ class DemoPumpIntegrationTests(unittest.TestCase):
         rec = json.loads(pi.RECORD_JSON.read_text())
         self.assertEqual(rec["schema"], "demo-pump-integration/1")
         self.assertEqual(rec["vendored_pump_sha256"], pi.PUMP_PROVENANCE["sha256"])
-        self.assertEqual(rec["extracted_analog_sha256"], pi.sha256_file(pi.DL.EXTRACTED))
+        # The record predates issue #1000's P+ heads: it binds to the extraction it simulated, kept beside it.
+        self.assertEqual(rec["extracted_analog_sha256"],
+                         pi.sha256_file(pi.RECORD_JSON.parent / "extracted-analog-23cfc2f2.spice"))
         self.assertEqual(rec["open_pdks_revision"], PINNED_OPEN_PDKS)
         self.assertEqual(rec["staged_input_sha256"]["decks/charge_pump_hv.spice"],
                          rec["vendored_pump_sha256"])

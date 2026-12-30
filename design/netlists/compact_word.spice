@@ -1,0 +1,52 @@
+* expanding   symbol:  compact_word.sym # of pins=25
+** sym_path: design/compact_macro/compact_word.sym
+** sch_path: design/compact_macro/compact_word.sch
+.subckt compact_word B0 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 WL PL VB
+*.ipin WL
+*.ipin VB
+*.iopin PL
+*.iopin B0
+*.iopin B1
+*.iopin B2
+*.iopin B3
+*.iopin B4
+*.iopin B5
+*.iopin B6
+*.iopin B7
+*.iopin B8
+*.iopin B9
+*.iopin B10
+*.iopin B11
+*.iopin B12
+*.iopin B13
+*.iopin B14
+*.iopin B15
+*.iopin B16
+*.iopin B17
+*.iopin B18
+*.iopin B19
+*.iopin B20
+*.iopin B21
+Xc_0 B0 WL PL VB compact_cell
+Xc_1 B1 WL PL VB compact_cell
+Xc_2 B2 WL PL VB compact_cell
+Xc_3 B3 WL PL VB compact_cell
+Xc_4 B4 WL PL VB compact_cell
+Xc_5 B5 WL PL VB compact_cell
+Xc_6 B6 WL PL VB compact_cell
+Xc_7 B7 WL PL VB compact_cell
+Xc_8 B8 WL PL VB compact_cell
+Xc_9 B9 WL PL VB compact_cell
+Xc_10 B10 WL PL VB compact_cell
+Xc_11 B11 WL PL VB compact_cell
+Xc_12 B12 WL PL VB compact_cell
+Xc_13 B13 WL PL VB compact_cell
+Xc_14 B14 WL PL VB compact_cell
+Xc_15 B15 WL PL VB compact_cell
+Xc_16 B16 WL PL VB compact_cell
+Xc_17 B17 WL PL VB compact_cell
+Xc_18 B18 WL PL VB compact_cell
+Xc_19 B19 WL PL VB compact_cell
+Xc_20 B20 WL PL VB compact_cell
+Xc_21 B21 WL PL VB compact_cell
+.ends

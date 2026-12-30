@@ -33,7 +33,6 @@ import hashlib
 import inspect
 import io
 import json
-import re
 import struct
 import sys
 import tempfile

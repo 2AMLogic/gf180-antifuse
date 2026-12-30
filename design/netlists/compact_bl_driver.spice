@@ -1,0 +1,25 @@
+* expanding   symbol:  compact_bl_driver.sym # of pins=8
+** sym_path: design/compact_macro/compact_bl_driver.sym
+** sch_path: design/compact_macro/compact_bl_driver.sch
+.subckt compact_bl_driver VDD VSS GSEL BITSEL RDG PINH BL SIN
+*.ipin VDD
+*.ipin VSS
+*.ipin GSEL
+*.ipin BITSEL
+*.ipin RDG
+*.ipin PINH
+*.iopin BL
+*.iopin SIN
+Xn_pg VDD VSS PINH GSEL PGB cm_nand2
+Xn_inh VDD VSS PGB BITSEL INH cm_nor2
+Xi_inh VDD VSS INH INHB cm_inv
+Xn_sw VDD VSS RDG GSEL SWB cm_nand2
+Xi_sw VDD VSS SWB SWEN cm_inv
+Xn_ret VDD VSS RDG INH RET cm_nor2
+XMbllow BL RET VSS VSS nfet_06v0 L=0.70u W=12u nf=1 ad='int((nf+1)/2) * 12u/nf * 0.18u' as='int((nf+2)/2) * 12u/nf * 0.18u' pd='2*int((nf+1)/2) * (12u/nf + 0.18u)' ps='2*int((nf+2)/2) * (12u/nf + 0.18u)' nrd='0.18u / 12u' nrs='0.18u / 12u' sa=0 sb=0 sd=0 m=1
+XMblsense BL SWEN SIN VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+XMblhigh HI INHB VDD VDD pfet_06v0 L=0.55u W=12u nf=1 ad='int((nf+1)/2) * 12u/nf * 0.18u' as='int((nf+2)/2) * 12u/nf * 0.18u' pd='2*int((nf+1)/2) * (12u/nf + 0.18u)' ps='2*int((nf+2)/2) * (12u/nf + 0.18u)' nrd='0.18u / 12u' nrs='0.18u / 12u' sa=0 sb=0 sd=0 m=1
+XRblup0 BL HI VSS ppolyf_u_1k_6p0 r_width=1u r_length=16u m=1
+XRbldown0 LO BL VSS ppolyf_u_1k_6p0 r_width=1u r_length=64u m=1
+XMblsink LO INH VSS VSS nfet_06v0 L=0.70u W=4u nf=1 ad='int((nf+1)/2) * 4u/nf * 0.18u' as='int((nf+2)/2) * 4u/nf * 0.18u' pd='2*int((nf+1)/2) * (4u/nf + 0.18u)' ps='2*int((nf+2)/2) * (4u/nf + 0.18u)' nrd='0.18u / 4u' nrs='0.18u / 4u' sa=0 sb=0 sd=0 m=1
+.ends

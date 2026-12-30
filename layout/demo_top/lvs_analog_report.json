@@ -325,7 +325,7 @@
     "engine": "klayout",
     "engine_version": "0.30.13",
     "netgen_binary": null,
-    "layout_sha256": "cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be",
+    "layout_sha256": "f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8",
     "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
     "extracted_netlist": null
   },
@@ -352,7 +352,7 @@
       "options_hash": "sha256:59a93f3087247dc87d642664a7ac26a296c19e5ecf9991ff9a26edf5c2af26cf"
     },
     "input": {
-      "content_hash": "sha256:cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be",
+      "content_hash": "sha256:f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8",
       "role": "layout"
     },
     "klayout_version_mismatch": false
@@ -576,29 +576,29 @@
   ],
   "net_correspondence": [
     {
-      "layout": "\\$16",
-      "layout_id": 40,
+      "layout": "\\$15",
+      "layout_id": 39,
       "reference": "ARRAY_BL_0",
       "reference_id": 80,
       "pin": false
     },
     {
-      "layout": "\\$18",
-      "layout_id": 42,
+      "layout": "\\$17",
+      "layout_id": 41,
       "reference": "ARRAY_BL_1",
       "reference_id": 81,
       "pin": false
     },
     {
-      "layout": "\\$20",
-      "layout_id": 44,
+      "layout": "\\$19",
+      "layout_id": 43,
       "reference": "ARRAY_BL_2",
       "reference_id": 82,
       "pin": false
     },
     {
-      "layout": "\\$30",
-      "layout_id": 54,
+      "layout": "\\$29",
+      "layout_id": 53,
       "reference": "ARRAY_CGB_0",
       "reference_id": 90,
       "pin": false
@@ -618,8 +618,8 @@
       "pin": false
     },
     {
-      "layout": "\\$31",
-      "layout_id": 55,
+      "layout": "\\$30",
+      "layout_id": 54,
       "reference": "ARRAY_CG_0",
       "reference_id": 89,
       "pin": false
@@ -639,8 +639,8 @@
       "pin": false
     },
     {
-      "layout": "\\$29",
-      "layout_id": 53,
+      "layout": "\\$28",
+      "layout_id": 52,
       "reference": "ARRAY_LC_0_INB",
       "reference_id": 107,
       "pin": false
@@ -660,7 +660,7 @@
       "pin": false
     },
     {
-      "layout": "\\$1524",
+      "layout": "\\$1525",
       "layout_id": 89,
       "reference": "ARRAY_LR_0_I_INB",
       "reference_id": 110,
@@ -681,85 +681,85 @@
       "pin": false
     },
     {
-      "layout": "\\$14",
-      "layout_id": 38,
+      "layout": "\\$13",
+      "layout_id": 37,
       "reference": "ARRAY_PL_0_I",
       "reference_id": 86,
       "pin": false
     },
     {
-      "layout": "\\$32",
-      "layout_id": 56,
+      "layout": "\\$31",
+      "layout_id": 55,
       "reference": "ARRAY_PL_1_I",
       "reference_id": 87,
       "pin": false
     },
     {
-      "layout": "\\$40",
-      "layout_id": 64,
+      "layout": "\\$39",
+      "layout_id": 63,
       "reference": "ARRAY_PL_2_I",
       "reference_id": 88,
       "pin": false
     },
     {
-      "layout": "\\$15",
-      "layout_id": 39,
+      "layout": "\\$14",
+      "layout_id": 38,
       "reference": "ARRAY_REGION_I_C_0_0_CN",
       "reference_id": 98,
       "pin": false
     },
     {
-      "layout": "\\$17",
-      "layout_id": 41,
+      "layout": "\\$16",
+      "layout_id": 40,
       "reference": "ARRAY_REGION_I_C_0_1_CN",
       "reference_id": 103,
       "pin": false
     },
     {
-      "layout": "\\$19",
-      "layout_id": 43,
+      "layout": "\\$18",
+      "layout_id": 42,
       "reference": "ARRAY_REGION_I_C_0_2_CN",
       "reference_id": 99,
       "pin": false
     },
     {
-      "layout": "\\$33",
-      "layout_id": 57,
+      "layout": "\\$32",
+      "layout_id": 56,
       "reference": "ARRAY_REGION_I_C_1_0_CN",
       "reference_id": 104,
       "pin": false
     },
     {
-      "layout": "\\$34",
-      "layout_id": 58,
+      "layout": "\\$33",
+      "layout_id": 57,
       "reference": "ARRAY_REGION_I_C_1_1_CN",
       "reference_id": 100,
       "pin": false
     },
     {
-      "layout": "\\$35",
-      "layout_id": 59,
+      "layout": "\\$34",
+      "layout_id": 58,
       "reference": "ARRAY_REGION_I_C_1_2_CN",
       "reference_id": 105,
       "pin": false
     },
     {
-      "layout": "\\$37",
-      "layout_id": 61,
+      "layout": "\\$36",
+      "layout_id": 60,
       "reference": "ARRAY_REGION_I_C_2_0_CN",
       "reference_id": 101,
       "pin": false
     },
     {
-      "layout": "\\$38",
-      "layout_id": 62,
+      "layout": "\\$37",
+      "layout_id": 61,
       "reference": "ARRAY_REGION_I_C_2_1_CN",
       "reference_id": 106,
       "pin": false
     },
     {
-      "layout": "\\$39",
-      "layout_id": 63,
+      "layout": "\\$38",
+      "layout_id": 62,
       "reference": "ARRAY_REGION_I_C_2_2_CN",
       "reference_id": 102,
       "pin": false
@@ -772,8 +772,8 @@
       "pin": false
     },
     {
-      "layout": "\\$2699",
-      "layout_id": 101,
+      "layout": "\\$2700",
+      "layout_id": 102,
       "reference": "ARRAY_RGB_1_I",
       "reference_id": 96,
       "pin": false
@@ -786,15 +786,15 @@
       "pin": false
     },
     {
-      "layout": "\\$23",
-      "layout_id": 47,
+      "layout": "\\$22",
+      "layout_id": 46,
       "reference": "ARRAY_WL_0_I",
       "reference_id": 83,
       "pin": false
     },
     {
-      "layout": "\\$36",
-      "layout_id": 60,
+      "layout": "\\$35",
+      "layout_id": 59,
       "reference": "ARRAY_WL_1_I",
       "reference_id": 84,
       "pin": false
@@ -857,7 +857,7 @@
     },
     {
       "layout": "CSEL_0",
-      "layout_id": 52,
+      "layout_id": 51,
       "reference": "COL_ONEHOT[0]",
       "reference_id": 47,
       "pin": false
@@ -912,7 +912,7 @@
       "pin": true
     },
     {
-      "layout": "\\$2397",
+      "layout": "\\$2396",
       "layout_id": 95,
       "reference": "COL_SEL[1]",
       "reference_id": 51,
@@ -954,8 +954,8 @@
       "pin": false
     },
     {
-      "layout": "\\$11",
-      "layout_id": 35,
+      "layout": "\\$10",
+      "layout_id": 34,
       "reference": "LEGS_PG_IL_4_MID",
       "reference_id": 65,
       "pin": false
@@ -975,43 +975,43 @@
       "pin": false
     },
     {
-      "layout": "\\$22",
-      "layout_id": 46,
+      "layout": "\\$21",
+      "layout_id": 45,
       "reference": "LEGS_PG_PG",
       "reference_id": 68,
       "pin": false
     },
     {
-      "layout": "\\$26",
-      "layout_id": 50,
+      "layout": "\\$25",
+      "layout_id": 49,
       "reference": "LEGS_PG_PGB",
       "reference_id": 69,
       "pin": false
     },
     {
-      "layout": "\\$10",
-      "layout_id": 34,
+      "layout": "\\$40",
+      "layout_id": 64,
       "reference": "LEGS_PG_PON",
       "reference_id": 64,
       "pin": false
     },
     {
-      "layout": "\\$13",
-      "layout_id": 37,
+      "layout": "\\$12",
+      "layout_id": 36,
       "reference": "LEGS_PG_PONB",
       "reference_id": 67,
       "pin": false
     },
     {
-      "layout": "\\$27",
-      "layout_id": 51,
+      "layout": "\\$26",
+      "layout_id": 50,
       "reference": "LEGS_PG_RB_TOP",
       "reference_id": 70,
       "pin": false
     },
     {
-      "layout": "\\$12",
-      "layout_id": 36,
+      "layout": "\\$11",
+      "layout_id": 35,
       "reference": "LEGS_PG_RON_NC",
       "reference_id": 66,
       "pin": false
@@ -1095,7 +1095,7 @@
     },
     {
       "layout": "MISO",
-      "layout_id": 103,
+      "layout_id": 104,
       "reference": "MISO",
       "reference_id": 29,
       "pin": true
@@ -1109,7 +1109,7 @@
     },
     {
       "layout": "MISO_OE",
-      "layout_id": 100,
+      "layout_id": 101,
       "reference": "MISO_OE",
       "reference_id": 30,
       "pin": true
@@ -1179,7 +1179,7 @@
     },
     {
       "layout": "READ_EN",
-      "layout_id": 45,
+      "layout_id": 44,
       "reference": "READ_EN",
       "reference_id": 45,
       "pin": false
@@ -1248,7 +1248,7 @@
       "pin": true
     },
     {
-      "layout": "\\$2270",
+      "layout": "\\$2307",
       "layout_id": 94,
       "reference": "ROW_SEL[1]",
       "reference_id": 56,
@@ -1263,7 +1263,7 @@
     },
     {
       "layout": "RST_N",
-      "layout_id": 102,
+      "layout_id": 103,
       "reference": "RST_N",
       "reference_id": 32,
       "pin": true
@@ -1277,7 +1277,7 @@
     },
     {
       "layout": "SCLK",
-      "layout_id": 104,
+      "layout_id": 100,
       "reference": "SCLK",
       "reference_id": 26,
       "pin": true
@@ -1326,14 +1326,14 @@
     },
     {
       "layout": "VDDH_I",
-      "layout_id": 49,
+      "layout_id": 48,
       "reference": "VDDH_I",
       "reference_id": 34,
       "pin": true
     },
     {
       "layout": "VDDL",
-      "layout_id": 48,
+      "layout_id": 47,
       "reference": "VDDL",
       "reference_id": 38,
       "pin": true

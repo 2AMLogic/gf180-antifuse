@@ -196,6 +196,18 @@ re-measurement, a correction or an exclusion revision is a new record whose
 --base <ref>` fails if any file under `measurements/records/` that exists at
 `<ref>` is modified, renamed or deleted.
 
+## 7. Compact macro assumptions (kept apart from this die's open items)
+
+This record covers the characterization die. The compact macro's read margin,
+read time, read disturb and retention rest on assumptions rather than on
+measurements, and they live in their own PROPOSED record,
+[`spec/compact-macro-sense-decision.md`](compact-macro-sense-decision.md),
+with its bench `sim/compact-macro-read/`. Nothing in that record sets or
+narrows OPEN-R1 to OPEN-R5, OPEN-M1 or OPEN-M2; the macro's retention figure
+is an assumption for ten years at 85 °C, and its filament spread is the
+assumed one of `design/breakdown/breakdown_params.spice`. When a measurement
+under §3 or §4 exists, the macro record cites it rather than the reverse.
+
 ## Open items (explicit; no numbers invented)
 
 - **OPEN-T: constant-voltage time-to-breakdown and sub-programming soak.**
@@ -237,6 +249,8 @@ re-measurement, a correction or an exclusion revision is a new record whose
   test chip; this record is unchanged by it.
 - `sim/README.md`, `sim/cell-device-characterization/README.md` (append-only
   rule; per-region record shape).
+- `spec/compact-macro-sense-decision.md` (the compact macro's read margin,
+  read time, read disturb and retention as assumptions; section 7).
 
 ## Decision
 

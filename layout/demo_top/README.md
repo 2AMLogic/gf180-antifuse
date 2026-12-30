@@ -223,10 +223,13 @@ pad). Electrical evidence lives in
 
 **Not ready for pre-GDS disclosure review.** Checked routed cell `demo_top`,
 standalone GDS SHA-256
-`cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be`, the
-first stream on the post-A2 N = 3 macro (#820; same routes and isolation as
-before on a re-floorplanned core). The previous stream, which placed the
-pre-A2 macro, was
+`f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8`, the
+post-A2 N = 3 macro (#820) with the ballast's P+ heads (#1000). Earlier
+streams were
+`cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be` (post-A2
+macro, before #1000),
+`93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b` (pre-A2
+macro with #1000),
 `3d860f2309edafaf0511541d17fed0b2c74a5f3ce76aeddf5fed06c5acc37dc6` (1 nm cell
 migration, #858; the pre-migration routed stream on issue #723 was
 `9762e989220ef391592ce3522a9636f554de0e60efebf35e653f42e89db7dc10`, adding
@@ -345,7 +348,7 @@ here (see "Not claimed").
 
 | Expected endpoints | Observed metal islands | Disposition |
 |---|---|---|
-| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1528→1528, 2671→2671, 2860→2860 | Connected (3 of 3) |
+| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1528→1528, 2672→2672, 2860→2860 | Connected (3 of 3) |
 | Digital `col_onehot[0,1,2]` → array `CSEL_0,1,2` | 26→26, 54→54, 309→309 | Connected (3 of 3) |
 | Digital `prog_en` / `read_en` → legs `PROG_EN` / `READ_EN` | 294→294, 35→35 | Connected (2 of 2) |
 | Legs `RDATA` → digital `sense_in` | 2551→2551 | Connected |
@@ -353,8 +356,8 @@ here (see "Not claimed").
 | Legs `VSS` → array `VSS` ← array `PLG_I` ← boundary `VSS_ANALOG` | 11→11←11←11 | Connected on metal (4-label return island). Separate from digital `VSS` (53) on metal. |
 | Dedicated pads `VPP`, `VDDH_I`, `VCLAMP`, `IREF` → legs `VPP`, array `VDDH_I`, legs `VCLAMP`, legs `IREF` → boundary | 3→3→3, 23→23→23, 2→2→2, 1→1→1 | Connected (4 of 4) |
 | Boundary `VDD`, `LEG_VDD`, `VSS`, `VSS_ANALOG`, `VDDL` | 57, 13, 53, 11, 22 | Five labels on five islands: digital `VDD` ≠ `LEG_VDD`, digital `VSS` ≠ the analog return |
-| Boundary `SCLK`, `CS_N`, `MOSI`, `MISO`, `MISO_OE`, `CLK`, `RST_N` | 2743, 2839, 2836, 2742, 2663, 1353, 2739 | Each on its macro pin's island; `MISO` (2742) and `MISO_OE` (2663) apart |
-| Macro pins `bd_detect`, `pump_en`, `pump_ready` | 2756, 1358, 2858 | Three isolated singletons: unconnected post-A2 ports, each on its own pin's island |
+| Boundary `SCLK`, `CS_N`, `MOSI`, `MISO`, `MISO_OE`, `CLK`, `RST_N` | 2652, 2839, 2836, 2743, 2664, 1353, 2740 | Each on its macro pin's island; `MISO` (2743) and `MISO_OE` (2664) apart |
+| Macro pins `bd_detect`, `pump_en`, `pump_ready` | 2756, 1381, 2858 | Three isolated singletons: unconnected post-A2 ports, each on its own pin's island |
 
 **Supply pairs.** The routed DEF declares `VDD (PIN VDD) (* VNW) (* VDD)`
 and `VSS (PIN VSS) (* VPW) (* VSS)`. On metal, all 3,267 placed library
@@ -375,9 +378,9 @@ three external nodes separate from digital VDD (57) and VSS (53) on metal,
 and full LVS confirms the same partition with body connectivity included.
 [Supply inventory, OI-2, OI-6 and OI-8](../../spec/supply-domains-decision.md)
 
-**Host boundary.** The host supplies SCLK→sclk (2743), CS_N→cs_n (2839),
-MOSI→mosi (2836), clk→clk (1353) and rst_n→rst_n (2739). Digital miso (2742)
-and miso_oe (2663) are separate data and output-enable inputs to the host
+**Host boundary.** The host supplies SCLK→sclk (2652), CS_N→cs_n (2839),
+MOSI→mosi (2836), clk→clk (1353) and rst_n→rst_n (2740). Digital miso (2743)
+and miso_oe (2664) are separate data and output-enable inputs to the host
 MISO driver. The host must release the pad when the synchronized select
 deasserts. The six physical signal pads and four DVDD/four DVSS pads belong to
 the host and their wires are absent from the standalone GDS. Digital busy

@@ -433,7 +433,11 @@ python3 -I rtl/pnr/check_macro_ports.py rtl/pnr [--n3] --a2
   refresh in the same commit.
 - `synth/staged_synth.sh <dir>` is the synthesis step of all three wrappers:
   `synth/n3/run_synth.sh`, `synth/a2/run_synth.sh` and
-  `synth/n3/a2/run_synth.sh` (issue #913). It stages the new report and a copy
+  `synth/n3/a2/run_synth.sh` (issue #913). Each wrapper passes it the build
+  directory, the build's checks and the selected mode (issue #972), so a
+  wrapper's `--check` and `--rerun` are the same step's `klt synthesize
+  --check` of the committed report (`--rerun` adds `--rerun`), on klt's exit
+  status and before anything is staged. A run stages the new report and a copy
   of the mapped netlist the report names in a scratch directory under `<dir>`,
   runs the build's own checks there (N = 3: `parameters` is `{"N": 3}`; the
   post-A2 builds: the three post-A2 ports; all three:

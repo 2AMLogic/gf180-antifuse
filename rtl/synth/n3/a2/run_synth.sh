@@ -10,18 +10,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
 KLT=${KLT_CMD:-uvx --from klayout-tools==0.8.0 klt}
-D=rtl/synth/n3/a2
-REQ=$D/antifuse_digital_top.synth.json
-REPORT=$D/antifuse_digital_top.synth.report.json
-PDK_ARGS=(--pdk gf180mcuD)
-case "${1:-}" in
-  --check) exec $KLT synthesize "$REQ" "${PDK_ARGS[@]}" --check "$REPORT" ;;
-  --rerun) exec $KLT synthesize "$REQ" "${PDK_ARGS[@]}" --check "$REPORT" --rerun ;;
-  "") ;;
-  *) echo "usage: $0 [--check|--rerun]" >&2; exit 2 ;;
-esac
+# Anything but the three modes gets this launcher's own usage; the modes
+# themselves, the klt command of each included, are the shared step's.
+case "${*}" in ""|--check|--rerun) ;; *) echo "usage: $0 [--check|--rerun]" >&2; exit 2 ;; esac
+# One empty argument is the plain run, so it is dropped before forwarding.
+[ -n "$*" ] || set --
 # The new report must be at N = 3, pass the envelope lint, and its mapped top
 # must carry the post-#639 / post-A2 interface, before the report and the
 # netlist copy replace the committed pair; a rejected run changes neither.
-KLT_CMD=$KLT exec rtl/synth/staged_synth.sh "$D" --parameters '{"N": 3}' \
+KLT_CMD=$KLT exec rtl/synth/staged_synth.sh rtl/synth/n3/a2 "$@" --parameters '{"N": 3}' \
   --port bd_detect --port pump_en --port pump_ready

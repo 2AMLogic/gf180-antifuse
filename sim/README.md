@@ -149,7 +149,11 @@ the input hashes, not the PDK revision): the recorded input hashes are compared
 with the checkout first, and the netlist snapshot is built from the very bytes
 that were hashed. Each driver keeps its own `plan()`, deck builders, provenance
 content and evidence rules and supplies them to the lifecycle as hooks, so a
-check added to the lifecycle holds for every deck in the family.
+check added to the lifecycle holds for every deck in the family. The same
+module's `finalize_stopped` is the one write-once policy the compact macro
+[yield](compact-macro-yield/README.md) and [disturb](compact-macro-disturb/README.md)
+reducers apply to a stopped driver's decks; each passes its own driver module
+and report digest name, so a change to what is skipped or written is made once.
 
 ## Evidence store (new runs)
 
@@ -221,7 +225,7 @@ Commands are copyable from the repository root:
 | [program-read-legs](program-read-legs/README.md) | `python3 sim/program-read-legs/run_experiment.py` |
 | [programming-yield](programming-yield/README.md) | `python3 sim/programming-yield/run_experiment.py` |
 
-Five further experiments are not in this table: [demo-legs-post-layout](demo-legs-post-layout/README.md), [demo-pump-integration](demo-pump-integration/README.md), [run3-pad-source-cell](run3-pad-source-cell/README.md), [run3-test-path](run3-test-path/README.md) and [breakdown-detect](breakdown-detect/README.md). Each has its own `run_experiment.py` and README.
+Eight further experiments are not in this table: [demo-legs-post-layout](demo-legs-post-layout/README.md), [demo-pump-integration](demo-pump-integration/README.md), [run3-pad-source-cell](run3-pad-source-cell/README.md), [run3-test-path](run3-test-path/README.md), [breakdown-detect](breakdown-detect/README.md) and the compact macro's [bias](compact-macro-bias/README.md), [disturb](compact-macro-disturb/README.md) and [read](compact-macro-read/README.md) benches. Each has its own `run_experiment.py` and README.
 
 Each experiment owns its own corner grid, flags and record format rather
 than being forced through one generic contract (see the

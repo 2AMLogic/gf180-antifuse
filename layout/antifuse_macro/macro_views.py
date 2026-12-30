@@ -1,7 +1,6 @@
 """Deterministic LEF, Verilog blackbox, Liberty stub, and CDL emitters for ``antifuse_macro``."""
 from __future__ import annotations
 
-from pathlib import Path
 import sys
 
 import macro_config as mcfg

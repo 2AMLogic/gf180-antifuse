@@ -757,9 +757,10 @@ to establish cumulative bias exposure (§12).
 - In a repeat-pulse campaign retain each raw CENS. Apply a physical censor
   bound only when justified for that pulse. OPEN-T1 of the Weibull plan
   governs the analysis window.
-- No template and no format check exists for this record yet (OPEN-D5 of the
-  decision record). Until they do, a record is written from the two tables
-  above and is not read by `scripts/check_measurements.py`.
+- The record is written from
+  [`measurements/TEMPLATE-time-to-breakdown.md`](../measurements/TEMPLATE-time-to-breakdown.md)
+  into `measurements/records/`, where `scripts/check_measurements.py` reads it
+  (OPEN-D5 of the decision record).
 
 ## 15. Ramp rate for the thin NMOS cells (M1-M4): decision (revision 2026-12-24, #937)
 

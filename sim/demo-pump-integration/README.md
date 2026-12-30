@@ -47,9 +47,51 @@ needed to verify ready-gated programming.
 Both 9.60 V fallback transients omit the pump. The separate
 `backfeed_en_low` bench connects the disabled pump to the external source
 and exceeds the 50 µA limit at 10 V in every sentinel corner. Its open-output
-case measures the disconnected pump alone. A shared-rail design still needs
-to establish the leg-side idle bias (`VPP ≥ VDD`) with the pump isolated and
-F1 undriven.
+case measures the disconnected pump alone. The assembled shared rail, with a
+proposed isolation and idle-bias circuit, is simulated separately (below).
+
+## Shared-rail isolation and idle bias (#959)
+
+`rail_idle.py` puts the disabled pump, the extracted assembly with its program
+leg off, and a PDK-device isolation and idle-bias circuit on one rail, once
+with the 10.0 V source and once with no source attached. The five-sentinel
+record is [`records/rail-idle-959.md`](records/rail-idle-959.md)
+([JSON](records/rail-idle-959.json)): one fleet job of five units,
+`klt-sim-017e0b9c8a5e`. To replay it without touching the committed evidence
+(which `collect` refuses to replace), write the replay to a scratch directory:
+
+```sh
+python3 sim/demo-pump-integration/rail_idle.py render DEST
+klt sim DEST/request.json --backend batch --wait-for-capacity 600 -o DEST/run --report-out DEST/run/report.json
+python3 sim/demo-pump-integration/rail_idle.py collect DEST/run --records-dir DEST/records
+```
+
+- **External 10.0 V, program leg off: PASS in 5 of 5 corners.** The source
+  supplies 4.04–5.66 µA against the provisional 50 µA limit, almost entirely
+  into the rail-voltage detector divider. The isolation switch passes under
+  0.01 µA and the pump output stays at 0.037–0.042 V.
+- **Source disconnected, program leg off: FAIL in 5 of 5 corners.** Leg-side
+  `VPP` settles 0.37–0.58 mV **below** `VDD`, against `VPP ≥ VDD`. The keeper
+  is a p-channel switch from `VDD`, and the rail's static current (1.8–3.1 µA)
+  crosses its on-resistance. No other keeper sizing was simulated.
+- **Added-device terminals.** The drain-side peaks of `xnen` and `xngk` reach
+  10.000 V: at the 10 V rating, with no margin. The keeper `xkp` sees 6.266 V
+  gate-to-source in `release`, over the 6.0 V substitute figure its gate
+  pairs are screened against. The 10 V devices' gate-oxide rating and the
+  resistor body-to-substrate rating are open.
+- **Added PFET junctions are forward biased during the transient.** The
+  keeper `xkp` reaches +3.630 V drain-to-well (`high_cold` / `high_hot`, `VDD`
+  up while the attached source is still at 0 V) and +0.518 V with no source
+  attached (`release`). The isolation switch `xiso` reaches +0.784 V
+  (`release`). The 10 V blocking rating cannot qualify this polarity, and the
+  **forward-junction limit is open**. The record lists both polarities.
+- **Source current during the ramp is transient** (−25.5 to +17.9 mA extrema,
+  2–20 µs). No settled measurement below 10.0 V was made, so nothing is
+  claimed about continuous conduction there. The limit is stated at 10.0 V,
+  so this does not enter the verdict.
+- **Not addressed here:** the extracted assembly's own 6 V-tier devices still
+  see the 10.0 V rail ([`pump-integration.md`](records/pump-integration.md),
+  [`rating-survey.md`](records/rating-survey.md)).
 
 ## Benches (8 benches × 5 PVT sentinel corners = 40 batch units)
 
@@ -114,6 +156,30 @@ within device limits.
   results, fleet jobs, and the workstation, unpinned, and one-corner controls. Raw evidence:
   [`demo-pump-integration-20261214-224928-e2b033a4.manifest.json`](../../manifests/artifacts/demo-pump-integration-20261214-224928-e2b033a4.manifest.json).
 
+- [`records/supplier-9673ae94-nominal-probe.md`](records/supplier-9673ae94-nominal-probe.md)
+  (with [JSON](records/supplier-9673ae94-nominal-probe.json) and
+  [log](records/supplier-9673ae94-nominal-probe.log)) — the supplier's later netlist
+  (`fdcd1ce6`, sha256 `9673ae94…`) at the `nominal` corner only, and the #958 finding
+  that no configuration meets both the delivery band and the 10.0 V limit. It is
+  produced by `supplier_netlist.py` from
+  `vendor/charge_pump_hv_9673ae94.spice`; the pinned candidate above is unchanged.
+
+## Every-MOS rating survey (#957)
+
+[`records/rating-survey.md`](records/rating-survey.md) records that **no
+configuration of the extracted assembly programs and reads back within device
+ratings** at the #639 pulse width. It separates the committed five-corner fleet
+cases, single-corner local probes and arguments, and lists what would have to
+change. Results are conditional on the assumed breakdown model.
+
+`rating_survey.py` reuses the external-`VPP` hookup deck, changes only the rail
+bias and the assumed `V_bd`, and probes all six terminal pairs of all 100 MOS
+instances. It runs one corner and writes no record:
+
+```sh
+python3 sim/demo-pump-integration/rating_survey.py flat5p0_vbd7
+```
+
 ## Layout
 
 ```
@@ -122,8 +188,11 @@ sim/demo-pump-integration/
   benches.py            library: SPICE deck and `klt sim` request builders (staging, dispatch, batch matrix)
   render.py             library: Markdown record renderer
   run_experiment.py     CLI driver (probe / render / collect); re-exports the library modules (stdlib only)
+  rail_idle.py          CLI (probe / render / collect): the shared-rail isolation and idle-bias bench (#959)
+  rating_survey.py      CLI: one-corner every-MOS rating probe
+  supplier_netlist.py   CLI (render / record): the supplier's later netlist on the pump hookup decks (#958)
   load_probe.py         CLI (build / verify / record): the load-deck probe and its qualification record
-  vendor/               pinned supplier candidate `charge_pump_hv.spice`
+  vendor/               pinned supplier candidate `charge_pump_hv.spice`, later netlist `..._9673ae94.spice`
   records/              committed evidence (append-only)
 ```
 

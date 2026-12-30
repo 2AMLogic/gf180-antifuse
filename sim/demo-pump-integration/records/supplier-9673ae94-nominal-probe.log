@@ -1,0 +1,249 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * demo pump/fallback integration bench: pump_ride_b1m_vbd9 [nominal]
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Operating point simulation skipped by 'uic',
+  now using transient initial conditions.
+
+No. of Data Rows : 52014
+
+  Measurements for Transient Analysis
+
+vpp_pre             =  7.00311e-01
+pgood_pre           =  2.06077e-03
+vpp_sw_min          =  8.77436e-01 at=  1.30005e-06
+vpp_hold_min        =  8.77436e-01 at=  1.30005e-06
+vpp_hold_max        =  7.49434e+00 at=  2.99515e-06
+vpp_mid             =  6.49420e+00
+vpp_rec_6p4         =  8.56936e+00
+vpp_peak            =  8.65515e+00 at=  9.27401e-06
+vblg_mid            =  6.48080e+00
+vbl_mid             =  6.48064e+00
+vcn_mid             =  6.48048e+00
+vpl_mid             =  7.05526e-05
+vblg_settle_400n    =  7.01861e+00
+vbl_settle_400n     =  6.01627e+00
+vcn_settle_400n     =  6.42549e+00
+vblg_read           =  6.94116e+00
+vrdata_read         =  -1.59944e-06
+isel_mx             =  4.34302e-05 at=  1.00000e-11
+isel_mid            =  1.85209e-08
+ivpp_mx             =  2.33731e-04 at=  2.95360e-06
+ivpp_mid            =  2.47547e-06
+st_end              =  0.00000e+00
+sel_mx_ox           =  7.35878e+00 at=  2.91367e-06
+sel_mn_ox           =  -1.53979e-01 at=  1.00000e-11
+sel_mx_wc           =  3.32438e+00 at=  1.40598e-06
+sel_mn_wc           =  -3.14373e+00 at=  9.52161e-06
+sel_mx_wb           =  3.32398e+00 at=  1.40598e-06
+sel_mn_wb           =  -2.75856e+00 at=  9.52061e-06
+sel_mx_bc           =  1.74095e-01 at=  7.84663e-10
+sel_mn_bc           =  -4.40629e-01 at=  1.01000e-05
+sel_mx_cj           =  7.35862e+00 at=  2.91367e-06
+sel_mn_cj           =  6.89782e-01 at=  1.83303e-10
+sel_mx_bj           =  7.35900e+00 at=  2.91367e-06
+sel_mn_bj           =  8.00821e-01 at=  1.83303e-10
+sel_mx_gb           =  1.06710e+01 at=  2.90774e-06
+sel_mn_gb           =  8.72650e-01 at=  2.68156e-11
+leg_mx_sw_ds_f0     =  7.54565e-01 at=  2.86068e-09
+leg_mn_sw_ds_f0     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_ds_f1     =  7.54567e-01 at=  2.86068e-09
+leg_mn_sw_ds_f1     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_ds_f2     =  7.54570e-01 at=  2.86068e-09
+leg_mn_sw_ds_f2     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_ds_f3     =  7.54572e-01 at=  2.86068e-09
+leg_mn_sw_ds_f3     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_ds_f4     =  7.54569e-01 at=  2.86068e-09
+leg_mn_sw_ds_f4     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_gs_f0     =  4.88092e-01 at=  2.86068e-09
+leg_mn_sw_gs_f0     =  -7.43725e+00 at=  2.94285e-06
+leg_mx_sw_gs_f1     =  4.88092e-01 at=  2.86068e-09
+leg_mn_sw_gs_f1     =  -7.43724e+00 at=  2.94285e-06
+leg_mx_sw_gs_f2     =  4.88092e-01 at=  2.86068e-09
+leg_mn_sw_gs_f2     =  -7.43724e+00 at=  2.94285e-06
+leg_mx_sw_gs_f3     =  4.88092e-01 at=  2.86068e-09
+leg_mn_sw_gs_f3     =  -7.43724e+00 at=  2.94285e-06
+leg_mx_sw_gs_f4     =  4.88092e-01 at=  2.86068e-09
+leg_mn_sw_gs_f4     =  -7.43723e+00 at=  2.94285e-06
+leg_mx_sw_gd_f0     =  1.52917e+00 at=  9.27415e-06
+leg_mn_sw_gd_f0     =  -7.43296e+00 at=  2.94285e-06
+leg_mx_sw_gd_f1     =  1.52916e+00 at=  9.27415e-06
+leg_mn_sw_gd_f1     =  -7.43296e+00 at=  2.94285e-06
+leg_mx_sw_gd_f2     =  1.52916e+00 at=  9.27415e-06
+leg_mn_sw_gd_f2     =  -7.43295e+00 at=  2.94285e-06
+leg_mx_sw_gd_f3     =  1.52915e+00 at=  9.27415e-06
+leg_mn_sw_gd_f3     =  -7.43295e+00 at=  2.94285e-06
+leg_mx_sw_gd_f4     =  1.52915e+00 at=  9.27415e-06
+leg_mn_sw_gd_f4     =  -7.43294e+00 at=  2.94285e-06
+leg_mx_sw_gb_f0     =  4.88086e-01 at=  2.86068e-09
+leg_mn_sw_gb_f0     =  -7.43725e+00 at=  2.94285e-06
+leg_mx_sw_gb_f1     =  4.88085e-01 at=  2.86068e-09
+leg_mn_sw_gb_f1     =  -7.43725e+00 at=  2.94285e-06
+leg_mx_sw_gb_f2     =  4.88084e-01 at=  2.86068e-09
+leg_mn_sw_gb_f2     =  -7.43725e+00 at=  2.94285e-06
+leg_mx_sw_gb_f3     =  4.88083e-01 at=  2.86068e-09
+leg_mn_sw_gb_f3     =  -7.43725e+00 at=  2.94285e-06
+leg_mx_sw_gb_f4     =  4.88056e-01 at=  2.86068e-09
+leg_mn_sw_gb_f4     =  -7.43725e+00 at=  2.94285e-06
+leg_mx_sw_db_f0     =  7.54560e-01 at=  2.86068e-09
+leg_mn_sw_db_f0     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_db_f1     =  7.54561e-01 at=  2.86068e-09
+leg_mn_sw_db_f1     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_db_f2     =  7.54562e-01 at=  2.86068e-09
+leg_mn_sw_db_f2     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_db_f3     =  7.54563e-01 at=  2.86068e-09
+leg_mn_sw_db_f3     =  -1.54922e+00 at=  9.27401e-06
+leg_mx_sw_db_f4     =  7.54533e-01 at=  2.86068e-09
+leg_mn_sw_db_f4     =  -1.54921e+00 at=  9.27401e-06
+leg_mx_sw_sb_f0     =  5.32331e-05 at=  2.95475e-06
+leg_mn_sw_sb_f0     =  -5.07123e-04 at=  1.00000e-11
+leg_mx_sw_sb_f1     =  6.56104e-05 at=  2.95475e-06
+leg_mn_sw_sb_f1     =  -6.24793e-04 at=  1.00000e-11
+leg_mx_sw_sb_f2     =  7.80114e-05 at=  2.95475e-06
+leg_mn_sw_sb_f2     =  -7.42046e-04 at=  1.00000e-11
+leg_mx_sw_sb_f3     =  9.04243e-05 at=  2.95475e-06
+leg_mn_sw_sb_f3     =  -8.59139e-04 at=  1.00000e-11
+leg_mx_sw_sb_f4     =  1.02565e-04 at=  2.95475e-06
+leg_mn_sw_sb_f4     =  -1.27793e-03 at=  1.00000e-11
+leg_mx_lsp1_ds_f0   =  4.88091e-01 at=  2.86068e-09
+leg_mn_lsp1_ds_f0   =  -7.43726e+00 at=  2.94285e-06
+leg_mx_lsp1_gs_f0   =  8.32976e-01 at=  1.00000e-11
+leg_mn_lsp1_gs_f0   =  -8.65462e+00 at=  9.27401e-06
+leg_mx_lsp1_gd_f0   =  7.42225e+00 at=  2.94303e-06
+leg_mn_lsp1_gd_f0   =  -8.62901e+00 at=  9.27401e-06
+leg_mx_lsp1_gb_f0   =  8.32372e-01 at=  1.00000e-11
+leg_mn_lsp1_gb_f0   =  -8.65464e+00 at=  9.27401e-06
+leg_mx_lsp1_db_f0   =  4.88091e-01 at=  2.86068e-09
+leg_mn_lsp1_db_f0   =  -7.43726e+00 at=  2.94285e-06
+leg_mx_lsp1_sb_f0   =  5.35422e-05 at=  1.16291e-11
+leg_mn_lsp1_sb_f0   =  -1.87543e-03 at=  2.95387e-06
+leg_mx_lsp2_ds_f0   =  8.33642e-01 at=  1.00000e-11
+leg_mn_lsp2_ds_f0   =  -8.65465e+00 at=  9.27401e-06
+leg_mx_lsp2_gs_f0   =  4.88092e-01 at=  2.86068e-09
+leg_mn_lsp2_gs_f0   =  -7.43725e+00 at=  2.94285e-06
+leg_mx_lsp2_gd_f0   =  8.62884e+00 at=  9.27401e-06
+leg_mn_lsp2_gd_f0   =  -7.42224e+00 at=  2.94303e-06
+leg_mx_lsp2_gb_f0   =  4.88092e-01 at=  2.86068e-09
+leg_mn_lsp2_gb_f0   =  -7.43726e+00 at=  2.94285e-06
+leg_mx_lsp2_db_f0   =  8.32840e-01 at=  1.00000e-11
+leg_mn_lsp2_db_f0   =  -8.65465e+00 at=  9.27401e-06
+leg_mx_lsp2_sb_f0   =  3.97503e-05 at=  8.13479e-11
+leg_mn_lsp2_sb_f0   =  -1.14354e-03 at=  2.95360e-06
+leg_mx_lsn1_ds_f0   =  8.62933e+00 at=  9.27401e-06
+leg_mn_lsn1_ds_f0   =  -3.63361e-02 at=  2.95329e-06
+leg_mx_lsn1_gs_f0   =  3.32020e+00 at=  1.35094e-06
+leg_mn_lsn1_gs_f0   =  -2.11530e-03 at=  9.93111e-06
+leg_mx_lsn1_gd_f0   =  3.31881e+00 at=  1.35094e-06
+leg_mn_lsn1_gd_f0   =  -8.62906e+00 at=  9.27401e-06
+leg_mx_lsn1_gb_f0   =  3.32021e+00 at=  1.35094e-06
+leg_mn_lsn1_gb_f0   =  -2.11472e-03 at=  9.93111e-06
+leg_mx_lsn1_db_f0   =  8.62933e+00 at=  9.27401e-06
+leg_mn_lsn1_db_f0   =  -3.64485e-02 at=  2.95329e-06
+leg_mx_lsn1_sb_f0   =  9.89245e-04 at=  1.34992e-06
+leg_mn_lsn1_sb_f0   =  -4.07716e-04 at=  1.00000e-11
+leg_mx_lsn2_ds_f0   =  7.42454e+00 at=  2.94285e-06
+leg_mn_lsn2_ds_f0   =  -2.82286e-01 at=  1.34992e-06
+leg_mx_lsn2_gs_f0   =  3.31786e+00 at=  4.72335e-10
+leg_mn_lsn2_gs_f0   =  -1.95181e-02 at=  1.35026e-06
+leg_mx_lsn2_gd_f0   =  3.31766e+00 at=  4.72335e-10
+leg_mn_lsn2_gd_f0   =  -7.42478e+00 at=  2.94285e-06
+leg_mx_lsn2_gb_f0   =  3.31785e+00 at=  4.72335e-10
+leg_mn_lsn2_gb_f0   =  -1.94826e-02 at=  1.35026e-06
+leg_mx_lsn2_db_f0   =  7.42453e+00 at=  2.94285e-06
+leg_mn_lsn2_db_f0   =  -2.82417e-01 at=  1.34992e-06
+leg_mx_lsn2_sb_f0   =  5.34222e-03 at=  2.95360e-06
+leg_mn_lsn2_sb_f0   =  -9.88481e-04 at=  1.00000e-11
+leg_mx_rsw_ds_f0    =  4.49534e-01 at=  1.17978e-06
+leg_mn_rsw_ds_f0    =  -5.57957e+00 at=  2.95721e-06
+leg_mx_rsw_ds_f1    =  4.49534e-01 at=  1.17978e-06
+leg_mn_rsw_ds_f1    =  -5.57957e+00 at=  2.95721e-06
+leg_mx_rsw_ds_f2    =  4.49534e-01 at=  1.17978e-06
+leg_mn_rsw_ds_f2    =  -5.57957e+00 at=  2.95721e-06
+leg_mx_rsw_ds_f3    =  4.49534e-01 at=  1.17978e-06
+leg_mn_rsw_ds_f3    =  -5.57957e+00 at=  2.95721e-06
+leg_mx_rsw_ds_f4    =  4.49534e-01 at=  1.17978e-06
+leg_mn_rsw_ds_f4    =  -5.57957e+00 at=  2.95721e-06
+leg_mx_rsw_gs_f0    =  1.02826e-01 at=  1.38013e-11
+leg_mn_rsw_gs_f0    =  -7.40241e+00 at=  2.95682e-06
+leg_mx_rsw_gs_f1    =  1.02945e-01 at=  1.38013e-11
+leg_mn_rsw_gs_f1    =  -7.40241e+00 at=  2.95682e-06
+leg_mx_rsw_gs_f2    =  1.03007e-01 at=  1.38013e-11
+leg_mn_rsw_gs_f2    =  -7.40241e+00 at=  2.95682e-06
+leg_mx_rsw_gs_f3    =  1.03075e-01 at=  1.38013e-11
+leg_mn_rsw_gs_f3    =  -7.40241e+00 at=  2.95682e-06
+leg_mx_rsw_gs_f4    =  1.03147e-01 at=  1.38013e-11
+leg_mn_rsw_gs_f4    =  -7.40241e+00 at=  2.95682e-06
+leg_mx_rsw_gd_f0    =  1.22146e+00 at=  9.51166e-06
+leg_mn_rsw_gd_f0    =  -2.21431e+00 at=  2.90774e-06
+leg_mx_rsw_gd_f1    =  1.22146e+00 at=  9.51166e-06
+leg_mn_rsw_gd_f1    =  -2.21431e+00 at=  2.90774e-06
+leg_mx_rsw_gd_f2    =  1.22147e+00 at=  9.51166e-06
+leg_mn_rsw_gd_f2    =  -2.21431e+00 at=  2.90774e-06
+leg_mx_rsw_gd_f3    =  1.22147e+00 at=  9.51166e-06
+leg_mn_rsw_gd_f3    =  -2.21431e+00 at=  2.90774e-06
+leg_mx_rsw_gd_f4    =  1.22147e+00 at=  9.51166e-06
+leg_mn_rsw_gd_f4    =  -2.21431e+00 at=  2.90774e-06
+leg_mx_rsw_gb_f0    =  3.34422e+00 at=  9.51166e-06
+leg_mn_rsw_gb_f0    =  -2.06824e-02 at=  9.93179e-06
+leg_mx_rsw_gb_f1    =  3.34422e+00 at=  9.51166e-06
+leg_mn_rsw_gb_f1    =  -2.06871e-02 at=  9.93179e-06
+leg_mx_rsw_gb_f2    =  3.34423e+00 at=  9.51166e-06
+leg_mn_rsw_gb_f2    =  -2.06919e-02 at=  9.93179e-06
+leg_mx_rsw_gb_f3    =  3.34423e+00 at=  9.51166e-06
+leg_mn_rsw_gb_f3    =  -2.06967e-02 at=  9.93179e-06
+leg_mx_rsw_gb_f4    =  3.34423e+00 at=  9.51166e-06
+leg_mn_rsw_gb_f4    =  -2.07021e-02 at=  9.93179e-06
+leg_mx_rsw_db_f0    =  2.31089e+00 at=  9.92111e-06
+leg_mn_rsw_db_f0    =  6.80635e-01 at=  1.00000e-11
+leg_mx_rsw_db_f1    =  2.31089e+00 at=  9.92111e-06
+leg_mn_rsw_db_f1    =  6.81701e-01 at=  1.00000e-11
+leg_mx_rsw_db_f2    =  2.31089e+00 at=  9.92111e-06
+leg_mn_rsw_db_f2    =  6.81861e-01 at=  1.00000e-11
+leg_mx_rsw_db_f3    =  2.31089e+00 at=  9.92111e-06
+leg_mn_rsw_db_f3    =  6.82021e-01 at=  1.00000e-11
+leg_mx_rsw_db_f4    =  2.31089e+00 at=  9.92111e-06
+leg_mn_rsw_db_f4    =  6.81082e-01 at=  1.00000e-11
+leg_mx_rsw_sb_f0    =  7.40189e+00 at=  2.95682e-06
+leg_mn_rsw_sb_f0    =  6.42730e-01 at=  2.25958e-10
+leg_mx_rsw_sb_f1    =  7.40189e+00 at=  2.95682e-06
+leg_mn_rsw_sb_f1    =  6.42731e-01 at=  2.25958e-10
+leg_mx_rsw_sb_f2    =  7.40189e+00 at=  2.95682e-06
+leg_mn_rsw_sb_f2    =  6.42731e-01 at=  2.25958e-10
+leg_mx_rsw_sb_f3    =  7.40189e+00 at=  2.95682e-06
+leg_mn_rsw_sb_f3    =  6.42731e-01 at=  2.25958e-10
+leg_mx_rsw_sb_f4    =  7.40189e+00 at=  2.95682e-06
+leg_mn_rsw_sb_f4    =  6.42725e-01 at=  2.25958e-10
+leg_mx_cl_ds_f0     =  1.46576e+00 at=  1.16291e-11
+leg_mn_cl_ds_f0     =  6.38343e-01 at=  9.92361e-06
+leg_mx_cl_gs_f0     =  1.11364e+00 at=  1.16291e-11
+leg_mn_cl_gs_f0     =  -5.10892e-01 at=  9.92111e-06
+leg_mx_cl_gd_f0     =  -2.01476e-01 at=  2.25958e-10
+leg_mn_cl_gd_f0     =  -1.62120e+00 at=  2.90774e-06
+leg_mx_cl_gb_f0     =  1.80394e+00 at=  1.38013e-11
+leg_mn_cl_gb_f0     =  1.75463e+00 at=  1.00000e-11
+leg_mx_cl_db_f0     =  3.42120e+00 at=  2.90774e-06
+leg_mn_cl_db_f0     =  2.00154e+00 at=  2.25958e-10
+leg_mx_cl_sb_f0     =  2.31089e+00 at=  9.92111e-06
+leg_mn_cl_sb_f0     =  6.64106e-01 at=  1.00000e-11
+vpp_at_1p0          =  6.72940e-01
+
+
+Total analysis time (seconds) = 313.325
+
+Total elapsed time (seconds) = 314.010 
+
+Total DRAM available = 63253.395 MB.
+DRAM currently available = 13594.902 MB.
+Maximum ngspice program size =   74.543 MB.
+Current ngspice program size =   61.332 MB.
+
+Shared ngspice pages =    5.660 MB.
+Text (code) pages =    6.375 MB.
+Stack = 0 bytes.
+Library pages =   57.176 MB.
+
