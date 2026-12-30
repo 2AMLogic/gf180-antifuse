@@ -2,6 +2,36 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-30
+
+- **PR #228**: refactor: share file-path module loader in sim/harness
+- **Issue #227** (closed): Consolidate duplicated importlib module-loader boilerplate into sim/harness
+- **Issue #204** (closed): First-principles breakdown models: gate-oxide V_bd/TDDB for all candidates and well-junction avalanche for Candidate 3
+- **PR #231**: refactor: use shared gen_blocks plumbing in C3 junction model script
+- **Issue #230** (closed): Remove duplicate generated-block plumbing in breakdown_c3_junction_model.py (use gen_blocks)
+- **PR #218**: docs: model Candidate 3 well-junction avalanche per program-bias arrangement
+- **Issue #208** (closed): Model Candidate 3 well-junction avalanche breakdown and decide whether an in-rating program scheme exists
+
+### 2026-10-29
+
+- **PR #183**: build: wire package.json test/check scripts to the repo's real checks
+- **Issue #182** (closed): Wire package.json check scripts to the repo's real checks (currently vacuous exit 0)
+- **PR #224**: refactor: share generated-table helpers between breakdown model scripts
+- **Issue #222** (closed): Consolidate duplicated generated-block helpers in breakdown model scripts
+- **PR #221**: docs: propose bare-pad PL approach for the program voltage with PVT pad-path evidence
+- **Issue #210** (closed): Run 3 test chip: program-voltage (8-16 V) pad and protection approach
+- **PR #220**: docs: add Run 3 direct-pad bench plan and record template
+- **Issue #212** (closed): Run 3 test chip: bench measurement plan (V_bd, R_prog, read margin)
+- **PR #214**: feat: draw candidate 3 bitcell layout with DRC/LVS/ERC evidence
+- **PR #217**: docs: first-principles gate-oxide V_bd(t_pulse) model with generator and tests
+- **Issue #205** (closed): Model gate-oxide V_bd and TDDB versus pulse width for thin and thick gf180 oxides
+- **PR #216**: docs: add compliance-limited filament resistance model and read-margin comparison
+- **Issue #209** (closed): Model post-breakdown filament resistance and programmed-cell read margin
+- **PR #215**: docs: add Run 3 test chip floorplan, instance counts and pad budget
+- **Issue #206** (closed): Run 3 test chip: top-level floorplan, instance counts and pad budget
+- **Issue #197** (closed): T1 item 2 (layout, analog): artifact-anchored envelope binding cell_candidate1.gds and its generator
+- **Issue #127** (closed): Measure V_bd and carry Candidates 2 and 3 until then (operator ruling 2026-10-20)
+
 ### 2026-10-28
 
 - **PR #200**: feat: cite compound ERC+LVS evidence as 11.analog at klt 0.8.0

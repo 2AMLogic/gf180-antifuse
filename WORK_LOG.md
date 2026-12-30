@@ -9,14 +9,33 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #1015**: refactor(sim): retire the re-export facade on eight runners
+- **PR #1013**: refactor(sim): share stored-object footer and corner warning summary across compact macro recorders
+- **PR #1014**: refactor(layout): count compact-layout DRC markers through one shared classifier
+- **PR #1012**: chore: remove seven unused helpers and constants
+- **PR #1011**: refactor(sim): write compact macro run provenance once for all five drivers
+- **PR #1004**: feat(layout): breakdown-detect front-end layout with DRC and LVS (#817)
+- **Issue #935** (closed): Retire the re-export facade on the simulation runners that only tests import
+- **Issue #1005** (closed): Deduplicate stored-object footers and corner warning summaries in compact-macro recorders
+- **Issue #1009** (closed): Count compact-layout DRC markers through one shared classifier
+- **Issue #998** (closed): Remove seven unused helpers and constants from the compact-macro and breakdown-detect scripts
+- **Issue #1010** (closed): Write compact macro run provenance once for all five simulation drivers
+- **Issue #817** (closed): Breakdown detect 5/7: layout of the front end with DRC and LVS
+
 ### 2026-12-29
 
+- **PR #1006**: feat(breakdown-detect): capture decks for intact pulse, idle pad and breakdown during the pulse (#816)
 - **PR #997**: feat(layout): compact-macro periphery layout with DRC and LVS (#933)
 - **PR #999**: feat(layout): pitch-match the compact-macro periphery to the array (#933)
 - **PR #1001**: feat(layout): compact macro assembly, fill, DRC and views (#934, LVS outstanding)
 - **PR #1007**: fix(layout): restore native HRES coverage of the high-sheet poly resistors (#1000)
 - **Issue #933** (closed): Compact macro 8b: periphery layout with DRC and LVS
 - **Issue #1000** (closed): Restore native HRES coverage for high-sheet poly resistors missing P+ heads
+- **Issue #816** (closed): Breakdown detect 4/7: false detects on an intact cell, detection efficiency and blind interval at schematic level
+- **Issue #721** (closed): Route and integrate demo_top for Run 3: the 16 inter-block joins, pad ring and host frame, and fill; then die-level DRC, LVS and the precheck
+- **Issue #725** (closed): Fill the wired quarter die and record native DRC, curated DRC and wafer.space precheck
 
 ### 2026-12-28
 
@@ -743,34 +762,4 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 - **Issue #238** (closed): Consolidate duplicated bitcell generate.py plumbing across candidate layouts
 - **PR #236**: feat(design): add xschem-free analog cold start and --skip-regen
 - **Issue #235** (closed): Add a worker-safe, single-corner analog cold-start entry point for the item-9 inventory
-
-### 2026-10-30
-
-- **PR #228**: refactor: share file-path module loader in sim/harness
-- **Issue #227** (closed): Consolidate duplicated importlib module-loader boilerplate into sim/harness
-- **Issue #204** (closed): First-principles breakdown models: gate-oxide V_bd/TDDB for all candidates and well-junction avalanche for Candidate 3
-- **PR #231**: refactor: use shared gen_blocks plumbing in C3 junction model script
-- **Issue #230** (closed): Remove duplicate generated-block plumbing in breakdown_c3_junction_model.py (use gen_blocks)
-- **PR #218**: docs: model Candidate 3 well-junction avalanche per program-bias arrangement
-- **Issue #208** (closed): Model Candidate 3 well-junction avalanche breakdown and decide whether an in-rating program scheme exists
-
-### 2026-10-29
-
-- **PR #183**: build: wire package.json test/check scripts to the repo's real checks
-- **Issue #182** (closed): Wire package.json check scripts to the repo's real checks (currently vacuous exit 0)
-- **PR #224**: refactor: share generated-table helpers between breakdown model scripts
-- **Issue #222** (closed): Consolidate duplicated generated-block helpers in breakdown model scripts
-- **PR #221**: docs: propose bare-pad PL approach for the program voltage with PVT pad-path evidence
-- **Issue #210** (closed): Run 3 test chip: program-voltage (8-16 V) pad and protection approach
-- **PR #220**: docs: add Run 3 direct-pad bench plan and record template
-- **Issue #212** (closed): Run 3 test chip: bench measurement plan (V_bd, R_prog, read margin)
-- **PR #214**: feat: draw candidate 3 bitcell layout with DRC/LVS/ERC evidence
-- **PR #217**: docs: first-principles gate-oxide V_bd(t_pulse) model with generator and tests
-- **Issue #205** (closed): Model gate-oxide V_bd and TDDB versus pulse width for thin and thick gf180 oxides
-- **PR #216**: docs: add compliance-limited filament resistance model and read-margin comparison
-- **Issue #209** (closed): Model post-breakdown filament resistance and programmed-cell read margin
-- **PR #215**: docs: add Run 3 test chip floorplan, instance counts and pad budget
-- **Issue #206** (closed): Run 3 test chip: top-level floorplan, instance counts and pad budget
-- **Issue #197** (closed): T1 item 2 (layout, analog): artifact-anchored envelope binding cell_candidate1.gds and its generator
-- **Issue #127** (closed): Measure V_bd and carry Candidates 2 and 3 until then (operator ruling 2026-10-20)
 
