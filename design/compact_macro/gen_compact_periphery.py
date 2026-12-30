@@ -420,12 +420,6 @@ PD_RIGHT = ([("SEL_0", "out"), ("SEL_1", "out"), ("SEL_2", "out"), ("SEL_3", "ou
 PD_PINS = (PD_LEFT, PD_RIGHT)
 
 
-def pd_logic_lines(group: int) -> dict:
-    """The four gate outputs one of a pre-driver's four words needs, as net names."""
-    return {"SEL": f"SEL_{group}", "RSELB": f"RSELB_{group}", "CLAMP": f"CLAMP_{group}",
-            "CLEAR": f"CLEAR_{group}"}
-
-
 def gen_predecoder() -> tuple[str, str]:
     c = header("compact_predecoder") + [
         "One row pre-driver of one block (issue #932): the four final WL/PL drivers",

@@ -176,15 +176,6 @@ def smooth_step(at: float, width: float) -> str:
     return f"(time<={a}?0:time>={b}?1:exp(-1/{u})/(exp(-1/{u})+exp(-1/(1-{u}))))"
 
 
-def pen_source(L: list[str], rises: tuple[float, ...], falls: tuple[float, ...] = (), node: str = "prog_en") -> None:
-    """A normalized PWL sets explicit breakpoints at both ends of every 10 ps edge."""
-    edges = sorted([(t, 1) for t in rises] + [(t, 0) for t in falls])
-    points = ["0 0"]
-    for t, level in edges:
-        points.extend([f"{fmt(t)} {1 - level}", f"{fmt(t + M.TRP_PS * 1e-12)} {level}"])
-    L += [f"VEN en 0 PWL({' '.join(points)})", f"BPEN {node} 0 V = 'v(vdd)*v(en)'"]
-
-
 def front_end(L: list[str], tag: str, pen: str = "prog_en", vdd: str = "vdd") -> None:
     """The breakdown-detect front end on one copy's leg nodes, its VDD pin behind an ammeter
     (`i(vfe_<tag>)`, positive into the front end) and its output on `det_<tag>`."""
