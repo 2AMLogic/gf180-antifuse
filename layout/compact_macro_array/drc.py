@@ -32,13 +32,12 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 sys.path.insert(0, str(LAYOUT))
-from native_deck import digest, open_pdks_pin  # noqa: E402
+from native_deck import digest, open_pdks_pin, split_markers  # noqa: E402
 sys.path.insert(0, str(LAYOUT / "array_32x32" / "compact"))
 from repeat import DECK, DECK_VARS, TIMEOUT_S, host, read, rule_counts  # noqa: E402
 
@@ -47,26 +46,14 @@ def deck_generator(text):
     """The report's generator line without the host's deck root, as the archived records keep it."""
     return re.sub(r"script='[^']*/(?=gf180mcuD/)", "script='", text)
 
-# The deck's density rules (rule_decks/density.rb), each computed over the whole layout.
-DIE_LEVEL_RULES = ("DCF.1b", "DCF.1d", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT30.7", "MT.3")
 # The access device: a PDK PCell, so a marker inside it is not this repository's geometry.
 PCELL_CELLS = ("nfet_10v0_asym",)
 GENERATOR_KLAYOUT = "0.30.13"
 
 
-def classify(markers):
-    """Split a marker count by class: die-level density, repo-drawn, PCell-class."""
-    die, drawn, pcell = Counter(), Counter(), Counter()
-    for (rule, cell, _), count in markers.items():
-        if rule in DIE_LEVEL_RULES:
-            die[rule] += count
-        elif cell.split(":")[0] in PCELL_CELLS:
-            pcell[f"{rule} {cell}"] += count
-        else:
-            drawn[f"{rule} {cell}"] += count
-    return {"die_level_rule_counts": dict(sorted(die.items())),
-            "drawn_rule_counts": dict(sorted(drawn.items())),
-            "pcell_class_rule_counts": dict(sorted(pcell.items()))}
+def is_pcell(cell):
+    """Whether a marker's cell is the access device's PCell master."""
+    return cell.split(":")[0] in PCELL_CELLS
 
 
 def run_deck(binary, deck_file, gds, work):
@@ -112,6 +99,7 @@ def measure(gds, binary, deck_file, work):
         kept[target] = digest(work / target)
     binary = Path(binary).resolve()
     placed = placements(checked, PCELL_CELLS[0])
+    die, drawn, pcell = split_markers(report["markers"], is_pcell)
     return {
         "input_sha256": digest(checked),
         "access_device_placements": placed,
@@ -126,17 +114,15 @@ def measure(gds, binary, deck_file, work):
         "declared_categories": len(report["categories"]),
         "total_markers": sum(report["markers"].values()),
         "rule_counts": rule_counts(report["markers"]),
-        **classify(report["markers"]),
-        "die_level_markers": sum(v for k, v in report["markers"].items() if k[0] in DIE_LEVEL_RULES),
-        "drawn_markers": sum(v for k, v in report["markers"].items()
-                             if k[0] not in DIE_LEVEL_RULES and k[1].split(":")[0] not in PCELL_CELLS),
-        "pcell_class_markers": sum(v for k, v in report["markers"].items()
-                                   if k[0] not in DIE_LEVEL_RULES and k[1].split(":")[0] in PCELL_CELLS),
+        "die_level_rule_counts": die,
+        "drawn_rule_counts": drawn,
+        "pcell_class_rule_counts": pcell,
+        "die_level_markers": sum(die.values()),
+        "drawn_markers": sum(drawn.values()),
+        "pcell_class_markers": sum(pcell.values()),
         # The hierarchical deck reports a PCell's own markers once per cell master; this is
         # what they stand for over the stream's own placements.
-        "pcell_class_markers_per_placement": placed * sum(
-            v for k, v in report["markers"].items()
-            if k[0] not in DIE_LEVEL_RULES and k[1].split(":")[0] in PCELL_CELLS),
+        "pcell_class_markers_per_placement": placed * sum(pcell.values()),
         "report": kept["native.lyrdb.gz"],
         "log": kept["native.log.gz"],
         "klayout_cli": subprocess.run([str(binary), "-v"], capture_output=True, text=True).stdout.strip().split()[-1],

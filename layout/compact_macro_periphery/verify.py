@@ -28,19 +28,22 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 sys.path.insert(0, str(LAYOUT))
-from native_deck import cli_version, digest, open_pdks_pin, read_xref  # noqa: E402
+from native_deck import cli_version, digest, open_pdks_pin, read_xref, split_markers  # noqa: E402
 sys.path.insert(0, str(LAYOUT / "array_32x32" / "compact"))
 from repeat import DECK, DECK_VARS, read, rule_counts  # noqa: E402
 
 TOP = "compact_periphery"
-DIE_LEVEL_RULES = ("DCF.1b", "DCF.1d", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT30.7", "MT.3")
 PCELL_PREFIX = "nfet_10v0_asym"
+
+
+def is_pcell(cell):
+    """Whether a marker's cell is the PDK PCell or one of its variants."""
+    return cell.startswith(PCELL_PREFIX)
 
 
 def keep(source, target):
@@ -73,20 +76,13 @@ def drc(gds, top, out, pdk_root, klayout):
         report = read(work / "native.lyrdb")
         for name in ("native.lyrdb", "native.log"):
             keep(work / name, out / f"{name}.gz")
-    split = {"die_level": Counter(), "pcell": Counter(), "drawn": Counter()}
-    for (rule, cell, _), count in report["markers"].items():
-        if rule in DIE_LEVEL_RULES:
-            split["die_level"][rule] += count
-        elif cell.startswith(PCELL_PREFIX):
-            split["pcell"][f"{rule} {cell}"] += count
-        else:
-            split["drawn"][f"{rule} {cell}"] += count
+    die, drawn, pcell = split_markers(report["markers"], is_pcell)
     record = {"deck": str(DECK), "deck_sha256": digest(deck), "deck_vars": DECK_VARS,
               "open_pdks": open_pdks_pin(deck.parents[1] / "lvs"), "klayout_cli": cli_version(klayout),
               "input_sha256": input_sha256, "elapsed_deck_s": round(time.time() - started),
               "declared_categories": len(report["categories"]), "total_markers": sum(report["markers"].values()),
               "rule_counts": rule_counts(report["markers"]),
-              **{f"{key}_rule_counts": dict(sorted(value.items())) for key, value in split.items()}}
+              "die_level_rule_counts": die, "pcell_rule_counts": pcell, "drawn_rule_counts": drawn}
     (out / "drc.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: record[k] for k in ("total_markers", "drawn_rule_counts", "pcell_rule_counts",
                                              "die_level_rule_counts", "elapsed_deck_s")}, indent=1))

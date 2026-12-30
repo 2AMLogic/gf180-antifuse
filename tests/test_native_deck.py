@@ -20,6 +20,7 @@ Stdlib unittest; also runs under pytest.
 import contextlib
 from hashlib import sha256
 import gzip
+import importlib.util
 import io
 import json
 import os
@@ -27,6 +28,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -306,6 +308,80 @@ class Scrub(unittest.TestCase):
         report = json.loads(json.dumps(scrubbed).replace("gf180mcuD/", "/home/someone/.ciel/gf180mcuD/"))
         self.assertEqual(native_deck.scrub(report), scrubbed)
         self.assertIn("/home/someone", report["provenance"]["deck"]["path"])
+
+
+def load_drc_script(relative):
+    """One compact-layout DRC script. None of what is tested here uses KLayout, so it is stubbed."""
+    path = LAYOUT / relative
+    spec = importlib.util.spec_from_file_location(f"markers_{path.parent.name}", path)
+    module = importlib.util.module_from_spec(spec)
+    stub = types.ModuleType("klayout")
+    stub.db = types.ModuleType("klayout.db")
+    stub.db.__getattr__ = lambda name: mock.MagicMock()   # tile.py builds layer constants on import
+    with mock.patch.dict(sys.modules, {"klayout": stub, "klayout.db": stub.db}), \
+            mock.patch.object(sys, "path", list(sys.path)):
+        spec.loader.exec_module(module)
+    return module
+
+
+class SplitMarkers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sweep = load_drc_script("compact_cell_pitch/sweep.py")
+        cls.array = load_drc_script("compact_macro_array/drc.py")
+        cls.periphery = load_drc_script("compact_macro_periphery/verify.py")
+
+    def test_density_rules_win_over_the_cell_and_repeats_are_counted(self):
+        markers = {("M1.4", "nfet_10v0_asym", "a"): 3, ("M1.4", "top", "a"): 2,
+                   ("CO.4", "nfet_10v0_asym", "a"): 16, ("CO.4", "nfet_10v0_asym", "b"): 4,
+                   ("M2.1", "top", "a"): 5, ("CO.4", "top", "a"): 1}
+        die, drawn, pcell = native_deck.split_markers(markers, self.array.is_pcell)
+        self.assertEqual(die, {"M1.4": 5})
+        self.assertEqual(list(drawn.items()), [("CO.4 top", 1), ("M2.1 top", 5)])
+        self.assertEqual(pcell, {"CO.4 nfet_10v0_asym": 20})
+        self.assertEqual(native_deck.split_markers({}, self.array.is_pcell), ({}, {}, {}))
+
+    def test_each_caller_keeps_its_own_cell_name_policy(self):
+        cells = ("cell_candidate1:2", "nfet_10v0_asym:1", "nfet_10v0_asym$1", "other")
+        expected = {self.sweep: ["nfet_10v0_asym$1", "nfet_10v0_asym:1", "other"],   # not a repo cell
+                    self.array: ["nfet_10v0_asym:1"],                                # the named master
+                    self.periphery: ["nfet_10v0_asym$1", "nfet_10v0_asym:1"]}        # the name prefix
+        for script, pcells in expected.items():
+            with self.subTest(script=script.__name__):
+                _, drawn, pcell = native_deck.split_markers({("CO.4", c): 1 for c in cells}, script.is_pcell)
+                self.assertEqual(list(pcell), [f"CO.4 {c}" for c in pcells])
+                self.assertEqual(list(drawn), [f"CO.4 {c}" for c in cells if c not in pcells])
+
+    def test_the_archived_reports_give_their_recorded_buckets(self):
+        def load(relative):
+            return json.loads((LAYOUT / relative).read_text())
+
+        def replay(report, record, is_pcell, pcell_key):
+            markers = self.array.read(report)["markers"]
+            die, drawn, pcell = native_deck.split_markers(markers, is_pcell)
+            self.assertEqual(die, record["die_level_rule_counts"])
+            self.assertEqual(drawn, record["drawn_rule_counts"])
+            self.assertEqual(pcell, record[pcell_key])
+            self.assertEqual(sum(markers.values()), record["total_markers"])
+            return pcell
+
+        pitch = LAYOUT / "compact_cell_pitch"
+        tiles = load("compact_cell_pitch/pitch-sweep.json")["tiles"]
+        self.assertEqual(len(tiles), 40)
+        for name, row in tiles.items():
+            with self.subTest(candidate=name):
+                replay(pitch / row["native_drc"]["report"]["file"], row["native_drc"],
+                       self.sweep.is_pcell, "pcell_class_rule_counts")
+        array = load("compact_macro_array/drc/drc.json")
+        pcell = replay(LAYOUT / "compact_macro_array/drc/native.lyrdb.gz", array,
+                       self.array.is_pcell, "pcell_class_rule_counts")
+        self.assertEqual(array["access_device_placements"] * sum(pcell.values()),
+                         array["pcell_class_markers_per_placement"])
+        for directory in ("compact_macro_periphery/drc", "compact_macro_periphery/drc/interface",
+                          "compact_macro/drc"):
+            with self.subTest(report=directory):
+                replay(LAYOUT / directory / "native.lyrdb.gz", load(f"{directory}/drc.json"),
+                       self.periphery.is_pcell, "pcell_rule_counts")
 
 
 class Records(unittest.TestCase):

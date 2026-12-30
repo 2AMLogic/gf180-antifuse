@@ -55,7 +55,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 sys.path.insert(0, str(LAYOUT))
-from native_deck import digest, open_pdks_pin  # noqa: E402
+from native_deck import DIE_LEVEL_RULES, digest, open_pdks_pin, split_markers  # noqa: E402
 sys.path.insert(0, str(LAYOUT / "array_32x32" / "compact"))
 from repeat import DECK, host, read, rule_counts  # noqa: E402  the compact array's native-DRC replay
 
@@ -67,9 +67,6 @@ RECORD = "pitch-sweep.json"
 COLUMNS = ROWS = 6
 DECK_VARS = {"variant": "D", "decks": "all", "threads": "1"}
 TIMEOUT_S = 1800
-# The deck's density rules (rule_decks/density.rb), each computed over the whole layout.
-DIE_LEVEL_RULES = ("DCF.1b", "DCF.1d", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4",
-                   "MT30.7", "MT.3")
 REPO_CELLS = (tile.TOP, tile.CELL)
 M = 0.29   # um, access-seam interlock at the combined minimum: its one clean split
 
@@ -135,22 +132,14 @@ def build(name, path):
             "columns": COLUMNS, "rows": ROWS, "gds": f"tiles/{name}.gds"}
 
 
-def classify(markers):
-    """Split a marker count by class: die-level coverage, repo-drawn, PCell-class.
+def is_pcell(cell):
+    """Whether a marker's cell is a PDK PCell's rather than one this repository draws.
 
     The class of a non-die-level marker is decided by its cell, the
     operational test of spec/pdk-pcell-drc-exception-decision.md: a cell this
     repository draws is its own finding, any other cell is a PDK PCell's.
     """
-    die, drawn, pcell = Counter(), Counter(), Counter()
-    for (rule, cell, _), count in markers.items():
-        if rule in DIE_LEVEL_RULES:
-            die[rule] += count
-        elif cell.split(":")[0] in REPO_CELLS:
-            drawn[f"{rule} {cell}"] += count
-        else:
-            pcell[f"{rule} {cell}"] += count
-    return tuple(dict(sorted(counts.items())) for counts in (die, drawn, pcell))
+    return cell.split(":")[0] not in REPO_CELLS
 
 
 def run_deck(binary, deck_file, gds, work):
@@ -193,7 +182,7 @@ def measure(name, out, binary, deck_file, work_root):
     if status:
         raise SystemExit(f"{name}: the deck exited {status}; see {work / 'native.log'}")
     report = read(work / "native.lyrdb")
-    die, drawn, pcell = classify(report["markers"])
+    die, drawn, pcell = split_markers(report["markers"], is_pcell)
     ruby = re.search(r"Ruby Version for klayout: (\S+)", (work / "native.log").read_text())
     kept = keep(out, name, work)
     return {
