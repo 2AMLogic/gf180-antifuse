@@ -377,12 +377,6 @@ def status_counts(rows):
     return out
 
 
-def counts_line(rows):
-    c = status_counts(rows)
-    parts = [f"{n} {s}" for s, n in sorted(c.items())]
-    return f"{len(rows)} planned: " + ", ".join(parts) if rows else "not run"
-
-
 def sigma_to_r(sigma):
     return bench.RF_MEDIAN * math.exp(bench.LN_SIGMA * sigma)
 

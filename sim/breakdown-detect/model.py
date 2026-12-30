@@ -620,8 +620,6 @@ def earliest_sustained(rows, o: str, tags: tuple[str, ...] = Z_TAGS) -> tuple[fl
 # Saved reports
 # ---------------------------------------------------------------------------
 
-# One expected coordinate per unit. Corner IDs are display labels in some reports.
-UNIT_KEYS = unit_keys("sig_bl")
 MEASUREMENT_NAMES = frozenset(
     f"{tag}_{o.key}_{suffix}"
     for tag, _, _ in copies() for o in OBS

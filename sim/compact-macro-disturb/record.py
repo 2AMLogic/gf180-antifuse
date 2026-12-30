@@ -19,11 +19,6 @@ REPORT_DIGEST = "report.json.sha256"
 #: The issue that asked for the records being reduced.
 ISSUE = 984
 LN2 = math.log(2)
-# Pulses that reach one cell of each class in a bit-by-bit session, and the
-# seconds each pulse lasts: the first pulse and the whole retry ladder
-# (spec/compact-macro-decision.md, section 2.5; the ladder is 1 + 10 + 100 s).
-FIRST_PULSE_S = 1.0
-LADDER_S = 111.0
 ORG = {
     176: {"name": "64 × 176", "peers": 21, "columns": 176, "words": 512, "cells": 11264},
     128: {"name": "64 × 128", "peers": 127, "columns": 128, "words": 64, "cells": 8192},

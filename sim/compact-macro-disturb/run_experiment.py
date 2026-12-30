@@ -137,7 +137,6 @@ SPECS = {
     "dc_l100": {"analysis": "dc", "leak": 100},
 }
 KINDS = tuple(SPECS)
-TRAN_KINDS = tuple(k for k, s in SPECS.items() if s["analysis"] == "tran")
 DC_KINDS = tuple(k for k, s in SPECS.items() if s["analysis"] == "dc")
 # The fleet admits a few launches at a time (the parent's finding).
 IN_FLIGHT = 4
