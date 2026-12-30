@@ -63,6 +63,27 @@ def write_gzip_json(path, data):
         json.dump(data, stream)
 
 
+# The stock DRC deck's density rules (rule_decks/density.rb), each computed over the whole layout.
+DIE_LEVEL_RULES = ("DCF.1b", "DCF.1d", "PL.8", "M1.4", "M2.4", "M3.4", "M4.4", "M5.4", "MT30.7", "MT.3")
+
+
+def split_markers(markers, is_pcell):
+    """Split ``{(rule, cell, ...): count}`` DRC markers into (die-level, repo-drawn, PCell-class).
+
+    A density rule is die-level whatever cell it lands in. Any other marker is
+    PCell-class if ``is_pcell(cell)``, which each caller defines for itself,
+    else repo-drawn. Die-level counts are keyed by rule, the other two by
+    ``"rule cell"``; all three are sorted.
+    """
+    die, drawn, pcell = Counter(), Counter(), Counter()
+    for (rule, cell, *_), count in markers.items():
+        if rule in DIE_LEVEL_RULES:
+            die[rule] += count
+        else:
+            (pcell if is_pcell(cell) else drawn)[f"{rule} {cell}"] += count
+    return tuple(dict(sorted(counts.items())) for counts in (die, drawn, pcell))
+
+
 def scrub(value):
     """Drop the host's PDK root from deck paths, as the archived reports do."""
     if isinstance(value, str):
