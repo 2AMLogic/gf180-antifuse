@@ -7,8 +7,7 @@ end of issue #815: ``fe_det`` the front end on that path, ``fe_lat`` the trip
 point, latency, blind interval and assertion on ideal sources, ``fe_stress``
 the terminal-pair stress and the idle currents), the per-deck `klt sim`
 requests and the netlist snapshot. Imports one-way from model.py (loaded via
-harness.modload under its fixed unique name, reusing the copy the CLI facade
-already loaded); nothing in model.py imports this module. Model constants are
+harness.modload under its fixed unique name, reusing the copy the CLI already loaded); nothing in model.py imports this module. Model constants are
 read live through ``M.`` at call time.
 
 Every deck uses only `.meas` cards, DC-source supply sweeps and process

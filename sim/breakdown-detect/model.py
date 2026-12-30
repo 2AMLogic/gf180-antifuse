@@ -9,7 +9,7 @@ the leg could read, the settling and separation rules the record applies, and
 the saved-report loaders. The SPICE deck and `klt sim` request builders live
 in the sibling benches.py, the Markdown record renderer in render.py. The CLI
 entry point is run_experiment.py, which loads this module (and benches.py,
-render.py) via harness.modload and re-exports this surface. benches.py and
+render.py) via harness.modload. benches.py and
 render.py import one-way from this module; nothing here imports them or the
 CLI.
 

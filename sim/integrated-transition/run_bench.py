@@ -20,8 +20,8 @@
       measurements/integrated-transition/<record-id>.csv                                one row per graded point
   Records are never edited; a re-run mints a new <record-id>.
 
-The CLI grades results with analyze.py and re-exports the Markdown and CSV renderers
-from render.py. Library callers of write_records supply the Git revision for the record.
+The CLI grades results with analyze.py and renders Markdown and CSV with render.py.
+Library callers of write_records supply the Git revision for the record.
 """
 
 from __future__ import annotations
@@ -43,17 +43,13 @@ sys.path.insert(0, str(HERE.parents[1] / "sim"))
 from harness import evidence_store as ES  # noqa: E402
 from harness import klt as K  # noqa: E402
 from harness import report as R  # noqa: E402
-from harness.modload import facade_hooks, load_module  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 # render.py is loaded once under a fixed unique name (never a bare `import`, which
 # would collide in sys.modules with other experiments' sibling modules).
 RENDER = load_module(HERE / "render.py", "sim_it_render")
 
 B = A.B
-
-
-# Library surface of render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), RENDER)
 
 
 def git(*a):
@@ -100,7 +96,6 @@ def save(path: Path, comp: dict):
 def load(path: Path) -> dict:
     with gzip.open(path, "rt") as f:
         return json.loads(f.read())
-
 
 
 def grade_slice(sl: str, comps: dict) -> tuple[list[dict], dict, int, list[str]]:

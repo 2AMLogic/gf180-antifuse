@@ -21,10 +21,7 @@ workarounds are identical by construction.
 
 The library itself lives in the siblings model.py (campaign constants, deck
 and request builders, statistical analysis, saved-report loaders) and
-render.py (the record renderer); this file is the CLI driver and re-exports
-their surface through a module ``__getattr__`` / ``__dir__`` pair only -- it
-qualifies its own calls ``M.*`` / ``RENDER.*`` and re-binds nothing eagerly --
-so loading run_experiment.py as a library keeps every attribute unchanged.
+render.py (the record renderer); this file is the CLI driver.
 The CLI preflight is sim/cell-breakdown-model's ``check_environment`` and its
 one-corner local probe runs through that runner's ``run_local_smoke``.
 """
@@ -43,7 +40,7 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 from harness import corners as C  # noqa: E402
 from harness import evidence_store as ES  # noqa: E402
-from harness.modload import facade_hooks, load_module  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 from harness import report as R  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
@@ -54,16 +51,9 @@ M = load_module(THIS_DIR / "model.py", "sim_py_model")
 RENDER = load_module(THIS_DIR / "render.py", "sim_py_render")
 
 
-# Library surface of model.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, RENDER)
-
-
 # ---------------------------------------------------------------------------
 # Execution
 # ---------------------------------------------------------------------------
-
-
-KLT_CMD = M.BM.KLT_CMD
 
 
 def run_group(bdir: Path, req: dict) -> tuple[dict | None, str | None]:

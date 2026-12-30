@@ -44,7 +44,7 @@ class RequestBatchOptsTest(unittest.TestCase):
         cls.mod = load_module(DRIVER, "prl_run_request_test")
 
     def _plain(self) -> dict:
-        return self.mod.make_request(NETLIST, MEAS, False, PREAMBLE)
+        return self.mod.M.make_request(NETLIST, MEAS, False, PREAMBLE)
 
     def test_plain_request_carries_capacity_wait(self):
         req = self._plain()
@@ -65,7 +65,7 @@ class RequestBatchOptsTest(unittest.TestCase):
     def test_mc_request_inherits_the_batch_block(self):
         # make_mc_request builds on make_request by delegation; test that
         # explicitly so a future refactor that stops delegating fails loudly.
-        req = self.mod.make_mc_request(NETLIST, MEAS, False, PREAMBLE, self.mod.MC_POINTS[0])
+        req = self.mod.M.make_mc_request(NETLIST, MEAS, False, PREAMBLE, self.mod.M.MC_POINTS[0])
         self.assertEqual(req.get("batch"), {"capacity_wait_s": 1800})
         self.assertEqual(set(req), PLAIN_KEYS | SHARD_KEYS | {"monte_carlo", "batch"})
 

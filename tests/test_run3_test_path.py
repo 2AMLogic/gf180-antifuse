@@ -669,20 +669,16 @@ class Committed(unittest.TestCase):
                              [])                                             # the store holds the only copy
 
 
-class Facade(unittest.TestCase):
-    def test_dir_lists_the_library_surface(self):
-        listing = dir(RE)
-        for name in ("SWITCHES", "plan", "build", "request", "render", "verdicts", "provenance", "stage", "submit",
-                     "extraction_copy", "peak"):
-            self.assertIn(name, listing)
+class Driver(unittest.TestCase):
+    def test_driver_has_the_deck_runner_hooks(self):
         for name in HOOKS:                                   # what sim/harness/deck_runner.py calls on the driver
-            self.assertIn(name, listing)
+            self.assertTrue(callable(getattr(RE, name, None)), name)
 
-    def test_library_names_resolve_live(self):
+    def test_driver_loads_the_shared_siblings(self):
         self.assertIs(RE.M, M)
         self.assertIs(RE.DECKS, DECKS)
         self.assertIs(RE.RENDER, RENDER)
-        self.assertEqual(RE.SWITCH_LIMIT_V, 6.0)
+        self.assertEqual(RE.M.SWITCH_LIMIT_V, 6.0)
 
 
 if __name__ == "__main__":

@@ -6,8 +6,7 @@ statistical analysis helpers (Wilson interval, analytic Weibull yield,
 z_crit interpolation, quantiles), the per-sample/per-group data model and
 classification, and the saved-report loaders. The CLI entry point is
 run_experiment.py, which loads this module (and render.py) via
-harness.modload and re-exports this surface, so consumers keep loading
-run_experiment.py as the library. render.py imports one-way from this
+harness.modload. render.py imports one-way from this
 module; nothing here imports render.py or the CLI.
 """
 

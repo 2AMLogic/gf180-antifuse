@@ -38,9 +38,7 @@ as libraries.
 
 The library itself lives in the siblings model.py (constants, extraction
 resolution, analysis), benches.py (deck/request builders) and render.py
-(record renderers); this file is the CLI driver and re-exports their surface,
-so loading run_experiment.py as a library (as downstream drivers and tests
-do) keeps every attribute unchanged.
+(record renderers); this file is the CLI driver.
 """
 
 from __future__ import annotations
@@ -63,7 +61,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness import evidence_store as ES  # noqa: E402
 from harness import pdk as P  # noqa: E402
 from harness import report as R  # noqa: E402
-from harness.modload import facade_hooks, load_module  # noqa: E402
+from harness.modload import load_module  # noqa: E402
 
 # The library siblings are loaded once each under fixed unique names (never a
 # bare `import`, which under python3 -I has no script dir on sys.path and
@@ -72,10 +70,6 @@ from harness.modload import facade_hooks, load_module  # noqa: E402
 M = load_module(THIS_DIR / "model.py", "sim_dl_model")
 DECKS = load_module(THIS_DIR / "benches.py", "sim_dl_benches")
 RENDER = load_module(THIS_DIR / "render.py", "sim_dl_render")
-
-
-# Library surface of model.py/benches.py/render.py, read through live (see modload.facade_hooks).
-__getattr__, __dir__ = facade_hooks(globals(), M, DECKS, RENDER)
 
 
 # ---------------------------------------------------------------------------

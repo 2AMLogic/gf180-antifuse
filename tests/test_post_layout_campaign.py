@@ -2,16 +2,14 @@
 
 No simulator and no fleet; operates on the committed reports and scratch copies.
 
-Issue #625 split ``run_post_layout_campaign.py`` into model.py + render.py
-behind a ``__getattr__`` / ``__dir__`` facade (the split the other ``sim/``
-runners already have). Every module under ``klt/post-layout/`` is loaded by
-path through ``harness.modload`` with only ``sim/`` on ``sys.path`` -- no
-``post-layout/`` or ``klt/`` injection -- so the file itself is the proof that
-``python3 -I`` needs neither. The FacadeParity, MetricRow and
-CommittedRunRegression classes pin the split: every public sibling name
-resolves through the facade, the helpers are the shared ones rather than
-restated copies, and ``collect`` / ``render_readme`` reproduce the committed
-``summary.json`` and ``README.md`` byte-for-byte, offline.
+Issue #625 split ``run_post_layout_campaign.py`` into model.py + render.py.
+Every module under ``klt/post-layout/`` is loaded by path through
+``harness.modload`` with only ``sim/`` on ``sys.path`` -- no ``post-layout/``
+or ``klt/`` injection -- so the file itself is the proof that ``python3 -I``
+needs neither. The SharedPieces, MetricRow and CommittedRunRegression classes
+pin the split: the helpers are the shared ones rather than restated copies,
+and ``collect`` / ``render_readme`` reproduce the committed ``summary.json``
+and ``README.md`` byte-for-byte, offline.
 
 Stdlib unittest (``tests/`` is discovered by ``npm run check:ci``).
 """
@@ -152,7 +150,7 @@ class BoundPoints(unittest.TestCase):
         d = json.loads(p.read_text())
         d["corners"] = [c for c in d["corners"] if c["supply_v"]["vwl"] != 0.3]
         p.write_text(json.dumps(d))
-        v, _, err = C.leg_ioff_worst(rd, 1, "schematic")
+        v, _, err = C.M.leg_ioff_worst(rd, 1, "schematic")
         self.assertIsNone(v)
         self.assertIn("bound points mismatch", err)
 
@@ -162,7 +160,7 @@ class BoundPoints(unittest.TestCase):
         d = json.loads(p.read_text())
         d["corners"][0]["temperature_c"] = 25
         p.write_text(json.dumps(d))
-        r, _, _, err = C.leg_ron(rd, 1, "extracted")
+        r, _, _, err = C.M.leg_ron(rd, 1, "extracted")
         self.assertIsNone(r)
         self.assertIn("bound points mismatch", err)
 
@@ -170,16 +168,16 @@ class BoundPoints(unittest.TestCase):
         rd = self._run()
         for w in ("ioff", "ron"):
             (rd / f"c1_schematic/{w}/report.json").unlink()
-        self.assertEqual(C.leg_ioff_worst(rd, 1, "schematic"), (None, None, NO_REPORT))
-        self.assertEqual(C.leg_ron(rd, 1, "schematic"), (None, None, None, NO_REPORT))
-        s = C.collect(rd)["cells"]["1"]
+        self.assertEqual(C.M.leg_ioff_worst(rd, 1, "schematic"), (None, None, NO_REPORT))
+        self.assertEqual(C.M.leg_ron(rd, 1, "schematic"), (None, None, None, NO_REPORT))
+        s = C.M.collect(rd)["cells"]["1"]
         self.assertEqual((s["ioff"]["schematic_error"], s["ron"]["schematic_error"]), (NO_REPORT, NO_REPORT))
         self.assertIsNone(s["ioff"]["delta"])
         self.assertIsNone(s["ron"]["delta"])
         self.assertEqual(s["ioff"]["jobs"], ["-", "-"])
 
     def test_committed_run_complete(self):
-        s = C.collect(RUN)
+        s = C.M.collect(RUN)
         for c in s["cells"].values():
             self.assertIsNone(c["ioff"]["schematic_error"])
             self.assertIsNone(c["ron"]["extracted_error"])
@@ -192,14 +190,14 @@ class DutIdentity(unittest.TestCase):
 
     def test_frozen_extraction_only_matches_its_archived_run(self):
         report = json.loads((RUN / "c3_extracted/ron/report.json").read_text())
-        self.assertIsNone(C.dut_error(report, 3, "extracted", run_dir=RUN))
-        self.assertIn("sha256 mismatch", C.dut_error(report, 3, "extracted"))
+        self.assertIsNone(C.M.dut_error(report, 3, "extracted", run_dir=RUN))
+        self.assertIn("sha256 mismatch", C.M.dut_error(report, 3, "extracted"))
 
     def test_schematic_report_in_extracted_slot_suppresses_pair(self):
         rd = self._run()
         for w in ("ioff", "ron"):
             shutil.copy(rd / f"c3_schematic/{w}/report.json", rd / f"c3_extracted/{w}/report.json")
-        s = C.collect(rd)["cells"]["3"]
+        s = C.M.collect(rd)["cells"]["3"]
         self.assertIsNone(s["ron"]["delta"])
         self.assertIsNone(s["ioff"]["delta"])
         self.assertIn("extracted leg", s["ron"]["extracted_error"])
@@ -213,7 +211,7 @@ class DutIdentity(unittest.TestCase):
             if e["path"].endswith("extracted.spice"):
                 e["sha256"] = "0" * 64
         p.write_text(json.dumps(d))
-        _, _, _, err = C.leg_ron(rd, 1, "extracted")
+        _, _, _, err = C.M.leg_ron(rd, 1, "extracted")
         self.assertIn("extracted leg", err)
         self.assertIn("sha256 mismatch", err)
 
@@ -225,7 +223,7 @@ class DutIdentity(unittest.TestCase):
             if e["path"].endswith("extracted.spice"):
                 e["sha256"] = None
         p.write_text(json.dumps(d))
-        _, _, _, err = C.leg_ron(rd, 1, "extracted")
+        _, _, _, err = C.M.leg_ron(rd, 1, "extracted")
         self.assertIn("extracted leg: DUT layout/cell_candidate1/pex/extracted.spice sha256 mismatch (report , expected ", err)
 
 
@@ -314,41 +312,15 @@ class Cli(unittest.TestCase):
             self.assertIn(flag, out.getvalue())
 
 
-class FacadeParity(unittest.TestCase):
-    """run_post_layout_campaign.py is the CLI facade over model.py + render.py (#625);
-    the ``dir()``/``__getattr__`` mechanism is tested once in
-    sim/harness/tests/test_modload.py, its binding in tests/test_runner_facades.py."""
-
-    def test_dir_lists_the_pre_split_library_names(self):
-        d = dir(C)
-        for n in ("PROBE_ORDER", "CANDS", "MODEL_NOTE", "leg_names", "expected_points", "points_error",
-                  "dut_error", "leg_ioff_worst", "leg_ron", "job_id", "delta", "collect", "pex_report",
-                  "body_bias_status", "check_extraction", "fmt_val", "sci"):
-            self.assertIn(n, d, n)
-
-    def test_own_facade_names_stay_listed(self):
-        for n in ("main", "ingest", "submit_one", "submit_all", "render_readme", "write_summary",
-                  "REQ_DIR", "RUNS_DIR", "CAPACITY_WAIT_S", "RK", "M", "RENDER", "R", "HERE", "KLT", "EXP", "REPO"):
-            self.assertIn(n, dir(C), n)
-
-    def test_library_names_resolve_to_the_owning_sibling(self):
-        self.assertIs(C.collect, C.M.collect)
-        self.assertIs(C.leg_ioff_worst, C.M.leg_ioff_worst)
-        self.assertIs(C.check_extraction, C.M.check_extraction)
-        self.assertIs(C.fmt_val, C.RENDER.fmt_val)
-        self.assertIs(C.RENDER.M, C.M)
-        self.assertIs(C.REQ_DIR, C.M.REQ_DIR)
-        self.assertNotIn("REQ_DIR", vars(C), "resolved live, not an eager = M.REQ_DIR copy")
-        self.assertNotIn("_load_verified_leg", dir(C))
-
+class SharedPieces(unittest.TestCase):
     def test_helpers_and_axes_are_the_shared_ones_not_restated(self):
-        self.assertIs(C.sci, NF.sci)
-        self.assertIs(C.check_extraction, XC.check_extraction)
+        self.assertIs(C.RENDER.sci, NF.sci)
+        self.assertIs(C.M.check_extraction, XC.check_extraction)
         self.assertIs(C.M.XC, XC)
         self.assertIs(C.M.M, C.RK.M)                 # the parent model the submission facade loaded
-        self.assertEqual(C.PROBE_ORDER, (1, 3, 2))
-        self.assertEqual(C.CANDS, C.RK.CANDS)
-        self.assertEqual(C.REQ_DIR, PL / "requests")
+        self.assertEqual(C.M.PROBE_ORDER, (1, 3, 2))
+        self.assertEqual(C.M.CANDS, C.RK.CANDS)
+        self.assertEqual(C.M.REQ_DIR, PL / "requests")
         self.assertEqual(C.RUNS_DIR, PL / "runs")
         self.assertEqual(C.CAPACITY_WAIT_S, "600")
 
@@ -384,11 +356,11 @@ class MetricRow(unittest.TestCase):
         d = json.loads(p.read_text())
         d["corners"][0]["temperature_c"] = 25
         p.write_text(json.dumps(d))
-        s = C.collect(rd)
+        s = C.M.collect(rd)
         c = s["cells"]["1"]
         self.assertIsNone(c["ron"]["delta"])                     # the invariant the row relies on
         self.assertIsNotNone(c["ioff"]["delta"])
-        out = C.render_readme(s, timestamp=README_TIMESTAMP)
+        out = C.RENDER.render_readme(s, timestamp=README_TIMESTAMP)
         rows = [l for l in out.splitlines() if l.startswith("| I_off") or l.startswith("| R_on")]
         ioff, ron = rows[0], rows[1]                             # Candidate 1 is rendered first
         self.assertEqual(ioff, next(l for l in (PL / "README.md").read_text().splitlines()
@@ -404,51 +376,36 @@ class CommittedRunRegression(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.summary = C.collect(RUN)
+        cls.summary = C.M.collect(RUN)
 
     def test_collect_reproduces_the_committed_summary(self):
         self.assertEqual(json.dumps(self.summary, indent=2) + "\n", (RUN / "summary.json").read_text())
 
     def test_render_readme_reproduces_the_committed_readme(self):
         committed = (PL / "README.md").read_text()
-        self.assertEqual(C.render_readme(self.summary, timestamp=README_TIMESTAMP), committed)
+        self.assertEqual(C.RENDER.render_readme(self.summary, timestamp=README_TIMESTAMP), committed)
         self.assertEqual(C.RENDER.render_readme(self.summary, timestamp=README_TIMESTAMP), committed)
 
     def test_without_a_timestamp_the_wall_clock_is_used(self):
         frozen = time.strptime(README_TIMESTAMP, "%Y-%m-%dT%H:%M:%SZ")
         with mock.patch("time.gmtime", return_value=frozen):
-            out = C.render_readme(self.summary)
+            out = C.RENDER.render_readme(self.summary)
         self.assertEqual(out, (PL / "README.md").read_text())
         before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        line = next(l for l in C.render_readme(self.summary).splitlines()
+        line = next(l for l in C.RENDER.render_readme(self.summary).splitlines()
                     if l.startswith("- **Timestamp**: "))
         after = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.assertIn(line, {f"- **Timestamp**: {before}", f"- **Timestamp**: {after}"})
 
     def test_without_a_status_fn_the_model_lookup_is_used(self):
         with mock.patch.object(C.M, "body_bias_status", return_value="unbiased") as st:
-            out = C.render_readme(self.summary, timestamp=README_TIMESTAMP)
+            out = C.RENDER.render_readme(self.summary, timestamp=README_TIMESTAMP)
         self.assertEqual(st.call_args_list, [mock.call(1), mock.call(3), mock.call(2)])
         self.assertIn("`body_bias.status` per cell: C1 `unbiased`, C3 `unbiased`, C2 `unbiased`", out)
         self.assertNotIn("`body_bias.status: \"biased\"` for all three cells", out)
 
-    def test_patched_facade_body_bias_status_reaches_the_renderer(self):
-        """The facade's `render_readme` is a thin wrapper that reads `body_bias_status`
-        off its own namespace when patched there, as the pre-split single file did;
-        undone, the name resolves through model.py again."""
-        with mock.patch.object(C, "body_bias_status", return_value="unbiased"):
-            out = C.render_readme(self.summary, timestamp=README_TIMESTAMP)
-        self.assertIn("`body_bias.status` per cell: C1 `unbiased`, C3 `unbiased`, C2 `unbiased`", out)
-        self.assertNotIn("body_bias_status", vars(C))
-        self.assertIs(C.body_bias_status, C.M.body_bias_status)
-
-    def test_wrapper_forwards_the_renderer_parameters(self):
-        with mock.patch.object(C.RENDER, "render_readme", return_value="X") as rr:
-            self.assertEqual(C.render_readme(self.summary, timestamp="T"), "X")
-        rr.assert_called_once_with(self.summary, status_fn=C.M.body_bias_status, timestamp="T")
-
-    def test_wrapper_respects_an_explicit_status_fn(self):
-        out = C.render_readme(self.summary, timestamp=README_TIMESTAMP, status_fn=lambda n: "explicit")
+    def test_an_explicit_status_fn_is_used(self):
+        out = C.RENDER.render_readme(self.summary, timestamp=README_TIMESTAMP, status_fn=lambda n: "explicit")
         self.assertIn("`body_bias.status` per cell: C1 `explicit`, C3 `explicit`, C2 `explicit`", out)
 
 

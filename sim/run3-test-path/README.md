@@ -145,11 +145,11 @@ sim/run3-test-path/
   model.py              library: sources, pad-copy check, switch table, limits, statistics, saved-report loaders
   benches.py            library: deck and `klt sim` request builders, the netlist snapshot
   render.py             library: the record renderer
-  run_experiment.py     CLI driver; re-exports the library modules (stdlib only)
+  run_experiment.py     CLI driver (stdlib only)
   netlist-snapshots/    frozen DUT sources per record
   records/              append-only summaries
 ```
 
 `model.py`, `benches.py` and `render.py` import one-way (model first) and are
-loaded by `run_experiment.py` through `harness.modload.facade_hooks` under
+loaded by `run_experiment.py` through `harness.modload.load_module` under
 fixed `sys.modules` names. Offline tests: `tests/test_run3_test_path.py`.

@@ -6,7 +6,7 @@ and analysed by the model.analyze_* helpers) into the record sections and
 the full records under records/: the bench section tables (exclusion,
 ballast, margin), the Monte Carlo mismatch tables and both record headers.
 Imports one-way from model.py (loaded via harness.modload under the fixed
-unique name, reusing the copy the CLI facade already loaded); nothing in
+unique name, reusing the copy the CLI already loaded); nothing in
 model.py imports this module.
 """
 

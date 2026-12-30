@@ -7,7 +7,7 @@ the test path on the bit line, through one program pulse; `path`: the test
 path alone at schematic level and as the routed extraction), the per-deck
 `klt sim` requests and the netlist snapshot. Imports one-way from model.py
 (loaded via harness.modload under its fixed unique name, reusing the copy the
-CLI facade already loaded); nothing in model.py imports this module. Model
+CLI already loaded); nothing in model.py imports this module. Model
 constants are read live through ``M.`` at call time.
 
 Every deck uses only `.meas` cards, DC-source supply sweeps and process
