@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -143,6 +144,7 @@ class TestAntifuseMacro(unittest.TestCase):
         for variant in mcfg.VARIANTS:
             record = json.loads((MACRO_DIR / "lvs_evidence" / f"{variant}.json").read_text())
             entry = self.manifest["variant_digital_macros"][variant]
+            self.assertEqual(record["variant"], variant)
             self.assertEqual(record["digital_gds"], entry["gds"])
             self.assertEqual(record["digital_gds_sha256"], entry["gds_sha256"])
             self.assertEqual(record["digital_routed_verilog_sha256"], entry["routed_verilog_sha256"])
@@ -265,16 +267,16 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertEqual(rec["summary"]["shifter_total_runs"], 108)
         self.assertEqual(rec["summary"]["recommended_dc_vddh_ii_max_v"], 6.0)
 
-    def test_array_32x32_macro_builds_and_passes_physical_probe_when_klt_present(self) -> None:
+    def _load_tools(self):
+        """Load ``generate.py`` and ``verify.py``; skip without the pinned wheels."""
         try:
             import klayout.db as db
             import klayout_tools
         except ImportError:
-            return
+            self.skipTest("klayout / klayout-tools not installed")
         if not hasattr(db, "Layout") or getattr(klayout_tools, "__version__", None) != "0.9.2":
-            return
+            self.skipTest("needs klayout-tools 0.9.2")
         import importlib.util
-        import tempfile
 
         def _load(mod_name: str, path: Path):
             spec = importlib.util.spec_from_file_location(mod_name, path)
@@ -285,27 +287,89 @@ class TestAntifuseMacro(unittest.TestCase):
 
         saved_path = list(sys.path)
         saved_mods = set(sys.modules)
-        try:
-            gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
-            ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
-            with tempfile.TemporaryDirectory() as tmp:
-                vdir = Path(tmp) / "array_32x32"
-                manifest = gen.generate_macro("array_32x32", vdir)
-                self.assertEqual(manifest["size_um"], [896.0, 1274.0])
-                self.assertEqual(manifest["pad_openings_37_0_count"], 0)
-                self.assertEqual(manifest["total_measurement_cells"], 1024)
-                self.assertEqual(len(manifest["measurement_cells_by_master"]), 12)
-                views_res = ver.check_views_and_obs(vdir, "array_32x32")
-                self.assertEqual(views_res["pad_37_0_shapes"], 0)
-                self.assertEqual(views_res["obs_pin_overlap"], 0)
-                probe_res = ver.physical_connectivity_probe(vdir, "array_32x32")
-                self.assertTrue(probe_res["pass"])
-                self.assertEqual(probe_res["checked_nets"], 92)
-        finally:
+
+        def _restore() -> None:
             sys.path[:] = saved_path
             for k in list(sys.modules):
                 if k not in saved_mods:
                     sys.modules.pop(k, None)
+
+        self.addCleanup(_restore)
+        gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
+        ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
+        return gen, ver
+
+    def test_array_32x32_macro_builds_and_passes_physical_probe_when_klt_present(self) -> None:
+        gen, ver = self._load_tools()
+        with tempfile.TemporaryDirectory() as tmp:
+            vdir = Path(tmp) / "array_32x32"
+            manifest = gen.generate_macro("array_32x32", vdir)
+            self.assertEqual(manifest["size_um"], [896.0, 1274.0])
+            self.assertEqual(manifest["pad_openings_37_0_count"], 0)
+            self.assertEqual(manifest["total_measurement_cells"], 1024)
+            self.assertEqual(len(manifest["measurement_cells_by_master"]), 12)
+            views_res = ver.check_views_and_obs(vdir, "array_32x32")
+            self.assertEqual(views_res["pad_37_0_shapes"], 0)
+            self.assertEqual(views_res["obs_pin_overlap"], 0)
+            probe_res = ver.physical_connectivity_probe(vdir, "array_32x32")
+            self.assertTrue(probe_res["pass"])
+            self.assertEqual(probe_res["checked_nets"], 92)
+
+    def test_committed_lvs_evidence_matches_every_generated_variant(self) -> None:
+        gen, _ = self._load_tools()
+        for variant in mcfg.VARIANTS:
+            record = json.loads((MACRO_DIR / "lvs_evidence" / f"{variant}.json").read_text())
+            with tempfile.TemporaryDirectory() as tmp:
+                gen.generate_macro(variant, Path(tmp))
+                for view in ("gds", "cdl"):
+                    self.assertEqual(
+                        record[f"macro_{view}_sha256"],
+                        _sha256(Path(tmp) / f"antifuse_macro.{view}"),
+                        f"{variant} {view}",
+                    )
+
+    def test_a_failing_lvs_process_does_not_satisfy_a_negative_control(self) -> None:
+        _, ver = self._load_tools()
+        for exe, code in (("/bin/false", 1), ("/bin/true", 0)):
+            ver.KLT = Path(exe)
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(RuntimeError, f"did not complete.*rc={code}"):
+                    ver._must_fail(
+                        "crash",
+                        lambda: ver._exec_klt_lvs_req(Path(tmp), "req.json", {}, "demo_top"),
+                        lambda exc: True,
+                    )
+
+    def test_negative_control_rejects_a_failure_at_the_wrong_place(self) -> None:
+        _, ver = self._load_tools()
+
+        def fail(exc: Exception):
+            def check() -> None:
+                raise exc
+
+            return check
+
+        for exc in (
+            ver.ConnectivityFailure("x", [{"net": "VDD"}], []),
+            ver.ConnectivityFailure("x", [{"net": "VSS"}], [("a", "b")]),
+        ):
+            with self.assertRaises(ver.ConnectivityFailure):
+                ver._must_fail("probe", fail(exc), ver._is_vss_open)
+        with self.assertRaises(ValueError):
+            ver._must_fail("unrelated", fail(ValueError("x")), lambda exc: True)
+
+    def test_klt_reference_takes_its_instances_from_the_exported_cdl(self) -> None:
+        _, ver = self._load_tools()
+        array_ref = mviews.default_array_32x32_spice()
+        header = next(l for l in array_ref.splitlines() if l.startswith(".subckt array_32x32 "))
+        lines = self.cdl_text.splitlines()
+        index = next(i for i, l in enumerate(lines) if l.startswith("XDIGITAL "))
+        ports = next(l for l in lines if l.startswith(".SUBCKT antifuse_digital_top ")).split()[2:]
+        call = lines[index].split()
+        call[1 + ports.index("bd_detect")] = "VDD"
+        lines[index] = " ".join(call)
+        ref = ver._build_klt_lvs_spice("array_32x32", header + "\n.ends", "\n".join(lines) + "\n")
+        self.assertIn(lines[index], ref.splitlines())
 
 
 if __name__ == "__main__":

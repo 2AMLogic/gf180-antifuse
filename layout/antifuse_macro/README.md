@@ -166,7 +166,25 @@ done
 
 The controls are: the tie bar removed from the stream (connectivity probe and
 `klt lvs`), and the reference netlist taken from the pre-A2 build (`klt lvs`).
-Each must be rejected.
+Each must be rejected by the expected failure: the probe by an open on `VSS`
+alone, `klt lvs` by a completed comparison with errors at the top-level stage.
+A crashed or unreadable run is an error, not a rejection. `--record` always runs
+the controls.
+
+The top-level instance connectivity of the `klt lvs` reference is read from the
+exported `antifuse_macro.cdl`.
+
+These runs are long. On the fleet, run one shard per variant from a commit:
+
+```sh
+python3 <2am>/infra/aws/repo-script-submit.py --source-dir . \
+    --script layout/antifuse_macro/fleet_verify.sh \
+    --shard="--variant array_32x32" --shard="--variant region_i" --shard="--variant demo_top" \
+    --shard-output 0:layout/antifuse_macro/lvs_evidence/array_32x32.json \
+    --shard-output 1:layout/antifuse_macro/lvs_evidence/region_i.json \
+    --shard-output 2:layout/antifuse_macro/lvs_evidence/demo_top.json \
+    --pip uv --wait-for-capacity 600
+```
 
 ### Results per variant
 

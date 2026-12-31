@@ -140,6 +140,22 @@ def parse_verilog_ports(v_text: str, *, use_power_pins: bool) -> list[tuple[str,
     return ports
 
 
+class ConnectivityFailure(ValueError):
+    """The connectivity probe completed and found opens or shorts."""
+
+    def __init__(self, message: str, opens: list, shorts: list) -> None:
+        super().__init__(message)
+        self.opens, self.shorts = opens, shorts
+
+
+class LvsMismatch(ValueError):
+    """``klt lvs`` completed the comparison at ``stage`` and reported errors."""
+
+    def __init__(self, message: str, stage: str) -> None:
+        super().__init__(message)
+        self.stage = stage
+
+
 def parse_cdl_top_ports(cdl_text: str) -> list[str]:
     m = re.search(rf"^\.SUBCKT\s+{mcfg.MACRO_NAME}\s+(.+)$", cdl_text, re.M)
     if not m:
@@ -353,7 +369,9 @@ def physical_connectivity_probe(vdir: Path, variant: str) -> dict:
 
     opens, shorts = opens_and_shorts(expected_nets, net_at)
     if opens or shorts:
-        raise ValueError(f"Physical connectivity failure on {variant}: opens={opens} shorts={shorts}")
+        raise ConnectivityFailure(
+            f"Physical connectivity failure on {variant}: opens={opens} shorts={shorts}", opens, shorts
+        )
     return {
         "pass": True,
         "checked_nets": len(expected_nets),
@@ -446,18 +464,45 @@ def check_routing_drc_and_antenna(vdir: Path, variant: str) -> dict:
     }
 
 
-def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
-    """Build a ``subckt-call`` SPICE reference for ``klt lvs`` (matching ``demo_top/lvs_request.json``)."""
+def _subckt_pins(text: str, name: str) -> list[str]:
+    m = re.search(rf"^\.subckt[ \t]+{re.escape(name)}[ \t]+(.+)$", text, re.M | re.I)
+    if not m:
+        raise ValueError(f"Missing .SUBCKT {name}")
+    return m.group(1).split()
+
+
+def _cdl_top_instances(cdl_text: str) -> list[str]:
+    """The three instance lines of the exported ``.SUBCKT antifuse_macro``, verbatim."""
+    m = re.search(
+        rf"^\.SUBCKT {mcfg.MACRO_NAME} [^\n]*\n(.*?)^\.ENDS {mcfg.MACRO_NAME}$", cdl_text, re.M | re.S
+    )
+    if not m:
+        raise ValueError(f"Missing .SUBCKT {mcfg.MACRO_NAME} body in CDL")
+    cards = [line for line in m.group(1).splitlines() if line.strip() and not line.startswith("*")]
+    names = [line.split()[0] for line in cards]
+    if names != ["XDIGITAL", "XLEGS", "XARRAY"]:
+        raise ValueError(f"Unexpected {mcfg.MACRO_NAME} instances in CDL: {names}")
+    return cards
+
+
+def _build_klt_lvs_spice(variant: str, array_ref_text: str, cdl_text: str) -> str:
+    """Build a ``subckt-call`` SPICE reference for ``klt lvs`` (matching ``demo_top/lvs_request.json``).
+
+    The top-level instance connectivity is read from the exported CDL, so the
+    netlist whose digest is recorded is the one compared against the layout.
+    """
     import reference_cdl as refcdl
 
     if variant == "array_32x32":
-        array_subckt, n_rows, n_cols = "array_32x32", 32, 32
+        array_subckt = "array_32x32"
     elif variant == "region_i":
-        array_subckt, n_rows, n_cols = "array_region_i_addressed", 32, 11
+        array_subckt = "array_region_i_addressed"
     else:
-        array_subckt, n_rows, n_cols = "array_3x3", 3, 3
+        array_subckt = "array_3x3"
 
-    dig_lines, dig_pins = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
+    dig_lines, _ = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
+    if not cdl_text.startswith("\n".join(dig_lines)):
+        raise ValueError(f"CDL digital subcircuit differs from the {variant} routed netlist")
     # Convert stdcell_subset.cdl plain M_... nfet_05v0/pfet_05v0 cards back to X_... subckt-call cards
     lines = [
         ("X_" + line[2:] if line.startswith("M_") and (" nfet_05v0 " in line or " pfet_05v0 " in line) else line)
@@ -477,32 +522,14 @@ def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
     active_pins = [
         p.name for p in mcfg.BOUNDARY_PINS if variant in p.active_variants and p.name != "VSS_ANALOG"
     ]
+    # The instance actuals are positional: the CDL's pin order must be the reference's.
+    ref_text = "\n".join(lines)
+    for name in ("demo_legs", array_subckt):
+        if _subckt_pins(cdl_text, name) != _subckt_pins(ref_text, name):
+            raise ValueError(f"CDL and klt reference disagree on the pin order of {name}")
+
     lines.append(f".SUBCKT {mcfg.MACRO_NAME} {' '.join(active_pins)}")
-    dig_map = {
-        "clk": "clk", "rst_n": "rst_n", "sclk": "sclk", "cs_n": "cs_n",
-        "mosi": "mosi", "miso": "miso", "miso_oe": "miso_oe", "busy": "busy",
-        "prog_en": "dig_prog_en", "read_en": "dig_read_en", "sense_in": "dig_sense_in",
-        "VDD": "VDD", "VSS": "VSS",
-        **{pin: "VSS" for pin in mcfg.DIGITAL_TIED_LOW},
-    }
-    for i in range(n_rows):
-        dig_map[f"row_onehot[{i}]"] = f"RSEL_{i}"
-    for i in range(n_cols):
-        dig_map[f"col_onehot[{i}]"] = f"CSEL_{i}"
-    dig_actuals = [dig_map.get(pin, f"nc_dig_{refcdl._clean_ident(pin)}") for pin in dig_pins]
-    lines.append(" ".join(["XDIGITAL", *dig_actuals, "antifuse_digital_top"]))
-    lines.append(
-        "XLEGS dig_prog_en dig_read_en LEG_VDD VSS BLG_I_MON VPP VCLAMP IREF dig_sense_in demo_legs"
-    )
-    if variant == "array_32x32":
-        arr_bus = [
-            "BLG_I_MON", "PLG_I", "BLG_II", "PLG_II", "BLG_III", "PLG_III",
-            "VDDH_I", "VDDH_II", "VDDH_III", "VDDL", "VSS",
-        ]
-    else:
-        arr_bus = ["BLG_I_MON", "PLG_I", "VDDH_I", "VDDL", "VSS"]
-    arr_nets = [f"RSEL_{i}" for i in range(n_rows)] + [f"CSEL_{i}" for i in range(n_cols)] + arr_bus
-    lines.append(" ".join(["XARRAY", *arr_nets, array_subckt]))
+    lines.extend(_cdl_top_instances(cdl_text))
     lines.append(f".ENDS {mcfg.MACRO_NAME}")
     return "\n".join(lines) + "\n"
 
@@ -516,20 +543,29 @@ def _exec_klt_lvs_req(tmp: Path, name: str, req: dict, label: str) -> dict:
         text=True,
         check=False,
     )
-    if not run.stdout.strip():
-        raise ValueError(f"klt lvs crashed on {label} (rc={run.returncode}): {run.stderr}")
-    doc = json.loads(run.stdout)
-    if doc.get("status") != "match" or doc.get("error_count", 0) != 0:
-        raise ValueError(
-            f"klt lvs mismatch on {label}: status={doc.get('status')} errors={doc.get('error_count')}\n"
-            f"{json.dumps(doc.get('mismatches', [])[:10], indent=2)}"
-        )
-    return doc
+    # Only a completed comparison is a verdict; a crash is never a "rejection".
+    crashed = f"klt lvs did not complete on {label} (rc={run.returncode}): {run.stderr}"
+    if run.returncode not in (0, 3):
+        raise RuntimeError(crashed)
+    try:
+        doc = json.loads(run.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(crashed) from exc
+    status, errors = doc.get("status"), doc.get("error_count")
+    if status == "match" and errors == 0:
+        return doc
+    detail = (
+        f"status={status} errors={errors}\n{json.dumps(doc.get('mismatches', [])[:10], indent=2)}"
+    )
+    if status == "mismatch" and isinstance(errors, int) and errors > 0:
+        raise LvsMismatch(f"klt lvs mismatch on {label}: {detail}", label)
+    raise RuntimeError(f"klt lvs returned no verdict on {label}: {detail}")
 
 
-def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
+def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path | None = None) -> dict:
     """Run full transistor-level ``klt lvs`` on ``antifuse_macro.gds``."""
     gds_path = vdir / f"{mcfg.MACRO_NAME}.gds"
+    cdl_text = (cdl_path or vdir / f"{mcfg.MACRO_NAME}.cdl").read_text()
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         active_pins = [
@@ -588,7 +624,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
             )
 
             top_ref_path = tmp / "top_reference.spice"
-            top_ref_path.write_text(_build_klt_lvs_spice(variant, arr_hdr + "\n.ends"))
+            top_ref_path.write_text(_build_klt_lvs_spice(variant, arr_hdr + "\n.ends", cdl_text))
             top_doc = _exec_klt_lvs_req(
                 tmp,
                 "lvs_top.json",
@@ -644,7 +680,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
             }
 
         ref_path = tmp / "klt_reference.spice"
-        ref_path.write_text(_build_klt_lvs_spice(variant, array_ref_text))
+        ref_path.write_text(_build_klt_lvs_spice(variant, array_ref_text, cdl_text))
         doc = _exec_klt_lvs_req(
             tmp,
             "lvs_request.json",
@@ -718,34 +754,62 @@ def remove_digital_tie(vdir: Path, out_dir: Path) -> Path:
     return out_dir
 
 
-def _must_fail(label: str, check) -> str:
-    """Run a negative control; return the failure's first line, or raise if it passed."""
+def _must_fail(label: str, check, expected) -> str:
+    """Run a negative control; return its failure's first line.
+
+    Only the ``expected`` verification failure counts. A crash, or a failure
+    somewhere else, propagates.
+    """
     try:
         check()
-    except ValueError as exc:
+    except (ConnectivityFailure, LvsMismatch) as exc:
+        if not expected(exc):
+            raise
         reason = str(exc).splitlines()[0]
         print(f"  [control] {label}: rejected ({reason})", flush=True)
         return reason
     raise SystemExit(f"Negative control passed verification but must fail: {label}")
 
 
+def _is_vss_open(exc: Exception) -> bool:
+    return (
+        isinstance(exc, ConnectivityFailure)
+        and {o["net"] for o in exc.opens} == {"VSS"}
+        and not exc.shorts
+    )
+
+
 def run_controls(vdir: Path, variant: str, array_ref_text: str, tmp: Path) -> dict:
     """Show that a missing digital tie and a pre-A2 digital reference are both rejected."""
     untied = remove_digital_tie(vdir, tmp / "untied")
+    cdl_path = vdir / f"{mcfg.MACRO_NAME}.cdl"
+    # Both faults are digital: for array_32x32 the array submacro stage must still match.
+    stage = "array_32x32[top]" if variant == "array_32x32" else variant
+
+    def is_top_mismatch(exc: Exception) -> bool:
+        return isinstance(exc, LvsMismatch) and exc.stage == stage
+
     result = {
         "tie_removed_probe": _must_fail(
-            "tie removed, connectivity probe", lambda: physical_connectivity_probe(untied, variant)
+            "tie removed, connectivity probe",
+            lambda: physical_connectivity_probe(untied, variant),
+            _is_vss_open,
         ),
         "tie_removed_lvs": _must_fail(
-            "tie removed, klt lvs", lambda: run_klt_lvs(untied, variant, array_ref_text)
+            "tie removed, klt lvs",
+            lambda: run_klt_lvs(untied, variant, array_ref_text, cdl_path=cdl_path),
+            is_top_mismatch,
         ),
     }
     a2_dir = mcfg.DIGITAL_DIR[variant]
     mcfg.DIGITAL_DIR[variant] = a2_dir.removesuffix("/a2")
     try:
+        pre_a2_cdl = tmp / "pre_a2.cdl"
+        pre_a2_cdl.write_text(mviews.render_cdl(variant, array_ref_text))
         result["pre_a2_reference_lvs"] = _must_fail(
             f"reference from {mcfg.DIGITAL_DIR[variant]}, klt lvs",
-            lambda: run_klt_lvs(vdir, variant, array_ref_text),
+            lambda: run_klt_lvs(vdir, variant, array_ref_text, cdl_path=pre_a2_cdl),
+            is_top_mismatch,
         )
     finally:
         mcfg.DIGITAL_DIR[variant] = a2_dir
@@ -754,6 +818,9 @@ def run_controls(vdir: Path, variant: str, array_ref_text: str, tmp: Path) -> di
 
 def write_evidence(vdir: Path, variant: str, result: dict) -> None:
     """Commit-ready record binding one variant's results to the streams and netlists checked."""
+    missing = {"klt_lvs", "negative_controls"} - result.keys()
+    if missing:
+        raise ValueError(f"Refusing to record {variant} evidence without {sorted(missing)}")
     pnr_dir = ROOT / mcfg.DIGITAL_DIR[variant]
     record = {
         "schema": "antifuse-macro-lvs/1",
@@ -804,7 +871,7 @@ def verify_variant(variant: str, *, skip_lvs: bool = False, controls: bool = Fal
         }
         if not skip_lvs:
             res["klt_lvs"] = run_klt_lvs(vdir, variant, array_ref_text)
-        if controls:
+        if controls or record:
             res["negative_controls"] = run_controls(vdir, variant, array_ref_text, tmp)
         if record:
             write_evidence(vdir, variant, res)
@@ -816,7 +883,7 @@ def main() -> None:
     parser.add_argument("--variant", choices=(*mcfg.VARIANTS, "all"), default="all")
     parser.add_argument("--skip-lvs", action="store_true")
     parser.add_argument("--controls", action="store_true", help="Also require the negative controls to fail.")
-    parser.add_argument("--record", action="store_true", help="Write lvs_evidence/<variant>.json.")
+    parser.add_argument("--record", action="store_true", help="Write lvs_evidence/<variant>.json (runs the controls).")
     args = parser.parse_args()
     if args.record and args.skip_lvs:
         parser.error("--record requires LVS")
