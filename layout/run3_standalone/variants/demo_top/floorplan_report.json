@@ -95,8 +95,8 @@
     "digital": [
       540.0,
       620.0,
-      751.19,
-      831.19
+      814.28,
+      894.28
     ],
     "legs": [
       760.0,
@@ -118,12 +118,12 @@
     1936.0,
     2531.0
   ],
-  "digital_macro": "rtl/pnr/n3/antifuse_digital_top.gds",
+  "digital_macro": "rtl/pnr/n3/a2/antifuse_digital_top.gds",
   "output_oas": "run3_standalone_demo_top.oas",
-  "output_oas_sha256": "ccb5a1f8381fb178f677265de1c9ee3df4910b1f067fea957387aac8cc9c9fd3",
+  "output_oas_sha256": "a2cbe8555282d97d0006840a2cdd0746306271357b0df5e258ffaee2f7a1e11a",
   "pad_openings_count": 56,
   "padring_oas_sha256": "1dbfc2f2fab0fe05eab8b6bf5e126625eac1f4557ba9235c7489f92ef196f69f",
-  "reference_cdl_sha256": "61ee09f7d4a6e3c419cbfea131da4ad64410d4e41f78eb0c383c267b1e1da05b",
+  "reference_cdl_sha256": "fb8c784624e611a8b14faf26193edff3af748b36eaaf2f76261cd8d70e0a457d",
   "routed_select_lines": {
     "cols": 3,
     "rows": 3,

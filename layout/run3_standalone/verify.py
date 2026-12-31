@@ -42,9 +42,10 @@ LAYOUT_DIR = HERE.parent
 ROOT = LAYOUT_DIR.parent
 sys.path[:0] = [str(HERE), str(LAYOUT_DIR)]
 
+from acceptance import gate_failures  # noqa: E402
 import pad_config as cfg  # noqa: E402
 from native_deck import digest, scrub  # noqa: E402
-from gds_helpers import metal_stack_graph, opens_and_shorts, placed_pins  # noqa: E402
+from gds_helpers import metal_stack_graph, net_leaves_cell, opens_and_shorts, placed_pins  # noqa: E402
 
 PADRING_OAS = HERE / "padring/padring_0p5x0p5.oas"
 PADRING_META = HERE / "padring/padring_meta.json"
@@ -98,13 +99,15 @@ def physical_probe(variant: str) -> dict:
     # Build hierarchical M2..M5 + Via2..Via4 connectivity graph via DeepShapeStore
     # (~6 s per full 1936 x 2531 um die vs ~160 s flat).
     store = db.DeepShapeStore()
-    _, _, island = metal_stack_graph(ly, top, store=store, first=M2)
+    graph, conductors, _ = metal_stack_graph(ly, top, store=store, first=M2)
 
     def net_at(layer: int, x: float, y: float):
-        try:
-            return island(layer, db.DPoint(x, y))
-        except ValueError:
-            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}") from None
+        net = graph.probe_net(conductors[layer], db.DPoint(x, y))
+        if net is None:
+            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}")
+        # Cluster ids are unique only within one circuit: a net wholly inside a
+        # placed block (the open pump_en pin) would otherwise alias a top net.
+        return net.circuit().name, net.cluster_id
 
     array_name = {"array_32x32": "array_32x32", "region_i": "array_region_i_addressed", "demo_top": "array_3x3"}[variant]
     n_rows, n_cols = {"array_32x32": (32, 32), "region_i": (32, 11), "demo_top": (3, 3)}[variant]
@@ -135,7 +138,11 @@ def physical_probe(variant: str) -> dict:
             (M2, *pad_pin("VSS_0", "DVSS")),
             (M2, *pad_pin("MISO", "SL")),
             (M2, *pad_pin("SPARE_W0", "OE")),
+            *((M2, *cell_pin_pt("antifuse_digital_top", M2, pin)) for pin in cfg.DIGITAL_TIED_LOW),
         ],
+        # Left open on this frame (no on-die pump); listed so a short to it is caught,
+        # and checked below to reach nothing else outside the digital macro.
+        "PUMP_EN": [(M2, *cell_pin_pt("antifuse_digital_top", M2, "pump_en"))],
         "CLK": [(M2, *pad_pin("CLK", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "clk"))],
         "RST_N": [(M2, *pad_pin("RST_N", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "rst_n"))],
         "SCLK": [(M2, *pad_pin("SCLK", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "sclk"))],
@@ -193,6 +200,11 @@ def physical_probe(variant: str) -> dict:
         ]
 
     opens, shorts = opens_and_shorts(expected_nets, net_at)
+    # A one-point net only shorts against the nets listed above, so an open pin
+    # joined to an unlisted one (an unrouted macro port) needs its own check.
+    ((layer, x, y),) = expected_nets["PUMP_EN"]
+    if net_leaves_cell(graph, conductors[layer], db.DPoint(x, y), "antifuse_digital_top"):
+        shorts.append(["PUMP_EN", "outside antifuse_digital_top"])
     return {
         "pass": not opens and not shorts,
         "cob_pad_openings_matched": len(die_pads),
@@ -417,6 +429,7 @@ def main() -> None:
     args = parser.parse_args()
 
     selected = list(cfg.VARIANTS) if args.variant == "all" else [args.variant]
+    failures: list[str] = []
     for variant in selected:
         vdir = HERE / "variants" / variant
         top_name = f"{cfg.TOP_PREFIX}_{variant}"
@@ -458,6 +471,10 @@ def main() -> None:
         out_json = vdir / "verification.json"
         out_json.write_text(json.dumps(scrub(record), indent=2, sort_keys=True) + "\n")
         print(f"  Wrote {out_json.relative_to(ROOT)}", flush=True)
+        failures += gate_failures(variant, record)
+
+    if failures:
+        raise SystemExit("Verification failed:\n  " + "\n  ".join(failures))
 
 
 if __name__ == "__main__":

@@ -236,12 +236,16 @@ def import_cell(dst_layout, src_path, src_top_name, dst_name):
     return dst_cell
 
 
-def place_bbox_origin(top, cell, target_xy):
-    """Place ``cell`` so its bounding-box lower-left lands at ``target_xy`` (um)."""
-    b = cell.dbbox()
+def place_bbox_origin(top, cell, target_xy, *, mirror_x_axis=False):
+    """Place ``cell`` so its bounding-box lower-left lands at ``target_xy`` (um).
+
+    ``mirror_x_axis`` flips the cell about the x-axis (south edge to north) first.
+    """
+    mirror = db.DTrans(db.DTrans.M0 if mirror_x_axis else db.DTrans.R0)
+    b = mirror * cell.dbbox()
     dx = round(target_xy[0] - b.left, 3)
     dy = round(target_xy[1] - b.bottom, 3)
-    trans = db.DTrans(dx, dy)
+    trans = db.DTrans(dx, dy) * mirror
     top.insert(db.DCellInstArray(cell.cell_index(), trans))
     return trans
 
@@ -732,6 +736,20 @@ def metal_stack_graph(layout, top, *, extract=True, store=None, first=METALS[0])
         return net.cluster_id
 
     return graph, conductors, island
+
+
+def net_leaves_cell(graph, conductor, point, cell_name):
+    """Whether the net under ``point`` um reaches beyond the placed ``cell_name``.
+
+    ``graph`` and ``conductor`` come from a hierarchical ``metal_stack_graph``
+    (one with a store), where ``probe_net`` returns the net of the highest
+    circuit it reaches: a pin left open stays in its own cell's circuit. A
+    missing conductor raises.
+    """
+    net = graph.probe_net(conductor, point)
+    if net is None:
+        raise ValueError(f"No conductor at {point}")
+    return net.circuit().name != cell_name
 
 
 def opens_and_shorts(expected_nets, cluster_at):

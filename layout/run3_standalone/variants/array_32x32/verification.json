@@ -7,17 +7,17 @@
     "suites": {
       "antenna": {
         "by_cell": {
-          "run3_standalone_array_32x32": 50
+          "run3_standalone_array_32x32": 35
         },
         "by_rule": {
-          "ANT.16_i_ANT.6": 50
+          "ANT.16_i_ANT.6": 35
         },
         "by_rule_cell": {
-          "ANT.16_i_ANT.6::run3_standalone_array_32x32": 50
+          "ANT.16_i_ANT.6::run3_standalone_array_32x32": 35
         },
         "categories_total": 24,
         "decks": "antenna",
-        "total_markers": 50,
+        "total_markers": 35,
         "verdict": "violations"
       },
       "density": {
@@ -95,20 +95,20 @@
     "circuits": {
       "antifuse_digital_top": {
         "layout_devices": {
-          "nfet_05v0": 2782,
-          "pfet_05v0": 2801
+          "nfet_05v0": 4480,
+          "pfet_05v0": 4522
         },
         "pairs": {
           "circuit": {},
           "device": {
-            "Match": 5583
+            "Match": 9002
           },
           "net": {
-            "Match": 2605,
-            "MatchWithWarning": 146
+            "Match": 4252,
+            "MatchWithWarning": 169
           },
           "pin": {
-            "Match": 87
+            "Match": 89
           }
         },
         "status": "Match"
@@ -511,16 +511,16 @@
     "top_status": "Match",
     "verdict": "match"
   },
-  "oas_sha256": "11fa01639c51d2710a0baa4b25e29d57c4e81b2671b977c4ca6937281099abf6",
+  "oas_sha256": "4c71cb9aa0a654d70a8772182e02eb93e5ea62cf2ce4696f3e8b0578adac0728",
   "physical_probe": {
-    "checked_nets": 103,
+    "checked_nets": 104,
     "cob_pad_openings_matched": 56,
     "opens": [],
     "pass": true,
     "shorts": []
   },
   "platform": "linux-x86_64",
-  "reference_cdl_sha256": "1e3080b005d25820eeabed7db39589dc90f98e15666e6afe021cb2493412cac3",
+  "reference_cdl_sha256": "611ca14cbcc046442f2a89a6f91759dac455bce29c7243c61f30d7dc7ae7931b",
   "schema": "run3-standalone-verification/1",
   "top_cell": "run3_standalone_array_32x32",
   "variant": "array_32x32"

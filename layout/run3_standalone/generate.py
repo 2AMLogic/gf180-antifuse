@@ -59,8 +59,8 @@ import standalone_routing as routing  # noqa: E402
 PADRING_OAS = HERE / "padring/padring_0p5x0p5.oas"
 PADRING_META = HERE / "padring/padring_meta.json"
 LEGS_GDS = ROOT / "layout/demo_legs/nine_port/demo_legs.gds"
-DIGITAL_N32_GDS = ROOT / "rtl/pnr/antifuse_digital_top.gds"
-DIGITAL_N3_GDS = ROOT / "rtl/pnr/n3/antifuse_digital_top.gds"
+DIGITAL_N32_GDS = ROOT / cfg.DIGITAL_N32_DIR / "antifuse_digital_top.gds"
+DIGITAL_N3_GDS = ROOT / cfg.DIGITAL_N3_DIR / "antifuse_digital_top.gds"
 ARRAY_32_GDS = ROOT / "layout/array_32x32/array_32x32.gds"
 ARRAY_32_REF = ROOT / "layout/array_32x32/reference.spice"
 ARRAY_3X3_GDS = ROOT / "layout/array_3x3/array_3x3.gds"
@@ -124,7 +124,9 @@ def generate_variant(variant: str, out_dir: Path, pad_meta: dict) -> tuple[str, 
     top.insert(db.DCellInstArray(cadc_cell.cell_index(), db.DTrans(cfg.CURRENT_ADC_SITE_UM[0], cfg.CURRENT_ADC_SITE_UM[1])))
 
     # 4. Place digital, legs, and swappable array macro
-    digital_trans = place_bbox_origin(top, digital_cell, cfg.DIGITAL_ORIGIN_UM)
+    # The post-A2 routes bring their Metal2 signal pins out on the south edge, so
+    # the macro is mirrored about the x-axis to face them up into the routing corridor.
+    digital_trans = place_bbox_origin(top, digital_cell, cfg.DIGITAL_ORIGIN_UM, mirror_x_axis=True)
     legs_trans = place_bbox_origin(top, legs_cell, cfg.LEGS_ORIGIN_UM)
     array_trans = place_bbox_origin(top, array_cell, cfg.VARIANT_ARRAY_ORIGIN_UM[variant])
 

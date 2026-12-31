@@ -12,15 +12,29 @@ between variants (issue #779).
 
 | Variant | Array macro | Digital macro | Cells | Distinct cell variants | Purpose |
 |---|---|---|---:|---:|---|
-| `array_32x32` (primary) | Compact `array_32x32` (`746.23 × 228.10 µm`) | Routed N = 32 (`rtl/pnr/antifuse_digital_top.gds`) | 1,024 | 12 | Full Regions I/II/III characterization grid |
-| `region_i` (first fallback) | Compact `array_region_i_addressed` (`193.14 × 199.72 µm`) | Routed N = 32 (`rtl/pnr/antifuse_digital_top.gds`) | 352 | 4 | Region I only (11 cols × 32 rows, all 4 C1 variants) if #754 is unresolved at freeze |
-| `demo_top` (second fallback) | `array_3x3` (`190.71 × 510.44 µm`) | Routed N = 3 (`rtl/pnr/n3/antifuse_digital_top.gds`) | 9 | 2 | Nine-bit demo circuit (`digital_n3` + `demo_legs` + `array_3x3`) in the same frame |
+| `array_32x32` (primary) | Compact `array_32x32` (`746.23 × 228.10 µm`) | Routed post-A2 N = 32 (`rtl/pnr/a2/antifuse_digital_top.gds`, `288.79 µm` square) | 1,024 | 12 | Full Regions I/II/III characterization grid |
+| `region_i` (first fallback) | Compact `array_region_i_addressed` (`193.14 × 199.72 µm`) | Routed post-A2 N = 32 (`rtl/pnr/a2/antifuse_digital_top.gds`, `288.79 µm` square) | 352 | 4 | Region I only (11 cols × 32 rows, all 4 C1 variants) if #754 is unresolved at freeze |
+| `demo_top` (second fallback) | `array_3x3` (`190.71 × 510.44 µm`) | Routed post-A2 N = 3 (`rtl/pnr/n3/a2/antifuse_digital_top.gds`, `274.28 µm` square) | 9 | 2 | Nine-bit demo circuit (`digital_n3` + `demo_legs` + `array_3x3`) in the same frame |
 
 Every variant places `demo_legs` (`143.92 × 68.80 µm`) at `(760.0, 960.0)` µm,
 the digital macro at `(540.0, 620.0)` µm, the reserved empty `current_adc_site`
 (`400.0 × 300.0 µm`) at `(1040.0, 520.0)` µm, and its swappable array macro
 inside the `(540.0, 1380.0)–(1340.0, 1950.0)` µm bay. None of the placed blocks
 overlaps another or escapes `CORE_AREA` `(442, 442)–(1494, 2089)` µm.
+
+The post-A2 routes bring their Metal2 signal pins out on the south edge, so the
+digital macro is mirrored about the x-axis to face them into the routing
+corridor above it. The GDS placed and the netlist in each `reference.cdl` come
+from the same build directory (`pad_config.py`).
+
+The three ports the pre-A2 macros did not have are handled on die, with no
+change to the pad table:
+
+| Macro port | On these dies | Why |
+|---|---|---|
+| `bd_detect` (input) | Tied to digital `VSS` | The breakdown front end and its `BD_DET` pad are not assembled here (#818); the capture input must not float. A capture therefore reads no-detect, which says nothing about oxide survival. |
+| `pump_ready` (input) | Tied to digital `VSS` | No on-die pump; the routed netlists do not load it. The `PUMP_READY_RSVD` pad stays unconnected to the macro. |
+| `pump_en` (output) | Open | No on-die pump. The `PUMP_EN_RSVD` pad stays tied idle. |
 
 ## Frame and `librelane-padring` build
 
@@ -170,9 +184,9 @@ and `drc_geometry.lyrdb.gz`):
 
 | Variant | Physical probe (56 CoB pads, M2–M5) | Native GF180D LVS (`gf180mcu.lvs`, `poly_res=2k`) | Native Geometry DRC (`all,-antenna,-density,-cup`) | Native Antenna DRC (`antenna`) | Native Density DRC (`density`, unfilled die) |
 |---|---|---|---|---|---|
-| `array_32x32` | **PASS** (103/103 nets, 0 opens, 0 shorts) | **MATCH** (19/19 subcircuits, top `Match`, 49/49 pins) | **252 violations** (100% inherited from `array_32x32` Region II 10 V masters; **0 new top-level markers**) | **64 violations** (`ANT.16_i_ANT.6` on top-level `RSEL`/`CSEL` connections into `array_32x32`) | **1 violation** (`PL.8`) |
-| `region_i` | **PASS** (76/76 nets, 0 opens, 0 shorts) | **MATCH** (16/16 subcircuits, top `Match`, 49/49 pins) | **CLEAN (0 violations across 737 rules)** | **CLEAN (0 violations)** | **2 violations** (`M1.4`, `PL.8`) |
-| `demo_top` | **PASS** (39/39 nets, 0 opens, 0 shorts) | **MATCH** (17/17 subcircuits, top `Match`, 49/49 pins) | **CLEAN (0 violations across 737 rules)** | **CLEAN (0 violations)** | **2 violations** (`M1.4`, `PL.8`) |
+| `array_32x32` | **PASS** (104/104 nets, 0 opens, 0 shorts) | **MATCH** (19/19 subcircuits, top `Match`, 49/49 pins) | **252 violations** (100% inherited from `array_32x32` Region II 10 V masters; **0 new top-level markers**) | **35 violations** (`ANT.16_i_ANT.6` on top-level `RSEL`/`CSEL` connections into `array_32x32`) | **1 violation** (`PL.8`) |
+| `region_i` | **PASS** (77/77 nets, 0 opens, 0 shorts) | **MATCH** (16/16 subcircuits, top `Match`, 49/49 pins) | **CLEAN (0 violations across 737 rules)** | **CLEAN (0 violations)** | **2 violations** (`M1.4`, `PL.8`) |
+| `demo_top` | **PASS** (40/40 nets, 0 opens, 0 shorts) | **MATCH** (17/17 subcircuits, top `Match`, 49/49 pins) | **CLEAN (0 violations across 737 rules)** | **CLEAN (0 violations)** | **2 violations** (`M1.4`, `PL.8`) |
 
 Notes on the recorded verdicts:
 - **Zero new geometry DRC markers in all three variants:** Every one of the 252
@@ -194,7 +208,7 @@ Notes on the recorded verdicts:
   `diode_nd2ps_06v0`, which is absent outside DNWELL in foundry
   `gf180mcu_fd_io` GDS. Zero cells are blackboxed.
 - **Unfilled density and `array_32x32` antenna:** Final whole-die dummy fill
-  (for `PL.8`/`M1.4`) and antenna-diode/jumper insertion on the 64
+  (for `PL.8`/`M1.4`) and antenna-diode/jumper insertion on the 35
   `ANT.16_i_ANT.6` nets in `array_32x32` belong to final tapeout signoff.
 
 ## Sizing record (cells per measurement cell, never averaged)
@@ -240,6 +254,12 @@ uv run --no-project --script layout/run3_standalone/verify.py --probe-only
 PDK_ROOT=/home/ubuntu/.ciel uv run --no-project --script layout/run3_standalone/verify.py --workers 2
 ```
 
+The committed records were produced on the Spot batch fleet's heavy image,
+one shard per variant, with [`fleet_verify.sh`](fleet_verify.sh).
+`verify.py` writes each record and then exits non-zero on an LVS mismatch, or on
+geometry or antenna markers above the per-rule limits in
+[`acceptance.py`](acceptance.py). Density is recorded but not limited.
+
 ## Open items not decided here
 
 - Slot availability and size (#203).
@@ -247,7 +267,7 @@ PDK_ROOT=/home/ubuntu/.ciel uv run --no-project --script layout/run3_standalone/
   `spec/run3-bench-plan.md`).
 - Bare-pad / ESD clamp bypass above 5.5–6.5 V on `asig_5p0` HV pads (#210).
 - The 252 geometry DRC markers inherited from the compact `array_32x32` Region
-  II 10 V masters (#754) and the 64 top-level `ANT.16_i_ANT.6` antenna markers
+  II 10 V masters (#754) and the 35 top-level `ANT.16_i_ANT.6` antenna markers
   on `array_32x32`.
 - Final die-level dummy fill (`PL.8`, `M1.4`) and designing the contents of
   `gf180-current-adc`.

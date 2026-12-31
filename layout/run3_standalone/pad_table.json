@@ -4440,7 +4440,7 @@
         88.0,
         1601.5
       ],
-      "purpose": "Reserved on-die charge-pump ready input (committed routed digital macros omit pump_ready); PU/PD tied to VSS.",
+      "purpose": "Reserved on-die charge-pump ready input (the pad is not connected to the digital macro, whose pump_ready is tied low on die); PU/PD tied to VSS.",
       "retyped": false,
       "side": "WEST",
       "signal": "PUMP_READY_RSVD",

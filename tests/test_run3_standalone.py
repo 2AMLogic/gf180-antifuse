@@ -5,7 +5,11 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -15,6 +19,7 @@ sys.path.insert(0, str(STANDALONE))
 sys.path.insert(0, str(STANDALONE / "padring"))
 sys.path.insert(0, str(STANDALONE.parent))
 
+import acceptance  # noqa: E402
 import build_padring  # noqa: E402
 import native_deck  # noqa: E402
 import pad_config as cfg  # noqa: E402
@@ -149,6 +154,33 @@ class TestRun3Standalone(unittest.TestCase):
                     overlaps = a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
                     self.assertFalse(overlaps, f"{v}: {names[i]} overlaps {names[j]}")
 
+    def test_each_variant_places_and_references_one_post_a2_build(self) -> None:
+        for v in cfg.VARIANTS:
+            with self.subTest(variant=v):
+                build = cfg.DIGITAL_N3_DIR if v == "demo_top" else cfg.DIGITAL_N32_DIR
+                self.assertIn("a2", Path(build).parts)
+                self.assertEqual(self.reports[v]["digital_macro"], f"{build}/antifuse_digital_top.gds")
+
+                cdl = (STANDALONE / "variants" / v / "reference.cdl").read_text()
+                routed = (ROOT / build / "antifuse_digital_top_routed.v").read_text()
+                used = set(re.findall(r"^\s*(gf180mcu_fd_sc_mcu7t5v0__\w+)\s", routed, re.M))
+                defined = set(re.findall(r"^\.SUBCKT (gf180mcu_fd_sc_mcu7t5v0__\w+) ", cdl, re.M))
+                self.assertLessEqual(used, defined)
+
+                pins = re.search(r"^\.SUBCKT antifuse_digital_top (.*)$", cdl, re.M)[1].split()
+                call = next(line for line in cdl.splitlines() if line.startswith("XDIGITAL ")).split()[1:-1]
+                nets = dict(zip(pins, call, strict=True))
+                self.assertEqual({nets[p] for p in cfg.DIGITAL_TIED_LOW}, {"VSS"})
+                self.assertEqual(nets["pump_en"], "nc_dig_pump_en")
+
+                # A port driven through ``assign`` is on its driver's net, not dangling.
+                body = cdl[cdl.index(".SUBCKT antifuse_digital_top ") :]
+                body = body[: body.index(".ENDS antifuse_digital_top")].splitlines()[1:]
+                on_instances = {net for line in body for net in line.split()[1:-1]}
+                for port, net in re.findall(r"^\s*assign (\w+) = (\w+);", routed, re.M):
+                    self.assertIn(port, on_instances)
+                    self.assertNotIn(net, on_instances)
+
     def test_sizing_record_per_measurement_cell(self) -> None:
         sz = self.sizing
         self.assertEqual(len(sz["measurement_cells"]), 12)
@@ -217,6 +249,7 @@ class TestRun3Standalone(unittest.TestCase):
                 self.assertEqual(ant["verdict"], "clean")
                 self.assertEqual(ant["total_markers"], 0)
             else:
+                self.assertLessEqual(ant["total_markers"], 64)
                 # array_32x32: exact 252 inherited Region II geometry markers, 0 top-level geometry markers
                 self.assertEqual(geom["total_markers"], 252)
                 self.assertNotIn("run3_standalone_array_32x32", geom["by_cell"])
@@ -224,7 +257,68 @@ class TestRun3Standalone(unittest.TestCase):
                 self.assertNotIn("demo_legs", geom["by_cell"])
 
 
+class TestFleetGate(unittest.TestCase):
+    @staticmethod
+    def _record(variant: str) -> dict:
+        return json.loads((STANDALONE / "variants" / variant / "verification.json").read_text())
+
+    def test_committed_records_pass(self) -> None:
+        for v in cfg.VARIANTS:
+            with self.subTest(variant=v):
+                self.assertEqual(acceptance.gate_failures(v, self._record(v)), [])
+
+    def test_lvs_mismatch_fails(self) -> None:
+        record = self._record("region_i")
+        record["native_lvs"]["verdict"] = "mismatch"
+        self.assertEqual(acceptance.gate_failures("region_i", record), ["region_i: LVS verdict is mismatch"])
+
+    def test_markers_over_the_limit_fail(self) -> None:
+        for variant, suite, rule in (
+            ("region_i", "geometry", "M2.2a"),
+            ("demo_top", "antenna", "ANT.16_i_ANT.6"),
+            ("array_32x32", "geometry", "CO.4"),
+            ("array_32x32", "antenna", "ANT.16_i_ANT.6"),
+        ):
+            with self.subTest(variant=variant, suite=suite):
+                record = self._record(variant)
+                by_rule = record["native_drc"]["suites"][suite]["by_rule"]
+                by_rule[rule] = by_rule.get(rule, 0) + 1
+                (failure,) = acceptance.gate_failures(variant, record)
+                self.assertIn(f"{suite} {rule}", failure)
+
+    def test_fleet_wrapper_rejects_a_bad_variant_before_removing_records(self) -> None:
+        # Run a copy in a scratch tree, so a regression cannot delete committed records.
+        with tempfile.TemporaryDirectory() as tmp:
+            standalone = Path(tmp) / "layout/run3_standalone"
+            records = [
+                standalone / "variants" / v / name
+                for v in (*cfg.VARIANTS, "all")
+                for name in ("verification.json", "drc_geometry.lyrdb.gz")
+            ]
+            for path in records:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("kept")
+            script = shutil.copy(STANDALONE / "fleet_verify.sh", standalone)
+            for bad in ("region_i/", "all", "../variants/region_i", ""):
+                with self.subTest(variant=bad):
+                    run = subprocess.run(["bash", script, "--variant", bad], capture_output=True, text=True)
+                    self.assertEqual(run.returncode, 2, run.stderr)
+                    self.assertTrue(all(path.exists() for path in records))
+
+
 class TestReferenceCdlTranslator(unittest.TestCase):
+    def test_constant_assign_is_rejected(self) -> None:
+        source = ROOT / cfg.DIGITAL_N3_DIR
+        with tempfile.TemporaryDirectory() as tmp:
+            routed = (source / "antifuse_digital_top_routed.v").read_text()
+            routed, n = re.subn(r"(assign\s+pump_en\s*=\s*)\S+?;", r"\g<1>1'b0;", routed)
+            self.assertEqual(n, 1)
+            (Path(tmp) / "antifuse_digital_top_routed.v").write_text(routed)
+            shutil.copy(source / "antifuse_digital_top.def", tmp)
+            with self.assertRaisesRegex(ValueError, "Unsupported assign"):
+                refcdl.digital_cdl_subckt(Path(tmp))
+
+
     def test_resistor_and_transistor_cards_take_the_shared_translation(self) -> None:
         for card, cdl in (
             ("XRB BL RB_TOP VSS ppolyf_u_2k_6p0 r_width=2u r_length=7.5u m=1",

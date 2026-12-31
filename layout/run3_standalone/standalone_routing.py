@@ -359,7 +359,7 @@ def route_chip(
     legs_dig = ("prog_en", "read_en", "sense_in")
     arr_row_dig = [f"row_onehot[{i}]" for i in range(n_rows)]
     arr_col_dig = [f"col_onehot[{i}]" for i in range(n_cols)]
-    used_dig = list(host_dig) + list(legs_dig) + arr_row_dig + arr_col_dig
+    used_dig = list(host_dig) + list(legs_dig) + arr_row_dig + arr_col_dig + list(cfg.DIGITAL_TIED_LOW)
 
     # Sort used digital pins by x so staggered Via2/Via3 rows alternate cleanly (even/odd)
     used_dig_sorted = sorted(used_dig, key=lambda n: dig_pins[n][0])
@@ -378,17 +378,31 @@ def route_chip(
         rt.via3(px, y_v3)
         dig_m4[name] = (px, y_v3)
 
+    # The corridor levels below are heights above the macro's north edge, so a
+    # macro of another size carries them with it.
+    y_top_dig = _r(dig_bbox.top)
+
+    # Tie the unsourced macro inputs to the West VSS ring on one Metal5 bar.
+    y_tie = _r(y_top_dig + 8.0)
+    for name in cfg.DIGITAL_TIED_LOW:
+        dx, dy = dig_m4[name]
+        rt.seg(M4, dx, dy, dx, y_tie, M4_W)
+        rt.via4(dx, y_tie)
+    tie_east = max(dig_m4[name][0] for name in cfg.DIGITAL_TIED_LOW)
+    rt.seg(M5, VSS_RING_X[0], y_tie, tie_east, y_tie, M5_W)
+    rt.via4(VSS_RING_X[0], y_tie)
+
     # 3. Route host digital signals from dig_m4 to South and West pads!
-    # Horizontal bus y = 864..888 -> West vertical corridor x = 432..474 -> pad entries!
+    # Horizontal buses 11..32 um above the macro -> West vertical corridor x = 432..474 -> pad entries!
     host_tracks = [
-        ("sclk", "SCLK", "Y", 864.0, 432.0, None),
-        ("cs_n", "CS_N", "Y", 867.0, 438.0, None),
-        ("mosi", "MOSI", "Y", 870.0, 444.0, None),
-        ("clk", "CLK", "Y", 873.0, 450.0, 420.0),
-        ("rst_n", "RST_N", "Y", 876.0, 456.0, 424.0),
-        ("miso", "MISO", "A", 879.0, 462.0, 428.0),
-        ("miso_oe", "MISO", "OE", 882.0, 468.0, 432.0),
-        ("busy", "BUSY", "A", 885.0, 474.0, 436.0),
+        ("sclk", "SCLK", "Y", y_top_dig + 11.0, 432.0, None),
+        ("cs_n", "CS_N", "Y", y_top_dig + 14.0, 438.0, None),
+        ("mosi", "MOSI", "Y", y_top_dig + 17.0, 444.0, None),
+        ("clk", "CLK", "Y", y_top_dig + 20.0, 450.0, 420.0),
+        ("rst_n", "RST_N", "Y", y_top_dig + 23.0, 456.0, 424.0),
+        ("miso", "MISO", "A", y_top_dig + 26.0, 462.0, 428.0),
+        ("miso_oe", "MISO", "OE", y_top_dig + 29.0, 468.0, 432.0),
+        ("busy", "BUSY", "A", y_top_dig + 32.0, 474.0, 436.0),
     ]
     for dpin, pad_sig, pad_pin, y_bus, x_west_tr, y_south_bus in host_tracks:
         dx, dy = dig_m4[dpin]
@@ -419,11 +433,15 @@ def route_chip(
         rt.seg(M4, px, py, px, y_legs_top, 0.42)
         legs_m4[pname] = (px, y_legs_top)
 
-    # 5. Route Digital <-> demo_legs (PROG_EN, READ_EN, RDATA/sense_in) via gap x = 732..744
+    # 5. Route Digital <-> demo_legs (PROG_EN, READ_EN, RDATA/sense_in) via the gap west of the legs
+    # The three gap columns stand clear east of the easternmost digital riser.
+    x_gap0 = _r(max(732.0, max(x for x, _y in dig_m4.values()) + 2.0))
+    if x_gap0 + 12.0 > legs_bbox.left - 2.0:
+        raise ValueError(f"No room for the digital-to-legs columns from x = {x_gap0}")
     for (dpin, lpin, y_bot, x_gap, y_top) in (
-        ("prog_en", "PROG_EN", 892.0, 732.0, 1036.0),
-        ("read_en", "READ_EN", 896.0, 738.0, 1040.0),
-        ("sense_in", "RDATA", 900.0, 744.0, 1044.0),
+        ("prog_en", "PROG_EN", y_top_dig + 39.0, x_gap0, 1036.0),
+        ("read_en", "READ_EN", y_top_dig + 43.0, x_gap0 + 6.0, 1040.0),
+        ("sense_in", "RDATA", y_top_dig + 47.0, x_gap0 + 12.0, 1044.0),
     ):
         dx, dy = dig_m4[dpin]
         lx, ly = legs_m4[lpin]
