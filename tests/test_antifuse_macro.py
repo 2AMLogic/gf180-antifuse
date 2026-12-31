@@ -286,15 +286,22 @@ class TestAntifuseMacro(unittest.TestCase):
             return mod
 
         saved_path = list(sys.path)
-        saved_mods = set(sys.modules)
+        saved_mods = dict(sys.modules)
 
         def _restore() -> None:
             sys.path[:] = saved_path
             for k in list(sys.modules):
                 if k not in saved_mods:
                     sys.modules.pop(k, None)
+            sys.modules.update(saved_mods)
 
         self.addCleanup(_restore)
+        # Other layout tests leave same-named modules (``generate``) cached.
+        layout_dir = str(ROOT / "layout")
+        for name, mod in saved_mods.items():
+            if str(getattr(mod, "__file__", None) or "").startswith(layout_dir):
+                del sys.modules[name]
+        sys.path[:0] = [str(MACRO_DIR), layout_dir, str(STANDALONE)]
         gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
         ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
         return gen, ver
