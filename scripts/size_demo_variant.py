@@ -39,12 +39,14 @@ GDS_MASTERS = {
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
     "digital": "rtl/pnr/antifuse_digital_top.gds",
     "digital_n3": "rtl/pnr/n3/a2/antifuse_digital_top.gds",
+    "digital_n3_dense": "rtl/pnr/n3/a2_u70/antifuse_digital_top.gds",
     "demo_legs": "layout/demo_legs/nine_port/demo_legs.gds",
     "pl_driver": "layout/array_addressing/ls_hv10/ls_hv10.gds",
     "column_inhibit": "layout/array_addressing/pg_n10/pg_n10.gds",
 }
 AUX_INPUTS = {
     "pnr_report": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+    "dense_pnr_report": "rtl/pnr/n3/a2_u70/antifuse_digital_top.pnr.report.json",
     "economy_report": "layout/run3_top/economy_report.json",
     "pad_table": "layout/run3_top/pad_table.json",
     "placed_pad_table": "layout/demo_top/pad_table.json",
@@ -253,6 +255,12 @@ def report():
     ):
         raise ValueError("digital GDS differs from the routed die area")
 
+    dense = read_json(AUX_INPUTS["dense_pnr_report"])
+    if not math.isclose(
+        math.prod(masters["digital_n3_dense"]), dense["die_area_um2"], abs_tol=0.5
+    ):
+        raise ValueError("dense trial GDS differs from its routed die area")
+
     # 2 is the RTL minimum. Evaluate up to the size of the characterized macro.
     candidates = [placement(n, masters) for n in range(2, 33)]
     compact_target = next(p for p in candidates if p["n"] == TARGET_N)
@@ -324,7 +332,11 @@ def report():
             "pl_driven_8v_estimates": {
                 "by_digital_macro": {
                     label: pl_driven_10v_placement(TARGET_N, masters, master)
-                    for label, master in (("N=32", "digital"), ("N=3", "digital_n3"))
+                    for label, master in (
+                        ("N=32", "digital"),
+                        ("N=3", "digital_n3"),
+                        ("N=3 dense trial", "digital_n3_dense"),
+                    )
                 },
                 "omitted": "Shared high-side switch and shifter redesign, ballast changes, independent bias circuitry and detailed routing",
             },

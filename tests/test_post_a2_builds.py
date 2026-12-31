@@ -29,6 +29,9 @@ POWER_NETS = {"VDD": "VDD", "VSS": "VSS", "VNW": "VDD", "VPW": "VSS"}
 # build -> (place-and-route directory, synthesis directory, synthesis parameters)
 BUILDS = {"N = 32": ("rtl/pnr/a2", "rtl/synth/a2", {}),
           "N = 3": ("rtl/pnr/n3/a2", "rtl/synth/n3/a2", {"N": 3})}
+DENSE_TRIAL = "rtl/pnr/n3/a2_u70"
+# Every build whose LVS report and GDS pin are committed.
+LVS_BUILDS = {**{build: pnr for build, (pnr, _, _) in BUILDS.items()}, "N = 3, 70 %": DENSE_TRIAL}
 
 
 def digest(path: str) -> str:
@@ -50,6 +53,20 @@ class PostA2BuildsTests(unittest.TestCase):
         for c in report["corners"]:
             self.assertEqual((c["setup_violation_count"], c["hold_violation_count"]), (0, 0), c["corner"])
 
+    def test_dense_trial_sta_is_cut_from_its_route_and_meets_50_ns(self):
+        sums = (ROOT / "rtl/sta/n3/a2_u70/inputs.sha256").read_text().split()
+        for expected, path in zip(sums[::2], sums[1::2]):
+            self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
+        self.assertIn("rtl/pnr/n3/a2_u70/antifuse_digital_top.gds", sums)
+        report = load(f"rtl/sta/n3/a2_u70/{TOP}.sta.report.json")
+        self.assertEqual(len(report["corners"]), 15)
+        for c in report["corners"]:
+            self.assertEqual((c["setup_violation_count"], c["hold_violation_count"]), (0, 0), c["corner"])
+        # spec/run3-demo-variant.md quotes the binding corner.
+        worst = min(report["corners"], key=lambda c: c["worst_slack_ns"])
+        self.assertEqual((worst["corner"], round(worst["worst_slack_ns"], 3)), ("ss_125C_1v62", 1.264))
+        self.assertIn("+1.264 ns at `ss_125C_1v62`", (ROOT / "spec/run3-demo-variant.md").read_text())
+
     def test_bd_detect_reaches_the_capture_synchronizer(self):
         for build, (pnr, _, _) in BUILDS.items():
             with self.subTest(build=build), contextlib.redirect_stdout(io.StringIO()):
@@ -64,7 +81,7 @@ class PostA2BuildsTests(unittest.TestCase):
                 self.assertEqual(report["provenance"]["input"]["content_hash"], digest(f"{pnr}/{TOP}.gds"))
 
     def test_lvs_matches_and_is_pinned_to_the_committed_gds(self):
-        for build, (pnr, _, _) in BUILDS.items():
+        for build, pnr in LVS_BUILDS.items():
             with self.subTest(build=build):
                 report = load(f"{pnr}/{TOP}.lvs.report.json")
                 self.assertEqual((report["status"], report["error_count"]), ("match", 0))
@@ -78,6 +95,18 @@ class PostA2BuildsTests(unittest.TestCase):
                 self.assertEqual(report["reference"]["path"], f"{pnr}/{TOP}_routed.v")
                 pin = (ROOT / pnr / f"{TOP}.gds.lvs.sha256").read_text().split()
                 self.assertEqual(pin, [gds[len("sha256:"):], f"{TOP}.gds"])
+                lefs = report["provenance"]["abstract_cell_lef_sources"]
+                request = load(f"{pnr}/{TOP}.lvs.json")
+                self.assertEqual([s["path"] for s in lefs], request["layout"]["abstract_cell_lef"])
+                for source in lefs:
+                    self.assertRegex(source["sha256"], r"^[0-9a-f]{64}$")
+
+    def test_dense_trial_publishes_lvs_through_the_checked_runner(self):
+        script = (ROOT / "rtl/pnr/n3/run_density_trials.sh").read_text()
+        self.assertIn("rtl/pnr/run_lvs.sh --n3 --a2_u70\n", script)
+        self.assertNotIn(" lvs ", script)
+        # No report is truncated before its replacement exists and is checked.
+        self.assertNotRegex(script, r'> "\$d/')
 
     def test_the_route_is_cut_from_the_committed_synthesis_pair(self):
         for build, (pnr, synth, parameters) in BUILDS.items():

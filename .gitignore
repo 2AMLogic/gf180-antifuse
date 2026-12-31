@@ -40,6 +40,8 @@ rtl/sta/a2/.klt/
 rtl/synth/n3/a2/.klt/
 rtl/pnr/n3/a2/.klt/
 rtl/sta/n3/a2/.klt/
+# N = 3 density trials (issue #1019)
+rtl/pnr/n3/a2_u*/.klt/
 # local klt install, created by the setup script
 .venv/
 # >>> loom-managed (do not edit) >>>
@@ -139,3 +141,4 @@ verification/cocotb/.klt/
 
 # Local squad tool state
 .squad/
+rtl/sta/n3/a2_u70/.klt/
