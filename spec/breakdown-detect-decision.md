@@ -520,15 +520,23 @@ already 42,656 µm² over 0.25 mm², before omitted circuitry and routing
 (`spec/run3-demo-variant.md`), so there is no room for the block on the compact
 demo as this macro is placed today (42.253 % P&R utilization). A denser
 trial that the demo does not place (#1019, `spec/run3-demo-variant.md`) does
-not settle this. The block brings one output pad (section 7), so the five-pad
-rows apply. On that die the five-pad estimate is 27,081 µm² over 0.25 mm² with
-full-pitch pads, but 23,669 µm² under it with LEF-footprint pads, which is
-8,669 µm² more than the block's 15,000 µm² bound before omitted circuitry and
-routing. "No room" on the dense die therefore depends on charging pads at full
-ring pitch. For the placed macro it holds under either convention (the LEF
-five-pad estimate is 28,306 µm² over). A fifth pad site costs 104 x 350 µm =
-36,400 µm² at full pitch (the N = 3 five-pad estimate there is 79,056 µm² over
-0.25 mm²). On that die, with `bd_detect` tied to digital `VSS`, a pulse
+not settle this. The block brings one output pad (section 7), and how many
+dedicated pads that makes depends on the word-line bias. With shared bias it is
+the fifth, so the five-pad rows apply. On that die the five-pad estimate is
+27,081 µm² over 0.25 mm² with full-pitch pads, but 23,669 µm² under it with
+LEF-footprint pads, which is 8,669 µm² more than the block's 15,000 µm² bound
+before omitted circuitry and routing. With independent bench control,
+`GATE_BIAS` already takes the fifth site and `BD_DET` needs a sixth. The
+six-pad estimate on that die (the 95,081 µm² core plus six pads) is 252,581 µm²
+with LEF-footprint pads, 2,581 µm² over 0.25 mm², and 313,481 µm² with
+full-pitch pads, 63,481 µm² over, before the detector's circuitry or routing.
+"No room" on the dense die therefore holds under either convention with
+independent bias; with shared bias it depends on charging pads at full ring
+pitch. For the placed macro it holds in every case (the shared-bias LEF
+five-pad estimate is already 28,306 µm² over). A fifth pad site costs
+104 x 350 µm = 36,400 µm² at full pitch (the N = 3 five-pad estimate on the
+placed macro is 79,056 µm² over 0.25 mm²). On that die, with `bd_detect` tied
+to digital `VSS`, a pulse
 launched with capture enabled (`TTB_CTRL.TTB_EN` = 1) and run to completion
 returns the raw no-detect code (`TTB_STATUS.TTB_CENS`); with capture disabled
 no result is recorded. With the front end
