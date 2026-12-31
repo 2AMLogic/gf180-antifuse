@@ -223,6 +223,12 @@ configuration. The A2 registers (`TTB_CTRL`, `TTB_STATUS`, `TTB_TIME`,
 `PULSE_WIDTH_H`) are covered by the Verilog bench only; here `0x08` is the
 unknown address and `bd_detect` is tied low.
 
+### Gate-level runs of the post-A2 routes (issue #820)
+
+`rtl/run_gate_sim.sh [--n3] --a2` runs both post-A2 routes at zero delay and
+with nominal SDF, including `bd_detect` capture at the ports; commands, scope
+and annotation coverage are in `rtl/README.md`, "Post-A2 routes".
+
 ### Gate-level run of the routed netlist (issue #445)
 
 `test_antifuse_digital_top.py` is the same port-only discipline pointed at

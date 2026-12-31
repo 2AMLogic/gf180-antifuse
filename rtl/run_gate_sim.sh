@@ -4,6 +4,11 @@
 #   rtl/run_gate_sim.sh --n3         N = 3 (the nine-bit demo): the rtl/pnr/n3 route, *_n3 reports
 #   rtl/run_gate_sim.sh [--n3] --check  verify both committed reports locally, no simulator needed
 #   rtl/run_gate_sim.sh [--n3] --sdf    regenerate the post-route SDF and its annotated report
+#   rtl/run_gate_sim.sh [--n3] --a2 [--check|--sdf|--replay]
+#       the same on the post-A2 route (rtl/pnr/a2, rtl/pnr/n3/a2), *_a2 reports,
+#       checked by rtl/check_gate_report_a2.py. --replay regenerates the SDF,
+#       reruns the annotated suite and compares both with the committed SDF
+#       report without writing it.
 # No arguments refresh the zero-delay evidence. --sdf regenerates the
 # post-route SDF and its annotated report. --check verifies both locally.
 # The N = 3 target leaves the N = 32 reports and signoff pin alone; its suite is
@@ -26,13 +31,25 @@ N3=
 SUITE=$D/test_antifuse_digital_top.py
 SUITE_INPUTS=("$SUITE")
 SDF_OUT=$D/.klt/sdf
+NN=32
+A2=
 case "${1:-}" in
   --n3) PNR_DIR=rtl/pnr/n3; STA_DIR=rtl/sta/n3; SUF=_n3; N3=1
         SUITE=$D/test_antifuse_digital_top_n3.py
         SUITE_INPUTS=("$SUITE" "$D/test_antifuse_digital_top.py")
         SDF_OUT=$D/.klt/n3-sdf
+        NN=3
         shift ;;
 esac
+if [ "${1:-}" = --a2 ]; then
+  A2=1
+  PNR_DIR=$PNR_DIR/a2
+  STA_DIR=$STA_DIR/a2
+  SUF=${SUF}_a2
+  SDF_OUT=$SDF_OUT-a2
+  SUITE=$D/test_antifuse_digital_top_a2${N3:+_n3}.py
+  shift
+fi
 NET=$PNR_DIR/antifuse_digital_top_routed.v
 REQ=$D/request_digital_top$SUF.json
 REPORT=$D/report_digital_top$SUF.json
@@ -116,14 +133,25 @@ PY
 }
 
 live_sdf=
+replay=
 case "${1:-}" in
   --check)
+    if [ -n "$A2" ]; then
+      python3 -I rtl/check_gate_report_a2.py check "$NN" zero-delay
+      python3 -I rtl/check_gate_report_a2.py check "$NN" sdf
+      exit 0
+    fi
     sha256sum --check --strict "$SUMS" "$SDF_SUMS"
     check_report "$REPORT" "$REQ" zero-delay
     check_report "$SDF_REPORT" "$SDF_REQ" sdf
     exit 0 ;;
   "") mode=zero-delay ;;
-  --sdf)
+  --sdf|--replay)
+    if [ "$1" = --replay ]; then
+      [ -n "$A2" ] || { echo "$0: --replay needs --a2" >&2; exit 2; }
+      replay=1
+      python3 -I rtl/check_gate_report_a2.py check "$NN" sdf
+    fi
     mode=sdf
     live_sdf=$SDF
     REPORT=$SDF_REPORT
@@ -138,7 +166,7 @@ case "${1:-}" in
     sed '/^ (DATE "/d' "$SDF" > "$SDF.tmp"
     mv "$SDF.tmp" "$SDF"
     ;;
-  *) echo "usage: $0 [--n3] [--check|--sdf]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--n3] [--a2] [--check|--sdf|--replay]" >&2; exit 2 ;;
 esac
 
 tmp=$(mktemp -d)
@@ -146,6 +174,17 @@ trap 'rm -rf "$tmp"' EXIT
 $KLT functional-verification "$REQ" "${FV_ARGS[@]}" > "$tmp/raw.json"
 python3 -I rtl/scrub_report_paths.py "$tmp/raw.json" "$tmp/report.json"
 $KLT env-provenance lint-envelope "$tmp/report.json"
+if [ -n "$A2" ]; then
+  python3 -I rtl/check_gate_report_a2.py fresh "$NN" "$mode" "$tmp/report.json" ${live_sdf:+"$live_sdf"}
+  if [ -n "$replay" ]; then
+    # the committed report must name the SDF just regenerated
+    python3 -I rtl/check_gate_report_a2.py fresh "$NN" sdf "$REPORT" "$live_sdf"
+    exit 0
+  fi
+  mv "$tmp/report.json" "$REPORT"
+  python3 -I rtl/check_gate_report_a2.py write-sums "$NN" "$mode"
+  exit 0
+fi
 check_report "$tmp/report.json" "$REQ" "$mode" "$live_sdf"
 mv "$tmp/report.json" "$REPORT"
 sha256sum "${INPUTS[@]}" > "$SUMS"

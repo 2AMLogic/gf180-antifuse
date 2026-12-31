@@ -223,8 +223,8 @@ column above is the RTL bench configuration; the conversions at the 52 ns
 ideal-clock estimate on that route are 52 ns of resolution and 104 ns of
 result-valid latency. Qualifying the routed clock requires propagated-clock
 STA. For a 1.8 V-class domain, 53 ns is a planning assumption, not a derived minimum (§7.4 of the
-time-to-breakdown decision). The gate-level reports below are still the
-pre-A2 macro's.
+time-to-breakdown decision). The post-A2 routes have their own
+[post-A2 gate-level runs](#post-a2-routes-both-builds-zero-delay-and-sdf-820).
 
 ### Lint
 
@@ -498,8 +498,8 @@ Not claimed for either post-A2 build: the T1 item 2 attestation
 N = 32 build: placement in any layout. The post-A2 N = 3 build is placed, with
 matched LVS and zero DRC, by [`layout/demo_top`](../layout/demo_top/README.md)
 (#820), and timed by [its own STA](#post-route-sta-of-the-post-a2-n--3-route).
-Not claimed for the post-A2 N = 3 build: gate-level simulation (the `*_n3`
-cocotb reports read the pre-A2 N = 3 route). Its
+Gate-level simulation of the post-A2 N = 3 route is in the
+[post-A2 gate-level runs](#post-a2-routes-both-builds-zero-delay-and-sdf-820). Its
 in-flow estimate under the request's `setup_margin_ns` 6.0 is +4.925 ns of
 setup at `ss_125C_1v62`, the worst corner, with 0 setup, hold,
 max-transition and max-capacitance violations at the 15 corners; that is
@@ -770,6 +770,61 @@ compare it with the simulator's reported digest. A live replay also compares
 the generated SDF bytes with the pin. In a checkout with two PDK
 installations, set `PDK_ROOT` to the pinned Ciel tree to select it explicitly.
 
+### Post-A2 routes: both builds, zero delay and SDF (#820)
+
+`rtl/run_gate_sim.sh [--n3] --a2` simulates the post-A2 routed netlists
+(`pnr/a2/`, `pnr/n3/a2/`). The runs above are the pre-A2 routes and stay as
+historical evidence: their requests, reports and pins are unchanged.
+
+```sh
+export PDK_ROOT=~/.ciel                  # the pinned PDK tree
+rtl/run_gate_sim.sh --a2                 # N = 32, zero delay (10 ns bench clock)
+rtl/run_gate_sim.sh --a2 --sdf           # N = 32, nominal SDF (50 ns)
+rtl/run_gate_sim.sh --n3 --a2            # N = 3, zero delay
+rtl/run_gate_sim.sh --n3 --a2 --sdf      # N = 3, nominal SDF
+rtl/run_gate_sim.sh [--n3] --a2 --check  # verify both committed reports, no simulator
+rtl/run_gate_sim.sh [--n3] --a2 --replay # regenerate the SDF, rerun, compare digests; writes no report
+```
+
+All four runs pass 27/27 with no skips (Icarus 13.0, cocotb, seed 1,
+klayout-tools `6bd18bbc8637f6d767b3c24e77bd5db7a39e4bbe`). The reports are
+`verification/cocotb/report_digital_top[_sdf][_n3]_a2.json`, each with its
+`inputs_*.sha256`. A report names the routed netlist by path and digest; the
+two other sources it records are the GF180 `gf180mcu_fd_sc_mcu7t5v0` primitive
+and library models, by digest.
+
+The suite (`verification/cocotb/test_antifuse_digital_top_a2.py`; `_a2_n3`
+for N = 3) is the 21 pre-A2 cases, with the unknown-address case redefined for
+the A2 register map, plus six `ttb_*` cases. These use top-level ports only:
+`bd_detect` is raised mid-cycle in a chosen `prog_en` cycle and `TTB_STATUS`
+and both `TTB_TIME` bytes are read over SPI. Hold mode reports the bin and
+keeps the programmed width (12 of 40, 270 of 300); end-on-detect shortens the
+pulse to bin + 3 cycles (15, 273); no detect reports censored status and the
+programmed width (40, 300).
+
+**Timing scope.** The annotated runs cover **one corner, TT / 25 °C / 1.8 V**
+(`typ` entries), with the bench clock at the 50 ns period of the generating
+requests `sta/a2/antifuse_digital_top.sdf.json` and
+`sta/n3/a2/antifuse_digital_top.sdf.json`. SDF comes from the committed DEF and
+SPEF (OpenROAD `26Q3-1510-g6cb3f2b704`). Icarus annotation is partial, and the claim is limited to the arcs it
+annotated:
+
+| Dropped or altered by Icarus annotation | N = 32 | N = 3 |
+|---|---|---|
+| Conditional IOPATH entries (`iopath_cond_expression`) | 2,064 | 1,872 |
+| IFNONE edge module paths (`iopath_ifnone_edge_modpath`) | 216 | 216 |
+| `TIMINGCHECK` entries (`timingcheck`): no setup/hold checking in simulation | 154 | 149 |
+| Zero-delay port interconnects aliased (`zero_delay_alias_port_interconnect`) | 2 | 2 |
+
+Each report lists the affected cell arcs under `environment.sdf.dropped` and
+records the normalized SDF digest (`provenance.sdf_sha256`; the DATE header is
+removed first). The offline check (`rtl/check_gate_report_a2.py`, also run by
+`tests/test_post_a2_gate_reports.py`) rejects an input digest mismatch, a
+report bound to another route, a route differing from the A2 STA pins and an
+annotated run without SDF annotation. `--replay` compares the digest with a
+regenerated SDF. These runs do not cover other corners, the 1.62 V setup
+failure at 50 ns recorded above, or analog detector behavior.
+
 ## N = 3: the nine-bit demo macro
 
 `antifuse_digital_top` is also built at **N = 3**, the nine-bit (3 × 3) Run 3
@@ -848,8 +903,8 @@ endpoints stay unconstrained (`constraint_completeness` `incomplete`).
 All 15 corners meet setup and hold at 50 ns, with zero max-transition,
 max-capacitance, minimum-pulse-width and minimum-period violations. The
 in-flow estimate at `ss_125C_1v62` (+4.925 ns) is 2.495 ns optimistic against
-the SPEF-annotated +2.430 ns. Propagated-clock STA and gate-level simulation of
-this route have not been run.
+the SPEF-annotated +2.430 ns. Propagated-clock STA of this route has not been
+run.
 
 The 70 % density trial of this macro (issue #1019, `pnr/n3/a2_u70/`, placed by
 no top) is timed the same way by `rtl/sta/run_sta.sh --n3 --a2_u70`, into
@@ -982,8 +1037,9 @@ carries the re-quote; OPEN-D3 stays open for the routed-clock
 qualification. As for the pre-A2 route, the 50 ns target is a P&R input, not a
 spec value, and the corner set is unchanged.
 
-Gate-level, SDF and functional simulation of the A2 route, DRC and LVS, and
-routes at N = 3 or with `PUMP_WAIT_EN = 1` remain open. A propagated-clock
+Zero-delay and nominal-SDF simulation of the A2 routes is in the
+[post-A2 gate-level runs](#post-a2-routes-both-builds-zero-delay-and-sdf-820); other corners and
+routes with `PUMP_WAIT_EN = 1` remain open. A propagated-clock
 hold violation in the selected supply class requires a timing fix at any
 clock rate. A timing-driven re-route to recover setup at `ss_125C_1v62`
 would depend on a 20 MHz requirement at that corner and a propagated-clock
