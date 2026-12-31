@@ -165,7 +165,8 @@ class DemoTopModel(unittest.TestCase):
         self.assertIn("rtl/pnr/n3/a2", basis["digital_macro_bbox"])
         self.assertIn("ss_125C_1v62", basis["digital_macro_bbox"])
         self.assertIn("No propagated-clock STA", basis["digital_macro_bbox"])
-        self.assertTrue(any("undriven gate input" in item for item in TABLE["not_claimed"]))
+        self.assertTrue(any("bd_detect input is tied to digital VSS" in item for item in TABLE["not_claimed"]))
+        self.assertFalse(any("undriven" in item for item in TABLE["not_claimed"]))
         self.assertIn("pre-A2 route only", basis["digital_macro_bbox"])
         # the README's floorplan row for the placed macro quotes the same report
         readme = (ROOT / "layout/demo_top/README.md").read_text()
@@ -369,7 +370,8 @@ EXPECTED_ENDPOINT_GROUPS = frozenset({
     # separate supplies, each named by its boundary label
     frozenset({"array_3x3.VDDL", "boundary.VDDL"}),
     frozenset({"digital_n3.VDD", "boundary.VDD"}),
-    frozenset({"digital_n3.VSS", "boundary.VSS"}),
+    # bd_detect is tied low on the digital return (#946)
+    frozenset({"digital_n3.VSS", "boundary.VSS", "digital_n3.bd_detect"}),
     frozenset({"legs.VDD", "boundary.LEG_VDD"}),
     # the 7 host signals on the macro pins the host routes to
     frozenset({"digital_n3.sclk", "boundary.SCLK"}),
@@ -379,14 +381,13 @@ EXPECTED_ENDPOINT_GROUPS = frozenset({
     frozenset({"digital_n3.miso_oe", "boundary.MISO_OE"}),
     frozenset({"digital_n3.clk", "boundary.CLK"}),
     frozenset({"digital_n3.rst_n", "boundary.RST_N"}),
-    # 8 isolated singletons: the five unused digital outputs and the three post-A2
-    # ports, which this top does not connect (#818 for bd_detect; external F1 has no pump)
+    # 7 isolated singletons: the five unused digital outputs and the two post-A2
+    # pump ports, which this top does not connect (external F1 has no pump)
     frozenset({"digital_n3.busy"}),
     frozenset({"digital_n3.col_sel[0]"}),
     frozenset({"digital_n3.col_sel[1]"}),
     frozenset({"digital_n3.row_sel[0]"}),
     frozenset({"digital_n3.row_sel[1]"}),
-    frozenset({"digital_n3.bd_detect"}),
     frozenset({"digital_n3.pump_en"}),
     frozenset({"digital_n3.pump_ready"}),
 })
@@ -410,9 +411,9 @@ class EndpointConnectivityTests(unittest.TestCase):
 
     def test_expected_partition_shape(self):
         sizes = sorted(len(g) for g in EXPECTED_ENDPOINT_GROUPS)
-        self.assertEqual(sizes.count(1), 8)
-        self.assertEqual(sizes.count(2), 21)
-        self.assertEqual(sizes.count(3), 4)
+        self.assertEqual(sizes.count(1), 7)
+        self.assertEqual(sizes.count(2), 20)
+        self.assertEqual(sizes.count(3), 5)
         self.assertEqual(sizes.count(4), 1)
         self.assertEqual(sum(sizes), 66)
         self.assertEqual(len(BOUNDARY_PINS), 16)
@@ -475,16 +476,16 @@ class EndpointConnectivityTests(unittest.TestCase):
             for pin in group:
                 valid[pin] = {"island": idx}
         self.assertEqual(partition_by_island(valid), EXPECTED_ENDPOINT_GROUPS)
-        # Without the boundary labels the 50 block and pad pins still form 14 pairs, one triple and 19 singletons
+        # Without the boundary labels the 50 block and pad pins still form 15 pairs, one triple and 17 singletons
         block_and_pad = {pin: entry for pin, entry in valid.items() if not pin.startswith("boundary.")}
         sizes = sorted(len(g) for g in partition_by_island(block_and_pad))
-        self.assertEqual((sizes.count(1), sizes.count(2), sizes.count(3), sum(sizes)), (19, 14, 1, 50))
+        self.assertEqual((sizes.count(1), sizes.count(2), sizes.count(3), sum(sizes)), (17, 15, 1, 50))
         # A boundary label that lands on the wrong return: VSS_ANALOG on the digital VSS island
         wrong = {pin: dict(entry) for pin, entry in valid.items()}
         wrong["boundary.VSS_ANALOG"]["island"] = wrong["boundary.VSS"]["island"]
         self.assertNotEqual(partition_by_island(wrong), EXPECTED_ENDPOINT_GROUPS)
 
-        # Swapping two RSEL destinations preserves all group sizes (14 pairs, 1 triple, 16 singletons)
+        # Swapping two RSEL destinations preserves all group sizes (20 pairs, 5 triples, 1 four-pin, 7 singletons)
         swapped = {pin: dict(entry) for pin, entry in valid.items()}
         swapped["array_3x3.RSEL_0"]["island"], swapped["array_3x3.RSEL_1"]["island"] = (
             swapped["array_3x3.RSEL_1"]["island"],
@@ -648,15 +649,25 @@ class IntendedTopLvsTests(unittest.TestCase):
         # route that its netlist leaves unconnected, is an empty reference net, and the layout
         # holds only the pin's unlabelled Metal2 (LVS reads 36/0, the pin text is on 36/10).
         self.assertEqual(report["counts"]["devices"], dict(layout=9412, reference=9412, matched=9412))
-        self.assertEqual(report["counts"]["nets"], dict(layout=4178, reference=4179, matched=4178))
+        self.assertEqual(report["counts"]["nets"], dict(layout=4177, reference=4178, matched=4177))
         self.assertEqual(report["counts"]["pins"], dict(layout=16, reference=16, matched=16))
         paired = {(e["layout"], e["reference"]) for e in report["net_correspondence"]}
+        # bd_detect is tied to VSS (#946), so the reference has no net of that name
         for net in ("BD_DETECT", "PUMP_EN", "PUMP_READY"):
-            self.assertEqual(any(reference == net for _, reference in paired), net != "PUMP_READY", net)
+            self.assertEqual(any(reference == net for _, reference in paired), net == "PUMP_EN", net)
         anchors = next(m for m in report["mismatches"] if m["category"] == "topology.top_level_pins_anchored")
         self.assertCountEqual(anchors["details"]["pins"], BOUNDARY_PINS)
         self.assertFalse(report["options"]["ignore_mos_bulk"])
         self.assertEqual(report["body_verification"]["status"], "verified")
+
+    def test_every_reference_top_ties_the_macro_bd_detect_to_digital_vss(self):
+        text = (DEMO / "reference.spice").read_text()
+        for top, macro in (("demo_top", "antifuse_digital_top"), ("demo_top_digital", "antifuse_digital_top"),
+                           ("demo_top_analog", "digital_n3__antifuse_digital_top")):
+            ports = subckt(text, macro)
+            *nets, callee = instance(subckt_body(text, top), "XDIGITAL")
+            self.assertEqual((callee, len(nets)), (macro, len(ports)), top)
+            self.assertEqual(dict(zip(ports, nets))["bd_detect"], "VSS", top)
 
     def test_committed_reports_match_on_this_stream_and_reference(self):
         d, a = self.digital_report, self.analog_report
@@ -664,8 +675,8 @@ class IntendedTopLvsTests(unittest.TestCase):
         # at transistor level the macro's unconnected PUMP_READY port leaves one reference net
         # unpaired (see the complete request), which the analog diagnostic's box pins pair
         for report, spec, top, devices, layout_nets, reference_nets, pins, boxes in (
-            (d, self.digital, "DEMO_TOP_DIGITAL", 9302, 4125, 4126, 16, {"legs__demo_legs": 9, "array_3x3__array_3x3": 11}),
-            (a, self.analog, "DEMO_TOP_ANALOG", 110, 87, 87, 14, {"digital_n3__antifuse_digital_top": 26}),
+            (d, self.digital, "DEMO_TOP_DIGITAL", 9302, 4124, 4125, 16, {"legs__demo_legs": 9, "array_3x3__array_3x3": 11}),
+            (a, self.analog, "DEMO_TOP_ANALOG", 110, 86, 86, 14, {"digital_n3__antifuse_digital_top": 26}),
         ):
             self.assertEqual((report["status"], report["error_count"], report["mismatch_count"] > 0), ("match", 0, True), top)
             self.assertEqual(report["reference_top"], top)
@@ -728,7 +739,7 @@ class IntendedTopLvsTests(unittest.TestCase):
             {
                 "removed_groups": [
                     ["array_3x3.PLG_I", "array_3x3.VSS", "boundary.VSS_ANALOG", "legs.VSS"],
-                    ["boundary.VSS", "digital_n3.VSS"],
+                    ["boundary.VSS", "digital_n3.VSS", "digital_n3.bd_detect"],
                 ],
                 "added_groups": [
                     [
@@ -737,6 +748,7 @@ class IntendedTopLvsTests(unittest.TestCase):
                         "boundary.VSS",
                         "boundary.VSS_ANALOG",
                         "digital_n3.VSS",
+                        "digital_n3.bd_detect",
                         "legs.VSS",
                     ]
                 ],

@@ -1773,7 +1773,7 @@ XPR_2_I PL_2_I WL_2_I PLG_I VSS pg_n06
 .ends
 * Intended demo boundary. The host connects its pad drivers and supplies here.
 .subckt demo_top SCLK CS_N MOSI MISO MISO_OE CLK RST_N VDD VSS VPP VDDH_I VCLAMP IREF LEG_VDD VDDL VSS_ANALOG
-XDIGITAL bd_detect busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS antifuse_digital_top
+XDIGITAL VSS busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS antifuse_digital_top
 XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in demo_legs
 XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3
 .ends
@@ -1787,12 +1787,12 @@ XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col
 .subckt array_3x3__array_3x3 RSEL_0 RSEL_1 RSEL_2 CSEL_0 CSEL_1 CSEL_2 BLG_I PLG_I VDDH_I VDDL VSS
 .ends
 .subckt demo_top_digital SCLK CS_N MOSI MISO MISO_OE CLK RST_N VDD VSS VPP VDDH_I VCLAMP IREF LEG_VDD VDDL VSS_ANALOG
-XDIGITAL bd_detect busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS antifuse_digital_top
+XDIGITAL VSS busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS antifuse_digital_top
 XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in legs__demo_legs
 XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3__array_3x3
 .ends
 .subckt demo_top_analog SCLK CS_N MOSI MISO MISO_OE CLK RST_N VPP VDDH_I VCLAMP IREF LEG_VDD VDDL VSS_ANALOG
-XDIGITAL bd_detect busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS digital_n3__antifuse_digital_top
+XDIGITAL VSS busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS digital_n3__antifuse_digital_top
 XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in demo_legs
 XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG array_3x3
 .ends
