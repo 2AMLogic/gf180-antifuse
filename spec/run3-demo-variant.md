@@ -47,7 +47,9 @@ working program/read path.** The pre-1 nm extracted BL-driven baseline failed
 to program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
 full-pitch pads is 0.262849 mm² using the routed pre-A2 N=32 digital macro and
 0.292656 mm² using the placed post-A2 N=3 macro. Both are over the comparison
-figure, by 12,849 and 42,656 µm², before omitted circuitry and routing. A commitment requires a verified operating
+figure, by 12,849 and 42,656 µm², before omitted circuitry and routing. A
+[denser N=3 trial](#denser-n3-floorplan-trial-1019), not placed in the demo,
+models 0.240681 mm² with four full-pitch pads. A commitment requires a verified operating
 point and a costed placement for that design.
 [Routed program and read results](../sim/demo-legs-post-layout/records/20261201-050946-de604aa.md)
 
@@ -295,9 +297,9 @@ redesign, independent bias circuitry if needed, or detailed routing. Both macro
 estimates assume selector repacking, the present legs footprint and each
 route's own P&R floorplan density. The N=3 macro is placed at 42.253 %
 utilization (`rtl/pnr/n3/a2`, 35 % target), and the compact core's width and
-height each follow its side µm for µm. A denser re-floorplan has not been run,
-so the N=3 misses are not settled for another floorplan under either pad
-convention; the four-pad LEF row is only 2,056 µm² over. Holding the route's
+height each follow its side µm for µm. The
+[denser trial](#denser-n3-floorplan-trial-1019) below changes three of the four
+N=3 results; the four-pad LEF row is only 2,056 µm² over as placed. Holding the route's
 26,891 µm² cell area and its 11 µm die margin per side, the sizing model puts
 each N=3 row within 0.25 mm² only as follows:
 
@@ -308,12 +310,74 @@ each N=3 row within 0.25 mm² only as follows:
 | 5 pads, LEF cell footprint | 236 µm | 58.7 % |
 | 5 pads, full ring pitch | 150 µm | above 100 % (not reachable at this cell area) |
 
-These are model arithmetic, not routed results: no run shows that any higher
-density routes or meets timing. Final area,
+This table is model arithmetic; the routed densities are in the trial below.
+Final area,
 disturb margin and electrical compliance at 8 V remain open.
 [Integrated slice](../sim/integrated-transition/README.md) ·
 [Program bias study](program-bias-scheme-proposed-decision.md) ·
 [Analog legs](leg-design-record.md)
+
+### Denser N=3 floorplan trial (#1019)
+
+The same nine-bit post-A2 netlist (`rtl/synth/n3/a2`) was placed and routed at
+higher utilization targets. The only request changes from the baseline
+(`rtl/pnr/n3/a2`: 35 % target, placement density 0.6, the default) are the two
+settings in the table. Core margin (10 µm), 50 ns clock, 6 ns setup-repair
+margin, power grid, tap pitch and seed are unchanged. All four runs used
+OpenROAD `26Q3-1510-g6cb3f2b704`, klayout-tools `e2e4ae09` and `gf180mcuD`
+`open_pdks f6eeac7d`. The committed baseline route used OpenROAD
+`26Q4-1310-g98c6045c72`, so its request was re-run (`a2_u35`): same die, with
+42.470 % final utilization against 42.253 % and 3.919 ns against 4.925 ns of
+P&R setup slack. Every run reached the `route` stage.
+
+```sh
+rtl/pnr/n3/run_density_trials.sh
+```
+
+| Run (`rtl/pnr/n3/`) | Target / placement density | Die side (µm) | Die area (µm²) | Final utilization | P&R setup / hold slack (ns) | Route DRC / antenna |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| `a2` (committed baseline) | 35 % / 0.6 | 274.28 | 75,229.5 | 42.253 % | +4.925 / +0.332 | 0 / 0 |
+| `a2_u35` (baseline re-run) | 35 % / 0.6 | 274.28 | 75,229.5 | 42.470 % | +3.919 / +0.331 | 0 / 0 |
+| `a2_u50` | 50 % / 0.6 | 232.745 | 54,170.2 | 59.222 % | +3.038 / +0.331 | 0 / 0 |
+| `a2_u60` | 60 % / 0.75 | 214.21 | 45,885.9 | 69.293 % | +3.163 / +0.335 | 0 / 0 |
+| `a2_u70` | 70 % / 0.88 | 199.805 | 39,922.0 | 82.035 % | +1.412 / +0.332 | 0 / 0 |
+
+Each run reports no setup or hold violations over its 15 STA corners. These are
+the P&R flow's ideal-clock timing figures on estimated parasitics. No trial has
+SPEF-annotated STA (`rtl/sta`), propagated-clock STA or gate-level simulation.
+The `a2_u70` stream is also clean in `klt drc --deck gf180mcu` and matches in
+LVS, power connectivity included
+([P&R report](../rtl/pnr/n3/a2_u70/antifuse_digital_top.pnr.report.json) ·
+[DRC](../rtl/pnr/n3/a2_u70/antifuse_digital_top.drc.json) ·
+[LVS](../rtl/pnr/n3/a2_u70/antifuse_digital_top.lvs.report.json)). The other
+trials keep their request and report only, with no separate DRC or LVS.
+
+With the `a2_u70` GDS bbox as the digital footprint (rounded up to 200 µm), the
+compact PL-driven core is **329 × 289 µm (95,081 µm²)**, 51,975 µm² smaller
+than with the placed macro. Gaps are against 250,000 µm²:
+
+| Dedicated pads | Pad convention | Total (µm²) | Gap (µm², positive fits) | Result |
+| ---: | --- | ---: | ---: | --- |
+| 4 | Full ring pitch | 240,681 | +9,319 | fits |
+| 4 | LEF footprint | 200,081 | +49,919 | fits |
+| 5 | Full ring pitch | 277,081 | −27,081 | **over** |
+| 5 | LEF footprint | 226,331 | +23,669 | fits |
+
+The same arithmetic on the other trial dies gives the following gaps, so the
+four-pad full-pitch row needs the densest of these runs:
+
+| Trial die | 4 pads, full pitch | 4 pads, LEF | 5 pads, full pitch | 5 pads, LEF |
+| --- | ---: | ---: | ---: | ---: |
+| `a2_u50` | −12,164 | +28,436 | −48,564 | +2,186 |
+| `a2_u60` | −176 | +40,424 | −36,576 | +14,174 |
+
+These remain **unplaced model estimates**: only the digital macro is routed.
+They assume selector repacking and exclude the shared high-side switch and
+shifter redesign, ballast changes, independent bias circuitry and detailed
+routing (including chip-level routing to the denser macro). The margins above
+must also absorb those. The placed BL-driven baseline (`layout/demo_top`,
+486 × 521 µm core) still uses the 35 % macro and its totals are unchanged.
+[Sizing report](run3-demo-sizing.json) (`N=3 dense trial`)
 
 | Coverage | Earlier quarter-slot proposal | 3 × 3 SPI demo |
 | --- | --- | --- |

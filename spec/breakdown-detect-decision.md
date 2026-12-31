@@ -518,8 +518,10 @@ the stream is not to be fabricated without it.
 full-pitch pads, the compact estimate on the placed post-A2 N = 3 macro is
 already 42,656 µm² over 0.25 mm², before omitted circuitry and routing
 (`spec/run3-demo-variant.md`), so there is no room for the block on the compact
-demo as this macro is placed today (42.253 % P&R utilization; a denser
-re-floorplan has not been run). A fifth pad site costs 104 x 350 µm =
+demo as this macro is placed today (42.253 % P&R utilization). A denser
+trial that the demo does not place (#1019, `spec/run3-demo-variant.md`) leaves
+9,319 µm² in that four-pad estimate, less than the block's 15,000 µm² bound,
+before omitted circuitry and routing. A fifth pad site costs 104 x 350 µm =
 36,400 µm² at full pitch (the N = 3 five-pad estimate there is 79,056 µm² over
 0.25 mm²). On that die, with the digital `VSS` tie of #946 installed, a pulse
 launched with capture enabled (`TTB_CTRL.TTB_EN` = 1) and run to completion

@@ -328,6 +328,29 @@ class DemoSizing(unittest.TestCase):
                 f"`{area / 1e6:.6f} mm²` ({margin:,} µm² over)", pad_allocation
             )
 
+    def test_dense_trial_rows_match_the_record(self):
+        dense = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
+        ]["N=3 dense trial"]
+        self.assertEqual(
+            dense["digital_gds"], "rtl/pnr/n3/a2_u70/antifuse_digital_top.gds"
+        )
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        w, h = dense["core_outline_um"]
+        self.assertIn(f"**{w} × {h} µm ({dense['core_area_um2']:,} µm²)**", record)
+        for count, key in ((4, "four_pads"), (5, "five_pads")):
+            for basis, label in (
+                ("full_pitch", "Full ring pitch"),
+                ("lef_cell", "LEF footprint"),
+            ):
+                margin = dense[key][f"{basis}_margin_um2"]
+                sign, verdict = ("+", "fits") if margin >= 0 else ("−", "**over**")
+                self.assertIn(
+                    f"| {count} | {label} | {dense[key][f'{basis}_total_um2']:,} | "
+                    f"{sign}{abs(margin):,} | {verdict} |",
+                    record,
+                )
+
     def test_provenance_pins_and_input_hashes(self):
         prov = self.report["provenance"]
         self.assertEqual(prov["schema_version"], 1)
@@ -351,6 +374,8 @@ class DemoSizing(unittest.TestCase):
                 "pass_gate",
                 "digital",
                 "digital_n3",
+                "digital_n3_dense",
+                "dense_pnr_report",
                 "demo_legs",
                 "pnr_report",
                 "economy_report",
