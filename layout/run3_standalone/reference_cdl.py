@@ -124,15 +124,15 @@ def translate_analog_spice_to_cdl(text: str) -> str:
 def build_variant_cdl(variant: str, array_ref_text: str, pad_meta: dict) -> str:
     """Emit the complete chip-level native CDL for ``variant`` (56 pads + digital + legs + array)."""
     if variant == "array_32x32":
-        pnr_dir = ROOT / "rtl/pnr"
+        pnr_dir = ROOT / cfg.DIGITAL_N32_DIR
         array_subckt = "array_32x32"
         n_rows, n_cols = 32, 32
     elif variant == "region_i":
-        pnr_dir = ROOT / "rtl/pnr"
+        pnr_dir = ROOT / cfg.DIGITAL_N32_DIR
         array_subckt = "array_region_i_addressed"
         n_rows, n_cols = 32, 11
     elif variant == "demo_top":
-        pnr_dir = ROOT / "rtl/pnr/n3"
+        pnr_dir = ROOT / cfg.DIGITAL_N3_DIR
         array_subckt = "array_3x3"
         n_rows, n_cols = 3, 3
     else:
@@ -236,6 +236,8 @@ def build_variant_cdl(variant: str, array_ref_text: str, pad_meta: dict) -> str:
         "VDD": "VDD",
         "VSS": "VSS",
     }
+    for pin in cfg.DIGITAL_TIED_LOW:
+        dig_map[pin] = "VSS"
     for i in range(n_rows):
         dig_map[f"row_onehot[{i}]"] = f"RSEL_{i}"
     for i in range(n_cols):

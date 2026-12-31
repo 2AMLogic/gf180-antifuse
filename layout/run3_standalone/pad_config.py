@@ -46,6 +46,14 @@ TEMPLATE_DEFAULT_COUNTS = {
     ),
 }
 
+# Routed digital macro builds (post-A2, with the ``bd_detect`` capture input).
+# The GDS placed on the die and the netlist in the reference CDL both come from here.
+DIGITAL_N32_DIR = "rtl/pnr/a2"
+DIGITAL_N3_DIR = "rtl/pnr/n3/a2"
+# Macro inputs with no on-die source on this frame, tied to digital VSS so no
+# gate floats: the breakdown front end (#818) and the on-die pump are absent.
+DIGITAL_TIED_LOW = ("bd_detect", "pump_ready")
+
 # Fixed core placement coordinates (um) shared across all three variants.
 DIGITAL_ORIGIN_UM = (540.0, 620.0)
 LEGS_ORIGIN_UM = (760.0, 960.0)
@@ -254,7 +262,7 @@ PADS: tuple[PadSpec, ...] = (
     PadSpec("W10", "WEST", 10, "bidir[27].pad", "bi_24t", "bi_24t", "SPARE_W10", "spare", "spare", NONE,
             "Unused template bidirectional pad kept for default CoB bonding; control pins tied idle to VSS."),
     PadSpec("W11", "WEST", 11, "inputs[3].pad", "in_c", "in_c", "PUMP_READY_RSVD", "input", "reserved_pump", NONE,
-            "Reserved on-die charge-pump ready input (committed routed digital macros omit pump_ready); PU/PD tied to VSS."),
+            "Reserved on-die charge-pump ready input (the pad is not connected to the digital macro, whose pump_ready is tied low on die); PU/PD tied to VSS."),
     PadSpec("W12", "WEST", 12, "inputs[2].pad", "in_c", "in_c", "MOSI", "input", "digital", ALL,
             "SPI mode 0 data in, MSB first, routed to digital.mosi."),
     PadSpec("W13", "WEST", 13, "vss_pads[0].pad", "dvss", "dvss", "VSS_0", "ground", "power", ALL,

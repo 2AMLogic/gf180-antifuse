@@ -98,13 +98,15 @@ def physical_probe(variant: str) -> dict:
     # Build hierarchical M2..M5 + Via2..Via4 connectivity graph via DeepShapeStore
     # (~6 s per full 1936 x 2531 um die vs ~160 s flat).
     store = db.DeepShapeStore()
-    _, _, island = metal_stack_graph(ly, top, store=store, first=M2)
+    graph, conductors, _ = metal_stack_graph(ly, top, store=store, first=M2)
 
     def net_at(layer: int, x: float, y: float):
-        try:
-            return island(layer, db.DPoint(x, y))
-        except ValueError:
-            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}") from None
+        net = graph.probe_net(conductors[layer], db.DPoint(x, y))
+        if net is None:
+            raise ValueError(f"No metal on layer {layer} at ({x}, {y}) in {variant}")
+        # Cluster ids are unique only within one circuit: a net wholly inside a
+        # placed block (the open pump_en pin) would otherwise alias a top net.
+        return net.circuit().name, net.cluster_id
 
     array_name = {"array_32x32": "array_32x32", "region_i": "array_region_i_addressed", "demo_top": "array_3x3"}[variant]
     n_rows, n_cols = {"array_32x32": (32, 32), "region_i": (32, 11), "demo_top": (3, 3)}[variant]
@@ -135,7 +137,10 @@ def physical_probe(variant: str) -> dict:
             (M2, *pad_pin("VSS_0", "DVSS")),
             (M2, *pad_pin("MISO", "SL")),
             (M2, *pad_pin("SPARE_W0", "OE")),
+            *((M2, *cell_pin_pt("antifuse_digital_top", M2, pin)) for pin in cfg.DIGITAL_TIED_LOW),
         ],
+        # Left open on this frame (no on-die pump); listed so a short to it is caught.
+        "PUMP_EN": [(M2, *cell_pin_pt("antifuse_digital_top", M2, "pump_en"))],
         "CLK": [(M2, *pad_pin("CLK", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "clk"))],
         "RST_N": [(M2, *pad_pin("RST_N", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "rst_n"))],
         "SCLK": [(M2, *pad_pin("SCLK", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "sclk"))],
