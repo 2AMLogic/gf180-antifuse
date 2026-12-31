@@ -519,9 +519,14 @@ full-pitch pads, the compact estimate on the placed post-A2 N = 3 macro is
 already 42,656 µm² over 0.25 mm², before omitted circuitry and routing
 (`spec/run3-demo-variant.md`), so there is no room for the block on the compact
 demo as this macro is placed today (42.253 % P&R utilization). A denser
-trial that the demo does not place (#1019, `spec/run3-demo-variant.md`) leaves
-9,319 µm² in that four-pad estimate, less than the block's 15,000 µm² bound,
-before omitted circuitry and routing. A fifth pad site costs 104 x 350 µm =
+trial that the demo does not place (#1019, `spec/run3-demo-variant.md`) does
+not settle this. The block brings one output pad (section 7), so the five-pad
+rows apply. On that die the five-pad estimate is 27,081 µm² over 0.25 mm² with
+full-pitch pads, but 23,669 µm² under it with LEF-footprint pads, which is
+8,669 µm² more than the block's 15,000 µm² bound before omitted circuitry and
+routing. "No room" on the dense die therefore depends on charging pads at full
+ring pitch. For the placed macro it holds under either convention (the LEF
+five-pad estimate is 28,306 µm² over). A fifth pad site costs 104 x 350 µm =
 36,400 µm² at full pitch (the N = 3 five-pad estimate there is 79,056 µm² over
 0.25 mm²). On that die, with `bd_detect` tied to digital `VSS`, a pulse
 launched with capture enabled (`TTB_CTRL.TTB_EN` = 1) and run to completion

@@ -851,6 +851,10 @@ in-flow estimate at `ss_125C_1v62` (+4.925 ns) is 2.495 ns optimistic against
 the SPEF-annotated +2.430 ns. Propagated-clock STA and gate-level simulation of
 this route have not been run.
 
+The 70 % density trial of this macro (issue #1019, `pnr/n3/a2_u70/`, placed by
+no top) is timed the same way by `rtl/sta/run_sta.sh --n3 --a2_u70`, into
+`sta/n3/a2_u70/`; `spec/run3-demo-variant.md` states its result.
+
 ## A2: the post-A2 route (issue #857)
 
 The route under `pnr/` and the STA under `sta/` above are the pre-#639,

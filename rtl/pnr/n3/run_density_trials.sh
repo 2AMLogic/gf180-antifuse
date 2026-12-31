@@ -5,6 +5,8 @@
 # baseline request, re-run on the same OpenROAD build as the trials). The
 # densest, a2_u70, also keeps its routed streams, DRC and LVS.
 # The baseline under rtl/pnr/n3/a2 is not touched.
+# A record of commands run by hand: syntax-checked, not executed end to end.
+# Running it overwrites the committed reports and streams.
 #   rtl/pnr/n3/run_density_trials.sh        from anywhere in the repo
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
@@ -20,6 +22,7 @@ for u in 35 50 60 70; do
   python3 -I rtl/scrub_report_paths.py "$d/$T.pnr.report.json"
   $PNR env-provenance lint-envelope "$d/$T.pnr.report.json"
 done
+d=rtl/pnr/n3/a2_u70
 s=$d/.klt/place-and-route
 cp "$s/$T.gds" "$d/$T.gds"
 cp "$s/$T.def" "$d/$T.def"

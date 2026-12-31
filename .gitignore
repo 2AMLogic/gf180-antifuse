@@ -141,3 +141,4 @@ verification/cocotb/.klt/
 
 # Local squad tool state
 .squad/
+rtl/sta/n3/a2_u70/.klt/

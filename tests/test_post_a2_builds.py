@@ -50,6 +50,20 @@ class PostA2BuildsTests(unittest.TestCase):
         for c in report["corners"]:
             self.assertEqual((c["setup_violation_count"], c["hold_violation_count"]), (0, 0), c["corner"])
 
+    def test_dense_trial_sta_is_cut_from_its_route_and_meets_50_ns(self):
+        sums = (ROOT / "rtl/sta/n3/a2_u70/inputs.sha256").read_text().split()
+        for expected, path in zip(sums[::2], sums[1::2]):
+            self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
+        self.assertIn("rtl/pnr/n3/a2_u70/antifuse_digital_top.gds", sums)
+        report = load(f"rtl/sta/n3/a2_u70/{TOP}.sta.report.json")
+        self.assertEqual(len(report["corners"]), 15)
+        for c in report["corners"]:
+            self.assertEqual((c["setup_violation_count"], c["hold_violation_count"]), (0, 0), c["corner"])
+        # spec/run3-demo-variant.md quotes the binding corner.
+        worst = min(report["corners"], key=lambda c: c["worst_slack_ns"])
+        self.assertEqual((worst["corner"], round(worst["worst_slack_ns"], 3)), ("ss_125C_1v62", 1.264))
+        self.assertIn("+1.264 ns at `ss_125C_1v62`", (ROOT / "spec/run3-demo-variant.md").read_text())
+
     def test_bd_detect_reaches_the_capture_synchronizer(self):
         for build, (pnr, _, _) in BUILDS.items():
             with self.subTest(build=build), contextlib.redirect_stdout(io.StringIO()):

@@ -330,9 +330,8 @@ OpenROAD `26Q3-1510-g6cb3f2b704`, klayout-tools `e2e4ae09` and `gf180mcuD`
 42.470 % final utilization against 42.253 % and 3.919 ns against 4.925 ns of
 P&R setup slack. Every run reached the `route` stage.
 
-```sh
-rtl/pnr/n3/run_density_trials.sh
-```
+`rtl/pnr/n3/run_density_trials.sh` records the commands. They were run by
+hand, and the script has not been executed end to end.
 
 | Run (`rtl/pnr/n3/`) | Target / placement density | Die side (µm) | Die area (µm²) | Final utilization | P&R setup / hold slack (ns) | Route DRC / antenna |
 | --- | --- | ---: | ---: | ---: | --- | --- |
@@ -342,15 +341,27 @@ rtl/pnr/n3/run_density_trials.sh
 | `a2_u60` | 60 % / 0.75 | 214.21 | 45,885.9 | 69.293 % | +3.163 / +0.335 | 0 / 0 |
 | `a2_u70` | 70 % / 0.88 | 199.805 | 39,922.0 | 82.035 % | +1.412 / +0.332 | 0 / 0 |
 
-Each run reports no setup or hold violations over its 15 STA corners. These are
-the P&R flow's ideal-clock timing figures on estimated parasitics. No trial has
-SPEF-annotated STA (`rtl/sta`), propagated-clock STA or gate-level simulation.
+Each run reports no setup or hold violations over its 15 STA corners. The
+table's slacks are the P&R flow's ideal-clock figures on estimated parasitics.
+The `a2_u70` route, which the area figures below use, also has SPEF-annotated,
+ideal-clock STA ([`rtl/sta/n3/a2_u70`](../rtl/sta/n3/a2_u70/antifuse_digital_top.sta.report.json),
+`rtl/sta/run_sta.sh --n3 --a2_u70`). It meets setup and hold at all 15 corners
+at 50 ns, with all 810 design nets annotated and five first-stage synchronizer
+endpoints unconstrained. Tightest setup slack is +1.264 ns at `ss_125C_1v62`
+(1.166 ns less than the placed route's +2.430 ns under SPEF, 0.148 ns less
+than its own P&R figure); tightest hold slack is +0.336 ns at `ff_n40C_5v50`.
+`a2_u50` and `a2_u60` have no SPEF STA. No trial has propagated-clock STA or
+gate-level simulation.
+
 The `a2_u70` stream is also clean in `klt drc --deck gf180mcu` and matches in
 LVS, power connectivity included
 ([P&R report](../rtl/pnr/n3/a2_u70/antifuse_digital_top.pnr.report.json) ·
 [DRC](../rtl/pnr/n3/a2_u70/antifuse_digital_top.drc.json) ·
-[LVS](../rtl/pnr/n3/a2_u70/antifuse_digital_top.lvs.report.json)). The other
-trials keep their request and report only, with no separate DRC or LVS.
+[LVS](../rtl/pnr/n3/a2_u70/antifuse_digital_top.lvs.report.json)). The DRC
+verdict covers the rules that deck ran, not the full foundry rule set: its
+report lists 42 skipped rules, 97 unmodeled rules and seven drawn layers with
+no rule (`0/0`, `21/10`, `34/10`, `36/10`, `63/63`, `81/10`, `204/10`). The
+other trials keep their request and report only, with no separate DRC or LVS.
 
 With the `a2_u70` GDS bbox as the digital footprint (rounded up to 200 µm), the
 compact PL-driven core is **329 × 289 µm (95,081 µm²)**, 51,975 µm² smaller
@@ -364,7 +375,8 @@ than with the placed macro. Gaps are against 250,000 µm²:
 | 5 | LEF footprint | 226,331 | +23,669 | fits |
 
 The same arithmetic on the other trial dies gives the following gaps, so the
-four-pad full-pitch row needs the densest of these runs:
+four-pad full-pitch row needs the densest of these runs (`a2_u35` is omitted
+because its die, and so its gaps, are the placed macro's):
 
 | Trial die | 4 pads, full pitch | 4 pads, LEF | 5 pads, full pitch | 5 pads, LEF |
 | --- | ---: | ---: | ---: | ---: |
