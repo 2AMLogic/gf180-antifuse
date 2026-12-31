@@ -223,6 +223,67 @@ class DemoSizing(unittest.TestCase):
                 area = c["core_area_um2"] + four_cells
                 self.assertIn(f"{area / 1e6:.6f} mm²", record)
 
+    def test_no_headroom_conclusions_name_the_placed_density(self):
+        """The compact core tracks the macro bbox, so "no room" holds only for
+        the placed route's floorplan; both records must say so."""
+        route = ROOT / "rtl/pnr/n3/a2/antifuse_digital_top.pnr"
+        placed = json.loads(Path(f"{route}.report.json").read_text())["utilization_pct"]
+        target = json.loads(Path(f"{route}.json").read_text())["floorplan"]["utilization_pct"]
+        margin = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
+        ]["N=3"]["four_pads"]["lef_cell_margin_um2"]
+        variant, detect = (
+            " ".join((ROOT / f"spec/{name}.md").read_text().split())
+            for name in ("run3-demo-variant", "breakdown-detect-decision")
+        )
+        self.assertIn("At the placed route's floorplan, no headroom remains", variant)
+        self.assertIn(
+            f"placed at {placed} % utilization (`rtl/pnr/n3/a2`, {target} % target)",
+            variant,
+        )
+        self.assertIn(f"four-pad LEF row is only {-margin:,} µm² over", variant)
+        self.assertIn(
+            "no room for the block on the compact demo as this macro is placed today "
+            f"({placed} % P&R utilization",
+            detect,
+        )
+
+    def test_density_needed_for_each_compact_n3_row(self):
+        """Both pad conventions' misses depend on the placed density; the
+        record names the macro side and utilization each row would need."""
+        route = ROOT / "rtl/pnr/n3/a2/antifuse_digital_top.pnr"
+        pnr = json.loads(Path(f"{route}.report.json").read_text())
+        cell = pnr["core_area_um2"] * pnr["utilization_pct"] / 100
+        die_side = pnr["die_area_um2"] ** 0.5
+        margin = (die_side - pnr["core_area_um2"] ** 0.5) / 2
+        masters = dict(self.report["measured_gds_bbox_wh_um"])
+        variant = " ".join((ROOT / "spec/run3-demo-variant.md").read_text().split())
+        self.assertIn(
+            f"{cell:,.0f} µm² cell area and its {margin:.0f} µm die margin", variant
+        )
+
+        def fits(side, pads, total):
+            masters["digital_n3"] = [side, side]
+            estimate = sdv.pl_driven_10v_placement(
+                sdv.TARGET_N, masters, "digital_n3"
+            )
+            return estimate[pads][total] >= 0
+
+        for pads, total, label in (
+            ("four_pads", "lef_cell_margin_um2", "4 pads, LEF cell footprint"),
+            ("four_pads", "full_pitch_margin_um2", "4 pads, full ring pitch"),
+            ("five_pads", "lef_cell_margin_um2", "5 pads, LEF cell footprint"),
+            ("five_pads", "full_pitch_margin_um2", "5 pads, full ring pitch"),
+        ):
+            side = max(s for s in range(100, 400) if fits(s, pads, total))
+            needed = 100 * cell / (side - 2 * margin) ** 2
+            density = (
+                f"{needed:.1f} %"
+                if needed <= 100
+                else "above 100 % (not reachable at this cell area)"
+            )
+            self.assertIn(f"| {label} | {side} µm | {density} |", variant)
+
     def test_program_path_pad_budget_sensitivity(self):
         variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
             "by_digital_macro"
@@ -234,7 +295,7 @@ class DemoSizing(unittest.TestCase):
         pads = self.report["demo_pads"]
         for macro, gds, outline, four_pad_margin in (
             ("N=32", "rtl/pnr/antifuse_digital_top.gds", [363, 323], -12849),
-            ("N=3", "rtl/pnr/n3/antifuse_digital_top.gds", [341, 301], 1759),
+            ("N=3", "rtl/pnr/n3/a2/antifuse_digital_top.gds", [404, 364], -42656),
         ):
             with self.subTest(macro=macro):
                 estimate = variants[macro]
@@ -245,7 +306,8 @@ class DemoSizing(unittest.TestCase):
                     estimate["four_pads"]["full_pitch_margin_um2"], four_pad_margin
                 )
                 for count, key in ((4, "four_pads"), (5, "five_pads")):
-                    cells = [macro, str(count)]
+                    route = {"N=32": "pre-A2", "N=3": "post-A2"}[macro]
+                    cells = [macro, route, str(count)]
                     for basis, dimensions in (
                         ("full_pitch", pads["charged_site_um"]),
                         ("lef_cell", pads["lef_cell_um"]),

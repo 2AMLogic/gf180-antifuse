@@ -46,11 +46,10 @@ ERC = ["erc", "demo_top.gds", "supplies.json", "--top", "demo_top",
        "--pdk", "gf180mcu", "--deck", "gf180mcu", "--format", "json"]
 NWELL, DNWELL, DUALGATE, COMP, NPLUS, CONTACT = (21, 0), (12, 0), (55, 0), (22, 0), (32, 0), (33, 0)
 GUARD_TIE, VPP_TIE, VDD_TIE = "psub_guard_ring_vss_analog", "legs_nwell_vpp", "digital_nwell_vdd"
-STRAP_CUT_UM = [104.5, 81.5, 105.5, 89.0]
+PAD_TABLE = HERE / "pad_table.json"
 STRAP_LAYERS = ((35, 0), (36, 0), (38, 0), (40, 0), (41, 0), (42, 0), (46, 0), (81, 0))
 STRAP_SHAPES = 9
-LEGS_BOX_UM = [39.0, 5.0, 182.92, 73.8]
-VPP_WELLS, DIGITAL_ROWS = 3, 24
+VPP_WELLS, DIGITAL_ROWS = 3, 32
 FINDING_KEYS = ("rule", "net", "layer", "bbox", "description")
 
 
@@ -79,13 +78,27 @@ def declared_tie(spec: dict, name: str) -> dict:
     return next(tie for tie in spec["ties"] if tie["name"] == name)
 
 
-def nwell_classes(layout, top) -> tuple[list, list]:
+def legs_box(spec: dict) -> list:
+    """The legs' asserted footprint: the first region the spec ties to the analog return."""
+    return declared_tie(spec, "psub_analog_blocks_vss_analog")["well_boxes"][0]
+
+
+def strap_cut(spec: dict) -> list:
+    """A box around the strap column: from inside the analog return's Metal5 run (the pad
+    table's ``digital_isolation.strap_um``) up through the ring's south edge, the first
+    asserted stripe."""
+    strap_x, return_y = json.loads(PAD_TABLE.read_text())["digital_isolation"]["strap_um"]
+    _, _, _, y1 = declared_tie(spec, GUARD_TIE)["well_boxes"][0]
+    return [strap_x - 0.5, return_y - 0.25, strap_x + 0.5, y1 + 0.2]
+
+
+def nwell_classes(layout, top, legs_box_um: list) -> tuple[list, list]:
     """The digital N-well rows (Nwell shapes touching DNWELL) and the spec's VPP class (Nwell
     shapes inside the legs footprint, outside DNWELL, touching Dualgate), as merged polygons."""
     from klayout import db
 
     dnwell, dualgate = merged(layout, top, DNWELL), merged(layout, top, DUALGATE)
-    legs = db.Region(um_box(layout, LEGS_BOX_UM))
+    legs = db.Region(um_box(layout, legs_box_um))
     vpp, digital = [], []
     for polygon in merged(layout, top, NWELL).each():
         shape = db.Region(polygon)
@@ -104,7 +117,8 @@ def cut_guard_strap(layout, spec) -> tuple[str, list[dict]]:
 
     tie = declared_tie(spec, GUARD_TIE)
     expected = [missing_tie(tie["net"], tie["name"], um_box(layout, box)) for box in tie["well_boxes"]]
-    cut = db.Region(um_box(layout, STRAP_CUT_UM))
+    strap_cut_um = strap_cut(spec)
+    cut = db.Region(um_box(layout, strap_cut_um))
     top = layout.top_cell()
     removed = 0
     for layer in STRAP_LAYERS:
@@ -116,7 +130,7 @@ def cut_guard_strap(layout, spec) -> tuple[str, list[dict]]:
     if removed != STRAP_SHAPES:
         raise SystemExit(f"strap cut removed {removed} shapes, expected the {STRAP_SHAPES} of the via stack and stub")
     layers = ", ".join(f"{layer}/{purpose}" for layer, purpose in STRAP_LAYERS)
-    return f"top-cell shapes on {layers} inside {STRAP_CUT_UM} um", expected
+    return f"top-cell shapes on {layers} inside {strap_cut_um} um", expected
 
 
 def open_taps(layout, spec, tie_name: str, wells: list, what: str) -> tuple[str, list[dict]]:
@@ -140,12 +154,12 @@ def open_taps(layout, spec, tie_name: str, wells: list, what: str) -> tuple[str,
 
 
 def open_vpp_taps(layout, spec) -> tuple[str, list[dict]]:
-    vpp, _ = nwell_classes(layout, layout.top_cell())
+    vpp, _ = nwell_classes(layout, layout.top_cell(), legs_box(spec))
     return open_taps(layout, spec, VPP_TIE, vpp, "the three legs_nwell_vpp wells")
 
 
 def open_vdd_row_taps(layout, spec) -> tuple[str, list[dict]]:
-    _, digital = nwell_classes(layout, layout.top_cell())
+    _, digital = nwell_classes(layout, layout.top_cell(), legs_box(spec))
     row = max(digital, key=lambda polygon: polygon.bbox().top)
     return open_taps(layout, spec, VDD_TIE, [row], "the topmost digital N-well row")
 

@@ -40,7 +40,7 @@ def supply_integration(pl: dict, masters: dict, dedicated_count: int, shared_cou
     """Same-leg-topology external-vs-pump area/pad comparison and #636 handoff (#639).
 
     Every row holds the committed BL-driven leg topology and measured core
-    (423 x 521 um = 220,383 um^2) fixed so pad and pump deltas never mix leg
+    (486 x 521 um = 253,206 um^2) fixed so pad and pump deltas never mix leg
     topologies. F1 retains the bonded VPP site and saves zero pads; pad removal
     is credited only to variants that actually omit the bonded VPP site.
     """

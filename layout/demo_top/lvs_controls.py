@@ -40,15 +40,17 @@ GDS = HERE / "demo_top.gds"
 REQUESTS = {"full": "lvs_request.json", "digital": "lvs_digital_request.json", "analog": "lvs_analog_request.json"}
 M4, M5 = (46, 0), (81, 0)
 ROUTES_CELL = "routes__routes"
-# The row_onehot[0] route rises on Metal4 at x = 119.8 from y = 298 to the
-# array's RSEL_0 channel at y = 505.11, through the empty corridor above the
-# digital macro; the cut removes a 1 um slice of it.
-ROUTE_CUT_UM = [118.8, 399.5, 120.8, 400.5]
-# The digital macro's VSS Metal5 strap spans y 138.32..142.80 at x 15..206 and
-# the analog return's Metal5 run lies at y 82.0 +- 0.25 for x 52.64..228.5.
-# The bridge rises from that run into the strap at x = 105, where the macro
-# draws no other Metal5 below its strap.
-RETURN_BRIDGE_UM = [104.75, 81.75, 105.25, 138.5]
+# The row_onehot[0] route rises on Metal4 at x = 139.96 from y = 361 to the
+# array's RSEL_0 channel at y = 505.19, through the empty corridor above the
+# digital macro; the cut removes a 1 um slice of it, narrow enough to leave
+# the col_onehot[1] route 1.12 um west untouched.
+ROUTE_CUT_UM = [139.42, 432.5, 140.5, 433.5]
+# The analog return's Metal5 run lies at y 82.0 +- 0.25 for x 83.64..291.5.
+# The mirrored macro stacks five Metal5 straps (VSS, VDD, VSS, VDD, VSS from
+# south to north) across x 15.08..268.76, so the bridge to the digital VSS
+# strap (y 299.48..303.96) goes around them: north at x = 273, east of every
+# strap, then west into the strap's east end.
+RETURN_BRIDGE_UM = [[272.75, 81.75, 273.25, 301.97], [262.0, 301.47, 273.25, 301.97]]
 NAMED_NETS = {"open_route": ("ROW_ONEHOT[0]", "RSEL_0"), "short_returns": ("VSS", "VSS_ANALOG")}
 KLT = ["uvx", "--from",
        "git+https://github.com/2AMLogic/klayout-tools.git@52ae123a1674887e854358d8125cb000828705b4", "--with", "klayout==0.30.13", "klt"]
@@ -76,8 +78,9 @@ def open_route(layout) -> str:
 def short_returns(layout) -> str:
     from klayout import db
 
-    layout.top_cell().shapes(layout.layer(*M5)).insert(
-        db.Box(*[round(v / layout.dbu) for v in RETURN_BRIDGE_UM]))
+    for box in RETURN_BRIDGE_UM:
+        layout.top_cell().shapes(layout.layer(*M5)).insert(
+            db.Box(*[round(v / layout.dbu) for v in box]))
     return f"Metal5 {M5[0]}/{M5[1]} bridge {RETURN_BRIDGE_UM} um in the top cell"
 
 

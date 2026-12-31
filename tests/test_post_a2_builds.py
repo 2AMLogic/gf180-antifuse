@@ -40,6 +40,16 @@ def load(path: str) -> dict:
 
 
 class PostA2BuildsTests(unittest.TestCase):
+    def test_n3_sta_is_cut_from_the_committed_route_and_meets_50_ns(self):
+        sums = (ROOT / "rtl/sta/n3/a2/inputs.sha256").read_text().split()
+        for digest, path in zip(sums[::2], sums[1::2]):
+            self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), digest, path)
+        self.assertIn("rtl/pnr/n3/a2/antifuse_digital_top.gds", sums)
+        report = json.loads((ROOT / "rtl/sta/n3/a2/antifuse_digital_top.sta.report.json").read_text())
+        self.assertEqual(len(report["corners"]), 15)
+        for c in report["corners"]:
+            self.assertEqual((c["setup_violation_count"], c["hold_violation_count"]), (0, 0), c["corner"])
+
     def test_bd_detect_reaches_the_capture_synchronizer(self):
         for build, (pnr, _, _) in BUILDS.items():
             with self.subTest(build=build), contextlib.redirect_stdout(io.StringIO()):

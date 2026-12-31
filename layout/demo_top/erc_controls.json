@@ -1,7 +1,7 @@
 {
   "schema": "demo-top-erc-controls/1",
-  "source_gds_sha256": "93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b",
-  "spec_sha256": "bd380db16f176311d3975d4db3705bd3bdda16bec39a0242703f205c36eef095",
+  "source_gds_sha256": "f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8",
+  "spec_sha256": "08ab65c967f51eca586ff6ea2ed84d3f8a21c5fb3dd3dcc41b1404148eaa1c17",
   "command": [
     "erc",
     "demo_top.gds",
@@ -18,7 +18,7 @@
   "controls": {
     "cut_guard_strap": {
       "fault": "top-cell shapes on 35/0, 36/0, 38/0, 40/0, 41/0, 42/0, 46/0, 81/0 inside [104.5, 81.5, 105.5, 89.0] um",
-      "scratch_gds_sha256": "c748e47fb014d007f28fb2a3052313a5dd43401db1433c09ca09db47a5423573",
+      "scratch_gds_sha256": "c9966def65f5bfd1efb4c498358306f74fc782c47bf55da63a0875a6bf955ca6",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -39,7 +39,7 @@
           "bbox": {
             "left": 15400,
             "bottom": 176400,
-            "right": 426600,
+            "right": 552600,
             "top": 177600
           },
           "description": "well/tub tap is not connected to declared net 'VSS_ANALOG'"
@@ -52,7 +52,7 @@
             "left": 15400,
             "bottom": 179000,
             "right": 16600,
-            "top": 579000
+            "top": 705000
           },
           "description": "well/tub tap is not connected to declared net 'VSS_ANALOG'"
         },
@@ -61,10 +61,10 @@
           "net": "VSS_ANALOG",
           "layer": "psub_guard_ring_vss_analog",
           "bbox": {
-            "left": 425400,
+            "left": 551400,
             "bottom": 179000,
-            "right": 426600,
-            "top": 579000
+            "right": 552600,
+            "top": 705000
           },
           "description": "well/tub tap is not connected to declared net 'VSS_ANALOG'"
         },
@@ -74,9 +74,9 @@
           "layer": "psub_guard_ring_vss_analog",
           "bbox": {
             "left": 15400,
-            "bottom": 581400,
-            "right": 426600,
-            "top": 582600
+            "bottom": 706400,
+            "right": 552600,
+            "top": 707600
           },
           "description": "well/tub tap is not connected to declared net 'VSS_ANALOG'"
         }
@@ -89,7 +89,7 @@
           "bbox": {
             "left": 15400,
             "bottom": 176400,
-            "right": 426600,
+            "right": 552600,
             "top": 177600
           }
         },
@@ -99,9 +99,9 @@
           "layer": "psub_guard_ring_vss_analog",
           "bbox": {
             "left": 15400,
-            "bottom": 581400,
-            "right": 426600,
-            "top": 582600
+            "bottom": 706400,
+            "right": 552600,
+            "top": 707600
           }
         },
         {
@@ -112,7 +112,7 @@
             "left": 15400,
             "bottom": 179000,
             "right": 16600,
-            "top": 579000
+            "top": 705000
           }
         },
         {
@@ -120,17 +120,17 @@
           "net": "VSS_ANALOG",
           "layer": "psub_guard_ring_vss_analog",
           "bbox": {
-            "left": 425400,
+            "left": 551400,
             "bottom": 179000,
-            "right": 426600,
-            "top": 579000
+            "right": 552600,
+            "top": 705000
           }
         }
       ]
     },
     "open_vpp_taps": {
       "fault": "22 Contact 33/0 cuts opened inside the three legs_nwell_vpp wells; the surviving cuts moved to the top cell",
-      "scratch_gds_sha256": "d4f86bfd51868864157560209f189ef530e57cba424e3be25b83f4923d1d6797",
+      "scratch_gds_sha256": "cbc52db51c3e8b03bff8a9949aab085380906ccc9e17828becd442b39d4ff78f",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -149,34 +149,34 @@
           "net": "VPP",
           "layer": "legs_nwell_vpp",
           "bbox": {
-            "left": 250760,
+            "left": 371560,
             "bottom": 10020,
-            "right": 262200,
-            "top": 21900
-          },
-          "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
-        },
-        {
-          "rule": "erc.missing_tie",
-          "net": "VPP",
-          "layer": "legs_nwell_vpp",
-          "bbox": {
-            "left": 267040,
-            "bottom": 10020,
-            "right": 278480,
-            "top": 21900
-          },
-          "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
-        },
-        {
-          "rule": "erc.missing_tie",
-          "net": "VPP",
-          "layer": "legs_nwell_vpp",
-          "bbox": {
-            "left": 309560,
-            "bottom": 10020,
-            "right": 331240,
+            "right": 393240,
             "top": 30980
+          },
+          "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
+        },
+        {
+          "rule": "erc.missing_tie",
+          "net": "VPP",
+          "layer": "legs_nwell_vpp",
+          "bbox": {
+            "left": 329040,
+            "bottom": 10020,
+            "right": 340480,
+            "top": 21900
+          },
+          "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
+        },
+        {
+          "rule": "erc.missing_tie",
+          "net": "VPP",
+          "layer": "legs_nwell_vpp",
+          "bbox": {
+            "left": 312760,
+            "bottom": 10020,
+            "right": 324200,
+            "top": 21900
           },
           "description": "well/tub region has no 'legs_nwell_vpp' tap contact drawn inside it"
         }
@@ -187,9 +187,9 @@
           "net": "VPP",
           "layer": "legs_nwell_vpp",
           "bbox": {
-            "left": 250760,
+            "left": 312760,
             "bottom": 10020,
-            "right": 262200,
+            "right": 324200,
             "top": 21900
           }
         },
@@ -198,9 +198,9 @@
           "net": "VPP",
           "layer": "legs_nwell_vpp",
           "bbox": {
-            "left": 267040,
+            "left": 329040,
             "bottom": 10020,
-            "right": 278480,
+            "right": 340480,
             "top": 21900
           }
         },
@@ -209,17 +209,17 @@
           "net": "VPP",
           "layer": "legs_nwell_vpp",
           "bbox": {
-            "left": 309560,
+            "left": 371560,
             "bottom": 10020,
-            "right": 331240,
+            "right": 393240,
             "top": 30980
           }
         }
       ]
     },
     "open_vdd_row_taps": {
-      "fault": "45 Contact 33/0 cuts opened inside the topmost digital N-well row; the surviving cuts moved to the top cell",
-      "scratch_gds_sha256": "3f2d5e73d403159a7c2c3d01edf23c69e6aa65ff2469ae8860a3de51f7d8ceac",
+      "fault": "57 Contact 33/0 cuts opened inside the topmost digital N-well row; the surviving cuts moved to the top cell",
+      "scratch_gds_sha256": "77f8bb968e0b318790bb9b2dab8f8311dba1bd9ff035091bce3eac12610586bf",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -239,9 +239,9 @@
           "layer": "digital_nwell_vdd",
           "bbox": {
             "left": 29300,
-            "bottom": 555680,
-            "right": 412940,
-            "top": 564320
+            "bottom": 680880,
+            "right": 538380,
+            "top": 689520
           },
           "description": "well/tub region has no 'digital_nwell_vdd' tap contact drawn inside it"
         }
@@ -253,9 +253,9 @@
           "layer": "digital_nwell_vdd",
           "bbox": {
             "left": 29300,
-            "bottom": 555680,
-            "right": 412940,
-            "top": 564320
+            "bottom": 680880,
+            "right": 538380,
+            "top": 689520
           }
         }
       ]

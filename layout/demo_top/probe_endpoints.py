@@ -47,8 +47,14 @@ def probe(path):
             if label.string in rail_islands:
                 point = transform * db.Point(label.x, label.y)
                 rail_islands[label.string][island(34, point)] += 1
+    # The top cell's own Metal1 is the digital well's guard ring
+    # (isolate_digital.py); probe it at a corner of its hull, which is on metal.
+    guard = db.Region(top.shapes(layout.layer(34, 0))).merged()
+    if guard.count() != 1:
+        raise ValueError(f"expected one guard ring on Metal1 in the top cell, found {guard.count()}")
+    corner = next(guard[0].each_point_hull())
     return {
-        "substrate_guard_metal1_island": island(34, db.Point(round(105 / layout.dbu), round(88.5 / layout.dbu))),
+        "substrate_guard_metal1_island": island(34, corner),
         "digital_library_instances": len(stdcells),
         "digital_library_rail_islands": rail_islands,
         "top": top.name,
