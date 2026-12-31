@@ -123,7 +123,7 @@
   "output_oas_sha256": "a2cbe8555282d97d0006840a2cdd0746306271357b0df5e258ffaee2f7a1e11a",
   "pad_openings_count": 56,
   "padring_oas_sha256": "1dbfc2f2fab0fe05eab8b6bf5e126625eac1f4557ba9235c7489f92ef196f69f",
-  "reference_cdl_sha256": "7c11521b14eb146e210e817ba2d6665563157f357e55ce0b0b2230ccce02a00f",
+  "reference_cdl_sha256": "fb8c784624e611a8b14faf26193edff3af748b36eaaf2f76261cd8d70e0a457d",
   "routed_select_lines": {
     "cols": 3,
     "rows": 3,

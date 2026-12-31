@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 from unittest import mock
@@ -148,6 +149,33 @@ class TestRun3Standalone(unittest.TestCase):
                     a, b = boxes[names[i]], boxes[names[j]]
                     overlaps = a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
                     self.assertFalse(overlaps, f"{v}: {names[i]} overlaps {names[j]}")
+
+    def test_each_variant_places_and_references_one_post_a2_build(self) -> None:
+        for v in cfg.VARIANTS:
+            with self.subTest(variant=v):
+                build = cfg.DIGITAL_N3_DIR if v == "demo_top" else cfg.DIGITAL_N32_DIR
+                self.assertIn("a2", Path(build).parts)
+                self.assertEqual(self.reports[v]["digital_macro"], f"{build}/antifuse_digital_top.gds")
+
+                cdl = (STANDALONE / "variants" / v / "reference.cdl").read_text()
+                routed = (ROOT / build / "antifuse_digital_top_routed.v").read_text()
+                used = set(re.findall(r"^\s*(gf180mcu_fd_sc_mcu7t5v0__\w+)\s", routed, re.M))
+                defined = set(re.findall(r"^\.SUBCKT (gf180mcu_fd_sc_mcu7t5v0__\w+) ", cdl, re.M))
+                self.assertLessEqual(used, defined)
+
+                pins = re.search(r"^\.SUBCKT antifuse_digital_top (.*)$", cdl, re.M)[1].split()
+                call = next(line for line in cdl.splitlines() if line.startswith("XDIGITAL ")).split()[1:-1]
+                nets = dict(zip(pins, call, strict=True))
+                self.assertEqual({nets[p] for p in cfg.DIGITAL_TIED_LOW}, {"VSS"})
+                self.assertEqual(nets["pump_en"], "nc_dig_pump_en")
+
+                # A port driven through ``assign`` is on its driver's net, not dangling.
+                body = cdl[cdl.index(".SUBCKT antifuse_digital_top ") :]
+                body = body[: body.index(".ENDS antifuse_digital_top")].splitlines()[1:]
+                on_instances = {net for line in body for net in line.split()[1:-1]}
+                for port, net in re.findall(r"^\s*assign (\w+) = (\w+);", routed, re.M):
+                    self.assertIn(port, on_instances)
+                    self.assertNotIn(net, on_instances)
 
     def test_sizing_record_per_measurement_cell(self) -> None:
         sz = self.sizing

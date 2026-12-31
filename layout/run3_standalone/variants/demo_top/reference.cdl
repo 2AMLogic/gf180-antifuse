@@ -848,7 +848,7 @@ M_i_3 Z A1 net_1 VNW pfet_05v0 W=1.22e-06 L=5e-07
 M_i_4 net_1 A2 Z VNW pfet_05v0 W=1.22e-06 L=5e-07
 .ENDS
 .SUBCKT antifuse_digital_top bd_detect busy clk cs_n miso miso_oe mosi prog_en pump_en pump_ready read_en rst_n sclk sense_in col_onehot[0] col_onehot[1] col_onehot[2] col_sel[0] col_sel[1] row_onehot[0] row_onehot[1] row_onehot[2] row_sel[0] row_sel[1] VDD VSS
-X_0_ prog_en35 read_en dec_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_4
+X_0_ prog_en read_en dec_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_4
 Xclkbuf_0_clk clk clknet_0_clk VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
 Xclkbuf_4_0_0_clk clknet_0_clk clknet_4_0_0_clk VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
 Xclkbuf_4_10_0_clk clknet_0_clk clknet_4_10_0_clk VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_4
@@ -883,8 +883,8 @@ Xclkload8 clknet_4_9_0_clk nc_31_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clk
 Xclkload9 clknet_4_10_0_clk nc_32_ZN VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_4
 Xclone44 u_regs__0269_ net45 net44 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_4
 Xclone46 u_regs__0269_ net45 net46 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_2
-Xplace35 net18 prog_en35 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
-Xplace36 net19 pump_en36 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
+Xplace35 net18 prog_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
+Xplace36 net19 pump_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
 Xrebuffer45 u_regs__0266_ net45 VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__buf_8
 Xu_col_dec__2_ col_sel[0] u_col_dec__0_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
 Xu_col_dec__3_ dec_en u_col_dec__0_ col_sel[1] col_onehot[2] VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_2
@@ -894,7 +894,7 @@ Xu_col_dec__6_ dec_en u_col_dec__0_ u_col_dec__1_ col_onehot[0] VDD VDD VSS VSS 
 Xu_regs__0613_ u_regs_cs_2 miso_oe VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_2
 Xu_regs__0614_ u_regs_rd_busy net18 u_regs__0135_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__0615_ u_regs__0135_ busy VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-Xu_regs__0616_ prog_en35 u_regs__0136_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_1
+Xu_regs__0616_ prog_en u_regs__0136_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_1
 Xu_regs__0617_ u_regs_pw_cnt_[10] u_regs_pw_cnt_[11] u_regs_pw_cnt_[12] u_regs_pw_cnt_[15] u_regs__0137_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or4_1
 Xu_regs__0618_ u_regs_pw_cnt_[6] u_regs_pw_cnt_[7] u_regs_pw_cnt_[8] u_regs__0138_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_1
 Xu_regs__0619_ u_regs_pw_cnt_[0] u_regs__0139_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
@@ -969,10 +969,10 @@ Xu_regs__0691_ u_regs_arm_cnt_[0] u_regs__0208_ u_regs__0209_ u_regs__0210_ u_re
 Xu_regs__0692_ u_regs_arm_cnt_[1] u_regs_arm_cnt_[2] u_regs_arm_cnt_[3] u_regs__0212_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
 Xu_regs__0693_ u_regs_arm_cnt_[9] u_regs_arm_cnt_[10] u_regs_arm_cnt_[11] u_regs_arm_cnt_[12] u_regs__0213_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
 Xu_regs__0694_ u_regs__0212_ u_regs__0213_ u_regs__0214_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__0695_ prog_en35 u_regs__0170_ u_regs__0215_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs__0695_ prog_en u_regs__0170_ u_regs__0215_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__0696_ u_regs__0211_ u_regs__0214_ u_regs__0215_ u_regs__0216_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__0697_ u_regs__0216_ u_regs__0217_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-Xu_regs__0698_ pump_en36 u_regs__0145_ u_regs__0207_ u_regs__0217_ u_regs__0218_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__0698_ pump_en u_regs__0145_ u_regs__0207_ u_regs__0217_ u_regs__0218_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__0699_ u_regs_cs_2 u_regs__0146_ u_regs_net37 u_regs__0147_ u_regs__0219_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_1
 Xu_regs__0700_ u_regs_cmd_[7] u_regs__0135_ u_regs__0219_ u_regs__0184_ u_regs__0220_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_4
 Xu_regs__0701_ u_regs_ttb_lat u_regs__0221_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
@@ -984,13 +984,13 @@ Xu_regs__0706_ u_regs_ttb_cnt_[13] u_regs_ttb_cnt_[14] u_regs_ttb_cnt_[15] u_reg
 Xu_regs__0707_ u_regs__0223_ u_regs__0224_ u_regs__0225_ u_regs__0226_ u_regs__0227_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
 Xu_regs__0708_ u_regs__0222_ u_regs__0227_ u_regs__0228_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_2
 Xu_regs__0709_ u_regs__0228_ u_regs__0229_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__inv_1
-Xu_regs__0710_ prog_en35 u_regs_ttb_end_det u_regs__0229_ u_regs__0230_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs__0710_ prog_en u_regs_ttb_end_det u_regs__0229_ u_regs__0230_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
 Xu_regs__0711_ u_regs__0178_ u_regs__0220_ u_regs__0230_ u_regs__0231_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__0712_ u_regs__0190_ u_regs__0148_ u_regs__0232_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_4
-Xu_regs__0713_ pump_en36 u_regs__0187_ u_regs__0232_ u_regs__0233_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_4
+Xu_regs__0713_ pump_en u_regs__0187_ u_regs__0232_ u_regs__0233_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_4
 Xu_regs__0714_ u_regs__0175_ u_regs__0176_ u_regs__0234_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__0715_ u_regs_net42 u_regs__0197_ u_regs__0235_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__0716_ pump_en36 u_regs__0234_ u_regs__0235_ u_regs__0220_ u_regs__0236_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
+Xu_regs__0716_ pump_en u_regs__0234_ u_regs__0235_ u_regs__0220_ u_regs__0236_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
 Xu_regs__0717_ u_regs__0236_ u_regs__0233_ u_regs__0237_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__0718_ u_regs__0218_ u_regs__0231_ u_regs__0237_ u_regs__0000_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__0720_ u_regs__0145_ u_regs__0230_ u_regs_net28 u_regs__0239_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
@@ -1000,18 +1000,18 @@ Xu_regs__0723_ u_regs_rd_cnt_[5] u_regs_rd_cnt_[6] u_regs__0241_ VDD VDD VSS VSS
 Xu_regs__0724_ u_regs_rd_cnt_[1] u_regs_rd_cnt_[3] u_regs_rd_cnt_[2] u_regs_rd_cnt_[4] u_regs__0242_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_1
 Xu_regs__0725_ u_regs_rd_cnt_[0] u_regs__0240_ u_regs__0241_ u_regs__0242_ u_regs__0243_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand4_1
 Xu_regs__0726_ u_regs_dat_[2] u_regs__0177_ u_regs__0244_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__0727_ pump_en36 u_regs__0234_ u_regs__0244_ u_regs__0220_ u_regs__0245_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
+Xu_regs__0727_ pump_en u_regs__0234_ u_regs__0244_ u_regs__0220_ u_regs__0245_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_2
 Xu_regs__0728_ u_regs_rd_busy u_regs__0243_ u_regs_net27 u_regs__0246_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
 Xu_regs__0729_ u_regs__0246_ u_regs__0001_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
 Xu_regs__0730_ miso_oe u_regs_miso_r miso VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and2_1
 Xu_regs__0731_ u_regs_rd_busy u_regs__0247_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-Xu_regs__0733_ u_regs__0247_ prog_en35 pump_en36 read_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
+Xu_regs__0733_ u_regs__0247_ prog_en pump_en read_en VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
 Xu_regs__0734_ u_regs_ttb_run u_regs__0221_ u_regs__0249_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__0736_ u_regs_ttb_cnt_[2] u_regs_ttb_cnt_[3] u_regs_net40 u_regs_ttb_cnt_[0] u_regs__0251_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_2
 Xu_regs__0737_ u_regs_ttb_cnt_[5] u_regs_ttb_cnt_[4] u_regs_ttb_cnt_[6] u_regs__0251_ u_regs__0252_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_1
 Xu_regs__0738_ u_regs_ttb_cnt_[7] u_regs__0252_ u_regs__0253_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__0739_ u_regs_ttb_cnt_[7] u_regs__0252_ u_regs__0254_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and2_1
-Xu_regs__0740_ pump_en36 u_regs__0187_ u_regs__0232_ u_regs__0255_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs__0740_ pump_en u_regs__0187_ u_regs__0232_ u_regs__0255_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
 Xu_regs__0741_ u_regs__0249_ u_regs__0255_ u_regs__0256_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__0742_ u_regs_ttb_cnt_[7] u_regs__0257_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
 Xu_regs__0743_ u_regs__0249_ u_regs__0253_ u_regs__0254_ u_regs__0256_ u_regs__0257_ u_regs__0003_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai32_1
@@ -1025,8 +1025,8 @@ Xu_regs__0750_ u_regs__0262_ u_regs__0233_ u_regs__0263_ VDD VDD VSS VSS gf180mc
 Xu_regs__0751_ u_regs_ttb_cnt_[5] u_regs__0258_ u_regs__0264_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
 Xu_regs__0752_ u_regs_ttb_cnt_[5] u_regs__0263_ u_regs__0264_ u_regs__0262_ u_regs__0265_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__0753_ u_regs__0265_ u_regs__0005_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-Xu_regs__0754_ u_regs__0220_ u_regs__0234_ u_regs__0235_ pump_en36 u_regs__0266_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_4
-Xu_regs__0755_ prog_en35 u_regs__0261_ u_regs__0267_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
+Xu_regs__0754_ u_regs__0220_ u_regs__0234_ u_regs__0235_ pump_en u_regs__0266_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor4_4
+Xu_regs__0755_ prog_en u_regs__0261_ u_regs__0267_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__0756_ u_regs_ttb_drain u_regs__0267_ u_regs__0268_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and2_1
 Xu_regs__0757_ u_regs__0229_ u_regs__0233_ u_regs__0268_ u_regs__0269_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_4
 Xu_regs__0758_ u_regs__0269_ net45 u_regs__0270_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_4
@@ -1176,7 +1176,7 @@ Xu_regs__0906_ col_sel[1] u_regs__0374_ u_regs__0375_ u_regs__0376_ VDD VDD VSS 
 Xu_regs__0907_ u_regs_net43 u_regs_mosi_2 u_regs__0276_ u_regs__0377_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
 Xu_regs__0908_ row_sel[1] u_regs__0377_ u_regs__0378_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__0909_ u_regs__0339_ u_regs__0359_ u_regs__0379_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
-Xu_regs__0910_ prog_en35 u_regs__0366_ u_regs__0379_ u_regs_ttb_end_det u_regs_ttb_cens u_regs__0368_ u_regs__0380_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi222_1
+Xu_regs__0910_ prog_en u_regs__0366_ u_regs__0379_ u_regs_ttb_end_det u_regs_ttb_cens u_regs__0368_ u_regs__0380_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi222_1
 Xu_regs__0911_ u_regs__0378_ u_regs__0380_ u_regs__0381_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__0912_ u_regs_pw_r_[1] u_regs_net25 u_regs__0360_ u_regs_prog_done u_regs__0381_ u_regs__0382_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
 Xu_regs__0913_ u_regs__0372_ u_regs__0373_ u_regs__0376_ u_regs__0382_ u_regs__0383_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_1
@@ -1184,7 +1184,7 @@ Xu_regs__0914_ u_regs_rd_byte_[1] u_regs__0347_ u_regs__0384_ VDD VDD VSS VSS gf
 Xu_regs__0915_ u_regs__0346_ u_regs__0383_ u_regs__0384_ u_regs__0048_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__0916_ u_regs_pw_r_[0] u_regs_net25 u_regs__0385_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__0917_ col_sel[0] u_regs__0374_ u_regs__0375_ u_regs__0386_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and3_1
-Xu_regs__0918_ u_regs_ttb_det u_regs__0368_ u_regs__0366_ pump_en36 u_regs__0386_ u_regs__0387_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
+Xu_regs__0918_ u_regs_ttb_det u_regs__0368_ u_regs__0366_ pump_en u_regs__0386_ u_regs__0387_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
 Xu_regs__0919_ u_regs_ttb_time_[0] u_regs_net29 u_regs__0340_ u_regs_ttb_time_[8] u_regs_pw_r_[8] u_regs__0341_ u_regs__0388_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi222_1
 Xu_regs__0920_ u_regs_cmd_[1] u_regs_rdata u_regs__0275_ u_regs__0375_ u_regs__0389_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__and4_1
 Xu_regs__0921_ busy u_regs__0360_ u_regs__0379_ u_regs_ttb_en u_regs__0389_ u_regs__0390_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi221_1
@@ -1298,8 +1298,8 @@ Xu_regs__1030_ u_regs_pw_cnt_[4] u_regs_pw_cnt_[5] u_regs__0138_ u_regs__0458_ u
 Xu_regs__1031_ u_regs_pw_cnt_[9] u_regs_pw_cnt_[10] u_regs__0459_ u_regs__0460_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_4
 Xu_regs__1032_ u_regs__0460_ u_regs__0461_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
 Xu_regs__1033_ u_regs_pw_cnt_[11] u_regs_pw_cnt_[12] u_regs__0461_ u_regs__0462_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_4
-Xu_regs__1034_ prog_en35 u_regs__0142_ u_regs__0462_ u_regs__0463_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
-Xu_regs__1035_ pump_en36 u_regs__0187_ u_regs__0232_ u_regs__0464_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs__1034_ prog_en u_regs__0142_ u_regs__0462_ u_regs__0463_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs__1035_ pump_en u_regs__0187_ u_regs__0232_ u_regs__0464_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
 Xu_regs__1036_ u_regs_pw_r_[15] u_regs_pw_cnt_[15] u_regs__0464_ u_regs__0465_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
 Xu_regs__1037_ u_regs__0465_ u_regs__0463_ u_regs__0466_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1038_ u_regs_pw_cnt_[15] u_regs__0463_ u_regs__0466_ u_regs__0089_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
@@ -1312,19 +1312,19 @@ Xu_regs__1044_ u_regs_ttb_cnt_[8] u_regs__0254_ u_regs_ttb_cnt_[9] u_regs__0470_
 Xu_regs__1045_ u_regs__0249_ u_regs__0430_ u_regs__0470_ u_regs__0471_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_1
 Xu_regs__1046_ u_regs__0469_ u_regs__0471_ u_regs__0092_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1047_ u_regs_pw_cnt_[13] u_regs__0472_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-Xu_regs__1048_ prog_en35 u_regs__0472_ u_regs__0462_ u_regs__0473_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
+Xu_regs__1048_ prog_en u_regs__0472_ u_regs__0462_ u_regs__0473_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
 Xu_regs__1049_ u_regs_pw_cnt_[14] u_regs__0464_ u_regs__0473_ u_regs__0474_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
 Xu_regs__1050_ u_regs_pw_r_[14] u_regs_net28 u_regs__0475_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1051_ u_regs__0463_ u_regs__0474_ u_regs__0475_ u_regs__0093_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand3_1
 Xu_regs__1052_ u_regs_pw_r_[13] u_regs__0476_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
-Xu_regs__1053_ prog_en35 u_regs__0233_ u_regs__0477_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_4
+Xu_regs__1053_ prog_en u_regs__0233_ u_regs__0477_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_4
 Xu_regs__1054_ u_regs__0136_ u_regs__0462_ u_regs__0478_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__1055_ u_regs__0477_ u_regs__0478_ u_regs_pw_cnt_[13] u_regs__0479_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__1056_ u_regs__0476_ u_regs__0255_ u_regs__0473_ u_regs__0479_ u_regs__0094_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
 Xu_regs__1057_ u_regs_pw_r_[12] u_regs_net28 u_regs__0480_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1059_ u_regs_pw_cnt_[11] u_regs__0461_ u_regs__0482_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__1060_ u_regs_pw_cnt_[12] u_regs__0482_ u_regs__0483_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
-Xu_regs__1061_ u_regs_pw_cnt_[12] u_regs__0477_ u_regs__0483_ prog_en35 u_regs__0484_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1061_ u_regs_pw_cnt_[12] u_regs__0477_ u_regs__0483_ prog_en u_regs__0484_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1062_ u_regs__0480_ u_regs__0484_ u_regs__0095_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1063_ u_regs_cs_2 u_regs__0272_ u_regs_sck_2 u_regs__0485_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor3_1
 Xu_regs__1064_ u_regs_bitcnt_[0] u_regs_bitcnt_[1] u_regs__0486_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
@@ -1356,12 +1356,12 @@ Xu_regs__1089_ u_regs__0240_ u_regs__0412_ u_regs__0507_ VDD VDD VSS VSS gf180mc
 Xu_regs__1090_ u_regs_net27 u_regs__0507_ u_regs__0100_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__1091_ u_regs_pw_r_[11] u_regs_net28 u_regs__0508_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1092_ u_regs_pw_cnt_[11] u_regs__0460_ u_regs__0509_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
-Xu_regs__1093_ u_regs_pw_cnt_[11] u_regs__0477_ u_regs__0509_ prog_en35 u_regs__0510_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1093_ u_regs_pw_cnt_[11] u_regs__0477_ u_regs__0509_ prog_en u_regs__0510_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1094_ u_regs__0508_ u_regs__0510_ u_regs__0101_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1095_ u_regs_pw_r_[10] u_regs_net28 u_regs__0511_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1096_ u_regs_pw_cnt_[9] u_regs__0459_ u_regs_pw_cnt_[10] u_regs__0512_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__1097_ u_regs__0461_ u_regs__0512_ u_regs__0513_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__1098_ u_regs_pw_cnt_[10] u_regs__0477_ u_regs__0513_ prog_en35 u_regs__0514_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1098_ u_regs_pw_cnt_[10] u_regs__0477_ u_regs__0513_ prog_en u_regs__0514_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1099_ u_regs__0511_ u_regs__0514_ u_regs__0102_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1100_ u_regs_pw_cnt_[9] u_regs__0459_ u_regs__0515_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
 Xu_regs__1101_ u_regs_pw_r_[9] u_regs_net28 u_regs__0516_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
@@ -1376,11 +1376,11 @@ Xu_regs__1109_ u_regs__0518_ u_regs__0522_ u_regs__0104_ VDD VDD VSS VSS gf180mc
 Xu_regs__1110_ u_regs_pw_r_[7] u_regs_net28 u_regs__0523_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1111_ u_regs_pw_cnt_[6] u_regs__0519_ u_regs__0524_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__1112_ u_regs_pw_cnt_[7] u_regs__0524_ u_regs__0525_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
-Xu_regs__1113_ u_regs_pw_cnt_[7] u_regs__0477_ u_regs__0525_ prog_en35 u_regs__0526_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1113_ u_regs_pw_cnt_[7] u_regs__0477_ u_regs__0525_ prog_en u_regs__0526_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1114_ u_regs__0523_ u_regs__0526_ u_regs__0105_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1115_ u_regs__0136_ u_regs__0519_ u_regs_pw_cnt_[6] u_regs__0527_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__1116_ u_regs_pw_r_[6] u_regs_net28 u_regs__0528_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__1117_ prog_en35 u_regs__0524_ u_regs__0529_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+Xu_regs__1117_ prog_en u_regs__0524_ u_regs__0529_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1118_ u_regs_net28 u_regs__0527_ u_regs__0528_ u_regs__0529_ u_regs__0106_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
 Xu_regs__1119_ u_regs_dat_[6] u_regs_dat_[7] u_regs__0446_ u_regs__0107_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__mux2_1
 Xu_regs__1120_ u_regs__0247_ u_regs__0243_ u_regs__0530_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or2_1
@@ -1388,7 +1388,7 @@ Xu_regs__1121_ u_regs_sns_2 u_regs_rdata u_regs__0530_ u_regs__0108_ VDD VDD VSS
 Xu_regs__1122_ u_regs_pw_r_[5] u_regs_net28 u_regs__0531_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1123_ u_regs_pw_cnt_[4] u_regs__0458_ u_regs_pw_cnt_[5] u_regs__0532_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai21_1
 Xu_regs__1124_ u_regs__0519_ u_regs__0532_ u_regs__0533_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__1125_ u_regs_pw_cnt_[5] u_regs__0477_ u_regs__0533_ prog_en35 u_regs__0534_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1125_ u_regs_pw_cnt_[5] u_regs__0477_ u_regs__0533_ prog_en u_regs__0534_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1126_ u_regs__0531_ u_regs__0534_ u_regs__0109_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1127_ u_regs__0136_ u_regs_pw_cnt_[4] u_regs__0458_ u_regs__0535_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__or3_1
 Xu_regs__1128_ u_regs__0136_ u_regs__0458_ u_regs__0464_ u_regs_pw_cnt_[4] u_regs__0536_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai211_1
@@ -1397,14 +1397,14 @@ Xu_regs__1130_ u_regs__0535_ u_regs__0536_ u_regs__0537_ u_regs__0110_ VDD VDD V
 Xu_regs__1131_ u_regs_pw_r_[3] u_regs_net28 u_regs__0538_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1132_ u_regs_pw_cnt_[0] u_regs_pw_cnt_[1] u_regs_pw_cnt_[2] u_regs_pw_cnt_[3] u_regs__0539_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__oai31_1
 Xu_regs__1133_ u_regs__0458_ u_regs__0539_ u_regs__0540_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
-Xu_regs__1134_ u_regs_pw_cnt_[3] u_regs__0477_ u_regs__0540_ prog_en35 u_regs__0541_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1134_ u_regs_pw_cnt_[3] u_regs__0477_ u_regs__0540_ prog_en u_regs__0541_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1135_ u_regs__0538_ u_regs__0541_ u_regs__0111_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1136_ u_regs__0228_ u_regs__0268_ u_regs_ttb_cens u_regs__0542_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
 Xu_regs__1137_ u_regs__0357_ u_regs__0542_ u_regs__0112_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__1138_ u_regs_pw_r_[2] u_regs_net28 u_regs__0543_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1139_ u_regs_pw_cnt_[0] u_regs_pw_cnt_[1] u_regs__0544_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
 Xu_regs__1140_ u_regs_pw_cnt_[2] u_regs__0544_ u_regs__0545_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
-Xu_regs__1141_ u_regs_pw_cnt_[2] u_regs__0477_ u_regs__0545_ prog_en35 u_regs__0546_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
+Xu_regs__1141_ u_regs_pw_cnt_[2] u_regs__0477_ u_regs__0545_ prog_en u_regs__0546_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
 Xu_regs__1142_ u_regs__0543_ u_regs__0546_ u_regs__0113_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
 Xu_regs__1143_ u_regs_pw_cnt_[0] u_regs_pw_cnt_[1] u_regs__0547_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
 Xu_regs__1144_ u_regs_pw_r_[1] u_regs_net28 u_regs__0477_ u_regs_pw_cnt_[1] u_regs__0548_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi22_1
@@ -1486,7 +1486,7 @@ Xu_regs__1220_ u_regs_ttb_cnt_[8] u_regs__0263_ u_regs__0605_ u_regs__0262_ u_re
 Xu_regs__1221_ u_regs__0606_ u_regs__0132_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__clkinv_1
 Xu_regs__1222_ u_regs_net37 u_regs__0400_ u_regs__0607_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__xor2_1
 Xu_regs__1223_ u_regs__0398_ u_regs__0607_ u_regs__0133_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__nor2_1
-Xu_regs__1224_ prog_en35 u_regs__0144_ u_regs_prog_done u_regs__0608_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
+Xu_regs__1224_ prog_en u_regs__0144_ u_regs_prog_done u_regs__0608_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
 Xu_regs__1225_ u_regs__0230_ u_regs__0608_ u_regs_net26 u_regs__0134_ VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__aoi21_1
 Xu_regs__1226_ u_regs__0131_ u_regs_net34 clknet_4_2_0_clk u_regs_read_valid VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1
 Xu_regs__1227_ u_regs__0006_ u_regs_net33 clknet_4_3_0_clk u_regs_ttb_run VDD VDD VSS VSS gf180mcu_fd_sc_mcu7t5v0__dffrnq_1

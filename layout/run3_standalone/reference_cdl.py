@@ -74,6 +74,15 @@ def digital_cdl_subckt(pnr_dir: Path) -> tuple[list[str], list[str]]:
         r"^\s*(gf180mcu_fd_sc_mcu7t5v0__\w+)\s+(\\[^\s]+|\w+)\s*\(([\s\S]*?)\)\s*;",
         re.M,
     )
+    # ``assign <port> = <net>;`` names the port's routed net: instances connect to
+    # the net, so they must take the port's name or the port is left dangling.
+    aliases = {
+        _clean_ident(net): _clean_ident(port)
+        for port, net in re.findall(r"^\s*assign\s+(\S+)\s*=\s*(\S+?)\s*;", v_text, re.M)
+    }
+    if len(aliases) != len(re.findall(r"^\s*assign\b", v_text, re.M)) or not set(aliases.values()) <= set(pins):
+        raise ValueError(f"Unsupported assign statement in {pnr_dir}/antifuse_digital_top_routed.v")
+
     used_masters = set()
     body_lines = []
     for idx, m in enumerate(inst_re.finditer(v_text)):
@@ -84,7 +93,8 @@ def digital_cdl_subckt(pnr_dir: Path) -> tuple[list[str], list[str]]:
         for pm in re.finditer(r"\.(\w+)\s*\(\s*([^)]*?)\s*\)", conn_blob):
             pin_name, net_raw = pm.group(1), pm.group(2).strip()
             if net_raw:
-                signals[pin_name] = _clean_ident(net_raw)
+                net = _clean_ident(net_raw)
+                signals[pin_name] = aliases.get(net, net)
         clean_inst = _clean_ident(inst_name)
         conns = [rails.get(p) or signals.get(p) or f"nc_{idx}_{p}" for p in order]
         body_lines.append(" ".join([f"X{clean_inst}", *conns, master]))
