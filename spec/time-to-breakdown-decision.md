@@ -322,7 +322,8 @@ setup and hold at 52 ns with an ideal clock at all 15 corners. At 50 ns,
 all five assumed 3.3 V-class corners pass (+33.165 ns at `ss_125C_3v00`),
 and 14 of 15 corners pass across the full matrix. The sole 50 ns failure
 is at the out-of-class `ss_125C_1v62` (below and section 7.9).
-Gate-level results for the A2 RTL are still open.
+Gate-level results for the A2 routes cover zero delay and nominal
+TT/25 °C/1.8 V SDF only (`rtl/README.md`, "Post-A2 routes").
 
 **Range and clock choice.** A 17-bit internal counter spans the two drain
 cycles, reaching 65,536 at the final decision for a 65,535-cycle pulse.
@@ -602,7 +603,9 @@ the gate-level reports under `rtl/synth/`, `rtl/pnr/`, `rtl/sta/` and
 before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`. Since
 revision 3 the post-A2 RTL has its own synthesized netlist, route and
 15-corner routed STA under `rtl/synth/a2`, `rtl/pnr/a2` and `rtl/sta/a2`
-(section 7.4); the gate-level reports are still the pre-A2 macro's.
+(section 7.4). The A2 routes also have gate-level reports
+(`verification/cocotb/report_digital_top*_a2.json`, issue #820); the signoff
+manifest does not yet cite them.
 
 The A2 signoff manifest archives the pre-A2 source and layout citations
 (digital items 1–3 and 11), LVS (4), SDF simulation (7) and routed
@@ -618,7 +621,8 @@ worst slack -1.79781 ns; section 7.4). The committed report names one path, whos
 the routed Verilog maps to `arm_cnt[1]` and `arm_cnt[11]`, and does not name
 the other six endpoints, so no claim is made here about which datapath, the 16-bit
 `PULSE_WIDTH_H` range (W = 1..65,535) or the capture, owns the failure. The
-range and capture have no gate-level simulation at any clock. Both setup and hold are ideal-clock
+range and capture are simulated at gate level at zero delay and with nominal
+TT/25 °C/1.8 V SDF at 50 ns, not at the other corners. Both setup and hold are ideal-clock
 results: the worst hold slack (+0.336 ns) is under the route's 0.60608 ns
 skew, so neither is qualified under a propagated clock.
 
