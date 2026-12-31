@@ -10,7 +10,7 @@
     }
   },
   "top": "demo_top",
-  "sha256": "f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8",
+  "sha256": "0dd6ce48a148f11e461f2dae30a5d1ed204bb8bd40d2152cd838358b79205bcb",
   "dbu_um": 0.0005,
   "pins": {
     "array_3x3.BLG_I": {
@@ -67,7 +67,7 @@
         466.46,
         506.44
       ],
-      "island": 2672
+      "island": 2671
     },
     "array_3x3.RSEL_2": {
       "layer": "81/0",
@@ -75,7 +75,7 @@
         476.46,
         507.69
       ],
-      "island": 2860
+      "island": 2859
     },
     "array_3x3.VDDH_I": {
       "layer": "81/0",
@@ -115,7 +115,7 @@
         152.28,
         358.02
       ],
-      "island": 2839
+      "island": 2856
     },
     "boundary.IREF": {
       "layer": "81/0",
@@ -139,7 +139,7 @@
         144.44,
         358.02
       ],
-      "island": 2743
+      "island": 2742
     },
     "boundary.MISO_OE": {
       "layer": "36/0",
@@ -147,7 +147,7 @@
         134.36,
         358.02
       ],
-      "island": 2664
+      "island": 2663
     },
     "boundary.MOSI": {
       "layer": "36/0",
@@ -155,7 +155,7 @@
         137.72,
         358.02
       ],
-      "island": 2836
+      "island": 2805
     },
     "boundary.RST_N": {
       "layer": "36/0",
@@ -163,7 +163,7 @@
         147.8,
         358.02
       ],
-      "island": 2740
+      "island": 2739
     },
     "boundary.SCLK": {
       "layer": "36/0",
@@ -171,7 +171,7 @@
         148.92,
         358.02
       ],
-      "island": 2652
+      "island": 2743
     },
     "boundary.VCLAMP": {
       "layer": "81/0",
@@ -251,7 +251,7 @@
         154.52,
         358.02
       ],
-      "island": 2756
+      "island": 53
     },
     "digital_n3.busy": {
       "layer": "36/0",
@@ -299,7 +299,7 @@
         150.04,
         358.02
       ],
-      "island": 2516
+      "island": 2526
     },
     "digital_n3.col_sel[1]": {
       "layer": "36/0",
@@ -315,7 +315,7 @@
         152.28,
         358.02
       ],
-      "island": 2839
+      "island": 2856
     },
     "digital_n3.miso": {
       "layer": "36/0",
@@ -323,7 +323,7 @@
         144.44,
         358.02
       ],
-      "island": 2743
+      "island": 2742
     },
     "digital_n3.miso_oe": {
       "layer": "36/0",
@@ -331,7 +331,7 @@
         134.36,
         358.02
       ],
-      "island": 2664
+      "island": 2663
     },
     "digital_n3.mosi": {
       "layer": "36/0",
@@ -339,7 +339,7 @@
         137.72,
         358.02
       ],
-      "island": 2836
+      "island": 2805
     },
     "digital_n3.prog_en": {
       "layer": "36/0",
@@ -363,7 +363,7 @@
         6.68,
         358.02
       ],
-      "island": 2858
+      "island": 2857
     },
     "digital_n3.read_en": {
       "layer": "36/0",
@@ -387,7 +387,7 @@
         131.0,
         358.02
       ],
-      "island": 2672
+      "island": 2671
     },
     "digital_n3.row_onehot[2]": {
       "layer": "36/0",
@@ -395,7 +395,7 @@
         151.16,
         358.02
       ],
-      "island": 2860
+      "island": 2859
     },
     "digital_n3.row_sel[0]": {
       "layer": "36/0",
@@ -411,7 +411,7 @@
         133.24,
         358.02
       ],
-      "island": 2263
+      "island": 2264
     },
     "digital_n3.rst_n": {
       "layer": "36/0",
@@ -419,7 +419,7 @@
         147.8,
         358.02
       ],
-      "island": 2740
+      "island": 2739
     },
     "digital_n3.sclk": {
       "layer": "36/0",
@@ -427,7 +427,7 @@
         148.92,
         358.02
       ],
-      "island": 2652
+      "island": 2743
     },
     "digital_n3.sense_in": {
       "layer": "36/0",

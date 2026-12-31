@@ -1,6 +1,6 @@
 {
   "schema": "demo-top-erc-controls/1",
-  "source_gds_sha256": "f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8",
+  "source_gds_sha256": "0dd6ce48a148f11e461f2dae30a5d1ed204bb8bd40d2152cd838358b79205bcb",
   "spec_sha256": "08ab65c967f51eca586ff6ea2ed84d3f8a21c5fb3dd3dcc41b1404148eaa1c17",
   "command": [
     "erc",
@@ -18,7 +18,7 @@
   "controls": {
     "cut_guard_strap": {
       "fault": "top-cell shapes on 35/0, 36/0, 38/0, 40/0, 41/0, 42/0, 46/0, 81/0 inside [104.5, 81.5, 105.5, 89.0] um",
-      "scratch_gds_sha256": "c9966def65f5bfd1efb4c498358306f74fc782c47bf55da63a0875a6bf955ca6",
+      "scratch_gds_sha256": "71ff52c3444b17caa242d3ac1ec42ecfcd3adf4d817414fad637eb006b5c8ea6",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -130,7 +130,7 @@
     },
     "open_vpp_taps": {
       "fault": "22 Contact 33/0 cuts opened inside the three legs_nwell_vpp wells; the surviving cuts moved to the top cell",
-      "scratch_gds_sha256": "cbc52db51c3e8b03bff8a9949aab085380906ccc9e17828becd442b39d4ff78f",
+      "scratch_gds_sha256": "f32ce2cad8f260440ceb1e8556b738419bdf5d78fa9442d20c230d148d7afa9a",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {
@@ -219,7 +219,7 @@
     },
     "open_vdd_row_taps": {
       "fault": "57 Contact 33/0 cuts opened inside the topmost digital N-well row; the surviving cuts moved to the top cell",
-      "scratch_gds_sha256": "77f8bb968e0b318790bb9b2dab8f8311dba1bd9ff035091bce3eac12610586bf",
+      "scratch_gds_sha256": "fe219d32e632c1a90dc8336144fa7be960505564399c92c7fa4cf92a2d0cd72f",
       "exit_code": 3,
       "erc_status": "violations",
       "nets": {

@@ -1,7 +1,7 @@
 {
   "schema": "demo-top-lvs-controls/1",
-  "source_gds_sha256": "f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8",
-  "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+  "source_gds_sha256": "0dd6ce48a148f11e461f2dae30a5d1ed204bb8bd40d2152cd838358b79205bcb",
+  "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
   "requests": {
     "full": "lvs_request.json",
     "digital": "lvs_digital_request.json",
@@ -10,7 +10,7 @@
   "controls": {
     "open_route": {
       "fault": "Metal4 46/0 of the routes cell routes__routes minus [139.42, 432.5, 140.5, 433.5] um",
-      "scratch_gds_sha256": "5e15b640bdbd80fad485b6679ae744e27ee5369a3ff4b798b50a12a2838bf553",
+      "scratch_gds_sha256": "3d4f6a578a3b2e18cffe27802c19df75d46dce62fe251fad76e91880429cd3af",
       "endpoint_changes": {
         "removed_groups": [
           [
@@ -38,9 +38,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 4179,
-              "reference": 4179,
-              "matched": 4177
+              "layout": 4178,
+              "reference": 4178,
+              "matched": 4176
             },
             "devices": {
               "layout": 9412,
@@ -53,8 +53,8 @@
               "matched": 16
             }
           },
-          "layout_sha256": "5e15b640bdbd80fad485b6679ae744e27ee5369a3ff4b798b50a12a2838bf553",
-          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+          "layout_sha256": "3d4f6a578a3b2e18cffe27802c19df75d46dce62fe251fad76e91880429cd3af",
+          "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
           "findings": [
             {
               "category": "device.unmatched",
@@ -101,9 +101,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 4126,
-              "reference": 4126,
-              "matched": 4144
+              "layout": 4125,
+              "reference": 4125,
+              "matched": 4143
             },
             "devices": {
               "layout": 9302,
@@ -116,8 +116,8 @@
               "matched": 36
             }
           },
-          "layout_sha256": "5e15b640bdbd80fad485b6679ae744e27ee5369a3ff4b798b50a12a2838bf553",
-          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+          "layout_sha256": "3d4f6a578a3b2e18cffe27802c19df75d46dce62fe251fad76e91880429cd3af",
+          "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
           "findings": [
             {
               "category": "net.split",
@@ -150,9 +150,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 88,
-              "reference": 87,
-              "matched": 112
+              "layout": 87,
+              "reference": 86,
+              "matched": 111
             },
             "devices": {
               "layout": 110,
@@ -165,8 +165,8 @@
               "matched": 40
             }
           },
-          "layout_sha256": "5e15b640bdbd80fad485b6679ae744e27ee5369a3ff4b798b50a12a2838bf553",
-          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+          "layout_sha256": "3d4f6a578a3b2e18cffe27802c19df75d46dce62fe251fad76e91880429cd3af",
+          "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
           "findings": [
             {
               "category": "net.split",
@@ -207,7 +207,7 @@
     },
     "short_returns": {
       "fault": "Metal5 81/0 bridge [[272.75, 81.75, 273.25, 301.97], [262.0, 301.47, 273.25, 301.97]] um in the top cell",
-      "scratch_gds_sha256": "6091c8aa08cf67e05e0459130d46f7ef240e77ca7d39955ab22ed6f8fe53b87d",
+      "scratch_gds_sha256": "a0d226bce2aecdcc803d84d3f3853d75b53fb1109b16e2786f4d296521331f0a",
       "endpoint_changes": {
         "removed_groups": [
           [
@@ -218,7 +218,8 @@
           ],
           [
             "boundary.VSS",
-            "digital_n3.VSS"
+            "digital_n3.VSS",
+            "digital_n3.bd_detect"
           ]
         ],
         "added_groups": [
@@ -228,6 +229,7 @@
             "boundary.VSS",
             "boundary.VSS_ANALOG",
             "digital_n3.VSS",
+            "digital_n3.bd_detect",
             "legs.VSS"
           ]
         ]
@@ -236,18 +238,18 @@
         "full": {
           "request": "lvs_request.json",
           "status": "mismatch",
-          "error_count": 23746,
+          "error_count": 24017,
           "category_error_counts": {
-            "device.unmatched": 16893,
-            "net.merged": 3426,
-            "net.split": 3425,
+            "device.unmatched": 17166,
+            "net.merged": 3425,
+            "net.split": 3424,
             "pin.count": 1,
             "pin.declared_short": 1
           },
           "counts": {
             "nets": {
-              "layout": 4177,
-              "reference": 4179,
+              "layout": 4176,
+              "reference": 4178,
               "matched": 748
             },
             "devices": {
@@ -261,8 +263,8 @@
               "matched": 16
             }
           },
-          "layout_sha256": "6091c8aa08cf67e05e0459130d46f7ef240e77ca7d39955ab22ed6f8fe53b87d",
-          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+          "layout_sha256": "a0d226bce2aecdcc803d84d3f3853d75b53fb1109b16e2786f4d296521331f0a",
+          "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
           "findings": [
             {
               "category": "net.merged",
@@ -339,9 +341,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 4124,
-              "reference": 4126,
-              "matched": 4143
+              "layout": 4123,
+              "reference": 4125,
+              "matched": 4142
             },
             "devices": {
               "layout": 9302,
@@ -354,8 +356,8 @@
               "matched": 36
             }
           },
-          "layout_sha256": "6091c8aa08cf67e05e0459130d46f7ef240e77ca7d39955ab22ed6f8fe53b87d",
-          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+          "layout_sha256": "a0d226bce2aecdcc803d84d3f3853d75b53fb1109b16e2786f4d296521331f0a",
+          "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
           "findings": [
             {
               "category": "net.merged",
@@ -374,7 +376,7 @@
               "severity": "error",
               "side": "layout",
               "net": null,
-              "description": "promoted pin net 'VSS|VSS_ANALOG' carries 2+ declared pin names (VSS, VSS_ANALOG) -- not renamed (--rename-declared-pins reports this, never repairs it): one conductor carrying two declared interface pins is a short between interface pins, "
+              "description": "promoted pin net 'D|VSS|VSS_ANALOG|bd_detect' carries 2+ declared pin names (VSS, VSS_ANALOG) -- not renamed (--rename-declared-pins reports this, never repairs it): one conductor carrying two declared interface pins is a short between inte"
             },
             {
               "category": "pin.count",
@@ -410,9 +412,9 @@
           },
           "counts": {
             "nets": {
-              "layout": 86,
-              "reference": 87,
-              "matched": 111
+              "layout": 85,
+              "reference": 86,
+              "matched": 110
             },
             "devices": {
               "layout": 110,
@@ -425,8 +427,8 @@
               "matched": 40
             }
           },
-          "layout_sha256": "6091c8aa08cf67e05e0459130d46f7ef240e77ca7d39955ab22ed6f8fe53b87d",
-          "reference_sha256": "dc00f40550bedeb3c8064193acda62907ce4522ff0f946c60f13eeb039c6485f",
+          "layout_sha256": "a0d226bce2aecdcc803d84d3f3853d75b53fb1109b16e2786f4d296521331f0a",
+          "reference_sha256": "c4c024f8abb9d06bc1bc238c7cc500c76b13eaf7109e4f21aab5a5fd1a5ecf60",
           "findings": [
             {
               "category": "hints.rejected",
@@ -434,7 +436,7 @@
               "side": "both",
               "net": {
                 "layout": "VSS_ANALOG",
-                "layout_id": 111,
+                "layout_id": 110,
                 "reference": "VSS_ANALOG",
                 "reference_id": 39
               },
@@ -448,7 +450,7 @@
                 "layout": null,
                 "layout_id": null,
                 "reference": "VSS",
-                "reference_id": 58
+                "reference_id": 40
               },
               "description": "reference net has no layout counterpart"
             },
