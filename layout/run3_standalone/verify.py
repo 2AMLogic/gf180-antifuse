@@ -42,9 +42,10 @@ LAYOUT_DIR = HERE.parent
 ROOT = LAYOUT_DIR.parent
 sys.path[:0] = [str(HERE), str(LAYOUT_DIR)]
 
+from acceptance import gate_failures  # noqa: E402
 import pad_config as cfg  # noqa: E402
 from native_deck import digest, scrub  # noqa: E402
-from gds_helpers import metal_stack_graph, opens_and_shorts, placed_pins  # noqa: E402
+from gds_helpers import metal_stack_graph, net_leaves_cell, opens_and_shorts, placed_pins  # noqa: E402
 
 PADRING_OAS = HERE / "padring/padring_0p5x0p5.oas"
 PADRING_META = HERE / "padring/padring_meta.json"
@@ -139,7 +140,8 @@ def physical_probe(variant: str) -> dict:
             (M2, *pad_pin("SPARE_W0", "OE")),
             *((M2, *cell_pin_pt("antifuse_digital_top", M2, pin)) for pin in cfg.DIGITAL_TIED_LOW),
         ],
-        # Left open on this frame (no on-die pump); listed so a short to it is caught.
+        # Left open on this frame (no on-die pump); listed so a short to it is caught,
+        # and checked below to reach nothing else outside the digital macro.
         "PUMP_EN": [(M2, *cell_pin_pt("antifuse_digital_top", M2, "pump_en"))],
         "CLK": [(M2, *pad_pin("CLK", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "clk"))],
         "RST_N": [(M2, *pad_pin("RST_N", "Y")), (M2, *cell_pin_pt("antifuse_digital_top", M2, "rst_n"))],
@@ -198,6 +200,11 @@ def physical_probe(variant: str) -> dict:
         ]
 
     opens, shorts = opens_and_shorts(expected_nets, net_at)
+    # A one-point net only shorts against the nets listed above, so an open pin
+    # joined to an unlisted one (an unrouted macro port) needs its own check.
+    ((layer, x, y),) = expected_nets["PUMP_EN"]
+    if net_leaves_cell(graph, conductors[layer], db.DPoint(x, y), "antifuse_digital_top"):
+        shorts.append(["PUMP_EN", "outside antifuse_digital_top"])
     return {
         "pass": not opens and not shorts,
         "cob_pad_openings_matched": len(die_pads),
@@ -422,6 +429,7 @@ def main() -> None:
     args = parser.parse_args()
 
     selected = list(cfg.VARIANTS) if args.variant == "all" else [args.variant]
+    failures: list[str] = []
     for variant in selected:
         vdir = HERE / "variants" / variant
         top_name = f"{cfg.TOP_PREFIX}_{variant}"
@@ -463,6 +471,10 @@ def main() -> None:
         out_json = vdir / "verification.json"
         out_json.write_text(json.dumps(scrub(record), indent=2, sort_keys=True) + "\n")
         print(f"  Wrote {out_json.relative_to(ROOT)}", flush=True)
+        failures += gate_failures(variant, record)
+
+    if failures:
+        raise SystemExit("Verification failed:\n  " + "\n  ".join(failures))
 
 
 if __name__ == "__main__":

@@ -256,6 +256,9 @@ PDK_ROOT=/home/ubuntu/.ciel uv run --no-project --script layout/run3_standalone/
 
 The committed records were produced on the Spot batch fleet's heavy image,
 one shard per variant, with [`fleet_verify.sh`](fleet_verify.sh).
+`verify.py` writes each record and then exits non-zero on an LVS mismatch, or on
+geometry or antenna markers above the per-rule limits in
+[`acceptance.py`](acceptance.py). Density is recorded but not limited.
 
 ## Open items not decided here
 

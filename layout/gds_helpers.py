@@ -738,6 +738,20 @@ def metal_stack_graph(layout, top, *, extract=True, store=None, first=METALS[0])
     return graph, conductors, island
 
 
+def net_leaves_cell(graph, conductor, point, cell_name):
+    """Whether the net under ``point`` um reaches beyond the placed ``cell_name``.
+
+    ``graph`` and ``conductor`` come from a hierarchical ``metal_stack_graph``
+    (one with a store), where ``probe_net`` returns the net of the highest
+    circuit it reaches: a pin left open stays in its own cell's circuit. A
+    missing conductor raises.
+    """
+    net = graph.probe_net(conductor, point)
+    if net is None:
+        raise ValueError(f"No conductor at {point}")
+    return net.circuit().name != cell_name
+
+
 def opens_and_shorts(expected_nets, cluster_at):
     """The opens and shorts among ``expected_nets``, ``{net: [(layer, x, y), ...]}``.
 

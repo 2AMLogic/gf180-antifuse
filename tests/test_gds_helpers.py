@@ -200,6 +200,26 @@ class GdsHelpers(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate top port A"):
             self.helpers.read_top_pins(path, "top", 0.001)
 
+    def test_net_leaves_cell_catches_a_parent_bridge_to_an_unlisted_pin(self):
+        # Two pins of one placed macro, neither routed; a parent-level Metal2 box then joins them.
+        for bridged in (False, True):
+            with self.subTest(bridged=bridged):
+                layout = db.Layout()
+                layout.dbu = 0.001
+                top, macro = layout.create_cell("top"), layout.create_cell("macro")
+                metal2 = layout.layer(36, 0)
+                for x in (0, 2):
+                    macro.shapes(metal2).insert(db.DBox(x, 0, x + 1, 1))
+                top.insert(db.DCellInstArray(macro.cell_index(), db.DTrans(db.DVector(10, 10))))
+                if bridged:
+                    top.shapes(metal2).insert(db.DBox(10.5, 10.2, 12.5, 10.8))
+                store = db.DeepShapeStore()
+                graph, conductors, _ = self.helpers.metal_stack_graph(layout, top, store=store, first=36)
+                self.assertIs(
+                    self.helpers.net_leaves_cell(graph, conductors[36], db.DPoint(10.2, 10.5), "macro"), bridged)
+                with self.assertRaises(ValueError):
+                    self.helpers.net_leaves_cell(graph, conductors[36], db.DPoint(50, 50), "macro")
+
     def test_snap_grid_rounds_to_the_nearest_5_nm_and_returns_a_float(self):
         self.assertEqual([self.helpers.snap_grid(v) for v in (1.002, 1.003, 1.007, 1.008, -0.501, 2)],
                          [1.0, 1.005, 1.005, 1.01, -0.5, 2.0])

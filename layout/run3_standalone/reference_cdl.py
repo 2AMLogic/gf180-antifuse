@@ -76,9 +76,10 @@ def digital_cdl_subckt(pnr_dir: Path) -> tuple[list[str], list[str]]:
     )
     # ``assign <port> = <net>;`` names the port's routed net: instances connect to
     # the net, so they must take the port's name or the port is left dangling.
+    # The right side must be a wire name: a constant (``1'b0``) is not a net.
     aliases = {
         _clean_ident(net): _clean_ident(port)
-        for port, net in re.findall(r"^\s*assign\s+(\S+)\s*=\s*(\S+?)\s*;", v_text, re.M)
+        for port, net in re.findall(r"^\s*assign\s+(\S+)\s*=\s*(\\\S+|[A-Za-z_][\w\[\]]*)\s*;", v_text, re.M)
     }
     if len(aliases) != len(re.findall(r"^\s*assign\b", v_text, re.M)) or not set(aliases.values()) <= set(pins):
         raise ValueError(f"Unsupported assign statement in {pnr_dir}/antifuse_digital_top_routed.v")
