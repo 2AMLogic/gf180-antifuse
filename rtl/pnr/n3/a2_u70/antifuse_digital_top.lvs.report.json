@@ -1012,6 +1012,12 @@
         "cells": 229,
         "sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664"
       }
+    ],
+    "abstract_cell_lef_sources": [
+      {
+        "path": "$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef",
+        "sha256": "47dadf84c21b20f558d043c36271632f07b1c2c2a595b118e2e1050ebb74349b"
+      }
     ]
   },
   "mismatches": [

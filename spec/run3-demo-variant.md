@@ -342,7 +342,11 @@ hand, and the script has not been executed end to end.
 | `a2_u70` | 70 % / 0.88 | 199.805 | 39,922.0 | 82.035 % | +1.412 / +0.332 | 0 / 0 |
 
 Each run reports no setup or hold violations over its 15 STA corners. The
-table's slacks are the P&R flow's ideal-clock figures on estimated parasitics.
+table's slacks are the P&R flow's ideal-clock figures on estimated parasitics:
+its [corner sweep](https://github.com/2AMLogic/klayout-tools/blob/e2e4ae09267bb916c90ea90efd49b91fcf6fc91f/src/klayout_tools/place_and_route_sta.py#L179-L212)
+opens a new timing session, and its
+[clock declaration](https://github.com/2AMLogic/klayout-tools/blob/e2e4ae09267bb916c90ea90efd49b91fcf6fc91f/src/klayout_tools/place_and_route_clock.py#L37-L50)
+creates the clock without enabling propagation.
 The `a2_u70` route, which the area figures below use, also has SPEF-annotated,
 ideal-clock STA ([`rtl/sta/n3/a2_u70`](../rtl/sta/n3/a2_u70/antifuse_digital_top.sta.report.json),
 `rtl/sta/run_sta.sh --n3 --a2_u70`). It meets setup and hold at all 15 corners
