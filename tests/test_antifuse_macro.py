@@ -120,6 +120,41 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertEqual(self.manifest["views"]["liberty_sha256"], _sha256(MACRO_DIR / "antifuse_macro.lib"))
         self.assertEqual(self.manifest["views"]["cdl_sha256"], _sha256(MACRO_DIR / "antifuse_macro.cdl"))
 
+    def test_every_variant_reads_the_post_a2_digital_build(self) -> None:
+        entries = self.manifest["variant_digital_macros"]
+        self.assertEqual(sorted(entries), sorted(mcfg.VARIANTS))
+        for variant, entry in entries.items():
+            build = "rtl/pnr/n3/a2" if variant == "demo_top" else "rtl/pnr/a2"
+            self.assertEqual(entry["gds"], f"{build}/antifuse_digital_top.gds")
+            self.assertEqual(entry["routed_verilog"], f"{build}/antifuse_digital_top_routed.v")
+            self.assertEqual(entry["gds_sha256"], _sha256(ROOT / entry["gds"]))
+            self.assertEqual(entry["routed_verilog_sha256"], _sha256(ROOT / entry["routed_verilog"]))
+        self.assertEqual(self.manifest["digital_macro"], entries["array_32x32"]["gds"])
+
+    def test_reference_ties_the_unsourced_digital_inputs_to_vss(self) -> None:
+        lines = self.cdl_text.splitlines()
+        ports = next(l for l in lines if l.startswith(".SUBCKT antifuse_digital_top ")).split()[2:]
+        call = next(l for l in lines if l.startswith("XDIGITAL ")).split()[1:-1]
+        nets = dict(zip(ports, call, strict=True))
+        self.assertEqual((nets["bd_detect"], nets["pump_ready"]), ("VSS", "VSS"))
+        self.assertNotIn("bd_detect", [p.name for p in mcfg.BOUNDARY_PINS])
+
+    def test_committed_lvs_evidence_matches_the_current_inputs(self) -> None:
+        for variant in mcfg.VARIANTS:
+            record = json.loads((MACRO_DIR / "lvs_evidence" / f"{variant}.json").read_text())
+            entry = self.manifest["variant_digital_macros"][variant]
+            self.assertEqual(record["digital_gds"], entry["gds"])
+            self.assertEqual(record["digital_gds_sha256"], entry["gds_sha256"])
+            self.assertEqual(record["digital_routed_verilog_sha256"], entry["routed_verilog_sha256"])
+            self.assertEqual((record["klt_lvs"]["status"], record["klt_lvs"]["errors"]), ("match", 0))
+            self.assertEqual(
+                sorted(record["negative_controls"]),
+                ["pre_a2_reference_lvs", "tie_removed_lvs", "tie_removed_probe"],
+            )
+            if variant == mcfg.DEFAULT_VARIANT:
+                self.assertEqual(record["macro_gds_sha256"], _sha256(MACRO_DIR / "antifuse_macro.gds"))
+                self.assertEqual(record["macro_cdl_sha256"], _sha256(MACRO_DIR / "antifuse_macro.cdl"))
+
     def test_all_variants_share_identical_outline_and_pin_geometries(self) -> None:
         lefs = {v: _parse_lef_pins_and_obs(mviews.render_lef(v)) for v in mcfg.VARIANTS}
         base_size, base_pins, base_obs = lefs["region_i"]

@@ -42,6 +42,9 @@ from gds_helpers import (  # noqa: E402
 
 M1, VIA1 = 34, 35
 M2_W, M3_W = 0.28, 0.42
+STRAP_PITCH_UM = 44.800
+DIG_STRAP_MIN_UM = 200.0
+TIE_ABOVE_DIGITAL_UM = 6.000  # Metal5 tie bar for mcfg.DIGITAL_TIED_LOW
 PWR_W = 4.00
 VPP_W = 3.20
 
@@ -55,6 +58,25 @@ def emit_boundary_frame_and_pins(rt: MacroRouter) -> None:
             rt.rect(gds_l, *rect, datatype=0)
             rt.rect(gds_l, *rect, datatype=10)
         rt.label(pin.gds_layer, pin.name, *pin.label_um)
+
+
+def _digital_m5_straps(cell: db.Cell, layout: db.Layout, trans: db.DTrans) -> dict[str, list[float]]:
+    """Return ``{"VSS": [y, ...], "VDD": [y, ...]}`` of the placed macro's Metal5 straps, ascending.
+
+    The route labels one strap per net; all straps alternate VSS/VDD from the
+    lowest, so they are read from the drawn Metal5 and checked against the labels.
+    """
+    boxes = db.Region(cell.begin_shapes_rec(layout.layer(M5, 0))).merged()
+    ys = sorted(
+        _r((trans * p.bbox().to_dtype(layout.dbu)).center().y)
+        for p in boxes.each()
+        if p.bbox().width() * layout.dbu > DIG_STRAP_MIN_UM
+    )
+    labels = read_subcell_pins(cell, layout, trans, (M5,))
+    straps = {net: [y for y in ys if round((y - labels[net][1]) / STRAP_PITCH_UM) % 2 == 0] for net in ("VSS", "VDD")}
+    if sorted(straps["VSS"] + straps["VDD"]) != ys or any(labels[n][1] not in straps[n] for n in straps):
+        raise ValueError(f"Unexpected digital Metal5 strap pattern: {ys}, labels {labels}")
+    return straps
 
 
 def route_macro(
@@ -76,43 +98,31 @@ def route_macro(
     legs_bbox = legs_trans * legs_cell.dbbox()
     arr_bbox = array_trans * array_cell.dbbox()
 
-    # 1. Connect all 4 digital M5 supply straps (2 VSS + 2 VDD) to BOTH the West M4 PDN bars
-    #    (via non-stacked M4 -> M3 bridges so x=0..16.32 has zero M5) AND the South-East M5 bars!
-    _, y_vss_lo, _ = dig_pins["VSS"]
-    _, y_vdd_lo, _ = dig_pins["VDD"]
-    y_vss_hi = _r(y_vss_lo + 89.600)
-    y_vdd_hi = _r(y_vdd_lo + 89.600)
+    # 1. Connect all 5 digital M5 supply straps (3 VSS + 2 VDD) to the West M4 PDN bars
+    #    (via non-stacked M4 -> M3 bridges so x=0..16.32 has zero M5), and the lowest VSS
+    #    and VDD straps to the South-East M5 bars.
+    straps = _digital_m5_straps(digital_cell, rt.layout, digital_trans)
     x_strap_l = _r(dig_bbox.left + 11.000)
     x_strap_r = _r(dig_bbox.right - 11.000)
 
-    for y_s in (y_vss_lo, y_vss_hi):
-        rt.seg(M5, 43.000, y_s, x_strap_l, y_s, 3.60)
-        rt.via_array(M4, VIA4, M5, 43.000, y_s, pitch=0.70, cols=4, rows=4)
-        rt.seg(M4, 43.000, _r(y_s - 4.000), 43.000, y_s, PWR_W)
-        rt.via_array(M3, VIA3, M4, 43.000, _r(y_s - 4.000), pitch=0.70, cols=4, rows=4)
-        rt.seg(M3, 3.920, _r(y_s - 4.000), 43.000, _r(y_s - 4.000), PWR_W)
-        rt.via_array(M3, VIA3, M4, 3.920, _r(y_s - 4.000), pitch=0.70, cols=4, rows=4)
+    for net, x_col, x_bar in (("VSS", 43.000, 3.920), ("VDD", 50.000, 12.320)):
+        for y_s in straps[net]:
+            rt.seg(M5, x_col, y_s, x_strap_l, y_s, 3.60)
+            rt.via_array(M4, VIA4, M5, x_col, y_s, pitch=0.70, cols=4, rows=4)
+            rt.seg(M4, x_col, _r(y_s - 4.000), x_col, y_s, PWR_W)
+            rt.via_array(M3, VIA3, M4, x_col, _r(y_s - 4.000), pitch=0.70, cols=4, rows=4)
+            rt.seg(M3, x_bar, _r(y_s - 4.000), x_col, _r(y_s - 4.000), PWR_W)
+            rt.via_array(M3, VIA3, M4, x_bar, _r(y_s - 4.000), pitch=0.70, cols=4, rows=4)
 
-    for y_s in (y_vdd_lo, y_vdd_hi):
-        rt.seg(M5, 50.000, y_s, x_strap_l, y_s, 3.60)
-        rt.via_array(M4, VIA4, M5, 50.000, y_s, pitch=0.70, cols=4, rows=4)
-        rt.seg(M4, 50.000, _r(y_s - 4.000), 50.000, y_s, PWR_W)
-        rt.via_array(M3, VIA3, M4, 50.000, _r(y_s - 4.000), pitch=0.70, cols=4, rows=4)
-        rt.seg(M3, 12.320, _r(y_s - 4.000), 50.000, _r(y_s - 4.000), PWR_W)
-        rt.via_array(M3, VIA3, M4, 12.320, _r(y_s - 4.000), pitch=0.70, cols=4, rows=4)
-
-    # Stitch East side of digital lower VSS / VDD straps into South-East M5 bars (y=36.0, y=72.0)
-    rt.seg(M5, x_strap_r, y_vss_lo, 308.000, y_vss_lo, 3.60)
-    rt.via_array(M4, VIA4, M5, 308.000, y_vss_lo, pitch=0.70, cols=4, rows=4)
-    rt.seg(M4, 308.000, 36.000, 308.000, y_vss_lo, PWR_W)
-    rt.via_array(M4, VIA4, M5, 308.000, 36.000, pitch=0.70, cols=4, rows=4)
-    rt.seg(M5, 308.000, 36.000, 340.000, 36.000, PWR_W)
-
-    rt.seg(M5, x_strap_r, y_vdd_lo, 316.000, y_vdd_lo, 3.60)
-    rt.via_array(M4, VIA4, M5, 316.000, y_vdd_lo, pitch=0.70, cols=4, rows=4)
-    rt.seg(M4, 316.000, 72.000, 316.000, y_vdd_lo, PWR_W)
-    rt.via_array(M4, VIA4, M5, 316.000, 72.000, pitch=0.70, cols=4, rows=4)
-    rt.seg(M5, 316.000, 72.000, 340.000, 72.000, PWR_W)
+    # Stitch the East ends into the South-East M5 bars (y=36.0, y=72.0). The Metal4
+    # drops stand east of the digital macro's Metal4 and west of the PDN window.
+    for net, x_col, y_bar in (("VSS", 326.000, 36.000), ("VDD", 331.500, 72.000)):
+        y_s = straps[net][0]
+        rt.seg(M5, x_strap_r, y_s, x_col, y_s, 3.60)
+        rt.via_array(M4, VIA4, M5, x_col, y_s, pitch=0.70, cols=4, rows=4)
+        rt.seg(M4, x_col, y_bar, x_col, y_s, PWR_W)
+        rt.via_array(M4, VIA4, M5, x_col, y_bar, pitch=0.70, cols=4, rows=4)
+        rt.seg(M5, x_col, y_bar, 340.000, y_bar, PWR_W)
 
     # 2. Step all used digital north M2 pins up to M4 north of the digital macro.
     if variant == "array_32x32":
@@ -126,7 +136,7 @@ def route_macro(
     legs_dig = ("prog_en", "read_en", "sense_in")
     arr_row_dig = [f"row_onehot[{i}]" for i in range(n_rows)]
     arr_col_dig = [f"col_onehot[{i}]" for i in range(n_cols)]
-    used_dig = list(host_order) + list(legs_dig) + arr_row_dig + arr_col_dig
+    used_dig = list(host_order) + list(legs_dig) + arr_row_dig + arr_col_dig + list(mcfg.DIGITAL_TIED_LOW)
 
     used_dig_sorted = sorted(used_dig, key=lambda n: dig_pins[n][0])
     dig_m4: dict[str, tuple[float, float]] = {}
@@ -144,12 +154,26 @@ def route_macro(
         rt.via3(px, y_v3)
         dig_m4[name] = (px, y_v3)
 
+    # Levels below are heights above the digital macro's north edge, so a macro
+    # of another size carries them with it.
+    y_top_dig = _r(dig_bbox.top)
+
+    # Tie the unsourced digital inputs to the west VSS column on one Metal5 bar.
+    y_tie = _r(y_top_dig + TIE_ABOVE_DIGITAL_UM)
+    for name in mcfg.DIGITAL_TIED_LOW:
+        dx, dy = dig_m4[name]
+        rt.seg(M4, dx, dy, dx, y_tie, M4_W)
+        rt.via4(dx, y_tie)
+    rt.seg(M5, 43.000, y_tie, max(dig_m4[n][0] for n in mcfg.DIGITAL_TIED_LOW), y_tie, M5_W)
+    rt.via4(43.000, y_tie)
+    rt.seg(M4, 43.000, straps["VSS"][-1], 43.000, y_tie, M4_W)
+
     # 3. Route 8 host digital signals to South Metal4 boundary pins using antenna-jumpered
     #    M4 (short jumper) -> M3 (west) -> M2 (south drop under West PDN M3) -> M3 (east) -> M4 (pin).
     for idx, dpin in enumerate(host_order):
         dx, dy = dig_m4[dpin]
         pin_x = mcfg.PINS_BY_NAME[dpin].label_um[0]
-        y_bus = _r(299.000 + idx * 2.400)
+        y_bus = _r(y_top_dig + 10.000 + idx * 2.400)
         x_west_tr = _r(20.000 + idx * 2.400)
         y_south_bus = _r(15.000 + idx * 2.400)
         rt.seg(M4, dx, dy, dx, y_bus, M4_W)
@@ -169,11 +193,11 @@ def route_macro(
         rt.seg(M4, px, py, px, y_legs_top, 0.42)
         legs_m4[pname] = (px, y_legs_top)
 
-    # 5. Route Digital <-> demo_legs (prog_en, read_en, sense_in) via gap x = 248..260.
+    # 5. Route Digital <-> demo_legs (prog_en, read_en, sense_in) via gap x = 254..266 (east of the digital signal pins).
     for dpin, lpin, y_bot, x_gap, y_top in (
-        ("prog_en", "PROG_EN", 324.000, 248.000, 456.000),
-        ("read_en", "READ_EN", 328.000, 254.000, 460.000),
-        ("sense_in", "RDATA", 332.000, 260.000, 464.000),
+        ("prog_en", "PROG_EN", _r(y_top_dig + 30.000), 254.000, 456.000),
+        ("read_en", "READ_EN", _r(y_top_dig + 34.000), 260.000, 460.000),
+        ("sense_in", "RDATA", _r(y_top_dig + 38.000), 266.000, 464.000),
     ):
         dx, dy = dig_m4[dpin]
         lx, ly = legs_m4[lpin]

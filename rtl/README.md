@@ -376,9 +376,9 @@ neither `bd_detect` nor the #639 pump ports, and the digital signoff rows say
 so (`signoff/README.md`). They stay as committed, because they are hash-bound
 evidence: `signoff/manifest.json` cites their DRC, LVS and attestation
 envelopes, `rtl/sta`, the gate-level and characterization reports pin their
-GDS, DEF and netlists, and `layout/antifuse_macro` embeds them, as
-`layout/demo_top` and `layout/run3_standalone` did until #820 moved them onto
-the post-A2 builds. The post-A2 builds live beside them, under
+GDS, DEF and netlists. `layout/antifuse_macro`, `layout/demo_top` and
+`layout/run3_standalone` embedded them until #820 moved all three onto the
+post-A2 builds. The post-A2 builds live beside them, under
 `a2/`, where issue #857 placed the first one:
 
 | Build | Synthesis | Route | Committed physical checks |
@@ -863,10 +863,9 @@ Each takes `--check` (no OpenROAD, no simulator). The suite is
 `verification/cocotb/test_antifuse_digital_top_n3.py`: the N = 32 suite is a
 pinned input of the committed N = 32 SDF campaign, so it is imported rather
 than parameterized in place; `tests/test_cocotb_suite_parity.py` fails on any
-case-name drift between the two. `layout/antifuse_macro` places this pre-A2
-macro with the 3 × 3 array and its selectors; `layout/demo_top` and
-`layout/run3_standalone` placed it until #820 moved those tops onto the
-post-A2 N = 3 build, `synth/n3/a2/` and `pnr/n3/a2/`, which is built and
+case-name drift between the two. `layout/antifuse_macro`, `layout/demo_top` and
+`layout/run3_standalone` placed this pre-A2 macro until #820 moved those tops
+onto the post-A2 N = 3 build, `synth/n3/a2/` and `pnr/n3/a2/`, which is built and
 checked apart from this pre-A2 set
 ([#820](#the-macro-lef-the-a2-port-check-and-the-post-a2-builds-820)).
 
@@ -914,8 +913,8 @@ Its LVS report and GDS pin are replayed by `rtl/pnr/run_lvs.sh --n3 --a2_u70`.
 ## A2: the post-A2 route (issue #857)
 
 The route under `pnr/` and the STA under `sta/` above are the pre-#639,
-pre-A2 macro. They stay as committed: `layout/antifuse_macro` embeds that
-GDS and `signoff/manifest.json` pins those reports. The current RTL (after
+pre-A2 macro. They stay as committed: `signoff/manifest.json` pins those
+reports. The current RTL (after
 #639 and amendment A2, #780) is built apart from them through the same flow,
 library, klayout-tools 0.8.0 pin and the same P&R and STA requests, at the
 default parameters (N = 32, `ARM_TIMEOUT` 4096, `READ_SETTLE` 8,

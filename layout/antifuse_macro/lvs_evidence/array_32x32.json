@@ -1,0 +1,82 @@
+{
+  "digital_gds": "rtl/pnr/a2/antifuse_digital_top.gds",
+  "digital_gds_sha256": "3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e",
+  "digital_routed_verilog_sha256": "70d84cbdfa50525eae1cd3e7498298954bf397b577dbd1eed822e23cc93c237d",
+  "drc_and_antenna": {
+    "klt_drc_status": "clean",
+    "klt_drc_violations": 0,
+    "klt_precheck": "pass",
+    "max_bare_gate_antenna_ratio": 129.28,
+    "non_stacked_vias": true
+  },
+  "klt_lvs": {
+    "counts": {
+      "array_32x32": {
+        "devices": {
+          "layout": 3510,
+          "matched": 3510,
+          "reference": 3510
+        },
+        "nets": {
+          "layout": 1611,
+          "matched": 1611,
+          "reference": 1611
+        },
+        "pins": {
+          "layout": 75,
+          "matched": 75,
+          "reference": 75
+        }
+      },
+      "top": {
+        "devices": {
+          "layout": 9992,
+          "matched": 9992,
+          "reference": 9992
+        },
+        "nets": {
+          "layout": 4454,
+          "matched": 4529,
+          "reference": 4454
+        },
+        "pins": {
+          "layout": 24,
+          "matched": 99,
+          "reference": 24
+        }
+      },
+      "total_matched_devices": 13502
+    },
+    "errors": 0,
+    "status": "match"
+  },
+  "klt_version": "0.9.2",
+  "macro_cdl_sha256": "42d100f685668c44869fdcb9af035c62381b3107625bee4f3c80acd81aa3d457",
+  "macro_gds_sha256": "67695923e06bd5c1bee34e08e556b36fffbff0451ff8f785ae4776fe484f0278",
+  "negative_controls": {
+    "pre_a2_reference_lvs": "klt lvs mismatch on array_32x32[top]: status=mismatch errors=16212",
+    "tie_removed_lvs": "klt lvs mismatch on array_32x32[top]: status=mismatch errors=4",
+    "tie_removed_probe": "Physical connectivity failure on array_32x32: opens=[{'net': 'VSS', 'clusters': [9, 9, 9, 38, 16]}] shorts=[]"
+  },
+  "physical_probe": {
+    "checked_nets": 92,
+    "opens": [],
+    "pass": true,
+    "shorts": []
+  },
+  "schema": "antifuse-macro-lvs/1",
+  "variant": "array_32x32",
+  "views": {
+    "obs_pin_overlap": 0,
+    "pad_37_0_shapes": 0,
+    "port_count": 25,
+    "views_matched": [
+      "gds",
+      "lef",
+      "verilog_pp",
+      "verilog_nopp",
+      "liberty",
+      "cdl"
+    ]
+  }
+}

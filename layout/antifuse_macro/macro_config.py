@@ -47,6 +47,24 @@ VARIANT_ARRAY_ORIGIN_UM = {
     "demo_top": (76.000, 576.000),
 }
 
+# Routed digital macro build per variant (post-A2, with the ``bd_detect`` capture
+# input). The placed GDS, the reference CDL and the klt LVS reference all read
+# this one table, so layout and reference cannot name different builds.
+DIGITAL_DIR = {
+    "array_32x32": "rtl/pnr/a2",
+    "region_i": "rtl/pnr/a2",
+    "demo_top": "rtl/pnr/n3/a2",
+}
+# Digital inputs with no source inside this macro (the breakdown front end, #818,
+# and the on-die pump are absent), tied to digital VSS so no gate floats. They
+# add no boundary pin.
+DIGITAL_TIED_LOW = ("bd_detect", "pump_ready")
+
+
+def digital_gds(variant: str) -> Path:
+    return ROOT / DIGITAL_DIR[variant] / "antifuse_digital_top.gds"
+
+
 # GDS layer numbers (GF180MCU 5LM)
 PR_BNDRY = (0, 0)
 PAD_OPENING_LAYER = (37, 0)
@@ -438,7 +456,7 @@ PINS_BY_NAME: dict[str, BoundaryPin] = {p.name: p for p in BOUNDARY_PINS}
 
 # Exact LEF antenna gate / diffusion areas (um^2) for every non-power pin.
 # Digital port values are summed directly from the connected cell pins in
-# rtl/pnr/antifuse_digital_top_routed.v (and n3/) against foundry
+# rtl/pnr/a2/antifuse_digital_top_routed.v (and n3/a2/) against foundry
 # gf180mcu_fd_sc_mcu7t5v0.lef; analog port values come from the connected
 # devices in layout/demo_legs/reference.spice and the array bitcells/selectors.
 DIGITAL_ANTENNA_N32: dict[str, tuple[float, float]] = {
@@ -447,15 +465,16 @@ DIGITAL_ANTENNA_N32: dict[str, tuple[float, float]] = {
     "rst_n": (2.751500, 0.000000),
     "sclk": (0.606000, 0.000000),
     "mosi": (0.606000, 0.000000),
-    "miso": (0.000000, 0.830600),
-    "miso_oe": (2.041500, 0.748000),
+    "miso": (0.000000, 0.893200),
+    "miso_oe": (5.198500, 1.006000),
     "cs_n": (0.468500, 0.000000),
-    "busy": (1.072000, 0.748000),
+    "busy": (1.096500, 0.748000),
 }
 DIGITAL_ANTENNA_N3: dict[str, tuple[float, float]] = {
     **DIGITAL_ANTENNA_N32,
-    "miso_oe": (3.078000, 0.748000),
-    "busy": (0.000000, 0.748000),
+    "rst_n": (2.644000, 0.000000),
+    "miso_oe": (2.560500, 1.366000),
+    "busy": (1.033500, 0.748000),
 }
 
 

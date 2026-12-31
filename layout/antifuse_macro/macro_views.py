@@ -376,15 +376,12 @@ def render_cdl(
     short non-overlapping p-tap islands through a global substrate node).
     """
     if variant == "array_32x32":
-        pnr_dir = mcfg.ROOT / "rtl/pnr"
         array_subckt = "array_32x32"
         n_rows, n_cols = 32, 32
     elif variant == "region_i":
-        pnr_dir = mcfg.ROOT / "rtl/pnr"
         array_subckt = "array_region_i_addressed"
         n_rows, n_cols = 32, 11
     elif variant == "demo_top":
-        pnr_dir = mcfg.ROOT / "rtl/pnr/n3"
         array_subckt = "array_3x3"
         n_rows, n_cols = 3, 3
     else:
@@ -395,7 +392,7 @@ def render_cdl(
     if variant == "array_32x32":
         arr_spice = _inline_region_iii_bitcells(arr_spice)
 
-    lines, dig_pins = refcdl.digital_cdl_subckt(pnr_dir)
+    lines, dig_pins = refcdl.digital_cdl_subckt(mcfg.ROOT / mcfg.DIGITAL_DIR[variant])
     lines.append("")
     lines.append("* --- Program/read legs (shuttle poly_res=1k, 7.5 kohm ballast) ---")
     lines.append(_translate_spice_to_cdl_shuttle(legs_spice))
@@ -421,6 +418,7 @@ def render_cdl(
         "sense_in": "dig_sense_in",
         "VDD": "VDD",
         "VSS": "VSS",
+        **{pin: "VSS" for pin in mcfg.DIGITAL_TIED_LOW},
     }
     for i in range(n_rows):
         dig_map[f"row_onehot[{i}]"] = f"RSEL_{i}"

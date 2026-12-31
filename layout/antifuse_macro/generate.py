@@ -48,8 +48,6 @@ import macro_views as mviews  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 import region_i_macro  # noqa: E402
 
-DIGITAL_N32_GDS = ROOT / "rtl/pnr/antifuse_digital_top.gds"
-DIGITAL_N3_GDS = ROOT / "rtl/pnr/n3/antifuse_digital_top.gds"
 ARRAY_32_GDS = ROOT / "layout/array_32x32/array_32x32.gds"
 ARRAY_32_REF = ROOT / "layout/array_32x32/reference.spice"
 ARRAY_3X3_GDS = ROOT / "layout/array_3x3/array_3x3.gds"
@@ -58,6 +56,31 @@ ARRAY_3X3_REF = ROOT / "layout/array_3x3/reference.spice"
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def drop_covered_offgrid_boxes(cell: db.Cell) -> int:
+    """Delete off-5-nm-grid Metal1 boxes that the rest of the cell's Metal1 already covers.
+
+    The post-A2 routes carry a few 2 nm square Metal1 boxes that ``klt precheck``
+    rejects. Removing a covered one leaves the merged geometry unchanged; an
+    uncovered one raises rather than altering the drawn metal.
+    """
+    layout = cell.layout()
+    layer = layout.layer(34, 0)
+    grid = round(0.005 / layout.dbu)
+    slivers = []
+    for shape in cell.shapes(layer).each():
+        box = shape.bbox()
+        if (shape.is_box() or shape.is_polygon()) and max(box.width(), box.height()) < grid:
+            if any(v % grid for v in (box.left, box.bottom, box.right, box.top)):
+                slivers.append(shape.dup())
+    removed = db.Region()
+    for shape in slivers:
+        removed.insert(shape.bbox())
+        cell.shapes(layer).erase(cell.shapes(layer).find(shape))
+    if not (removed - db.Region(cell.begin_shapes_rec(layer))).is_empty():
+        raise ValueError(f"Off-grid Metal1 box in {cell.name} is not covered by other Metal1")
+    return len(slivers)
 
 
 def verify_non_overlapping(bboxes: dict[str, list[float]]) -> None:
@@ -86,8 +109,9 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
     layout.dbu = mcfg.DBU_UM
     top = layout.create_cell(mcfg.MACRO_NAME)
 
-    dig_gds = DIGITAL_N3_GDS if variant == "demo_top" else DIGITAL_N32_GDS
+    dig_gds = mcfg.digital_gds(variant)
     digital_cell = import_cell(layout, dig_gds, "antifuse_digital_top", "antifuse_digital_top")
+    drop_covered_offgrid_boxes(digital_cell)
 
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
@@ -117,7 +141,9 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
             if variant == "region_i":
                 array_32x32_macro.restore_region_i_subarray_labels(layout)
 
-    digital_trans = place_bbox_origin(top, digital_cell, mcfg.DIGITAL_ORIGIN_UM)
+    # The post-A2 routes bring their signal pins out on the south edge; mirrored,
+    # they face the routing corridor north of the digital block.
+    digital_trans = place_bbox_origin(top, digital_cell, mcfg.DIGITAL_ORIGIN_UM, mirror_x_axis=True)
     legs_trans = place_bbox_origin(top, legs_cell, mcfg.LEGS_ORIGIN_UM)
     array_trans = place_bbox_origin(top, array_cell, mcfg.VARIANT_ARRAY_ORIGIN_UM[variant])
 
@@ -186,6 +212,18 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
         "pad_openings_37_0_count": 0,
         "array_macro": array_name,
         "digital_macro": str(dig_gds.relative_to(ROOT)),
+        "variant_digital_macros": {
+            v: {
+                "gds": str(mcfg.digital_gds(v).relative_to(ROOT)),
+                "gds_sha256": _sha256(mcfg.digital_gds(v).read_bytes()),
+                "routed_verilog": f"{mcfg.DIGITAL_DIR[v]}/antifuse_digital_top_routed.v",
+                "routed_verilog_sha256": _sha256(
+                    (ROOT / mcfg.DIGITAL_DIR[v] / "antifuse_digital_top_routed.v").read_bytes()
+                ),
+                "tied_to_vss": list(mcfg.DIGITAL_TIED_LOW),
+            }
+            for v in mcfg.VARIANTS
+        },
         "legs_macro": "layout/antifuse_macro/legs_1k_macro.py",
         "total_measurement_cells": sum(cell_counts.values()),
         "measurement_cells_by_master": dict(sorted(cell_counts.items())),

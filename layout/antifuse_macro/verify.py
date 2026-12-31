@@ -23,6 +23,8 @@ hot-swap), and ``demo_top`` (9-cell fallback):
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib.metadata
 import importlib.util
 import json
 from pathlib import Path
@@ -44,6 +46,7 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
 from gds_helpers import metal_stack_graph, opens_and_shorts, placed_pins  # noqa: E402
 import array_32x32_macro  # noqa: E402
 import macro_config as mcfg  # noqa: E402
+import macro_routing as mrouting  # noqa: E402
 import macro_views as mviews  # noqa: E402
 import region_i_macro  # noqa: E402
 
@@ -289,7 +292,11 @@ def physical_connectivity_probe(vdir: Path, variant: str) -> dict:
 
     expected_nets: dict[str, list[tuple[int, float, float]]] = {
         "VDD": [*bpin_pts("VDD"), (M5, *cell_pin_pt("antifuse_digital_top", M5, "VDD"))],
-        "VSS": [*bpin_pts("VSS"), (M5, *cell_pin_pt("antifuse_digital_top", M5, "VSS"))],
+        "VSS": [
+            *bpin_pts("VSS"),
+            (M5, *cell_pin_pt("antifuse_digital_top", M5, "VSS")),
+            *((M2, *cell_pin_pt("antifuse_digital_top", M2, pin)) for pin in mcfg.DIGITAL_TIED_LOW),
+        ],
         "clk": [*bpin_pts("clk"), (M2, *cell_pin_pt("antifuse_digital_top", M2, "clk"))],
         "rst_n": [*bpin_pts("rst_n"), (M2, *cell_pin_pt("antifuse_digital_top", M2, "rst_n"))],
         "sclk": [*bpin_pts("sclk"), (M2, *cell_pin_pt("antifuse_digital_top", M2, "sclk"))],
@@ -444,13 +451,13 @@ def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
     import reference_cdl as refcdl
 
     if variant == "array_32x32":
-        pnr_dir, array_subckt, n_rows, n_cols = ROOT / "rtl/pnr", "array_32x32", 32, 32
+        array_subckt, n_rows, n_cols = "array_32x32", 32, 32
     elif variant == "region_i":
-        pnr_dir, array_subckt, n_rows, n_cols = ROOT / "rtl/pnr", "array_region_i_addressed", 32, 11
+        array_subckt, n_rows, n_cols = "array_region_i_addressed", 32, 11
     else:
-        pnr_dir, array_subckt, n_rows, n_cols = ROOT / "rtl/pnr/n3", "array_3x3", 3, 3
+        array_subckt, n_rows, n_cols = "array_3x3", 3, 3
 
-    dig_lines, dig_pins = refcdl.digital_cdl_subckt(pnr_dir)
+    dig_lines, dig_pins = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
     # Convert stdcell_subset.cdl plain M_... nfet_05v0/pfet_05v0 cards back to X_... subckt-call cards
     lines = [
         ("X_" + line[2:] if line.startswith("M_") and (" nfet_05v0 " in line or " pfet_05v0 " in line) else line)
@@ -476,6 +483,7 @@ def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
         "mosi": "mosi", "miso": "miso", "miso_oe": "miso_oe", "busy": "busy",
         "prog_en": "dig_prog_en", "read_en": "dig_read_en", "sense_in": "dig_sense_in",
         "VDD": "VDD", "VSS": "VSS",
+        **{pin: "VSS" for pin in mcfg.DIGITAL_TIED_LOW},
     }
     for i in range(n_rows):
         dig_map[f"row_onehot[{i}]"] = f"RSEL_{i}"
@@ -685,7 +693,83 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
         }
 
 
-def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
+EVIDENCE_DIR = HERE / "lvs_evidence"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def remove_digital_tie(vdir: Path, out_dir: Path) -> Path:
+    """Copy the stream of ``vdir`` into ``out_dir`` without the Metal5 digital tie bar."""
+    ly = db.Layout()
+    ly.read(str(vdir / f"{mcfg.MACRO_NAME}.gds"))
+    top = ly.cell(mcfg.MACRO_NAME)
+    digital = next(i for i in top.each_inst() if i.cell.name == "antifuse_digital_top")
+    y_tie = digital.dbbox().top + mrouting.TIE_ABOVE_DIGITAL_UM
+    shapes = top.shapes(ly.layer(M5, 0))
+    doomed = [s.dup() for s in shapes.each() if abs(s.dbbox().center().y - y_tie) < 0.5]
+    if not doomed:
+        raise ValueError("No Metal5 digital tie found to remove")
+    for shape in doomed:
+        shapes.erase(shapes.find(shape))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ly.write(str(out_dir / f"{mcfg.MACRO_NAME}.gds"))
+    return out_dir
+
+
+def _must_fail(label: str, check) -> str:
+    """Run a negative control; return the failure's first line, or raise if it passed."""
+    try:
+        check()
+    except ValueError as exc:
+        reason = str(exc).splitlines()[0]
+        print(f"  [control] {label}: rejected ({reason})", flush=True)
+        return reason
+    raise SystemExit(f"Negative control passed verification but must fail: {label}")
+
+
+def run_controls(vdir: Path, variant: str, array_ref_text: str, tmp: Path) -> dict:
+    """Show that a missing digital tie and a pre-A2 digital reference are both rejected."""
+    untied = remove_digital_tie(vdir, tmp / "untied")
+    result = {
+        "tie_removed_probe": _must_fail(
+            "tie removed, connectivity probe", lambda: physical_connectivity_probe(untied, variant)
+        ),
+        "tie_removed_lvs": _must_fail(
+            "tie removed, klt lvs", lambda: run_klt_lvs(untied, variant, array_ref_text)
+        ),
+    }
+    a2_dir = mcfg.DIGITAL_DIR[variant]
+    mcfg.DIGITAL_DIR[variant] = a2_dir.removesuffix("/a2")
+    try:
+        result["pre_a2_reference_lvs"] = _must_fail(
+            f"reference from {mcfg.DIGITAL_DIR[variant]}, klt lvs",
+            lambda: run_klt_lvs(vdir, variant, array_ref_text),
+        )
+    finally:
+        mcfg.DIGITAL_DIR[variant] = a2_dir
+    return result
+
+
+def write_evidence(vdir: Path, variant: str, result: dict) -> None:
+    """Commit-ready record binding one variant's results to the streams and netlists checked."""
+    pnr_dir = ROOT / mcfg.DIGITAL_DIR[variant]
+    record = {
+        "schema": "antifuse-macro-lvs/1",
+        "klt_version": importlib.metadata.version("klayout-tools"),
+        "digital_gds": str(mcfg.digital_gds(variant).relative_to(ROOT)),
+        "digital_gds_sha256": _sha256(mcfg.digital_gds(variant)),
+        "digital_routed_verilog_sha256": _sha256(pnr_dir / "antifuse_digital_top_routed.v"),
+        "macro_gds_sha256": _sha256(vdir / f"{mcfg.MACRO_NAME}.gds"),
+        "macro_cdl_sha256": _sha256(vdir / f"{mcfg.MACRO_NAME}.cdl"),
+        **result,
+    }
+    EVIDENCE_DIR.mkdir(exist_ok=True)
+    (EVIDENCE_DIR / f"{variant}.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+
+
+def verify_variant(variant: str, *, skip_lvs: bool = False, controls: bool = False, record: bool = False) -> dict:
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         if variant == mcfg.DEFAULT_VARIANT and (HERE / f"{mcfg.MACRO_NAME}.gds").exists():
@@ -720,6 +804,10 @@ def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
         }
         if not skip_lvs:
             res["klt_lvs"] = run_klt_lvs(vdir, variant, array_ref_text)
+        if controls:
+            res["negative_controls"] = run_controls(vdir, variant, array_ref_text, tmp)
+        if record:
+            write_evidence(vdir, variant, res)
         return res
 
 
@@ -727,13 +815,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--variant", choices=(*mcfg.VARIANTS, "all"), default="all")
     parser.add_argument("--skip-lvs", action="store_true")
+    parser.add_argument("--controls", action="store_true", help="Also require the negative controls to fail.")
+    parser.add_argument("--record", action="store_true", help="Write lvs_evidence/<variant>.json.")
     args = parser.parse_args()
+    if args.record and args.skip_lvs:
+        parser.error("--record requires LVS")
 
     selected = list(mcfg.VARIANTS) if args.variant == "all" else [args.variant]
     lef_pin_tables = {}
     for variant in selected:
         print(f"=== Verifying antifuse_macro ({variant}) ===", flush=True)
-        res = verify_variant(variant, skip_lvs=args.skip_lvs)
+        res = verify_variant(variant, skip_lvs=args.skip_lvs, controls=args.controls, record=args.record)
         lef_info = parse_lef(mviews.render_lef(variant))
         lef_pin_tables[variant] = {
             k: (v["direction"], v["use"], v["ports"]) for k, v in lef_info["pins"].items()

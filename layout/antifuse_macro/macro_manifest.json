@@ -16,8 +16,8 @@
     "digital": [
       56.0,
       56.0,
-      289.095,
-      289.095
+      344.79,
+      344.79
     ],
     "legs": [
       276.0,
@@ -27,7 +27,7 @@
     ]
   },
   "dbu_um": 0.001,
-  "digital_macro": "rtl/pnr/antifuse_digital_top.gds",
+  "digital_macro": "rtl/pnr/a2/antifuse_digital_top.gds",
   "legs_macro": "layout/antifuse_macro/legs_1k_macro.py",
   "macro_name": "antifuse_macro",
   "measurement_cells_by_master": {
@@ -725,12 +725,44 @@
   ],
   "total_measurement_cells": 1024,
   "variant": "array_32x32",
+  "variant_digital_macros": {
+    "array_32x32": {
+      "gds": "rtl/pnr/a2/antifuse_digital_top.gds",
+      "gds_sha256": "3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e",
+      "routed_verilog": "rtl/pnr/a2/antifuse_digital_top_routed.v",
+      "routed_verilog_sha256": "70d84cbdfa50525eae1cd3e7498298954bf397b577dbd1eed822e23cc93c237d",
+      "tied_to_vss": [
+        "bd_detect",
+        "pump_ready"
+      ]
+    },
+    "demo_top": {
+      "gds": "rtl/pnr/n3/a2/antifuse_digital_top.gds",
+      "gds_sha256": "3b732a87aa88c1d2e537656c723422be6eba63dab8022c1bce92556f2aa0c1bf",
+      "routed_verilog": "rtl/pnr/n3/a2/antifuse_digital_top_routed.v",
+      "routed_verilog_sha256": "4ae3354d80dd433fd823491121c9722997bd55094cf2616f0c15523e7783e517",
+      "tied_to_vss": [
+        "bd_detect",
+        "pump_ready"
+      ]
+    },
+    "region_i": {
+      "gds": "rtl/pnr/a2/antifuse_digital_top.gds",
+      "gds_sha256": "3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e",
+      "routed_verilog": "rtl/pnr/a2/antifuse_digital_top_routed.v",
+      "routed_verilog_sha256": "70d84cbdfa50525eae1cd3e7498298954bf397b577dbd1eed822e23cc93c237d",
+      "tied_to_vss": [
+        "bd_detect",
+        "pump_ready"
+      ]
+    }
+  },
   "views": {
     "cdl": "antifuse_macro.cdl",
-    "cdl_sha256": "544627f1cf1091da730d9dadd76a89755d0fa17450e520539314e24b6bbcc89e",
+    "cdl_sha256": "42d100f685668c44869fdcb9af035c62381b3107625bee4f3c80acd81aa3d457",
     "gds": "antifuse_macro.gds",
     "lef": "antifuse_macro.lef",
-    "lef_sha256": "a30d5069e43b9ad73465c8fc12e84a6abf2958ab05f8f818ef1b200c1d31d3ef",
+    "lef_sha256": "8ab15da9fad3644d6e44f030b8ccb6d5b08f8ab7d8dd4c33d405801bcf84b0b9",
     "liberty": "antifuse_macro.lib",
     "liberty_sha256": "394149fff91f2359f1a6ba5357b58442d54d98235b3f42efb2430dd545b754d2",
     "verilog": "antifuse_macro.v",
