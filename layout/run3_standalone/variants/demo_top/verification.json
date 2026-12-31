@@ -48,20 +48,20 @@
     "circuits": {
       "antifuse_digital_top": {
         "layout_devices": {
-          "nfet_05v0": 2306,
-          "pfet_05v0": 2373
+          "nfet_05v0": 4125,
+          "pfet_05v0": 4252
         },
         "pairs": {
           "circuit": {},
           "device": {
-            "Match": 4679
+            "Match": 8377
           },
           "net": {
-            "Match": 2243,
-            "MatchWithWarning": 60
+            "Match": 3999,
+            "MatchWithWarning": 118
           },
           "pin": {
-            "Match": 23
+            "Match": 25
           }
         },
         "status": "Match"
@@ -420,16 +420,16 @@
     "top_status": "Match",
     "verdict": "match"
   },
-  "oas_sha256": "ccb5a1f8381fb178f677265de1c9ee3df4910b1f067fea957387aac8cc9c9fd3",
+  "oas_sha256": "a2cbe8555282d97d0006840a2cdd0746306271357b0df5e258ffaee2f7a1e11a",
   "physical_probe": {
-    "checked_nets": 39,
+    "checked_nets": 40,
     "cob_pad_openings_matched": 56,
     "opens": [],
     "pass": true,
     "shorts": []
   },
   "platform": "linux-x86_64",
-  "reference_cdl_sha256": "61ee09f7d4a6e3c419cbfea131da4ad64410d4e41f78eb0c383c267b1e1da05b",
+  "reference_cdl_sha256": "fb8c784624e611a8b14faf26193edff3af748b36eaaf2f76261cd8d70e0a457d",
   "schema": "run3-standalone-verification/1",
   "top_cell": "run3_standalone_demo_top",
   "variant": "demo_top"

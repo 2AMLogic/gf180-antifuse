@@ -376,9 +376,9 @@ neither `bd_detect` nor the #639 pump ports, and the digital signoff rows say
 so (`signoff/README.md`). They stay as committed, because they are hash-bound
 evidence: `signoff/manifest.json` cites their DRC, LVS and attestation
 envelopes, `rtl/sta`, the gate-level and characterization reports pin their
-GDS, DEF and netlists, and `layout/antifuse_macro` and `run3_standalone`
-embed them, as `layout/demo_top` did until #820 moved it onto the post-A2
-N = 3 build. The post-A2 builds live beside them, under
+GDS, DEF and netlists, and `layout/antifuse_macro` embeds them, as
+`layout/demo_top` and `layout/run3_standalone` did until #820 moved them onto
+the post-A2 builds. The post-A2 builds live beside them, under
 `a2/`, where issue #857 placed the first one:
 
 | Build | Synthesis | Route | Committed physical checks |
@@ -808,9 +808,9 @@ Each takes `--check` (no OpenROAD, no simulator). The suite is
 `verification/cocotb/test_antifuse_digital_top_n3.py`: the N = 32 suite is a
 pinned input of the committed N = 32 SDF campaign, so it is imported rather
 than parameterized in place; `tests/test_cocotb_suite_parity.py` fails on any
-case-name drift between the two. `layout/antifuse_macro` and
-`layout/run3_standalone` place this pre-A2 macro with the 3 × 3 array and its
-selectors; `layout/demo_top` placed it until #820 moved that top onto the
+case-name drift between the two. `layout/antifuse_macro` places this pre-A2
+macro with the 3 × 3 array and its selectors; `layout/demo_top` and
+`layout/run3_standalone` placed it until #820 moved those tops onto the
 post-A2 N = 3 build, `synth/n3/a2/` and `pnr/n3/a2/`, which is built and
 checked apart from this pre-A2 set
 ([#820](#the-macro-lef-the-a2-port-check-and-the-post-a2-builds-820)).

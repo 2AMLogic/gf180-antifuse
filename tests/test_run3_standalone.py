@@ -245,6 +245,7 @@ class TestRun3Standalone(unittest.TestCase):
                 self.assertEqual(ant["verdict"], "clean")
                 self.assertEqual(ant["total_markers"], 0)
             else:
+                self.assertLessEqual(ant["total_markers"], 64)
                 # array_32x32: exact 252 inherited Region II geometry markers, 0 top-level geometry markers
                 self.assertEqual(geom["total_markers"], 252)
                 self.assertNotIn("run3_standalone_array_32x32", geom["by_cell"])
