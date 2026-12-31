@@ -7,7 +7,8 @@ core, with the digital macro re-sized for nine bits. The digital block is the
 that carries the `bd_detect` input (issue #820); the pre-A2 route
 `rtl/pnr/n3/` is no longer placed here. The 16 previously open
 intra-core and dedicated-pad connections are routed on top-level Metal2–Metal5
-and Via2–Via4 (issue #722); host-owned pad wiring (#724) and final density
+and Via2–Via4 (issue #722), and the macro's `bd_detect` input is tied to
+digital `VSS` (issue #946); host-owned pad wiring (#724) and final density
 fill (#725) remain open. The full-block LVS matches the 16-pin intended circuit on this stream.
 Two mixed-level requests localize defects to either domain (issue #723).
 The sizing it
@@ -103,7 +104,9 @@ north on Metal4 to their array channel rows (y 492.69 to 507.69) and turn east
 on Metal5, the three leg control and sense nets return west on Metal5 at y 365
 to 369, and the leg channel (y 76 to 82) and the east channel (x 281.5 to
 291.5, between the macro's east edge at 279.28 and the array at 295) carry the
-rest. Re-placing a block moves its routes with it.
+rest. The `bd_detect` tie steps up the same staircase, returns south on Metal4
+over the macro at x 154.52 and lands on the macro's Metal5 `VSS` strap at
+y 301.72. Re-placing a block moves its routes with it.
 
 ## Pad table
 
@@ -206,26 +209,26 @@ pad). Electrical evidence lives in
   the pre-A2 route only.
   `provenance.input_hashes.digital_n3` in
   `pad_table.json` binds this placement to the post-A2 route's GDS.
-- Any connection for `bd_detect`, `pump_en` or `pump_ready`. The post-A2
-  route's three new ports are pins of the placed macro and nothing else here.
-  **`bd_detect` is therefore an undriven gate input**: in the routed netlist it
-  drives the `D` pin of `\u_regs/_1371_` (`dffrnq_1`). This compact demo
-  carries no breakdown front end, and
+- Breakdown detection. This compact demo carries no breakdown front end. The
+  macro's `bd_detect` input (the `D` pin of `\u_regs/_1371_`, `dffrnq_1`) is
+  tied to digital `VSS` (#946), as
   [`breakdown-detect-decision.md`](../../spec/breakdown-detect-decision.md)
-  section 8 records its capture input as tied low. The plan is a route from the
-  macro pin to digital `VSS` (#946), not drawn on this stream; #818 covers the
-  standalone frame only. The
-  selected external-VPP configuration has no pump for `pump_en` to drive or
-  `pump_ready` to listen to. The route's own netlist leaves `pump_ready`
-  unconnected.
+  section 8 records, so the no-detect code it captures gives no lower bound on
+  oxide survival. #818 covers the standalone frame only.
+- Any connection for `pump_en` or `pump_ready`. The two ports are pins of the
+  placed macro and nothing else here: the selected external-VPP configuration
+  has no pump for `pump_en` to drive or `pump_ready` to listen to. The route's
+  own netlist leaves `pump_ready` unconnected.
 
 ## Standalone findings
 
 **Not ready for pre-GDS disclosure review.** Checked routed cell `demo_top`,
 standalone GDS SHA-256
-`f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8`, the
-post-A2 N = 3 macro (#820) with the ballast's P+ heads (#1000). Earlier
-streams were
+`0dd6ce48a148f11e461f2dae30a5d1ed204bb8bd40d2152cd838358b79205bcb`, the
+post-A2 N = 3 macro (#820) with the ballast's P+ heads (#1000) and the
+`bd_detect` tie (#946). Earlier streams were
+`f06744d2ea33121ae06ac913b317d1bb2ed8d97b87e35e9d42f73600d25450e8` (before
+the tie),
 `cb9a2524c13d016c074e63f5f5419ddac2764deeb760bb622873fd88deb6a7be` (post-A2
 macro, before #1000),
 `93ce81049412fca060a991bbe9c45b8fe8c0aa2c06554b59f513d3583e960b5b` (pre-A2
@@ -253,8 +256,8 @@ The 486 × 881 µm envelope includes the pad strip.
 |---|---|---|
 | [Curated GF180 DRC](drc_report.json) | Clean, 0 markers across 84 exercised rules | Unchanged from the pre-A2 stream (0 new markers from top-level routing or the larger macro). The report lists the exercised rules, inapplicable layers and unmodeled rules. |
 | [Native GF180D DRC](drc_native_report.json), variant D, all decks | 9 markers, all owned by `demo_top` | Unchanged from the pre-A2 stream (0 new spacing, width, via, enclosure or antenna markers from top-level routing; `VCLAMP` uses a Metal3 pad-channel bridge to stay within `ANT.16_i_ANT.6`). `DBU` ×1 measures the demo writer's 0.0005 µm grid against the deck's 0.001 µm requirement. `DCF.1b`, `PL.8`, `M1.4`, `M2.4`, `M3.4`, `M4.4`, `M5.4`, `MT.3` ×1 each measure insufficient active, poly and metal coverage over the standalone extent. |
-| [Full-block LVS](lvs_report.json) | `match`, 0 errors | All 9,412 devices, 4,178 layout nets and 16 anchored boundary pins match in a single fully flattened comparison; the reference names one empty net more, `PUMP_READY`. Both input hashes are recorded. |
-| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Does not cover the undriven `bd_detect` gate input (#946). Seven supplies, one island each; eight ties checked over 103 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
+| [Full-block LVS](lvs_report.json) | `match`, 0 errors | All 9,412 devices, 4,177 layout nets and 16 anchored boundary pins match in a single fully flattened comparison; the reference names one empty net more, `PUMP_READY`. Both input hashes are recorded. |
+| [Supply and well-tie ERC](erc_report.json) | `erc_status: clean`, 0 findings | Seven supplies, one island each; eight ties checked over 103 wells, four guard-ring edges and two block footprints; no supply short through the substrate. The antenna half is not checked (exit 4); the antenna verdict of record is the native DRC row above. Three scratch controls each gain exactly the expected findings. See "Supply and well-tie ERC". |
 | [wafer.space precheck of the composed quarter slot](precheck/README.md) | Rejected (placed baseline `d0c26f82`) | Separate die, hash, deck pin, stage results and frame-only control from the earlier placed revision in the linked report; filled-die precheck is tracked in #725. |
 
 The hierarchy contains Candidate 1 and its G2x split. It contains no
@@ -270,7 +273,8 @@ instances. Their pin order and transistor circuits come from the repository-pinn
 7-track library SPICE (SHA-256 `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`).
 The two analog references supply their own device circuits. The
 [analog assembly schematic](../demo_analog/reference.spice) supplies the intended
-BLG_I and plate/return joins. The full LVS request flattens both hierarchies, anchors the boundary pins
+BLG_I and plate/return joins. The digital instance binds its `bd_detect`
+terminal to `VSS` (#946). The full LVS request flattens both hierarchies, anchors the boundary pins
 by name and checks their count. The requests map the library's
 5 V MOS model names to KLT's extracted NFET/PFET classes for topology.
 Oxide-flavour equivalence, resistor value and capacitor geometry are outside this comparison.
@@ -287,9 +291,9 @@ All three requests anchor the declared pins and enforce their count.
 
 | Request | Transistor-level scope | Matching devices | Layout / reference nets | Anchored pins |
 |---|---|---:|---:|---:|
-| [Complete](lvs_request.json) | post-A2 N=3 macro, legs and array | 9,412 | 4,178 / 4,179 | 16 / 16 |
-| [Digital diagnostic](lvs_digital_request.json) | post-A2 N=3 macro, with 9-pin legs and 11-pin array boxes | 9,302 | 4,125 / 4,126 | 16 / 16 |
-| [Analog diagnostic](lvs_analog_request.json) | Legs and array, with a 26-pin digital box | 110 | 87 / 87 | 14 / 14 |
+| [Complete](lvs_request.json) | post-A2 N=3 macro, legs and array | 9,412 | 4,177 / 4,178 | 16 / 16 |
+| [Digital diagnostic](lvs_digital_request.json) | post-A2 N=3 macro, with 9-pin legs and 11-pin array boxes | 9,302 | 4,124 / 4,125 | 16 / 16 |
+| [Analog diagnostic](lvs_analog_request.json) | Legs and array, with a 26-pin digital box | 110 | 86 / 86 | 14 / 14 |
 
 **Return connectivity.** The prior routed stream had no deep N-well.
 The metal returns were separate, but both domains contacted the p-substrate.
@@ -330,25 +334,25 @@ at least one error before writing or accepting the summary.
 | Scratch fault | Metal probe | Full LVS | Digital diagnostic | Analog diagnostic |
 |---|---|---|---|---|
 | Cut the Metal4 row-select route at (139.96, 433) | `digital_n3.row_onehot[0]` and `array_3x3.RSEL_0` split into singleton islands | 4 errors, including a split net | 2 errors | 4 errors |
-| Bridge digital `VSS` to `VSS_ANALOG` on Metal5 | The two return groups join on one six-label island | 23,746 errors, including a declared pin short and 15 pins against 16 | 5 errors | 3 errors |
+| Bridge digital `VSS` to `VSS_ANALOG` on Metal5 | The two return groups join on one six-label island | 24,017 errors, including a declared pin short and 15 pins against 16 | 5 errors | 3 errors |
 
 The [endpoint probe](probe_endpoints.py) resolves pin islands independently
 of LVS: it traverses Metal1–Metal5 and their four via
 layers in the standalone GDS. Across the 66 block, pad and boundary labels, the routed GDS
-partitions cleanly into **21 intended pairs, four triples, one four-pin
+partitions cleanly into **20 intended pairs, five triples, one four-pin
 return island (`legs.VSS`, `array_3x3.VSS`, `array_3x3.PLG_I`,
-`boundary.VSS_ANALOG`) and eight isolated singletons** — closing all
+`boundary.VSS_ANALOG`) and seven isolated singletons** — closing all
 16 opens (on the placed baseline every block and pad pin was a singleton)
 with zero shorts or swapped bits, and placing every
 boundary label on the island it names (`tests/test_demo_top.py`). Five of
-the singletons are the unused digital outputs; the other three are the
-post-A2 ports `bd_detect`, `pump_en` and `pump_ready`, which nothing joins
-here (see "Not claimed").
+the singletons are the unused digital outputs; the other two are the
+post-A2 ports `pump_en` and `pump_ready`, which nothing joins here (see "Not
+claimed"). The third such port, `bd_detect`, is on digital `VSS`.
 [Coordinates and layers](endpoints.json)
 
 | Expected endpoints | Observed metal islands | Disposition |
 |---|---|---|
-| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1528→1528, 2672→2672, 2860→2860 | Connected (3 of 3) |
+| Digital `row_onehot[0,1,2]` → array `RSEL_0,1,2` | 1528→1528, 2671→2671, 2859→2859 | Connected (3 of 3) |
 | Digital `col_onehot[0,1,2]` → array `CSEL_0,1,2` | 26→26, 54→54, 309→309 | Connected (3 of 3) |
 | Digital `prog_en` / `read_en` → legs `PROG_EN` / `READ_EN` | 294→294, 35→35 | Connected (2 of 2) |
 | Legs `RDATA` → digital `sense_in` | 2551→2551 | Connected |
@@ -356,8 +360,9 @@ here (see "Not claimed").
 | Legs `VSS` → array `VSS` ← array `PLG_I` ← boundary `VSS_ANALOG` | 11→11←11←11 | Connected on metal (4-label return island). Separate from digital `VSS` (53) on metal. |
 | Dedicated pads `VPP`, `VDDH_I`, `VCLAMP`, `IREF` → legs `VPP`, array `VDDH_I`, legs `VCLAMP`, legs `IREF` → boundary | 3→3→3, 23→23→23, 2→2→2, 1→1→1 | Connected (4 of 4) |
 | Boundary `VDD`, `LEG_VDD`, `VSS`, `VSS_ANALOG`, `VDDL` | 57, 13, 53, 11, 22 | Five labels on five islands: digital `VDD` ≠ `LEG_VDD`, digital `VSS` ≠ the analog return |
-| Boundary `SCLK`, `CS_N`, `MOSI`, `MISO`, `MISO_OE`, `CLK`, `RST_N` | 2652, 2839, 2836, 2743, 2664, 1353, 2740 | Each on its macro pin's island; `MISO` (2743) and `MISO_OE` (2664) apart |
-| Macro pins `bd_detect`, `pump_en`, `pump_ready` | 2756, 1381, 2858 | Three isolated singletons: unconnected post-A2 ports, each on its own pin's island |
+| Boundary `SCLK`, `CS_N`, `MOSI`, `MISO`, `MISO_OE`, `CLK`, `RST_N` | 2743, 2856, 2805, 2742, 2663, 1353, 2739 | Each on its macro pin's island; `MISO` (2742) and `MISO_OE` (2663) apart |
+| Macro `bd_detect` → digital `VSS` ← boundary `VSS` | 53→53←53 | Tied low (#946), on the digital return and apart from the analog return (11) |
+| Macro pins `pump_en`, `pump_ready` | 1381, 2857 | Two isolated singletons: unconnected post-A2 ports, each on its own pin's island |
 
 **Supply pairs.** The routed DEF declares `VDD (PIN VDD) (* VNW) (* VDD)`
 and `VSS (PIN VSS) (* VPW) (* VSS)`. On metal, all 3,267 placed library
@@ -378,15 +383,15 @@ three external nodes separate from digital VDD (57) and VSS (53) on metal,
 and full LVS confirms the same partition with body connectivity included.
 [Supply inventory, OI-2, OI-6 and OI-8](../../spec/supply-domains-decision.md)
 
-**Host boundary.** The host supplies SCLK→sclk (2652), CS_N→cs_n (2839),
-MOSI→mosi (2836), clk→clk (1353) and rst_n→rst_n (2740). Digital miso (2743)
-and miso_oe (2664) are separate data and output-enable inputs to the host
+**Host boundary.** The host supplies SCLK→sclk (2743), CS_N→cs_n (2856),
+MOSI→mosi (2805), clk→clk (1353) and rst_n→rst_n (2739). Digital miso (2742)
+and miso_oe (2663) are separate data and output-enable inputs to the host
 MISO driver. The host must release the pad when the synchronized select
 deasserts. The six physical signal pads and four DVDD/four DVSS pads belong to
 the host and their wires are absent from the standalone GDS. Digital busy
-(1996), row_sel (2146, 2264) and col_sel (2516, 2383) have no assigned host
-pads, and the post-A2 ports `bd_detect` (2756), `pump_en` (1358) and
-`pump_ready` (2858) have neither a pad nor a route on this top.
+(1998), row_sel (2146, 2264) and col_sel (2526, 2383) have no assigned host
+pads, and the post-A2 ports `pump_en` (1381) and
+`pump_ready` (2857) have neither a pad nor a route on this top.
 [Pad table](pad_table.json) · [Output-enable logic](../../rtl/antifuse_spi_regs.v)
 
 ### Supply and well-tie ERC
@@ -464,8 +469,7 @@ the digital rows above.
 
 **Result.** `erc_status: clean`, no finding and no skipped tie: 1,968 gate
 nets, none floating (a poly-to-conductor geometric check, so it does **not**
-show that every gate input is driven: `bd_detect` reaches a flip-flop `D` pin
-and has no driver on this top, #946); seven supplies, one island each; 103 wells, four
+show that every gate input is driven); seven supplies, one island each; 103 wells, four
 guard-ring edges and two block footprints, each with a tap on its declared
 net. The deck's DNWELL isolation is derived, and the substrate-continuity
 pass finds no supply short through the substrate: the digital `VSS` taps sit

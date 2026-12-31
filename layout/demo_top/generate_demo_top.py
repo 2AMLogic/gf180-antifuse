@@ -26,15 +26,17 @@ three block placements, pad sites and external supply boundaries. The 14
 host-shared pads (six signals, eight power) are the host's own frame pads and
 are not drawn. A label-only ``boundary`` block names the sixteen nets of the
 host interface where the host reaches them (issue #723), so intended-top LVS
-promotes exactly that interface. The post-A2 ports ``bd_detect``, ``pump_en``
-and ``pump_ready`` are macro pins this top does not connect: the breakdown
-front end is #818's, and the selected external-VPP configuration (F1) has no
-pump to drive or listen to.
+promotes exactly that interface. The macro's ``bd_detect`` input is tied to
+digital ``VSS`` (issue #946): this top carries no breakdown front end, and
+spec/breakdown-detect-decision.md section 8 records its capture input as tied
+low. The post-A2 ports ``pump_en`` and ``pump_ready`` are macro pins this top
+does not connect: the selected external-VPP configuration (F1) has no pump to
+drive or listen to.
 
 Writes two committed artifacts beside this script:
 
   demo_top.gds     the composed top (klt draw + klt gen-compose, with the 16
-                   intra-core and dedicated-pad routes)
+                   intra-core and dedicated-pad routes and the bd_detect tie)
   pad_table.json   machine-readable pad table, placement, per-site split
                    axes and area under both pad-charging conventions
 
@@ -188,12 +190,11 @@ def build_pad_table(masters: dict, klt_ver: str) -> dict:
             "Programming yield, read margin and the electrical behavior of anything placed here.",
             "No propagated-clock STA or gate-level simulation of the post-A2 route: its SPEF-annotated STA uses "
             "an ideal clock (corner_basis.digital_macro_bbox).",
-            "bd_detect is an undriven gate input on this top (the D pin of \\u_regs/_1371_, dffrnq_1). The "
-            "clean ERC result does not cover it: erc.floating_gate checks poly-to-conductor geometry, not "
-            "that a net has a driver. spec/breakdown-detect-decision.md section 8 records this demo's "
-            "capture input as tied low; the tie to digital VSS is #946 and is not drawn here.",
-            "No connection for the post-A2 ports bd_detect, pump_en and pump_ready: pins of the placed "
-            "macro and nothing else here (the front end is #818's; the external F1 configuration has no pump).",
+            "No breakdown front end: the macro's bd_detect input is tied to digital VSS (#946), as "
+            "spec/breakdown-detect-decision.md section 8 records for this demo, so the no-detect code it "
+            "returns gives no lower bound on oxide survival.",
+            "No connection for the post-A2 ports pump_en and pump_ready: pins of the placed macro and "
+            "nothing else here (the external F1 configuration has no pump).",
             "PR #599's figures are a citation from its branch, not a ratified sizing.",
         ],
         "provenance": {
@@ -350,7 +351,7 @@ def route_levels(table: dict) -> dict:
 
 
 def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
-    """Build orthogonal Metal2-Metal5 + Via2-Via4 shapes closing all 16 measured opens.
+    """Build orthogonal Metal2-Metal5 + Via2-Via4 shapes: all 16 measured opens and the bd_detect tie.
 
     Routing follows a strict HV discipline (Metal4 vertical, Metal5 horizontal)
     through the empty corridors outside the three placed blocks so no two nets
@@ -365,7 +366,9 @@ def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
       * array_3x3 PLG_I joins array_3x3 VSS by one east-end M5 riser, matching
         layout/demo_analog/generate.py;
       * dedicated pads (VPP, VDDH_I, VCLAMP, IREF) enter on M5 outside their
-        pad openings and connect via the empty pad channel below the core.
+        pad openings and connect via the empty pad channel below the core;
+      * digital_n3 bd_detect steps up like the selects, returns south on M4
+        over the macro and lands on the macro's Metal5 VSS strap.
     """
     pins = pin_info["pins"]
     channels = pin_info["array_channels"]
@@ -505,6 +508,15 @@ def build_route_shapes(table: dict, pin_info: dict) -> list[dict]:
     shapes.append(_seg(M5, lx, y_iref_ch, pcx, y_iref_ch, M5_W))
     shapes.extend(_via4(pcx, y_iref_ch))
     shapes.append(_seg(M4, pcx, y_iref_ch, pcx, y_pad_via, M4_W))
+
+    # 6. bd_detect tied low (#946): up the staircase, then M4 south over the
+    #    macro (no macro Metal4 in that column) onto its northern VSS strap
+    dx, dy = dig_to_m4("bd_detect")
+    _, y_vss, vss_layer = pins["digital_n3"]["VSS"]
+    if vss_layer != M5:
+        raise ValueError(f"Expected digital_n3.VSS on M5, got {vss_layer}")
+    shapes.append(_seg(M4, dx, dy, dx, y_vss, M4_W))
+    shapes.extend(_via4(dx, y_vss))
 
     return shapes
 

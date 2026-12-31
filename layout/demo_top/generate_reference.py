@@ -109,7 +109,8 @@ def generate():
     # Separate host-facing pins keep the undetermined analog supply bindings visible.
     names = [name for name, _, _ in BOUNDARY]
     instances = (
-        ("digital_n3", " ".join(["XDIGITAL", *pins]) + " ", DIGITAL),
+        # bd_detect is tied to digital VSS on this top (#946).
+        ("digital_n3", " ".join(["XDIGITAL", *("VSS" if p == "bd_detect" else p for p in pins)]) + " ", DIGITAL),
         ("legs", "XLEGS prog_en read_en LEG_VDD VSS_ANALOG BLG_I VPP VCLAMP IREF sense_in ", "demo_legs"),
         ("array_3x3", "XARRAY row_onehot[0] row_onehot[1] row_onehot[2] col_onehot[0] col_onehot[1] "
                       "col_onehot[2] BLG_I VSS_ANALOG VDDH_I VDDL VSS_ANALOG ", "array_3x3"),
