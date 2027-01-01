@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Replay digital LVS on the routed GDS with the standard-cell LEF from gf180mcuD.
-#   rtl/pnr/run_lvs.sh                    N = 32: regenerate the report and its GDS pin
-#   rtl/pnr/run_lvs.sh --n3               N = 3 (the nine-bit demo), under rtl/pnr/n3/
-#   rtl/pnr/run_lvs.sh --a2               N = 32 on the post-A2 RTL, under rtl/pnr/a2/
+#   rtl/pnr/run_lvs.sh --a2               N = 32 on the post-A2 RTL: regenerate the report and its GDS pin under rtl/pnr/a2/
 #   rtl/pnr/run_lvs.sh --n3 --a2          N = 3 on the post-A2 RTL, under rtl/pnr/n3/a2/
 #   rtl/pnr/run_lvs.sh --n3 --a2_u70      the 70 % density trial (#1019), under rtl/pnr/n3/a2_u70/
 #   rtl/pnr/run_lvs.sh [--n3] [--a2] --check         check pin coverage and input freshness
 #   rtl/pnr/run_lvs.sh [--n3] [--a2] --fault-controls  rewire each well tap on a scratch GDS
+# Without --a2 the selection is a pre-A2 route. The pre-A2 N = 32 report and
+# its GDS pin are historical evidence (signoff/pre-a2-audit.json): --check and
+# --fault-controls replay them, and they are never rewritten here.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel}
@@ -74,6 +75,11 @@ case "${1:-}" in
     exec "${klt[@]}" lvs --check "$REPORT" ;;
   "") ;;
   *) echo "usage: $0 [--n3] [--a2|--a2_u70] [--check|--fault-controls]" >&2; exit 2 ;;
+esac
+
+case "$D" in */a2|*/a2_u70) ;; *)
+  echo "run_lvs.sh: $D is pre-A2 evidence and is not regenerated; select a post-A2 route with --a2" >&2
+  exit 2 ;;
 esac
 
 # Bind the published report to the GDS and LEFs used during extraction.

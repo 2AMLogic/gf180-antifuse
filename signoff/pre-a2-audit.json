@@ -1,0 +1,388 @@
+{
+  "schema": "pre-a2-audit/1",
+  "issue": 820,
+  "scope": "The synthesized, placed-and-routed, timed and simulated builds of antifuse_digital_top that predate the pump interface (#639) and the breakdown-detect input of amendment A2 (#780), and everything that still names them. The post-A2 builds sit beside them under a2/ directories and are what the graded rows of signoff/manifest.json cite.",
+  "state": "Every pre-A2 artifact is frozen by digest. No graded signoff row, layout generator or sizing script reads one. The build runners reach a pre-A2 build only to check or replay it and refuse to regenerate it.",
+  "checked_by": "scripts/check_pre_a2_audit.py (npm run check:ci)",
+  "artifact_groups": [
+    {
+      "name": "pre-A2 N = 32 synthesis",
+      "verify": [
+        {
+          "command": "python3 scripts/check_signoff_pins.py",
+          "result": "exit 0 on 2027-01-01: historical_evidence['11.digital'][1] re-hashes rtl/synth/antifuse_digital_top_synth.v against the pre-A2 P&R report's provenance.input.content_hash"
+        },
+        {
+          "command": "klt signoff --attest 1 --inventory signoff/inventories/item-1-digital.json --check signoff/attestations/item-1-digital.json",
+          "result": "exit 3 on 2027-01-01, 5/7: the five files are present and both freshness checks fail, because they re-synthesize the current RTL, which #639 and A2 changed. It is no longer a replay; the two mapped netlists and their reports are frozen by digest here"
+        }
+      ],
+      "files": {
+        "rtl/synth/antifuse_digital_top.synth.json": "8320837649dc71a18deb5cd11955c93e3ef08e65f21cae81b4d0e94c9e70eade",
+        "rtl/synth/antifuse_digital_top.synth.report.json": "d6888c899acd9172501a223e174d18f11d467c1d5e651c5b54267e6fa37d2e31",
+        "rtl/synth/antifuse_digital_top_synth.v": "fbfd2c8044ecdee829d2f3f5b23904763bab8c38ef377848d0b9bf430ff8df4b",
+        "rtl/synth/antifuse_spi_regs.synth.json": "c08a3afef9af198939c6184c575218c344b5cfd92edeac6e622086a7e3dba470",
+        "rtl/synth/antifuse_spi_regs.synth.report.json": "a8018c760c1486cbb8b080f26a5298c87c824c994bc38c8619d6c12cffe2142c",
+        "rtl/synth/antifuse_spi_regs_synth.v": "1a59d52e3ac06e56d49dec65832a72a4b9432082715b327db26f822a92005804"
+      }
+    },
+    {
+      "name": "pre-A2 N = 3 synthesis",
+      "verify": [
+        {
+          "command": "rtl/synth/n3/run_synth.sh --check",
+          "result": "exit 3 on 2027-01-01, one drifted field: provenance.input.content_hash (the RTL sources moved with #639 and A2); provenance.deck.content_hash and parameters match. The netlist is the input the pre-A2 N = 3 P&R report hashes (rtl/pnr/run_pnr.sh --n3 --check)"
+        }
+      ],
+      "files": {
+        "rtl/synth/n3/antifuse_digital_top.synth.json": "cdf5a9d3a91972d355617dc6e459e11255d4f7ad04f56b95a7a6d01c736bd934",
+        "rtl/synth/n3/antifuse_digital_top.synth.report.json": "d3338573ccddb52a8ef196ab5378e06fecd0702d0eb57aabb02a8f2733f7e19e",
+        "rtl/synth/n3/antifuse_digital_top_synth.v": "51827bd1e6bb88bebb411da68ebce2312e25e18661c88f1adc50cbb3253b491f"
+      }
+    },
+    {
+      "name": "pre-A2 N = 32 route",
+      "verify": [
+        {
+          "command": "rtl/pnr/run_pnr.sh --check",
+          "result": "exit 0 on 2027-01-01"
+        },
+        {
+          "command": "rtl/pnr/run_drc.sh --check",
+          "result": "exit 0 on 2027-01-01"
+        },
+        {
+          "command": "rtl/pnr/run_lvs.sh --check",
+          "result": "exit 0 on 2027-01-01"
+        },
+        {
+          "command": "python3 -I rtl/pnr/attest.py --check rtl/pnr",
+          "result": "exit 0 on 2027-01-01: the committed attestation equals a fresh derivation from the P&R report and the GDS"
+        }
+      ],
+      "files": {
+        "rtl/pnr/antifuse_digital_top.attest.json": "df96b100f36244fc15c628d0aa9f73cc78b55c5d9071da5c525e337b52519090",
+        "rtl/pnr/antifuse_digital_top.def": "19e277921100398ed87f45b37e2d5ba0c583225a55d3e0ff6b4a7c2a17632484",
+        "rtl/pnr/antifuse_digital_top.drc.json": "7daf46b7d84e521fa37d518e1ea354292fef889940dbcc10fae6f730c68a3d8b",
+        "rtl/pnr/antifuse_digital_top.gds": "dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5",
+        "rtl/pnr/antifuse_digital_top.gds.lvs.sha256": "397c4057dc81777006c36320ca4e69fab0e5485dd839f4966958bab48c5b1adc",
+        "rtl/pnr/antifuse_digital_top.lvs.json": "ff41dcc90f53b0c59a1d84cd18e15226bf8e3ad7107fac74ca1e48d361892a2d",
+        "rtl/pnr/antifuse_digital_top.lvs.report.json": "0f1957a7be36cd3e2035a55d4bde3c909cd00a597eea16dcf726ce1a01774128",
+        "rtl/pnr/antifuse_digital_top.pnr.json": "57b6ea67b4b28d2d6fe61c57b9bb5a1e49c63d02a56e03354a3f97badb2b2db8",
+        "rtl/pnr/antifuse_digital_top.pnr.report.json": "3ecb11f062da5d1545c76898b57bf33fa9abee06824b2b375c52cd9e6d0dfa18",
+        "rtl/pnr/antifuse_digital_top_routed.v": "71195344e88fdeebc7dcee9db0940950360f953056a85a29b958796fdb6aa651"
+      }
+    },
+    {
+      "name": "pre-A2 N = 3 route",
+      "verify": [
+        {
+          "command": "rtl/pnr/run_pnr.sh --n3 --check",
+          "result": "exit 0 on 2027-01-01"
+        }
+      ],
+      "files": {
+        "rtl/pnr/n3/antifuse_digital_top.def": "bd5451c189659044e4679072328bac9a64fb7662e95a261f3de0428817f7a956",
+        "rtl/pnr/n3/antifuse_digital_top.gds": "d0db62952e34ecc2f4bce8f3ca532d8d8d20a418643eb4f79662348b349c237c",
+        "rtl/pnr/n3/antifuse_digital_top.lvs.json": "ff41dcc90f53b0c59a1d84cd18e15226bf8e3ad7107fac74ca1e48d361892a2d",
+        "rtl/pnr/n3/antifuse_digital_top.pnr.json": "336e1717fae06d2532de36f48790763b0e931ec3be4ca5e926edee0bc506d7db",
+        "rtl/pnr/n3/antifuse_digital_top.pnr.report.json": "90f4733b92638b8e408144d91b96ef55e11816962a33f48744a6d15234215480",
+        "rtl/pnr/n3/antifuse_digital_top_routed.v": "2e9f7acd82079765a8f36b22c5f0410db431602531b538a5590f8faed43e6712"
+      }
+    },
+    {
+      "name": "pre-A2 N = 32 timing",
+      "verify": [
+        {
+          "command": "rtl/sta/run_sta.sh --check",
+          "result": "exit 0 on 2027-01-01"
+        }
+      ],
+      "files": {
+        "rtl/sta/antifuse_digital_top.extract.json": "541f24bd948d6ee257d72ba466f8a80253331cf159e375dbceedb005467fa6d0",
+        "rtl/sta/antifuse_digital_top.sdf.json": "12daf396781ca972b66a93bff7becaea98be4e7be1be0387beaedb6be00295df",
+        "rtl/sta/antifuse_digital_top.spef": "a59e2060cb56275f4079b8cc6a6b9da8822e0ccbe8b8043fc193da79f657bde7",
+        "rtl/sta/antifuse_digital_top.sta.json": "05a6b3ef412a5efc597df1e502c921491e34a69ace30983ad3dd65b7edc402c4",
+        "rtl/sta/antifuse_digital_top.sta.report.json": "9b53d36ec5c69bbb022ed3bfa1ebb9a6a57e0840b0a221d9d35e5feee625d6a2",
+        "rtl/sta/inputs.sha256": "6cbbeba993d915d88a541f9af58f3b99cd80c2eae12320e20568afcfb4fbc6bc"
+      }
+    },
+    {
+      "name": "pre-A2 N = 3 timing",
+      "verify": [
+        {
+          "command": "rtl/sta/run_sta.sh --n3 --check",
+          "result": "exit 0 on 2027-01-01"
+        }
+      ],
+      "files": {
+        "rtl/sta/n3/antifuse_digital_top.extract.json": "03cb9d4c640b42858a23efd39b963feb866a9f8397994fb6b12881dce3f2be88",
+        "rtl/sta/n3/antifuse_digital_top.sdf.json": "6589f7e7ac41cea7581b499a12b974fb834f2e61bbc922ead88e803c5e5663c0",
+        "rtl/sta/n3/antifuse_digital_top.spef": "eb9b2bc7550763fd3c1c4a22f4e6135fcd0e0069233a666b735c005e6d68b0bb",
+        "rtl/sta/n3/antifuse_digital_top.sta.json": "0b6fa616549d1e4268a8e3ba17ad236e4a3a80ef925b41e2b3fa0c9eb10180c3",
+        "rtl/sta/n3/antifuse_digital_top.sta.report.json": "e1bdb845bf8e9fbc3126b6f12248c19c5abfa3ca5cc8618804e74cc3ceddb6bf",
+        "rtl/sta/n3/inputs.sha256": "3cf26fd391434f55555c1d5a964e29cfc966402210f892dd47a7c917df13befa"
+      }
+    },
+    {
+      "name": "pre-A2 N = 32 gate-level reports",
+      "verify": [
+        {
+          "command": "rtl/run_gate_sim.sh --check",
+          "result": "exit 0 on 2027-01-01: 21/21 zero delay and 21/21 with SDF, the SDF digest against historical_evidence['7.digital']"
+        }
+      ],
+      "files": {
+        "verification/cocotb/request_digital_top.json": "cb68ed548e78c558fdfe11b71d334c08d327af7403a9db9d5279e59557e3fde2",
+        "verification/cocotb/report_digital_top.json": "8d2488d31aaa6ea58aa943009e0abd2b273fffc9c1cd5073c49ec28044df80c6",
+        "verification/cocotb/inputs_digital_top.sha256": "f78d806c0e817a5e4527195cc24a8879ca2df34882c66942095141e7cd3227a4",
+        "verification/cocotb/request_digital_top_sdf.json": "61eec4690dd6220728f528e3b145a600a4ec487b5bb7273c2de7cce5ef97f682",
+        "verification/cocotb/report_digital_top_sdf.json": "fcb51d4dce710bd6029c84d6ad6e19cb92250b145f7b2fd860eafd4ae40f2803",
+        "verification/cocotb/inputs_digital_top_sdf.sha256": "3e8cc087f58f2ef9593ca0df4d4aaf4f01689c59c4f3155df476b0ecc174ad2b"
+      }
+    },
+    {
+      "name": "pre-A2 N = 3 gate-level reports",
+      "verify": [
+        {
+          "command": "rtl/run_gate_sim.sh --n3 --check",
+          "result": "exit 0 on 2027-01-01: 21/21 zero delay and 21/21 with SDF"
+        }
+      ],
+      "files": {
+        "verification/cocotb/request_digital_top_n3.json": "eecd27b3751caa49387de4d352dcb6387c89d8448d4d39a249ba0f9c937db032",
+        "verification/cocotb/report_digital_top_n3.json": "aad41dc0c23083929df4771791ffb9d60d17a7c10382c89cec4fc17d72661e03",
+        "verification/cocotb/inputs_digital_top_n3.sha256": "e47617d2dc55941353af52a1df6325264b20f5c4341219f00100cd530e156c56",
+        "verification/cocotb/request_digital_top_sdf_n3.json": "d049a0de1bbbeeb7d041bac592a0abb491d8b92510ee2b782daf7f50c472b9a7",
+        "verification/cocotb/report_digital_top_sdf_n3.json": "76788e45d2fb8984991e72355bd8a5dce29006d16ec24a955c3b8dc953b1c0f3",
+        "verification/cocotb/inputs_digital_top_sdf_n3.sha256": "1a92de2b9d6f6762dc4a956cf568527bcd0becf642b44cec0dcee5c4885d377c"
+      }
+    },
+    {
+      "name": "pre-A2 N = 32 supply and well-tie ERC",
+      "verify": [
+        {
+          "command": "layout/erc/run_digital_erc.sh --check",
+          "result": "exit 0 on 2027-01-01"
+        }
+      ],
+      "files": {
+        "layout/erc/digital_erc_report.json": "ee45689c3da6f340d75d2083dc8c8090b5372e7c407958b2d801ceba8c3d1308"
+      }
+    },
+    {
+      "name": "pre-A2 routed characterization",
+      "verify": [
+        {
+          "command": "python3 rtl/characterization/report.py",
+          "result": "exit 0 on 2027-01-01: REPORT.md and the item 8 envelope equal the rebuild from the committed 15-corner campaign (./signoff/verify.sh runs this)"
+        },
+        {
+          "command": "python3 rtl/characterization/report_n3.py",
+          "result": "exit 0 on 2027-01-01: REPORT_N3.md equals the rebuild"
+        }
+      ],
+      "files": {
+        "rtl/characterization/REPORT.md": "59ab1f79b0c73c8c2fff71bb377494e50504fd8b36c17a63274da0d8428075ff",
+        "rtl/characterization/REPORT_N3.md": "64a5fffdf15a8c02fbc2df8ca0ae159fb6375b4d9f446828e519c3588aa1a058",
+        "rtl/characterization/sdf-campaign.json": "f77b7815ad2be1e3fb30ff60d06830e78f592cc3805ac50922f553c7346fb74a"
+      }
+    },
+    {
+      "name": "pre-A2 signoff attestations",
+      "verify": [
+        {
+          "command": "./signoff/verify.sh",
+          "result": "exit 0 on 2027-01-01: every historical_evidence and supporting_evidence pin resolves"
+        },
+        {
+          "command": "python3 scripts/check_signoff_pins.py",
+          "result": "exit 0 on 2027-01-01: 27 evidence parts (10 of them historical) and 48 supporting_evidence parts"
+        }
+      ],
+      "files": {
+        "signoff/inventories/item-1-digital.json": "8dafc6f3c571ba85bb33813fb34e74bb932356192f5e28ae24dcd9f598a5b228",
+        "signoff/attestations/item-1-digital.json": "b2a8386d0a899800d891eb8837d1f8159ed377d20a1c9ee0f33fb1d84187879e",
+        "signoff/attestations/item-8-digital.json": "775086368842eac04467adbfad29a6f83d65a1a513b71cdeb407ae6c0c556eef"
+      }
+    }
+  ],
+  "readers": {
+    ".gitignore": {
+      "role": "mention",
+      "note": "ignore rules for the flow scratch directories (.klt, .stage.*) under the build roots"
+    },
+    "layout/demo_top/demo_floorplan.py": {
+      "role": "mention",
+      "note": "a recorded note that rtl/characterization/REPORT_N3.md times the pre-A2 route only; demo_top places rtl/pnr/n3/a2"
+    },
+    "layout/demo_top/demo_supply.py": {
+      "role": "mention",
+      "note": "an open-item note in the pad table that names rtl/pnr/n3 as the macro to re-route if on-die pump ports are adopted; written before the post-A2 route existed and kept because the pad table is byte-checked against the generated top (#721, #724)"
+    },
+    "layout/demo_top/pad_table.json": {
+      "role": "mention",
+      "note": "the generated copy of the demo_supply.py note"
+    },
+    "layout/erc/run_digital_erc.sh": {
+      "role": "replay-only runner",
+      "note": "--check and --rerun replay layout/erc/digital_erc_report.json on rtl/pnr; a plain run without --a2 exits 2 (since #1032)"
+    },
+    "layout/geometry-claims.json": {
+      "role": "mention",
+      "note": "the scope note names rtl/pnr/col_sel2_lvs_localization.md as a README outside the pilot"
+    },
+    "layout/run3_standalone/reference_cdl.py": {
+      "role": "post-a2",
+      "note": "the docstring names rtl/pnr/ as the root; the code reads rtl/pnr/a2 and rtl/pnr/n3/a2 (#1023)"
+    },
+    "rtl/characterization/replay_sdf.py": {
+      "role": "historical replay",
+      "note": "regenerates the 15-corner SDF campaign of the pre-A2 N = 32 route into a caller-given --output; never into the committed campaign"
+    },
+    "rtl/characterization/report.py": {
+      "role": "historical replay",
+      "note": "rebuilds REPORT.md and the item 8 envelope from the committed pre-A2 campaign and compares; --write re-derives the same bytes from the frozen inputs"
+    },
+    "rtl/characterization/report_n3.py": {
+      "role": "historical replay",
+      "note": "rebuilds REPORT_N3.md from the committed pre-A2 N = 3 artifacts and compares"
+    },
+    "rtl/pnr/attest.py": {
+      "role": "replay-only runner",
+      "note": "writes the post-A2 N = 32 attestation only; --check rtl/pnr re-derives the pre-A2 one and compares"
+    },
+    "rtl/pnr/check_macro_ports.py": {
+      "role": "historical replay",
+      "note": "read-only port check of the selected build; on rtl/pnr it reports the pre-A2 route's four expected bd_detect findings"
+    },
+    "rtl/pnr/run_drc.sh": {
+      "role": "replay-only runner",
+      "note": "--check and --rerun replay the pre-A2 report; a plain run without --a2 exits 2"
+    },
+    "rtl/pnr/run_lvs.sh": {
+      "role": "replay-only runner",
+      "note": "--check and --fault-controls replay the pre-A2 report and GDS pin; a plain run without --a2 exits 2"
+    },
+    "rtl/pnr/run_pnr.sh": {
+      "role": "replay-only runner",
+      "note": "--check and --rerun replay the pre-A2 routes; a plain run without --a2 exits 2"
+    },
+    "rtl/regen_digital.sh": {
+      "role": "post-a2",
+      "note": "accepts --a2 and --n3 --a2 only; its comments name the pre-A2 directories it must not write"
+    },
+    "rtl/run_gate_sim.sh": {
+      "role": "replay-only runner",
+      "note": "--check verifies the pre-A2 reports, the N = 32 SDF digest against historical_evidence['7.digital']; a plain or --sdf run without --a2 exits 2"
+    },
+    "rtl/sta/run_sta.sh": {
+      "role": "replay-only runner",
+      "note": "--check verifies the pre-A2 timing inputs and reports; a plain run without --a2 exits 2"
+    },
+    "rtl/synth/a2/run_synth.sh": {
+      "role": "mention",
+      "note": "comments name the pre-A2 request it mirrors and the pair it leaves alone; it writes rtl/synth/a2"
+    },
+    "rtl/synth/n3/a2/run_synth.sh": {
+      "role": "mention",
+      "note": "comments name the pre-A2 N = 3 request it mirrors and the pair it leaves alone; it writes rtl/synth/n3/a2"
+    },
+    "rtl/synth/n3/prove_decode.sh": {
+      "role": "historical replay",
+      "note": "read-only Yosys proof of the decoder in the pre-A2 N = 3 mapped netlist (out-of-range index); the decoder RTL is unchanged by A2"
+    },
+    "rtl/synth/n3/run_synth.sh": {
+      "role": "replay-only runner",
+      "note": "--check and --rerun compare the pre-A2 pair with the current RTL; a plain run exits 2, since it would map the post-A2 RTL over the pair"
+    },
+    "scripts/check_pre_a2_audit.py": {
+      "role": "audit",
+      "note": "the check of this record"
+    },
+    "scripts/stage_fleet_regen.py": {
+      "role": "post-a2",
+      "note": "stages the post-A2 shards (--a2, --n3 --a2); the printed submit line collects the rtl/synth and rtl/pnr trees"
+    },
+    "signoff/manifest.json": {
+      "role": "pin",
+      "note": "pre-A2 citations sit under historical_evidence and in supporting_evidence entries labelled pre-A2; no evidence row cites one (rule 3 of the check)"
+    },
+    "signoff/pre-a2-audit.json": {
+      "role": "audit",
+      "note": "this record"
+    },
+    "signoff/verify.sh": {
+      "role": "historical replay",
+      "note": "replays rtl/characterization/report.py while the item 8 envelope is cited as supporting evidence"
+    },
+    "tests/test_check_macro_ports.py": {
+      "role": "test",
+      "note": "fixture trees named after the build directories"
+    },
+    "tests/test_check_pre_a2_audit.py": {
+      "role": "audit",
+      "note": "the test of the check, and of the runners' refusal to regenerate a pre-A2 selection"
+    },
+    "tests/test_check_signoff_pins.py": {
+      "role": "test",
+      "note": "fixture trees named after the cited files"
+    },
+    "tests/test_cocotb_suite_parity.py": {
+      "role": "test",
+      "note": "reads the committed pre-A2 campaign to hold the N = 32 suite at the digest it pins"
+    },
+    "tests/test_digital_characterization.py": {
+      "role": "test",
+      "note": "checks report.py and replay_sdf.py against the committed pre-A2 campaign"
+    },
+    "tests/test_digital_characterization_n3.py": {
+      "role": "test",
+      "note": "checks report_n3.py against the committed pre-A2 N = 3 artifacts"
+    },
+    "tests/test_digital_erc.py": {
+      "role": "test",
+      "note": "the ERC runner on fixture trees, the pre-A2 replay and refusal included"
+    },
+    "tests/test_macro_lef.py": {
+      "role": "test",
+      "note": "a fixture tree named after a build directory"
+    },
+    "tests/test_pnr_runner_selectors.py": {
+      "role": "test",
+      "note": "the P&R, DRC and LVS runners on fixture trees: the pre-A2 selections replay and refuse a plain run"
+    },
+    "tests/test_post_a2_builds.py": {
+      "role": "test",
+      "note": "imports from rtl/pnr; reads post-A2 builds"
+    },
+    "tests/test_regen_digital.py": {
+      "role": "test",
+      "note": "asserts the regeneration leaves the pre-A2 directories byte for byte"
+    },
+    "tests/test_scrub_report_paths.py": {
+      "role": "test",
+      "note": "fixture reports named after the build directories"
+    },
+    "tests/test_size_demo_variant.py": {
+      "role": "test",
+      "note": "reads rtl/pnr/a2, rtl/pnr/n3/a2 and their timing through a composed path"
+    },
+    "tests/test_stage_fleet_regen.py": {
+      "role": "test",
+      "note": "asserts which request files the fleet tarball carries"
+    },
+    "tests/test_staged_synth.py": {
+      "role": "test",
+      "note": "the synthesis wrappers on fixture trees: rtl/synth/n3 verifies and refuses a plain run"
+    },
+    "verification/cocotb/test_antifuse_digital_top.py": {
+      "role": "historical replay",
+      "note": "the 21-case port suite of the pre-A2 reports; the post-A2 suite imports it, and the committed pre-A2 campaign pins its digest"
+    },
+    "verification/cocotb/test_antifuse_digital_top_n3.py": {
+      "role": "historical replay",
+      "note": "the N = 3 wrapper of the 21-case suite, for the pre-A2 N = 3 reports; the post-A2 N = 3 suite imports it"
+    }
+  }
+}

@@ -5,8 +5,10 @@ parameter check, the port check or the envelope lint rejects a run, both
 previous files stay byte for byte; an accepted run installs both new ones in
 that build's directory. The wrappers' --check and --rerun are the same step's
 (issue #972): klt's verification of the committed report alone, on klt's exit
-status, before anything is staged. A stand-in for klt emits the report and the
-netlist each case asks for.
+status, before anything is staged. rtl/synth/n3 is the pre-A2 pair and
+historical evidence (signoff/pre-a2-audit.json): its wrapper verifies, and
+refuses the plain run that would map the current RTL over it. A stand-in for
+klt emits the report and the netlist each case asks for.
 """
 
 import json
@@ -21,8 +23,8 @@ SYNTH = Path(__file__).resolve().parents[1] / "rtl/synth"
 TOP = "antifuse_digital_top"
 BUILDS = ("n3", "a2", "n3/a2")
 A2_PORTS = "clk, bd_detect, pump_en, pump_ready"
-REQUESTED = {"n3": ('{"N": 3}', "clk"), "a2": ("{}", A2_PORTS),
-             "n3/a2": ('{"N": 3}', A2_PORTS)}
+# The builds a plain run may write: the post-A2 ones.
+REQUESTED = {"a2": ("{}", A2_PORTS), "n3/a2": ('{"N": 3}', A2_PORTS)}
 OLD_REPORT = b'{"previous": "report"}\n'
 OLD_NETLIST = b"// previous netlist\n"
 
@@ -110,14 +112,23 @@ class StagedSynthTests(unittest.TestCase):
         self.assertEqual(self.linted.read_bytes(), report)
         self.assert_no_stage_left(build)
 
+    def test_a_plain_run_on_the_pre_a2_pair_is_refused(self):
+        for args in ((), ("",)):  # no argument, and the one empty argument that means the same
+            with self.subTest(args=args):
+                result, calls = self.run_synth("n3", *args, parameters='{"N": 3}')
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("rtl/synth/n3 is pre-A2 evidence and is not regenerated", result.stderr)
+                self.assertIn("rtl/synth/n3/a2/run_synth.sh", result.stderr)
+                self.assertEqual(calls, [])
+                self.assertEqual(self.pair("n3"), (OLD_REPORT, OLD_NETLIST))
+                self.assert_nothing_staged("n3")
+
     def test_n3_rejects_a_report_at_another_n(self):
-        for build in ("n3", "n3/a2"):
-            with self.subTest(build=build):
-                parameters, ports = REQUESTED[build]
-                result, _ = self.run_synth(build, parameters='{"N": 17}', ports=ports)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn("{'N': 17}", result.stderr)
-                self.assert_previous_pair_kept(build)
+        parameters, ports = REQUESTED["n3/a2"]
+        result, _ = self.run_synth("n3/a2", parameters='{"N": 17}', ports=ports)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("{'N': 17}", result.stderr)
+        self.assert_previous_pair_kept("n3/a2")
 
     def test_a2_rejects_a_mapped_top_without_the_post_a2_ports(self):
         for build in ("a2", "n3/a2"):
@@ -153,12 +164,12 @@ class StagedSynthTests(unittest.TestCase):
 
     def test_a_failing_synthesis_keeps_the_previous_pair(self):
         self.klt.write_text('#!/bin/sh\necho "$*" >> "$KLT_LOG"\necho partial\nexit 4\n')
-        result, calls = self.run_synth("n3", parameters='{"N": 3}')
+        result, calls = self.run_synth("n3/a2", parameters='{"N": 3}')
         self.assertEqual(result.returncode, 4)
         self.assertEqual(len(calls), 1, calls)
-        self.assertEqual(self.pair("n3"), (OLD_REPORT, OLD_NETLIST))
-        self.assertEqual(sorted(p.name for p in (self.root / "rtl/synth/n3").iterdir()),
-                         ["a2", f"{TOP}.synth.json", f"{TOP}.synth.report.json", f"{TOP}_synth.v",
+        self.assertEqual(self.pair("n3/a2"), (OLD_REPORT, OLD_NETLIST))
+        self.assertEqual(sorted(p.name for p in (self.root / "rtl/synth/n3/a2").iterdir()),
+                         [f"{TOP}.synth.json", f"{TOP}.synth.report.json", f"{TOP}_synth.v",
                           "run_synth.sh"])
 
     def test_an_accepted_run_installs_both_files_in_its_own_directory(self):

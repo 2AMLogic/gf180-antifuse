@@ -604,14 +604,22 @@ before A2: they carry neither `pump_en`/`pump_ready` nor `bd_detect`. Since
 revision 3 the post-A2 RTL has its own synthesized netlist, route and
 15-corner routed STA under `rtl/synth/a2`, `rtl/pnr/a2` and `rtl/sta/a2`
 (section 7.4). The A2 routes also have gate-level reports
-(`verification/cocotb/report_digital_top*_a2.json`, issue #820); the signoff
-manifest does not yet cite them.
+(`verification/cocotb/report_digital_top*_a2.json`, issue #820).
 
-The A2 signoff manifest archives the pre-A2 source and layout citations
+The signoff manifest archives the pre-A2 source and layout citations
 (digital items 1–3 and 11), LVS (4), SDF simulation (7) and routed
 characterization (8) in `historical_evidence`. The checked GDS and netlist
-implement the earlier interface. These rows therefore grade `unmet` with
-reason `no_evidence` until corresponding A2 artifacts are available.
+implement the earlier interface, so those rows graded `unmet` with reason
+`no_evidence` while no corresponding A2 artifact existed. Since 2027-01-01
+(issue #820) items 1–4, 7 and 11 cite the post-A2 N = 32 build and grade
+`met`: the synthesized netlist with a freshness replay (1), the route's
+attestation (2), DRC (3), LVS (4), the TT/25 °C/1.8 V SDF simulation at
+50 ns (7) and the ERC, place-and-route and LVS triple (11). Item 8 stays
+`unmet`: the routed characterization covers the pre-A2 route only. Item 5
+stays `unmet` for the timing reasons below. This is an evidence record, not
+a change to any requirement; `signoff/README.md` states what each citation
+does and does not show, and `signoff/pre-a2-audit.json` what remains of the
+pre-A2 builds.
 Digital item 9 grades the shipped testbenches on the current RTL and uses
 the cold-start attestation from the merged verification inventory.
 The routed N=32 macro has ideal-clock setup and hold evidence at 52 ns at

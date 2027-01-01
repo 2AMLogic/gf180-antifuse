@@ -6,12 +6,14 @@
 # geometry at every corner listed in the P&R report. The plain name is the
 # 50 ns clock; an `<N>ns` request times the same geometry at an N ns clock
 # (rtl/sta/a2 carries one, issue #857).
-#   rtl/sta/run_sta.sh              N = 32: run both steps, refresh the report + inputs.sha256
-#   rtl/sta/run_sta.sh --n3         N = 3:  same, under rtl/sta/n3 from the rtl/pnr/n3 route
-#   rtl/sta/run_sta.sh --a2         N = 32 on the post-A2 RTL: same, under rtl/sta/a2
+#   rtl/sta/run_sta.sh --a2         N = 32 on the post-A2 RTL: run both steps, refresh the report + inputs.sha256 under rtl/sta/a2
 #   rtl/sta/run_sta.sh --n3 --a2    N = 3 on the post-A2 RTL: same, under rtl/sta/n3/a2
 #   rtl/sta/run_sta.sh --n3 --a2_u70  the 70 % density trial (#1019): same, under rtl/sta/n3/a2_u70
 #   rtl/sta/run_sta.sh [--n3] [--a2|--a2_u70] --check  verify input hashes and report shape; no OpenROAD
+# Without --a2 the selection is pre-A2 timing (rtl/sta at N = 32, rtl/sta/n3 at
+# N = 3, from the rtl/pnr and rtl/pnr/n3 routes). Those are historical evidence
+# (signoff/pre-a2-audit.json): --check verifies them, and they are never
+# rewritten here.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # N = 32 stays on klayout-tools 0.8.0. The N = 3 route is produced under the
@@ -85,6 +87,10 @@ case "${1:-}" in
     exit 0 ;;
   "") ;;
   *) echo "usage: $0 [--n3] [--a2|--a2_u70] [--check]" >&2; exit 2 ;;
+esac
+case "$D" in */a2|*/a2_u70) ;; *)
+  echo "run_sta.sh: $D is pre-A2 evidence and is not regenerated; select a post-A2 route with --a2" >&2
+  exit 2 ;;
 esac
 
 $KLT extract "$EXTRACT_REQ" --format json > /dev/null

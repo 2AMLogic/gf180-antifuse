@@ -43,7 +43,49 @@
     "10.digital": {
       "file": "signoff/attestations/item-10.json",
       "content_hash": "sha256:a2ef8b00c44120aafe8db4a2400a3082c28b141eb3740cf10b7238f71b49f8bc"
-    }
+    },
+    "1.digital": {
+      "file": "signoff/attestations/item-1-digital-a2.json",
+      "content_hash": "sha256:e7020efc95a1d6d23b5a86b9edf9a9a4ef5f42c8a51959d7659a12ff5ce66e45"
+    },
+    "2.digital": {
+      "file": "rtl/pnr/a2/antifuse_digital_top.attest.json",
+      "content_hash": "sha256:3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e"
+    },
+    "3.digital": {
+      "file": "rtl/pnr/a2/antifuse_digital_top.drc.json",
+      "content_hash": "sha256:3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e"
+    },
+    "4.digital": {
+      "file": "rtl/pnr/a2/antifuse_digital_top.lvs.report.json",
+      "content_hash": "sha256:3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e",
+      "gds": "rtl/pnr/a2/antifuse_digital_top.gds",
+      "gds_pin": "rtl/pnr/a2/antifuse_digital_top.gds.lvs.sha256"
+    },
+    "7.digital": {
+      "file": "verification/cocotb/report_digital_top_sdf_a2.json",
+      "content_hash": "sha256:3f9909236586e0e6d9a07e7158f9757bb07d8919fcd4b86ed04ee73eb130a917",
+      "source_hash_order": [
+        1,
+        0,
+        2
+      ],
+      "sdf_sha256": "dbaa869bf2d82e7450443d68acadb072cca7eea60942c39b4ac9ff382971a64a"
+    },
+    "11.digital": [
+      {
+        "file": "layout/erc/a2/digital_erc_report.json",
+        "content_hash": "sha256:3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e"
+      },
+      {
+        "file": "rtl/pnr/a2/antifuse_digital_top.pnr.report.json",
+        "content_hash": "sha256:20433474b75f8df06f14c026bcd2d74139d57ed9017c1e0a24358ea6ce81c059"
+      },
+      {
+        "file": "rtl/pnr/a2/antifuse_digital_top.lvs.report.json",
+        "content_hash": "sha256:3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e"
+      }
+    ]
   },
   "historical_evidence": {
     "1.digital": {
@@ -248,7 +290,7 @@
       "file": "rtl/synth/antifuse_spi_regs.synth.report.json",
       "kind": "synthesize",
       "content_hash": "sha256:a8018c760c1486cbb8b080f26a5298c87c824c994bc38c8619d6c12cffe2142c",
-      "backs": "digital-partition synthesis of rtl/antifuse_spi_regs.v (N=32 defaults, gf180mcu_fd_sc_mcu7t5v0): cell breakdown, area, latch/comb-loop counts; see rtl/README.md"
+      "backs": "pre-A2 (#780) digital-partition synthesis of rtl/antifuse_spi_regs.v (N=32 defaults, gf180mcu_fd_sc_mcu7t5v0): cell breakdown, area, latch/comb-loop counts; see rtl/README.md"
     },
     {
       "file": "verification/cocotb/report_spi_regs.json",
@@ -260,13 +302,37 @@
       "file": "rtl/sta/antifuse_digital_top.sta.report.json",
       "kind": "sta",
       "content_hash": "sha256:9b53d36ec5c69bbb022ed3bfa1ebb9a6a57e0840b0a221d9d35e5feee625d6a2",
-      "backs": "post-route SPEF-annotated klt sta of the routed antifuse_digital_top at the 15 corners of the P&R report (50 ns clk, output delay 0): setup and hold met at every corner (worst setup +0.640 ns at ss_125C_1v62) with zero max-transition and max-capacitance violations (issue #446 re-route); still not citable for item 5 without a ratified timing target; see rtl/README.md"
+      "backs": "pre-A2 (#780) post-route SPEF-annotated klt sta of the routed antifuse_digital_top at the 15 corners of the P&R report (50 ns clk, output delay 0): setup and hold met at every corner (worst setup +0.640 ns at ss_125C_1v62) with zero max-transition and max-capacitance violations (issue #446 re-route); still not citable for item 5 without a ratified timing target; see rtl/README.md"
     },
     {
       "file": "verification/cocotb/report_digital_top.json",
       "kind": "functional-verification",
       "content_hash": "sha256:8d2488d31aaa6ea58aa943009e0abd2b273fffc9c1cd5073c49ec28044df80c6",
-      "backs": "zero-delay gate-level klt functional-verification of the routed antifuse_digital_top netlist with PDK cell models, N=32: 21/21 tests pass (SPI registers plus row/column decoder one-hot coverage through ports only); the SDF-annotated report for this pre-A2 macro is in historical_evidence."
+      "backs": "pre-A2 (#780) zero-delay gate-level klt functional-verification of the routed antifuse_digital_top netlist with PDK cell models, N=32: 21/21 tests pass (SPI registers plus row/column decoder one-hot coverage through ports only); the SDF-annotated report for this pre-A2 macro is in historical_evidence."
+    },
+    {
+      "file": "rtl/synth/a2/antifuse_digital_top.synth.report.json",
+      "kind": "synthesize",
+      "content_hash": "sha256:cca1be758fc992e82f359ece510a9b5f6aa73b165479ac5e2508dd542c8dae0a",
+      "backs": "post-A2 digital-partition synthesis of antifuse_digital_top (N=32 defaults, gf180mcu_fd_sc_mcu7t5v0, Yosys 0.67): 863 instances, mapped netlist sha256 20433474...; the freshness replay behind the 1.digital attestation; see rtl/README.md"
+    },
+    {
+      "file": "rtl/sta/a2/antifuse_digital_top.sta.report.json",
+      "kind": "sta",
+      "content_hash": "sha256:7af1f02b8a67ce6c9dd5cb68ef5c6f016d18683d9e13f77ef251f02209b796e5",
+      "backs": "post-route SPEF-annotated klt sta of the post-A2 routed antifuse_digital_top at the 15 corners of its P&R report (50 ns clk, ideal clock, output delay 0): hold met at every corner, setup met at 14 and failed at ss_125C_1v62 (seven violations, worst -1.79781 ns); not citable for item 5 without a ratified timing target; see rtl/README.md"
+    },
+    {
+      "file": "rtl/sta/a2/antifuse_digital_top.sta.52ns.report.json",
+      "kind": "sta",
+      "content_hash": "sha256:01ee9bcf826f2e1d0a96c5264be6dcf5c3e9bd17f05c606059f395ef62a2057c",
+      "backs": "the same post-A2 routed geometry timed at a 52 ns clk: setup and hold met at all 15 corners under an ideal clock (worst setup +0.20219 ns at ss_125C_1v62, worst hold +0.3361 ns at ff_n40C_5v50, both below the 0.60608 ns route-stage clock skew in the P&R report); see rtl/README.md"
+    },
+    {
+      "file": "verification/cocotb/report_digital_top_a2.json",
+      "kind": "functional-verification",
+      "content_hash": "sha256:d2c223407de4276942f332ab07bd84273daf06ca29e32c43e88b05fe1d751036",
+      "backs": "zero-delay gate-level klt functional-verification of the post-A2 routed antifuse_digital_top netlist with PDK cell models, N=32: 27/27 tests pass (the 21 pre-A2 port cases plus the six time-to-breakdown capture cases); the SDF-annotated report is cited for 7.digital"
     },
     {
       "file": "layout/cell_candidate1/pex/pex_report.json",

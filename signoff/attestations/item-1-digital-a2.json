@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 1,
+  "summary": "T1 item 1 (Design sources): 5/5 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/inventories/item-1-digital-a2.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 5,
+    "passed_count": 5,
+    "checks": [
+      {
+        "check": "present",
+        "role": "source",
+        "path": "rtl/antifuse_decode.v",
+        "passed": true,
+        "content_hash": "sha256:614c57cdfec400f1c6e54e222d51a4887c5f399a20983fe53ee087cae8c53d39"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "rtl/antifuse_digital_top.v",
+        "passed": true,
+        "content_hash": "sha256:38777ea65a795af3aa6ac37bb74f4ba9f2299c7522cf96beb26b9f8355e5884d"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "rtl/antifuse_spi_regs.v",
+        "passed": true,
+        "content_hash": "sha256:debf19ea8786ae6630f7105185754d8e6022e82603bdca1fd302ead0d806c9e5"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "rtl/synth/a2/antifuse_digital_top_synth.v",
+        "passed": true,
+        "content_hash": "sha256:20433474b75f8df06f14c026bcd2d74139d57ed9017c1e0a24358ea6ce81c059"
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "rtl/synth/a2/antifuse_digital_top_synth.v",
+        "generator": "klt synthesize",
+        "argv": [
+          "klt",
+          "synthesize",
+          "rtl/synth/a2/antifuse_digital_top.synth.json",
+          "--pdk",
+          "gf180mcuD",
+          "--check",
+          "rtl/synth/a2/antifuse_digital_top.synth.report.json",
+          "--rerun"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.8.0",
+    "klayout_version": null,
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "signoff/inventories/item-1-digital-a2.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:e7020efc95a1d6d23b5a86b9edf9a9a4ef5f42c8a51959d7659a12ff5ce66e45"
+    }
+  }
+}

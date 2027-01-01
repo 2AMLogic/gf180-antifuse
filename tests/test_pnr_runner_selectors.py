@@ -1,9 +1,11 @@
 """The digital P&R, DRC and LVS runners select a build directory with the
 leading selectors of rtl/pnr/run_pnr.sh (issues #820, #857): every build of
 antifuse_digital_top shares one implementation of each check. `--n3` selects
-the N = 3 build, `--a2` the post-A2 one beside it, in that order, and the
-default (pre-A2 N = 32) paths are unchanged. Stand-ins for klt and uv record
-their argv.
+the N = 3 build, `--a2` the post-A2 one beside it, in that order. A selection
+without `--a2` is a pre-A2 build, which is historical evidence
+(signoff/pre-a2-audit.json): its checks and replays run on the unchanged
+paths, and a plain run, which would regenerate it, is refused. Stand-ins for
+klt and uv record their argv.
 """
 
 import hashlib
@@ -86,20 +88,53 @@ class RunnerSelectorTests(unittest.TestCase):
                                           "--pdk", "gf180mcuD", "--check",
                                           f"{build}/antifuse_digital_top.pnr.report.json"]])
 
-    def test_drc_n3_reads_and_writes_under_n3(self):
-        result, calls = self.run_runner("run_drc.sh", "--n3", build="--n3")
+    def build_files(self):
+        """Every file under the four build directories, with its bytes."""
+        return {str(p.relative_to(self.root)): p.read_bytes()
+                for build in BUILDS.values() for p in (self.root / build).glob("*") if p.is_file()}
+
+    def seed_pre_a2_lvs(self, selector):
+        """Give a pre-A2 build the report and GDS pin a plain run once wrote: the
+        report of the post-A2 build of the same N, pinned to the pre-A2 GDS."""
+        a2 = f"{selector} --a2".strip()
+        self.run_runner("run_lvs.sh", a2, build=a2)
+        build = self.root / BUILDS[selector]
+        shutil.copy2(self.root / BUILDS[a2] / "antifuse_digital_top.lvs.report.json",
+                     build / "antifuse_digital_top.lvs.report.json")
+        digest = hashlib.sha256((build / "antifuse_digital_top.gds").read_bytes()).hexdigest()
+        (build / "antifuse_digital_top.gds.lvs.sha256").write_text(
+            f"{digest}  antifuse_digital_top.gds\n")
+
+    def test_a_plain_run_on_a_pre_a2_build_is_refused(self):
+        for runner in ("run_pnr.sh", "run_drc.sh", "run_lvs.sh"):
+            for selector in ("", "--n3"):
+                with self.subTest(runner=runner, selector=selector):
+                    before = self.build_files()
+                    result, calls = self.run_runner(runner, selector, build=selector)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(f"{BUILDS[selector]} is pre-A2 evidence and is not regenerated",
+                                  result.stderr)
+                    self.assertIn("--a2", result.stderr)
+                    self.assertEqual(calls, [])
+                    self.assertEqual(self.uv_log.read_text(), "")
+                    self.assertEqual(self.build_files(), before)
+
+    def test_drc_n3_a2_reads_and_writes_under_n3_a2(self):
+        result, calls = self.run_runner("run_drc.sh", "--n3 --a2", build="--n3 --a2")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][:2], ["drc", "rtl/pnr/n3/antifuse_digital_top.gds"])
-        self.assertTrue((self.root / "rtl/pnr/n3/antifuse_digital_top.drc.json").is_file())
-        self.assertFalse((self.root / "rtl/pnr/antifuse_digital_top.drc.json").exists())
+        self.assertEqual(calls[0][:2], ["drc", "rtl/pnr/n3/a2/antifuse_digital_top.gds"])
+        self.assertTrue((self.root / "rtl/pnr/n3/a2/antifuse_digital_top.drc.json").is_file())
+        for other in ("rtl/pnr", "rtl/pnr/n3", "rtl/pnr/a2"):
+            self.assertFalse((self.root / other / "antifuse_digital_top.drc.json").exists(), other)
 
-    def test_drc_default_keeps_the_n32_paths(self):
-        result, calls = self.run_runner("run_drc.sh", build="")
+    def test_drc_a2_keeps_the_n32_paths(self):
+        result, calls = self.run_runner("run_drc.sh", "--a2", build="--a2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[0][:2], ["drc", "rtl/pnr/antifuse_digital_top.gds"])
-        self.assertTrue((self.root / "rtl/pnr/antifuse_digital_top.drc.json").is_file())
-        self.assertFalse((self.root / "rtl/pnr/n3/antifuse_digital_top.drc.json").exists())
+        self.assertEqual(calls[0][:2], ["drc", "rtl/pnr/a2/antifuse_digital_top.gds"])
+        self.assertTrue((self.root / "rtl/pnr/a2/antifuse_digital_top.drc.json").is_file())
+        for other in ("rtl/pnr", "rtl/pnr/n3", "rtl/pnr/n3/a2"):
+            self.assertFalse((self.root / other / "antifuse_digital_top.drc.json").exists(), other)
 
     def test_drc_check_and_rerun_follow_the_selector(self):
         for mode in ("--check", "--rerun"):
@@ -112,45 +147,57 @@ class RunnerSelectorTests(unittest.TestCase):
                                 f"{build}/antifuse_digital_top.drc.json"]
                     self.assertEqual(calls, [expected + ([mode] if mode == "--rerun" else [])])
 
-    def test_lvs_n3_reads_and_writes_under_n3(self):
-        result, calls = self.run_runner("run_lvs.sh", "--n3", build="--n3")
+    def test_lvs_n3_a2_reads_and_writes_under_n3_a2(self):
+        result, calls = self.run_runner("run_lvs.sh", "--n3 --a2", build="--n3 --a2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls, [["lvs", "rtl/pnr/n3/antifuse_digital_top.lvs.json",
+        self.assertEqual(calls, [["lvs", "rtl/pnr/n3/a2/antifuse_digital_top.lvs.json",
                                   "--format", "json"]])
-        n3 = self.root / "rtl/pnr/n3"
+        n3 = self.root / "rtl/pnr/n3/a2"
         self.assertTrue((n3 / "antifuse_digital_top.lvs.report.json").is_file())
         pin = (n3 / "antifuse_digital_top.gds.lvs.sha256").read_text().split()
-        self.assertEqual(pin, [hashlib.sha256(b"GDS of rtl/pnr/n3").hexdigest(),
+        self.assertEqual(pin, [hashlib.sha256(b"GDS of rtl/pnr/n3/a2").hexdigest(),
                                "antifuse_digital_top.gds"])
-        for stale in ("antifuse_digital_top.lvs.report.json", "antifuse_digital_top.gds.lvs.sha256"):
-            self.assertFalse((self.root / "rtl/pnr" / stale).exists(), stale)
+        for other in ("rtl/pnr", "rtl/pnr/n3", "rtl/pnr/a2"):
+            for stale in ("antifuse_digital_top.lvs.report.json",
+                          "antifuse_digital_top.gds.lvs.sha256"):
+                self.assertFalse((self.root / other / stale).exists(), f"{other}/{stale}")
 
-    def test_lvs_default_keeps_the_n32_paths(self):
-        result, calls = self.run_runner("run_lvs.sh", build="")
+    def test_lvs_a2_keeps_the_n32_paths(self):
+        result, calls = self.run_runner("run_lvs.sh", "--a2", build="--a2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[0][:2], ["lvs", "rtl/pnr/antifuse_digital_top.lvs.json"])
-        self.assertTrue((self.root / "rtl/pnr/antifuse_digital_top.gds.lvs.sha256").is_file())
-        self.assertFalse((self.root / "rtl/pnr/n3/antifuse_digital_top.gds.lvs.sha256").exists())
+        self.assertEqual(calls[0][:2], ["lvs", "rtl/pnr/a2/antifuse_digital_top.lvs.json"])
+        self.assertTrue((self.root / "rtl/pnr/a2/antifuse_digital_top.gds.lvs.sha256").is_file())
+        for other in ("rtl/pnr", "rtl/pnr/n3", "rtl/pnr/n3/a2"):
+            self.assertFalse((self.root / other / "antifuse_digital_top.gds.lvs.sha256").exists(),
+                             other)
 
     def test_lvs_check_follows_the_selector(self):
         for selector, build in BUILDS.items():
             with self.subTest(selector=selector):
-                self.run_runner("run_lvs.sh", selector, build=selector)
+                if "--a2" in selector:
+                    self.run_runner("run_lvs.sh", selector, build=selector)
+                else:
+                    self.seed_pre_a2_lvs(selector)
                 result, calls = self.run_runner("run_lvs.sh", selector, "--check", build=selector)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(calls, [["lvs", "--check",
                                           f"{build}/antifuse_digital_top.lvs.report.json"]])
 
-    def test_lvs_check_rejects_a_stale_n3_pin(self):
-        self.run_runner("run_lvs.sh", "--n3", build="--n3")
-        (self.root / "rtl/pnr/n3/antifuse_digital_top.gds").write_bytes(b"rerouted")
-        result, _ = self.run_runner("run_lvs.sh", "--n3", "--check", build="--n3")
-        self.assertEqual(result.returncode, 3)
+    def test_lvs_check_rejects_a_stale_pin(self):
+        for selector in ("--n3 --a2", ""):  # a post-A2 build and a replayed pre-A2 one
+            with self.subTest(selector=selector):
+                if "--a2" in selector:
+                    self.run_runner("run_lvs.sh", selector, build=selector)
+                else:
+                    self.seed_pre_a2_lvs(selector)
+                (self.root / BUILDS[selector] / "antifuse_digital_top.gds").write_bytes(b"rerouted")
+                result, _ = self.run_runner("run_lvs.sh", selector, "--check", build=selector)
+                self.assertEqual(result.returncode, 3)
 
     def test_lvs_n3_check_rejects_drift_in_a_declared_lef(self):
-        self.run_runner("run_lvs.sh", "--n3", build="--n3")
+        self.run_runner("run_lvs.sh", "--n3 --a2", build="--n3 --a2")
         (self.pdk / "cells.lef").write_text("changed")
-        result, _ = self.run_runner("run_lvs.sh", "--n3", "--check", build="--n3")
+        result, _ = self.run_runner("run_lvs.sh", "--n3 --a2", "--check", build="--n3 --a2")
         self.assertEqual(result.returncode, 3)
 
     def test_fault_controls_takes_the_selected_request(self):

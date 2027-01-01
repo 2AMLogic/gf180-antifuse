@@ -1,6 +1,7 @@
 """The committed post-A2 gate-level reports (issue #820) check out offline, and
-the check rejects a changed input, a report bound to another route and an
-annotated run without SDF annotation. No simulator. Stdlib only.
+the check rejects a changed input, a report bound to another route, an
+annotated run without SDF annotation and an N = 32 SDF report that the
+signoff manifest does not pin for 7.digital. No simulator. Stdlib only.
 """
 import json
 import shutil
@@ -24,7 +25,7 @@ class PostA2GateReportTests(unittest.TestCase):
         for n, mode in LEGS:
             p = gate.paths(n, mode)
             extra = [p["sums"], p["sta_pins"], p["netlist"], p["def"], p["spef"]]
-            for name in gate.pinned_files(n, mode) + extra:
+            for name in gate.pinned_files(n, mode) + extra + [gate.MANIFEST]:
                 (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, self.root / name)
 
@@ -88,6 +89,22 @@ class PostA2GateReportTests(unittest.TestCase):
                 with self.subTest(n=n, annotation=annotation):
                     self.edit_report(n, "sdf", lambda r: r["environment"].update(sdf=annotation))
                     self.rejects(n, "sdf", "missing SDF annotation")
+
+    def test_n32_sdf_report_must_be_the_signoff_citation(self):
+        path = self.root / gate.MANIFEST
+        committed = json.loads(path.read_text())
+        historical = committed["historical_evidence"]["7.digital"]
+        for change in (lambda m: m["evidence"].pop("7.digital"),
+                       lambda m: m["evidence"].update({"7.digital": historical}),
+                       lambda m: m["evidence"]["7.digital"].update(sdf_sha256="0" * 64)):
+            with self.subTest(change=change):
+                manifest = json.loads(json.dumps(committed))
+                change(manifest)
+                path.write_text(json.dumps(manifest))
+                self.rejects(32, "sdf", "7.digital does not cite")
+                # the N = 3 route and the zero-delay leg carry no signoff pin
+                self.assertEqual(gate.check(self.root, 3, "sdf")["test_count"], 27)
+                self.assertEqual(gate.check(self.root, 32, "zero-delay")["test_count"], 27)
 
     def test_drifted_live_sdf_is_rejected(self):
         p = gate.paths(32, "sdf")

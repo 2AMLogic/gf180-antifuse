@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Re-run place-and-route for antifuse_digital_top and refresh the committed
 # artifacts. One local OpenROAD run; no grid.
-#   rtl/pnr/run_pnr.sh                 N = 32 (the RTL default), outputs next to this script
-#   rtl/pnr/run_pnr.sh --n3            N = 3 (the nine-bit demo), outputs under rtl/pnr/n3/
 #   rtl/pnr/run_pnr.sh --a2            N = 32 on the post-A2 RTL, outputs under rtl/pnr/a2/
 #   rtl/pnr/run_pnr.sh --n3 --a2       N = 3 on the post-A2 RTL, outputs under rtl/pnr/n3/a2/
 #   rtl/pnr/run_pnr.sh [--n3] [--a2] --check  cheap provenance check of the committed report
 #   rtl/pnr/run_pnr.sh [--n3] [--a2] --rerun  full re-run diffed against the committed report
+# Without --a2 the selection is a pre-A2 route (rtl/pnr at N = 32, rtl/pnr/n3
+# at N = 3). Those are historical evidence (signoff/pre-a2-audit.json): --check
+# and --rerun replay them, and they are never rewritten here.
 set -euo pipefail
 # Run from the repo root: the dockerized openroad wrapper mounts only $PWD, and
 # the netlist (rtl/synth) is outside rtl/pnr.
@@ -37,6 +38,10 @@ case "${1:-}" in
   "") ;;
   *) echo "usage: $0 [--n3] [--a2] [--check|--rerun]" >&2; exit 2 ;;
 esac
+case "$D" in */a2) ;; *)
+  echo "run_pnr.sh: $D is pre-A2 evidence and is not regenerated; select a post-A2 route with --a2" >&2
+  exit 2 ;;
+esac
 $KLT place-and-route "$REQ" "${PDK_ARGS[@]}" --format json > "$REPORT.tmp"
 mv "$REPORT.tmp" "$REPORT"
 python3 -I - "$REPORT" "$D" <<'PY'
@@ -59,6 +64,6 @@ $KLT env-provenance lint-envelope "$REPORT"
 # PORT geometry from the routed GDS. Committed beside the GDS, DEF and Verilog.
 # Its own klt pin (>= 0.9.0, for lef-abstract --obs-mode), not the P&R one.
 python3 -I rtl/pnr/macro_lef.py "$D"
-# The T1 item 2 attestation binds the pre-A2 N = 32 route only
-# (signoff/manifest.json); the --n3 and --a2 routes are not attested.
-[ "$D" != rtl/pnr ] || python3 -I rtl/pnr/attest.py
+# The T1 item 2 attestation binds the post-A2 N = 32 route
+# (signoff/manifest.json); the N = 3 route is not attested.
+[ "$D" != rtl/pnr/a2 ] || python3 -I rtl/pnr/attest.py
