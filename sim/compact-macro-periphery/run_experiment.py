@@ -29,7 +29,6 @@ and control, not yield. Multi-corner grids go to the batch fleet through
 """
 
 import argparse
-import json
 import math
 import os
 import re
@@ -40,7 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import corners, deck_runner, klt, pdk, report  # noqa: E402
+from harness import corners, deck_runner, pdk, report  # noqa: E402
 from harness.modload import load_module
 
 read = load_module(HERE.parent / "compact-macro-read" / "run_experiment.py", "compact_read")
@@ -624,22 +623,9 @@ def run(temperatures=None, processes=corners.MOS_CORNERS, submit_budget_s=SUBMIT
         body, request, limits = deck(process, paths.variant_dir, backend, temperatures, max_workers=BATCH_WORKERS)
         directory = root / f"top-{process}"
         stage(directory, body)
-        path = directory / "request.json"
-        report.write_once(path, json.dumps(request, indent=2))
-        if time.monotonic() > deadline:
-            report.write_once(directory / SUBMIT_ERROR, json.dumps(
-                {"error": None, "diagnostic": "submit budget spent before this request was sent"}, indent=2))
+        result = deck_runner.submit_and_persist(directory, request, backend, env, deadline, SUBMIT_ERROR)
+        if result is None:
             return True
-        result, diagnostic = klt.run_klt(
-            path, directory / ".work", backend, env=env, capacity_wait_s=600,
-            retry=klt.RetryPolicy(max_submits=10_000, base_s=60, max_s=600,
-                                  budget_s=max(0.0, deadline - time.monotonic()), backoff=True))
-        if result is None or klt.error_of(result):
-            report.write_once(directory / SUBMIT_ERROR, json.dumps(
-                {"error": klt.error_of(result or {}), "diagnostic": diagnostic}, indent=2))
-            print(f"{directory.name} submission failed:\n{diagnostic}", flush=True)
-            return True
-        deck_runner.persist(directory, "", result, gz=True)
         rows = decode(request, limits, result, backend)
         passed = sum(r["status"] == "pass" for r in rows)
         print(f"{directory.name} {passed}/{len(rows)} pass", flush=True)
