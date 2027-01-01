@@ -1,19 +1,24 @@
 """Offline checks for the compact macro periphery and top (issue #932)."""
 
+import contextlib
 import copy
+import gzip
+import io
 import json
 import math
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness import pdk  # noqa: E402
+from harness import corners, deck_runner, klt, pdk, report  # noqa: E402
 from harness.modload import load_module
 
 bench = load_module(ROOT / "sim/compact-macro-periphery/run_experiment.py", "compact_periphery")
@@ -425,6 +430,228 @@ class Record(unittest.TestCase):
         text = record.render(prov, {}, rows, ["committed netlists changed since the run: ['compact_control.spice']"])
         self.assertIn("**changed since**", text)
         self.assertIn("the tree was dirty", text)
+
+
+DIAGNOSTIC = "exit 1 (stand-in fleet)"
+#: What klt reports of a batch job whose worker ran the submitter's PDK and model bytes.
+ATTESTED = {"backend": {"resolved": "batch"},
+            "remote": {"fleet": [{"job_id": "job-1", "models_lib_comparison": {"status": "match"},
+                                  "worker_environment": {"pdk_stamp_comparison": {"status": "match"}}}]}}
+
+
+class SerialPool:
+    """One process at a time, in the order given."""
+
+    def __init__(self, workers):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def map(self, campaign, jobs):
+        return [campaign(job) for job in jobs]
+
+
+class Dispatch(unittest.TestCase):
+    """The driver against a stand-in fleet and a clock that reads what it is told, then the reducer on what it staged.
+
+    Every deck goes through ``deck_runner.submit_and_persist``; its own policy is
+    checked in sim/harness/tests/test_deck_runner.py. Here: what the driver
+    stages around it, the bytes each fleet reply leaves, the run's exit code
+    and the corners the reducer then counts.
+    """
+
+    START, BUDGET = 1000.0, 60.0
+    DEADLINE = START + BUDGET
+    #: The clock of a one-deck run: the run's start, the deck's turn, then the retry budget's read with 3 s left.
+    SENT = (START, DEADLINE - 1, DEADLINE - 3)
+    SPENT = {"error": None, "diagnostic": "submit budget spent before this request was sent"}
+
+    @classmethod
+    def setUpClass(cls):
+        _, _, cls.values = passing_values()
+        cls.netlists = {f"{sub}.spice": (bench.NETLIST_DIR / f"{sub}.spice").read_bytes() for sub in bench.NETLISTS}
+
+    def report(self, path, status="pass", keep=None, changed=None, **extra):
+        """A batch report of the request staged at ``path``: every planned corner passing, unless told otherwise.
+
+        ``keep`` is the planned corners reported, by position (default all);
+        ``changed`` replaces readings of the first; ``status`` is klt's own.
+        """
+        request = json.loads(path.read_text())
+        values = {m["name"]: self.values[m["name"]] for m in request["measurements"]}
+        rows = [corner(*key, dict(values, **(changed or {})) if i == 0 else values)
+                for i, key in enumerate(bench.planned(request)) if keep is None or i in keep]
+        return {"status": status, "corners": rows, "environment": ATTESTED, **extra}
+
+    @staticmethod
+    def staged(process):
+        """``(body, request)`` as the driver builds them for one process of a 27 °C batch run."""
+        body, request, _ = bench.deck(process, Path(VARIANT), "batch", [27], max_workers=bench.BATCH_WORKERS)
+        return body, request
+
+    def campaign(self, reply, reads=SENT, processes=None):
+        """Run at 27 °C (``processes`` default the driver's own). ``reads`` is the clock, in order; the fleet
+        answers ``(reply(request path), DIAGNOSTIC)``."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        tmp = Path(td.name).resolve()
+        model = tmp / "model"
+        model.write_text("model")
+        paths = SimpleNamespace(variant="gf180mcuD", variant_dir=Path(VARIANT), revision="x",
+                                design_ngspice=model, sm141064=model, smbb000149=model)
+        replies, handed = {}, {}
+        submit_and_persist = deck_runner.submit_and_persist
+
+        def answer(path, work, backend, **options):
+            replies[path.parent.name] = reply(path)
+            return replies[path.parent.name], DIAGNOSTIC
+
+        def shared(directory, *args):
+            handed[directory.name] = {p.name for p in directory.iterdir()}
+            return submit_and_persist(directory, *args)
+
+        clock = mock.Mock(side_effect=list(reads))
+        told = SimpleNamespace(monotonic=clock)
+        fleet = mock.Mock(side_effect=answer)
+        output = io.StringIO()
+        selected = {} if processes is None else {"processes": list(processes)}
+        with mock.patch.object(bench, "HERE", tmp), \
+                mock.patch.object(bench, "ThreadPoolExecutor", side_effect=SerialPool) as pool, \
+                mock.patch.object(bench, "time", told), \
+                mock.patch.object(deck_runner, "time", told), \
+                mock.patch.object(bench.pdk, "resolve_pdk", return_value=paths), \
+                mock.patch.object(deck_runner.subprocess, "check_output", return_value="klt test"), \
+                mock.patch.object(deck_runner, "submit_and_persist", side_effect=shared) as helper, \
+                mock.patch.object(klt, "run_klt", fleet), \
+                contextlib.redirect_stdout(output):
+            code = bench.run([27], submit_budget_s=self.BUDGET, **selected)
+        (root,) = (tmp / ".work").iterdir()
+        *_, rows, warnings = record.load(root)
+        return SimpleNamespace(code=code, output=output.getvalue(), root=root, fleet=fleet, clock=clock, pool=pool,
+                               helper=helper, handed=handed, replies=replies, env=bench.sim_env(paths),
+                               counts=record.counts(rows), warnings=warnings)
+
+    @staticmethod
+    def files(directory):
+        return {p.relative_to(directory).as_posix(): p.read_bytes() for p in directory.rglob("*") if p.is_file()}
+
+    def retry(self, budget_s):
+        return klt.RetryPolicy(max_submits=10_000, base_s=60, max_s=600, budget_s=budget_s, backoff=True)
+
+    def launch(self, run, process, budget_s):
+        """The one launch of a deck: its staged request, its own scratch, the 600 s capacity wait, the budget left."""
+        directory = run.root / f"top-{process}"
+        return mock.call(directory / "request.json", directory / ".work", "batch",
+                         env=run.env, capacity_wait_s=600, retry=self.retry(budget_s))
+
+    def test_each_fleet_reply_leaves_its_bytes_its_exit_code_and_its_ledger(self):
+        body, request = self.staged("typical")
+        staged = {**self.netlists, "body.spice": body.encode(), "request.json": json.dumps(request, indent=2).encode()}
+        refusal = {"status": "error", "error": {"code": "batch_no_capacity"}, "corners": []}
+        d = DIAGNOSTIC
+        cases = (
+            # label, clock reads, reply, -> marker, the deck's stdout, exit code, the reducer's corner counts
+            ("spent", (self.START, self.DEADLINE + 0.5), self.report, self.SPENT,
+             "top-typical not sent: submit budget spent\n", 1, {"missing": 5}),
+            ("no report", self.SENT, lambda path: None, {"error": None, "diagnostic": d},
+             f"top-typical submission failed:\n{d}\n", 1, {"missing": 5}),
+            ("refused", self.SENT, lambda path: refusal, {"error": refusal["error"], "diagnostic": d},
+             f"top-typical submission failed:\n{d}\n" + json.dumps(refusal["error"], indent=2) + "\n",
+             1, {"missing": 5}),
+            ("pass", self.SENT, self.report, None, "top-typical 5/5 pass\n", 0, {"pass": 5}),
+            ("empty error", self.SENT, lambda path: self.report(path, error={}), None,
+             "top-typical 5/5 pass\n", 0, {"pass": 5}),
+            ("missing corners", self.SENT, lambda path: self.report(path, keep={0, 2, 4}), None,
+             "top-typical 3/5 pass\n", 1, {"pass": 3, "missing": 2}),
+            ("partial", self.SENT, lambda path: self.report(path, "pass_partial", keep={0, 1}), None,
+             "top-typical 2/5 pass\n", 1, {"pass": 2, "missing": 3}),
+            ("failed", self.SENT, lambda path: self.report(path, "fail", changed={"pl_pulse": None}), None,
+             "top-typical 4/5 pass\n", 1, {"incomplete": 1, "pass": 4}),
+            # klt's own verdict fails the run even where every corner it reported grades as passing
+            ("failed status only", self.SENT, lambda path: self.report(path, "fail"), None,
+             "top-typical 5/5 pass\n", 1, {"pass": 5}),
+        )
+        for label, reads, reply, marker, stdout, code, counts in cases:
+            with self.subTest(label):
+                run = self.campaign(reply, reads, processes=["typical"])
+                rid = run.root.name
+                self.assertEqual(run.code, code)
+                self.assertEqual(run.output, f"Run {rid}\n{stdout}Done {rid}: "
+                                 + ("FAILED" if code else "all corners pass") + "\n")
+                self.assertEqual(run.counts, counts)
+                files = self.files(run.root / "top-typical")
+                if marker is not None:      # a refusal: the marker keeps why, no report is saved, the reducer says so
+                    self.assertEqual(files, {**staged, bench.SUBMIT_ERROR: json.dumps(marker, indent=2).encode()})
+                    self.assertEqual(run.warnings, [f"typical: not run ({marker['diagnostic']})"])
+                else:                       # saved in the committed form with the full text's digest, then graded
+                    text, full_sha = report.klt_report_payload(run.replies["top-typical"], indent=2)
+                    self.assertEqual(set(files), set(staged) | {"report.json.gz", "report.json.sha256"})
+                    self.assertEqual({name: files[name] for name in staged}, staged)
+                    self.assertEqual(gzip.decompress(files["report.json.gz"]), text.encode())
+                    self.assertEqual(files["report.json.sha256"], (full_sha + "\n").encode())
+                    self.assertEqual(run.warnings, [])
+                if label == "spent":        # the deck's turn came after the deadline: the fleet is never asked
+                    self.assertEqual(run.clock.call_count, 2)
+                    run.fleet.assert_not_called()
+                else:
+                    self.assertEqual(run.clock.call_count, 3)
+                    self.assertEqual(run.fleet.call_args_list, [self.launch(run, "typical", budget_s=3.0)])
+
+    def test_a_deck_whose_turn_is_at_the_deadline_is_sent_with_no_retry_budget(self):
+        """The deadline is the run's start plus its budget, and strict; the budget left is never negative."""
+        for reads in ((self.START, self.DEADLINE, self.DEADLINE), (self.START, self.DEADLINE - 1, self.DEADLINE + 1)):
+            with self.subTest(reads=reads):
+                run = self.campaign(self.report, reads, processes=["typical"])
+                self.assertEqual((run.code, run.counts, run.warnings), (0, {"pass": 5}, []))
+                self.assertEqual(run.fleet.call_args_list, [self.launch(run, "typical", budget_s=0.0)])
+                self.assertEqual(run.clock.call_count, 3)
+
+    def test_a_refused_process_and_an_unsent_one_leave_the_others_graded(self):
+        refusal = {"status": "error", "error": {"code": "batch_no_capacity"}, "corners": []}
+        reads = (self.START, self.START + 10, self.START + 11, self.START + 20, self.START + 21, self.DEADLINE + 1)
+        run = self.campaign(lambda path: refusal if path.parent.name == "top-ff" else self.report(path), reads,
+                            processes=["typical", "ff", "ss"])
+        rid = run.root.name
+        self.assertEqual(run.code, 1)
+        self.assertEqual(run.output, f"Run {rid}\ntop-typical 5/5 pass\n"
+                         f"top-ff submission failed:\n{DIAGNOSTIC}\n" + json.dumps(refusal["error"], indent=2) + "\n"
+                         f"top-ss not sent: submit budget spent\nDone {rid}: FAILED\n")
+        self.assertEqual(run.fleet.call_args_list, [self.launch(run, "typical", budget_s=49.0),
+                                                    self.launch(run, "ff", budget_s=39.0)])
+        self.assertEqual(run.counts, {"pass": 5, "missing": 10})
+        self.assertEqual(run.warnings, [f"ff: not run ({DIAGNOSTIC})",
+                                        f"ss: not run ({self.SPENT['diagnostic']})"])
+        files = self.files(run.root)
+        self.assertEqual({name for name in files if "/" in name} - {f"top-{p}/{n}" for p in ("typical", "ff", "ss")
+                                                                    for n in (*self.netlists, "body.spice", "request.json")},
+                         {"top-typical/report.json.gz", "top-typical/report.json.sha256",
+                          "top-ff/submit-error.json", "top-ss/submit-error.json"})
+        self.assertEqual(files["top-ff/submit-error.json"],
+                         json.dumps({"error": refusal["error"], "diagnostic": DIAGNOSTIC}, indent=2).encode())
+        self.assertEqual(files["top-ss/submit-error.json"], json.dumps(self.SPENT, indent=2).encode())
+
+    def test_every_process_reaches_the_shared_policy_staged_and_unsent(self):
+        """One deck per process by default, each handed to ``submit_and_persist`` with the run's one deadline."""
+        run = self.campaign(self.report, (self.START, *[self.START + 1] * 2 * len(corners.MOS_CORNERS)))
+        self.assertEqual(run.code, 0)
+        self.assertEqual(run.counts, {"pass": 5 * len(corners.MOS_CORNERS)})
+        self.assertEqual(run.pool.call_args_list, [mock.call(min(len(corners.MOS_CORNERS), bench.IN_FLIGHT))])
+        self.assertEqual(run.helper.call_args_list, [
+            mock.call(run.root / f"top-{process}", self.staged(process)[1], "batch", run.env, self.DEADLINE,
+                      bench.SUBMIT_ERROR) for process in corners.MOS_CORNERS])
+        for process in corners.MOS_CORNERS:     # the netlists and the deck are beside it; the request is the policy's
+            self.assertEqual(run.handed[f"top-{process}"], {*self.netlists, "body.spice"}, process)
+            self.assertEqual((run.root / f"top-{process}" / "body.spice").read_text(), self.staged(process)[0], process)
+        provenance = json.loads((run.root / "provenance.json").read_text())
+        self.assertEqual((provenance["run"], provenance["processes"], provenance["temperatures_c"]),
+                         (run.root.name, list(corners.MOS_CORNERS), [27]))
+        self.assertEqual(provenance["driver"], deck_runner.sha256(Path(bench.__file__)))
+        self.assertEqual(provenance["netlists"], {name: deck_runner.sha256(bench.NETLIST_DIR / name)
+                                                  for name in self.netlists})
 
 
 if __name__ == "__main__":
