@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import urlopen
@@ -51,8 +52,14 @@ RELEASES = "https://github.com/2AMLogic/gf180-antifuse/releases/download/"
 EXTENSION = r"\.(gds|gds2|gdsii|oas|oasis)"
 WHOLE = re.compile(EXTENSION + r"(\.gz)?$", re.I)
 # Anything else after the extension is another wrapper or a part (``split`` takes any suffix, of any
-# length): neither is a way past the limit. Only a checksum beside a layout is not one.
-REPACKED = re.compile(EXTENSION + r"(?!.*\.sha256$).+$", re.I)
+# length): neither is a way past the limit. Only a checksum beside a layout is not one, and it must
+# read as one: a single ``sha256sum`` line.
+REPACKED = re.compile(EXTENSION + r".+$", re.I)
+CHECKSUM = re.compile(EXTENSION + r".*\.sha256$", re.I)
+CHECKSUM_LINE = re.compile(rb"[0-9a-f]{64}( [ *][\w./+-]{1,200})?\n?")
+GDS_HEADER, GDS_ENDLIB = b"\x00\x06\x00\x02", 0x04
+OASIS_MAGIC, OASIS_END = b"%SEMI-OASIS\r\n", 256       # the END record is always the last 256 bytes
+DEFLATE_MAX = 1032                                     # the most that one gzip can shrink anything
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 NEEDS_BROKER = "the delivered stream is held in the artifact store: runs on a broker-connected runner"
 SUMMARY_KEYS = {"schema", "manifest", "name", "sha256", "size", "media_type", "design_revision", "tree_clean",
@@ -122,8 +129,34 @@ def route(size: int) -> str:
 def unwrapped(data: bytes) -> bytes:
     """The stream as produced: gzip wrappers removed, however many there are."""
     while data[:2] == b"\x1f\x8b":
-        data = gzip.decompress(data)
+        try:
+            data = gzip.decompress(data)
+        except (OSError, EOFError, zlib.error) as error:
+            raise Mismatch(f"not a whole gzip file ({error})") from error
     return data
+
+
+def place_of(dest: Path, root: Path | None = None) -> str | None:
+    """The layout whose delivered file is at ``dest``, however that path is spelled or linked. The
+    selection and the files beside a manifest are places too, under their own path."""
+    root, dest = Path(root or ROOT), Path(dest)
+    at = dest.resolve()
+    for name, spec in load(root)["layouts"].items():
+        for place in (root / name, root / spec["tracked"]):
+            if at == place.resolve() or (dest.exists() and place.exists() and dest.samefile(place)):
+                return name
+    if at == (root / SELECTION).resolve() or at.parent == (root / MANIFESTS).resolve():
+        return at.relative_to(root.resolve()).as_posix()
+    return None
+
+
+def scratch(dest: Path, root: Path | None = None) -> Path:
+    """``dest``, for an output that is not a delivery. Refused before anything is written there if it
+    is a place of a delivery: only ``deliver`` changes those."""
+    place = place_of(dest, root)
+    if place:
+        raise DeliveryError(f"{dest} is where {place} is delivered: write a scratch output somewhere else")
+    return Path(dest)
 
 
 def load(root: Path | None = None) -> dict:
@@ -260,63 +293,109 @@ def fetch(sel: Selected, *, klt=None, env=None) -> bytes:
         return out.read_bytes()
 
 
-def delivered_bytes(name: str, root: Path | None = None, *, klt=None, env=None, rebuild=None) -> bytes:
-    """The uncompressed delivered GDS of ``name``, re-hashed against the selection before it is returned.
+@dataclass(frozen=True)
+class Delivered:
+    """One selection and the bytes verified against it. An operation that needs both, or needs the
+    bytes more than once, carries this: looking the selection up again could find another revision."""
+    revision: Selected
+    data: bytes               # the uncompressed GDS
+    held: bytes               # as held: the tracked file's own bytes, gzipped or not, or ``data``
+
+    def path(self) -> Path:
+        """A new private file of the bytes as held. No later change of the tree, and no change to a
+        file handed out earlier, reaches it."""
+        private = Path(tempfile.mkdtemp(prefix="delivered-"))
+        atexit.register(shutil.rmtree, private, ignore_errors=True)
+        path = private / Path(self.revision.stream).name
+        path.write_bytes(self.held)
+        return path
+
+
+def delivered(name: str | Selected, root: Path | None = None, *, klt=None, env=None, rebuild=None) -> Delivered:
+    """The delivered revision of ``name`` (or of a selection already made), re-hashed against the
+    selection before it is returned. The selection is read once.
 
     ``rebuild`` is for a run with no broker (hosted CI) that needs a store-held stream as an input:
     it regenerates the stream, which is returned only if it is the selected revision by SHA-256 and
     size, and so is the delivered bytes. Where a broker is configured it is never called: the bytes
     are fetched, and a fetch that fails stops the run."""
-    sel = selected(name, root)
+    sel = name if isinstance(name, Selected) else selected(name, root)
     what = "the delivered stream"
     if sel.stored and rebuild is not None and not (os.environ if env is None else env).get(BROKER_ENV):
-        data, what = rebuild(), "the rebuilt stream"
+        held, what = rebuild(), "the rebuilt stream"
     elif sel.stored:
-        data = fetch(sel, klt=klt, env=env)
-    elif not sel.tracked.is_file():
-        raise FetchError(f"{name}: the selected tracked file {sel.stream} is absent")
+        held = fetch(sel, klt=klt, env=env)
     else:
-        data = unwrapped(sel.tracked.read_bytes())
+        what = f"the tracked file {sel.stream}"
+        try:
+            held = sel.tracked.read_bytes()
+        except OSError as error:
+            raise FetchError(f"{sel.name}: the selected tracked file {sel.stream} is absent or unreadable. "
+                             f"Restore it from Git ({error})") from error
+    data = held if sel.stored else unwrapped(held)
     sel.require(data, what)
-    return data
+    return Delivered(sel, data, held)
 
 
-def delivered_path(name: str, root: Path | None = None, *, klt=None, env=None, rebuild=None) -> Path:
-    """A file holding the delivered revision: the tracked file (gzipped or not), or the fetched GDS.
+def delivered_bytes(name: str | Selected, root: Path | None = None, **how) -> bytes:
+    """The uncompressed GDS of ``delivered``."""
+    return delivered(name, root, **how).data
 
-    A fetched GDS is written anew for each call, from the bytes verified in that call. A file handed
-    out earlier may have been changed since, so it is never handed out again."""
-    sel = selected(name, root)
-    data = delivered_bytes(name, root, klt=klt, env=env, rebuild=rebuild)
-    if not sel.stored:
-        return sel.tracked
-    scratch = Path(tempfile.mkdtemp(prefix="delivered-"))
-    atexit.register(shutil.rmtree, scratch, ignore_errors=True)
-    path = scratch / Path(name).name
-    path.write_bytes(data)
-    return path
+
+def delivered_path(name: str | Selected, root: Path | None = None, **how) -> Path:
+    """A new private file of ``delivered``: a copy of the tracked file (gzipped or not), or the fetched GDS."""
+    return delivered(name, root, **how).path()
 
 
 def is_delivered(name: str, data: bytes, root: Path | None = None) -> bool:
-    """Whether regenerated ``data`` is the selected revision: byte for byte against the tracked file,
-    or by SHA-256 and size against the store entry, which needs neither the store nor a file."""
+    """Whether regenerated ``data`` is the selected revision, by SHA-256 and size. That needs neither
+    the store nor a file. A tracked revision is also compared byte for byte with its file."""
     sel = selected(name, root)
-    if sel.stored:
-        return (sha256(data), len(data)) == (sel.sha256, sel.size)
-    return unwrapped(sel.tracked.read_bytes()) == data
+    if (sha256(data), len(data)) != (sel.sha256, sel.size):
+        return False
+    return sel.stored or (sel.tracked.is_file() and unwrapped(sel.tracked.read_bytes()) == data)
+
+
+def require_committed(sel: Selected, files: dict[Path, bytes]) -> str:
+    """The commit at HEAD, which must hold this selection and each of ``files`` with these bytes. A
+    file that is only in the checkout is nobody's evidence but this checkout's."""
+    def git_blob(rel: str) -> bytes:
+        try:
+            return subprocess.run(["git", "-C", str(sel.root), "cat-file", "blob", f"{commit}:{rel}"],
+                                  capture_output=True, check=True).stdout
+        except subprocess.CalledProcessError as error:
+            raise CustodyError(f"{sel.name}: no custody. {rel} is not in commit {commit[:12]}") from error
+
+    try:
+        commit = git(sel.root, "rev-parse", "HEAD").strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise CustodyError(f"{sel.name}: no custody. There is no commit to check ({error})") from error
+    try:
+        spec = json.loads(git_blob(SELECTION))["layouts"][sel.name]
+    except (ValueError, KeyError, TypeError) as error:
+        raise CustodyError(f"{sel.name}: no custody. Commit {commit[:12]} selects no revision ({error!r})") from error
+    if spec != sel.spec:
+        raise CustodyError(f"{sel.name}: no custody. The selection in {SELECTION} is not the one in commit {commit[:12]}")
+    for path, data in files.items():
+        rel = path.relative_to(sel.root).as_posix()
+        if git_blob(rel) != data:
+            raise CustodyError(f"{sel.name}: no custody. {rel} is not the file in commit {commit[:12]}")
+    return commit
 
 
 def custody(name: str, root: Path | None = None, *, klt=None, env=None) -> dict:
     """Whether ``name`` counts as committed: a tracked file that is the selected revision, or a store
     entry for which the broker-backed ``klt artifact verify`` reports ``ok`` for this exact output.
+    The selection and the tracked file, or the manifest and its summary, must be those of HEAD.
 
     Schema validation, ``verify --local``, the summary, a regenerated digest and the public copy are
     not consulted: none of them shows that the store holds the bytes.
     """
     sel = selected(name, root)
     if not sel.stored:
-        delivered_bytes(name, root)
-        return {"name": name, "source": "git", "sha256": sel.sha256, "status": "ok"}
+        commit = require_committed(sel, {sel.tracked: delivered(sel).held})
+        return {"name": name, "source": "git", "sha256": sel.sha256, "status": "ok", "commit": commit}
+    commit = require_committed(sel, {path: path.read_bytes() for path in (sel.manifest, summary_path(sel.manifest))})
     env = broker_env(sel, env, CustodyError)
     argv = [*klt_command(klt, env), "artifact", "verify", str(sel.manifest), "--format", "json"]
     try:
@@ -334,7 +413,8 @@ def custody(name: str, root: Path | None = None, *, klt=None, env=None) -> dict:
         raise CustodyError(f"{name}: no custody. Broker-backed verify of {sel.manifest.name} exited "
                            f"{done.returncode} and reported {found!r} for this output. "
                            f"{(done.stderr or '')[-400:].strip()}")
-    return {"name": name, "source": "store", "sha256": sel.sha256, "status": "ok", "manifest": sel.manifest.name}
+    return {"name": name, "source": "store", "sha256": sel.sha256, "status": "ok", "commit": commit,
+            "manifest": sel.manifest.name}
 
 
 # --- delivering a new revision --------------------------------------------------------------------
@@ -401,7 +481,8 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
             env=None, now=None) -> str:
     """Deliver one produced GDS as the layout's next revision, and select it.
 
-    ``unchanged``: it already is the selected revision. ``git``: at or under the limit as produced,
+    ``unchanged``: it already is the selected revision, which for a tracked one means that the file is
+    there and holds it: a missing or changed file is refused. ``git``: at or under the limit as produced,
     so the tracked file is written. ``store``: over the limit, so the bytes go to the artifact store
     with a new manifest and summary, and the tracked file is left exactly as it was. A store delivery
     that cannot complete writes nothing in the tree. Of two deliveries that would use the same
@@ -411,6 +492,8 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
     sel = selected(name, root)
     digest = sha256(data)
     if (digest, len(data)) == (sel.sha256, sel.size):
+        if not sel.stored:
+            delivered(sel)
         return "unchanged"
     if route(len(data)) == "git":
         home = root / sel.spec["tracked"]
@@ -474,16 +557,10 @@ def write(name: str, data: bytes, dest: Path, *, command: str, tools: dict, root
 
     Anywhere but the layout's own place in the tree is scratch: the bytes are written (gzipped when
     ``dest`` ends in ``.gz``) and nothing is uploaded. The layout's own place is a delivery, and
-    another layout's place is refused."""
-    root = Path(root or ROOT)
-    dest = Path(dest)
-    places = {(root / rel).resolve(): other for other, spec in load(root)["layouts"].items()
-              for rel in (other, spec["tracked"])}
-    aimed = places.get(dest.resolve())
-    if aimed == name:
+    any other delivery's place is refused."""
+    if place_of(dest, root) == name:
         return deliver(name, data, command=command, tools=tools, root=root, klt=klt, env=env)
-    if aimed:
-        raise DeliveryError(f"{name}: {dest} is where {aimed} is delivered")
+    dest = scratch(dest, root)
     dest.write_bytes(gzip.compress(data, mtime=0) if dest.suffix == ".gz" else data)
     return "scratch"
 
@@ -535,6 +612,57 @@ def tracked_files(root: Path) -> list[str]:
     return [p for p in git(root, "ls-files", "-z").split("\0") if p]
 
 
+def incomplete(data: bytes) -> str | None:
+    """Why ``data`` is not one whole GDS or OASIS stream, or None. A part of a stream is not one,
+    whatever it is called: the first part has no end, and the others have no beginning."""
+    if data.startswith(OASIS_MAGIC):
+        whole = len(data) >= len(OASIS_MAGIC) + OASIS_END and data[-OASIS_END] == 2
+        return None if whole else "its OASIS END record is missing"
+    if not data.startswith(GDS_HEADER):
+        return "it begins with neither a GDS HEADER record nor the OASIS magic"
+    at, size = 0, len(data)
+    while at + 4 <= size:
+        length = data[at] << 8 | data[at + 1]
+        if length < 4:
+            break
+        if data[at + 2] == GDS_ENDLIB:
+            return "data follows its GDS ENDLIB record" if data[at + length:].strip(b"\0") else None
+        at += length
+    return "its GDS records do not run to an ENDLIB"
+
+
+def layout_problem(raw: bytes, pinned: str | None) -> str | None:
+    """Why a tracked file named as a layout may not stay, or None."""
+    if raw.startswith(LFS_POINTER):
+        return "a Git LFS pointer, not a layout"
+    try:
+        data = unwrapped(raw)
+    except Mismatch as error:
+        return f"a part of a layout, or a damaged one: {error}"
+    if len(data) > LIMIT_BYTES:
+        return None if pinned == sha256(data) else (
+            f"{len(data)} bytes as produced, over the {LIMIT_BYTES}-byte limit. Deliver it through the "
+            "artifact store (compression does not count)")
+    why = incomplete(data)
+    return f"a part of a layout, or a damaged one: {why}" if why else None
+
+
+def holds_layout(path: Path) -> bool:
+    """Whether a file under some other name begins as a layout, gzipped or not. One too small to hold
+    an oversize layout is not opened."""
+    if path.stat().st_size <= LIMIT_BYTES // DEFLATE_MAX:
+        return False
+    with path.open("rb") as file:
+        head = file.read(16)
+        if head[:2] == b"\x1f\x8b":
+            file.seek(0)
+            try:
+                head = gzip.GzipFile(fileobj=file).read(16)
+            except (OSError, EOFError, zlib.error):
+                return False
+    return head.startswith((GDS_HEADER, OASIS_MAGIC))
+
+
 def check_policy(root: Path | None = None) -> list[str]:
     """No tracked layout over the limit as produced, whatever wraps it, beyond the pinned bytes of 2027-01-01."""
     root = Path(root or ROOT)
@@ -545,19 +673,20 @@ def check_policy(root: Path | None = None) -> list[str]:
         if Path(rel).name in (".gitattributes", ".lfsconfig") and path.is_file():
             if Path(rel).name == ".lfsconfig" or re.search(r"\b(filter|diff|merge)=lfs\b", path.read_text()):
                 problems.append(f"{rel}: Git LFS is not a way to keep a layout in this repository")
-        if not WHOLE.search(rel) and REPACKED.search(rel):
-            problems.append(f"{rel}: a layout under another wrapper or cut into parts; over the limit it goes "
-                            "to the artifact store whole")
-        if not WHOLE.search(rel) or not path.is_file():
+        problem = None
+        if not WHOLE.search(rel) and not CHECKSUM.search(rel) and REPACKED.search(rel):
+            problem = "a layout under another wrapper or cut into parts; over the limit it goes to the artifact store whole"
+        elif not path.is_file():
             continue
-        raw = path.read_bytes()
-        if raw.startswith(LFS_POINTER):
-            problems.append(f"{rel}: a Git LFS pointer, not a layout")
-            continue
-        data = unwrapped(raw)
-        if len(data) > LIMIT_BYTES and kept.get(rel) != sha256(data):
-            problems.append(f"{rel}: {len(data)} bytes as produced, over the {LIMIT_BYTES}-byte limit. Deliver it "
-                            "through the artifact store (compression does not count)")
+        elif WHOLE.search(rel):
+            problem = layout_problem(path.read_bytes(), kept.get(rel))
+        elif CHECKSUM.search(rel):
+            if not CHECKSUM_LINE.fullmatch(path.read_bytes()):
+                problem = "named as a checksum, but it is not one sha256sum line"
+        elif holds_layout(path):
+            problem = "a layout under a name that does not say so"
+        if problem:
+            problems.append(f"{rel}: {problem}")
     return problems
 
 
@@ -671,6 +800,7 @@ def main(argv=None) -> int:
             for name in args.names or names():
                 print(json.dumps(custody(name), sort_keys=True))
         elif args.command == "fetch":
+            scratch(args.output)
             args.output.write_bytes(delivered_bytes(args.name))
             print(f"OK: {args.output} is the selected revision of {args.name}")
     except DeliveryError as error:

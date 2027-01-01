@@ -1132,7 +1132,7 @@ def write(builder, path, top=TOP):
     other ``path`` is scratch and uploads nothing."""
     data = stream(builder)
     if top != TOP:
-        path.write_bytes(gzip.compress(data, mtime=0))
+        delivery.scratch(path).write_bytes(gzip.compress(data, mtime=0))
         return
     done = delivery.write(NAME, data, path, command=" ".join(["layout/compact_macro_periphery/generate.py",
                                                               *sys.argv[1:]]),

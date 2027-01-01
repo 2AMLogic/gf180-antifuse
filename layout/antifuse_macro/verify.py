@@ -886,18 +886,16 @@ def write_evidence(vdir: Path, variant: str, result: dict) -> None:
 def delivered_views(tmp: Path) -> Path:
     """A directory holding the delivered default variant: its stream beside the committed views.
 
-    A tracked stream is checked where it is. A store-held one is fetched with ``klt artifact get``
-    and placed beside copies of the committed views. The stream is re-hashed against the selection
-    either way, and a failure stops the run: regenerating would not show which bytes were delivered.
+    The stream is the tracked file or the store entry fetched with ``klt artifact get``, re-hashed
+    against the selection. A failure stops the run: regenerating would not show which bytes were
+    delivered. The copies keep the stream and the views the same for the whole run.
     """
-    stream = gen.delivery.delivered_path(gen.NAME)
-    if not gen.delivery.selected(gen.NAME).stored:
-        return stream.parent
+    stream = gen.delivery.delivered_bytes(gen.NAME)
     vdir = tmp / "delivered"
     vdir.mkdir()
     for name in (*(f"{mcfg.MACRO_NAME}.{suffix}" for suffix in ("lef", "v", "lib", "cdl")), "macro_manifest.json"):
         shutil.copy(HERE / name, vdir / name)
-    shutil.copy(stream, vdir / f"{mcfg.MACRO_NAME}.gds")
+    (vdir / f"{mcfg.MACRO_NAME}.gds").write_bytes(stream)
     return vdir
 
 

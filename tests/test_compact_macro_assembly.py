@@ -124,7 +124,7 @@ class Stream(unittest.TestCase):
                              [["artifact", "get", f"{held.manifest}#{sha(stream)}"]])
             fetched = self.generate.interface.periphery_stream()
             self.assertEqual((fetched.name, fetched.read_bytes()), ("compact_periphery.gds", stream))
-            inputs, recorded = self.generate.inputs_sha256(), load("macro_manifest.json")["inputs_sha256"]
+            inputs, recorded = self.generate.inputs_sha256(held), load("macro_manifest.json")["inputs_sha256"]
             self.assertEqual(inputs[PERIPHERY], sha(stream))          # recorded under its entry name
             others = lambda digests: {k: v for k, v in digests.items() if not k.startswith(PERIPHERY)}  # noqa: E731
             self.assertEqual((len(inputs), others(inputs)), (len(recorded), others(recorded)))

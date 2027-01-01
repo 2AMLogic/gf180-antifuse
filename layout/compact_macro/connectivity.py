@@ -31,6 +31,7 @@ strap from VB to VSS. The check must refuse each of them.
 from __future__ import annotations
 
 import argparse
+import functools
 import gzip
 import hashlib
 import json
@@ -62,9 +63,17 @@ def shifted(pin, origin):
     return round(x + origin[0], 3), round(y + origin[1], 3), layer
 
 
+@functools.lru_cache(maxsize=None)
+def block_labels():
+    """(periphery array pins, array labels), read once: a run holds the stream and its three controls
+    against one revision of the periphery."""
+    _, _, facing, _, labelled = generate.block_pins()
+    return facing, labelled
+
+
 def references(origin):
     """(periphery array pins, array labels, inside-block points) in macro coordinates."""
-    _, _, facing, _, labelled = generate.block_pins()
+    facing, labelled = block_labels()
     pins = {n: shifted(p, origin) for n, p in facing.items()}
     inside = {n: shifted(interface.inside_periphery(n, p), origin) for n, p in facing.items()}
     array = {n: [shifted(p, origin) for p in interface.inside_array(n, points)] for n, points in labelled.items()}
@@ -152,7 +161,7 @@ def measure(path=None, layout=None):
 def damage(layout, kind, origin):
     """Damage the macro_routes cell of a control copy."""
     interface.require(kind in CONTROLS, f"unknown control {kind}")
-    _, _, facing, _, _ = generate.block_pins()
+    facing, _ = block_labels()
     routes = layout.cell("macro_routes")
     instance = next(i for i in layout.cell(TOP).each_inst() if i.cell.name == "macro_routes")
     interface.require(instance.trans.disp == db.Vector(round(origin[0] * 1000), round(origin[1] * 1000)),
@@ -179,6 +188,7 @@ def damage(layout, kind, origin):
 
 
 def write_control(kind, output, source=None):
+    generate.delivery.scratch(output)
     layout = read(source or delivered())
     damage(layout, kind, manifest_origin())
     output.write_bytes(gzip.compress(generate.gds_bytes(layout), mtime=0))

@@ -448,27 +448,27 @@ class TestAntifuseMacro(unittest.TestCase):
         with self.assertRaises(ver.LvsMismatch):
             legs_lvs(self.cdl_text.replace(good, bad))
 
-    def test_reference_finger_counts_match_the_drawn_pass_gate(self) -> None:
-        """Only the compact selectors fold ``pg_n06``; ``demo_top`` places the unfolded cell."""
+    def check_pass_gate_fingers(self, gds: Path, drawn: int, *variants: str) -> None:
+        """``pg_n06`` has ``drawn`` gate fingers in ``gds``, and in the reference of each variant."""
         _, ver = self._load_tools()
         import klayout.db as db
 
-        drawn = {}
-        for variant, gds in (
-            ("array_32x32", self.delivered_gds()),
-            ("demo_top", ROOT / "layout/array_3x3/array_3x3.gds"),
-        ):
-            ly = db.Layout()
-            ly.read(str(gds))
-            poly, comp = (
-                db.Region(ly.cell("pg_n06").begin_shapes_rec(ly.layer(n, 0))) for n in (30, 22)
-            )
-            drawn[variant] = (poly & comp).merged().count()
-        drawn["region_i"] = drawn["array_32x32"]  # same compact selector (region_i_macro.py)
-        self.assertEqual(drawn, {"array_32x32": 2, "region_i": 2, "demo_top": 1})
-        for variant, count in drawn.items():
+        ly = db.Layout()
+        ly.read(str(gds))
+        poly, comp = (db.Region(ly.cell("pg_n06").begin_shapes_rec(ly.layer(n, 0))) for n in (30, 22))
+        self.assertEqual((poly & comp).merged().count(), drawn)
+        for variant in variants:
             counts = ver._finger_counts(variant, mviews.default_legs_1k_spice())
-            self.assertEqual(counts.get(("pg_n06", "MM1"), 1), count, variant)
+            self.assertEqual(counts.get(("pg_n06", "MM1"), 1), drawn, variant)
+
+    def test_reference_finger_counts_match_the_delivered_pass_gate(self) -> None:
+        """The compact selectors fold ``pg_n06``. ``region_i`` has the same one (region_i_macro.py)."""
+        self.check_pass_gate_fingers(self.delivered_gds(), 2, "array_32x32", "region_i")
+
+    def test_reference_finger_counts_match_the_demo_pass_gate(self) -> None:
+        """``demo_top`` places the unfolded cell. Its stream is always tracked, so this never waits for
+        a broker."""
+        self.check_pass_gate_fingers(ROOT / "layout/array_3x3/array_3x3.gds", 1, "demo_top")
 
 
 if __name__ == "__main__":

@@ -140,13 +140,18 @@ def rebuilt():
     return generator.rebuild()
 
 
-def periphery_stream():
-    """The delivered periphery as a file, re-hashed against the selection. A failure stops here.
+def delivered_periphery():
+    """The delivered periphery: its selection and the bytes verified against it. A failure stops here.
 
     It is the tracked gzip, or the store entry fetched with ``klt artifact get``. A run with no
     broker cannot fetch: there a store-held periphery is regenerated, and accepted only if it is
     the selected revision by SHA-256 and size."""
-    return delivery.delivered_path(PERIPHERY_NAME, rebuild=rebuilt)
+    return delivery.delivered(PERIPHERY_NAME, rebuild=rebuilt)
+
+
+def periphery_stream():
+    """The delivered periphery as a file."""
+    return delivered_periphery().path()
 
 
 def read(path):
@@ -349,8 +354,10 @@ def vpp_clearance(l2n, regions, found, pins):
 
 def measure(composite_out=None, periphery_layout=None, array_layout=None):
     """The record. The layouts default to the committed streams (a test passes damaged ones)."""
-    stream = periphery_stream()
-    periphery_layout = periphery_layout or read(stream)
+    if composite_out:
+        delivery.scratch(composite_out)
+    delivered = delivered_periphery()
+    periphery_layout = periphery_layout or read(delivered.path())
     array_layout = array_layout or read(ARRAY)
     found = labels(periphery_layout)
     names = [n for n, *_ in found]
@@ -372,7 +379,7 @@ def measure(composite_out=None, periphery_layout=None, array_layout=None):
     vb = {"periphery_pin_um": list(periphery["VB"][:2]), "layer": periphery["VB"][2],
           "joins": "the array's Metal2 return, by abutment", "periphery_devices": 0}
     record = {
-        "periphery_gds_sha256": hashlib.sha256(delivery.unwrapped(stream.read_bytes())).hexdigest(),
+        "periphery_gds_sha256": delivered.revision.sha256,
         "array_gds_sha256": hashlib.sha256(ARRAY.read_bytes()).hexdigest(),
         "frame": "array coordinates, no rotation or mirroring of either stream",
         "comparison": comparison, "VB": vb,

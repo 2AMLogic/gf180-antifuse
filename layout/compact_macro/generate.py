@@ -94,9 +94,10 @@ def schematic_ports():
 
 
 # --- assembly -------------------------------------------------------------------------------------
-def block_pins():
-    """Labels of the two committed blocks in array coordinates."""
-    periphery = interface.read(interface.periphery_stream())
+def block_pins(delivered=None):
+    """Labels of the two blocks in array coordinates. ``delivered`` is the periphery's delivered
+    revision where the caller holds it already."""
+    periphery = interface.read((delivered or interface.delivered_periphery()).path())
     array = interface.read(interface.ARRAY)
     found = interface.labels(periphery)
     pins = {name: (x, y, layer) for name, x, y, layer in found}
@@ -137,9 +138,9 @@ def strip_texts(layout):
                 cell.shapes(index).erase(shape)
 
 
-def assemble():
+def assemble(delivered=None):
     """(unfilled layout, offset of the array origin in it, external pins in macro coordinates)."""
-    periphery, array, facing, external, labelled = block_pins()
+    periphery, array, facing, external, labelled = block_pins(delivered)
     layout = db.Layout()
     layout.dbu = 0.001
     top = layout.create_cell(TOP)
@@ -357,8 +358,13 @@ def render_cdl():
 
 # --- outputs --------------------------------------------------------------------------------------
 def build(keep_unfilled=None):
-    """{file name: bytes} of every deliverable (the GDS uncompressed)."""
-    layout, offset, pins = assemble()
+    """{file name: bytes} of every deliverable (the GDS uncompressed).
+
+    The periphery is selected and read once: the manifest records the revision that was assembled."""
+    if keep_unfilled:
+        delivery.scratch(keep_unfilled)
+    periphery = interface.delivered_periphery()
+    layout, offset, pins = assemble(periphery)
     unfilled = read_back(gds_bytes(layout))
     if keep_unfilled:
         keep_unfilled.write_bytes(unfilled)
@@ -375,7 +381,7 @@ def build(keep_unfilled=None):
     area = width * height
     manifest = {
         "macro": TOP,
-        "inputs_sha256": inputs_sha256(),
+        "inputs_sha256": inputs_sha256(periphery.revision),
         "tools": {"klayout_python": "0.30.13"},
         "array_origin_um": [round(v, 3) for v in offset],
         "outline_um": [width, height],
@@ -395,10 +401,9 @@ def build(keep_unfilled=None):
     return views
 
 
-def inputs_sha256():
-    """Every input by path. The periphery is the revision ``assemble`` read: the tracked gzip by its
+def inputs_sha256(periphery):
+    """Every input by path. ``periphery`` is the revision ``assemble`` read: the tracked gzip by its
     uncompressed SHA-256, or the store entry under its entry name."""
-    periphery = delivery.selected(interface.PERIPHERY_NAME)
     inputs = [ARRAY_DIR / "compact_array.gds", SCHEMATIC, PERIPHERY_CDL, ARRAY_CDL, PERIPHERY_DIR / "interface.py",
               HERE / "fill.py"]
     return {periphery.stream: periphery.sha256, **{str(p.relative_to(ROOT)): sha256(p.read_bytes()) for p in inputs}}
@@ -417,7 +422,10 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--keep-unfilled", type=Path)
     args = parser.parse_args(argv)
-    views = build(args.keep_unfilled)
+    try:
+        views = build(args.keep_unfilled)
+    except delivery.DeliveryError as error:
+        sys.exit(f"NOT BUILT: {error}")
     if args.check:
         bad = [name for name, data in views.items() if drift(name, data)]
         if bad:

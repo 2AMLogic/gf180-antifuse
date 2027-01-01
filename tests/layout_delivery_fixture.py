@@ -21,7 +21,8 @@ import delivery  # noqa: E402
 FAKE_KLT = [sys.executable, "-I", str(ROOT / "tests/fixtures/layout_delivery/fake_klt.py")]
 PERIPHERY = "layout/compact_macro_periphery/compact_periphery.gds"
 MACRO = "layout/compact_macro/compact_macro.gds"
-OLD = b"\x00\x06\x00\x02 the revision still tracked in git"
+HEADER, ENDLIB = b"\x00\x06\x00\x02\x00\x05", b"\x00\x04\x04\x00"
+OLD = HEADER + b"\x00\x26\x06\x06the revision still tracked in git." + ENDLIB
 
 
 def sha(data):
@@ -29,8 +30,11 @@ def sha(data):
 
 
 def stream(size, fill=b"\x00"):
-    """``size`` bytes that gzip shrinks to almost nothing."""
-    return fill * size
+    """One GDS stream of ``size`` bytes that gzip shrinks to almost nothing: a HEADER, records of
+    ``fill``, an ENDLIB and null padding."""
+    record = b"\xff\xfe\x10\x03" + fill * 65530
+    data = HEADER + record * ((size - 10) // len(record)) + ENDLIB
+    return data + b"\x00" * (size - len(data))
 
 
 class Tree:

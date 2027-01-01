@@ -96,7 +96,7 @@ def held_in_store(recorded: dict, fetch: bool, count=census) -> tuple[dict, list
         if not revision.stored:
             continue
         if fetch:
-            rows[name] = {"sha256": revision.sha256, **count(delivery.delivered_path(name))}
+            rows[name] = {"sha256": revision.sha256, **count(delivery.delivered_path(revision))}
         elif recorded.get(name, {}).get("sha256") == revision.sha256:
             rows[name] = recorded[name]
         else:

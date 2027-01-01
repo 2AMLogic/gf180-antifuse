@@ -24,7 +24,7 @@ Each stored revision has its own manifest, `<id>-<UTC time>-<commit>.manifest.js
 
 ## Delivering a new revision
 
-A writer aimed at the layout's own place in the tree delivers. A writer aimed anywhere else writes scratch and uploads nothing, whatever the size. A writer aimed at another layout's place is refused. The density fill also takes `--deliver`, which delivers the stream it wrote to scratch.
+A writer aimed at the layout's own place in the tree delivers. A writer aimed anywhere else writes scratch and uploads nothing, whatever the size. Another layout's place, the selection and the manifest directory are refused, by a writer and by every other output of these scripts (`--keep-unfilled`, `--composite`, a control's `--output`, `delivery.py fetch -o`), before anything is written. The density fill also takes `--deliver`, which delivers the stream it wrote to scratch.
 
 | Layout | Delivers | Scratch |
 |---|---|---|
@@ -35,7 +35,7 @@ A writer aimed at the layout's own place in the tree delivers. A writer aimed an
 
 A delivery has three outcomes:
 
-- `unchanged`: the stream is the selected revision already.
+- `unchanged`: the stream is the selected revision already. For a tracked revision the file must be there and hold it. A missing or changed file is an error: restore it from Git.
 - `git`: the stream is at most 5,000,000 bytes, so the tracked file is written and the selection pins it.
 - `store`: the stream is one byte or more over. `klt artifact put` stores the uncompressed GDS, the manifest and summary are written, and the selection moves to them. The tracked file is left exactly as it was. Without a broker, or if the broker refuses, nothing in the tree changes. If two deliveries would use the same manifest name, one completes and the other is refused; run the refused one again.
 
@@ -52,7 +52,7 @@ python3 -I scripts/check_artifact_manifests.py
 python3 -I -m unittest discover -s tests -p 'test_layout_delivery.py'
 ```
 
-`check` fails on a tracked layout over the limit (measured uncompressed), a layout under another wrapper or in parts, a Git LFS filter or pointer, and any record that does not cite the selected revision. A layout is any file named `.gds`, `.gds2`, `.gdsii`, `.oas` or `.oasis`, in any case, gzipped or not. A name that goes on after that in any other way is taken as a wrapper or a part, except a `.sha256` checksum. Every place where a record file cites the revision is listed under the layout's `records`. Records cite the uncompressed SHA-256, and the size where they give one. The DRC and LVS records of a tracked gzip cite the gzip they read, and those historical digests stay as they are. For a store-held GDS the same records cite the entry's own SHA-256.
+`check` fails on a tracked layout over the limit (measured uncompressed), a layout under another wrapper or in parts, a Git LFS filter or pointer, and any record that does not cite the selected revision. A layout is any file named `.gds`, `.gds2`, `.gdsii`, `.oas` or `.oasis`, in any case, gzipped or not. Each must be one whole stream, from its first record to its end record, so a part is refused whatever its name. A name that goes on after the extension is taken as a wrapper or a part, except a `.sha256` file that holds one `sha256sum` line. A file that begins as a layout under any other name is refused too. Every place where a record file cites the revision is listed under the layout's `records`. Records cite the uncompressed SHA-256, and the size where they give one. The DRC and LVS records of a tracked gzip cite the gzip they read, and those historical digests stay as they are. For a store-held GDS the same records cite the entry's own SHA-256.
 
 Each generator's `--check` compares a regenerated stream with the selection. A tracked revision is compared as before: byte for byte, with `cmp` for the density fill and the hierarchy comparison for the antifuse macro. A store-held revision is compared by SHA-256 and size with its manifest entry, which needs neither the store nor the file:
 
@@ -62,7 +62,7 @@ python3 -I layout/delivery.py compare layout/array_32x32/density/array_32x32.gds
 
 The compact macro is assembled from the periphery, so regenerating it needs the periphery's stream. Where that is store-held and no broker is configured, the assembly regenerates the periphery and uses it only if its SHA-256 and size are the selected entry's. The bytes are then the delivered revision, and a regenerated periphery that differs stops the assembly. Where a broker is configured the periphery is always fetched.
 
-**A broker-connected runner** (a fleet worker with `KLT_ARTIFACT_BROKER` set) runs the checks that need the delivered bytes. Each one obtains them from `delivery.py`, which calls `klt artifact get` for the selected entry and re-hashes the result before a check sees it. A refused, missing, short or mismatched fetch stops the check. No tracked or regenerated stream is used instead.
+**A broker-connected runner** (a fleet worker with `KLT_ARTIFACT_BROKER` set) runs the checks that need the delivered bytes. Each one obtains them from `delivery.py`, which calls `klt artifact get` for the selected entry and re-hashes the result before a check sees it. A refused, missing, short or mismatched fetch stops the check. No tracked or regenerated stream is used instead. A check makes one selection and keeps the bytes verified against it, in memory or in a private file, so a delivery made while it runs cannot mix two revisions.
 
 ```bash
 python3 -I layout/delivery.py custody                       # see Custody
@@ -73,12 +73,16 @@ uv run --no-project --script layout/compact_macro_periphery/measure.py --check
 uv run --no-project --script layout/compact_macro_periphery/interface.py --check
 uv run --no-project --script layout/compact_macro_periphery/verify.py drc --output layout/compact_macro_periphery/drc
 uv run --no-project --script layout/compact_macro_periphery/verify.py lvs --output layout/compact_macro_periphery/lvs
+uv run --no-project --script layout/compact_macro_periphery/verify.py drc --top compact_macro --output layout/compact_macro/drc
+uv run --no-project --script layout/compact_macro_periphery/verify.py lvs --top compact_macro --output layout/compact_macro/lvs
 uv run --no-project --script layout/antifuse_macro/verify.py --variant array_32x32 --controls
 uv run --script layout/array_32x32/replay.py --target density --klayout-binary "$KLAYOUT_BIN" --output "$work/replay"
 uv run --no-project --script scripts/check_hres_coverage.py --check --delivered
 uv run --no-project --with klayout==0.30.13 --with klayout-tools==0.9.2 python -m unittest -v \
   tests/test_compact_macro_assembly.py tests/test_compact_macro_periphery_interface.py tests/test_antifuse_macro.py
 ```
+
+`verify.py --gds` gives a deck another stream, such as a damaged control. It refuses the place where a layout is delivered, because an older file may still be there.
 
 Set `LAYOUT_DELIVERY_KLT` to run another `klt`, for example `uvx --from klayout-tools==X.Y.Z klt`.
 
@@ -92,7 +96,9 @@ Where a spec, a T1 item or an acceptance criterion asks for a committed GDS, a t
 python3 -I layout/delivery.py custody layout/compact_macro/compact_macro.gds
 ```
 
-This runs [`klt artifact verify MANIFEST`](https://github.com/2AMLogic/klayout-tools/blob/69d5e82eeaf118fced56639314d5504e82a68699/docs/cli/artifact.md#verify) against the broker and requires exit 0, an `ok` report that is not a `--local` one, and an `ok` row with the selected name, size and SHA-256. It fails if no broker is configured, if the broker refuses, if the bytes are missing or do not match, or if the report is `ok` only for another entry.
+The selection, and the tracked file or the manifest and its summary, must be the ones in the commit at `HEAD`. A file that is only in the checkout is refused, and the report names the commit.
+
+For a store-held layout this also runs [`klt artifact verify MANIFEST`](https://github.com/2AMLogic/klayout-tools/blob/69d5e82eeaf118fced56639314d5504e82a68699/docs/cli/artifact.md#verify) against the broker and requires exit 0, an `ok` report that is not a `--local` one, and an `ok` row with the selected name, size and SHA-256. It fails if no broker is configured, if the broker refuses, if the bytes are missing or do not match, or if the report is `ok` only for another entry.
 
 Schema validation, `klt artifact verify --local`, the summary, a matching regenerated digest and the public copy do not establish custody. None of them shows that the store holds the bytes. The tests in `tests/test_layout_delivery.py` run against a stand-in for `klt` over a directory. They show how each answer is handled, and they establish custody of nothing.
 
