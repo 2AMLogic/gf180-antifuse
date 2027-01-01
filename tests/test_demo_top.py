@@ -10,6 +10,7 @@ import inspect
 import json
 import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
 from collections import Counter
@@ -18,9 +19,12 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "layout/demo_top"))
+sys.path.insert(0, str(ROOT / "tests"))
 import demo_floorplan  # noqa: E402
 import demo_supply  # noqa: E402
 import generate_demo_top as demo  # noqa: E402
+import generate_reference as gen  # noqa: E402
+from def_faults import DEF_FAULTS  # noqa: E402
 sys.path.insert(0, str(ROOT / "layout/run3_top"))
 import floorplan  # noqa: E402  layout/run3_top's, as tests/test_run3_top_assembly.py imports it
 
@@ -344,6 +348,23 @@ class PinnedReleaseTests(unittest.TestCase):
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         for command in CI_CHECK_COMMANDS:
             self.assertIn(command, ci)
+
+
+class ReferenceSpiceTests(unittest.TestCase):
+    """generate_reference.py reads the routed DEF's wildcard rail bindings through the
+    native_deck check the Run 3 CDL generator runs too (issue #1026), before it
+    elaborates anything."""
+
+    def test_a_malformed_def_is_rejected_by_the_shared_check_before_elaboration(self):
+        routed_def = gen.N3 / "antifuse_digital_top.def"
+        for mutate, message in DEF_FAULTS:
+            with self.subTest(message), tempfile.TemporaryDirectory() as tmp:
+                Path(tmp, routed_def.name).write_text(mutate(routed_def.read_text()))
+                elaborate = mock.patch.object(gen.subprocess, "run", side_effect=AssertionError("yosys ran"))
+                with mock.patch.object(gen, "N3", Path(tmp)), elaborate, \
+                        self.assertRaisesRegex(ValueError, message) as raised:
+                    gen.digital_reference()
+                self.assertIn(str(Path(tmp) / routed_def.name), str(raised.exception))
 
 
 EXPECTED_ENDPOINT_GROUPS = frozenset({
