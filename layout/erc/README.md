@@ -116,15 +116,26 @@ layout/erc/run_digital_erc.sh --n3 --a2 --rerun   # post-A2 N = 3
 layout/erc/run_digital_erc.sh --rerun             # pre-A2 N = 32, report only
 ```
 
-`--rerun` replays `klt erc --check <report> --rerun` and, for a post-A2 route,
-the control, and fails on any difference from the committed files. `--check`
-in its place runs no ERC: it re-hashes the GDS, the spec and the deck against
-the report, and the GDS and the spec against the control record, which must
-record a finding for every region. Both modes first require the report to name
-the selected route's GDS and this spec. Without
-either flag, `--a2` and `--n3 --a2` regenerate their report and control
-record; a run that is not clean, or a control that is not detected, writes
-nothing. The pre-A2 report is never rewritten.
+Every mode works on a private copy of the GDS, the spec and the committed
+files, taken at the start, and fails if any of them has changed in the
+checkout by the end.
+
+`--check` in place of `--rerun` runs no ERC. It requires
+
+- the report to be a clean run of the selected route's GDS and this spec, by
+  path and digest, with the pinned `gf180mcu` deck, every net and tie of the
+  spec checked and no undeclared stream layer;
+- the control record of a post-A2 route to equal the one a fully detected
+  control gives, derived from the spec and the regions `well_regions.py` reads
+  from the GDS.
+
+It also runs `klt erc --check <report>`, which re-hashes the installed deck.
+None of this shows that either run was made. `--rerun` adds that: it replays
+the report and, for a post-A2 route, the control.
+
+Without either flag, `--a2` and `--n3 --a2` regenerate their report and control
+record under the same two requirements. If one is not met, or an input changed
+during the run, neither file is written. The pre-A2 report is never rewritten.
 
 The underlying generation command returns 4 when connectivity is clean and
 antenna grading was omitted:
