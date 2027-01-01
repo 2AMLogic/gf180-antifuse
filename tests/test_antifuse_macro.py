@@ -365,18 +365,29 @@ class TestAntifuseMacro(unittest.TestCase):
         with self.assertRaises(ValueError):
             ver._must_fail("unrelated", fail(ValueError("x")), lambda exc: True)
 
-    def test_klt_reference_takes_its_instances_from_the_exported_cdl(self) -> None:
+    def test_klt_reference_is_built_from_the_exported_cdl_bodies(self) -> None:
         _, ver = self._load_tools()
-        array_ref = mviews.default_array_32x32_spice()
-        header = next(l for l in array_ref.splitlines() if l.startswith(".subckt array_32x32 "))
-        lines = self.cdl_text.splitlines()
-        index = next(i for i, l in enumerate(lines) if l.startswith("XDIGITAL "))
-        ports = next(l for l in lines if l.startswith(".SUBCKT antifuse_digital_top ")).split()[2:]
-        call = lines[index].split()
-        call[1 + ports.index("bd_detect")] = "VDD"
-        lines[index] = " ".join(call)
-        ref = ver._build_klt_lvs_spice("array_32x32", header + "\n.ends", "\n".join(lines) + "\n")
-        self.assertIn(lines[index], ref.splitlines())
+        fingers = ver._finger_counts(
+            mviews.default_legs_1k_spice(), mviews.default_array_32x32_spice()
+        )
+
+        def reference(text: str) -> str:
+            return ver._build_klt_lvs_spice(text, mcfg.MACRO_NAME, fingers)
+
+        base = reference(self.cdl_text)
+        # Program and read enables swapped inside demo_legs: pins and views are unchanged.
+        good, bad = "XPG PROG_EN READ_EN ", "XPG READ_EN PROG_EN "
+        self.assertIn(good, self.cdl_text)
+        swapped = reference(self.cdl_text.replace(good, bad))
+        self.assertIn(bad, swapped)
+        self.assertNotEqual(swapped, base)
+        # A device value inside a body reaches the reference too.
+        width = "nfet_06v0 L=0.7u W=10u"
+        self.assertIn(width, self.cdl_text)
+        self.assertIn("W=11u", reference(self.cdl_text.replace(width, width[:-3] + "11u")))
+        # A value the reference cannot express is refused, not dropped.
+        with self.assertRaisesRegex(ValueError, "Cannot express CDL card"):
+            reference(self.cdl_text.replace(" R=7500 ", " R=750 "))
 
 
 if __name__ == "__main__":

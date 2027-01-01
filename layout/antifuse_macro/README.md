@@ -171,8 +171,10 @@ alone, `klt lvs` by a completed comparison with errors at the top-level stage.
 A crashed or unreadable run is an error, not a rejection. `--record` always runs
 the controls.
 
-The top-level instance connectivity of the `klt lvs` reference is read from the
-exported `antifuse_macro.cdl`.
+The `klt lvs` reference is built from the exported `antifuse_macro.cdl`: every
+instance and device of every subcircuit under the top cell, so an edit inside an
+exported body is compared against the layout. Native CDL states total transistor
+width only, so the finger counts (`nf`) alone come from the SPICE sources.
 
 These runs are long. On the fleet, run one shard per variant from a commit:
 

@@ -464,73 +464,111 @@ def check_routing_drc_and_antenna(vdir: Path, variant: str) -> dict:
     }
 
 
-def _subckt_pins(text: str, name: str) -> list[str]:
-    m = re.search(rf"^\.subckt[ \t]+{re.escape(name)}[ \t]+(.+)$", text, re.M | re.I)
-    if not m:
-        raise ValueError(f"Missing .SUBCKT {name}")
-    return m.group(1).split()
+def _finger_counts(*spice_texts: str) -> dict[tuple[str, str], int]:
+    """``(subckt, CDL device name) -> nf`` for the multi-finger transistors in the sources.
 
-
-def _cdl_top_instances(cdl_text: str) -> list[str]:
-    """The three instance lines of the exported ``.SUBCKT antifuse_macro``, verbatim."""
-    m = re.search(
-        rf"^\.SUBCKT {mcfg.MACRO_NAME} [^\n]*\n(.*?)^\.ENDS {mcfg.MACRO_NAME}$", cdl_text, re.M | re.S
-    )
-    if not m:
-        raise ValueError(f"Missing .SUBCKT {mcfg.MACRO_NAME} body in CDL")
-    cards = [line for line in m.group(1).splitlines() if line.strip() and not line.startswith("*")]
-    names = [line.split()[0] for line in cards]
-    if names != ["XDIGITAL", "XLEGS", "XARRAY"]:
-        raise ValueError(f"Unexpected {mcfg.MACRO_NAME} instances in CDL: {names}")
-    return cards
-
-
-def _build_klt_lvs_spice(variant: str, array_ref_text: str, cdl_text: str) -> str:
-    """Build a ``subckt-call`` SPICE reference for ``klt lvs`` (matching ``demo_top/lvs_request.json``).
-
-    The top-level instance connectivity is read from the exported CDL, so the
-    netlist whose digest is recorded is the one compared against the layout.
+    Native CDL states total W only, but ``klt lvs`` (``combine_devices=False``)
+    pairs drawn fingers one to one. The finger count is the only thing the
+    reference takes from the SPICE sources.
     """
-    import reference_cdl as refcdl
+    # Compact pg_n06 folds its 20 um switch into two 10 um fingers (compact_selectors.folded_pass_gate).
+    counts = {("pg_n06", "MM1"): 2}
+    subckt = ""
+    for text in spice_texts:
+        for line in text.splitlines():
+            fields = line.split()
+            if fields[:1] == [".subckt"]:
+                subckt = fields[1]
+            nf = re.search(r"\snf=(\d+)\b", line)
+            if fields and fields[0].startswith("X") and nf and int(nf[1]) != 1:
+                counts[(subckt, "M" + fields[0][1:])] = int(nf[1])
+    return counts
 
-    if variant == "array_32x32":
-        array_subckt = "array_32x32"
-    elif variant == "region_i":
-        array_subckt = "array_region_i_addressed"
+
+def _cdl_subckts(cdl_text: str) -> dict[str, tuple[list[str], list[list[str]]]]:
+    """``name -> (pins, cards)`` for every subcircuit of the exported CDL."""
+    subckts: dict[str, tuple[list[str], list[list[str]]]] = {}
+    cards: list[list[str]] | None = None
+    for line in cdl_text.splitlines():
+        fields = line.split()
+        if not fields or fields[0].startswith("*"):
+            continue
+        keyword = fields[0].lower()
+        if keyword == ".subckt" and cards is None and fields[1] not in subckts:
+            cards = []
+            subckts[fields[1]] = (fields[2:], cards)
+        elif keyword == ".ends" and cards is not None:
+            cards = None
+        elif cards is not None and fields[0][0] in "MRCX":
+            cards.append(fields)
+        else:
+            raise ValueError(f"Unexpected line in CDL: {line}")
+    if cards is not None:
+        raise ValueError("Unterminated .SUBCKT in CDL")
+    return subckts
+
+
+def _subckt_call_card(fields: list[str], nf: int) -> str:
+    """One native CDL device card as the ``subckt-call`` card ``klt lvs`` reads.
+
+    The result must translate back to the exported card, so nothing on it is
+    dropped or left unchecked.
+    """
+    kind, name, rest = fields[0][0], "X" + fields[0][1:], fields[1:]
+    if kind == "X":
+        return " ".join(fields)
+    if kind == "M":
+        card = " ".join([name, *rest, f"nf={nf}", "m=1"])
+    elif kind == "C":
+        card = " ".join([name, *rest]).replace(" w=", " c_width=").replace(" l=", " c_length=")
     else:
-        array_subckt = "array_3x3"
+        size = dict(f.split("=", 1) for f in rest[4:])
+        card = " ".join([name, *rest[:4], f"r_width={size['W']}", f"r_length={size['L']}", "m=1"])
+    if mviews._translate_spice_to_cdl_shuttle(card).split() != fields:
+        raise ValueError(f"Cannot express CDL card for klt lvs: {' '.join(fields)}")
+    return card
 
-    dig_lines, _ = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
-    if not cdl_text.startswith("\n".join(dig_lines)):
-        raise ValueError(f"CDL digital subcircuit differs from the {variant} routed netlist")
-    # Convert stdcell_subset.cdl plain M_... nfet_05v0/pfet_05v0 cards back to X_... subckt-call cards
-    lines = [
-        ("X_" + line[2:] if line.startswith("M_") and (" nfet_05v0 " in line or " pfet_05v0 " in line) else line)
-        for line in "\n".join(dig_lines).splitlines()
-    ]
-    lines.append(mviews.default_legs_1k_spice().strip())
-    arr_spice = array_ref_text.strip()
-    if variant in ("region_i", "array_32x32"):
-        # Compact pg_n06 folds its 20 um switch into two 10 um fingers (compact_selectors.folded_pass_gate);
-        # writing nf=2 lets klt lvs pair each finger directly with combine_devices=False.
-        arr_spice = arr_spice.replace(
-            ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=1 m=1\n.ends",
-            ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=2 m=1\n.ends",
-        )
-    lines.append(arr_spice)
 
-    active_pins = [
-        p.name for p in mcfg.BOUNDARY_PINS if variant in p.active_variants and p.name != "VSS_ANALOG"
-    ]
-    # The instance actuals are positional: the CDL's pin order must be the reference's.
-    ref_text = "\n".join(lines)
-    for name in ("demo_legs", array_subckt):
-        if _subckt_pins(cdl_text, name) != _subckt_pins(ref_text, name):
-            raise ValueError(f"CDL and klt reference disagree on the pin order of {name}")
+def _build_klt_lvs_spice(
+    cdl_text: str,
+    top: str,
+    fingers: dict[tuple[str, str], int],
+    *,
+    pins: list[str] | None = None,
+    abstract: tuple[str, ...] = (),
+) -> str:
+    """The ``subckt-call`` reference for ``top``, built from the exported CDL alone.
 
-    lines.append(f".SUBCKT {mcfg.MACRO_NAME} {' '.join(active_pins)}")
-    lines.extend(_cdl_top_instances(cdl_text))
-    lines.append(f".ENDS {mcfg.MACRO_NAME}")
+    Every instance and device of every subcircuit reachable from ``top`` comes
+    from the CDL, so the netlist whose digest is recorded is the one compared
+    against the layout. ``abstract`` subcircuits are emitted as pin-only stubs;
+    ``pins`` narrows the port list of ``top``.
+    """
+    subckts = _cdl_subckts(cdl_text)
+    lines: list[str] = []
+    done: set[str] = set()
+
+    def emit(name: str) -> None:
+        if name in done:
+            return
+        if name not in subckts:
+            raise ValueError(f"Missing .SUBCKT {name} in CDL")
+        done.add(name)
+        ports, cards = subckts[name]
+        if name in abstract:
+            cards = []
+        for fields in cards:
+            if fields[0].startswith("X"):
+                emit(fields[-1])
+        if name == top and pins is not None:
+            if not set(pins) <= set(ports):
+                raise ValueError(f"CDL {name} lacks ports {sorted(set(pins) - set(ports))}")
+            ports = pins
+        lines.append(" ".join([".SUBCKT", name, *ports]))
+        lines.extend(_subckt_call_card(f, fingers.get((name, f[0]), 1)) for f in cards)
+        lines.append(f".ENDS {name}")
+
+    emit(top)
     return "\n".join(lines) + "\n"
 
 
@@ -566,6 +604,12 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path
     """Run full transistor-level ``klt lvs`` on ``antifuse_macro.gds``."""
     gds_path = vdir / f"{mcfg.MACRO_NAME}.gds"
     cdl_text = (cdl_path or vdir / f"{mcfg.MACRO_NAME}.cdl").read_text()
+    import reference_cdl as refcdl
+
+    dig_lines, _ = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
+    if not cdl_text.startswith("\n".join(dig_lines)):
+        raise ValueError(f"CDL digital subcircuit differs from the {variant} routed netlist")
+    fingers = _finger_counts(mviews.default_legs_1k_spice(), array_ref_text)
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         active_pins = [
@@ -579,14 +623,9 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path
             #      with all 75 Metal5 pins anchored (3,596/3,596 devices, 1,611/1,611 nets).
             #   2) Top-level finger-level LVS on antifuse_macro with array_32x32 abstracted
             #      at its 75 pins (6,232/6,232 digital + demo_legs devices, 99/99 pins).
-            arr_spice = array_ref_text.strip().replace(
-                ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=1 m=1\n.ends",
-                ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=2 m=1\n.ends",
-            )
             arr_ref_path = tmp / "arr_reference.spice"
-            arr_ref_path.write_text(arr_spice + "\n")
-            arr_hdr = next(l for l in arr_spice.splitlines() if l.startswith(".subckt array_32x32 "))
-            arr_pins = arr_hdr.split()[2:]
+            arr_ref_path.write_text(_build_klt_lvs_spice(cdl_text, "array_32x32", fingers))
+            arr_pins = _cdl_subckts(cdl_text)["array_32x32"][0]
             arr_doc = _exec_klt_lvs_req(
                 tmp,
                 "lvs_arr.json",
@@ -624,7 +663,11 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path
             )
 
             top_ref_path = tmp / "top_reference.spice"
-            top_ref_path.write_text(_build_klt_lvs_spice(variant, arr_hdr + "\n.ends", cdl_text))
+            top_ref_path.write_text(
+                _build_klt_lvs_spice(
+                    cdl_text, mcfg.MACRO_NAME, fingers, pins=active_pins, abstract=("array_32x32",)
+                )
+            )
             top_doc = _exec_klt_lvs_req(
                 tmp,
                 "lvs_top.json",
@@ -680,7 +723,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path
             }
 
         ref_path = tmp / "klt_reference.spice"
-        ref_path.write_text(_build_klt_lvs_spice(variant, array_ref_text, cdl_text))
+        ref_path.write_text(_build_klt_lvs_spice(cdl_text, mcfg.MACRO_NAME, fingers, pins=active_pins))
         doc = _exec_klt_lvs_req(
             tmp,
             "lvs_request.json",
