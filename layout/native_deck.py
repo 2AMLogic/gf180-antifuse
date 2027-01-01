@@ -27,6 +27,12 @@ path to reach them; ``leaf_of``, ``generate_devices``, ``res_terminals``,
 block's own device tables as an argument. The Dualgate enclosure of the 6.0 V
 resistor leaf needs KLayout, so it moved to the seed copier,
 ``gds_helpers.add_leaf``.
+Issue #1018: the compact-macro array runner
+(layout/compact_macro_array/native_lvs.py) read every circuit pair of a
+hierarchical run with a second copy of ``read_xref``'s counting loop, and
+carried its own digest, deck-directory, ``open_pdks`` and KLayout-version
+lookups; ``read_circuit_pairs`` is the one reader now, and ``read_xref`` is its
+verdict on the single pair of a flat run.
 Issue #1025: the bd_detect, test_path and demo_legs runners each repeated what
 surrounds the deck run for one case - the ``reference.cdl`` it compares
 against, the check of ``strict_match`` against the verdict the case expects,
@@ -44,9 +50,10 @@ cross-reference pairs, a deck path the scrub rule misses - lands once, the
 same ruling rtl/scrub_report_paths.py (#285) and layout/bitcell_gen.py (#280)
 established for their subtrees.
 
-Only ``read_xref`` needs KLayout, and it imports ``klayout.db`` itself: the
-scripts with no KLayout dependency import the rest as they are. Import this
-module by putting ``layout/`` on ``sys.path`` from the script that uses it.
+Only ``read_circuit_pairs`` needs KLayout, ``read_xref`` through it, and it
+imports ``klayout.db`` itself: the scripts with no KLayout dependency import
+the rest as they are. Import this module by putting ``layout/`` on
+``sys.path`` from the script that uses it.
 """
 from collections import Counter
 import getpass
@@ -356,36 +363,54 @@ def cdl_line(line, sheet=None):
     return "M" + name + " " + " ".join(fields[1:-2])
 
 
-def read_xref(path):
-    """The verdict of the one flattened circuit pair in a KLayout cross-reference database."""
+def read_circuit_pairs(path, *, single=False):
+    """Every circuit pair in a KLayout cross-reference database, in KLayout's order.
+
+    A row names the pair's layout and schematic circuits and gives its status,
+    its device, net and pin pairs counted by status, the pin pairs whose names
+    differ, in order, and the layout's devices by class. ``single`` is the flat
+    runners' requirement: a database holding any number of pairs but one is
+    rejected before a pair is read.
+    """
     import klayout.db as db
+
+    def circuit_name(circuit):
+        """A circuit pair's side names its circuit; some KLayout builds return the name, others the Circuit."""
+        circuit = circuit() if callable(circuit) else circuit
+        name = circuit if isinstance(circuit, str) else getattr(circuit, "name", None)
+        return name() if callable(name) else name
 
     database = db.LayoutVsSchematic()
     database.read(str(path))
     xref = database.xref()
-    pairs = list(xref.each_circuit_pair())
-    if len(pairs) != 1:
+    circuits = list(xref.each_circuit_pair())
+    if single and len(circuits) != 1:
         raise ValueError("Expected exactly one flattened circuit pair")
-    circuit = pairs[0]
-    counts = {}
-    devices = Counter()
-    for category in ("device", "net", "pin"):
-        statuses = Counter()
-        for pair in getattr(xref, "each_" + category + "_pair")(circuit):
-            status = str(pair.status())
-            statuses[status] += 1
-            if category == "device" and pair.first():
-                devices[pair.first().device_class().name] += 1
-        counts[category] = dict(sorted(statuses.items()))
-    missing = []
-    for pair in xref.each_pin_pair(circuit):
-        left = pair.first().name() if pair.first() else None
-        right = pair.second().name() if pair.second() else None
-        if left != right:
-            missing.append([left, right])
-    return {"circuit": str(circuit.status()), "pin_name_differences": missing,
-            "strict_match": str(circuit.status()) == "Match" and not missing, "pairs": counts,
-            "layout_devices": dict(sorted(devices.items()))}
+    rows = []
+    for circuit in circuits:
+        counts, devices = {}, Counter()
+        for category in ("device", "net", "pin"):
+            statuses = Counter()
+            for pair in getattr(xref, "each_" + category + "_pair")(circuit):
+                statuses[str(pair.status())] += 1
+                if category == "device" and pair.first():
+                    devices[pair.first().device_class().name] += 1
+            counts[category] = dict(sorted(statuses.items()))
+        pins = [[pair.first().name() if pair.first() else None, pair.second().name() if pair.second() else None]
+                for pair in xref.each_pin_pair(circuit)]
+        rows.append({"layout": circuit_name(circuit.first()), "schematic": circuit_name(circuit.second()),
+                     "status": str(circuit.status()), "pairs": counts,
+                     "pin_name_differences": [p for p in pins if p[0] != p[1]],
+                     "layout_devices": dict(sorted(devices.items()))})
+    return rows
+
+
+def read_xref(path):
+    """The verdict of the one flattened circuit pair in a KLayout cross-reference database."""
+    (row,) = read_circuit_pairs(path, single=True)
+    return {"circuit": row["status"], "pin_name_differences": row["pin_name_differences"],
+            "strict_match": row["status"] == "Match" and not row["pin_name_differences"], "pairs": row["pairs"],
+            "layout_devices": row["layout_devices"]}
 
 
 # The rail every standard-cell pin the DEF wildcards name binds to: each supply
