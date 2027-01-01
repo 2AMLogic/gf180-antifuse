@@ -368,7 +368,7 @@ class TestAntifuseMacro(unittest.TestCase):
     def test_klt_reference_is_built_from_the_exported_cdl_bodies(self) -> None:
         _, ver = self._load_tools()
         fingers = ver._finger_counts(
-            mviews.default_legs_1k_spice(), mviews.default_array_32x32_spice()
+            "array_32x32", mviews.default_legs_1k_spice(), mviews.default_array_32x32_spice()
         )
 
         def reference(text: str) -> str:

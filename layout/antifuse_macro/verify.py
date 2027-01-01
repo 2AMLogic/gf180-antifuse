@@ -464,15 +464,14 @@ def check_routing_drc_and_antenna(vdir: Path, variant: str) -> dict:
     }
 
 
-def _finger_counts(*spice_texts: str) -> dict[tuple[str, str], int]:
+def _finger_counts(variant: str, *spice_texts: str) -> dict[tuple[str, str], int]:
     """``(subckt, CDL device name) -> nf`` for the multi-finger transistors in the sources.
 
     Native CDL states total W only, but ``klt lvs`` (``combine_devices=False``)
     pairs drawn fingers one to one. The finger count is the only thing the
     reference takes from the SPICE sources.
     """
-    # Compact pg_n06 folds its 20 um switch into two 10 um fingers (compact_selectors.folded_pass_gate).
-    counts = {("pg_n06", "MM1"): 2}
+    counts: dict[tuple[str, str], int] = {}
     subckt = ""
     for text in spice_texts:
         for line in text.splitlines():
@@ -482,6 +481,10 @@ def _finger_counts(*spice_texts: str) -> dict[tuple[str, str], int]:
             nf = re.search(r"\snf=(\d+)\b", line)
             if fields and fields[0].startswith("X") and nf and int(nf[1]) != 1:
                 counts[(subckt, "M" + fields[0][1:])] = int(nf[1])
+    if variant in ("array_32x32", "region_i"):
+        # Their compact selectors draw the 20 um pg_n06 switch as two 10 um fingers
+        # (compact_selectors.folded_pass_gate); demo_top places the unfolded cell.
+        counts[("pg_n06", "MM1")] = 2
     return counts
 
 
@@ -609,7 +612,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path
     dig_lines, _ = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
     if not cdl_text.startswith("\n".join(dig_lines)):
         raise ValueError(f"CDL digital subcircuit differs from the {variant} routed netlist")
-    fingers = _finger_counts(mviews.default_legs_1k_spice(), array_ref_text)
+    fingers = _finger_counts(variant, mviews.default_legs_1k_spice(), array_ref_text)
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         active_pins = [
