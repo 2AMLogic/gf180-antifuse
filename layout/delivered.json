@@ -1,0 +1,67 @@
+{
+ "schema": "layout-delivery/1",
+ "grandfathered": {
+  "layout/antifuse_macro/antifuse_macro.gds": "67695923e06bd5c1bee34e08e556b36fffbff0451ff8f785ae4776fe484f0278",
+  "layout/array_32x32/density/array_32x32.gds.gz": "a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec",
+  "layout/compact_macro/compact_macro.gds.gz": "9800a9aa99a68b380634a656eca23f98d6ae64f4771609fbe29b7481814c45e2",
+  "layout/compact_macro_periphery/compact_periphery.gds.gz": "bd96627ad1fd81ed103c29681f3ec0c87a5a1de75a35abcc4b0244d710ec1d34"
+ },
+ "layouts": {
+  "layout/array_32x32/density/array_32x32.gds": {
+   "id": "layout-array-32x32-density",
+   "tracked": "layout/array_32x32/density/array_32x32.gds.gz",
+   "readme": "layout/array_32x32/density/README.md",
+   "previews": [],
+   "records": [
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["delivered_gds_sha256"], "digest": "gds"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["uncompressed_bytes"], "digest": "size"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["native_drc", "provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["native_lvs", "source_gds_sha256"], "digest": "gds"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["native_lvs", "tested_gds_sha256"], "digest": "gds"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["native_drc_replay", "input_sha256"], "digest": "gds"},
+    {"file": "layout/array_32x32/density/native-drc.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
+    {"file": "layout/array_32x32/density/curated-drc.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
+    {"file": "layout/array_32x32/density/curated-lvs.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
+    {"file": "layout/array_32x32/density/curated-lvs.json.gz", "field": ["environment", "layout_sha256"], "digest": "gds"}
+   ],
+   "selected": {"source": "git", "sha256": "a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec", "size": 39099792}
+  },
+  "layout/compact_macro/compact_macro.gds": {
+   "id": "layout-compact-macro",
+   "tracked": "layout/compact_macro/compact_macro.gds.gz",
+   "readme": "layout/compact_macro/README.md",
+   "previews": [],
+   "records": [
+    {"file": "layout/compact_macro/macro_manifest.json", "field": ["views_sha256", "compact_macro.gds.gz (uncompressed)"], "digest": "gds"},
+    {"file": "layout/compact_macro/connectivity.json", "field": ["gds_sha256"], "digest": "gds"},
+    {"file": "layout/compact_macro/views.json", "field": ["gds_sha256"], "digest": "gds"},
+    {"file": "layout/compact_macro/drc/drc.json", "field": ["input_sha256"], "digest": "as_read"}
+   ],
+   "selected": {"source": "git", "sha256": "9800a9aa99a68b380634a656eca23f98d6ae64f4771609fbe29b7481814c45e2", "size": 25134884}
+  },
+  "layout/compact_macro_periphery/compact_periphery.gds": {
+   "id": "layout-compact-periphery",
+   "tracked": "layout/compact_macro_periphery/compact_periphery.gds.gz",
+   "readme": "layout/compact_macro_periphery/README.md",
+   "previews": [],
+   "records": [
+    {"file": "layout/compact_macro_periphery/lvs/result.json", "field": ["layout_sha256"], "digest": "as_read"},
+    {"file": "layout/compact_macro_periphery/drc/drc.json", "field": ["input_sha256"], "digest": "as_read"},
+    {"file": "layout/compact_macro_periphery/measurements.json", "field": ["gds_sha256"], "digest": "gds"},
+    {"file": "layout/compact_macro_periphery/interface.json", "field": ["periphery_gds_sha256"], "digest": "gds"},
+    {"file": "layout/compact_macro/macro_manifest.json", "field": ["inputs_sha256", "{stream}"], "digest": "gds"}
+   ],
+   "selected": {"source": "git", "sha256": "bd96627ad1fd81ed103c29681f3ec0c87a5a1de75a35abcc4b0244d710ec1d34", "size": 9550600}
+  },
+  "layout/antifuse_macro/antifuse_macro.gds": {
+   "id": "layout-antifuse-macro",
+   "tracked": "layout/antifuse_macro/antifuse_macro.gds",
+   "readme": "layout/antifuse_macro/README.md",
+   "previews": [],
+   "records": [
+    {"file": "layout/antifuse_macro/lvs_evidence/array_32x32.json", "field": ["macro_gds_sha256"], "digest": "gds"}
+   ],
+   "selected": {"source": "git", "sha256": "67695923e06bd5c1bee34e08e556b36fffbff0451ff8f785ae4776fe484f0278", "size": 5609140}
+  }
+ }
+}

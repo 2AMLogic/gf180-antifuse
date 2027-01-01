@@ -18,7 +18,12 @@ For every tracked GDS/OASIS stream this counts, over each top cell:
 and writes the table. ``--check`` compares it with scripts/hres_coverage.json
 and fails on any unselected body or bare contact outside ``HISTORICAL``.
 
-    uv run --no-project --script scripts/check_hres_coverage.py [--check]
+A layout whose selected revision is held in the artifact store
+(layout/delivered.json) has no bytes in the checkout. ``--delivered`` fetches
+each with ``klt artifact get`` and counts it, on a broker-connected runner.
+Without it the recorded row stands only for the SHA-256 it was counted on.
+
+    uv run --no-project --script scripts/check_hres_coverage.py [--check] [--delivered]
 """
 from __future__ import annotations
 
@@ -34,6 +39,9 @@ from pathlib import Path
 import klayout.db as db
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "layout"))
+import delivery  # noqa: E402
+
 RECORD = ROOT / "scripts/hres_coverage.json"
 # Hash-pinned precheck input, drawn before the fix and kept as evidence: its
 # one ballast has no P+ head. It is recorded, never regenerated.
@@ -76,16 +84,42 @@ def tracked() -> list[str]:
     return sorted(n for n in names if n.endswith((".gds", ".gds.gz", ".oas", ".oas.gz")))
 
 
+def held_in_store(recorded: dict, fetch: bool, count=census) -> tuple[dict, list[str]]:
+    """Rows, by entry name, of the layouts whose selected revision is an artifact-store entry.
+
+    ``fetch`` counts the delivered bytes, and raises if they cannot be fetched and re-hashed. Otherwise
+    a recorded row is kept only if it was counted on the selected SHA-256: a row of an older revision,
+    tracked or stored, is a failure and never stands in."""
+    rows, failures = {}, []
+    for name in delivery.names():
+        revision = delivery.selected(name)
+        if not revision.stored:
+            continue
+        if fetch:
+            rows[name] = {"sha256": revision.sha256, **count(delivery.delivered_path(revision))}
+        elif recorded.get(name, {}).get("sha256") == revision.sha256:
+            rows[name] = recorded[name]
+        else:
+            failures.append(f"{name}: no census of the selected revision {revision.sha256}; "
+                            "run with --delivered on a broker-connected runner")
+    return rows, failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--delivered", action="store_true",
+                        help="fetch store-held layouts with klt artifact get and count them")
     args = parser.parse_args()
     streams = {name: census(ROOT / name) for name in tracked()}
     record = {"streams_read": len(streams),
               "with_high_sheet_bodies": {n: c for n, c in streams.items() if c["bodies"]},
               "historical": HISTORICAL}
-    failures = [f"{n}: {c}" for n, c in record["with_high_sheet_bodies"].items()
-                if n not in HISTORICAL and (c["selected"] != c["bodies"] or c["bare"])]
+    held, failures = held_in_store(json.loads(RECORD.read_text()).get("held_in_store", {}), args.delivered)
+    if held:
+        record["held_in_store"] = held
+    failures += [f"{n}: {c}" for n, c in [*record["with_high_sheet_bodies"].items(), *held.items()]
+                 if n not in HISTORICAL and (c["selected"] != c["bodies"] or c["bare"])]
     failures += [f"{n}: hash differs from the historical record" for n, digest in HISTORICAL.items()
                  if hashlib.sha256((ROOT / n).read_bytes()).hexdigest() != digest]
     text = json.dumps(record, indent=2, sort_keys=True) + "\n"

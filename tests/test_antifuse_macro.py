@@ -16,6 +16,7 @@ for _p in (str(ROOT / "layout"), str(STANDALONE), str(MACRO_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import delivery  # noqa: E402
 import macro_config as mcfg  # noqa: E402
 import macro_views as mviews  # noqa: E402
 
@@ -154,7 +155,12 @@ class TestAntifuseMacro(unittest.TestCase):
                 ["pre_a2_reference_lvs", "tie_removed_lvs", "tie_removed_probe"],
             )
             if variant == mcfg.DEFAULT_VARIANT:
-                self.assertEqual(record["macro_gds_sha256"], _sha256(MACRO_DIR / "antifuse_macro.gds"))
+                # The selected revision: a tracked stream is hashed, a store entry is its own SHA-256.
+                revision = delivery.selected("layout/antifuse_macro/antifuse_macro.gds")
+                if not revision.stored:
+                    self.assertEqual(_sha256(revision.tracked), revision.sha256)
+                self.assertEqual(record["macro_gds_sha256"], revision.sha256)
+                self.assertEqual(delivery.check_records(revision.name), [])
                 self.assertEqual(record["macro_cdl_sha256"], _sha256(MACRO_DIR / "antifuse_macro.cdl"))
 
     def test_all_variants_share_identical_outline_and_pin_geometries(self) -> None:
@@ -220,7 +226,7 @@ class TestAntifuseMacro(unittest.TestCase):
             return
         if not hasattr(db, "Layout"):
             return
-        gds_path = MACRO_DIR / "antifuse_macro.gds"
+        gds_path = self.delivered_gds()
         self.assertTrue(gds_path.exists())
         ly = db.Layout()
         ly.read(str(gds_path))
@@ -266,6 +272,14 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertTrue(rec["summary"]["shifter_all_switched"])
         self.assertEqual(rec["summary"]["shifter_total_runs"], 108)
         self.assertEqual(rec["summary"]["recommended_dc_vddh_ii_max_v"], 6.0)
+
+    def delivered_gds(self) -> Path:
+        """The delivered stream, re-hashed against its selection: the tracked file, or the store entry
+        fetched with ``klt artifact get``. Where a store-held stream cannot be read, the test is skipped."""
+        name = "layout/antifuse_macro/antifuse_macro.gds"
+        if not delivery.readable(name):
+            self.skipTest(delivery.NEEDS_BROKER)
+        return delivery.delivered_path(name)
 
     def _load_tools(self):
         """Load ``generate.py`` and ``verify.py``; skip without the pinned wheels."""
@@ -403,7 +417,7 @@ class TestAntifuseMacro(unittest.TestCase):
                 ref.write_text(ver._build_klt_lvs_spice(cdl_text, "demo_legs", fingers))
                 request = {
                     "layout": {
-                        "file": str(MACRO_DIR / "antifuse_macro.gds"),
+                        "file": str(self.delivered_gds()),
                         "deck": "gf180mcu",
                         "top": "demo_legs",
                         "deck_options": {"poly_res": "1k"},
@@ -434,27 +448,27 @@ class TestAntifuseMacro(unittest.TestCase):
         with self.assertRaises(ver.LvsMismatch):
             legs_lvs(self.cdl_text.replace(good, bad))
 
-    def test_reference_finger_counts_match_the_drawn_pass_gate(self) -> None:
-        """Only the compact selectors fold ``pg_n06``; ``demo_top`` places the unfolded cell."""
+    def check_pass_gate_fingers(self, gds: Path, drawn: int, *variants: str) -> None:
+        """``pg_n06`` has ``drawn`` gate fingers in ``gds``, and in the reference of each variant."""
         _, ver = self._load_tools()
         import klayout.db as db
 
-        drawn = {}
-        for variant, gds in (
-            ("array_32x32", MACRO_DIR / "antifuse_macro.gds"),
-            ("demo_top", ROOT / "layout/array_3x3/array_3x3.gds"),
-        ):
-            ly = db.Layout()
-            ly.read(str(gds))
-            poly, comp = (
-                db.Region(ly.cell("pg_n06").begin_shapes_rec(ly.layer(n, 0))) for n in (30, 22)
-            )
-            drawn[variant] = (poly & comp).merged().count()
-        drawn["region_i"] = drawn["array_32x32"]  # same compact selector (region_i_macro.py)
-        self.assertEqual(drawn, {"array_32x32": 2, "region_i": 2, "demo_top": 1})
-        for variant, count in drawn.items():
+        ly = db.Layout()
+        ly.read(str(gds))
+        poly, comp = (db.Region(ly.cell("pg_n06").begin_shapes_rec(ly.layer(n, 0))) for n in (30, 22))
+        self.assertEqual((poly & comp).merged().count(), drawn)
+        for variant in variants:
             counts = ver._finger_counts(variant, mviews.default_legs_1k_spice())
-            self.assertEqual(counts.get(("pg_n06", "MM1"), 1), count, variant)
+            self.assertEqual(counts.get(("pg_n06", "MM1"), 1), drawn, variant)
+
+    def test_reference_finger_counts_match_the_delivered_pass_gate(self) -> None:
+        """The compact selectors fold ``pg_n06``. ``region_i`` has the same one (region_i_macro.py)."""
+        self.check_pass_gate_fingers(self.delivered_gds(), 2, "array_32x32", "region_i")
+
+    def test_reference_finger_counts_match_the_demo_pass_gate(self) -> None:
+        """``demo_top`` places the unfolded cell. Its stream is always tracked, so this never waits for
+        a broker."""
+        self.check_pass_gate_fingers(ROOT / "layout/array_3x3/array_3x3.gds", 1, "demo_top")
 
 
 if __name__ == "__main__":

@@ -6,8 +6,10 @@
 
     layout/compact_macro/generate.py [--output DIR] [--check] [--keep-unfilled GDS]
 
-Inputs are the committed #929 array stream, the committed #933 periphery
-stream (both in array coordinates) and the committed netlists. The assembly
+Inputs are the committed #929 array stream, the delivered #933 periphery
+stream (both in array coordinates) and the committed netlists. The periphery
+and this macro each have a selected revision in ``layout/delivered.json``: a
+tracked file, or an artifact-store entry (layout/DELIVERY.md). The assembly
 
 - places both blocks with no rotation or mirroring,
 - draws the 512 WL and 512 PL routes of ``interface.stitch`` (#933),
@@ -19,12 +21,13 @@ stream (both in array coordinates) and the committed netlists. The assembly
   removing it gives the unfilled assembly back,
 
 and writes ``compact_macro.{gds.gz,lef,v,lib,cdl}`` and ``macro_manifest.json``.
-``--check`` regenerates all of them and compares bytes (the GDS uncompressed).
+``--check`` regenerates all of them and compares bytes (the GDS uncompressed,
+or by SHA-256 against a store entry). Written into its own directory, a GDS
+over the limit goes to the store and the tracked stream stays as it was.
 """
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import json
 import sys
@@ -37,12 +40,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PERIPHERY_DIR = HERE.parent / "compact_macro_periphery"
 ARRAY_DIR = HERE.parent / "compact_macro_array"
+sys.path.insert(0, str(HERE.parent))
+import delivery  # noqa: E402
 sys.path.insert(0, str(PERIPHERY_DIR))
 import interface  # noqa: E402  (the #933 pin reader and the WL/PL routes)
 sys.path.insert(0, str(HERE))
 import fill  # noqa: E402
 
 TOP = "compact_macro"
+NAME = "layout/compact_macro/compact_macro.gds"
 BITS_TOTAL = 512 * 22
 SCHEMATIC = ROOT / "design" / "netlists" / "compact_macro.spice"
 PERIPHERY_CDL = PERIPHERY_DIR / "reference.cdl"
@@ -88,9 +94,10 @@ def schematic_ports():
 
 
 # --- assembly -------------------------------------------------------------------------------------
-def block_pins():
-    """Labels of the two committed blocks in array coordinates."""
-    periphery = interface.read(interface.PERIPHERY)
+def block_pins(delivered=None):
+    """Labels of the two blocks in array coordinates. ``delivered`` is the periphery's delivered
+    revision where the caller holds it already."""
+    periphery = interface.read((delivered or interface.delivered_periphery()).path())
     array = interface.read(interface.ARRAY)
     found = interface.labels(periphery)
     pins = {name: (x, y, layer) for name, x, y, layer in found}
@@ -131,9 +138,9 @@ def strip_texts(layout):
                 cell.shapes(index).erase(shape)
 
 
-def assemble():
+def assemble(delivered=None):
     """(unfilled layout, offset of the array origin in it, external pins in macro coordinates)."""
-    periphery, array, facing, external, labelled = block_pins()
+    periphery, array, facing, external, labelled = block_pins(delivered)
     layout = db.Layout()
     layout.dbu = 0.001
     top = layout.create_cell(TOP)
@@ -351,11 +358,16 @@ def render_cdl():
 
 # --- outputs --------------------------------------------------------------------------------------
 def build(keep_unfilled=None):
-    """{file name: bytes} of every deliverable (the GDS uncompressed)."""
-    layout, offset, pins = assemble()
+    """{file name: bytes} of every deliverable (the GDS uncompressed).
+
+    The periphery is selected and read once: the manifest records the revision that was assembled."""
+    if keep_unfilled:
+        delivery.scratch(keep_unfilled)
+    periphery = interface.delivered_periphery()
+    layout, offset, pins = assemble(periphery)
     unfilled = read_back(gds_bytes(layout))
     if keep_unfilled:
-        keep_unfilled.write_bytes(unfilled)
+        delivery.write_scratch(keep_unfilled, unfilled)
     density = fill.add_fill(layout, layout.cell(TOP))
     filled = gds_bytes(layout)
     restored_sha = remove_fill(filled, unfilled)
@@ -367,13 +379,9 @@ def build(keep_unfilled=None):
              f"{TOP}.v": render_verilog().encode(), f"{TOP}.lib": render_liberty(width, height).encode(),
              f"{TOP}.cdl": render_cdl().encode()}
     area = width * height
-    inputs = [PERIPHERY_DIR / "compact_periphery.gds.gz", ARRAY_DIR / "compact_array.gds", SCHEMATIC,
-              PERIPHERY_CDL, ARRAY_CDL, PERIPHERY_DIR / "interface.py", HERE / "fill.py"]
     manifest = {
         "macro": TOP,
-        "inputs_sha256": {str(p.relative_to(ROOT)):
-                          sha256(gzip.decompress(p.read_bytes()) if p.suffix == ".gz" else p.read_bytes())
-                          for p in inputs},
+        "inputs_sha256": inputs_sha256(periphery.revision),
         "tools": {"klayout_python": "0.30.13"},
         "array_origin_um": [round(v, 3) for v in offset],
         "outline_um": [width, height],
@@ -393,32 +401,50 @@ def build(keep_unfilled=None):
     return views
 
 
+def inputs_sha256(periphery):
+    """Every input by path. ``periphery`` is the revision ``assemble`` read: the tracked gzip by its
+    uncompressed SHA-256, or the store entry under its entry name."""
+    inputs = [ARRAY_DIR / "compact_array.gds", SCHEMATIC, PERIPHERY_CDL, ARRAY_CDL, PERIPHERY_DIR / "interface.py",
+              HERE / "fill.py"]
+    return {periphery.stream: periphery.sha256, **{str(p.relative_to(ROOT)): sha256(p.read_bytes()) for p in inputs}}
+
+
+def drift(name, data):
+    """Whether a regenerated view differs from the delivered one."""
+    if name.endswith(".gds"):
+        return not delivery.is_delivered(NAME, data)
+    return (HERE / name).read_bytes() != data
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--output", type=Path, default=HERE)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--keep-unfilled", type=Path)
     args = parser.parse_args(argv)
-    views = build(args.keep_unfilled)
+    try:
+        views = build(args.keep_unfilled)
+    except delivery.DeliveryError as error:
+        sys.exit(f"NOT BUILT: {error}")
     if args.check:
-        bad = []
-        for name, data in views.items():
-            if name.endswith(".gds"):
-                committed = gzip.decompress((HERE / f"{name}.gz").read_bytes())
-            else:
-                committed = (HERE / name).read_bytes()
-            if committed != data:
-                bad.append(name)
+        bad = [name for name, data in views.items() if drift(name, data)]
         if bad:
             sys.exit(f"DRIFT: {bad} differ from a fresh generation")
         print("OK")
         return 0
     args.output.mkdir(parents=True, exist_ok=True)
+    # The stream first: a delivery that cannot complete leaves every tracked view as it was.
+    try:
+        done = delivery.write(NAME, views[f"{TOP}.gds"], args.output / f"{TOP}.gds.gz",
+                              command=" ".join(["layout/compact_macro/generate.py", *sys.argv[1:]]),
+                              tools={"klayout_python": db.__version__})
+    except delivery.DeliveryError as error:
+        sys.exit(f"NOT DELIVERED: {error}")
+    if done != "scratch":
+        print(f"{NAME}: {done}")
     for name, data in views.items():
-        if name.endswith(".gds"):
-            (args.output / f"{name}.gz").write_bytes(gzip.compress(data, mtime=0))
-        else:
-            (args.output / name).write_bytes(data)
+        if not name.endswith(".gds"):
+            delivery.write_scratch(args.output / name, data)
     print(views["macro_manifest.json"].decode()[:3000])
     return 0
 

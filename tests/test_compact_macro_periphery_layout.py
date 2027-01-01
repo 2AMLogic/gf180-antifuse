@@ -20,7 +20,23 @@ from pathlib import Path
 from unittest import mock
 
 BLOCK = Path(__file__).resolve().parents[1] / "layout" / "compact_macro_periphery"
-GDS = BLOCK / "compact_periphery.gds.gz"
+sys.path.insert(0, str(BLOCK.parent))
+import delivery  # noqa: E402
+
+NAME = "layout/compact_macro_periphery/compact_periphery.gds"
+
+
+def delivered():
+    """(uncompressed SHA-256, SHA-256 of the input as a deck read it) of the selected revision.
+
+    A tracked gzip is hashed here, and its decks read the gzip. A revision held in the artifact store
+    is its manifest entry's SHA-256 either way, and no byte of it is read."""
+    revision = delivery.selected(NAME)
+    if revision.stored:
+        return revision.sha256, revision.sha256
+    raw = revision.tracked.read_bytes()
+    assert digest(gzip.decompress(raw)) == revision.sha256, "the tracked stream is not the selected revision"
+    return revision.sha256, digest(raw)
 
 
 def digest(data):
@@ -56,7 +72,7 @@ class PeripheryLayoutRecords(unittest.TestCase):
         self.assertEqual(lvs["pin_name_differences"], [])
         for category in ("device", "net", "pin"):
             self.assertEqual(list(lvs["pairs"][category]), ["Match"])
-        self.assertEqual(lvs["layout_sha256"], digest(GDS.read_bytes()))
+        self.assertEqual(lvs["layout_sha256"], delivered()[1])
         self.assertEqual(lvs["reference_cdl_sha256"], digest((BLOCK / "reference.cdl").read_bytes()))
         self.assertEqual(lvs["layout_devices"]["nfet_06v0"], 12285)
         self.assertEqual(lvs["layout_devices"]["pfet_06v0"], 12314)
@@ -65,7 +81,7 @@ class PeripheryLayoutRecords(unittest.TestCase):
     def test_drc_leaves_only_die_density_and_pcell_markers(self):
         drc = record("drc/drc.json")
         self.assertEqual(drc["drawn_rule_counts"], {})
-        self.assertEqual(drc["input_sha256"], digest(GDS.read_bytes()))
+        self.assertEqual(drc["input_sha256"], delivered()[1])
         self.assertEqual(drc["total_markers"], sum(drc["die_level_rule_counts"].values())
                          + sum(drc["pcell_rule_counts"].values()))
         for key in drc["pcell_rule_counts"]:
@@ -79,7 +95,7 @@ class PeripheryLayoutRecords(unittest.TestCase):
 
     def test_measurements_describe_the_committed_stream(self):
         measured = record("measurements.json")
-        self.assertEqual(measured["gds_sha256"], digest(gzip.decompress(GDS.read_bytes())))
+        self.assertEqual(measured["gds_sha256"], delivered()[0])
         netlists = BLOCK.parents[1] / "design" / "netlists"
         for name, sha in measured["netlists_sha256"].items():
             self.assertEqual(sha, digest((netlists / f"{name}.spice").read_bytes()), name)
@@ -91,7 +107,8 @@ class PeripheryLayoutRecords(unittest.TestCase):
     def test_interface_record_describes_both_streams(self):
         interface = record("interface.json")
         array = BLOCK.parent / "compact_macro_array" / "compact_array.gds"
-        self.assertEqual(interface["periphery_gds_sha256"], digest(gzip.decompress(GDS.read_bytes())))
+        self.assertEqual(interface["periphery_gds_sha256"], delivered()[0])
+        self.assertEqual(delivery.check_records(NAME), [])
         self.assertEqual(interface["array_gds_sha256"], digest(array.read_bytes()))
         self.assertEqual(interface["connectivity"],
                          {"array_pins_matched": 1201, "other_pins_isolated": 42, "shorts": 0, "opens": 0})

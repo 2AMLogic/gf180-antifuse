@@ -29,6 +29,7 @@ import xml.etree.ElementTree as ET
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE.parent))
+import delivery  # noqa: E402
 from native_deck import digest, load_gzip_json, run, scrub  # noqa: E402
 
 TOP = "array_32x32"
@@ -88,8 +89,8 @@ def unfilled(work, args):
 
 
 def density(work, args):
-    with gzip.open(HERE / "density" / (GDS + ".gz"), "rb") as source, open(work / GDS, "wb") as target:
-        shutil.copyfileobj(source, target)
+    # The selected revision: the tracked gzip, or the store entry fetched with klt artifact get.
+    (work / GDS).write_bytes(delivery.delivered_bytes(f"layout/array_32x32/density/{GDS}"))
 
 
 def guard(work, args):

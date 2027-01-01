@@ -2,16 +2,23 @@
 # requires-python = ">=3.10"
 # dependencies = ["klayout==0.30.13", "docopt==0.6.2"]
 # ///
-"""Run the stock `open_pdks` GF180MCU DRC and LVS decks on a periphery stream and record the results.
+"""Run the stock `open_pdks` GF180MCU DRC and LVS decks on a delivered stream and record the results.
 
-    layout/compact_macro_periphery/verify.py drc --output DIR [--gds GDS.gz]
-    layout/compact_macro_periphery/verify.py lvs --output DIR [--gds GDS.gz] [--cdl CDL] [--top CELL]
+    layout/compact_macro_periphery/verify.py drc --output DIR [--top CELL] [--gds GDS.gz]
+    layout/compact_macro_periphery/verify.py lvs --output DIR [--top CELL] [--gds GDS.gz] [--cdl CDL]
+
+The stream is the selected revision of the layout that ``--top`` names, the
+periphery (the default) or ``compact_macro``: the tracked gzip, or the
+artifact-store entry fetched with ``klt artifact get``, re-hashed before a deck
+starts. ``--gds`` gives another stream instead, a damaged control or a scratch
+build. It does not take the place where a layout is delivered, because the file
+there may be older than the selected revision.
 
 ``drc`` runs the whole deck (variant D, ``decks=all``) and writes ``drc.json``
 with every marker counted by rule, split into the deck's die-level density
 rules, markers inside the PDK PCell and markers on geometry this repository
 draws. Nothing is waived and no rule is switched off. ``lvs`` runs the native
-deck flat against ``reference.cdl``, writes ``result.json`` and exits 1 unless the
+deck flat against the layout's own CDL reference, or ``--cdl``, writes ``result.json`` and exits 1 unless the
 match is strict. Both need
 ``PDK_ROOT`` (or ``--pdk-root``) and a ``klayout`` executable.
 """
@@ -33,11 +40,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 sys.path.insert(0, str(LAYOUT))
+import delivery  # noqa: E402
 from native_deck import cli_version, digest, open_pdks_pin, read_xref, split_markers  # noqa: E402
 sys.path.insert(0, str(LAYOUT / "array_32x32" / "compact"))
 from repeat import DECK, DECK_VARS, read, rule_counts  # noqa: E402
 
 TOP = "compact_periphery"
+# The layouts checked as delivered, by top cell: the entry name and the reference netlist of each.
+DELIVERED = {TOP: ("layout/compact_macro_periphery/compact_periphery.gds", HERE / "reference.cdl"),
+             "compact_macro": ("layout/compact_macro/compact_macro.gds", LAYOUT / "compact_macro/compact_macro.cdl")}
 PCELL_PREFIX = "nfet_10v0_asym"
 
 
@@ -131,14 +142,26 @@ def main(argv=None):
     klayout = shutil.which("klayout")
     if not args.pdk_root or not klayout:
         parser.error("set PDK_ROOT or pass --pdk-root, and have klayout on PATH")
-    gds = (args.gds or HERE / f"{args.top}.gds.gz").resolve()
+    name, reference = DELIVERED.get(args.top, (None, HERE / "reference.cdl"))
+    if args.gds:
+        try:
+            delivery.other_stream(args.gds)
+        except delivery.DeliveryError as error:
+            parser.error(f"--gds {error}")
+    try:
+        if args.gds or not name:
+            gds = (args.gds or HERE / f"{args.top}.gds.gz").resolve()
+        else:
+            gds = delivery.delivered_path(name)
+    except delivery.DeliveryError as error:
+        sys.exit(f"NOT CHECKED: {error}")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     pdk_root = Path(args.pdk_root).resolve()
     if args.deck == "drc":
         drc(gds, args.top, out, pdk_root, klayout)
         return 0
-    return 0 if lvs(gds, (args.cdl or HERE / "reference.cdl").resolve(), args.top, out, pdk_root) else 1
+    return 0 if lvs(gds, (args.cdl or reference).resolve(), args.top, out, pdk_root) else 1
 
 
 if __name__ == "__main__":

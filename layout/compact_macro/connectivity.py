@@ -4,10 +4,16 @@
 # ///
 """Check the array interface and the VB return on the delivered filled stream (issue #934).
 
-    layout/compact_macro/connectivity.py [--check] [--gds STREAM.gds.gz]
+    layout/compact_macro/connectivity.py [--check | --gds STREAM.gds.gz]
     layout/compact_macro/connectivity.py --control open|short|no-vb-strap --output STREAM.gds.gz
 
-The stream is read as shipped: nothing is added to it. Metal1 to Metal5 are
+The stream is the selected revision of ``layout/delivered.json`` (a tracked
+file, or an artifact-store entry fetched with ``klt artifact get``), read as
+shipped: nothing is added to it. ``--check`` refuses the three controls and
+compares the record. ``--gds`` reads a scratch stream instead, to measure it
+without the controls or the record (so ``--check`` does not take it) or to make
+a control from it. Its report says so, and it does not take a place where a
+layout is delivered: the file there may be older than the selected one. Metal1 to Metal5 are
 extracted through their vias, **dummy fill included**, so a fill square that
 bridged two nets would show. Probe points come from the labels of the two
 committed block streams (shifted by the manifest's array origin), because the
@@ -41,8 +47,15 @@ sys.path.insert(0, str(HERE))
 import generate  # noqa: E402
 from generate import TOP, interface  # noqa: E402
 
-DELIVERED = HERE / f"{TOP}.gds.gz"
 CONTROLS = ("open", "short", "no-vb-strap")
+INSPECTED = "the delivered stream's own Metal1-Metal5 and vias, dummy fill included; nothing added"
+INSPECTED_SCRATCH = ("a scratch stream given by --gds, not the delivered revision: its own Metal1-Metal5 and vias, "
+                     "dummy fill included; nothing added")
+
+
+def delivered():
+    """The delivered stream as a file, re-hashed against the selection. A failure stops here."""
+    return generate.delivery.delivered_path(generate.NAME)
 
 
 def read(path):
@@ -54,9 +67,17 @@ def shifted(pin, origin):
     return round(x + origin[0], 3), round(y + origin[1], 3), layer
 
 
-def references(origin):
-    """(periphery array pins, array labels, inside-block points) in macro coordinates."""
+def block_labels():
+    """(periphery array pins, array labels) of the selected periphery, read anew on each call. An
+    operation calls this once and hands the result on, so that it holds the stream and its three
+    controls against one revision, and a later one cannot pass on labels it could not read itself."""
     _, _, facing, _, labelled = generate.block_pins()
+    return facing, labelled
+
+
+def references(origin, labels):
+    """(periphery array pins, array labels, inside-block points) in macro coordinates."""
+    facing, labelled = labels
     pins = {n: shifted(p, origin) for n, p in facing.items()}
     inside = {n: shifted(interface.inside_periphery(n, p), origin) for n, p in facing.items()}
     array = {n: [shifted(p, origin) for p in interface.inside_array(n, points)] for n, points in labelled.items()}
@@ -76,9 +97,10 @@ def extract(layout):
     return interface.extract(layout)
 
 
-def check(layout, origin, external):
-    """The record, or ValueError on the first missing, swapped or shorted connection."""
-    pins, inside, array = references(origin)
+def check(layout, origin, external, labels):
+    """The record, or ValueError on the first missing, swapped or shorted connection. ``labels`` are
+    the operation's ``block_labels``."""
+    pins, inside, array = references(origin, labels)
     l2n, regions = extract(layout)
 
     def net(name, point):
@@ -129,21 +151,23 @@ def manifest_origin():
     return json.loads((HERE / "macro_manifest.json").read_text())["array_origin_um"]
 
 
-def measure(path=DELIVERED, layout=None):
-    layout = layout or read(path)
-    external = external_pins(layout)
-    record = check(layout, manifest_origin(), external)
+def measure(path=None, labels=None, inspected=INSPECTED):
+    """The record of the delivered stream: read here, or at ``path`` where the caller holds it already.
+    For another stream the caller says so in ``inspected``."""
+    path, labels = path or delivered(), labels or block_labels()
+    layout = read(path)
+    record = check(layout, manifest_origin(), external_pins(layout), labels)
     data = path.read_bytes()
     record["gds_sha256"] = hashlib.sha256(gzip.decompress(data) if path.suffix == ".gz" else data).hexdigest()
-    record["inspected"] = "the delivered stream's own Metal1-Metal5 and vias, dummy fill included; nothing added"
+    record["inspected"] = inspected
     return record
 
 
 # --- controls -------------------------------------------------------------------------------------
-def damage(layout, kind, origin):
+def damage(layout, kind, origin, labels):
     """Damage the macro_routes cell of a control copy."""
     interface.require(kind in CONTROLS, f"unknown control {kind}")
-    _, _, facing, _, _ = generate.block_pins()
+    facing, _ = labels
     routes = layout.cell("macro_routes")
     instance = next(i for i in layout.cell(TOP).each_inst() if i.cell.name == "macro_routes")
     interface.require(instance.trans.disp == db.Vector(round(origin[0] * 1000), round(origin[1] * 1000)),
@@ -169,36 +193,45 @@ def damage(layout, kind, origin):
         erase("m3", db.DBox(-2000.0, generate.VB_STRAP_Y - 1.0, -7.0, generate.VB_STRAP_Y + 1.0))
 
 
-def write_control(kind, output, source=DELIVERED):
-    layout = read(source)
-    damage(layout, kind, manifest_origin())
-    output.write_bytes(gzip.compress(generate.gds_bytes(layout), mtime=0))
+def write_control(kind, output, source=None):
+    generate.delivery.scratch(output)
+    layout = read(source or delivered())
+    damage(layout, kind, manifest_origin(), block_labels())
+    generate.delivery.write_scratch(output, gzip.compress(generate.gds_bytes(layout), mtime=0))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--gds", type=Path, default=DELIVERED)
+    parser.add_argument("--gds", type=Path, help="read this scratch stream instead of the delivered one")
     parser.add_argument("--control", choices=CONTROLS)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
+    if args.check and (args.gds or args.control):
+        parser.error("--check is of the delivered stream and its record: it takes neither --gds nor --control")
+    if args.gds:
+        try:
+            generate.delivery.other_stream(args.gds)
+        except generate.delivery.DeliveryError as error:
+            parser.error(f"--gds {error}")
     if args.control:
         if not args.output:
             parser.error("--control needs --output")
         write_control(args.control, args.output, args.gds)
         return 0
-    record = measure(args.gds)
-    path = HERE / "connectivity.json"
-    if args.gds.resolve() != DELIVERED:
-        print(json.dumps(record, indent=1, sort_keys=True))
+    if args.gds:
+        print(json.dumps(measure(args.gds, inspected=INSPECTED_SCRATCH), indent=1, sort_keys=True))
         return 0
+    source, labels = delivered(), block_labels()
+    record = measure(source, labels)
+    path = HERE / "connectivity.json"
     # The controls are refused by the same check.
     refused = {}
     for kind in CONTROLS:
-        layout = read(DELIVERED)
-        damage(layout, kind, manifest_origin())
+        layout = read(source)
+        damage(layout, kind, manifest_origin(), labels)
         try:
-            check(layout, manifest_origin(), external_pins(layout))
+            check(layout, manifest_origin(), external_pins(layout), labels)
         except ValueError as error:
             refused[kind] = str(error)
         else:

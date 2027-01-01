@@ -50,6 +50,10 @@ import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent))
+import delivery  # noqa: E402
+
+NAME = "layout/compact_macro_periphery/compact_periphery.gds"
 NETLISTS = ROOT / "design" / "netlists"
 TOP = "compact_periphery"
 PCELLS = HERE / "nfet_10v0_asym.gds"      # the stock PCell at w = 4 um and w = 12 um, l = 0.6 um
@@ -1103,8 +1107,8 @@ def build(top=TOP):
     return builder, netlists
 
 
-def write(builder, path):
-    """A byte-deterministic GDS, gzipped without name or time."""
+def stream(builder):
+    """The byte-deterministic GDS of a built layout."""
     options = db.SaveLayoutOptions()
     options.format = "GDS2"
     options.gds2_write_timestamps = False
@@ -1112,15 +1116,37 @@ def write(builder, path):
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "out.gds"
         builder.layout.write(str(raw), options)
-        path.write_bytes(gzip.compress(raw.read_bytes(), mtime=0))
+        return raw.read_bytes()
+
+
+def rebuild():
+    """The periphery stream regenerated from the committed netlists."""
+    return stream(build()[0])
+
+
+def write(builder, path, top=TOP):
+    """Write the stream, gzipped without name or time.
+
+    The periphery aimed at its own place in the tree is a delivery (layout/DELIVERY.md): over the
+    limit as produced it goes to the artifact store and the tracked stream stays as it was. Any
+    other ``path`` is scratch and uploads nothing."""
+    data = stream(builder)
+    if top != TOP:
+        delivery.write_scratch(path, gzip.compress(data, mtime=0))
+        return
+    done = delivery.write(NAME, data, path, command=" ".join(["layout/compact_macro_periphery/generate.py",
+                                                              *sys.argv[1:]]),
+                          tools={"klayout": db.__version__})
+    if done != "scratch":
+        print(f"{NAME}: {done}")
 
 
 def emit(output, top=TOP):
     builder, netlists = build(top)
     output.mkdir(parents=True, exist_ok=True)
-    write(builder, output / f"{top}.gds.gz")
-    (output / "reference.cdl").write_text(reference(netlists, top))
-    (output / "blocks.json").write_text(json.dumps(builder.report, indent=1, sort_keys=True) + "\n")
+    write(builder, output / f"{top}.gds.gz", top)
+    delivery.write_scratch(output / "reference.cdl", reference(netlists, top).encode())
+    delivery.write_scratch(output / "blocks.json", (json.dumps(builder.report, indent=1, sort_keys=True) + "\n").encode())
     return builder
 
 
@@ -1134,16 +1160,21 @@ def main(argv=None):
         with tempfile.TemporaryDirectory() as tmp:
             emit(Path(tmp))
             for name in (f"{TOP}.gds.gz", "reference.cdl", "blocks.json"):
-                new, old = (Path(tmp) / name).read_bytes(), (HERE / name).read_bytes()
-                if name.endswith(".gz"):
-                    new, old = gzip.decompress(new), gzip.decompress(old)
-                if new != old:
+                new = (Path(tmp) / name).read_bytes()
+                # The stream is compared uncompressed with the selected revision: the tracked file byte
+                # for byte, or a store entry by SHA-256 and size.
+                same = (delivery.is_delivered(NAME, gzip.decompress(new)) if name.endswith(".gz")
+                        else new == (HERE / name).read_bytes())
+                if not same:
                     sys.exit(f"DRIFT: {name} differs from a fresh generation")
         print("OK")
         return 0
     if not args.output:
         parser.error("--output is required (or --check)")
-    builder = emit(args.output, args.top)
+    try:
+        builder = emit(args.output, args.top)
+    except delivery.DeliveryError as error:
+        sys.exit(f"NOT DELIVERED: {error}")
     for name, size in builder.report.items():
         print(name, size)
     return 0

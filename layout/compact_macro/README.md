@@ -21,6 +21,9 @@ pad-free 512 × 22 macro, filled, run through the stock decks and exported:
 [DRC](drc/drc.json) ·
 [Connectivity](connectivity.json) · [Views check](views.json)
 
+The delivered stream is the revision selected in [`layout/delivered.json`](../delivered.json), today the tracked file linked above. A later revision over 5 MB as produced is held in the artifact store and published as a release asset ([delivery rules](../DELIVERY.md)).
+The periphery input is read through the same selection.
+
 ## What the assembly adds
 
 [`generate.py`](generate.py) places both committed streams at one origin with no
@@ -202,18 +205,21 @@ From the repository root, with the pinned `open_pdks` under `PDK_ROOT` and a
 ```sh
 d=layout/compact_macro
 v=layout/compact_macro_periphery/verify.py
-g=$d/compact_macro.gds.gz
 uv run --no-project --script $d/generate.py --check       # about 1 minute
 uv run --no-project --script $d/connectivity.py --check   # about 3 minutes
 uv run --no-project --script $d/check.py --check          # about 1 minute
-uv run --no-project --script $v drc --gds $g --top compact_macro --output $d/drc   # about 12 minutes on 2 cores
-uv run --no-project --script $v lvs --gds $g --cdl $d/compact_macro.cdl --top compact_macro --output $d/lvs   # never yet run to the end
+uv run --no-project --script $v drc --top compact_macro --output $d/drc   # about 12 minutes on 2 cores
+uv run --no-project --script $v lvs --top compact_macro --output $d/lvs   # never yet run to the end
 for k in open short; do
   uv run --no-project --script $d/connectivity.py --control $k --output /tmp/$k.gds.gz
   uv run --no-project --script $v lvs --gds /tmp/$k.gds.gz --cdl $d/compact_macro.cdl --top compact_macro --output /tmp/lvs-$k
 done                                                      # each should exit 1; never yet run to the end
 uv run --no-project --with klayout==0.30.13 python -m unittest tests/test_compact_macro_assembly.py
 ```
+
+Without `--gds`, `verify.py` gives the decks the revision selected in
+[`layout/delivered.json`](../delivered.json) and the macro's own CDL. It stops
+before a deck starts if those bytes cannot be read and verified.
 
 Without klayout, `python3 -I -m unittest discover -s tests -p test_compact_macro_assembly.py`
 checks that the committed records are all of the committed stream. CI's KLayout

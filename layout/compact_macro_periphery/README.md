@@ -17,6 +17,8 @@ The periphery of [`compact_periphery.spice`](../../design/netlists/compact_perip
 [LVS record](lvs/result.json) · [Interface check](interface.json) ·
 [Measurements](measurements.json)
 
+The delivered stream is the revision selected in [`layout/delivered.json`](../delivered.json), today the tracked file linked above. A later revision over 5 MB as produced is held in the artifact store and published as a release asset ([delivery rules](../DELIVERY.md)).
+
 ## Floorplan
 
 The stream is in the **array's coordinates**: place both at the origin, with no
