@@ -1132,7 +1132,7 @@ def write(builder, path, top=TOP):
     other ``path`` is scratch and uploads nothing."""
     data = stream(builder)
     if top != TOP:
-        delivery.scratch(path).write_bytes(gzip.compress(data, mtime=0))
+        delivery.write_scratch(path, gzip.compress(data, mtime=0))
         return
     done = delivery.write(NAME, data, path, command=" ".join(["layout/compact_macro_periphery/generate.py",
                                                               *sys.argv[1:]]),
@@ -1145,8 +1145,8 @@ def emit(output, top=TOP):
     builder, netlists = build(top)
     output.mkdir(parents=True, exist_ok=True)
     write(builder, output / f"{top}.gds.gz", top)
-    (output / "reference.cdl").write_text(reference(netlists, top))
-    (output / "blocks.json").write_text(json.dumps(builder.report, indent=1, sort_keys=True) + "\n")
+    delivery.write_scratch(output / "reference.cdl", reference(netlists, top).encode())
+    delivery.write_scratch(output / "blocks.json", (json.dumps(builder.report, indent=1, sort_keys=True) + "\n").encode())
     return builder
 
 

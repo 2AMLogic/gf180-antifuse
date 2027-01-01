@@ -24,7 +24,7 @@ Each stored revision has its own manifest, `<id>-<UTC time>-<commit>.manifest.js
 
 ## Delivering a new revision
 
-A writer aimed at the layout's own place in the tree delivers. A writer aimed anywhere else writes scratch and uploads nothing, whatever the size. Another layout's place, the selection and the manifest directory are refused, by a writer and by every other output of these scripts (`--keep-unfilled`, `--composite`, a control's `--output`, `delivery.py fetch -o`), before anything is written. The density fill also takes `--deliver`, which delivers the stream it wrote to scratch.
+A writer aimed at the layout's own place in the tree delivers. A writer aimed anywhere else writes scratch and uploads nothing, whatever the size. Another layout's place, the selection and the manifest directory are refused, by a writer and by every other output of these scripts (`--keep-unfilled`, `--composite`, a control's `--output`, `delivery.py fetch -o`), before anything is written. That holds for a hard link or a symlink to one of those files too. A scratch output replaces the file at its name and is never written into it, so a file it was linked to keeps its bytes. The density fill also takes `--deliver`, which delivers the stream it wrote to scratch.
 
 | Layout | Delivers | Scratch |
 |---|---|---|
@@ -36,7 +36,7 @@ A writer aimed at the layout's own place in the tree delivers. A writer aimed an
 A delivery has three outcomes:
 
 - `unchanged`: the stream is the selected revision already. For a tracked revision the file must be there and hold it. A missing or changed file is an error: restore it from Git.
-- `git`: the stream is at most 5,000,000 bytes, so the tracked file is written and the selection pins it.
+- `git`: the stream is at most 5,000,000 bytes, so the tracked file is written and the selection pins it. Both are staged first and replaced together: if either cannot be, the tracked file (or its absence) and the selection stay as they were.
 - `store`: the stream is one byte or more over. `klt artifact put` stores the uncompressed GDS, the manifest and summary are written, and the selection moves to them. The tracked file is left exactly as it was. Without a broker, or if the broker refuses, nothing in the tree changes. If two deliveries would use the same manifest name, one completes and the other is refused; run the refused one again.
 
 The compact macro reads the periphery as an input through the same selection, so either can move to the store without the other. `macro_manifest.json` records the periphery input under its tracked path or its entry name, with the uncompressed SHA-256 in both cases.
@@ -52,7 +52,7 @@ python3 -I scripts/check_artifact_manifests.py
 python3 -I -m unittest discover -s tests -p 'test_layout_delivery.py'
 ```
 
-`check` fails on a tracked layout over the limit (measured uncompressed), a layout under another wrapper or in parts, a Git LFS filter or pointer, and any record that does not cite the selected revision. A layout is any file named `.gds`, `.gds2`, `.gdsii`, `.oas` or `.oasis`, in any case, gzipped or not. Each must be one whole stream, from its first record to its end record, so a part is refused whatever its name. A name that goes on after the extension is taken as a wrapper or a part, except a `.sha256` file that holds one `sha256sum` line. A file that begins as a layout under any other name is refused too. Every place where a record file cites the revision is listed under the layout's `records`. Records cite the uncompressed SHA-256, and the size where they give one. The DRC and LVS records of a tracked gzip cite the gzip they read, and those historical digests stay as they are. For a store-held GDS the same records cite the entry's own SHA-256.
+`check` fails on a tracked layout over the limit (measured uncompressed), a layout under another wrapper or in parts, a Git LFS filter or pointer, and any record that does not cite the selected revision. A layout is any file named `.gds`, `.gds2`, `.gdsii`, `.oas` or `.oasis`, in any case, gzipped or not. Each must be one whole stream, from its first record to its end record, so a part is refused whatever its name. A name that goes on after the extension is taken as a wrapper or a part, except a `.sha256` file that holds one `sha256sum` line. A file of any size that begins as a layout under any other name is refused too, compressed with gzip, bzip2 or xz up to eight times or not at all, so the first of many small parts is enough. A compressed file that stops before its first byte of content counts as such a part. `check` does not open archives (tar, zip) or other compressors, and it does not recognise parts whose first bytes were changed or left out. Every place where a record file cites the revision is listed under the layout's `records`. Records cite the uncompressed SHA-256, and the size where they give one. The DRC and LVS records of a tracked gzip cite the gzip they read, and those historical digests stay as they are. For a store-held GDS the same records cite the entry's own SHA-256.
 
 Each generator's `--check` compares a regenerated stream with the selection. A tracked revision is compared as before: byte for byte, with `cmp` for the density fill and the hierarchy comparison for the antifuse macro. A store-held revision is compared by SHA-256 and size with its manifest entry, which needs neither the store nor the file:
 
@@ -62,7 +62,7 @@ python3 -I layout/delivery.py compare layout/array_32x32/density/array_32x32.gds
 
 The compact macro is assembled from the periphery, so regenerating it needs the periphery's stream. Where that is store-held and no broker is configured, the assembly regenerates the periphery and uses it only if its SHA-256 and size are the selected entry's. The bytes are then the delivered revision, and a regenerated periphery that differs stops the assembly. Where a broker is configured the periphery is always fetched.
 
-**A broker-connected runner** (a fleet worker with `KLT_ARTIFACT_BROKER` set) runs the checks that need the delivered bytes. Each one obtains them from `delivery.py`, which calls `klt artifact get` for the selected entry and re-hashes the result before a check sees it. A refused, missing, short or mismatched fetch stops the check. No tracked or regenerated stream is used instead. A check makes one selection and keeps the bytes verified against it, in memory or in a private file, so a delivery made while it runs cannot mix two revisions.
+**A broker-connected runner** (a fleet worker with `KLT_ARTIFACT_BROKER` set) runs the checks that need the delivered bytes. Each one obtains them from `delivery.py`, which calls `klt artifact get` for the selected entry and re-hashes the result before a check sees it. A refused, missing, short or mismatched fetch stops the check. No tracked or regenerated stream is used instead. A check makes one selection and keeps the bytes verified against it, in memory or in a private file, so a delivery made while it runs cannot mix two revisions. Nothing read for one check is kept for the next.
 
 ```bash
 python3 -I layout/delivery.py custody                       # see Custody
@@ -82,7 +82,7 @@ uv run --no-project --with klayout==0.30.13 --with klayout-tools==0.9.2 python -
   tests/test_compact_macro_assembly.py tests/test_compact_macro_periphery_interface.py tests/test_antifuse_macro.py
 ```
 
-`verify.py --gds` gives a deck another stream, such as a damaged control. It refuses the place where a layout is delivered, because an older file may still be there.
+`verify.py --gds` gives a deck another stream, such as a damaged control, and `connectivity.py --gds` measures one or makes a control from it. Both refuse the place where a layout is delivered, because an older file may still be there. The connectivity report of such a stream says that it is a scratch stream and not the delivered revision.
 
 Set `LAYOUT_DELIVERY_KLT` to run another `klt`, for example `uvx --from klayout-tools==X.Y.Z klt`.
 

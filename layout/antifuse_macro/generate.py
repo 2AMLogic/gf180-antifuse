@@ -202,10 +202,10 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
     lib_path = out_dir / f"{mcfg.MACRO_NAME}.lib"
     cdl_path = out_dir / f"{mcfg.MACRO_NAME}.cdl"
 
-    lef_path.write_text(lef_text)
-    v_path.write_text(v_text)
-    lib_path.write_text(lib_text)
-    cdl_path.write_text(cdl_text)
+    delivery.write_scratch(lef_path, lef_text.encode())
+    delivery.write_scratch(v_path, v_text.encode())
+    delivery.write_scratch(lib_path, lib_text.encode())
+    delivery.write_scratch(cdl_path, cdl_text.encode())
 
     cell_counts = refcdl.count_measurement_cells(array_ref_text)
     manifest = {
@@ -274,7 +274,8 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
             "cdl_sha256": _sha256(cdl_text.encode("utf-8")),
         },
     }
-    (out_dir / "macro_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    delivery.write_scratch(out_dir / "macro_manifest.json",
+                           (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
     return manifest
 
 

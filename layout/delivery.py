@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import bz2
 import contextlib
 import datetime
 import fcntl
 import gzip
 import hashlib
 import json
+import lzma
 import os
 import re
 import shlex
@@ -59,7 +61,10 @@ CHECKSUM = re.compile(EXTENSION + r".*\.sha256$", re.I)
 CHECKSUM_LINE = re.compile(rb"[0-9a-f]{64}( [ *][\w./+-]{1,200})?\n?")
 GDS_HEADER, GDS_ENDLIB = b"\x00\x06\x00\x02", 0x04
 OASIS_MAGIC, OASIS_END = b"%SEMI-OASIS\r\n", 256       # the END record is always the last 256 bytes
-DEFLATE_MAX = 1032                                     # the most that one gzip can shrink anything
+# Compressors looked through to see whether a file under some other name begins as a layout.
+WRAPPERS = ((b"\x1f\x8b", lambda file: gzip.GzipFile(fileobj=file, mode="rb")), (b"BZh", bz2.BZ2File),
+            (b"\xfd7zXZ\x00", lzma.LZMAFile))
+WRAPPED_MAX = 8                                        # deeper than this is refused, not followed
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 NEEDS_BROKER = "the delivered stream is held in the artifact store: runs on a broker-connected runner"
 SUMMARY_KEYS = {"schema", "manifest", "name", "sha256", "size", "media_type", "design_revision", "tree_clean",
@@ -143,11 +148,19 @@ def place_of(dest: Path, root: Path | None = None) -> str | None:
     at = dest.resolve()
     for name, spec in load(root)["layouts"].items():
         for place in (root / name, root / spec["tracked"]):
-            if at == place.resolve() or (dest.exists() and place.exists() and dest.samefile(place)):
+            if at == place.resolve() or linked(dest, place):
                 return name
     if at == (root / SELECTION).resolve() or at.parent == (root / MANIFESTS).resolve():
         return at.relative_to(root.resolve()).as_posix()
+    for place in (root / SELECTION, *(root / MANIFESTS).glob("*")):
+        if linked(dest, place):
+            return place.relative_to(root).as_posix()
     return None
+
+
+def linked(dest: Path, place: Path) -> bool:
+    """Whether both are names of one existing file (a hard link, or a link to it)."""
+    return dest.exists() and place.exists() and dest.samefile(place)
 
 
 def scratch(dest: Path, root: Path | None = None) -> Path:
@@ -157,6 +170,22 @@ def scratch(dest: Path, root: Path | None = None) -> Path:
     if place:
         raise DeliveryError(f"{dest} is where {place} is delivered: write a scratch output somewhere else")
     return Path(dest)
+
+
+def write_scratch(dest: Path, data: bytes, root: Path | None = None) -> None:
+    """Write an output that is not a delivery. ``dest`` is replaced, never written into, so a file that
+    ``dest`` was a link to, tracked or not, keeps its bytes."""
+    publish({scratch(dest, root): data})
+
+
+def other_stream(source: Path, root: Path | None = None) -> Path:
+    """``source``, for a check told to read it instead of the delivered revision. Refused at a place of a
+    delivery: the file there may be older than the selected revision, and would pass for it."""
+    place = place_of(source, root)
+    if place:
+        raise DeliveryError(f"{source} is where {place} is delivered, and may be older than the selected revision: "
+                            "give no path to check the delivered revision, or a scratch stream")
+    return Path(source)
 
 
 def load(root: Path | None = None) -> dict:
@@ -438,17 +467,45 @@ def locked(root: Path):
         os.close(held)
 
 
-def replace(path: Path, data: bytes) -> None:
-    """Write ``path`` whole or leave it as it was."""
-    handle, staged = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+def publish(files: dict[Path, bytes]) -> None:
+    """Replace every file with its new bytes, or leave all of them as they were, absent ones absent.
+
+    All of it is staged beside the files first, with a copy of each one that may have to be put back.
+    If putting one back fails as well, its copy is left there."""
+    paths, temporary, staged, before, done = list(files), [], {}, {}, []
+
+    def beside(path: Path) -> str:
+        handle, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+        os.close(handle)
+        temporary.append(name)
+        return name
+
+    def discard() -> None:
+        for name in temporary:
+            with contextlib.suppress(OSError):
+                os.unlink(name)
+
     try:
-        with os.fdopen(handle, "wb") as out:
-            out.write(data)
-        os.chmod(staged, 0o644)
-        os.replace(staged, path)
+        for path in paths:
+            staged[path] = beside(path)
+            Path(staged[path]).write_bytes(files[path])
+            os.chmod(staged[path], 0o644)
+        for path in paths[:-1]:                 # nothing can fail after the last one is replaced
+            if path.exists():
+                before[path] = beside(path)
+                shutil.copy2(path, before[path])
+        for path in paths:
+            os.replace(staged[path], path)
+            done.append(path)
     except BaseException:
-        os.unlink(staged)
+        for path in reversed(done):
+            if path in before:
+                os.replace(before[path], path)
+            else:
+                path.unlink()
+        discard()
         raise
+    discard()
 
 
 def create(files: dict[Path, bytes]) -> None:
@@ -465,11 +522,12 @@ def create(files: dict[Path, bytes]) -> None:
         raise
 
 
-def pin(root: Path, name: str, pick: dict) -> None:
-    """Select ``pick``. The caller holds the lock, so no other delivery's selection is lost."""
+def pin(root: Path, name: str, pick: dict, files: dict[Path, bytes] | None = None) -> None:
+    """Select ``pick``, and replace ``files`` with it: all of them or none. The caller holds the lock, so
+    no other delivery's selection is lost."""
     doc = load(root)
     doc["layouts"][name]["selected"] = pick
-    replace(root / SELECTION, (json.dumps(doc, indent=1) + "\n").encode())
+    publish({**(files or {}), root / SELECTION: (json.dumps(doc, indent=1) + "\n").encode()})
 
 
 def asset_url(stem: str, name: str) -> str:
@@ -483,7 +541,7 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
 
     ``unchanged``: it already is the selected revision, which for a tracked one means that the file is
     there and holds it: a missing or changed file is refused. ``git``: at or under the limit as produced,
-    so the tracked file is written. ``store``: over the limit, so the bytes go to the artifact store
+    so the tracked file and the selection are replaced together, or neither is. ``store``: over the limit, so the bytes go to the artifact store
     with a new manifest and summary, and the tracked file is left exactly as it was. A store delivery
     that cannot complete writes nothing in the tree. Of two deliveries that would use the same
     manifest name, one completes and the other is refused.
@@ -498,8 +556,8 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
     if route(len(data)) == "git":
         home = root / sel.spec["tracked"]
         with locked(root):
-            replace(home, gzip.compress(data, mtime=0) if home.suffix == ".gz" else data)
-            pin(root, name, {"source": "git", "sha256": digest, "size": len(data)})
+            pin(root, name, {"source": "git", "sha256": digest, "size": len(data)},
+                {home: gzip.compress(data, mtime=0) if home.suffix == ".gz" else data})
         return "git"
     env = broker_env(sel, env, DeliveryError)
     commit = git(root, "rev-parse", "HEAD").strip()
@@ -560,8 +618,7 @@ def write(name: str, data: bytes, dest: Path, *, command: str, tools: dict, root
     any other delivery's place is refused."""
     if place_of(dest, root) == name:
         return deliver(name, data, command=command, tools=tools, root=root, klt=klt, env=env)
-    dest = scratch(dest, root)
-    dest.write_bytes(gzip.compress(data, mtime=0) if dest.suffix == ".gz" else data)
+    write_scratch(dest, gzip.compress(data, mtime=0) if Path(dest).suffix == ".gz" else data, root)
     return "scratch"
 
 
@@ -648,19 +705,32 @@ def layout_problem(raw: bytes, pinned: str | None) -> str | None:
 
 
 def holds_layout(path: Path) -> bool:
-    """Whether a file under some other name begins as a layout, gzipped or not. One too small to hold
-    an oversize layout is not opened."""
-    if path.stat().st_size <= LIMIT_BYTES // DEFLATE_MAX:
-        return False
+    """Whether a file under some other name begins as a layout, compressed any number of times or not.
+
+    Its size says nothing: it may be the first of many small parts. For the same reason a file that
+    ends within what a layout or a compressed file begins with counts as one. Only the first bytes
+    are read, through at most ``WRAPPED_MAX`` compressors."""
+    openers = []
     with path.open("rb") as file:
-        head = file.read(16)
-        if head[:2] == b"\x1f\x8b":
+        while True:
             file.seek(0)
+            layer, head, cut = file, b"", False
+            for opener in openers:
+                layer = opener(layer)
             try:
-                head = gzip.GzipFile(fileobj=file).read(16)
-            except (OSError, EOFError, zlib.error):
+                while len(head) < 16 and (more := layer.read1(16 - len(head))):
+                    head += more
+            except EOFError:                                # the compressed data stop: a part of a file
+                cut = True
+            except (OSError, zlib.error, lzma.LZMAError):   # not compressed, whatever its first bytes say
                 return False
-    return head.startswith((GDS_HEADER, OASIS_MAGIC))
+            inner = [opener for magic, opener in WRAPPERS if head.startswith(magic)]
+            if not inner:
+                starts = (GDS_HEADER, OASIS_MAGIC, *(magic for magic, _ in WRAPPERS))
+                return any(head.startswith(magic) or magic.startswith(head) for magic in starts) if head else cut
+            if len(openers) == WRAPPED_MAX:
+                return True
+            openers += inner
 
 
 def check_policy(root: Path | None = None) -> list[str]:
@@ -684,7 +754,7 @@ def check_policy(root: Path | None = None) -> list[str]:
             if not CHECKSUM_LINE.fullmatch(path.read_bytes()):
                 problem = "named as a checksum, but it is not one sha256sum line"
         elif holds_layout(path):
-            problem = "a layout under a name that does not say so"
+            problem = "a layout, or the start of one, under a name that does not say so"
         if problem:
             problems.append(f"{rel}: {problem}")
     return problems
@@ -800,8 +870,8 @@ def main(argv=None) -> int:
             for name in args.names or names():
                 print(json.dumps(custody(name), sort_keys=True))
         elif args.command == "fetch":
-            scratch(args.output)
-            args.output.write_bytes(delivered_bytes(args.name))
+            scratch(args.output)                # before the fetch
+            write_scratch(args.output, delivered_bytes(args.name))
             print(f"OK: {args.output} is the selected revision of {args.name}")
     except DeliveryError as error:
         print(f"FAIL: {error}", file=sys.stderr)

@@ -204,12 +204,12 @@ class Stream(unittest.TestCase):
 
     @delivered_macro
     def test_damaged_streams_are_refused(self):
-        origin = self.connectivity.manifest_origin()
+        origin, labels = self.connectivity.manifest_origin(), self.connectivity.block_labels()
         for control, message in load("connectivity.json")["controls_refused"].items():
             layout = self.connectivity.read(self.connectivity.delivered())
-            self.connectivity.damage(layout, control, origin)
+            self.connectivity.damage(layout, control, origin, labels)
             with self.assertRaises(ValueError, msg=control) as caught:
-                self.connectivity.check(layout, origin, self.connectivity.external_pins(layout))
+                self.connectivity.check(layout, origin, self.connectivity.external_pins(layout), labels)
             self.assertEqual(str(caught.exception), message)
 
 

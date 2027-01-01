@@ -374,7 +374,10 @@ def measure(composite_out=None, periphery_layout=None, array_layout=None):
         options = db.SaveLayoutOptions()
         options.format = "GDS2"
         options.gds2_write_timestamps = False
-        layout.write(str(composite_out), options)
+        with tempfile.TemporaryDirectory() as tmp:
+            staged = Path(tmp) / composite_out.name     # the name says whether klayout compresses it
+            layout.write(str(staged), options)
+            delivery.write_scratch(composite_out, staged.read_bytes())
     l2n, regions, nets = connectivity(layout, periphery, others, array)
     vb = {"periphery_pin_um": list(periphery["VB"][:2]), "layer": periphery["VB"][2],
           "joins": "the array's Metal2 return, by abutment", "periphery_devices": 0}

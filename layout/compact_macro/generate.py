@@ -367,7 +367,7 @@ def build(keep_unfilled=None):
     layout, offset, pins = assemble(periphery)
     unfilled = read_back(gds_bytes(layout))
     if keep_unfilled:
-        keep_unfilled.write_bytes(unfilled)
+        delivery.write_scratch(keep_unfilled, unfilled)
     density = fill.add_fill(layout, layout.cell(TOP))
     filled = gds_bytes(layout)
     restored_sha = remove_fill(filled, unfilled)
@@ -444,7 +444,7 @@ def main(argv=None):
         print(f"{NAME}: {done}")
     for name, data in views.items():
         if not name.endswith(".gds"):
-            (args.output / name).write_bytes(data)
+            delivery.write_scratch(args.output / name, data)
     print(views["macro_manifest.json"].decode()[:3000])
     return 0
 

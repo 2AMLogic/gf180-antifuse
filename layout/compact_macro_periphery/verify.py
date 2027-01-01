@@ -143,11 +143,12 @@ def main(argv=None):
     if not args.pdk_root or not klayout:
         parser.error("set PDK_ROOT or pass --pdk-root, and have klayout on PATH")
     name, reference = DELIVERED.get(args.top, (None, HERE / "reference.cdl"))
+    if args.gds:
+        try:
+            delivery.other_stream(args.gds)
+        except delivery.DeliveryError as error:
+            parser.error(f"--gds {error}")
     try:
-        place = delivery.place_of(args.gds) if args.gds else None
-        if place:
-            parser.error(f"--gds {args.gds} is where {place} is delivered: leave --gds out and name the layout "
-                         "with --top, and its selected revision is checked")
         if args.gds or not name:
             gds = (args.gds or HERE / f"{args.top}.gds.gz").resolve()
         else:

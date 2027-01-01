@@ -4,13 +4,16 @@ Fixtures only: a scratch git tree, synthetic streams and a stand-in for ``klt ar
 directory (tests/fixtures/layout_delivery/fake_klt.py). They show what the code does with the
 answers klt documents. They do not establish custody of anything: only a broker-backed run does.
 """
+import bz2
 import contextlib
 import datetime
 import gzip
 import importlib.util
 import io
 import json
+import lzma
 import os
+import random
 import sys
 import threading
 import time
@@ -152,8 +155,26 @@ class NewDeliveries(unittest.TestCase):
 
     def test_a_layout_under_another_name_is_refused(self):
         data = stream(delivery.LIMIT_BYTES + 1)
-        files = {"new.bin": data, "new.dat.gz": gzip.compress(data)}
+        nested = data
+        for _ in range(delivery.WRAPPED_MAX + 2):
+            nested = gzip.compress(nested)
+        files = {"new.bin": data, "new.dat.gz": gzip.compress(data), "twice.bin.gz": gzip.compress(gzip.compress(data)),
+                 "deep.bin": nested, "new.bin.bz2": bz2.compress(data), "new.bin.xz": lzma.compress(data),
+                 "mixed.bin": gzip.compress(lzma.compress(data)), "small.bin": OLD,
+                 "oasis": delivery.OASIS_MAGIC + bytes(600)}
         self.assertEqual(self.problems_with(files), sorted(files))
+
+    def test_the_first_of_many_small_parts_is_refused_whatever_it_is_called(self):
+        """However small the parts are: the first one begins as the layout or its compressed file does."""
+        noise = random.Random(1033).randbytes(40_000)             # so that the parts hold compressed data
+        data = delivery.unwrapped(gzip.compress(stream(delivery.LIMIT_BYTES + 1)[:4] + noise))
+        for label, whole in {"raw": data, "gzip": gzip.compress(data), "twice": gzip.compress(gzip.compress(data)),
+                             "bzip2": bz2.compress(data), "xz": lzma.compress(data),
+                             "oasis": delivery.OASIS_MAGIC + noise}.items():
+            for size in (1, 3, 12, 64, 4096):
+                parts = {f"part-{index:03}": whole[index * size:][:size] for index in range(5)}
+                with self.subTest(whole=label, size=size):
+                    self.assertIn("part-000", self.problems_with(parts))
 
     def test_names_that_are_not_an_oversize_layout_are_accepted(self):
         new = self.tree.root / "layout/new"
@@ -162,6 +183,12 @@ class NewDeliveries(unittest.TestCase):
             (new / name).write_bytes(OLD)
         for name in ("gds_helpers.py", "gds.md", "new.cdl", "log.gz"):
             (new / name).write_bytes(b"small" * 2000)
+        log = b"a deck's log\n" * 2000
+        for name, held in {"real.log.gz": gzip.compress(log), "twice.log.gz": gzip.compress(gzip.compress(log)),
+                           "cut.log.gz": gzip.compress(log)[:-9], "damaged.gz": b"\x1f\x8b" + bytes(40),
+                           "log.bz2": bz2.compress(log), "log.xz": lzma.compress(log), "BZh": b"BZh is not bzip2",
+                           "empty": b"", "empty.gz": gzip.compress(b""), "short": b"ok"}.items():
+            (new / name).write_bytes(held)
         (new / "top.gds.lvs.sha256").write_text(f"{sha(OLD)}  top.gds\n")
         self.tree.commit("other files")
         self.assertEqual(delivery.check_policy(self.tree.root), [])
@@ -235,6 +262,35 @@ class NewDeliveries(unittest.TestCase):
         for free in (self.tree.root.parent / "scratch.gds", self.tracked.with_name("compact_word_driver.gds.gz")):
             self.assertEqual(delivery.scratch(free, self.tree.root), free)
 
+    def test_no_scratch_output_writes_through_a_link(self):
+        """A hard link to the selection, a manifest or a summary is refused, and one to any other file is
+        replaced: the file it was linked to keeps its bytes."""
+        self.tree.stored(MACRO)
+        manifest = delivery.selected(MACRO, self.tree.root).manifest
+        out = self.tree.root.parent / "out.gds"
+        made = dict(command="generate.py", tools={"klayout": "x"}, root=self.tree.root)
+        for place in (manifest, delivery.summary_path(manifest), self.tree.root / delivery.SELECTION):
+            os.link(place, out)
+            before = place.read_bytes()
+            with self.subTest(place=place.name), mock.patch.object(delivery, "ROOT", self.tree.root):
+                self.assertEqual(cli("fetch", PERIPHERY, "-o", str(out)), 1)
+                for write in (lambda: delivery.write(PERIPHERY, OLD, out, **made),
+                              lambda: delivery.write_scratch(out, OLD)):
+                    with self.assertRaisesRegex(delivery.DeliveryError, f"{place.name} is delivered"):
+                        write()
+            self.assertEqual((place.read_bytes(), out.read_bytes()), (before, before))
+            out.unlink()
+        evidence = self.tree.root / "design/lib-pdk-root.sh"
+        before = evidence.read_bytes()
+        for link in (os.link, os.symlink):
+            for write in (lambda: delivery.write(PERIPHERY, OLD, out, **made), lambda: cli("fetch", PERIPHERY, "-o", str(out))):
+                link(evidence, out)
+                with self.subTest(link=link.__name__), mock.patch.object(delivery, "ROOT", self.tree.root):
+                    write()
+                self.assertEqual((evidence.read_bytes(), out.read_bytes(), out.is_symlink()), (before, OLD, False))
+                out.unlink()
+        self.assertEqual([path.name for path in out.parent.iterdir() if path.is_file()], ["log"])
+
     def test_a_writer_aimed_at_another_layout_s_place_is_refused(self):
         other = self.tree.root / "layout/compact_macro/compact_macro.gds.gz"
         before = other.read_bytes()
@@ -259,9 +315,9 @@ class NewDeliveries(unittest.TestCase):
             except delivery.DeliveryError as error:
                 outcomes[data] = error
 
-        replace = delivery.replace
-        slow = lambda path, data: (time.sleep(0.2), replace(path, data))  # noqa: E731  (between its read and write)
-        with mock.patch.object(delivery, "entry_for", wait), mock.patch.object(delivery, "replace", slow):
+        publish = delivery.publish
+        slow = lambda files: (time.sleep(0.2), publish(files))  # noqa: E731  (between its read and write)
+        with mock.patch.object(delivery, "entry_for", wait), mock.patch.object(delivery, "publish", slow):
             threads = [threading.Thread(target=run, args=each) for each in deliveries]
             for thread in threads:
                 thread.start()
@@ -296,6 +352,41 @@ class NewDeliveries(unittest.TestCase):
         self.assertEqual((self.tree.root / delivery.SELECTION).read_bytes(), selection)
         self.assertEqual([path.name for path in (self.tree.root / "layout").iterdir() if path.is_file()],
                          ["delivered.json"])
+
+    def test_a_git_delivery_that_cannot_complete_changes_nothing(self):
+        """The tracked file and the selection move together. Each step that can fail does: staging either,
+        and replacing either. A file that was there is put back, and one that was absent stays absent."""
+        selection, data = self.tree.root / delivery.SELECTION, stream(delivery.LIMIT_BYTES)
+        mkstemp, os_replace = delivery.tempfile.mkstemp, os.replace
+
+        def refuse(real, target, where):
+            def call(*args, **kwargs):
+                if where(*args, **kwargs) == target:
+                    raise PermissionError(13, "refused", str(target))
+                return real(*args, **kwargs)
+            return call
+
+        def files():
+            return {path.relative_to(self.tree.root): (path.read_bytes(), path.stat().st_mode)
+                    for path in self.tree.root.rglob("*") if path.is_file() and ".git" not in path.parts}
+
+        for present in (True, False):
+            if not present:
+                self.tracked.unlink()
+            before = files()
+            for target in (self.tracked, selection):
+                staging = refuse(mkstemp, (target.parent, f".{target.name}."), lambda dir, prefix: (dir, prefix))
+                replacing = refuse(os_replace, target, lambda source, path: path)
+                for step, patch in {"staging": mock.patch.object(delivery.tempfile, "mkstemp", staging),
+                                    "replacing": mock.patch.object(delivery.os, "replace", replacing)}.items():
+                    with self.subTest(present=present, step=step, target=target.name):
+                        with patch, self.assertRaises(PermissionError):
+                            self.tree.deliver(PERIPHERY, data)
+                        self.assertEqual(files(), before)
+                        self.assertEqual(delivery.check_records(PERIPHERY, self.tree.root) == [], present)
+        self.assertEqual(self.tree.deliver(PERIPHERY, data), "git")       # and, unhindered, it completes
+        self.assertEqual(gzip.decompress(self.tracked.read_bytes()), data)
+        self.assertEqual(set(files()), set(before) | {self.tracked.relative_to(self.tree.root)})
 
 
 class Scripts(unittest.TestCase):
@@ -416,6 +507,30 @@ class Writers(Scripts):
                         self.assertRaisesRegex((delivery.DeliveryError, SystemExit), f"{name} is delivered"):
                     run()
                 self.assertEqual(tracked.read_bytes(), before)
+
+    def test_no_side_output_writes_through_a_link(self):
+        """The views and reports beside a scratch stream, and a control, replace what is at their name."""
+        macro, control, periphery = map(self.load, (
+            "layout/compact_macro/generate.py", "layout/compact_macro/connectivity.py",
+            "layout/compact_macro_periphery/generate.py"))
+        macro.build = lambda keep_unfilled=None: {"compact_macro.gds": OLD, "macro_manifest.json": b"{}"}
+        layout = types.SimpleNamespace(write=lambda path, options: Path(path).write_bytes(OLD))
+        periphery.build = lambda top: (types.SimpleNamespace(layout=layout, report={}), {})
+        periphery.reference = lambda netlists, top: "a reference"
+        control.read, control.block_labels, control.damage = (mock.Mock() for _ in range(3))
+        control.generate.gds_bytes = lambda layout: OLD
+        evidence = self.tree.root / "design/lib-pdk-root.sh"
+        before = evidence.read_bytes()
+        names = ("compact_macro.gds.gz", "macro_manifest.json", "compact_periphery.gds.gz", "reference.cdl",
+                 "blocks.json", "open.gds.gz")
+        for name in names:
+            os.link(evidence, self.scratch / name)
+        with contextlib.redirect_stdout(io.StringIO()):
+            macro.main(["--output", str(self.scratch)])
+            periphery.main(["--output", str(self.scratch)])
+            control.main(["--control", "open", "--output", str(self.scratch / "open.gds.gz")])
+        self.assertEqual((evidence.read_bytes(), evidence.stat().st_nlink), (before, 1))
+        self.assertEqual(sorted(path.name for path in self.scratch.iterdir()), sorted(names))
 
     def test_the_macro_records_the_periphery_it_was_assembled_from(self):
         """The periphery is delivered anew while the macro is being assembled from the one before."""
@@ -538,6 +653,95 @@ class NativeDecks(Scripts):
                 with self.subTest(stale=stale), self.assertRaises(SystemExit) as stop:
                     self.deck("drc", "--top", "compact_macro", "--gds", str(self.tree.root / stale))
                 self.assertEqual(stop.exception.code, 2)
+
+
+class Connectivity(Scripts):
+    """layout/compact_macro/connectivity.py: which streams it reads. Extraction itself needs klayout and
+    is tested in tests/test_compact_macro_assembly.py."""
+
+    def setUp(self):
+        super().setUp()
+        self.script = self.load("layout/compact_macro/connectivity.py")
+        self.seen = []                          # (what was done, with which periphery's bytes)
+        # The labels stand for the periphery's bytes they were read from.
+        self.script.generate.block_pins = lambda: (None, None, *[
+            delivery.delivered_bytes(PERIPHERY)] * 3)
+        self.script.read = lambda path: types.SimpleNamespace(data=delivery.unwrapped(Path(path).read_bytes()))
+        self.script.external_pins = lambda layout: {}
+        self.script.manifest_origin = lambda: (0, 0)
+        self.script.generate.gds_bytes = lambda layout: layout.data
+        self.script.HERE = self.scratch         # where connectivity.json is
+
+        def check(layout, origin, external, labels):
+            self.seen.append(("check", *labels))
+            if layout.data.endswith(b"damaged"):
+                raise ValueError("refused")
+            return {}
+
+        def damage(layout, kind, origin, labels):
+            self.seen.append((kind, *labels))
+            layout.data += b"damaged"
+
+        self.script.check, self.script.damage = check, damage
+
+    def run_main(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.assertEqual(self.script.main(list(argv)), 0)
+        return out.getvalue()
+
+    def test_each_operation_reads_the_selected_periphery_itself(self):
+        """The labels of one operation serve no later one: not once their object is gone, and not once
+        another revision is selected. Within one operation the stream and its controls share them."""
+        macro, first = stream(delivery.LIMIT_BYTES + 1, b"\x01"), stream(delivery.LIMIT_BYTES + 1, b"\x02")
+        self.tree.stored(MACRO, macro)
+        self.tree.stored(PERIPHERY, first)
+        control = ["--control", "open", "--output", str(self.scratch / "open.gds.gz")]
+        kept = self.tree.store / sha(first)
+        with self.broker():
+            self.run_main()
+            self.assertEqual(self.seen, [(step, first, first) for step in (
+                "check", "open", "check", "short", "check", "no-vb-strap", "check")])
+            for before in (control, ["--check"]):
+                self.run_main(*before)
+                held = kept.read_bytes()
+                kept.unlink()
+                for argv in (["--check"], control, []):
+                    with self.subTest(before=before[0], then=argv), \
+                            self.assertRaisesRegex(delivery.FetchError, f"{PERIPHERY}: .*404"):
+                        self.run_main(*argv)
+                kept.write_bytes(held)
+            self.tree.deliver(PERIPHERY, OLD + bytes(8))                     # another revision, in Git
+            self.seen.clear()
+            self.run_main("--check")
+            self.assertEqual({labels for _, *labels in map(tuple, self.seen) for labels in labels}, {OLD + bytes(8)})
+
+    def test_a_stream_given_by_path_is_scratch_and_never_a_delivery_s_place(self):
+        self.tree.stored(MACRO, self.big)                                    # the older gzip is still tracked
+        stale, linked = self.tree.root / f"{MACRO}.gz", self.scratch / "linked.gds.gz"
+        os.link(stale, linked)
+        out = self.scratch / "open.gds.gz"
+        with self.broker():
+            for given in (stale, self.tree.root / MACRO, self.tree.root / f"{PERIPHERY}.gz", linked):
+                for mode in ([], ["--control", "open", "--output", str(out)]):
+                    error = io.StringIO()
+                    with self.subTest(given=given.name, mode=mode), contextlib.redirect_stderr(error), \
+                            self.assertRaises(SystemExit) as stop:
+                        self.script.main(["--gds", str(given), *mode])
+                    self.assertEqual(stop.exception.code, 2)
+                    self.assertRegex(error.getvalue(), "is delivered, and may be older")
+            self.assertEqual((self.seen, out.exists(), self.tree.calls()[1:]), ([], False, []))
+            scratch = self.scratch / "other.gds.gz"
+            scratch.write_bytes(gzip.compress(OLD))
+            report = json.loads(self.run_main("--gds", str(scratch)))
+            self.assertEqual(report["gds_sha256"], sha(OLD))
+            self.assertRegex(report["inspected"], "^a scratch stream given by --gds, not the delivered revision")
+            self.assertFalse((self.scratch / "connectivity.json").exists())
+            self.run_main("--gds", str(scratch), "--control", "open", "--output", str(out))
+            self.assertEqual(gzip.decompress(out.read_bytes()), OLD + b"damaged")
+            self.run_main()
+            record = json.loads((self.scratch / "connectivity.json").read_text())
+            self.assertEqual((record["gds_sha256"], record["inspected"]), (sha(self.big), self.script.INSPECTED))
 
 
 class RevisionAndIdentity(unittest.TestCase):
