@@ -397,9 +397,12 @@ class Decks(unittest.TestCase):
         self.assertEqual(run.call_args.args[1].workers, 1)
 
     def test_capture_shards_fit_the_job_ceiling(self):
-        # (units in one request, assumed serial seconds a unit): twice the measured 36 s / 75 s; fe_mc unmeasured
-        for name, units, unit_s in (("fe_intact", 225, 72), ("fe_idle", 225, 150), ("fe_mc", 45 * M.MC_N, 30)):
-            self.assertLessEqual(math.ceil(units / M.FE_HOSTS[name]) * unit_s + 120, 3600, name)
+        # fe_intact and fe_idle: the measured mean seconds a unit, eight units at a time, twice over
+        for name in ("fe_intact", "fe_idle"):
+            units = math.ceil(225 / M.FE_HOSTS[name])
+            self.assertLessEqual(2 * units * M.CAPTURE_UNIT_S[name] / M.JOB_WORKERS + 120, 3600, name)
+        # fe_mc has no fleet unit time: still sized for serial units of 30 s
+        self.assertLessEqual(math.ceil(45 * M.MC_N / M.FE_HOSTS["fe_mc"]) * 30 + 120, 3600)
 
     def test_front_end_solver_options_and_shards(self):
         for name in ("fe_det", "fe_lat", "fe_stress"):
@@ -422,6 +425,11 @@ class Decks(unittest.TestCase):
             self.assertIn("bd_detect.spice", files["body.spice"])
             self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
         intact, idle, mc = (self.body(n) for n in M.CAPTURE_DECKS)
+        # the published fe_stress deck's solver options: rshunt alone lost 24 of 137 fleet units to the timestep
+        self.assertEqual(M.CAPTURE_OPTIONS, "rshunt=1e13 itl4=100 abstol=1e-8")
+        for body in (intact, idle, mc, self.body("fe_stress")):
+            self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8\n", body)
+        self.assertIn(".options rshunt=1e13\n", self.body("fe_det"))
         self.assertEqual(intact.count(" bd_detect\n"), len(M.FAULTS))
         self.assertIn("RFLT_R10K bl_r10k_1 pl_r10k_1 1.000000e+04", intact)
         self.assertNotIn("RFLT_IN", intact)
@@ -448,7 +456,9 @@ class Decks(unittest.TestCase):
             deck = M.fe_deck(name)
             proc = PROCS[0] if deck.mc else None
             req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3], proc=proc)
-            self.assertLess(req["batch"]["max_concurrent_jobs"], req["remote"]["hosts"], name)
+            if deck.mc:                                 # the cap binds the deck that is still many jobs
+                self.assertLess(req["batch"]["max_concurrent_jobs"], req["remote"]["hosts"], name)
+            self.assertEqual(req["batch"]["capacity_retries"], 8, name)
             self.assertEqual(req["batch"]["interrupted_grace_s"], 1800, name)
             self.assertEqual(req["batch"]["capacity_wait_s"], 600, name)
         for name in M.FE815_DECKS:                      # the published #815 requests are unchanged
@@ -779,6 +789,30 @@ class Capture(unittest.TestCase):
         self.assertIn("False detect on the intact cell: 225 of 225 units", text)
         self.assertIn(f"0 asserted detects over {225 * len(M.IDLE_RAMPS)} cases", text)
 
+    def test_a_finding_names_its_corner_and_the_conducting_path(self):
+        keys = sorted(M.unit_keys("fe_intact"))
+        base = {n: 0.0 for n in M.FE_INTACT_NAMES}
+        rows = []
+        for i, (proc, temp, vdd, vpp) in enumerate(keys):
+            values = dict(base)
+            # one point never asserts, one falls inside the blind target, one holds to the end of the pulse
+            first, last = {0: (None, None), 1: (20.0, 28.0), 2: (22.0, M.FI_PULSE_NS)}.get(i, (25.0, 250.0))
+            values.update(stamped("fe_intact", "in_hi", first, last))
+            values.update(stamped("fe_intact", "r10k_hi", 25.0, M.FI_PULSE_NS))
+            values["r10k_mn_end"] = vdd
+            rows.append(M.Row("fe_intact", "c", proc, temp, {"vdd": vdd, "vpp": vpp}, "pass", values))
+        text = "\n".join(CAPTURE.intact_findings(M.DeckResult("fe_intact", "pass", [], rows)))
+        label = lambda i: CAPTURE.point_label(keys[i])  # noqa: E731
+        self.assertIn("False detect on the intact cell: 224 of 225 units** assert (target 0), at the points "
+                      "marked 1 of 1", text)
+        self.assertIn(f"Earliest first high: 20 ns at {label(1)}.", text)
+        self.assertIn(f"Latest last high: 500 ns at {label(2)}. 1 of them are still high", text)
+        self.assertIn("Blind interval over target: 223 of 225 units", text)
+        self.assertIn(f"longest at 500 ns at {label(2)} (10.00 `clk`)", text)
+        self.assertIn("At 223 of 225 points the intact cell is still high 200 ns after `PROG_EN`", text)
+        self.assertIn("10 kohm asserts on 225 of 225 units and is high through the last 50 ns on 225; "
+                      "81.7 kohm asserts on 0 of 225 units", text)
+
 
 def capture_matrix(name: str) -> object:
     """A complete synthetic matrix of one capture deck: every reading 0 (nothing ever asserts)."""
@@ -803,6 +837,48 @@ class CaptureRecord(unittest.TestCase):
         self.assertIn(f"Readings start {M.FQ_SETTLED_NS:g} ns into the transient", record)
         self.assertNotIn("{M.", record)
         self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_record_without_fe_mc_says_what_it_does_not_measure(self):
+        decks = ["fe_intact", "fe_idle"]
+        record = RENDER.render(RECORD_ID, {n: capture_matrix(n) for n in decks}, {**PROV, "decks": decks}, None)
+        self.assertIn("# Breakdown detector: intact cell and idle pad — record", record)
+        self.assertIn("### A fault that is not an oxide event", record)
+        self.assertIn("### Idle and waiting", record)
+        self.assertIn("**`fe_mc` was not run**", record)
+        self.assertIn("### Not measured in this record", record)
+        self.assertIn("The 99.87 % target is neither demonstrated nor refuted here.", record)
+        self.assertIn("The 7-of-7 fixed-draw target was not evaluated.", record)
+        self.assertIn("The breakdown columns read `not run`", record)
+        self.assertNotIn("draws per line", record)
+        self.assertNotIn("one seed per process bundle", record)
+        self.assertIn("Every number is conditional on the ASSUMED breakdown model", record)
+        self.assertEqual(list(CMT.mismatches(record)), [])
+        full = self.render({n: capture_matrix(n) for n in M.CAPTURE_DECKS})
+        self.assertIn("breakdown during the pulse — record", full)
+        self.assertIn("one seed per process bundle", full)
+        self.assertNotIn("Not measured in this record", full)
+
+    def test_a_one_deck_record_renders_only_what_it_ran(self):
+        def render(name):
+            return RENDER.render(RECORD_ID, {name: capture_matrix(name)}, {**PROV, "decks": [name]}, None)
+
+        intact = render("fe_intact")
+        self.assertIn("# Breakdown detector: intact cell — record", intact)
+        self.assertIn("### Per PVT point and pad voltage", intact)
+        self.assertIn("### A fault that is not an oxide event", intact)
+        self.assertNotIn("### Idle and waiting", intact)
+        self.assertNotIn("has no complete matrix", intact)
+        self.assertIn("- `fe_idle` was not run: no result with `PROG_EN` low", intact)
+        self.assertIn("The 7-of-7 fixed-draw target was not evaluated.", intact)
+        idle = render("fe_idle")
+        self.assertIn("# Breakdown detector: idle pad — record", idle)
+        self.assertIn("### Idle and waiting", idle)
+        self.assertNotIn("### Per PVT point and pad voltage", idle)
+        self.assertNotIn("### A fault that is not an oxide event", idle)
+        self.assertIn("- `fe_intact` was not run: no false-detect count on an intact cell", idle)
+        for record in (intact, idle):
+            self.assertIn("Every number is conditional on the ASSUMED breakdown model", record)
+            self.assertEqual(list(CMT.mismatches(record)), [])
 
     def test_a_missing_reading_withholds_that_decks_verdict(self):
         for name, key in (("fe_intact", "r10k_mn_end"), ("fe_idle", "dc_mx"), ("fe_mc", "pre_mx")):

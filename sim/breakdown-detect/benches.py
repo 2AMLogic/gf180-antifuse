@@ -490,7 +490,7 @@ def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_intact: the intact cell and conducting-path faults with an intact oxide, "
                                 "through one whole pulse", fe=True).rstrip()]
-    L.append(".options rshunt=1e13")
+    L.append(f".options {M.CAPTURE_OPTIONS}")
     supplies(L)
     t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
     L += [f"VTRPS trps 0 DC {M.TRP_PS:g}",
@@ -520,7 +520,7 @@ def fe_idle_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_idle: PROG_EN low, the pad at its DC level and ramping at the reference "
                                 "record's pin rise times", fe=True).rstrip()]
-    L.append(".options rshunt=1e13")
+    L.append(f".options {M.CAPTURE_OPTIONS}")
     supplies(L)
     L += ["VPEN prog_en 0 DC 0"]
     meas: list[dict] = []
@@ -551,7 +551,7 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_mc: breakdown during the pulse, Monte Carlo over the assumed breakdown-time "
                                 "and filament distributions", fe=True).rstrip()]
-    L.append(".options rshunt=1e13")
+    L.append(f".options {M.CAPTURE_OPTIONS}")
     supplies(L)
     t0, t1 = M.T0, M.T0 + M.FM_PULSE_NS * 1e-9
     L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en_s 0 V = 'v(vdd)*({step(t0)})'", "RPEN prog_en_s prog_en 1",

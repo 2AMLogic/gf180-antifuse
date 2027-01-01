@@ -156,26 +156,35 @@ FE_GMIN = 1e-12
 #: Spot fleet. A shard refused by the shared vCPU budget waits for capacity
 #: (`capacity_wait_s`); submit one deck at a time so the decks do not compete.
 #:
-#: The capture decks (issue #816). Single fleet units took about 36 s (fe_intact)
-#: and 75 s (fe_idle); the shards leave twice that under the ceiling: at most
-#: 45 units a job for fe_intact (below 77 s/unit) and 23 for fe_idle (below
-#: 151 s). fe_mc has no fleet unit time (one local unit passed in 428 s, about half
-#: what an fe_intact unit ran locally without finishing). One request is one process bundle,
-#: 45 settings x MC_N = 900 units of 301 ns; 8 jobs hold at most 113 units
-#: (below 30 s/unit, about 34,000 simulated ns a job). Changing MC_N changes
-#: this arithmetic.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 5, "fe_idle": 10, "fe_mc": 8}
-#: The capture decks' shard jobs in flight per request. Every fleet job holds a
-#: 32 vCPU reservation of the shared budget, and the three capture requests that
-#: `--workers 3` keeps open are 23 jobs if every shard launches at once: 736 vCPU,
-#: against a budget that had 48 free when this was set. Launched together, the
-#: shards share one run-wide `capacity_wait_s` and the refused ones come back
-#: `lost_shard`, which is how both campaigns of 2026-12-29 ended. Under a cap
+#: The capture decks (issue #816). A fleet job runs its units eight at a time
+#: (`worker_max_workers` 8 on a 16-vCPU instance), and every job holds the same
+#: 32 vCPU reservation of the shared budget whatever its unit count, so on a
+#: full fleet the number of jobs, not their length, is what a campaign waits
+#: for. Measured on 2027-01-01 (runs 20270101-225759-0d98603 and
+#: 20270101-232944-874ddb4, both stopped; gmin and rshunt only): an fe_intact
+#: unit took 42 to 65 s (mean 56 s, 45 units, one job of 385 s) and an fe_idle
+#: unit 52 to 177 s (means 112 and 150 s over two jobs of 23 units, 371 to
+#: 384 s a job). At those rates fe_intact's 225 units are one job of about
+#: 26 min, and fe_idle's are three jobs of 75 units, about 23 min each at the
+#: slower mean: both leave the 3600 s ceiling a factor of 2 or more. The
+#: capture decks' solver options changed after these times were taken
+#: (`CAPTURE_OPTIONS`), so they are an estimate for the decks as committed.
+#: fe_mc has no fleet unit time (one local unit passed); its sizing still
+#: assumes serial units: 45 settings x MC_N = 900 units a request, 8 jobs of at
+#: most 113 units. Changing MC_N changes that arithmetic.
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 1, "fe_idle": 3, "fe_mc": 8}
+#: Units a fleet job runs at once, and the measured mean seconds a unit above.
+JOB_WORKERS = 8
+CAPTURE_UNIT_S = {"fe_intact": 56.0, "fe_idle": 150.0}
+#: The capture decks' shard jobs in flight per request. Launched together, a
+#: request's shards share one run-wide `capacity_wait_s` and the refused ones
+#: come back `lost_shard`, which is how both campaigns of 2026-12-29 ended
+#: (23 jobs at once, 736 vCPU, against a budget with 48 free). Under a cap
 #: below the shard count each shard waits on its own budget from the moment it
-#: starts launching, and the rest start as earlier ones finish: at most nine
-#: jobs (288 vCPU) with three workers. klt lowers the Spot-interruption grace to
-#: 300 s under a cap; it is held at the uncapped 1800 s so a relaunched shard is
-#: still collected in the same session.
+#: starts launching, and the rest start as earlier ones finish. The cap binds
+#: fe_mc's 8 shards; fe_intact and fe_idle are now one and three jobs. klt lowers
+#: the Spot-interruption grace to 300 s under a cap; it is held at the uncapped
+#: 1800 s so a relaunched shard is still collected in the same session.
 #:
 #: Measured on 2027-01-01 with that cap (run 20270101-225759-0d98603, stopped):
 #: the fleet admitted 5 of the run's jobs in 29 min, the first of them 16 min
@@ -255,6 +264,17 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 
 
 # The capture decks (#816)
+#: Their solver options, beside the front end's gmin: those of the published
+#: `fe_stress` deck (record 20261212-044106-664e2b0, 135 of 135 units). With
+#: `rshunt=1e13` alone, 24 of the 137 units the fleet ran on 2027-01-01 aborted
+#: with "timestep too small": 8 of 45 fe_intact units (all `fs`, seven at 125 C
+#: and one at 27 C; seven on the `VDDH` source's branch, one on an unselected
+#: cell's `cap_nmos_03v3` branch) and 16 of 92 fe_idle units (11 at -40 C and 5
+#: at 27 C, every one on an unselected cell's `cap_nmos_03v3` branch of the
+#: 5 ns ramp copy). Those are the two collapses `fe_stress` met at -40 C and
+#: 125 C. abstol = 1e-8 A is a convergence tolerance, not a verified error
+#: bound: do not read a current of these decks below 10 nA.
+CAPTURE_OPTIONS = "rshunt=1e13 itl4=100 abstol=1e-8"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
 FQ_WATCH_NS = 500.0                 # fe_idle: watched for this long after the pad ramp starts

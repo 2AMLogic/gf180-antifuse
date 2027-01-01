@@ -113,19 +113,83 @@ def by_point(res) -> dict:
     return out
 
 
+def at(row, ns: float) -> str:
+    return f"{ns:.4g} ns at {point_label(point(row))}"
+
+
+def intact_findings(intact) -> list[str]:
+    """The intact cell against the false-detect and blind-interval targets, and the conducting path."""
+    n = len(intact.rows)
+    bad = [r for r in intact.rows if false_detect(r)]
+    if not bad:
+        out = [f"- No false detect on the intact cell: 0 of {n} units."]
+    else:
+        first = min(bad, key=lambda r: first_ns(r, "in_hi"))
+        last = max(bad, key=lambda r: last_ns(r, "in_hi"))
+        held = sum(held_to_end(r, "in_hi") for r in bad)
+        where = ("every PVT point and pad voltage" if len(bad) == n
+                 else "the points marked 1 of 1 in the table below")
+        out = [f"- **False detect on the intact cell: {len(bad)} of {n} units** assert (target 0), at {where}. "
+               f"Earliest first high: {at(first, first_ns(first, 'in_hi'))}. Latest last high: "
+               f"{at(last, last_ns(last, 'in_hi'))}. {held} of them are still high at the end of the "
+               f"{M.FI_PULSE_NS:g} ns pulse."]
+        late = [r for r in bad if late_false_detect(r)]
+        if late:
+            short = min(late, key=lambda r: last_ns(r, "in_hi"))
+            out.append(f"- **Blind interval over target: {len(late)} of {n} units** read high later than "
+                       f"{M.BLIND_TARGET_NS:g} ns after `PROG_EN` (target at most {M.BLIND_TARGET_NS:g} ns). "
+                       f"Among them the last high is shortest at {at(short, last_ns(short, 'in_hi'))} "
+                       f"({cycles(last_ns(short, 'in_hi'))} `clk` at 20 MHz) and longest at "
+                       f"{at(last, last_ns(last, 'in_hi'))} ({cycles(last_ns(last, 'in_hi'))} `clk`). "
+                       "The table below gives every point.")
+        masked = sum(last_ns(r, "in_hi") >= M.FM_PULSE_NS for r in bad)
+        out.append(f"- While the intact cell reads high, a high output does not separate a cell that has broken "
+                   f"down from one that has not. At {masked} of {n} points the intact cell is still high "
+                   f"{M.FM_PULSE_NS:g} ns after `PROG_EN`, the length of the `fe_mc` pulse: there that deck's output "
+                   "is high at the end of its pulse with or without a breakdown.")
+    paths = []
+    for tag, ohms in M.FAULTS[1:]:
+        asserted = sum(first_ns(r, f"{tag}_hi") is not None for r in intact.rows)
+        high = sum(r.get(f"{tag}_mn_end") >= M.BD_HIGH_FRAC * r.supply["vdd"] for r in intact.rows)
+        paths.append(f"{ohms / 1e3:g} kohm asserts on {asserted} of {n} units and is high through the last "
+                     f"50 ns on {high}")
+    out.append("- A conducting path beside a cell with its oxide intact: " + "; ".join(paths) + ". The detector "
+               "reports conduction through the ballast, not the oxide event.")
+    return out
+
+
+#: What each capture deck is, for a record's title.
+SCOPE = {"fe_intact": "intact cell", "fe_idle": "idle pad", "fe_mc": "breakdown during the pulse"}
+
+
+def not_measured(results: dict) -> list[str]:
+    """What a record without one of the capture decks leaves open."""
+    out = []
+    if "fe_intact" not in results:
+        out.append("- `fe_intact` was not run: no false-detect count on an intact cell, no blind interval, and "
+                   "no reading of a conducting path beside an intact oxide.")
+    if "fe_idle" not in results:
+        out.append("- `fe_idle` was not run: no result with `PROG_EN` low, the pad at its DC level or ramping.")
+    if "fe_mc" not in results:
+        out += ["- `fe_mc`, the deck in which the cell breaks down during the pulse, was not run: no detection "
+                "efficiency at any PVT point or pad voltage. The 99.87 % target is neither demonstrated nor "
+                f"refuted here. As committed, `fe_mc` takes {M.MC_N} draws per point, and {M.MC_N} of {M.MC_N} "
+                f"bounds efficiency at about {100 * 0.05 ** (1 / M.MC_N):.0f} % (95 % confidence), so that "
+                "sample would not demonstrate it either.",
+                "- For the same reason: no delay from the model's transition to `BD_DET` rising, and no "
+                "rupture-to-rise extremum.",
+                "- The 7-of-7 fixed-draw target was not evaluated. `fe_mc` draws the filament at random and would "
+                "not evaluate it either."]
+    return ["### Not measured in this record", "", *out, ""] if out else []
+
+
 def findings(results: dict) -> list[str]:
     out = []
     intact, idle, mc = (usable(results, n) for n in M.CAPTURE_DECKS)
     out += [f"- **No verdict from `{n}`**: it has no complete matrix with every reading."
             for n in M.CAPTURE_DECKS if n in results and not usable(results, n)]
     if intact:
-        bad = [r for r in intact.rows if false_detect(r)]
-        if bad:
-            late = sum(late_false_detect(r) for r in intact.rows)
-            out.append(f"- **False detect on the intact cell: {len(bad)} of {len(intact.rows)} units** assert "
-                       f"(target 0); {late} of them still read high after {M.BLIND_TARGET_NS:g} ns.")
-        else:
-            out.append(f"- No false detect on the intact cell: 0 of {len(intact.rows)} units.")
+        out += intact_findings(intact)
     if mc:
         groups = {k: mc_counts(v) for k, v in by_point(mc).items()}
         events = sum(len(c["events"]) for c in groups.values())
@@ -229,35 +293,63 @@ def idle_table(results: dict) -> list[str]:
 
 
 def sections(results: dict) -> list[str]:
-    intact = ["## Capture decks (#816)", "", "### Findings", "", *findings(results), *pre_level(results), "",
-              "### Per PVT point and pad voltage", "",
+    head = ["## Capture decks (#816)", "", "### Findings", "", *findings(results), *pre_level(results), ""]
+    if "fe_intact" not in results and "fe_mc" not in results:
+        intact = head
+    else:
+        intact = head + per_point_section(results)
+    if "fe_intact" in results:
+        intact += [
+            "### A fault that is not an oxide event", "",
+            "A resistor from the selected bit line to its plate line, beside a cell with its oxide intact "
+            "(`fe_intact`). The detector senses conduction through the ballast and has no input that could tell "
+            "this from a formed cell (`spec/breakdown-detect-decision.md` section 10).", "",
+            *fault_table(results)]
+    if "fe_idle" in results:
+        intact += [
+            "### Idle and waiting", "",
+            f"`PROG_EN` low, the intact path, the pad watched for {M.FQ_WATCH_NS:g} ns after the ramp starts "
+            f"(`fe_idle`). Readings start {M.FQ_SETTLED_NS:g} ns into the transient: the "
+            "simulation starts with every node at 0 V under supplies already at their DC level, and that start-up "
+            "is not a state the die passes through. The ramp times are the pin rise times of "
+            "`sim/run3-pad-source-cell`. A slower ramp, such as a supply's own start-up, is not simulated.", "",
+            *idle_table(results)]
+    return intact + not_measured(results)
+
+
+def per_point_section(results: dict) -> list[str]:
+    intact = ["### Per PVT point and pad voltage", "",
               "The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1. "
               f"Its pulse is {M.FI_PULSE_NS:g} ns long. **First high** and **last high** are the earliest and "
               f"latest instants after `PROG_EN` at which `BD_DET` is at least {M.BD_HIGH_FRAC:g} VDD. The blind "
               "interval is the last high: the output is not evidence of breakdown before it has fallen. "
               "A ≥ marks an output still high at the end of the pulse.", "",
-              f"The breakdown columns (`fe_mc`) take {M.MC_N} draws per line. An **event** is a draw whose model "
-              f"state reaches 0.5 within {M.FM_PULSE_NS:g} ns; it is **detected** if `BD_DET` is high at any "
-              "time at or after that instant. Where the output was already high before the transition the "
-              "detection is not caused by it: such a draw counts as detected and is left out of the delay.", "",
+              *([f"The breakdown columns (`fe_mc`) take {M.MC_N} draws per line. An **event** is a draw whose model "
+                 f"state reaches 0.5 within {M.FM_PULSE_NS:g} ns; it is **detected** if `BD_DET` is high at any "
+                 "time at or after that instant. Where the output was already high before the transition the "
+                 "detection is not caused by it: such a draw counts as detected and is left out of the delay."]
+                if "fe_mc" in results else
+                ["The breakdown columns read `not run`: `fe_mc` is not part of this record."]), "",
               *point_table(results)]
-    return intact + [
-        "### A fault that is not an oxide event", "",
-        "A resistor from the selected bit line to its plate line, beside a cell with its oxide intact "
-        "(`fe_intact`). The detector senses conduction through the ballast and has no input that could tell "
-        "this from a formed cell (`spec/breakdown-detect-decision.md` section 10).", "", *fault_table(results),
-        "### Idle and waiting", "",
-        f"`PROG_EN` low, the intact path, the pad watched for {M.FQ_WATCH_NS:g} ns after the ramp starts "
-        f"(`fe_idle`). Readings start {M.FQ_SETTLED_NS:g} ns into the transient: the "
-        "simulation starts with every node at 0 V under supplies already at their DC level, and that start-up is "
-        "not a state the die passes through. The ramp times are the pin rise times of `sim/run3-pad-source-cell`. A slower ramp, such "
-        "as a supply's own start-up, is not simulated.", "", *idle_table(results)]
+    return intact
 
 
 def render(rid: str, results: dict, prov: dict, note: str | None, supersedes: str | None,
            status: list[str]) -> str:
     source = supersedes or rid
-    out = [f"# Breakdown detector: intact cell, idle pad and breakdown during the pulse — record `{rid}`", "",
+    ran_mc = "fe_mc" in prov["decks"]
+    parts = [SCOPE[n] for n in M.CAPTURE_DECKS if n in prov["decks"]]
+    scope = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    convention = (
+        f"- **Statistical convention**: `fe_mc` draws the breakdown-time quantile (uniform) and the filament "
+        f"(normal, in sigmas) by klt `monte_carlo`, {M.MC_N} draws per PVT point and pad voltage, one seed per "
+        f"process bundle from {M.MC_SEED}. **{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target**: "
+        "its 95 % lower bound is about "
+        f"{100 * 0.05 ** (1 / M.MC_N):.0f} %. The other decks are deterministic." if ran_mc else
+        "- **Statistical convention**: every deck of this record is deterministic, one simulated unit per PVT "
+        "point and pad voltage. A count is a count of units, and k of 1 at a point is not a rate. **`fe_mc` was "
+        "not run**: this record measures no detection efficiency and no delay from breakdown to `BD_DET` rising.")
+    out = [f"# Breakdown detector: {scope} — record `{rid}`", "",
            f"- **Record ID**: `{rid}`",
            f"- **Timestamp / author**: {rid[:15]} / {'Doctor' if supersedes else 'Builder'}.",
            "- **Claim**: issue #816, part 4 of #783. Targets are from section 6 of "
@@ -267,11 +359,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, supersedes: st
            f"`sim/breakdown-detect/netlist-snapshots/{source}.spice`.",
            "- **Links**: decks in `sim/breakdown-detect/benches.py`; raw fleet evidence in "
            f"`manifests/artifacts/breakdown-detect-{source}.manifest.json`.",
-           f"- **Statistical convention**: `fe_mc` draws the breakdown-time quantile (uniform) and the filament "
-           f"(normal, in sigmas) by klt `monte_carlo`, {M.MC_N} draws per PVT point and pad voltage, one seed per "
-           f"process bundle from {M.MC_SEED}. **{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target**: "
-           "its 95 % lower bound is about "
-           f"{100 * 0.05 ** (1 / M.MC_N):.0f} %. The other decks are deterministic.",
+           convention,
            f"- **Supersedes**: {supersedes or '(none)'}.", ""]
     if note:
         out += [note, ""]
