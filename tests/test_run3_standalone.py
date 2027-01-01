@@ -18,12 +18,14 @@ STANDALONE = ROOT / "layout/run3_standalone"
 sys.path.insert(0, str(STANDALONE))
 sys.path.insert(0, str(STANDALONE / "padring"))
 sys.path.insert(0, str(STANDALONE.parent))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import acceptance  # noqa: E402
 import build_padring  # noqa: E402
 import native_deck  # noqa: E402
 import pad_config as cfg  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
+from def_faults import DEF_FAULTS  # noqa: E402
 
 
 def _sha256(path: Path) -> str:
@@ -317,6 +319,20 @@ class TestReferenceCdlTranslator(unittest.TestCase):
             shutil.copy(source / "antifuse_digital_top.def", tmp)
             with self.assertRaisesRegex(ValueError, "Unsupported assign"):
                 refcdl.digital_cdl_subckt(Path(tmp))
+
+    def test_malformed_def_is_rejected_by_the_shared_binding_check(self) -> None:
+        """Issue #1026: the DEF check is native_deck's, the one the demo_top SPICE generator runs
+        too; each fault is told apart and the DEF is named."""
+        source = ROOT / cfg.DIGITAL_N3_DIR
+        for mutate, message in DEF_FAULTS:
+            with self.subTest(message), tempfile.TemporaryDirectory() as tmp:
+                shutil.copy(source / "antifuse_digital_top_routed.v", tmp)
+                Path(tmp, "antifuse_digital_top.def").write_text(
+                    mutate((source / "antifuse_digital_top.def").read_text())
+                )
+                with self.assertRaisesRegex(ValueError, message) as raised:
+                    refcdl.digital_cdl_subckt(Path(tmp))
+                self.assertIn(str(Path(tmp) / "antifuse_digital_top.def"), str(raised.exception))
 
 
     def test_resistor_and_transistor_cards_take_the_shared_translation(self) -> None:

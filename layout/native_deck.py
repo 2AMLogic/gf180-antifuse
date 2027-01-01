@@ -40,6 +40,11 @@ the five digests and ``poly_res`` of its record, the per-case ``result.json``
 and the printed line; ``run_native_case`` is the one copy. Each runner keeps
 its cases, its reference translation and its fault streams, and names the
 committed stream and the tested one separately.
+Issue #1026: the demo_top SPICE generator and the Run 3 standalone CDL
+generator each parsed the routed DEF's SPECIALNETS wildcard bindings and
+enforced the same four-pin rail map before wiring the standard cells;
+``def_rail_bindings`` is that check once, taking the DEF path so a failure
+names the file.
 One implementation means the next change - a KLayout bump that reshapes the
 cross-reference pairs, a deck path the scrub rule misses - lands once, the
 same ruling rtl/scrub_report_paths.py (#285) and layout/bitcell_gen.py (#280)
@@ -406,3 +411,32 @@ def read_xref(path):
     return {"circuit": row["status"], "pin_name_differences": row["pin_name_differences"],
             "strict_match": row["status"] == "Match" and not row["pin_name_differences"], "pairs": row["pairs"],
             "layout_devices": row["layout_devices"]}
+
+
+# The rail every standard-cell pin the DEF wildcards name binds to: each supply
+# pin and the well pin that follows it.
+RAIL_BINDINGS = {"VDD": "VDD", "VNW": "VDD", "VSS": "VSS", "VPW": "VSS"}
+
+
+def def_rail_bindings(def_path):
+    """The pin -> rail map the SPECIALNETS wildcard bindings of a routed DEF tie.
+
+    Each pin a ``VDD`` or ``VSS`` wildcard names binds to that rail, so the
+    cells' well pins follow their supply: VDD and VNW to VDD, VSS and VPW to
+    VSS. A DEF that ties anything else is not a route a reference can bind.
+    """
+    def_path = Path(def_path)
+    section = re.search(r"^SPECIALNETS \d+ ;(.*?)^END SPECIALNETS", def_path.read_text(),
+                         re.MULTILINE | re.DOTALL)
+    if not section:
+        raise ValueError(f"{def_path} has no SPECIALNETS section")
+    rails = {}
+    for rail in ("VDD", "VSS"):
+        match = re.search(rf"- {rail} \( PIN {rail} \) ((?:\( \* \w+ \) )+)\+ USE", section[1])
+        if not match:
+            raise ValueError(f"No wildcard pin binding for {rail} in {def_path}")
+        for pin in re.findall(r"\( \* (\w+) \)", match[1]):
+            rails[pin] = rail
+    if rails != RAIL_BINDINGS:
+        raise ValueError(f"Unexpected pin bindings in {def_path}: {rails}")
+    return rails

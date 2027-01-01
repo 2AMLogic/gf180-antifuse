@@ -32,6 +32,9 @@ Issue #968: ``metal_stack_graph`` reads a caller-owned DeepShapeStore and a
 slice of the stack for the antifuse_macro and run3_standalone physical
 verifiers, which each kept a copy of that registration, of the placed-pin
 lookup ``placed_pins`` and of the open/short grouping ``opens_and_shorts``.
+Issue #1016: ``gds_bytes`` is the one in-memory stream writer of the
+compact-macro periphery and assembly generators, which each kept a copy of its
+options and wrote a temporary file to read back.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -52,7 +55,7 @@ try:
 except ImportError:
     db = None
 KLAYOUT = getattr(db, "LayoutToNetlist", None)
-BGNLIB, BGNSTR, BOUNDARY, ENDEL = 0x01, 0x05, 0x08, 0x11
+BGNLIB, BGNSTR, BOUNDARY, XY, ENDEL = 0x01, 0x05, 0x08, 0x10, 0x11
 
 
 def records(data):
@@ -315,6 +318,46 @@ class GdsHelpers(unittest.TestCase):
                 reread = db.Layout()
                 reread.read(str(path))
                 self.assertEqual((reread.dbu, reread.top_cell().bbox()), (dbu, box))
+
+    def test_gds_bytes_is_the_stream_a_file_write_gives_without_a_timestamp_and_cuts_a_long_polygon(self):
+        """The comb has two vertices more than ``GDS_MAX_VERTICES``: one polygon in a stream
+        that allows them, and cut into shorter ones by the shared writer."""
+        limit = self.helpers.GDS_MAX_VERTICES
+        points = [db.Point(0, 0)]
+        for x in range(0, 20 * (limit // 4), 20):
+            points += [db.Point(x, 20), db.Point(x + 10, 20), db.Point(x + 10, 10), db.Point(x + 20, 10)]
+        comb = db.Polygon([*points, db.Point(points[-1].x, 0)])
+        self.assertEqual(comb.num_points(), limit + 2)
+        self.top.shapes(self.layout.layer(55, 0)).insert(comb)
+        data = self.helpers.gds_bytes(self.layout)
+        self.assertIsInstance(data, bytes)
+        self.assertEqual(self.helpers.gds_bytes(self.layout), data)
+
+        def written(most):
+            """The stream as a file, as both generators staged it, with at most ``most`` vertices a polygon."""
+            options = db.SaveLayoutOptions()
+            options.format = "GDS2"
+            options.gds2_write_timestamps = False
+            options.gds2_max_vertex_count = most
+            path = self.work / f"{most}.gds"
+            self.layout.write(str(path), options)
+            return path
+
+        def vertices(stream):
+            """Of each polygon: its XY record ends on its first point again."""
+            return [len(payload) // 8 - 1 for kind, _, payload in records(stream) if kind == XY]
+
+        staged, whole = written(limit), written(limit + 2)
+        self.assertEqual(staged.read_bytes(), data)
+        self.assertEqual(set(timestamps(staged)), {0})
+        self.assertEqual(vertices(whole.read_bytes()), [limit + 2])
+        cut = vertices(data)
+        self.assertGreater(len(cut), 1)
+        self.assertLessEqual(max(cut), limit)
+        reread = db.Layout()
+        reread.read_bytes(data)
+        pieces = db.Region(reread.top_cell().shapes(reread.layer(55, 0)))
+        self.assertEqual((reread.dbu, (pieces ^ db.Region(comb)).is_empty()), (0.001, True))
 
     def test_add_leaf_copies_a_seed_flat_without_its_pin_texts_and_across_grids(self):
         seed = db.Layout()

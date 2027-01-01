@@ -16,7 +16,7 @@ import pad_config as cfg
 HERE = Path(__file__).resolve().parent
 ROOT = cfg.ROOT
 sys.path.insert(0, str(HERE.parent))
-from native_deck import cdl_line  # noqa: E402
+from native_deck import cdl_line, def_rail_bindings  # noqa: E402
 
 STDCELL_CDL = HERE / "padring/stdcell_subset.cdl"
 IO_CDL = HERE / "padring/io_subset.cdl"
@@ -34,21 +34,9 @@ def _clean_ident(name: str) -> str:
 def digital_cdl_subckt(pnr_dir: Path) -> tuple[list[str], list[str]]:
     """Parse ``antifuse_digital_top_routed.v`` and ``.def`` into a native CDL subckt."""
     v_text = (pnr_dir / "antifuse_digital_top_routed.v").read_text()
-    def_text = (pnr_dir / "antifuse_digital_top.def").read_text()
 
-    # Verify wildcard rail pin bindings from DEF SPECIALNETS (same check as demo_top)
-    section = re.search(r"^SPECIALNETS \d+ ;(.*?)^END SPECIALNETS", def_text, re.M | re.S)
-    if not section:
-        raise ValueError(f"Missing SPECIALNETS in {pnr_dir}/antifuse_digital_top.def")
-    rails = {}
-    for rail in ("VDD", "VSS"):
-        m = re.search(rf"- {rail} \( PIN {rail} \) ((?:\( \* \w+ \) )+)\+ USE", section[1])
-        if not m:
-            raise ValueError(f"Missing wildcard binding for {rail} in {pnr_dir}")
-        for pin in re.findall(r"\( \* (\w+) \)", m[1]):
-            rails[pin] = rail
-    if rails != {"VDD": "VDD", "VNW": "VDD", "VSS": "VSS", "VPW": "VSS"}:
-        raise ValueError(f"Unexpected DEF rail bindings in {pnr_dir}: {rails}")
+    # DEF wildcard pin bindings also tie body terminals inside each library cell.
+    rails = def_rail_bindings(pnr_dir / "antifuse_digital_top.def")
 
     # Load stdcell CDL pin orders
     lib_text = STDCELL_CDL.read_text()

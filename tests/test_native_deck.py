@@ -48,9 +48,11 @@ ARRAY = LAYOUT / "array_32x32"
 LEGS = LAYOUT / "demo_legs"
 TEST_PATH = LAYOUT / "test_path"
 sys.path.insert(0, str(ROOT / "sim"))
+sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(LAYOUT))
 import native_deck  # noqa: E402
 from harness.modload import load_module  # noqa: E402
+from def_faults import DEF_FAULTS  # noqa: E402
 
 try:
     import klayout.db as db
@@ -641,6 +643,32 @@ class ReadXref(unittest.TestCase):
             {"layout": "top", "schematic": "TOP", "status": "Match",
              "pairs": {"device": {}, "net": {"Match": 2}, "pin": {"Match": 2}},
              "pin_name_differences": [["OUT", "Q"]], "layout_devices": {}}])
+
+
+class DefRailBindings(unittest.TestCase):
+    """Issue #1026: the SPECIALNETS check both reference generators run on their routed DEF."""
+    N3 = ROOT / "rtl/pnr/n3/a2/antifuse_digital_top.def"
+    N32 = ROOT / "rtl/pnr/a2/antifuse_digital_top.def"
+
+    def test_both_post_a2_routes_bind_each_supply_and_well_pin_to_its_rail(self):
+        for def_path in (self.N3, self.N32):
+            with self.subTest(route=def_path):
+                rails = native_deck.def_rail_bindings(def_path)
+                self.assertEqual(rails, {"VDD": "VDD", "VNW": "VDD", "VSS": "VSS", "VPW": "VSS"})
+                self.assertEqual(rails, native_deck.RAIL_BINDINGS)
+                self.assertIsNot(rails, native_deck.RAIL_BINDINGS)
+
+    def test_a_faulty_def_is_told_apart_and_named(self):
+        """A missing section, a missing wildcard binding and a conflicting body pin are three faults."""
+        text = self.N3.read_text()
+        with tempfile.TemporaryDirectory() as temp:
+            def_path = Path(temp) / "antifuse_digital_top.def"
+            for mutate, message in DEF_FAULTS:
+                with self.subTest(message):
+                    def_path.write_text(mutate(text))
+                    with self.assertRaisesRegex(ValueError, message) as raised:
+                        native_deck.def_rail_bindings(def_path)
+                    self.assertIn(str(def_path), str(raised.exception))
 
 
 @unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
