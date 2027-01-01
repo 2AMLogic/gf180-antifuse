@@ -440,6 +440,21 @@ class Decks(unittest.TestCase):
             self.assertEqual(req["backend"], "batch")
             self.assertEqual(req["batch"]["capacity_wait_s"], 600)
 
+    def test_capture_requests_start_their_shards_a_few_at_a_time(self):
+        # Launched together the shards share one run-wide capacity wait and the refused ones are lost.
+        self.assertEqual(M.CAPTURE_BATCH, {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800})
+        for name in M.CAPTURE_DECKS:
+            deck = M.fe_deck(name)
+            proc = PROCS[0] if deck.mc else None
+            req = DECKS.request(self.pdk, deck, self.built[name][2], self.built[name][3], proc=proc)
+            self.assertLess(req["batch"]["max_concurrent_jobs"], req["remote"]["hosts"], name)
+            self.assertEqual(req["batch"]["interrupted_grace_s"], 1800, name)
+            self.assertEqual(req["batch"]["capacity_wait_s"], 600, name)
+        for name in M.FE815_DECKS:                      # the published #815 requests are unchanged
+            req = DECKS.request(self.pdk, M.fe_deck(name), self.built[name][2], self.built[name][3])
+            self.assertNotIn("max_concurrent_jobs", req["batch"], name)
+            self.assertNotIn("interrupted_grace_s", req["batch"], name)
+
     def test_stress_uses_actual_instance_and_ports(self):
         body = self.body("fe_stress").lower()
         self.assertIn("xfe_in.mp", body)

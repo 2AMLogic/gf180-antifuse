@@ -165,6 +165,18 @@ FE_GMIN = 1e-12
 #: (below 30 s/unit, about 34,000 simulated ns a job). Changing MC_N changes
 #: this arithmetic.
 FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 5, "fe_idle": 10, "fe_mc": 8}
+#: The capture decks' shard jobs in flight per request. Every fleet job holds a
+#: 32 vCPU reservation of the shared budget, and the three capture requests that
+#: `--workers 3` keeps open are 23 jobs if every shard launches at once: 736 vCPU,
+#: against a budget that had 48 free when this was set. Launched together, the
+#: shards share one run-wide `capacity_wait_s` and the refused ones come back
+#: `lost_shard`, which is how both campaigns of 2026-12-29 ended. Under a cap
+#: below the shard count each shard waits on its own budget from the moment it
+#: starts launching, and the rest start as earlier ones finish: at most nine
+#: jobs (288 vCPU) with three workers. klt lowers the Spot-interruption grace to
+#: 300 s under a cap; it is held at the uncapped 1800 s so a relaunched shard is
+#: still collected in the same session.
+CAPTURE_BATCH = {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800}
 
 
 #: ---- the front end's decks (issue #815) ----

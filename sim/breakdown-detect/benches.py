@@ -612,6 +612,8 @@ def request(pdk, deck, meas: list[dict], supply: dict, proc: str | None = None) 
         req["monte_carlo"] = {"n": M.MC_N, "seed": M.mc_seed(proc), "vary": M.RPSM.MC_VARY}
     if deck.fe:                           # one fleet job of every unit hit the ceiling or was interrupted: shard it
         req["remote"] = {"hosts": M.FE_HOSTS[deck.name]}
+    if deck.name in M.CAPTURE_DECKS:      # start the shards a few at a time: each waits for capacity on its own budget
+        req["batch"].update(M.CAPTURE_BATCH)
     return req
 
 
