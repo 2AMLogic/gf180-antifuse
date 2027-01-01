@@ -53,16 +53,17 @@ deck. The request is ``request<suffix>.json``, the report
 fleet's scratch ``.work/klt<suffix>``. Split decks expose ``request_suffixes`` so
 the runner can select their stored reports without rebuilding the deck.
 
-Outside that family, the compact macro drivers (``sim/compact-macro-bias``,
-``-disturb``, ``-yield`` and ``-read``) stage one directory ``<kind>-<process>``
-at a time and share two write-once policies here. They and
-``sim/compact-macro-periphery`` open a run with ``write_run_provenance``. ``submit_and_persist`` sends
-one staged request to the fleet: the campaign's absolute deadline, the capacity
-wait and retry budget, the refusal marker and the save-before-grade order live
-here, and each driver passes its own ``SUBMIT_ERROR`` name. ``finalize_stopped``
-is what the yield and disturb recorders apply to a stopped driver's decks; each
-passes its own driver module and the name of the report digest it keys on, so
-the skip conditions and the order of writes are changed here once.
+Outside that family, the five compact macro drivers (``sim/compact-macro-bias``,
+``-disturb``, ``-yield``, ``-read`` and ``-periphery``) stage one directory
+``<kind>-<process>`` at a time (the periphery's one kind is ``top``) and share
+their write-once policies here. Each opens a run with ``write_run_provenance``
+and sends every staged request to the fleet with ``submit_and_persist``: the
+campaign's absolute deadline, the capacity wait and retry budget, the refusal
+marker and the save-before-grade order live here, and each driver passes its
+own ``SUBMIT_ERROR`` name. ``finalize_stopped`` is what the yield and disturb
+recorders apply to a stopped driver's decks; each passes its own driver module
+and the name of the report digest it keys on, so the skip conditions and the
+order of writes are changed here once.
 
 stdlib only; needs ``klt`` on PATH for a real submit.
 """

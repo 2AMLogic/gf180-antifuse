@@ -85,6 +85,65 @@ class Generator(unittest.TestCase):
             GEN.split_length(1.001, 2)
 
 
+class Recorder(GEN.router.Draw):
+    """The periphery's Draw with its one KLayout call replaced: each box is listed, in nm."""
+
+    def __init__(self):
+        self.layout, self.boxes = self, []
+
+    def create_cell(self, name):
+        return name
+
+    def box(self, cell, spec, x0, y0, x1, y1):
+        self.boxes.append((spec, *(round(v * 1000) for v in (x0, y0, x1, y1))))
+
+
+class SharedMosBody(unittest.TestCase):
+    """Issue #1021: the detector's single-finger MOS is the periphery's drawing, with its own settings."""
+
+    def drawn(self, builder, model, length, width):
+        draw = Recorder()
+        return builder(draw, model, length, width), draw.boxes
+
+    def test_both_builders_draw_through_the_one_routine(self):
+        router = GEN.router
+        with mock.patch.object(router, "mos_body", wraps=router.mos_body) as body:
+            GEN.mos(Recorder(), "pfet_03v3", 0.28, 0.42)
+            router.mos(Recorder(), "pfet_06v0", 0.7, 4.0)
+        detector, periphery = body.call_args_list
+        self.assertEqual(detector.args[2:], (True, 0.28, 0.42))
+        self.assertEqual(detector.kwargs, {"setback": 0.52, "well_west": -0.45, "snap": True})
+        self.assertEqual((periphery.args[2:], periphery.kwargs), ((True, 0.7, 4.0), {}))
+
+    def test_at_the_peripherys_setback_only_the_well_edge_and_the_dualgate_differ(self):
+        router = GEN.router
+        for flavor in ("nfet", "pfet"):
+            with self.subTest(flavor):
+                model = f"{flavor}_06v0"           # L >= 0.42 um: the detector's setback is 0.45 um too
+                ours, boxes = self.drawn(GEN.mos, model, 0.7, 4.0)
+                theirs, base = self.drawn(router.mos, model, 0.7, 4.0)
+                if flavor == "pfet":
+                    well = base.index((router.NWELL, -300, -700, 3700, 4700))
+                    base[well] = (router.NWELL, -450, -700, 3700, 4700)
+                # the Dualgate comes last, after the terminal vias, 0.5 um about the footprint
+                self.assertEqual(boxes, base + [(router.DUALGATE, *(round(v * 1000) for v in ours.box))])
+                self.assertEqual(ours.box, [round(v + d, 3) for v, d in zip(theirs.box, (-0.5, -0.5, 0.5, 0.5))]
+                                 if flavor == "nfet" else [-0.95, -1.2, 4.2, 5.35])
+                self.assertEqual([name for name, _, _ in ours.pins], list("DGSB"))
+                self.assertEqual(ours.pins, [(name, round(x, 3), y) for name, x, y in theirs.pins])
+                self.assertEqual((ours.gap, theirs.gap), (1.0, 1.8 if flavor == "pfet" else 1.0))
+                self.assertEqual((ours.cell, theirs.cell), (f"{model}_l0p7_w4", f"{flavor[0]}_0p7_4"))
+
+    def test_a_short_gate_sets_the_contacts_back_to_the_pin_pitch(self):
+        item, boxes = self.drawn(GEN.mos, "pfet_03v3", 0.28, 0.42)
+        self.assertEqual(item.pins, [("D", 2.5, 0.25), ("G", 1.84, 1.07), ("S", 1.18, 0.25), ("B", 0.19, 0.35)])
+        self.assertAlmostEqual(item.pins[1][1] - item.pins[2][1], GEN.PIN_PITCH, places=9)
+        # a 3.3 V device: no Dualgate, the n-well is the footprint in x, and the PFET keeps its gap
+        self.assertNotIn(GEN.router.DUALGATE, {box[0] for box in boxes})
+        self.assertEqual((item.box, item.gap), ([-0.45, -0.7, 3.42, 1.27], 1.8))
+        self.assertIn((GEN.router.NWELL, -450, -700, 3420, 1300), boxes)
+
+
 class Outline(unittest.TestCase):
     def test_the_outline_binds_the_stream_the_netlist_and_the_budget(self):
         o = read("outline.json")

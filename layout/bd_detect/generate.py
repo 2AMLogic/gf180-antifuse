@@ -201,48 +201,19 @@ def resistor_stack(draw, name, chain, lengths, outside):
 def mos(draw, model, length, width):
     """A single-finger MOS, body tap column west of the source. Pins D, G, S, B.
 
-    The periphery's cell with the contacts set back far enough from a short gate
-    that the source, gate and drain risers keep the Metal2 space. A 6 V device
-    gets its own Dualgate; a 3.3 V device none.
+    The periphery's body (``router.mos_body``) with three settings of its own:
+    the contacts set back far enough from a short gate that the source, gate
+    and drain risers keep the Metal2 space; x snapped to 1 nm; the n-well's
+    west edge 0.45 um west of the tap. A 6 V device gets its own Dualgate,
+    drawn after the body; a 3.3 V device none.
     """
     flavor, oxide = model.split("_")
     if flavor not in ("nfet", "pfet") or oxide not in ("03v3", "06v0"):
         raise ValueError(f"No layout for {model}")
     cell = draw.layout.create_cell(f"{model}_l{length:g}_w{width:g}".replace(".", "p"))
     setback = max(0.45, round_up(PIN_PITCH - length / 2))
-    source = 1.18
-    gate0 = source + setback
-    gate1 = gate0 + length
-    drain = round(gate1 + setback, 3)
-    gate = round((gate0 + gate1) / 2, 3)
-    end = drain + 0.22
-    height = max(width, 0.6)
-    implant, tap_implant = (router.NPLUS, router.PPLUS) if flavor == "nfet" else (router.PPLUS, router.NPLUS)
-    draw.box(cell, router.COMP, 0.0, 0.0, 0.38, height)
-    draw.box(cell, tap_implant, -0.16, -0.16, 0.54, height + 0.16)
-    draw.box(cell, router.M1, 0.0, 0.0, 0.38, height)
-    for y in router.rows_of(0.19, height - 0.19, 0.5):
-        draw.square(cell, router.CONTACT, 0.19, y, 0.22)
-    draw.box(cell, router.COMP, source - 0.22, 0.0, end, width)
-    draw.box(cell, implant, source - 0.45, -0.23, end + 0.23, width + 0.23)
-    for x in (source, drain):
-        draw.box(cell, router.M1, x - 0.19, 0.0, x + 0.19, width)
-        for y in router.rows_of(0.25, width - 0.25, 0.5):
-            draw.square(cell, router.CONTACT, x, y, 0.22)
-    pad = max(length, 0.4) / 2
-    draw.box(cell, router.POLY, gate0, -0.35, gate1, width + 0.5)
-    draw.box(cell, router.POLY, gate - pad, width + 0.45, gate + pad, width + 0.85)
-    draw.square(cell, router.CONTACT, gate, width + 0.65, 0.22)
-    draw.square(cell, router.M1, gate, width + 0.65, router.PAD)
-    box = [-0.16, -0.35, round(end + 0.23, 3), width + 0.85]
-    if flavor == "pfet":
-        well = (-0.45, -0.7, round(end + 0.7, 3), max(height, width) + 0.7)
-        draw.box(cell, router.NWELL, *well)
-        box = [well[0], well[1], well[2], width + 0.85]
-    top = max(width - 0.25, 0.25)
-    pins = [("D", drain, top), ("G", gate, width + 0.65), ("S", source, top), ("B", 0.19, max(height - 0.25, 0.25))]
-    for _, x, y in pins:
-        draw.via(cell, router.M1, router.V1, router.M2, x, y)
+    box, pins = router.mos_body(draw, cell, flavor == "pfet", length, width,
+                                setback=setback, well_west=-0.45, snap=True)
     gap = 1.8 if flavor == "pfet" else 1.0
     if oxide == "06v0":
         box = [box[0] - 0.5, box[1] - 0.5, box[2] + 0.5, box[3] + 0.5]

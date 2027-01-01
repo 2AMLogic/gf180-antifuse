@@ -42,7 +42,6 @@ PROTOCOL_WIDTHS_S = (1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0)
 #: Monte Carlo draws per corner and shape.
 MC_N = 1000
 MC_SEED = 20261227
-CONF_Z = 1.959964  # 95 % two-sided
 #: A model probability in this band is compared with a Monte Carlo frequency.
 RESOLVABLE = (0.02, 0.98)
 
@@ -108,14 +107,9 @@ def rate(v_ox: float, m) -> float:
     return math.exp(min(m.gamma * (e - m.e0), 50.0)) / OX.TREF
 
 
-def wilson(k: int, n: int, z: float = CONF_Z) -> tuple[float, float]:
-    if n == 0:
-        return (float("nan"), float("nan"))
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (max(0.0, c - h), min(1.0, c + h))
+# The Wilson interval and its 95 % multiplier are shared (sim/harness/stats.py); this module
+# exposes both under its own names, where record.py looks the interval up.
+from harness.stats import CONF_Z, wilson  # noqa: E402,F401
 
 
 def zero_failure_n(p: float, z: float = CONF_Z) -> float:

@@ -26,7 +26,7 @@ def drop_section(text: str) -> str:
 
 def drop_vdd_binding(text: str) -> str:
     """VDD is still a special net, but no wildcard pin binds to it."""
-    return _rewrite(text, VDD_BINDING, "- VDD + USE POWER")
+    return _rewrite(text, VDD_BINDING, "- VDD ( PIN VDD ) + USE")
 
 
 def flip_body_pin(text: str) -> str:
