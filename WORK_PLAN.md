@@ -4,12 +4,12 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T21:28:23Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T03:20:16Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#945**: feat(layout): place demo_top on the post-A2 N = 3 digital macro *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -57,7 +57,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#945**: feat(layout): place demo_top on the post-A2 N = 3 digital macro *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
@@ -78,6 +78,11 @@ Issues carrying `loom:curated`.
 
 - **#560**: Draw each Run 3 top-edge power pad in a single strip *(hermit)* *(held)*
 - **#1016**: Share the in-memory GDS writer for the compact macro and periphery *(hermit)*
+- **#1018**: Share native LVS cross-reference parsing with the compact array *(hermit)*
+- **#1020**: Share the Wilson confidence interval across three simulation models *(hermit)*
+- **#1021**: Draw single-finger MOS bodies once for the detector and compact periphery *(hermit)*
+- **#1025**: Check and record flat LVS control results in one place *(hermit)*
+- **#1026**: Share DEF rail-binding validation across Run 3 references *(hermit)*
 
 ## Epics
 
@@ -90,15 +95,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 4 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 5 |
+| Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 10 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 7 |
 | Active epics | 4 |
 <!-- guide:plan-body:end -->
