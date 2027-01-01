@@ -1,7 +1,7 @@
 {
  "circuit": "Match",
  "deck_sha256": "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9",
- "elapsed_s": 670,
+ "elapsed_s": 2184,
  "layout_devices": {
   "cap_mim_2f0fF": 524,
   "nfet_06v0": 12285,
@@ -9,7 +9,7 @@
   "pfet_06v0": 12314,
   "ppolyf_u_1k_6p0": 3433
  },
- "layout_sha256": "0c1a6abd62dfc5b7adecc9776f87c8b15d36afd0f3cba39e470b3214c80bf9e1",
+ "layout_sha256": "752d9892d0ac1fe400b466a4710a75a95a65d6812b0fbc37ce45138edfc00b33",
  "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
  "pairs": {
   "device": {

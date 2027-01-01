@@ -31,6 +31,9 @@ GDS = HERE / "compact_periphery.gds.gz"
 ROW_PITCH, WEST_EDGE, EAST_EDGE, BL_Y = 25.3, -11.5, 1198.5, -2.9     # generate.py
 ARRAY_BOX = (-8.46, -3.36, 1195.41, 1619.45)
 BASELINE = {"width_um": 4670.5, "height_um": 5615.95, "area_um2": 26229294.5}      # PR #997
+# PR #999 (issue #933), the same measurement of its stream (main at ca61dce5), um2.
+BASELINE_999 = {"width_um": 4494.53, "height_um": 2804.55, "area_um2": 12605134.1,
+                "without_the_array_um2": 10651481.8, "south_block_um2": 5181168.2, "row_slices_um2": 5316999.4}
 TOP = "compact_periphery"
 # The groups the issue asks for. Level shifter and limiter are both inside compact_word_driver. The
 # predecoder and word-driver cells hold devices only: their wiring is in the row slice.
@@ -155,6 +158,11 @@ def measure():
         "baseline_pr_997": {**BASELINE, "outline_ratio": round(outline / BASELINE["area_um2"], 4),
                             "without_the_array_ratio": round(periphery / BASELINE["area_um2"], 4)},
         "regions_um2": parts,
+        "baseline_pr_999": {**BASELINE_999,
+                            "outline_ratio": round(outline / BASELINE_999["area_um2"], 4),
+                            "without_the_array_ratio": round(periphery / BASELINE_999["without_the_array_um2"], 4),
+                            "south_block_ratio": round(parts["south block (routing included)"]
+                                                       / BASELINE_999["south_block_um2"], 4)},
         "blocks": blocks,
         "groups_um2": groups,
         "block_cells_um2": round(sum(groups.values()), 1),

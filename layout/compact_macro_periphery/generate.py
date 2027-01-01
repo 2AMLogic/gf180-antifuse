@@ -32,7 +32,14 @@ netlists change. It is drawn about the #929 array, in the array's coordinates:
 - the netlisted blocks (``BLOCKS``) are cells; the ``cm_*`` gates are flattened
   into them.
 
-``interface.py`` checks the result against the array.
+Supplies (issue #996) are not signal wires: ``VDD`` and ``VSS`` run on Metal5
+straps over each row slice and each south-block channel, tapped into the thin
+tracks that reach the pins, with wide Metal4 columns between a block's straps
+and wide Metal2 columns in the strips; the cascode bias gets ``VPP`` the same
+way, and the ``VPP`` bus is widened.
+
+``interface.py`` checks the result against the array, ``supply.py`` the supply
+networks against their loads.
 """
 from __future__ import annotations
 
@@ -68,6 +75,24 @@ LDMOS_XTOR = (226, 0)
 PITCH = 0.7            # um, Metal3 track and Metal2/Metal4 column pitch
 WIRE = 0.3             # um, route width
 PAD, CUT = 0.38, 0.26  # um, via pad and cut
+CUT_PITCH = 0.62       # um, cuts in an array (0.36 apart, the deck's array spacing)
+# --- supply distribution (issue #996; sized and checked by supply.py) ---
+# VDD and VSS (and VPP where it feeds the cascode bias) run on Metal5 straps over the thin tracks
+# that reach the pins, tapped to them, with Metal4 columns between a block's straps.
+STRAP_WIDTH = {"VDD": 6.0, "VSS": 6.0, "VPP": 2.0}     # um, a channel strap
+RISER_WIDTH = {"VDD": 4.0, "VSS": 4.0, "VPP": 2.0}     # um, a block's Metal4 supply column
+STRIP_WIDTH = {"VDD": 8.0, "VSS": 8.0, "VPP": 2.0}     # um, a strip column beside the slices
+VPP_BUS_WIDTH = 4.0                                    # um
+STRAPPED = {"compact_control": ("VSS", "VDD"), "compact_decode": ("VSS", "VDD"),
+            "compact_sense": ("VSS", "VDD"), "compact_cas": ("VSS", "VDD", "VPP"),
+            "compact_south": ("VSS", "VDD", "VPP")}
+STRAP_TRACK, STRAP_STEP = 5, 12     # channel track of the first strap, and tracks between straps
+TAP_PITCH = 10.0                    # um between a strap's taps into its thin track
+RISER_PITCH = 6.3                   # um between a block's supply columns: both clear the bit lines
+SLICE_TRACK_WIDTH = 0.46            # um, a slice's VDD, VSS and VPP tracks
+# A slice's supply tracks (Metal4) and the Metal5 straps over them, below its MIM capacitors.
+SLICE_TRACK_Y = {"VSS": 7.45, "VDD": 8.85}
+SLICE_STRAP = {"VSS": (1.9, 7.9), "VDD": (8.45, 11.45)}
 # The array of #929 (layout/compact_macro_array/generate.py), which the periphery is drawn about.
 # All in the array's own coordinates, um.
 ROWS, GROUPS, BITS = 64, 8, 22
@@ -84,13 +109,16 @@ SOUTH_TOP = -15.0                # the south block's top edge; only its BL and V
 SLICE_HEIGHT_MAX = 23.6          # um of devices in a row slice
 BL_DRIVER_DECKS = 20.0    # um, the bit-line driver's device height
 BLOCK_HEIGHT_MAX = 180.0  # um, preferred height of a south-block cell
+# A block that shares the south block's tallest row may be taller: that height is spent already.
+BLOCK_HEIGHT = {"compact_decode": 260.0, "compact_sense": 260.0, "compact_control": 260.0}
+NETLIST_ORDER = ("compact_control",)   # placed in netlist order: connected gates stay neighbours
 VPP_STRIP_GAP = 3.0       # um from the strip's VPP column to its 3.3 V columns
 STRIP_PD_PORTS = ("GSEL_0", "GSEL_1", "GSEL_2", "GSEL_3", "PSEL", "PREL", "RACT", "RPOR", "SELLO_N")
 MIM_LOW = 12.2             # um, a MIM plate's bottom edge in a row, above the Metal4 tracks
 COLUMN_LOW = 0.6                 # um, the lowest device above the row origin
 M4_LOW, M3_BASE = 0.45, 11.45    # um, a slice's Metal4 tracks run from M4_LOW to below M3_BASE, Metal3 above
 FOLD_WIDTH = 16.0                # um, a wider 6 V nfet is drawn as two halves (the deck combines them)
-MARGIN_TRUNKS = 400.0            # um reserved west of the south block's cells for its own trunk columns
+MARGIN_TRUNKS = 70.0             # um reserved west of the south block's cells for its own trunk columns
 ROW_MARGIN = 1.0       # um between a row and the first track, and the last track and the next row
 MAX_STACK = 6          # resistor bars in one stack
 ANTENNA_RUN = 160.0    # um, the longest unbroken Metal3 track (ANT.16: 400 x a 6 V gate's area)
@@ -262,6 +290,15 @@ class Draw:
         self.square(cell, cut, x, y, CUT)
         self.square(cell, upper, x, y, size)
 
+    def array(self, cell, lower, cut, upper, x, y, width=PAD, height=PAD):
+        """A via array filling a ``width`` x ``height`` overlap of two metals about (x, y)."""
+        self.box(cell, lower, x - width / 2, y - height / 2, x + width / 2, y + height / 2)
+        self.box(cell, upper, x - width / 2, y - height / 2, x + width / 2, y + height / 2)
+        nx, ny = (int((size - PAD) / CUT_PITCH + 1e-9) + 1 for size in (width, height))
+        for i in range(nx):
+            for j in range(ny):
+                self.square(cell, cut, x + (i - (nx - 1) / 2) * CUT_PITCH, y + (j - (ny - 1) / 2) * CUT_PITCH, CUT)
+
     def label(self, cell, spec, text, x, y):
         cell.shapes(self.layer((spec[0], 10))).insert(db.Text(text, round(x * 1000), round(y * 1000)))
 
@@ -274,10 +311,11 @@ class Item:
         self.low = False      # must sit on the floor of its column
         self.high = False     # must sit above the slice's Metal4 tracks
         self.taken = ()       # x of Metal2 pads that are no pin
+        self.wide = {}        # {pin x: width} of the pins that are Metal4 supply columns
 
     def renamed(self, mapping):
         item = Item(self.cell, self.box, [(mapping[n], x, y) for n, x, y in self.pins], self.gap)
-        item.low, item.high, item.taken = self.low, self.high, self.taken
+        item.low, item.high, item.taken, item.wide = self.low, self.high, self.taken, self.wide
         return item
 
 
@@ -562,12 +600,13 @@ def place(draw, name, items, limit, by_width=False, lift_high=False):
     return cell, pins, width, top
 
 
-def wire_tracks(draw, cell, nets, m4_only, obstacles):
+def wire_tracks(draw, cell, nets, m4_only, obstacles, prefer=None, widths=None):
     """Route a slice: every net gets one horizontal track, Metal3 above M3_BASE or Metal4 below it.
 
     ``nets`` {net: (pins [(x, y)], drops [x], (x0, x1))}: a pin reaches the track by a Metal2 riser,
     a drop by a via down to a Metal2 column that the caller draws. ``obstacles`` {layer: [(x0, y0, x1,
-    y1)]} is the devices' own Metal3 and Metal4. Returns {net: (layer, y)}.
+    y1)]} is the devices' own Metal3 and Metal4. ``prefer`` {net: y} takes that Metal4 track first;
+    ``widths`` {net: um} widens a net's track. Returns {net: (layer, y)}.
     """
     tracks = {M4: [round(M4_LOW + PITCH * t, 3) for t in range(int((M3_BASE - 0.7 - M4_LOW) / PITCH) + 1)],
               M3: [round(M3_BASE + PITCH * t, 3) for t in range(int((ROW_PITCH - 0.55 - M3_BASE) / PITCH) + 1)]}
@@ -583,8 +622,18 @@ def wire_tracks(draw, cell, nets, m4_only, obstacles):
         """The track on ``layer``, or (on Metal4) a Metal3 pad under one of its via stacks."""
         return hits(layer, ty, x0, x1) or (layer == M4 and any(hits(M3, ty, x, x) for x in xs))
 
+    prefer, widths = prefer or {}, widths or {}
+    for net, y in prefer.items():
+        i = tracks[M4].index(round(y, 3))
+        pins, drops, (x0, x1) = nets[net]
+        if blocked(M4, y, x0, x1, [p[0] for p in pins] + drops):
+            raise ValueError(f"{cell.name}: the preferred track of {net} is blocked")
+        taken[M4][i].append((x0, x1))
+        out[net] = (M4, tracks[M4][i])
     # the nets that must be on Metal4 first, then left to right
     for net, (pins, drops, (x0, x1)) in sorted(nets.items(), key=lambda n: (n[0] not in m4_only, n[1][2], n[0])):
+        if net in prefer:
+            continue
         order = (M4,) if net in m4_only else (M4, M3) if x1 - x0 > ANTENNA_RUN else (M3, M4)
         for layer in order:
             free = next((i for i, spans in enumerate(taken[layer])
@@ -603,6 +652,7 @@ def wire_tracks(draw, cell, nets, m4_only, obstacles):
         keep_out = [x0 + 0.5 * i for a, _, c, _ in obstacles[M3] + obstacles[M4]
                     for x0, width in [(a - 0.6, c - a + 1.2)] for i in range(int(width / 0.5) + 2)]
         cuts = jumpers(max(x0, 0.0), x1, xs + keep_out) if layer == M3 else []
+        wire = widths.get(net, WIRE)
         left = x0 - PAD / 2
         for xa in cuts:
             draw.box(cell, M3, left, ty - WIRE / 2, xa + PAD / 2, ty + WIRE / 2)
@@ -610,7 +660,7 @@ def wire_tracks(draw, cell, nets, m4_only, obstacles):
                 draw.via(cell, M3, V3, M4, x, ty)
             draw.box(cell, M4, xa, ty - WIRE / 2, xa + JUMP, ty + WIRE / 2)
             left = xa + JUMP - PAD / 2
-        draw.box(cell, layer, left, ty - WIRE / 2, x1 + PAD / 2, ty + WIRE / 2)
+        draw.box(cell, layer, left, ty - wire / 2, x1 + PAD / 2, ty + wire / 2)
         stops = sorted(set(xs) | {x for xa in cuts for x in (xa, xa + JUMP)})
         for a, b in zip(stops, stops[1:]):
             if b - a < PAD + 0.3:
@@ -626,11 +676,22 @@ def wire_tracks(draw, cell, nets, m4_only, obstacles):
     return out
 
 
+def supply_column(draw, cell, net, cx, y0, y1, crossings, strap_y):
+    """A Metal4 supply column from y0 to y1, stitched to each strap and thin track it crosses."""
+    width = RISER_WIDTH[net]
+    draw.box(cell, M4, cx - width / 2, y0, cx + width / 2, y1)
+    for ty in crossings:
+        draw.array(cell, M3, V3, M4, cx, ty, width)
+    for ty in strap_y:
+        draw.array(cell, M4, V4, M5, cx, ty, width, STRAP_WIDTH[net])
+
+
 def route(draw, name, items, ports, limit, fixed=None, south=False):
     """Place ``items`` in rows, route them and return the block as an Item whose pins are its ports.
 
     ``fixed`` {net: [x]} gives nets columns at prescribed x, on Metal4 from the net's tracks to a
-    Metal2 stub at the block's top edge. With ``south`` the other ports leave downward.
+    Metal2 stub at the block's top edge. With ``south`` the other ports leave downward. A block in
+    ``STRAPPED`` distributes its supplies on Metal5 straps, one set per channel.
     """
     fixed = fixed or {}
     cell = draw.layout.create_cell(name)
@@ -644,7 +705,8 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
     missing = [p for p in ports if p not in uses] + [n for n in fixed if n not in uses]
     if missing:
         raise ValueError(f"{name}: ports with no connection {missing[:8]}")
-    columns = [n for n in uses if n not in fixed and (len(uses[n]) > 1 or n in ports)]
+    strapped = [n for n in STRAPPED.get(name, ()) if n in uses]
+    columns = [n for n in uses if n not in fixed and n not in strapped and (len(uses[n]) > 1 or n in ports)]
     # Columns, west of the rows. A port takes a Metal2 column of its own; a net spanning rows takes a
     # Metal4 column. The two layers share x, and Metal4 columns are shared by nets whose rows are
     # disjoint.
@@ -667,13 +729,21 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
             slot += 1
         column_x[net] = round(-3.0 - PITCH * slot, 3)
         taken.add(column_x[net])
-    west = own_west = min(column_x.values(), default=-3.0) - 0.5
+    own_west = min(column_x.values(), default=-3.0) - 0.5
+    risers = {}        # the block's own supply columns, west of every other column
+    for net in (n for n in strapped if n not in fixed):
+        risers[net] = round(own_west - 1.0 - max(RISER_WIDTH.values()) / 2 - RISER_PITCH * len(risers), 3)
+    own_west = min([own_west] + [x - RISER_WIDTH[n] / 2 - 0.5 for n, x in risers.items()])
+    west = own_west
     avoid = [x for xs in fixed.values() for x in xs]
-    west = min([west] + [x - 0.5 for x in avoid])
+    west = min([west] + [x - max(STRIP_WIDTH.get(n, 0.0) / 2, 0.0) - 0.5 for n, xs in fixed.items() for x in xs])
     placed = []        # per row: (track spans, pins)
     y = 0.0
     tracks_y = {}      # net -> [track y]
     east = 0.0
+    channels = []      # per row: {net: (strap y, x0, x1)}
+    wide_pins = []     # (net, x, pin y, row, width) of the children's supply columns
+    pads = []          # per row: {strapped net: [x of its pins]}
     for r, row in enumerate(rows):
         x = 0.0
         bottom = min(i.box[1] for i in row)
@@ -682,9 +752,19 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
         for n, item in enumerate(row):
             if n:
                 x += max(item.gap, row[n - 1].gap)
+            # a child's supply column passes this channel's bit-line columns: keep it between them
+            for _ in range(200):
+                if not any(abs(px + x - item.box[0] - fx) < width / 2 + WIRE / 2 + 0.3
+                           for px, width in item.wide.items() for fx in avoid):
+                    break
+                x = round(x + 0.1, 3)
+            else:
+                raise ValueError(f"{name}: no room for the supply columns of {item.cell.name}")
             dx, dy = round(x - item.box[0], 3), round(y - bottom, 3)
             cell.insert(db.CellInstArray(item.cell.cell_index(), db.Trans(round(dx * 1000), round(dy * 1000))))
             pins += [(net, round(px + dx, 3), round(py + dy, 3)) for net, px, py in item.pins]
+            wide_pins += [(net, round(px + dx, 3), round(py + dy, 3), r, item.wide[px])
+                          for net, px, py in item.pins if px in item.wide]
             x += item.box[2] - item.box[0]
         east = max(east, x)
         spans = {}
@@ -696,17 +776,32 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
                 spans[net] = (column_x[net], spans[net][1])
             if net in fixed:
                 spans[net] = (min(spans[net][0], *fixed[net]), max(spans[net][1], *fixed[net]))
+        for net in strapped:      # a strap and its thin track cross the whole row
+            xs = list(spans.get(net, ())) + list(fixed.get(net, ())) + ([risers[net]] if net in risers else [])
+            spans[net] = (min(xs + [0.0]), max(xs + [x]))
         single = {n for n, (a, b) in spans.items()
-                  if n not in column_x and n not in fixed and sum(p[0] == n for p in pins) < 2}
+                  if n not in column_x and n not in fixed and n not in strapped
+                  and sum(p[0] == n for p in pins) < 2}
         for net in single:      # an unconnected terminal inside one block
             del spans[net]
-        track, count = assign_tracks(spans)
+        track, count = assign_tracks({n: v for n, v in spans.items() if n not in strapped})
+        if strapped:
+            reserved = [STRAP_TRACK + STRAP_STEP * i for i in range(len(strapped))]
+            free = [t for t in range(count + len(reserved)) if t not in reserved]
+            track = {n: free[t] for n, t in track.items()}
+            track.update(zip(strapped, reserved))
+            count = max([count + len(reserved), reserved[-1] + 6] + [t + 1 for t in track.values()])
         base = y + height + ROW_MARGIN
         ys = {net: round(base + PITCH * t, 3) for net, t in track.items()}
+        # no Metal4 bridge may meet a wide Metal4 supply column: a child's, or a strip net's
+        wide_here = [(px, width) for _, px, _, row_of, width in wide_pins if row_of == r]
+        wide_here += [(fx, STRIP_WIDTH[n]) for n in strapped for fx in fixed.get(n, ())]
+        under = [px - width / 2 + 0.5 * i for px, width in wide_here for i in range(int(width / 0.5) + 1)]
         for net, ty in ys.items():
             x0, x1 = spans[net]
             # bridges stay east of the column strip, whose Metal4 trunks belong to other nets
-            cuts = jumpers(max(x0, 0.0), x1, [px for n, px, _ in pins if n == net] + avoid)
+            cuts = [] if net in strapped else \
+                jumpers(max(x0, 0.0), x1, [px for n, px, _ in pins if n == net] + avoid + under)
             left = x0 - PAD / 2
             for xa in cuts:
                 draw.box(cell, M3, left, ty - WIRE / 2, xa + PAD / 2, ty + WIRE / 2)
@@ -723,8 +818,11 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
                 if b - a < PAD + 0.3:
                     draw.box(cell, M3, a, ty - PAD / 2, b, ty + PAD / 2)
             tracks_y.setdefault(net, []).append(ty)
+        channels.append({n: (ys[n], spans[n][0], spans[n][1]) for n in strapped})
+        pads.append({n: [px for m, px, _ in pins if m == n] for n in strapped})
+        wide = {px for _, px, _, row_of, _ in wide_pins if row_of == r}
         for net, px, py in pins:
-            if net not in ys:
+            if net not in ys or px in wide:
                 continue
             draw.box(cell, M2, px - WIRE / 2, py - WIRE / 2, px + WIRE / 2, ys[net])
             draw.via(cell, M2, V2, M3, px, ys[net])
@@ -745,9 +843,34 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
         draw.via(cell, M2, V2, M3, cx, ty)
         draw.box(cell, M2, cx - WIRE / 2, min(ty, edge), cx + WIRE / 2, max(ty, edge))
         out.append((net, cx, ty))
+    # children's supply columns: on up to this block's strap and thin track
+    for net, px, py, r, width in wide_pins:
+        ty = channels[r][net][0]
+        draw.box(cell, M4, px - width / 2, py - PAD / 2, px + width / 2, ty + STRAP_WIDTH[net] / 2)
+        draw.array(cell, M3, V3, M4, px, ty, width)
+        draw.array(cell, M4, V4, M5, px, ty, width, STRAP_WIDTH[net])
+    # this block's own supply columns, and their ports
+    for net, cx in risers.items():
+        ys = sorted(tracks_y[net])
+        edge = None if net not in ports else low if south else height
+        ends = [ys[0] - STRAP_WIDTH[net] / 2, ys[-1] + STRAP_WIDTH[net] / 2] + ([] if edge is None else [edge])
+        supply_column(draw, cell, net, cx, min(ends), max(ends), ys, ys)
+        if edge is not None:
+            out.append((net, cx, ys[0] if south else ys[-1]))
     for net, xs in fixed.items():
         ys = sorted(tracks_y[net])
         for cx in xs:
+            if net in strapped:       # wide: Metal4 to the top edge, then up to a Metal2 strip column
+                width = STRIP_WIDTH[net]
+                draw.box(cell, M4, cx - width / 2, ys[0] - STRAP_WIDTH[net] / 2, cx + width / 2, height)
+                for ty in ys:
+                    draw.array(cell, M3, V3, M4, cx, ty, width)
+                    draw.array(cell, M4, V4, M5, cx, ty, width, STRAP_WIDTH[net])
+                for lower, cut, upper in ((M3, V3, M4), (M2, V2, M3)):
+                    draw.array(cell, lower, cut, upper, cx, height - 1.0, width, 2.0)
+                draw.box(cell, M2, cx - width / 2, height - 2.0, cx + width / 2, height)
+                out.append((net, cx, ys[0]))
+                continue
             # Metal4 from the lowest track to just under the top edge, then Metal2 out of the block
             top = height - 0.3
             draw.box(cell, M4, cx - WIRE / 2, ys[0] - WIRE / 2, cx + WIRE / 2, top)
@@ -757,10 +880,42 @@ def route(draw, name, items, ports, limit, fixed=None, south=False):
                 draw.via(cell, lower, cut, upper, cx, top)
             draw.box(cell, M2, cx - WIRE / 2, top, cx + WIRE / 2, height)
             out.append((net, cx, ys[0]))
-    box = [west, low if south else -1.2, max([east] + avoid) + 0.5, height]
+    # the straps, and their taps into the thin tracks (clear of every Metal4 column of another net)
+    columns_m4 = [(n, x, WIRE) for n, x in column_x.items()] + [(n, x, RISER_WIDTH[n]) for n, x in risers.items()]
+    columns_m4 += [(n, x, STRIP_WIDTH[n] if n in strapped else WIRE) for n, xs in fixed.items() for x in xs]
+    for r, channel in enumerate(channels):
+        for net, (ty, x0, x1) in channel.items():
+            columns_here = columns_m4 + [(n, x, width) for n, x, _, row_of, width in wide_pins if row_of == r]
+            x0 = min([x0] + [x - width / 2 for n, x, width in columns_here if n == net and x <= x0 + 0.001])
+            x1 = max([x1] + [x + width / 2 for n, x, width in columns_here if n == net and x >= x1 - 0.001])
+            half = STRAP_WIDTH[net] / 2
+            draw.box(cell, M5, x0 - PAD / 2, ty - half, x1 + PAD / 2, ty + half)
+            # a pin's via pad closer to a column's array than the wiring space leaves a notch: fill it
+            for _, x, width in (c for c in columns_here if c[0] == net and c[2] > WIRE):
+                for px in pads[r].get(net, ()):
+                    if width / 2 - PAD / 2 < abs(px - x) < width / 2 + PAD / 2 + 0.3:
+                        draw.box(cell, M3, min(px, x), ty - PAD / 2, max(px, x), ty + PAD / 2)
+            tap = x0 + 0.5
+            while tap < x1 - 0.5:
+                if all(abs(tap - x) >= width / 2 + 0.7 for _, x, width in columns_here) \
+                        and all(abs(tap - px) >= PAD + 0.3 for px in pads[r].get(net, ())):
+                    draw.via(cell, M3, V3, M4, tap, ty)
+                    draw.via(cell, M4, V4, M5, tap, ty)
+                    tap += TAP_PITCH
+                else:
+                    tap += 0.5
+    box = [west, low if south else -1.2, max([east] + [x + STRIP_WIDTH.get(n, 0.0) / 2
+                                                       for n, xs in fixed.items() for x in xs]) + 0.5, height]
     item = Item(cell, box, out, 1.8)
     item.local_west = own_west
+    item.wide = {x: RISER_WIDTH[n] for n, x in risers.items() if n in ports}
     return item
+
+
+def bl_order(column):
+    """Sort key of a bit-line driver: its bit within the word, then its group."""
+    group, bit = divmod(column, BITS)
+    return bit, group
 
 
 def slice_plan(wiring):
@@ -865,7 +1020,8 @@ class Builder:
         if name in self.blocks:
             return self.blocks[name]
         items = self.devices(name)
-        items.sort(key=lambda i: -math.ceil((i.box[3] - i.box[1]) / 6.0))
+        if name not in NETLIST_ORDER:
+            items.sort(key=lambda i: -math.ceil((i.box[3] - i.box[1]) / 6.0))
         ports = self.netlists[name][0]
         widest = max(i.box[2] - i.box[0] for i in items)
         area = sum((i.box[2] - i.box[0] + i.gap) * (i.box[3] - i.box[1] + 4.0) for i in items)
@@ -881,7 +1037,7 @@ class Builder:
         for limit in limits:
             trial = route(self.draw, name, items, ports, limit)
             w, h = trial.box[2] - trial.box[0], trial.box[3] - trial.box[1]
-            score = (h > BLOCK_HEIGHT_MAX, w * h)
+            score = (h > BLOCK_HEIGHT.get(name, BLOCK_HEIGHT_MAX), w * h)
             if best is None or score < best[0]:
                 best = (score, limit)
             self.layout.delete_cell(trial.cell.cell_index())
@@ -944,11 +1100,15 @@ class Builder:
                 jogs.append((net, jx, pin_y, port, k))
         edge = round(x + PITCH * 7 + 1.0, 3)
         # Common nets leave west to the strip's Metal2 columns; ROWSEL's column differs per row.
-        columns = [n for n in common if wiring[0, 0][n] != "VPP"]
+        rail = {n: wiring[0, 0][n] for n in common if wiring[0, 0][n] in ("VDD", "VSS", "VPP")}
+        columns = [n for n in common if n not in rail]
         first = -1.5 - PITCH * ROWS
         column_x = {n: round(first - PITCH * i, 3) for i, n in enumerate(columns)}
-        vpp = next(n for n in common if wiring[0, 0][n] == "VPP")
-        column_x[vpp] = round(min(column_x.values()) - VPP_STRIP_GAP, 3)
+        west = min(column_x.values())
+        for net, gap in (("VSS", 1.0), ("VDD", 1.0), ("VPP", VPP_STRIP_GAP)):
+            local = next(n for n, found in rail.items() if found == net)
+            column_x[local] = round(west - gap - STRIP_WIDTH[net] / 2, 3)
+            west = column_x[local] - STRIP_WIDTH[net] / 2
         spec = {}
         for net, pins in nets.items():
             drops = [column_x[net]] if net in column_x else []
@@ -961,13 +1121,37 @@ class Builder:
             found = db.Region(slice_cell.begin_shapes_rec(self.draw.layer(layer))).merged()
             obstacles[layer] = [(b.left / 1000, b.bottom / 1000, b.right / 1000, b.top / 1000)
                                 for b in (polygon.bbox() for polygon in found.each())]
-        track = wire_tracks(self.draw, slice_cell, spec, {net for net, *_ in jogs}, obstacles)
+        local = {found: n for n, found in rail.items()}
+        track = wire_tracks(self.draw, slice_cell, spec, {net for net, *_ in jogs}, obstacles,
+                            prefer={local[n]: y for n, y in SLICE_TRACK_Y.items()},
+                            widths={n: SLICE_TRACK_WIDTH for n in rail})
+        # wider than one cut: the drop from each rail's strip column onto its track
+        for net, found in rail.items():
+            layer, ty = track[net]
+            x, width = column_x[net], STRIP_WIDTH[found]
+            self.draw.array(slice_cell, M2, V2, M3, x, ty, width)
+            if layer == M4:
+                self.draw.array(slice_cell, M3, V3, M4, x, ty, width)
+        # Metal5 straps over the supply tracks, to the strip columns
+        for found, (y0, y1) in SLICE_STRAP.items():
+            net = local[found]
+            x, width, ty = column_x[net], STRIP_WIDTH[found], track[net][1]
+            end = max(px for px, _ in nets[net])
+            self.draw.box(slice_cell, M5, x - width / 2, y0, end + PAD / 2, y1)
+            self.draw.array(slice_cell, M4, V4, M5, x, ty, width)
+            tap = x + width / 2 + 0.5
+            while tap < end - 0.5:
+                if all(abs(tap - px) >= 0.7 for px, _ in nets[net]):
+                    self.draw.via(slice_cell, M4, V4, M5, tap, ty)
+                    tap += TAP_PITCH
+                else:
+                    tap += 0.5
         for net, jx, pin_y, _, _ in jogs:
             self.draw.via(slice_cell, M2, V2, M3, jx, pin_y)
             self.draw.box(slice_cell, M3, jx - PAD / 2, pin_y - WIRE / 2, edge, pin_y + WIRE / 2)
         self.note("compact_row_slice", edge, ROW_PITCH)
         return {"cell": slice_cell, "edge": edge, "column_x": column_x, "rowsel": rowsel, "track": track,
-                "wiring": wiring, "jogs": jogs}
+                "wiring": wiring, "jogs": jogs, "rail": rail}
 
     # --- the whole periphery ----------------------------------------------------------------------
     def periphery(self):
@@ -987,7 +1171,10 @@ class Builder:
                 raise ValueError(f"{inst}: a device at the top level has no place")
             child = self.block(model)
             rest.append((inst, child.renamed(dict(zip(self.netlists[model][0], nodes)))))
-        rest.sort(key=lambda i: (i[0].startswith("Xbl_"), int(i[0][4:]) if i[0].startswith("Xbl_") else 0))
+        # Bit-line drivers go by bit, then by group: a row then holds few bits, so it carries few
+        # BITSEL and SIN nets and its channel needs fewer tracks.
+        rest.sort(key=lambda i: (i[0].startswith("Xbl_"), bl_order(int(i[0][4:])) if i[0].startswith("Xbl_") else 0))
+        rest.sort(key=lambda i: cards[i[0]][1] != "compact_cas")    # beside the VPP column that feeds it
         items = [item for _, item in rest]
 
         bl_x = {f"BL_{g * BITS + b}": round(BL_X0 + g * WORD_PITCH + b * COLUMN_PITCH, 3)
@@ -1019,13 +1206,13 @@ class Builder:
         top.insert(db.CellInstArray(south.cell.cell_index(), db.Trans(round(x_off * 1000), round(y_off * 1000))))
         self.note("compact_south", south.box[2] - south.box[0], south.box[3] - south.box[1])
 
-        bus_y = round(y_off + south.box[1] - 4.0, 3)     # the VPP bus, under the south block's cells
+        bus_y = round(y_off + south.box[1] - 4.0 - VPP_BUS_WIDTH / 2, 3)   # the VPP bus, under the south block
         # the logic pins' edge: the access area above it still clears the bus by VPP_SPACING
-        bottom = round(bus_y - VPP_SPACING - PIN_ACCESS - 0.5, 3)
+        bottom = round(bus_y - VPP_BUS_WIDTH / 2 - VPP_SPACING - PIN_ACCESS - 0.5, 3)
         rows_top = round(ROWS * ROW_PITCH, 3)
 
-        def column(x, y0, y1):
-            draw.box(top, M2, x - WIRE / 2, y0 - WIRE / 2, x + WIRE / 2, y1 + WIRE / 2)
+        def column(x, y0, y1, width=WIRE):
+            draw.box(top, M2, x - width / 2, y0 - WIRE / 2, x + width / 2, y1 + WIRE / 2)
 
         # row slices, their interface pins and the strips
         for (r, side), wiring in sl["wiring"].items():
@@ -1050,16 +1237,17 @@ class Builder:
         for net, xs in strip.items():
             reach = round((ROWS - 1) * ROW_PITCH + low_track[net], 3)
             for x in xs:
-                column(x, SOUTH_TOP, rows_top if net in ("VDD", "VSS") else reach)
+                column(x, SOUTH_TOP, rows_top if net in ("VDD", "VSS") else reach, STRIP_WIDTH.get(net, WIRE))
         for net in ("VDD", "VSS"):
             draw.label(top, M2, net, min(strip[net]), rows_top)
         # VPP: a column in each strip, joined by a Metal3 bus, and its pin on the west edge
         vpp_reach = round((ROWS - 1) * ROW_PITCH + low_track["VPP"], 3)
         for x in vpp_x:
-            column(x, bus_y, vpp_reach)
-            draw.via(top, M2, V2, M3, x, bus_y)
-        west_edge = round(min(vpp_x) - 1.0, 3)
-        draw.box(top, M3, west_edge, bus_y - WIRE / 2, max(vpp_x) + PAD / 2, bus_y + WIRE / 2)
+            column(x, bus_y, vpp_reach, STRIP_WIDTH["VPP"])
+            draw.array(top, M2, V2, M3, x, bus_y, STRIP_WIDTH["VPP"], VPP_BUS_WIDTH)
+        west_edge = round(min(vpp_x) - STRIP_WIDTH["VPP"] / 2 - 1.0, 3)
+        draw.box(top, M3, west_edge, bus_y - VPP_BUS_WIDTH / 2, max(vpp_x) + STRIP_WIDTH["VPP"] / 2,
+                 bus_y + VPP_BUS_WIDTH / 2)
         draw.label(top, M3, "VPP", west_edge, bus_y)
         # logic pins: straight down past the bus to the south edge
         for net, cx, _ in south.pins:
