@@ -13,7 +13,9 @@ stream itself:
 - ``lvs/result.json``: the native deck's verdict is Match on every pair, the
   layout extracted 11,264 capacitors and 11,264 access devices, the reference
   CDL is what the committed schematic netlists translate to, and the digests
-  are the committed ones.
+  are the committed ones. Its circuit pairs are what the runner's reader,
+  ``native_deck.read_circuit_pairs`` (issue #1018), reads from the committed
+  cross-reference database.
 - the stream: 512 words of 22 cells; every word's plate net is one Metal1
   island that carries that word's p-well tap, its deep n-well tap and its 22
   capacitor diffusions, touches no other word's plate and does not touch the
@@ -22,9 +24,10 @@ stream itself:
   CN, sources at BL); the drawn outline and the pitch arithmetic.
 
 Offline: the record tests need only the standard library. The stream tests
-need the ``klayout`` wheel and skip without it, so run them under
-``uv run --no-project --with klayout==0.30.13 python -m unittest
-tests/test_compact_macro_array.py``. Stdlib unittest; also runs under pytest.
+and the cross-reference replay need the ``klayout`` wheel and skip without
+it, so run them under ``uv run --no-project --with klayout==0.30.13 python -m
+unittest tests/test_compact_macro_array.py``. Stdlib unittest; also runs under
+pytest.
 """
 from collections import Counter
 import contextlib
@@ -137,6 +140,14 @@ class TestNativeLvsRecord(unittest.TestCase):
             self.assertEqual(digest, sha256(NETLISTS / f"{name}.spice"), name)
         self.assertEqual(record["deck_sha256"], "09a4f1f1a6fe1fc1e4e193ae5ae1c2b1c49ba190f9e135ffd72d45c14637fde9")
 
+    @unittest.skipIf(db is None, "needs the klayout wheel")
+    def test_circuit_pairs_are_read_from_the_committed_cross_reference(self):
+        native_lvs = load("compact_native_lvs_replay", DIR / "native_lvs.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "compact_array.lvsdb"
+            path.write_bytes(gzip.decompress((DIR / "lvs" / "compact_array.lvsdb.gz").read_bytes()))
+            self.assertEqual(native_lvs.read_circuit_pairs(path), lvs_record()["circuit_pairs"])
+
     def test_reference_cdl_is_the_committed_netlists_translated(self):
         native_lvs = load("compact_native_lvs", DIR / "native_lvs.py")
         self.assertEqual(native_lvs.reference(), (DIR / "lvs" / "reference.cdl").read_text())
@@ -203,7 +214,7 @@ class TestNativeLvsRun(unittest.TestCase):
             pass
 
         with mock.patch.object(self.lvs.subprocess, "run", deck), \
-                mock.patch.object(self.lvs, "read_xref", side_effect=Read) as read, self.assertRaises(Read):
+                mock.patch.object(self.lvs, "read_circuit_pairs", side_effect=Read) as read, self.assertRaises(Read):
             self.run_main(self.tmp / "out", partial)
         self.assertEqual(read.call_args[0][0].name, "partial.lvsdb")
 
@@ -234,7 +245,7 @@ class TestNativeLvsRun(unittest.TestCase):
 
         with mock.patch.object(self.lvs.subprocess, "run", deck), \
                 mock.patch.object(self.lvs, "NETLISTS", netlists), \
-                mock.patch.object(self.lvs, "read_xref", return_value=[]), \
+                mock.patch.object(self.lvs, "read_circuit_pairs", return_value=[]), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.run_main(self.tmp / "out", layout)
         record = json.loads((self.tmp / "out" / "result.json").read_text())

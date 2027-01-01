@@ -32,18 +32,16 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from native_deck import cli_version, deck_dir, digest, open_pdks_pin, read_circuit_pairs  # noqa: E402
+
 REPO_ROOT = HERE.parents[1]
 NETLISTS = REPO_ROOT / "design" / "netlists"
 TOP = "compact_array"
 NETLIST_FILES = ("compact_cell", "compact_word", "compact_array")
-
-
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def cdl(text: str) -> str:
@@ -72,38 +70,6 @@ def reference(sources=None) -> str:
     return "".join(cdl(sources[name].decode()) for name in NETLIST_FILES)
 
 
-def read_xref(path):
-    """The verdict of every flattened-or-hierarchical circuit pair in a cross-reference database."""
-    import klayout.db as db
-
-    def circuit_name(circuit):
-        """A circuit pair's side names its circuit; some KLayout builds return the name, others the Circuit."""
-        circuit = circuit() if callable(circuit) else circuit
-        name = circuit if isinstance(circuit, str) else getattr(circuit, "name", None)
-        return name() if callable(name) else name
-
-    database = db.LayoutVsSchematic()
-    database.read(str(path))
-    xref = database.xref()
-    circuits = []
-    for circuit in xref.each_circuit_pair():
-        counts, devices = {}, Counter()
-        for category in ("device", "net", "pin"):
-            statuses = Counter()
-            for pair in getattr(xref, "each_" + category + "_pair")(circuit):
-                statuses[str(pair.status())] += 1
-                if category == "device" and pair.first():
-                    devices[pair.first().device_class().name] += 1
-            counts[category] = dict(sorted(statuses.items()))
-        pins = [[pair.first().name() if pair.first() else None, pair.second().name() if pair.second() else None]
-                for pair in xref.each_pin_pair(circuit)]
-        circuits.append({"layout": circuit_name(circuit.first()), "schematic": circuit_name(circuit.second()),
-                         "status": str(circuit.status()), "pairs": counts,
-                         "pin_name_differences": [p for p in pins if p[0] != p[1]],
-                         "layout_devices": dict(sorted(devices.items()))})
-    return circuits
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--output", type=Path, required=True)
@@ -114,7 +80,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not args.pdk_root:
         parser.error("set PDK_ROOT or pass --pdk-root")
-    native = Path(args.pdk_root).resolve() / "gf180mcuD/libs.tech/klayout/tech/lvs"
+    native = deck_dir(args.pdk_root)
     work = args.output.resolve()
     if work.exists() and any(work.iterdir()):
         # A database or log left by an earlier or interrupted run must never be read as this one's.
@@ -146,19 +112,18 @@ def main(argv=None):
     db_path = work / f"{layout.name.split('.')[0]}.lvsdb"
     if not db_path.is_file():
         raise SystemExit(f"the deck wrote no {db_path.name}; see {work / 'run.log'}")
-    circuits = read_xref(db_path)
+    circuits = read_circuit_pairs(db_path)
     top = [c for c in circuits if c["layout"] in (TOP, TOP + " ($top)") or c["schematic"] == TOP]
     matched = all(c["status"] == "Match" and not c["pin_name_differences"] for c in circuits)
     result = {
-        "open_pdks": next(line.split()[1] for line in (native.parents[3] / "SOURCES").read_text().splitlines()
-                          if line.startswith("open_pdks")),
+        "open_pdks": open_pdks_pin(native),
         "deck": "gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
         "deck_sha256": digest(native / "gf180mcu.lvs"),
         "run_mode": args.run_mode,
         "switches": "variant=D, top_lvl_pins, combine, purge, purge_nets",
         "layout_sha256": layout_sha256, "reference_cdl_sha256": hashlib.sha256(cdl_bytes).hexdigest(),
         "netlists": {name: hashlib.sha256(data).hexdigest() for name, data in sources.items()},
-        "klayout_cli": subprocess.run(["klayout", "-v"], capture_output=True, text=True).stdout.strip().split()[-1],
+        "klayout_cli": cli_version("klayout"),
         "circuit_pairs": circuits,
         "match": bool(circuits) and matched and len(top) == 1,
     }

@@ -15,6 +15,11 @@ terminal ones taking a block's device tables as arguments, and the tests here
 state what each reads from them. Issue #844: the exchange of two pin labels
 behind the three LVS controls is gds_helpers' ``swap_texts``; FaultStream
 binds each control's fault stream to the digest its evidence records.
+Issue #1018: the compact-macro array runner read every circuit pair with its
+own copy of read_xref's loop; ``read_circuit_pairs`` is the one reader, and
+read_xref its verdict on a flat run's single pair. Every committed archive is
+flat, so ReadXref builds its two-pair database in the test: a two-cell layout
+extracted and compared by the wheel alone.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -58,9 +63,61 @@ def committed_verdict(archive):
         return native_deck.read_xref(path)
 
 
+def write_hierarchical_database(path):
+    """Compare a ``top`` cell holding one ``leaf`` resistor cell with TOP and LEAF, and keep the database.
+
+    ``top`` reaches the leaf's two contacts with Metal labelled IN and OUT; the
+    schematic calls the second pin Q. Neither side is flattened, so the
+    cross-reference holds a pair for the leaf and a pair for the top.
+    """
+    layout = db.Layout()
+    layout.dbu = 0.001
+    body, contact, metal = (layout.layer(number, 0) for number in (1, 2, 3))
+    leaf, top = layout.create_cell("leaf"), layout.create_cell("top")
+    leaf.shapes(body).insert(db.Box(0, 0, 10000, 1000))
+    top.insert(db.CellInstArray(leaf.cell_index(), db.Trans()))
+    for label, x in (("IN", -1000), ("OUT", 9500)):
+        leaf.shapes(contact).insert(db.Box(x, 0, x + 1500, 1000))
+        leaf.shapes(metal).insert(db.Box(x, 0, x + 1500, 1000))
+        top.shapes(metal).insert(db.Box(x, 0, x + 1500, 2000))
+        top.shapes(metal).insert(db.Text(label, db.Trans(x + 750, 1500)))
+    lvs = db.LayoutVsSchematic(db.RecursiveShapeIterator(layout, top, []))
+    res, cut, wire = (lvs.make_layer(index, name) for index, name in ((body, "R"), (contact, "C"), (metal, "M")))
+    lvs.extract_devices(db.DeviceExtractorResistor("RES", 1000.0), {"R": res, "C": cut})
+    lvs.connect(cut)
+    lvs.connect(wire)
+    lvs.connect(cut, wire)
+    lvs.connect(wire, lvs.make_text_layer(metal, "labels"))
+    lvs.extract_netlist()
+    lvs.netlist().make_top_level_pins()
+
+    reference = db.Netlist()
+    reference.case_sensitive = False   # as the deck's SPICE reader leaves it: leaf pairs with LEAF
+    resistor = db.DeviceClassResistor()
+    resistor.name = "RES"
+    reference.add(resistor)
+    cell, block = db.Circuit(), db.Circuit()
+    cell.name, block.name = "LEAF", "TOP"
+    reference.add(cell)
+    reference.add(block)
+    device = cell.create_device(resistor, "R1")
+    device.set_parameter("R", 10000.0)
+    call = block.create_subcircuit(cell, "X1")
+    for terminal, pin in (("A", "IN"), ("B", "Q")):
+        inner, outer = cell.create_net(terminal), block.create_net(pin)
+        cell.connect_pin(cell.create_pin(terminal), inner)
+        device.connect_terminal(terminal, inner)
+        block.connect_pin(block.create_pin(pin), outer)
+        call.connect_pin(cell.pin_by_name(terminal), outer)
+    lvs.reference = reference
+    lvs.compare(db.NetlistComparer())
+    lvs.write(str(path))
+
+
 class Imports(unittest.TestCase):
     def test_module_imports_without_klayout(self):
-        """replay.py, mechanism.py and sweep/check.py declare no KLayout dependency: only read_xref may import it."""
+        """replay.py, mechanism.py and sweep/check.py declare no KLayout dependency: only the
+        cross-reference reader may import it."""
         code = ("import sys; sys.modules['klayout'] = sys.modules['klayout.db'] = None; "
                 f"sys.path.insert(0, {str(LAYOUT)!r}); import native_deck")
         result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
@@ -448,6 +505,24 @@ class CdlLine(unittest.TestCase):
                                  cdl.read_text())
 
 
+class ReadXrefCardinality(unittest.TestCase):
+    def test_flat_verdict_counts_the_circuit_pairs_before_it_reads_one(self):
+        """Needs no wheel: this cross-reference records what is asked of it, and a database
+        with no pair or with two is rejected on the count alone."""
+        for count in (0, 2):
+            fake, package = types.ModuleType("klayout.db"), types.ModuleType("klayout")
+            fake.LayoutVsSchematic = mock.Mock()
+            package.db = fake
+            xref = fake.LayoutVsSchematic.return_value.xref.return_value
+            circuits = [mock.Mock() for _ in range(count)]
+            xref.each_circuit_pair.return_value = iter(circuits)
+            with self.subTest(pairs=count), mock.patch.dict(sys.modules, {"klayout": package, "klayout.db": fake}):
+                with self.assertRaisesRegex(ValueError, "Expected exactly one flattened circuit pair"):
+                    native_deck.read_xref("unread.lvsdb")
+                self.assertEqual(xref.mock_calls, [mock.call.each_circuit_pair()])
+                self.assertEqual([circuit.mock_calls for circuit in circuits], [[]] * count)
+
+
 @unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
 class ReadXref(unittest.TestCase):
     def test_addressed_array_archive_strictly_matches_its_committed_verdict(self):
@@ -467,6 +542,23 @@ class ReadXref(unittest.TestCase):
                 self.assertEqual(result["circuit"], circuit)
                 self.assertEqual(result["strict_match"], strict)
                 self.assertEqual(result, {key: cases[case][key] for key in VERDICT})
+
+    def test_hierarchical_database_gives_a_row_per_circuit_pair_and_no_flat_verdict(self):
+        """Each pair is read on its own, in KLayout's order: the leaf's device and its unnamed
+        extracted pins stay on the leaf's row, the renamed top-level pin on the top's."""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "top.lvsdb"
+            write_hierarchical_database(path)
+            rows = native_deck.read_circuit_pairs(path)
+            with self.assertRaisesRegex(ValueError, "Expected exactly one flattened circuit pair"):
+                native_deck.read_xref(path)
+        self.assertEqual(rows, [
+            {"layout": "leaf", "schematic": "LEAF", "status": "Match",
+             "pairs": {"device": {"Match": 1}, "net": {"MatchWithWarning": 2}, "pin": {"Match": 2}},
+             "pin_name_differences": [["", "A"], ["", "B"]], "layout_devices": {"RES": 1}},
+            {"layout": "top", "schematic": "TOP", "status": "Match",
+             "pairs": {"device": {}, "net": {"Match": 2}, "pin": {"Match": 2}},
+             "pin_name_differences": [["OUT", "Q"]], "layout_devices": {}}])
 
 
 @unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
