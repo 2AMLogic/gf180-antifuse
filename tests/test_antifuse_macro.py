@@ -389,6 +389,73 @@ class TestAntifuseMacro(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cannot express CDL card"):
             reference(self.cdl_text.replace(" R=7500 ", " R=750 "))
 
+    def test_lvs_rejects_an_enable_swap_inside_the_exported_legs(self) -> None:
+        """``klt lvs`` of the committed stream's legs block: seconds, not the full macro's minutes."""
+        _, ver = self._load_tools()
+        fingers = ver._finger_counts(
+            "array_32x32", mviews.default_legs_1k_spice(), mviews.default_array_32x32_spice()
+        )
+        pins = ver._cdl_subckts(self.cdl_text)["demo_legs"][0]
+
+        def legs_lvs(cdl_text: str) -> dict:
+            with tempfile.TemporaryDirectory() as tmp:
+                ref = Path(tmp) / "legs.spice"
+                ref.write_text(ver._build_klt_lvs_spice(cdl_text, "demo_legs", fingers))
+                request = {
+                    "layout": {
+                        "file": str(MACRO_DIR / "antifuse_macro.gds"),
+                        "deck": "gf180mcu",
+                        "top": "demo_legs",
+                        "deck_options": {"poly_res": "1k"},
+                        "pin_source_cells": ["demo_legs"],
+                        "declared_pins": pins,
+                        "label_layers": {"metal2": [42, 10]},
+                    },
+                    "reference": {
+                        "netlist": str(ref),
+                        "top": "demo_legs",
+                        "form": "subckt-call",
+                        "deck": "gf180mcu",
+                        "device_map": {"ppolyf_u_1k_6p0": {"kind": "resistor", "class": "ppolyf_u_1k"}},
+                    },
+                    "options": {
+                        "flatten_layout": True,
+                        "flatten_reference": True,
+                        "combine_devices": False,
+                        "anchor_top_level_pins": True,
+                        "strict_top_level_pin_count": True,
+                    },
+                }
+                return ver._exec_klt_lvs_req(Path(tmp), "legs.json", request, "demo_legs")
+
+        self.assertEqual(legs_lvs(self.cdl_text)["status"], "match")
+        good, bad = "XPG PROG_EN READ_EN ", "XPG READ_EN PROG_EN "
+        self.assertIn(good, self.cdl_text)
+        with self.assertRaises(ver.LvsMismatch):
+            legs_lvs(self.cdl_text.replace(good, bad))
+
+    def test_reference_finger_counts_match_the_drawn_pass_gate(self) -> None:
+        """Only the compact selectors fold ``pg_n06``; ``demo_top`` places the unfolded cell."""
+        _, ver = self._load_tools()
+        import klayout.db as db
+
+        drawn = {}
+        for variant, gds in (
+            ("array_32x32", MACRO_DIR / "antifuse_macro.gds"),
+            ("demo_top", ROOT / "layout/array_3x3/array_3x3.gds"),
+        ):
+            ly = db.Layout()
+            ly.read(str(gds))
+            poly, comp = (
+                db.Region(ly.cell("pg_n06").begin_shapes_rec(ly.layer(n, 0))) for n in (30, 22)
+            )
+            drawn[variant] = (poly & comp).merged().count()
+        drawn["region_i"] = drawn["array_32x32"]  # same compact selector (region_i_macro.py)
+        self.assertEqual(drawn, {"array_32x32": 2, "region_i": 2, "demo_top": 1})
+        for variant, count in drawn.items():
+            counts = ver._finger_counts(variant, mviews.default_legs_1k_spice())
+            self.assertEqual(counts.get(("pg_n06", "MM1"), 1), count, variant)
+
 
 if __name__ == "__main__":
     unittest.main()

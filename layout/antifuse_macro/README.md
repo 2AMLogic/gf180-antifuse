@@ -174,7 +174,9 @@ the controls.
 The `klt lvs` reference is built from the exported `antifuse_macro.cdl`: every
 instance and device of every subcircuit under the top cell, so an edit inside an
 exported body is compared against the layout. Native CDL states total transistor
-width only, so the finger counts (`nf`) alone come from the SPICE sources.
+width only, so the finger counts (`nf`) alone come from elsewhere: the SPICE
+sources, plus the two fingers of `pg_n06` in `array_32x32` and `region_i`, whose
+compact selectors fold it (`demo_top` places the unfolded cell).
 
 These runs are long. On the fleet, run one shard per variant from a commit:
 
