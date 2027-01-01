@@ -6,9 +6,11 @@ entry (issue #1033). Regeneration is compared with the selected revision everywh
 replay the delivered macro need its bytes, which a store-held revision yields only on a
 broker-connected runner.
 """
+import contextlib
 import gzip
 import hashlib
 import importlib
+import io
 import json
 import os
 import re
@@ -26,7 +28,7 @@ BLOCK = Path(__file__).resolve().parents[1] / "layout" / "compact_macro"
 sys.path.insert(0, str(BLOCK.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import delivery  # noqa: E402
-from layout_delivery_fixture import FAKE_KLT, MACRO, PERIPHERY, Tree  # noqa: E402
+from layout_delivery_fixture import FAKE_KLT, MACRO, PERIPHERY, MixedCheckout, Tree  # noqa: E402
 
 
 def load(name):
@@ -103,13 +105,13 @@ class Stream(unittest.TestCase):
             self.assertFalse(self.generate.drift(name, data), name)
 
     def test_a_store_held_periphery_is_the_assembly_input(self):
-        """Fixture: today's periphery bytes, delivered to a stand-in store and selected from it.
+        """Fixture: the selected periphery's bytes, delivered to a stand-in store and selected from it.
 
         The assembly then reads them through ``klt artifact get``, and a failed or corrupted fetch
         stops it, although the tracked gzip of the same layout is still in the checkout. With no
         broker it regenerates the periphery, and assembles only from the selected revision."""
         self.assertIs(self.generate.delivery, delivery)
-        stream = delivery.delivered_bytes(PERIPHERY)
+        stream = delivery.delivered_bytes(PERIPHERY, rebuild=self.generate.interface.rebuilt)
         pins = self.generate.block_pins()[2:]
         tree = Tree(self)
         self.assertEqual(tree.deliver(PERIPHERY, stream), "store")
@@ -146,6 +148,26 @@ class Stream(unittest.TestCase):
                 with mock.patch.object(interface, "rebuilt", return_value=stream[:-1] + b"\1"), \
                         self.assertRaisesRegex(delivery.Mismatch, "the rebuilt stream"):
                     self.generate.assemble()
+
+    def test_the_assembly_test_holds_once_the_periphery_is_store_held(self):
+        """The test above, run without a broker in a checkout where the periphery has left Git."""
+        stream = delivery.delivered_bytes(PERIPHERY, rebuild=self.generate.interface.rebuilt)
+        mixed = MixedCheckout(self, PERIPHERY, stream)
+        code, output = mixed.run("test_compact_macro_assembly.Stream."
+                                 "test_a_store_held_periphery_is_the_assembly_input")
+        self.assertEqual(code, 0, output)
+        self.assertRegex(output, r"Ran 1 test in .*\n\nOK\n")           # run, and not skipped
+
+    def test_check_is_only_of_the_delivered_stream(self):
+        """--check with another stream, or a control, would skip the record: it is refused, unmeasured."""
+        tracked = str(BLOCK / "compact_macro.gds.gz")
+        for extra in (["--gds", tracked], ["--control", "open", "--output", "unwritten.gds.gz"]):
+            with self.subTest(extra=extra[0]), mock.patch.object(self.connectivity, "measure") as measure, \
+                    mock.patch.object(self.connectivity, "write_control") as control, \
+                    contextlib.redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit) as stop:
+                self.connectivity.main(["--check", *extra])
+            self.assertEqual((stop.exception.code, measure.called, control.called), (2, False, False))
+            self.assertIn("neither --gds nor --control", error.getvalue())
 
     @delivered_macro
     def test_delivered_stream_is_connected(self):

@@ -24,7 +24,7 @@ Each stored revision has its own manifest, `<id>-<UTC time>-<commit>.manifest.js
 
 ## Delivering a new revision
 
-A writer aimed at the layout's own place in the tree delivers. A writer aimed anywhere else writes scratch and uploads nothing, whatever the size.
+A writer aimed at the layout's own place in the tree delivers. A writer aimed anywhere else writes scratch and uploads nothing, whatever the size. A writer aimed at another layout's place is refused. The density fill also takes `--deliver`, which delivers the stream it wrote to scratch.
 
 | Layout | Delivers | Scratch |
 |---|---|---|
@@ -37,7 +37,7 @@ A delivery has three outcomes:
 
 - `unchanged`: the stream is the selected revision already.
 - `git`: the stream is at most 5,000,000 bytes, so the tracked file is written and the selection pins it.
-- `store`: the stream is one byte or more over. `klt artifact put` stores the uncompressed GDS, the manifest and summary are written, and the selection moves to them. The tracked file is left exactly as it was. Without a broker, or if the broker refuses, nothing in the tree changes.
+- `store`: the stream is one byte or more over. `klt artifact put` stores the uncompressed GDS, the manifest and summary are written, and the selection moves to them. The tracked file is left exactly as it was. Without a broker, or if the broker refuses, nothing in the tree changes. If two deliveries would use the same manifest name, one completes and the other is refused; run the refused one again.
 
 The compact macro reads the periphery as an input through the same selection, so either can move to the store without the other. `macro_manifest.json` records the periphery input under its tracked path or its entry name, with the uncompressed SHA-256 in both cases.
 
@@ -52,7 +52,7 @@ python3 -I scripts/check_artifact_manifests.py
 python3 -I -m unittest discover -s tests -p 'test_layout_delivery.py'
 ```
 
-`check` fails on a tracked layout over the limit (measured uncompressed), a layout under another wrapper or in parts, a Git LFS filter or pointer, and any record that does not cite the selected revision. Records cite the uncompressed SHA-256. The DRC and LVS records of a tracked gzip cite the gzip they read, and those historical digests stay as they are. For a store-held GDS the same records cite the entry's own SHA-256.
+`check` fails on a tracked layout over the limit (measured uncompressed), a layout under another wrapper or in parts, a Git LFS filter or pointer, and any record that does not cite the selected revision. A layout is any file named `.gds`, `.gds2`, `.gdsii`, `.oas` or `.oasis`, in any case, gzipped or not. A name that goes on after that in any other way is taken as a wrapper or a part, except a `.sha256` checksum. Every place where a record file cites the revision is listed under the layout's `records`. Records cite the uncompressed SHA-256, and the size where they give one. The DRC and LVS records of a tracked gzip cite the gzip they read, and those historical digests stay as they are. For a store-held GDS the same records cite the entry's own SHA-256.
 
 Each generator's `--check` compares a regenerated stream with the selection. A tracked revision is compared as before: byte for byte, with `cmp` for the density fill and the hierarchy comparison for the antifuse macro. A store-held revision is compared by SHA-256 and size with its manifest entry, which needs neither the store nor the file:
 
@@ -67,7 +67,7 @@ The compact macro is assembled from the periphery, so regenerating it needs the 
 ```bash
 python3 -I layout/delivery.py custody                       # see Custody
 python3 -I layout/delivery.py fetch layout/compact_macro/compact_macro.gds -o "$work/delivered.gds"
-uv run --no-project --script layout/compact_macro/connectivity.py --check     # also refuses its three controls
+uv run --no-project --script layout/compact_macro/connectivity.py --check     # also refuses its three controls; takes no --gds
 uv run --no-project --script layout/compact_macro/check.py --check
 uv run --no-project --script layout/compact_macro_periphery/measure.py --check
 uv run --no-project --script layout/compact_macro_periphery/interface.py --check

@@ -1,11 +1,14 @@
 """A scratch checkout and a stand-in ``klt`` for the layout delivery tests (issue #1033).
 
 Not a test module. ``Tree`` is a git checkout whose four layouts are tracked at ``OLD`` with records
-that cite it, beside a directory that fake_klt.py serves as the artifact store.
+that cite it, beside a directory that fake_klt.py serves as the artifact store. ``MixedCheckout`` is a
+copy of this repository's own layouts and tests after one layout has moved to that store.
 """
 import gzip
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,7 +89,8 @@ class Tree:
             *path, last = [key.replace("{stream}", sel.stream) for key in item["field"]]
             for key in path:
                 at = at.setdefault(key, {})
-            at[last] = item.get("prefix", "") + (as_read if item["digest"] == "as_read" else sel.sha256)
+            value = {"as_read": as_read, "gds": sel.sha256, "size": sel.size}[item["digest"]]
+            at[last] = item["prefix"] + value if item.get("prefix") else value
             self.write_json(item["file"], doc)
 
     def deliver(self, name, data, **kwargs):
@@ -111,3 +115,56 @@ class Tree:
         doc = json.loads(sel.manifest.read_text())
         change(doc["entries"])
         sel.manifest.write_text(json.dumps(doc, indent=1) + "\n")
+
+
+class MixedCheckout(Tree):
+    """This repository as the change that first delivers ``name`` through the store would leave it.
+
+    The layout's own bytes (``data``, uncompressed) are the stored revision, its tracked file is gone,
+    its records and README cite the revision, and the other three layouts are still tracked. ``run``
+    runs this repository's own tests in it as hosted CI does, with no broker."""
+
+    PARTS = ("layout", "manifests/artifacts", "design", "tests", "scripts")
+
+    def __init__(self, case, name, data):
+        holder = tempfile.TemporaryDirectory()
+        case.addCleanup(holder.cleanup)
+        self.root, self.store, self.log = (Path(holder.name) / part for part in ("tree", "store", "log"))
+        self.store.mkdir()
+        self.env = {"KLT_ARTIFACT_BROKER": "http://broker.invalid", "FAKE_KLT_STORE": str(self.store),
+                    "FAKE_KLT_LOG": str(self.log), "PATH": "/usr/bin:/bin"}
+        listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", *self.PARTS], check=True,
+                                capture_output=True, text=True).stdout.split("\0")
+        for rel in filter(None, listed):
+            if (ROOT / rel).is_file():
+                (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / rel, self.root / rel)
+        self.git("init", "-q")
+        self.commit("the checkout before the delivery")
+        spec = delivery.load(self.root)["layouts"][name]
+        if spec["selected"]["source"] == "git":
+            stream_before = spec["tracked"]
+            delivery.pin(self.root, name, {"source": "git", "sha256": sha(OLD), "size": len(OLD)})
+            assert self.deliver(name, data) == "store"
+            (self.root / stream_before).unlink()
+            self.cite(name)
+            for item in spec["records"]:             # a record keyed by the stream's path has a new key
+                if "{stream}" in item["field"]:
+                    doc = self.read_json(item["file"])
+                    at = doc
+                    for key in item["field"][:-1]:
+                        at = at[key]
+                    at.pop(stream_before)
+                    (self.root / item["file"]).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+            url = delivery.selected(name, self.root).summary["public_asset"]["url"]
+            with (self.root / spec["readme"]).open("a") as readme:
+                readme.write(f"\n[GDS]({url}), uncompressed SHA-256 `{sha(data)}`\n")
+            self.commit("the first store delivery")
+
+    def run(self, *tests, python=(sys.executable,)):
+        """The finished unittest run of ``tests`` (``module.Class[.method]``), and what it printed."""
+        env = {key: value for key, value in os.environ.items()
+               if key not in (delivery.BROKER_ENV, delivery.KLT_ENV) and not key.startswith("FAKE_KLT")}
+        done = subprocess.run([*python, "-m", "unittest", "-v", *(f"tests.{test}" for test in tests)],
+                              cwd=self.root, env=env, capture_output=True, text=True)
+        return done.returncode, done.stdout + done.stderr

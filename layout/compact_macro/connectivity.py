@@ -4,13 +4,14 @@
 # ///
 """Check the array interface and the VB return on the delivered filled stream (issue #934).
 
-    layout/compact_macro/connectivity.py [--check] [--gds STREAM.gds.gz]
+    layout/compact_macro/connectivity.py [--check | --gds STREAM.gds.gz]
     layout/compact_macro/connectivity.py --control open|short|no-vb-strap --output STREAM.gds.gz
 
 The stream is the selected revision of ``layout/delivered.json`` (a tracked
 file, or an artifact-store entry fetched with ``klt artifact get``), read as
-shipped: nothing is added to it. ``--gds`` measures another stream instead and
-records nothing. Metal1 to Metal5 are
+shipped: nothing is added to it. ``--check`` refuses the three controls and
+compares the record. ``--gds`` measures another stream instead, without the
+controls or the record, so ``--check`` does not take it. Metal1 to Metal5 are
 extracted through their vias, **dummy fill included**, so a fill square that
 bridged two nets would show. Probe points come from the labels of the two
 committed block streams (shifted by the manifest's array origin), because the
@@ -190,6 +191,8 @@ def main(argv=None):
     parser.add_argument("--control", choices=CONTROLS)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
+    if args.check and (args.gds or args.control):
+        parser.error("--check is of the delivered stream and its record: it takes neither --gds nor --control")
     if args.control:
         if not args.output:
             parser.error("--control needs --output")

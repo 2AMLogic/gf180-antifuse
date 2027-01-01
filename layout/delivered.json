@@ -14,11 +14,15 @@
    "previews": [],
    "records": [
     {"file": "layout/array_32x32/density/evidence.json", "field": ["delivered_gds_sha256"], "digest": "gds"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["uncompressed_bytes"], "digest": "size"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["native_drc", "provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
+    {"file": "layout/array_32x32/density/evidence.json", "field": ["native_lvs", "source_gds_sha256"], "digest": "gds"},
     {"file": "layout/array_32x32/density/evidence.json", "field": ["native_lvs", "tested_gds_sha256"], "digest": "gds"},
     {"file": "layout/array_32x32/density/evidence.json", "field": ["native_drc_replay", "input_sha256"], "digest": "gds"},
     {"file": "layout/array_32x32/density/native-drc.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
     {"file": "layout/array_32x32/density/curated-drc.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
-    {"file": "layout/array_32x32/density/curated-lvs.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"}
+    {"file": "layout/array_32x32/density/curated-lvs.json.gz", "field": ["provenance", "input", "content_hash"], "digest": "gds", "prefix": "sha256:"},
+    {"file": "layout/array_32x32/density/curated-lvs.json.gz", "field": ["environment", "layout_sha256"], "digest": "gds"}
    ],
    "selected": {"source": "git", "sha256": "a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec", "size": 39099792}
   },

@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import contextlib
 import datetime
+import fcntl
 import gzip
 import hashlib
 import json
@@ -45,9 +47,12 @@ MANIFESTS = "manifests/artifacts"
 BROKER_ENV = "KLT_ARTIFACT_BROKER"
 KLT_ENV = "LAYOUT_DELIVERY_KLT"            # e.g. "uvx --from klayout-tools==X.Y.Z klt"
 RELEASES = "https://github.com/2AMLogic/gf180-antifuse/releases/download/"
-WHOLE = re.compile(r"\.(gds|oas)(\.gz)?$")
-# A layout under another wrapper, or cut into parts: neither is a way past the limit.
-REPACKED = re.compile(r"\.(gds|gds2|gdsii|oas|oasis)(\.gz)?\.(xz|bz2|zst|zip|7z|lz4|br|Z|tar|tgz|part[-_.]?\w*|\d{1,4}|[a-z]{2})$")
+# A file name that is a layout: any usual extension, in any case, gzipped or not.
+EXTENSION = r"\.(gds|gds2|gdsii|oas|oasis)"
+WHOLE = re.compile(EXTENSION + r"(\.gz)?$", re.I)
+# Anything else after the extension is another wrapper or a part (``split`` takes any suffix, of any
+# length): neither is a way past the limit. Only a checksum beside a layout is not one.
+REPACKED = re.compile(EXTENSION + r"(?!.*\.sha256$).+$", re.I)
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 NEEDS_BROKER = "the delivered stream is held in the artifact store: runs on a broker-connected runner"
 SUMMARY_KEYS = {"schema", "manifest", "name", "sha256", "size", "media_type", "design_revision", "tree_clean",
@@ -276,22 +281,20 @@ def delivered_bytes(name: str, root: Path | None = None, *, klt=None, env=None, 
     return data
 
 
-_FETCHED: dict[tuple[str, str], Path] = {}
-
-
 def delivered_path(name: str, root: Path | None = None, *, klt=None, env=None, rebuild=None) -> Path:
-    """A file holding the delivered revision: the tracked file (gzipped or not), or the fetched GDS."""
+    """A file holding the delivered revision: the tracked file (gzipped or not), or the fetched GDS.
+
+    A fetched GDS is written anew for each call, from the bytes verified in that call. A file handed
+    out earlier may have been changed since, so it is never handed out again."""
     sel = selected(name, root)
     data = delivered_bytes(name, root, klt=klt, env=env, rebuild=rebuild)
     if not sel.stored:
         return sel.tracked
-    key = (str(sel.manifest), sel.sha256)
-    if key not in _FETCHED or not _FETCHED[key].is_file():
-        scratch = Path(tempfile.mkdtemp(prefix="delivered-"))
-        atexit.register(shutil.rmtree, scratch, ignore_errors=True)
-        _FETCHED[key] = scratch / Path(name).name
-        _FETCHED[key].write_bytes(data)
-    return _FETCHED[key]
+    scratch = Path(tempfile.mkdtemp(prefix="delivered-"))
+    atexit.register(shutil.rmtree, scratch, ignore_errors=True)
+    path = scratch / Path(name).name
+    path.write_bytes(data)
+    return path
 
 
 def is_delivered(name: str, data: bytes, root: Path | None = None) -> bool:
@@ -344,10 +347,49 @@ def pdk_pin(root: Path) -> dict:
     return {"open_pdks": re.search(r'^PINNED_OPEN_PDKS="([0-9a-f]{40})"', text, re.M).group(1)}
 
 
+@contextlib.contextmanager
+def locked(root: Path):
+    """One writer of the tree at a time. The lock is on the directory itself and leaves no file."""
+    held = os.open((root / SELECTION).parent, os.O_RDONLY)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(held)
+
+
+def replace(path: Path, data: bytes) -> None:
+    """Write ``path`` whole or leave it as it was."""
+    handle, staged = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+        os.chmod(staged, 0o644)
+        os.replace(staged, path)
+    except BaseException:
+        os.unlink(staged)
+        raise
+
+
+def create(files: dict[Path, bytes]) -> None:
+    """Create every file, or none of them. A file that exists is never written to."""
+    made = []
+    try:
+        for path, data in files.items():
+            with path.open("xb") as out:
+                made.append(path)
+                out.write(data)
+    except BaseException:
+        for path in made:
+            path.unlink()
+        raise
+
+
 def pin(root: Path, name: str, pick: dict) -> None:
+    """Select ``pick``. The caller holds the lock, so no other delivery's selection is lost."""
     doc = load(root)
     doc["layouts"][name]["selected"] = pick
-    (root / SELECTION).write_text(json.dumps(doc, indent=1) + "\n")
+    replace(root / SELECTION, (json.dumps(doc, indent=1) + "\n").encode())
 
 
 def asset_url(stem: str, name: str) -> str:
@@ -362,7 +404,8 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
     ``unchanged``: it already is the selected revision. ``git``: at or under the limit as produced,
     so the tracked file is written. ``store``: over the limit, so the bytes go to the artifact store
     with a new manifest and summary, and the tracked file is left exactly as it was. A store delivery
-    that cannot complete writes nothing in the tree.
+    that cannot complete writes nothing in the tree. Of two deliveries that would use the same
+    manifest name, one completes and the other is refused.
     """
     root = Path(root or ROOT)
     sel = selected(name, root)
@@ -371,8 +414,9 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
         return "unchanged"
     if route(len(data)) == "git":
         home = root / sel.spec["tracked"]
-        home.write_bytes(gzip.compress(data, mtime=0) if home.suffix == ".gz" else data)
-        pin(root, name, {"source": "git", "sha256": digest, "size": len(data)})
+        with locked(root):
+            replace(home, gzip.compress(data, mtime=0) if home.suffix == ".gz" else data)
+            pin(root, name, {"source": "git", "sha256": digest, "size": len(data)})
         return "git"
     env = broker_env(sel, env, DeliveryError)
     commit = git(root, "rev-parse", "HEAD").strip()
@@ -380,8 +424,9 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
     stem = f"{sel.spec['id']}-{stamp}-{commit[:7]}"
     manifest = root / MANIFESTS / f"{stem}.manifest.json"
     summary = summary_path(manifest)
+    taken = f"{name}: {manifest.name} or its summary exists. Manifests are append-only, one per revision"
     if manifest.exists() or summary.exists():
-        raise DeliveryError(f"{name}: {manifest.name} exists. Manifests are append-only, one per revision")
+        raise DeliveryError(taken)
     with tempfile.TemporaryDirectory(prefix="deliver-") as tmp:
         staged, draft = Path(tmp) / Path(name).name, Path(tmp) / manifest.name
         staged.write_bytes(data)
@@ -403,11 +448,23 @@ def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | N
             "checks": [{"record": item["file"], "field": item["field"]} for item in sel.spec["records"]],
             "public_asset": {"url": asset_url(stem, name), "compression": "gzip", "sha256": digest},
         }
-        shutil.move(str(draft), manifest)
-    summary.write_text(json.dumps(record, indent=1) + "\n")
-    pin(root, name, {"source": "store", "manifest": f"{MANIFESTS}/{manifest.name}", "sha256": digest,
-                     "size": len(data)})
-    selected(name, root)
+        summary_path(draft).write_text(json.dumps(record, indent=1) + "\n")
+        summary_for(draft, entry)
+        pair = {summary: summary_path(draft).read_bytes(), manifest: draft.read_bytes()}
+    # Only a validated pair reaches the tree. Another delivery may have taken the name during the
+    # upload: creating the files is what reserves it, and the one that comes second is refused.
+    with locked(root):
+        try:
+            create(pair)
+        except FileExistsError as error:
+            raise DeliveryError(taken) from error
+        try:
+            pin(root, name, {"source": "store", "manifest": f"{MANIFESTS}/{manifest.name}", "sha256": digest,
+                             "size": len(data)})
+        except BaseException:
+            for path in pair:
+                path.unlink()
+            raise
     return "store"
 
 
@@ -416,14 +473,19 @@ def write(name: str, data: bytes, dest: Path, *, command: str, tools: dict, root
     """Write one produced GDS where a writer was asked to put it.
 
     Anywhere but the layout's own place in the tree is scratch: the bytes are written (gzipped when
-    ``dest`` ends in ``.gz``) and nothing is uploaded. The layout's own place is a delivery."""
+    ``dest`` ends in ``.gz``) and nothing is uploaded. The layout's own place is a delivery, and
+    another layout's place is refused."""
     root = Path(root or ROOT)
-    spec = load(root)["layouts"][name]
     dest = Path(dest)
-    if dest.resolve() not in ((root / spec["tracked"]).resolve(), (root / name).resolve()):
-        dest.write_bytes(gzip.compress(data, mtime=0) if dest.suffix == ".gz" else data)
-        return "scratch"
-    return deliver(name, data, command=command, tools=tools, root=root, klt=klt, env=env)
+    places = {(root / rel).resolve(): other for other, spec in load(root)["layouts"].items()
+              for rel in (other, spec["tracked"])}
+    aimed = places.get(dest.resolve())
+    if aimed == name:
+        return deliver(name, data, command=command, tools=tools, root=root, klt=klt, env=env)
+    if aimed:
+        raise DeliveryError(f"{name}: {dest} is where {aimed} is delivered")
+    dest.write_bytes(gzip.compress(data, mtime=0) if dest.suffix == ".gz" else data)
+    return "scratch"
 
 
 # --- hosted checks --------------------------------------------------------------------------------
@@ -440,9 +502,10 @@ def check_records(name: str, root: Path | None = None) -> list[str]:
     store selection, the delivered file.
 
     ``gds`` records cite the uncompressed SHA-256. ``as_read`` records cite the input as the check
-    read it: for a tracked gzip that is the historical gzip digest, for a stored GDS the entry's own."""
+    read it: for a tracked gzip that is the historical gzip digest, for a stored GDS the entry's own.
+    ``size`` records cite the uncompressed size."""
     sel = selected(name, root)
-    want = {"gds": sel.sha256, "as_read": sel.sha256}
+    want = {"gds": sel.sha256, "as_read": sel.sha256, "size": sel.size}
     if not sel.stored:
         if not sel.tracked.is_file():
             return [f"{name}: the selected tracked file {sel.stream} is absent"]
@@ -460,7 +523,9 @@ def check_records(name: str, root: Path | None = None) -> list[str]:
         except (OSError, ValueError, KeyError, TypeError, EOFError) as error:
             problems.append(f"{name}: {where} cannot be read ({error!r})")
             continue
-        expected = item.get("prefix", "") + want[item["digest"]]
+        expected = want[item["digest"]]
+        if item.get("prefix"):
+            expected = item["prefix"] + expected
         if got != expected:
             problems.append(f"{name}: {where} is {got}, the selected {sel.source} revision is {expected}")
     return problems

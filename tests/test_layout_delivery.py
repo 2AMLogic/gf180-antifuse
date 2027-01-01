@@ -11,6 +11,8 @@ import importlib.util
 import io
 import json
 import sys
+import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -22,7 +24,18 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import check_artifact_manifests as cam  # noqa: E402
 import delivery  # noqa: E402
-from layout_delivery_fixture import FAKE_KLT, MACRO, OLD, PERIPHERY, Tree, sha, stream  # noqa: E402
+from layout_delivery_fixture import FAKE_KLT, MACRO, OLD, PERIPHERY, MixedCheckout, Tree, sha, stream  # noqa: E402
+
+
+DENSITY = "layout/array_32x32/density/array_32x32.gds"
+# The layouts over the limit that were in Git on 2027-01-01, at their uncompressed SHA-256 on that day.
+PINNED = {
+    "layout/antifuse_macro/antifuse_macro.gds": "67695923e06bd5c1bee34e08e556b36fffbff0451ff8f785ae4776fe484f0278",
+    "layout/array_32x32/density/array_32x32.gds.gz": "a264fc6d555dc470fa89b643e83116a61f8fbd443cf2bccb77b233cadfc454ec",
+    "layout/compact_macro/compact_macro.gds.gz": "9800a9aa99a68b380634a656eca23f98d6ae64f4771609fbe29b7481814c45e2",
+    "layout/compact_macro_periphery/compact_periphery.gds.gz":
+        "bd96627ad1fd81ed103c29681f3ec0c87a5a1de75a35abcc4b0244d710ec1d34",
+}
 
 
 def cli(*argv):
@@ -83,6 +96,31 @@ class NewDeliveries(unittest.TestCase):
             self.assertEqual(len([line for line in problems if f"/{rel}:" in line]), 1, (rel, problems))
         self.assertEqual(len(problems), 7)
 
+    def test_every_name_of_an_oversize_layout_is_refused(self):
+        """Any usual extension in any case, and ``split`` parts whatever their suffix."""
+        data = stream(delivery.LIMIT_BYTES + 1)
+        whole = {"new.GDS.gz": gzip.compress(data), "new.gds.GZ": gzip.compress(data), "new.gdsii": data,
+                 "new.gds2": data, "new.Gds": data, "new.OASIS": data, "new.oas.gz": gzip.compress(data)}
+        parts = ["new.gds.aaa", "new.gds.aab", "new.gds.gz.aaaa", "new.gdsaa", "new.gdsii.gz-00", "new.GDS.part",
+                 "new.gds.00001", "new.gds.gz.gz", "new.OAS.ZIP", "parts.gds.d/x"]
+        new = self.tree.root / "layout/new"
+        for name, held in {**whole, **{part: b"part" for part in parts}}.items():
+            (new / name).parent.mkdir(parents=True)
+            (new / name).write_bytes(held)
+            self.tree.git("add", "-A")
+            problems = delivery.check_policy(self.tree.root)
+            self.tree.git("rm", "-rfq", "layout/new")
+            with self.subTest(name=name):
+                self.assertEqual([line.split(": ")[0] for line in problems], [f"layout/new/{name}"])
+
+    def test_names_that_are_not_an_oversize_layout_are_accepted(self):
+        new = self.tree.root / "layout/new"
+        new.mkdir()
+        for name in ("small.GDS", "small.gdsii", "top.gds.lvs.sha256", "gds_helpers.py", "gds.md", "new.cdl"):
+            (new / name).write_bytes(b"small")
+        self.tree.commit("other files")
+        self.assertEqual(delivery.check_policy(self.tree.root), [])
+
     def test_only_the_pinned_bytes_of_an_existing_layout_are_kept(self):
         data = stream(delivery.LIMIT_BYTES + 1)
         rel = "layout/compact_macro_periphery/compact_periphery.gds.gz"
@@ -123,6 +161,68 @@ class NewDeliveries(unittest.TestCase):
         again = delivery.write(PERIPHERY, data, self.tracked, command="generate.py", tools={"klayout": "x"},
                                root=self.tree.root, klt=FAKE_KLT, env={"PATH": "/usr/bin:/bin"})
         self.assertEqual((again, len(self.tree.manifests())), ("unchanged", 1))
+
+    def test_a_writer_aimed_at_another_layout_s_place_is_refused(self):
+        other = self.tree.root / "layout/compact_macro/compact_macro.gds.gz"
+        before = other.read_bytes()
+        for place in (other, self.tree.root / MACRO):
+            with self.assertRaisesRegex(delivery.DeliveryError, "is where layout/compact_macro/"):
+                delivery.write(PERIPHERY, b"small", place, command="generate.py", tools={"klayout": "x"},
+                               root=self.tree.root, klt=FAKE_KLT, env=self.tree.env)
+        self.assertEqual((other.read_bytes(), (self.tree.root / MACRO).exists()), (before, False))
+
+    def together(self, *deliveries):
+        """Run the deliveries in threads that all finish their upload before any goes on. What each did."""
+        uploaded, entry_for, outcomes = threading.Barrier(len(deliveries), timeout=60), delivery.entry_for, {}
+
+        def wait(*args):
+            entry = entry_for(*args)
+            uploaded.wait()
+            return entry
+
+        def run(name, data):
+            try:
+                outcomes[data] = self.tree.deliver(name, data, now=datetime.datetime(2027, 6, 1))
+            except delivery.DeliveryError as error:
+                outcomes[data] = error
+
+        replace = delivery.replace
+        slow = lambda path, data: (time.sleep(0.2), replace(path, data))  # noqa: E731  (between its read and write)
+        with mock.patch.object(delivery, "entry_for", wait), mock.patch.object(delivery, "replace", slow):
+            threads = [threading.Thread(target=run, args=each) for each in deliveries]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        return [outcomes[data] for _, data in deliveries]
+
+    def test_two_deliveries_of_one_name_leave_one_whole_revision(self):
+        streams = [stream(delivery.LIMIT_BYTES + 1, fill) for fill in (b"\x01", b"\x02")]
+        outcomes = self.together(*((PERIPHERY, data) for data in streams))
+        self.assertEqual(sorted(str(done) == "store" for done in outcomes), [False, True], outcomes)
+        refused = next(done for done in outcomes if done != "store")
+        self.assertRegex(str(refused), "append-only")
+        kept = sha(streams[outcomes.index("store")])
+        self.assertEqual(delivery.selected(PERIPHERY, self.tree.root).sha256, kept)
+        (manifest,) = self.tree.manifests()                      # the winner's pair, and no part of the other
+        self.assertEqual([entry["sha256"] for entry in json.loads(manifest.read_text())["entries"]], [kept])
+        self.assertEqual(sorted(path.name for path in manifest.parent.iterdir()),
+                         sorted([manifest.name, delivery.summary_path(manifest).name]))
+
+    def test_deliveries_of_two_layouts_keep_both_selections(self):
+        streams = {PERIPHERY: stream(delivery.LIMIT_BYTES + 1, b"\x01"), MACRO: stream(delivery.LIMIT_BYTES + 1, b"\x02")}
+        self.assertEqual(self.together(*streams.items()), ["store", "store"])
+        for name, data in streams.items():
+            self.assertEqual(delivery.selected(name, self.tree.root).sha256, sha(data))
+
+    def test_a_selection_that_cannot_be_written_leaves_nothing(self):
+        selection = (self.tree.root / delivery.SELECTION).read_bytes()
+        with mock.patch.object(delivery.os, "replace", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.tree.deliver(PERIPHERY, stream(delivery.LIMIT_BYTES + 1))
+        self.assertEqual(list((self.tree.root / delivery.MANIFESTS).iterdir()), [])
+        self.assertEqual((self.tree.root / delivery.SELECTION).read_bytes(), selection)
+        self.assertEqual([path.name for path in (self.tree.root / "layout").iterdir() if path.is_file()],
+                         ["delivered.json"])
 
 
 class Writers(unittest.TestCase):
@@ -208,15 +308,29 @@ class Writers(unittest.TestCase):
         source = self.scratch / "unfilled.gds"
         source.write_bytes(b"unfilled")
 
-        def build(*extra):
-            argv = ["build.py", "--input", str(source), "--output", str(self.scratch / "filled.gds"),
+        def build(*extra, output=self.scratch / "filled.gds"):
+            argv = ["build.py", "--input", str(source), "--output", str(output),
                     "--fill-script", str(source), *extra]
             fill = types.SimpleNamespace(run=lambda *args, **kwargs: None)      # the fill generator itself
             with mock.patch.object(sys, "argv", argv), mock.patch.object(writer, "subprocess", fill):
                 writer.main()
             return self.scratch / "filled.gds"
 
-        self.assert_delivered("layout/array_32x32/density/array_32x32.gds", lambda: build("--deliver"), build)
+        # Aimed at the layout's own place, with --deliver or not, the tracked gzip is never written over.
+        home = self.tree.root / "layout/array_32x32/density"
+        before = (home / "array_32x32.gds.gz").read_bytes()
+        for place in ("array_32x32.gds.gz", "array_32x32.gds"):
+            for extra in ((), ("--deliver",)):
+                with self.subTest(place=place, extra=extra), self.broker(False), \
+                        self.assertRaisesRegex(SystemExit, "NOT DELIVERED"):
+                    build(*extra, output=home / place)
+                self.assertEqual((home / "array_32x32.gds.gz").read_bytes(), before)
+                self.assertFalse((home / "array_32x32.gds").exists())
+        self.assert_delivered(DENSITY, lambda: build("--deliver"), build)
+        with self.broker(), contextlib.redirect_stdout(io.StringIO()) as report:
+            build(output=home / "array_32x32.gds.gz")
+        self.assertIn("unchanged", report.getvalue())
+        self.assertEqual((home / "array_32x32.gds.gz").read_bytes(), before)
 
     def test_antifuse_macro(self):
         writer = self.load("layout/antifuse_macro/generate.py")
@@ -345,12 +459,33 @@ class ReproducibilityAndRecords(unittest.TestCase):
                     at = doc
                     for key in item["field"][:-1]:
                         at = at[key.replace("{stream}", sel.stream)]
-                    at[item["field"][-1].replace("{stream}", sel.stream)] = item.get("prefix", "") + sha(OLD)
+                    last = item["field"][-1].replace("{stream}", sel.stream)
+                    at[last] = sel.size + 1 if item["digest"] == "size" else item.get("prefix", "") + sha(OLD)
                     self.tree.write_json(item["file"], doc)
                     problems = delivery.check_records(name, self.tree.root)
                     self.assertEqual(len(problems), 1, problems)
                     self.assertIn(item["file"], problems[0])
                     (self.tree.root / item["file"]).write_bytes(kept)
+
+    def test_each_citation_in_the_density_evidence_is_bound_alone(self):
+        evidence = "layout/array_32x32/density/evidence.json"
+        kept = self.tree.read_json(evidence)
+        for field, wrong in ((("uncompressed_bytes",), len(self.streams[DENSITY]) + 1),
+                             (("delivered_gds_sha256",), "0" * 64),
+                             (("native_drc", "provenance", "input", "content_hash"), "sha256:" + "0" * 64),
+                             (("native_drc_replay", "input_sha256"), "0" * 64),
+                             (("native_lvs", "source_gds_sha256"), "0" * 64),
+                             (("native_lvs", "tested_gds_sha256"), "0" * 64)):
+            doc = at = json.loads(json.dumps(kept))
+            for key in field[:-1]:
+                at = at[key]
+            self.assertIn(field[-1], at)
+            at[field[-1]] = wrong
+            self.tree.write_json(evidence, doc)
+            problems = delivery.check_records(DENSITY, self.tree.root)
+            with self.subTest(field=field):
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(f"{evidence} {'/'.join(field)} is ", problems[0])
 
     def test_the_command_line_compares_a_regenerated_file(self):
         rebuilt = self.tree.root.parent / "rebuilt.gds"
@@ -375,7 +510,28 @@ class ReproducibilityAndRecords(unittest.TestCase):
 class TodaysTree(unittest.TestCase):
     def test_every_selection_policy_and_record_holds(self):
         self.assertEqual(delivery.check(), [])
-        self.assertEqual({delivery.selected(name).source for name in delivery.names()}, {"git"})
+
+    def test_every_citation_in_a_record_file_is_checked(self):
+        """A record file may cite the revision more than once. Each citation, by digest or size, is
+        listed in layout/delivered.json, so that none of them can contradict the selection."""
+        def leaves(value, at=()):
+            if isinstance(value, (dict, list)):
+                for key, inner in value.items() if isinstance(value, dict) else enumerate(value):
+                    yield from leaves(inner, (*at, key))
+            else:
+                yield at, value
+
+        for name in delivery.names():
+            sel = delivery.selected(name)
+            digests = {sel.sha256} if sel.stored else {sel.sha256, sha(sel.tracked.read_bytes())}
+            for file in {item["file"] for item in sel.spec["records"]}:
+                raw = (ROOT / file).read_bytes()
+                cited = {at for at, value in leaves(json.loads(delivery.unwrapped(raw)))
+                         if value == sel.size or str(value).removeprefix("sha256:") in digests}
+                listed = {tuple(key.replace("{stream}", sel.stream) for key in item["field"])
+                          for item in sel.spec["records"] if item["file"] == file}
+                with self.subTest(file=file):
+                    self.assertEqual(cited, listed)
 
     def test_git_revisions_keep_their_gzip_digests(self):
         for name, record, key in ((MACRO, "layout/compact_macro/drc/drc.json", "input_sha256"),
@@ -383,16 +539,42 @@ class TodaysTree(unittest.TestCase):
                                   (PERIPHERY, "layout/compact_macro_periphery/lvs/result.json", "layout_sha256")):
             sel = delivery.selected(name)
             cited = json.loads((ROOT / record).read_text())[key]
+            if sel.stored:                                  # no gzip: the deck read the GDS itself
+                self.assertEqual(cited, sel.sha256)
+                continue
             self.assertEqual(cited, sha(sel.tracked.read_bytes()))
             self.assertNotEqual(cited, sel.sha256)
 
-    def test_the_four_layouts_over_the_limit_are_the_pinned_ones(self):
+    def test_only_the_four_layouts_of_2027_01_01_are_kept_over_the_limit(self):
+        """Whatever is selected now: the exceptions never grow or change, and each covers only its bytes."""
         kept = json.loads((ROOT / delivery.SELECTION).read_text())["grandfathered"]
-        self.assertEqual(sorted(kept), sorted(delivery.selected(name).stream for name in delivery.names()))
-        for name in delivery.names():
-            sel = delivery.selected(name)
-            self.assertGreater(sel.size, delivery.LIMIT_BYTES)
-            self.assertEqual(kept[sel.stream], sel.sha256)
+        self.assertLessEqual(kept.items(), PINNED.items())
+        for rel in kept:
+            if (ROOT / rel).is_file():
+                data = delivery.unwrapped((ROOT / rel).read_bytes())
+                self.assertTrue(len(data) <= delivery.LIMIT_BYTES or sha(data) == PINNED[rel], rel)
+        for sel in map(delivery.selected, delivery.names()):
+            if not sel.stored and sel.size > delivery.LIMIT_BYTES:
+                self.assertEqual(kept[sel.stream], sel.sha256)
+
+
+class MixedCheckoutTests(unittest.TestCase):
+    """The change that first moves a layout to the store: the periphery's own bytes are the stored
+    revision, its tracked file is gone, and the other three are tracked. This repository's record
+    tests then run as they are, with no broker and no store."""
+
+    def test_the_record_tests_hold_once_a_layout_is_store_held(self):
+        if delivery.selected(PERIPHERY).stored:
+            self.skipTest("this checkout is a mixed one: its own run is the test")
+        mixed = MixedCheckout(self, PERIPHERY, delivery.delivered_bytes(PERIPHERY))
+        self.assertEqual({delivery.selected(name, mixed.root).source for name in delivery.names()}, {"git", "store"})
+        self.assertFalse((mixed.root / "layout/compact_macro_periphery/compact_periphery.gds.gz").exists())
+        code, output = mixed.run("test_layout_delivery.TodaysTree", "test_compact_macro_assembly.Records",
+                                 "test_compact_macro_periphery_layout.PeripheryLayoutRecords",
+                                 "test_array_density.ArrayDensityTest")
+        self.assertEqual(code, 0, output)
+        self.assertIn("test_every_selection_policy_and_record_holds", output)
+        self.assertNotIn("skipped", output)
 
 
 class Custody(unittest.TestCase):
@@ -477,6 +659,16 @@ class DeliveredBytes(unittest.TestCase):
         path = self.read(delivery.delivered_path)
         self.assertEqual((path.name, path.read_bytes()), ("compact_periphery.gds", self.data))
         self.assertNotEqual(path, self.tree.root / self.sel.spec["tracked"])
+
+    def test_a_fetched_file_changed_since_is_not_handed_out_again(self):
+        first = self.read(delivery.delivered_path)
+        first.write_bytes(self.data[:-1] + b"\x01")
+        again = self.read(delivery.delivered_path)
+        self.assertNotEqual(again, first)
+        self.assertEqual(again.read_bytes(), self.data)
+        rebuilt = delivery.delivered_path(PERIPHERY, self.tree.root, env={"PATH": "/usr/bin:/bin"},
+                                          rebuild=lambda: self.data)
+        self.assertEqual(rebuilt.read_bytes(), self.data)
 
     def test_a_git_revision_is_read_from_its_tracked_file_and_re_hashed(self):
         tracked = self.tree.root / "layout/compact_macro/compact_macro.gds.gz"
