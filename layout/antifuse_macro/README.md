@@ -183,7 +183,7 @@ python3 <2am>/infra/aws/repo-script-submit.py --source-dir . \
     --shard-output 0:layout/antifuse_macro/lvs_evidence/array_32x32.json \
     --shard-output 1:layout/antifuse_macro/lvs_evidence/region_i.json \
     --shard-output 2:layout/antifuse_macro/lvs_evidence/demo_top.json \
-    --pip uv --wait-for-capacity 600
+    --pip uv --needs pdk:gf180mcuD --wait-for-capacity 600
 ```
 
 ### Results per variant
