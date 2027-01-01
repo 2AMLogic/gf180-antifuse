@@ -1,12 +1,16 @@
 """Offline checks for the compact macro periphery and top (issue #932)."""
 
+import contextlib
 import copy
+import gzip
+import io
 import json
 import math
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -161,7 +165,7 @@ class Design(unittest.TestCase):
 
     def test_a_drifted_netlist_does_not_consume_the_record_id(self):
         warning = "committed netlists changed since the run: ['x.spice']"
-        with mock.patch.object(record, "load", return_value=({}, {}, [], [warning])), \
+        with mock.patch.object(record, "load", return_value=({}, [], [warning])), \
                 mock.patch.object(record, "render", return_value=""), \
                 mock.patch.object(record.report, "write_once") as write, \
                 mock.patch.object(sys, "argv", ["record.py", "x", "--publish"]):
@@ -399,11 +403,11 @@ class Record(unittest.TestCase):
         prov = {"run": "x", "backend": "batch", "klt": "k", "revision": "r" * 40, "driver": "d" * 64, "dirty": False,
                 "processes": ["typical"], "models": {}, "netlists": {}, "supplies": bench.SUPPLIES,
                 "temperatures_c": [27, 125], "variant_dir": VARIANT}
-        text = record.render(prov, {}, rows, [])
+        text = record.render(prov, rows, [])
         self.assertIn("| pass | 2 |", text)
         over = [{**r, "status": "over"} if "values" in r else r for r in rows]
         self.assertIn("0 of %d planned corners pass every check. The claims below are not established." % len(over),
-                      record.render(prov, {}, over, []))
+                      record.render(prov, over, []))
         self.assertIn("| `t_RD` read 1 | 1.50 | ff 125 °C 3.6/8.75 V | 3.00 | typical 27 °C 3.3/8.5 V |", text)
         self.assertIn("| typical 27 °C 3/8.09 V | missing |", text)
         self.assertIn("| `t_REL`, PROG fall to `BUSY` low | 2.60 |", text)
@@ -411,9 +415,64 @@ class Record(unittest.TestCase):
         self.assertIn("| Tightest pair |", text)
         self.assertNotIn("Supersedes", text)
         self.assertNotIn("rebuilt", text)
-        noted = record.render({**prov, "supersedes": "`old`.", "reconstructed": True}, {}, rows, [])
+        noted = record.render({**prov, "supersedes": "`old`.", "reconstructed": True}, rows, [])
         self.assertIn("Supersedes `old`.", noted)
         self.assertIn("`provenance.json` was rebuilt on the collecting host", noted)
+
+    def test_the_reducer_releases_each_parsed_report_once_it_is_decoded(self):
+        _, _, values = passing_values()
+        processes, temps = ["typical", "ff", "ss"], [27]
+        stamps = {"remote": {"worker_environment": {"pdk_stamp_comparison": {"status": "match"}},
+                             "models_lib_comparison": {"status": "match"}}}
+        prov = {"run": "x", "backend": "batch", "klt": "k", "revision": "r" * 40, "driver": "d" * 64, "dirty": False,
+                "processes": processes, "models": {}, "netlists": {}, "supplies": bench.SUPPLIES,
+                "temperatures_c": temps, "variant_dir": VARIANT}
+        live, held = [], []                         # the parsed reports not yet released; their count when sampled
+
+        class Report(dict):
+            """A parsed report that says when it is released."""
+
+            def __init__(self, data):
+                super().__init__(data)
+                live.append(None)
+
+            def __del__(self):
+                live.pop()
+
+        read_json, render = record.read_json, record.render
+
+        def read(path):
+            data = read_json(path)
+            if path.name != "report.json.gz":
+                return data
+            held.append(len(live))                  # the reports still held as this one arrives
+            return Report(data)
+
+        def rendering(*args):
+            held.append(len(live))                  # and the ones held through rendering
+            return render(*args)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for process in processes:
+                directory = Path(tmp) / ".work" / "x" / f"top-{process}"
+                directory.mkdir(parents=True)
+                _, staged, _ = bench.deck(process, VARIANT, "batch", temps, max_workers=bench.BATCH_WORKERS)
+                (directory / "request.json").write_text(json.dumps(staged))
+                with gzip.open(directory / "report.json.gz", "wt") as fh:
+                    json.dump({"corners": [corner(process, t, vdd, vpp, values) for t in temps
+                                           for vdd, vpp in bench.SUPPLIES], "environment": stamps}, fh)
+            (Path(tmp) / ".work" / "x" / "provenance.json").write_text(json.dumps(prov))
+            output = io.StringIO()
+            with mock.patch.object(record, "HERE", Path(tmp)), mock.patch.object(record, "read_json", read), \
+                    mock.patch.object(record, "render", rendering), \
+                    mock.patch.object(sys, "argv", ["record.py", "x"]), contextlib.redirect_stdout(output):
+                code = record.main()
+        text = output.getvalue()
+        self.assertEqual(code, 0, text)
+        self.assertEqual(held, [0, 0, 0, 0])        # three reports read, then the render
+        self.assertIn("15 of 15 planned corners pass every check.", text)
+        for process in processes:
+            self.assertIn(f"| {process} 27 °C 3.3/8.5 V | pass | 3.00 | 3.00 | 2.60 | 500 | 330 |", text)
 
     def test_record_says_when_the_committed_netlists_changed(self):
         request, limits, values = passing_values()
@@ -422,7 +481,7 @@ class Record(unittest.TestCase):
         prov = {"run": "x", "backend": "batch", "klt": "k", "revision": "r" * 40, "driver": "d" * 64, "dirty": True,
                 "processes": ["typical"], "models": {}, "netlists": {}, "supplies": bench.SUPPLIES,
                 "temperatures_c": [27], "variant_dir": VARIANT}
-        text = record.render(prov, {}, rows, ["committed netlists changed since the run: ['compact_control.spice']"])
+        text = record.render(prov, rows, ["committed netlists changed since the run: ['compact_control.spice']"])
         self.assertIn("**changed since**", text)
         self.assertIn("the tree was dirty", text)
 
