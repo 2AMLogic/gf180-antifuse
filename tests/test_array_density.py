@@ -4,11 +4,16 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+import sys
 import unittest
 
 
 ARRAY = Path(__file__).resolve().parents[1] / "layout/array_32x32"
 FILLED = ARRAY / "density"
+sys.path.insert(0, str(ARRAY.parent))
+import delivery  # noqa: E402
+
+DELIVERED = "layout/array_32x32/density/array_32x32.gds"
 
 
 def read_report(name):
@@ -23,12 +28,18 @@ class ArrayDensityTest(unittest.TestCase):
             sha256((ARRAY / "baseline/array_32x32.gds").read_bytes()).hexdigest(),
             evidence["input_gds_sha256"],
         )
-        with gzip.open(FILLED / "array_32x32.gds.gz", "rb") as stream:
-            digest = sha256()
-            while chunk := stream.read(1024 * 1024):
-                digest.update(chunk)
-        layout = digest.hexdigest()
+        # The selected revision of layout/delivered.json. A tracked stream is hashed here; a revision
+        # held in the artifact store is its manifest entry's SHA-256, and no byte of it is read.
+        revision = delivery.selected(DELIVERED)
+        layout = revision.sha256
+        if not revision.stored:
+            with gzip.open(revision.tracked, "rb") as stream:
+                digest = sha256()
+                while chunk := stream.read(1024 * 1024):
+                    digest.update(chunk)
+            self.assertEqual(digest.hexdigest(), layout)
         self.assertEqual(layout, evidence["delivered_gds_sha256"])
+        self.assertEqual(delivery.check_records(DELIVERED), [])
         native = read_report("native-drc.json.gz")
         curated = read_report("curated-drc.json.gz")
         lvs = read_report("curated-lvs.json.gz")

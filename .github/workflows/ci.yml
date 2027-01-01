@@ -73,6 +73,9 @@ jobs:
       - name: Check repository and signoff evidence
         run: |
           npm run check:ci
+          # The public copy of every layout held in the artifact store (none yet): downloaded from its
+          # release asset and compared, uncompressed, with its manifest entry. See layout/DELIVERY.md.
+          python3 -I layout/delivery.py verify-asset
           ./signoff/verify.sh
 
       - name: Run the KLayout-dependent layout tests under the pinned wheel
@@ -85,7 +88,10 @@ jobs:
             tests/test_compact_macro_array.py \
             tests/test_compact_macro_periphery_interface.py tests/test_compact_macro_assembly.py \
             tests/test_antifuse_macro.py 2>&1 | tee "$log"
-          if grep -qE '\.\.\.\s*skipped' "$log"; then
+          # The one skip allowed: a test of delivered bytes whose layout is held in the artifact
+          # store, which only a broker-connected runner can read (layout/DELIVERY.md).
+          skipped="$(grep -E '\.\.\.\s*skipped' "$log" | grep -v 'held in the artifact store' || true)"
+          if [ -n "$skipped" ]; then
             echo "::error::a KLayout-dependent test was skipped under the pinned wheel" >&2
             exit 1
           fi
@@ -115,7 +121,13 @@ jobs:
           uv run --no-project --script layout/array_32x32/attest.py --check
           uv run --no-project --script layout/array_32x32/check.py
           uv run --no-project --script layout/array_32x32/density/build.py --output "$RUNNER_TEMP/filled-array.gds"
-          gzip -dc layout/array_32x32/density/array_32x32.gds.gz | cmp - "$RUNNER_TEMP/filled-array.gds"
+          # A tracked revision is compared byte for byte. Either kind is compared by SHA-256 and size
+          # with the selection, which for a store-held revision needs neither the store nor a file.
+          filled=layout/array_32x32/density/array_32x32.gds
+          if [ "$(python3 -I layout/delivery.py source "$filled")" = git ]; then
+            gzip -dc "$filled.gz" | cmp - "$RUNNER_TEMP/filled-array.gds"
+          fi
+          python3 -I layout/delivery.py compare "$filled" "$RUNNER_TEMP/filled-array.gds"
           python layout/array_addressing/check_shifter.py --smoke \
             --native-cir layout/array_addressing/ls_hv10/native.cir \
             --output "$RUNNER_TEMP/shifter.csv"

@@ -106,6 +106,8 @@ table that the placed GDS, the reference CDL and the `klt lvs` reference read;
 | `antifuse_macro.cdl` | Native GF180D CDL reference netlist matching all 25 macro ports in exact order. |
 | `macro_manifest.json` | Machine-readable record of macro dimensions, sub-block bboxes, per-master cell counts, 25-pin coordinates, and view SHA-256 digests. |
 
+The delivered stream is the revision selected in [`layout/delivered.json`](../delivered.json), today the tracked file linked in the table. A later revision over 5 MB as produced is held in the artifact store and published as a release asset ([delivery rules](../DELIVERY.md)).
+
 ## 25-pin perimeter table
 
 All `Metal4` vertical pins sit on exact `0.560 µm` OpenROAD vertical routing

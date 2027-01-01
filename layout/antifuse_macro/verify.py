@@ -29,6 +29,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -882,11 +883,29 @@ def write_evidence(vdir: Path, variant: str, result: dict) -> None:
     (EVIDENCE_DIR / f"{variant}.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
 
 
+def delivered_views(tmp: Path) -> Path:
+    """A directory holding the delivered default variant: its stream beside the committed views.
+
+    A tracked stream is checked where it is. A store-held one is fetched with ``klt artifact get``
+    and placed beside copies of the committed views. The stream is re-hashed against the selection
+    either way, and a failure stops the run: regenerating would not show which bytes were delivered.
+    """
+    stream = gen.delivery.delivered_path(gen.NAME)
+    if not gen.delivery.selected(gen.NAME).stored:
+        return stream.parent
+    vdir = tmp / "delivered"
+    vdir.mkdir()
+    for name in (*(f"{mcfg.MACRO_NAME}.{suffix}" for suffix in ("lef", "v", "lib", "cdl")), "macro_manifest.json"):
+        shutil.copy(HERE / name, vdir / name)
+    shutil.copy(stream, vdir / f"{mcfg.MACRO_NAME}.gds")
+    return vdir
+
+
 def verify_variant(variant: str, *, skip_lvs: bool = False, controls: bool = False, record: bool = False) -> dict:
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
-        if variant == mcfg.DEFAULT_VARIANT and (HERE / f"{mcfg.MACRO_NAME}.gds").exists():
-            vdir = HERE
+        if variant == mcfg.DEFAULT_VARIANT:
+            vdir = delivered_views(tmp)
             if variant == "array_32x32":
                 array_ref_text = mviews.default_array_32x32_spice()
             elif variant == "demo_top":

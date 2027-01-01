@@ -7,14 +7,14 @@
     layout/compact_macro_periphery/measure.py [--check]
 
 Writes ``measurements.json`` beside this file; ``--check`` compares it with a
-fresh measurement instead. Everything is read from
-``compact_periphery.gds.gz``: a block's area is the bounding box of its cell
+fresh measurement instead. Everything is read from the delivered stream (the
+tracked ``compact_periphery.gds.gz``, or the artifact-store entry selected in
+``layout/delivered.json``): a block's area is the bounding box of its cell
 times the number of times the stream places it.
 """
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import json
 import math
@@ -26,8 +26,11 @@ from pathlib import Path
 import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import delivery  # noqa: E402
+
 NETLISTS = HERE.parents[1] / "design" / "netlists"
-GDS = HERE / "compact_periphery.gds.gz"
+NAME = "layout/compact_macro_periphery/compact_periphery.gds"
 ROW_PITCH, WEST_EDGE, EAST_EDGE, BL_Y = 25.3, -11.5, 1198.5, -2.9     # generate.py
 ARRAY_BOX = (-8.46, -3.36, 1195.41, 1619.45)
 BASELINE = {"width_um": 4670.5, "height_um": 5615.95, "area_um2": 26229294.5}      # PR #997
@@ -48,11 +51,12 @@ NETLIST_NAMES = ("compact_periphery", "compact_word_driver", "compact_bl_driver"
                  "cm_nand3", "cm_nor2", "cm_nor4", "cm_slew", "cm_tg", "cm_tgw", "cm_winv")
 
 
-def load(path=GDS):
+def load(data=None):
+    """A layout of the delivered stream, or of the uncompressed ``data``."""
     layout = db.Layout()
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "in.gds"
-        raw.write_bytes(gzip.decompress(Path(path).read_bytes()))
+        raw.write_bytes(delivery.delivered_bytes(NAME) if data is None else data)
         layout.read(str(raw))
     return layout
 
@@ -125,7 +129,8 @@ def regions(layout, placed):
 
 
 def measure():
-    layout = load()
+    delivered = delivery.delivered_bytes(NAME)
+    layout = load(delivered)
     placed = placements(layout)
     blocks = {}
     for name in (n for group in GROUPS.values() for n in group):
@@ -147,7 +152,7 @@ def measure():
         return {"pin": name, "distance_um": round(math.dist((vx, vy), found[name]), 3)}
 
     return {
-        "gds_sha256": hashlib.sha256(gzip.decompress(GDS.read_bytes())).hexdigest(),
+        "gds_sha256": hashlib.sha256(delivered).hexdigest(),
         "netlists_sha256": {n: hashlib.sha256((NETLISTS / f"{n}.spice").read_bytes()).hexdigest()
                             for n in NETLIST_NAMES},
         "outline": {"width_um": width, "height_um": height, "area_um2": outline,

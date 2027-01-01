@@ -16,6 +16,7 @@ for _p in (str(ROOT / "layout"), str(STANDALONE), str(MACRO_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import delivery  # noqa: E402
 import macro_config as mcfg  # noqa: E402
 import macro_views as mviews  # noqa: E402
 
@@ -154,7 +155,12 @@ class TestAntifuseMacro(unittest.TestCase):
                 ["pre_a2_reference_lvs", "tie_removed_lvs", "tie_removed_probe"],
             )
             if variant == mcfg.DEFAULT_VARIANT:
-                self.assertEqual(record["macro_gds_sha256"], _sha256(MACRO_DIR / "antifuse_macro.gds"))
+                # The selected revision: a tracked stream is hashed, a store entry is its own SHA-256.
+                revision = delivery.selected("layout/antifuse_macro/antifuse_macro.gds")
+                if not revision.stored:
+                    self.assertEqual(_sha256(revision.tracked), revision.sha256)
+                self.assertEqual(record["macro_gds_sha256"], revision.sha256)
+                self.assertEqual(delivery.check_records(revision.name), [])
                 self.assertEqual(record["macro_cdl_sha256"], _sha256(MACRO_DIR / "antifuse_macro.cdl"))
 
     def test_all_variants_share_identical_outline_and_pin_geometries(self) -> None:
@@ -220,7 +226,7 @@ class TestAntifuseMacro(unittest.TestCase):
             return
         if not hasattr(db, "Layout"):
             return
-        gds_path = MACRO_DIR / "antifuse_macro.gds"
+        gds_path = self.delivered_gds()
         self.assertTrue(gds_path.exists())
         ly = db.Layout()
         ly.read(str(gds_path))
@@ -266,6 +272,14 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertTrue(rec["summary"]["shifter_all_switched"])
         self.assertEqual(rec["summary"]["shifter_total_runs"], 108)
         self.assertEqual(rec["summary"]["recommended_dc_vddh_ii_max_v"], 6.0)
+
+    def delivered_gds(self) -> Path:
+        """The delivered stream, re-hashed against its selection: the tracked file, or the store entry
+        fetched with ``klt artifact get``. Where a store-held stream cannot be read, the test is skipped."""
+        name = "layout/antifuse_macro/antifuse_macro.gds"
+        if not delivery.readable(name):
+            self.skipTest(delivery.NEEDS_BROKER)
+        return delivery.delivered_path(name)
 
     def _load_tools(self):
         """Load ``generate.py`` and ``verify.py``; skip without the pinned wheels."""
@@ -403,7 +417,7 @@ class TestAntifuseMacro(unittest.TestCase):
                 ref.write_text(ver._build_klt_lvs_spice(cdl_text, "demo_legs", fingers))
                 request = {
                     "layout": {
-                        "file": str(MACRO_DIR / "antifuse_macro.gds"),
+                        "file": str(self.delivered_gds()),
                         "deck": "gf180mcu",
                         "top": "demo_legs",
                         "deck_options": {"poly_res": "1k"},
@@ -441,7 +455,7 @@ class TestAntifuseMacro(unittest.TestCase):
 
         drawn = {}
         for variant, gds in (
-            ("array_32x32", MACRO_DIR / "antifuse_macro.gds"),
+            ("array_32x32", self.delivered_gds()),
             ("demo_top", ROOT / "layout/array_3x3/array_3x3.gds"),
         ):
             ly = db.Layout()

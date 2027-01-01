@@ -1,0 +1,618 @@
+#!/usr/bin/env python3
+"""Where each large layout's delivered revision lives: a tracked file, or an object in the artifact store.
+
+``layout/delivered.json`` selects one revision per layout. A ``git`` selection
+pins the uncompressed SHA-256 of a tracked file. A ``store`` selection names one
+manifest under ``manifests/artifacts/`` whose single entry for the layout's path
+carries the uncompressed size and SHA-256. Every writer, record test and replay
+asks this module which bytes are delivered, so neither a stale tracked copy
+nor a regenerated stream that differs can stand in for a store-held revision.
+
+    python3 -I layout/delivery.py check                    # hosted: policy, selections, records
+    python3 -I layout/delivery.py compare NAME FILE        # hosted: a regenerated GDS against the selection
+    python3 -I layout/delivery.py verify-asset [NAME FILE] # hosted: the public release copy
+    python3 -I layout/delivery.py custody [NAME ...]       # broker: klt artifact verify reports ok for it
+    python3 -I layout/delivery.py fetch NAME -o FILE       # broker: klt artifact get, re-hashed
+
+Standard library only. See layout/DELIVERY.md.
+"""
+from __future__ import annotations
+
+import argparse
+import atexit
+import datetime
+import gzip
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+# The fleet limit for a generated file as produced, effective 2027-01-01: 5 MB, read as decimal
+# megabytes. A repository may only lower it, and this one sets no lower limit.
+LIMIT_BYTES = 5_000_000
+MEDIA_TYPE = "application/x-gdsii"
+SELECTION = "layout/delivered.json"
+MANIFESTS = "manifests/artifacts"
+BROKER_ENV = "KLT_ARTIFACT_BROKER"
+KLT_ENV = "LAYOUT_DELIVERY_KLT"            # e.g. "uvx --from klayout-tools==X.Y.Z klt"
+RELEASES = "https://github.com/2AMLogic/gf180-antifuse/releases/download/"
+WHOLE = re.compile(r"\.(gds|oas)(\.gz)?$")
+# A layout under another wrapper, or cut into parts: neither is a way past the limit.
+REPACKED = re.compile(r"\.(gds|gds2|gdsii|oas|oasis)(\.gz)?\.(xz|bz2|zst|zip|7z|lz4|br|Z|tar|tgz|part[-_.]?\w*|\d{1,4}|[a-z]{2})$")
+LFS_POINTER = b"version https://git-lfs.github.com/spec/"
+NEEDS_BROKER = "the delivered stream is held in the artifact store: runs on a broker-connected runner"
+SUMMARY_KEYS = {"schema", "manifest", "name", "sha256", "size", "media_type", "design_revision", "tree_clean",
+                "tools", "pdk", "command", "checks", "public_asset"}
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+
+class DeliveryError(Exception):
+    """The selected revision cannot be established. Nothing else is used in its place."""
+
+
+class SelectionError(DeliveryError):
+    """The selection, its manifest entry or its summary is missing, ambiguous, misplaced or stale."""
+
+
+class Mismatch(DeliveryError):
+    """Some bytes are not the selected revision."""
+
+
+class FetchError(DeliveryError):
+    """The delivered bytes could not be read back."""
+
+
+class CustodyError(DeliveryError):
+    """The broker-backed verify did not report ``ok`` for this exact output."""
+
+
+@dataclass(frozen=True)
+class Selected:
+    name: str                 # the path the GDS has, or would have had, in the tree
+    source: str               # "git" or "store"
+    sha256: str               # of the uncompressed GDS
+    size: int                 # of the uncompressed GDS
+    root: Path
+    spec: dict
+    tracked: Path | None = None       # git: the tracked file
+    manifest: Path | None = None      # store: the revision's manifest
+    entry: dict | None = None
+    summary: dict | None = None
+
+    @property
+    def stored(self) -> bool:
+        return self.source == "store"
+
+    @property
+    def stream(self) -> str:
+        """The path records use for this revision: the tracked file, or the entry name."""
+        return self.name if self.stored else str(self.tracked.relative_to(self.root))
+
+    def require(self, data: bytes, what: str = "the regenerated GDS") -> None:
+        """Refuse ``data`` unless it is this revision, by SHA-256 and size. Needs neither store nor file."""
+        got = sha256(data)
+        if (got, len(data)) != (self.sha256, self.size):
+            raise Mismatch(f"{self.name}: {what} is sha256 {got} ({len(data)} bytes); the selected "
+                           f"{self.source} revision is {self.sha256} ({self.size} bytes)")
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def route(size: int) -> str:
+    """Where a newly produced GDS of ``size`` bytes, as produced, is delivered."""
+    return "git" if size <= LIMIT_BYTES else "store"
+
+
+def unwrapped(data: bytes) -> bytes:
+    """The stream as produced: gzip wrappers removed, however many there are."""
+    while data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    return data
+
+
+def load(root: Path | None = None) -> dict:
+    path = Path(root or ROOT) / SELECTION
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise SelectionError(f"{SELECTION}: {error}") from error
+    if doc.get("schema") != "layout-delivery/1" or not isinstance(doc.get("layouts"), dict):
+        raise SelectionError(f"{SELECTION}: not a layout-delivery/1 selection")
+    return doc
+
+
+def names(root: Path | None = None) -> list[str]:
+    return list(load(root)["layouts"])
+
+
+def summary_path(manifest: Path) -> Path:
+    return manifest.with_name(manifest.name.removesuffix(".manifest.json") + ".summary.json")
+
+
+def entry_for(manifest: Path, name: str, digest: str, size: int) -> dict:
+    """The one entry of ``manifest`` that is ``name`` at ``digest``; anything else is refused."""
+    label = manifest.name
+    if not manifest.is_file():
+        raise SelectionError(f"{name}: the selected manifest {label} is missing")
+    try:
+        entries = json.loads(manifest.read_text())["entries"]
+        named = [e for e in entries if e.get("name") == name]
+        same = [e.get("name") for e in entries if e.get("sha256") == digest]
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise SelectionError(f"{name}: {label} is not a readable manifest ({error})") from error
+    if not named and same:
+        raise SelectionError(f"{name}: {label} holds the selected bytes under {same}, not under the layout's path")
+    if not named:
+        raise SelectionError(f"{name}: {label} has no entry for this layout")
+    if len(named) > 1:
+        raise SelectionError(f"{name}: {label} is ambiguous, {len(named)} entries carry this name")
+    entry = named[0]
+    if (entry.get("sha256"), entry.get("size")) != (digest, size):
+        raise SelectionError(f"{name}: {label} is stale, its entry is sha256 {entry.get('sha256')} "
+                             f"({entry.get('size')} bytes) and the selected revision is {digest} ({size} bytes)")
+    if entry.get("media_type") != MEDIA_TYPE:
+        raise SelectionError(f"{name}: {label} entry media_type is {entry.get('media_type')!r}, not {MEDIA_TYPE}")
+    if not str(entry.get("uri", "")).startswith("artifact:") or not str(entry["uri"]).endswith(digest):
+        raise SelectionError(f"{name}: {label} entry uri does not name the selected object")
+    return entry
+
+
+def summary_for(manifest: Path, entry: dict) -> dict:
+    """The summary beside ``manifest``, which must describe exactly ``entry``."""
+    path = summary_path(manifest)
+    name = entry["name"]
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise SelectionError(f"{name}: no readable summary beside {manifest.name} ({error})") from error
+    if not isinstance(doc, dict) or set(doc) != SUMMARY_KEYS or doc["schema"] != "layout-revision/1":
+        raise SelectionError(f"{name}: {path.name} must have exactly {sorted(SUMMARY_KEYS)}")
+    for key, want in (("manifest", manifest.name), ("name", name), ("sha256", entry["sha256"]),
+                      ("size", entry["size"]), ("media_type", entry["media_type"]),
+                      ("design_revision", (entry.get("producer") or {}).get("commit"))):
+        if doc[key] != want:
+            raise SelectionError(f"{name}: {path.name} {key} is {doc[key]!r}, the manifest entry says {want!r}")
+    if not COMMIT.match(str(doc["design_revision"])):
+        raise SelectionError(f"{name}: {path.name} design_revision is not a commit")
+    for key, kind in (("tools", dict), ("pdk", dict), ("command", str), ("checks", list)):
+        if not isinstance(doc[key], kind) or not doc[key]:
+            raise SelectionError(f"{name}: {path.name} gives no {key}")
+    return doc
+
+
+def selected(name: str, root: Path | None = None) -> Selected:
+    """The selected revision of ``name``. A store selection is resolved from its manifest and summary
+    alone; a tracked file of the same layout, older or not, is never consulted for it."""
+    root = Path(root or ROOT)
+    layouts = load(root)["layouts"]
+    if name not in layouts:
+        raise SelectionError(f"{name}: no revision is selected for this path in {SELECTION}")
+    spec = layouts[name]
+    try:
+        pick = spec["selected"]
+        source, digest, size = pick["source"], pick["sha256"], pick["size"]
+        if source == "git":
+            return Selected(name, source, digest, size, root, spec, tracked=root / spec["tracked"])
+        if source != "store":
+            raise SelectionError(f"{name}: unknown source {source!r}")
+        manifest = root / pick["manifest"]
+        if Path(pick["manifest"]).parent.as_posix() != MANIFESTS or not manifest.name.endswith(".manifest.json"):
+            raise SelectionError(f"{name}: {pick['manifest']} is not a manifest under {MANIFESTS}")
+    except (KeyError, TypeError) as error:
+        raise SelectionError(f"{name}: malformed selection ({error!r})") from error
+    entry = entry_for(manifest, name, digest, size)
+    return Selected(name, source, digest, size, root, spec, manifest=manifest, entry=entry,
+                    summary=summary_for(manifest, entry))
+
+
+# --- the delivered bytes --------------------------------------------------------------------------
+def klt_command(klt=None, env=None) -> list[str]:
+    if klt:
+        return list(klt)
+    return shlex.split((os.environ if env is None else env).get(KLT_ENV, "") or "klt")
+
+
+def broker_env(sel: Selected, env, error):
+    env = dict(os.environ if env is None else env)
+    if not env.get(BROKER_ENV):
+        raise error(f"{sel.name}: the selected revision is held in the artifact store and ${BROKER_ENV} is unset. "
+                    "No tracked, regenerated or public copy stands in for it")
+    return env
+
+
+def readable(name: str, root: Path | None = None, env=None) -> bool:
+    """Whether this run can read the delivered bytes of ``name``: always for a tracked revision, and
+    for a store-held one only where a broker is configured. Hosted CI has none; it runs the
+    manifest-only checks, and a check of the bytes is skipped there with ``NEEDS_BROKER``."""
+    return not selected(name, root).stored or bool((os.environ if env is None else env).get(BROKER_ENV))
+
+
+def fetch(sel: Selected, *, klt=None, env=None) -> bytes:
+    """``klt artifact get`` of the selected entry. Raises on any failure: there is no fallback."""
+    env = broker_env(sel, env, FetchError)
+    with tempfile.TemporaryDirectory(prefix="delivered-") as tmp:
+        out = Path(tmp) / Path(sel.name).name
+        argv = [*klt_command(klt, env), "artifact", "get", f"{sel.manifest}#{sel.sha256}", "-o", str(out),
+                "--format", "json"]
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, env=env)
+        except OSError as error:
+            raise FetchError(f"{sel.name}: klt artifact get could not run ({error})") from error
+        if done.returncode != 0 or not out.is_file():
+            raise FetchError(f"{sel.name}: klt artifact get failed (exit {done.returncode}): "
+                             f"{(done.stderr or done.stdout)[-600:].strip()}")
+        return out.read_bytes()
+
+
+def delivered_bytes(name: str, root: Path | None = None, *, klt=None, env=None, rebuild=None) -> bytes:
+    """The uncompressed delivered GDS of ``name``, re-hashed against the selection before it is returned.
+
+    ``rebuild`` is for a run with no broker (hosted CI) that needs a store-held stream as an input:
+    it regenerates the stream, which is returned only if it is the selected revision by SHA-256 and
+    size, and so is the delivered bytes. Where a broker is configured it is never called: the bytes
+    are fetched, and a fetch that fails stops the run."""
+    sel = selected(name, root)
+    what = "the delivered stream"
+    if sel.stored and rebuild is not None and not (os.environ if env is None else env).get(BROKER_ENV):
+        data, what = rebuild(), "the rebuilt stream"
+    elif sel.stored:
+        data = fetch(sel, klt=klt, env=env)
+    elif not sel.tracked.is_file():
+        raise FetchError(f"{name}: the selected tracked file {sel.stream} is absent")
+    else:
+        data = unwrapped(sel.tracked.read_bytes())
+    sel.require(data, what)
+    return data
+
+
+_FETCHED: dict[tuple[str, str], Path] = {}
+
+
+def delivered_path(name: str, root: Path | None = None, *, klt=None, env=None, rebuild=None) -> Path:
+    """A file holding the delivered revision: the tracked file (gzipped or not), or the fetched GDS."""
+    sel = selected(name, root)
+    data = delivered_bytes(name, root, klt=klt, env=env, rebuild=rebuild)
+    if not sel.stored:
+        return sel.tracked
+    key = (str(sel.manifest), sel.sha256)
+    if key not in _FETCHED or not _FETCHED[key].is_file():
+        scratch = Path(tempfile.mkdtemp(prefix="delivered-"))
+        atexit.register(shutil.rmtree, scratch, ignore_errors=True)
+        _FETCHED[key] = scratch / Path(name).name
+        _FETCHED[key].write_bytes(data)
+    return _FETCHED[key]
+
+
+def is_delivered(name: str, data: bytes, root: Path | None = None) -> bool:
+    """Whether regenerated ``data`` is the selected revision: byte for byte against the tracked file,
+    or by SHA-256 and size against the store entry, which needs neither the store nor a file."""
+    sel = selected(name, root)
+    if sel.stored:
+        return (sha256(data), len(data)) == (sel.sha256, sel.size)
+    return unwrapped(sel.tracked.read_bytes()) == data
+
+
+def custody(name: str, root: Path | None = None, *, klt=None, env=None) -> dict:
+    """Whether ``name`` counts as committed: a tracked file that is the selected revision, or a store
+    entry for which the broker-backed ``klt artifact verify`` reports ``ok`` for this exact output.
+
+    Schema validation, ``verify --local``, the summary, a regenerated digest and the public copy are
+    not consulted: none of them shows that the store holds the bytes.
+    """
+    sel = selected(name, root)
+    if not sel.stored:
+        delivered_bytes(name, root)
+        return {"name": name, "source": "git", "sha256": sel.sha256, "status": "ok"}
+    env = broker_env(sel, env, CustodyError)
+    argv = [*klt_command(klt, env), "artifact", "verify", str(sel.manifest), "--format", "json"]
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, env=env)
+    except OSError as error:
+        raise CustodyError(f"{name}: klt artifact verify could not run ({error})") from error
+    try:
+        report = json.loads(done.stdout)
+    except ValueError:
+        report = {}
+    rows = [e for e in report.get("entries", []) if isinstance(e, dict) and e.get("name") == name
+            and e.get("sha256") == sel.sha256 and e.get("size") == sel.size] if isinstance(report, dict) else []
+    found = rows[0].get("status") if len(rows) == 1 else f"{len(rows)} rows for this output"
+    if done.returncode != 0 or report.get("status") != "ok" or "mode" in report or found != "ok":
+        raise CustodyError(f"{name}: no custody. Broker-backed verify of {sel.manifest.name} exited "
+                           f"{done.returncode} and reported {found!r} for this output. "
+                           f"{(done.stderr or '')[-400:].strip()}")
+    return {"name": name, "source": "store", "sha256": sel.sha256, "status": "ok", "manifest": sel.manifest.name}
+
+
+# --- delivering a new revision --------------------------------------------------------------------
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
+
+
+def pdk_pin(root: Path) -> dict:
+    text = (root / "design/lib-pdk-root.sh").read_text()
+    return {"open_pdks": re.search(r'^PINNED_OPEN_PDKS="([0-9a-f]{40})"', text, re.M).group(1)}
+
+
+def pin(root: Path, name: str, pick: dict) -> None:
+    doc = load(root)
+    doc["layouts"][name]["selected"] = pick
+    (root / SELECTION).write_text(json.dumps(doc, indent=1) + "\n")
+
+
+def asset_url(stem: str, name: str) -> str:
+    """Where the public copy of a stored revision is published: release ``stem``, the GDS gzipped."""
+    return f"{RELEASES}{stem}/{Path(name).name}.gz"
+
+
+def deliver(name: str, data: bytes, *, command: str, tools: dict, root: Path | None = None, klt=None,
+            env=None, now=None) -> str:
+    """Deliver one produced GDS as the layout's next revision, and select it.
+
+    ``unchanged``: it already is the selected revision. ``git``: at or under the limit as produced,
+    so the tracked file is written. ``store``: over the limit, so the bytes go to the artifact store
+    with a new manifest and summary, and the tracked file is left exactly as it was. A store delivery
+    that cannot complete writes nothing in the tree.
+    """
+    root = Path(root or ROOT)
+    sel = selected(name, root)
+    digest = sha256(data)
+    if (digest, len(data)) == (sel.sha256, sel.size):
+        return "unchanged"
+    if route(len(data)) == "git":
+        home = root / sel.spec["tracked"]
+        home.write_bytes(gzip.compress(data, mtime=0) if home.suffix == ".gz" else data)
+        pin(root, name, {"source": "git", "sha256": digest, "size": len(data)})
+        return "git"
+    env = broker_env(sel, env, DeliveryError)
+    commit = git(root, "rev-parse", "HEAD").strip()
+    stamp = (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y%m%d-%H%M%S")
+    stem = f"{sel.spec['id']}-{stamp}-{commit[:7]}"
+    manifest = root / MANIFESTS / f"{stem}.manifest.json"
+    summary = summary_path(manifest)
+    if manifest.exists() or summary.exists():
+        raise DeliveryError(f"{name}: {manifest.name} exists. Manifests are append-only, one per revision")
+    with tempfile.TemporaryDirectory(prefix="deliver-") as tmp:
+        staged, draft = Path(tmp) / Path(name).name, Path(tmp) / manifest.name
+        staged.write_bytes(data)
+        argv = [*klt_command(klt, env), "artifact", "put", str(staged), "--manifest", str(draft), "--name", name,
+                "--media-type", MEDIA_TYPE, "--commit", commit]
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=root)
+        except OSError as error:
+            raise DeliveryError(f"{name}: klt artifact put could not run ({error})") from error
+        if done.returncode != 0 or not draft.is_file():
+            raise DeliveryError(f"{name}: klt artifact put failed (exit {done.returncode}), nothing was written: "
+                                f"{(done.stderr or done.stdout)[-600:].strip()}")
+        entry = entry_for(draft, name, digest, len(data))
+        record = {
+            "schema": "layout-revision/1", "manifest": manifest.name, "name": name, "sha256": digest,
+            "size": len(data), "media_type": MEDIA_TYPE, "design_revision": entry["producer"]["commit"],
+            "tree_clean": not git(root, "status", "--porcelain", "--untracked-files=no").strip(),
+            "tools": tools, "pdk": pdk_pin(root), "command": command,
+            "checks": [{"record": item["file"], "field": item["field"]} for item in sel.spec["records"]],
+            "public_asset": {"url": asset_url(stem, name), "compression": "gzip", "sha256": digest},
+        }
+        shutil.move(str(draft), manifest)
+    summary.write_text(json.dumps(record, indent=1) + "\n")
+    pin(root, name, {"source": "store", "manifest": f"{MANIFESTS}/{manifest.name}", "sha256": digest,
+                     "size": len(data)})
+    selected(name, root)
+    return "store"
+
+
+def write(name: str, data: bytes, dest: Path, *, command: str, tools: dict, root: Path | None = None,
+          klt=None, env=None) -> str:
+    """Write one produced GDS where a writer was asked to put it.
+
+    Anywhere but the layout's own place in the tree is scratch: the bytes are written (gzipped when
+    ``dest`` ends in ``.gz``) and nothing is uploaded. The layout's own place is a delivery."""
+    root = Path(root or ROOT)
+    spec = load(root)["layouts"][name]
+    dest = Path(dest)
+    if dest.resolve() not in ((root / spec["tracked"]).resolve(), (root / name).resolve()):
+        dest.write_bytes(gzip.compress(data, mtime=0) if dest.suffix == ".gz" else data)
+        return "scratch"
+    return deliver(name, data, command=command, tools=tools, root=root, klt=klt, env=env)
+
+
+# --- hosted checks --------------------------------------------------------------------------------
+def record_value(sel: Selected, item: dict):
+    path = sel.root / item["file"]
+    value = json.loads(gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes())
+    for key in item["field"]:
+        value = value[key.replace("{stream}", sel.stream)]
+    return value
+
+
+def check_records(name: str, root: Path | None = None) -> list[str]:
+    """Every record of ``name`` must cite the selected revision. Needs neither the store nor, for a
+    store selection, the delivered file.
+
+    ``gds`` records cite the uncompressed SHA-256. ``as_read`` records cite the input as the check
+    read it: for a tracked gzip that is the historical gzip digest, for a stored GDS the entry's own."""
+    sel = selected(name, root)
+    want = {"gds": sel.sha256, "as_read": sel.sha256}
+    if not sel.stored:
+        if not sel.tracked.is_file():
+            return [f"{name}: the selected tracked file {sel.stream} is absent"]
+        raw = sel.tracked.read_bytes()
+        try:
+            sel.require(unwrapped(raw), "the tracked file")
+        except Mismatch as error:
+            return [str(error)]
+        want["as_read"] = sha256(raw)
+    problems = []
+    for item in sel.spec["records"]:
+        where = f"{item['file']} {'/'.join(item['field']).replace('{stream}', sel.stream)}"
+        try:
+            got = record_value(sel, item)
+        except (OSError, ValueError, KeyError, TypeError, EOFError) as error:
+            problems.append(f"{name}: {where} cannot be read ({error!r})")
+            continue
+        expected = item.get("prefix", "") + want[item["digest"]]
+        if got != expected:
+            problems.append(f"{name}: {where} is {got}, the selected {sel.source} revision is {expected}")
+    return problems
+
+
+def tracked_files(root: Path) -> list[str]:
+    return [p for p in git(root, "ls-files", "-z").split("\0") if p]
+
+
+def check_policy(root: Path | None = None) -> list[str]:
+    """No tracked layout over the limit as produced, whatever wraps it, beyond the pinned bytes of 2027-01-01."""
+    root = Path(root or ROOT)
+    kept = load(root).get("grandfathered", {})
+    problems = []
+    for rel in tracked_files(root):
+        path = root / rel
+        if Path(rel).name in (".gitattributes", ".lfsconfig") and path.is_file():
+            if Path(rel).name == ".lfsconfig" or re.search(r"\b(filter|diff|merge)=lfs\b", path.read_text()):
+                problems.append(f"{rel}: Git LFS is not a way to keep a layout in this repository")
+        if not WHOLE.search(rel) and REPACKED.search(rel):
+            problems.append(f"{rel}: a layout under another wrapper or cut into parts; over the limit it goes "
+                            "to the artifact store whole")
+        if not WHOLE.search(rel) or not path.is_file():
+            continue
+        raw = path.read_bytes()
+        if raw.startswith(LFS_POINTER):
+            problems.append(f"{rel}: a Git LFS pointer, not a layout")
+            continue
+        data = unwrapped(raw)
+        if len(data) > LIMIT_BYTES and kept.get(rel) != sha256(data):
+            problems.append(f"{rel}: {len(data)} bytes as produced, over the {LIMIT_BYTES}-byte limit. Deliver it "
+                            "through the artifact store (compression does not count)")
+    return problems
+
+
+def public_asset(sel: Selected) -> dict:
+    asset = sel.summary["public_asset"]
+    if (not isinstance(asset, dict) or not str(asset.get("url", "")).startswith(RELEASES)
+            or asset.get("sha256") != sel.sha256 or asset.get("compression") not in ("gzip", "none")):
+        raise SelectionError(f"{sel.name}: the summary names no release asset of this repository with the "
+                             "entry's uncompressed sha256")
+    return asset
+
+
+def check_public(name: str, root: Path | None = None) -> list[str]:
+    """A store-held layout's README and previews must point at its release asset and state its SHA-256."""
+    sel = selected(name, root)
+    if not sel.stored:
+        return []
+    try:
+        asset = public_asset(sel)
+    except SelectionError as error:
+        return [str(error)]
+    problems = []
+    for rel in [sel.spec["readme"], *sel.spec.get("previews", [])]:
+        text = (sel.root / rel).read_text() if (sel.root / rel).is_file() else ""
+        if asset["url"] not in text:
+            problems.append(f"{name}: {rel} does not point at the release asset {asset['url']}")
+    if sel.sha256 not in (sel.root / sel.spec["readme"]).read_text():
+        problems.append(f"{name}: {sel.spec['readme']} does not state the uncompressed sha256 {sel.sha256}")
+    return problems
+
+
+def verify_asset(name: str, data: bytes, root: Path | None = None) -> None:
+    """Refuse a public copy (gzipped or not) whose uncompressed bytes are not the selected revision."""
+    selected(name, root).require(unwrapped(data), "the public copy")
+
+
+def download(url: str) -> bytes:
+    if not url.startswith(RELEASES):
+        raise DeliveryError(f"{url}: not a release asset of this repository")
+    with urlopen(url, timeout=120) as response:
+        return response.read()
+
+
+def check(root: Path | None = None) -> list[str]:
+    """Everything hosted CI can establish: the policy, each selection, its records and its public pointers."""
+    root = Path(root or ROOT)
+    problems = check_policy(root)
+    for name in names(root):
+        try:
+            problems += check_records(name, root) + check_public(name, root)
+        except DeliveryError as error:
+            problems.append(str(error))
+    # Revisions that are no longer selected stay on record, and stay well formed.
+    layouts = set(names(root))
+    for manifest in sorted((root / MANIFESTS).glob("*.manifest.json")):
+        try:
+            entries = json.loads(manifest.read_text())["entries"]
+            for entry in (e for e in entries if e.get("media_type") == MEDIA_TYPE or e.get("name") in layouts):
+                summary_for(manifest, entry_for(manifest, entry["name"], entry["sha256"], entry["size"]))
+        except DeliveryError as error:
+            problems.append(str(error))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue        # scripts/check_artifact_manifests.py reports a malformed manifest
+    return problems
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check", help="hosted: policy, selections, records, public pointers")
+    commands.add_parser("status", help="the selected revision of every layout")
+    source = commands.add_parser("source", help="print git or store for one layout")
+    source.add_argument("name")
+    compare = commands.add_parser("compare", help="hosted: a regenerated GDS against the selected revision")
+    compare.add_argument("name")
+    compare.add_argument("file", type=Path)
+    asset = commands.add_parser("verify-asset", help="hosted: the public copy against the selected revision")
+    asset.add_argument("name", nargs="?")
+    asset.add_argument("file", nargs="?", type=Path)
+    held = commands.add_parser("custody", help="broker: klt artifact verify reports ok for each output")
+    held.add_argument("names", nargs="*")
+    get = commands.add_parser("fetch", help="broker: write the delivered, re-hashed GDS to a file")
+    get.add_argument("name")
+    get.add_argument("-o", "--output", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "check":
+            problems = check()
+            for line in problems:
+                print(line, file=sys.stderr)
+            print(f"checked {len(names())} layout selection(s): {'FAIL' if problems else 'ok'}")
+            return 1 if problems else 0
+        if args.command == "status":
+            for name in names():
+                sel = selected(name)
+                print(f"{sel.source:5} {sel.sha256} {sel.size:>10}  {name}")
+        elif args.command == "source":
+            print(selected(args.name).source)
+        elif args.command == "compare":
+            selected(args.name).require(args.file.read_bytes())
+            print(f"OK: {args.file} is the selected revision of {args.name}")
+        elif args.command == "verify-asset":
+            todo = [args.name] if args.name else [n for n in names() if selected(n).stored]
+            for name in todo:
+                data = args.file.read_bytes() if args.file else download(public_asset(selected(name))["url"])
+                verify_asset(name, data)
+                print(f"OK: the public copy of {name} is the selected revision")
+            if not todo:
+                print("no layout is held in the artifact store: no public copy to verify")
+        elif args.command == "custody":
+            for name in args.names or names():
+                print(json.dumps(custody(name), sort_keys=True))
+        elif args.command == "fetch":
+            args.output.write_bytes(delivered_bytes(args.name))
+            print(f"OK: {args.output} is the selected revision of {args.name}")
+    except DeliveryError as error:
+        print(f"FAIL: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

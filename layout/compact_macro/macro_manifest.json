@@ -65,7 +65,7 @@
   "layout/compact_macro_array/compact_array.gds": "7b4ef0af81da8cce968b081dfcbfb9192cfd2972c0cdcfd15ee5bdb25d1d2235",
   "layout/compact_macro_array/lvs/reference.cdl": "5a6b64d26151e0e2b61fb5b82499fc72cb1a49e52d55756c5f61092c16479b98",
   "layout/compact_macro_periphery/compact_periphery.gds.gz": "bd96627ad1fd81ed103c29681f3ec0c87a5a1de75a35abcc4b0244d710ec1d34",
-  "layout/compact_macro_periphery/interface.py": "16d6d2e0ae8869d9716f22bbdf283ac51898a8641a246468d86678e1b18f5380",
+  "layout/compact_macro_periphery/interface.py": "c794f5f86fdfa144b1f79c5346c184d561517df84472c1a311dc7bbd9643d213",
   "layout/compact_macro_periphery/reference.cdl": "e23be7ac8e4682a668d3e9283f477febb6dd245ef414c4c7155b9190bc9655bf"
  },
  "macro": "compact_macro",

@@ -39,6 +39,7 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import delivery  # noqa: E402
 from gds_helpers import check_stream, import_cell, place_bbox_origin, write_gds  # noqa: E402
 import array_32x32_macro  # noqa: E402
 import legs_1k_macro  # noqa: E402
@@ -48,6 +49,7 @@ import macro_views as mviews  # noqa: E402
 import reference_cdl as refcdl  # noqa: E402
 import region_i_macro  # noqa: E402
 
+NAME = "layout/antifuse_macro/antifuse_macro.gds"    # its selected revision: layout/delivered.json
 ARRAY_32_GDS = ROOT / "layout/array_32x32/array_32x32.gds"
 ARRAY_32_REF = ROOT / "layout/array_32x32/reference.spice"
 ARRAY_3X3_GDS = ROOT / "layout/array_3x3/array_3x3.gds"
@@ -97,6 +99,17 @@ def verify_non_overlapping(bboxes: dict[str, list[float]]) -> None:
             a, b = bboxes[names[i]], bboxes[names[j]]
             if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
                 raise ValueError(f"Sub-blocks {names[i]} ({a}) and {names[j]} ({b}) overlap")
+
+
+def write_stream(layout, gds_path: Path) -> None:
+    """Write the macro stream. Its own place in the tree is a delivery (layout/DELIVERY.md): over the
+    limit as produced it goes to the artifact store and the tracked stream stays as it was. Any
+    other path is scratch and uploads nothing."""
+    with tempfile.TemporaryDirectory() as scratch:
+        staged = Path(scratch) / gds_path.name
+        write_gds(layout, staged)
+        delivery.write(NAME, staged.read_bytes(), gds_path, tools={"klayout": db.__version__},
+                       command=" ".join(["layout/antifuse_macro/generate.py", *sys.argv[1:]]))
 
 
 def generate_macro(variant: str, out_dir: Path) -> dict:
@@ -177,7 +190,7 @@ def generate_macro(variant: str, out_dir: Path) -> dict:
         raise ValueError(f"Forbidden 37/0 pad opening shapes found in {variant}: count={pad_shapes.count()}")
 
     gds_path = out_dir / f"{mcfg.MACRO_NAME}.gds"
-    write_gds(layout, gds_path)
+    write_stream(layout, gds_path)
 
     lef_text = mviews.render_lef(variant)
     v_text = mviews.render_verilog()
@@ -270,7 +283,13 @@ def check_committed(variant: str) -> None:
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         generate_macro(variant, tmp)
-        check_stream(HERE / f"{mcfg.MACRO_NAME}.gds", tmp / f"{mcfg.MACRO_NAME}.gds")
+        revision = delivery.selected(NAME)
+        if revision.stored:
+            # No delivered file in a hosted checkout: the regenerated stream must be the manifest
+            # entry itself, by SHA-256 and size. The hierarchy comparison needs both streams.
+            revision.require((tmp / f"{mcfg.MACRO_NAME}.gds").read_bytes())
+        else:
+            check_stream(revision.tracked, tmp / f"{mcfg.MACRO_NAME}.gds")
         for rel in (
             f"{mcfg.MACRO_NAME}.lef",
             f"{mcfg.MACRO_NAME}.v",
@@ -312,7 +331,10 @@ def main() -> None:
         return
 
     dest = args.output.resolve() if args.output else HERE
-    manifest = generate_macro(args.variant, dest)
+    try:
+        manifest = generate_macro(args.variant, dest)
+    except delivery.DeliveryError as error:
+        raise SystemExit(f"NOT DELIVERED: {error}")
     print(
         f"[{args.variant}] wrote {mcfg.MACRO_NAME}.{{gds,lef,v,lib,cdl}} -> {dest} "
         f"(size={manifest['size_um'][0]:.3f}x{manifest['size_um'][1]:.3f} um, "

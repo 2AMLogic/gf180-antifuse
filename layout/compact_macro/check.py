@@ -22,7 +22,6 @@ Reads the committed views and the delivered stream and writes ``views.json``:
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import json
 import re
@@ -195,7 +194,9 @@ def area_record(outline_um):
 
 def measure():
     manifest = json.loads((HERE / "macro_manifest.json").read_text())
-    filled = gzip.decompress((HERE / f"{TOP}.gds.gz").read_bytes())
+    # The selected revision, re-hashed: the tracked gzip, or the store entry fetched with klt artifact get.
+    delivered = generate.delivery.delivered_path(generate.NAME)
+    filled = generate.delivery.unwrapped(delivered.read_bytes())
     views = {suffix: (HERE / f"{TOP}.{suffix}").read_text() for suffix in ("lef", "v", "lib", "cdl")}
     for suffix, text in views.items():
         require(hashlib.sha256(text.encode()).hexdigest() == manifest["views_sha256"][f"{TOP}.{suffix}"],
@@ -207,7 +208,7 @@ def measure():
     require(hashlib.sha256(unfilled).hexdigest() == manifest["unfilled_gds_sha256"], "unfilled assembly differs")
     record["fill_removal"] = {"unfilled_gds_sha256": manifest["unfilled_gds_sha256"],
                               "filled_minus_fill_gds_sha256": restored, "byte_identical": True}
-    record["stream"] = check_stream(interface.read(HERE / f"{TOP}.gds.gz"), views["lef"], manifest)
+    record["stream"] = check_stream(interface.read(delivered), views["lef"], manifest)
     require(all(row["pass"] for row in manifest["density"].values()), "a density bound is not met")
     record["area"] = area_record(manifest["outline_um"])
     return record

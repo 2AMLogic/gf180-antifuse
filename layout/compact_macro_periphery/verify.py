@@ -33,6 +33,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 sys.path.insert(0, str(LAYOUT))
+import delivery  # noqa: E402
 from native_deck import cli_version, digest, open_pdks_pin, read_xref, split_markers  # noqa: E402
 sys.path.insert(0, str(LAYOUT / "array_32x32" / "compact"))
 from repeat import DECK, DECK_VARS, read, rule_counts  # noqa: E402
@@ -131,7 +132,10 @@ def main(argv=None):
     klayout = shutil.which("klayout")
     if not args.pdk_root or not klayout:
         parser.error("set PDK_ROOT or pass --pdk-root, and have klayout on PATH")
-    gds = (args.gds or HERE / f"{args.top}.gds.gz").resolve()
+    if args.gds or args.top != TOP:
+        gds = (args.gds or HERE / f"{args.top}.gds.gz").resolve()
+    else:       # the delivered revision: the tracked gzip, or the store entry fetched with klt artifact get
+        gds = delivery.delivered_path("layout/compact_macro_periphery/compact_periphery.gds")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     pdk_root = Path(args.pdk_root).resolve()

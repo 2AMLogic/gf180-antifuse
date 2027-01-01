@@ -1,9 +1,10 @@
-"""interface.py on damaged copies of the committed streams (unittest; needs klayout, skips without).
+"""interface.py on damaged copies of the delivered streams (unittest; needs klayout, skips without).
 
 Each case removes or adds geometry in one block and leaves every label in place. The other block's
 metal overlaps the pin, so the check has to probe inside the damaged block to see the break.
 """
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
@@ -13,6 +14,7 @@ except ImportError:
     db = None
 
 BLOCK = Path(__file__).resolve().parents[1] / "layout" / "compact_macro_periphery"
+sys.path.insert(0, str(BLOCK.parent))
 
 
 @unittest.skipIf(db is None, "klayout is not installed")
@@ -21,7 +23,7 @@ class DamagedInterface(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("periphery_interface_geometry", BLOCK / "interface.py")
         self.interface = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.interface)
-        self.periphery = self.interface.read(self.interface.PERIPHERY)
+        self.periphery = self.interface.read(self.interface.periphery_stream())
         self.bl_x = next(x for n, x, _, _ in self.interface.labels(self.periphery) if n == "BL_0")
 
     def cut(self, x0, y0, x1, y1):

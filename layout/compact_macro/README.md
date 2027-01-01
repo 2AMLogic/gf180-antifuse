@@ -21,6 +21,9 @@ pad-free 512 × 22 macro, filled, run through the stock decks and exported:
 [DRC](drc/drc.json) ·
 [Connectivity](connectivity.json) · [Views check](views.json)
 
+The delivered stream is the revision selected in [`layout/delivered.json`](../delivered.json), today the tracked file linked above. A later revision over 5 MB as produced is held in the artifact store and published as a release asset ([delivery rules](../DELIVERY.md)).
+The periphery input is read through the same selection.
+
 ## What the assembly adds
 
 [`generate.py`](generate.py) places both committed streams at one origin with no
@@ -202,7 +205,7 @@ From the repository root, with the pinned `open_pdks` under `PDK_ROOT` and a
 ```sh
 d=layout/compact_macro
 v=layout/compact_macro_periphery/verify.py
-g=$d/compact_macro.gds.gz
+g=$d/compact_macro.gds.gz   # a store-held revision: g=/tmp/compact_macro.gds; python3 -I layout/delivery.py fetch $d/compact_macro.gds -o $g
 uv run --no-project --script $d/generate.py --check       # about 1 minute
 uv run --no-project --script $d/connectivity.py --check   # about 3 minutes
 uv run --no-project --script $d/check.py --check          # about 1 minute

@@ -2,7 +2,11 @@
 # requires-python = ">=3.10"
 # dependencies = ["klayout==0.30.14"]
 # ///
-"""Apply GF180 density fill to the addressed array and verify the original masks."""
+"""Apply GF180 density fill to the addressed array and verify the original masks.
+
+``--output`` is scratch and uploads nothing. ``--deliver`` also makes the stream the layout's next
+revision (layout/DELIVERY.md): over the limit it goes to the artifact store, never into the tree.
+"""
 
 import argparse
 import os
@@ -16,6 +20,7 @@ import klayout.db as db
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
+import delivery
 from gds_helpers import write_gds
 from native_deck import digest
 
@@ -70,8 +75,10 @@ def publish(source, filled, scratch, output):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--input", type=Path, default=HERE.parent / "baseline/array_32x32.gds")
+    parser.add_argument("--deliver", action="store_true",
+                        help="deliver the stream as this layout's next revision")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--fill-script",
@@ -109,6 +116,10 @@ def main():
             check=True,
         )
         publish(source, filled, scratch, output)
+    if args.deliver:
+        print(delivery.deliver("layout/array_32x32/density/array_32x32.gds", output.read_bytes(),
+                               command=" ".join(["layout/array_32x32/density/build.py", *sys.argv[1:]]),
+                               tools={"klayout": db.__version__}))
 
 
 if __name__ == "__main__":

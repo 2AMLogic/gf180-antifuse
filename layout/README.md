@@ -1284,6 +1284,10 @@ C2 Amin/G2x sites at L22–L26 still await integration into the 36-instance
 design. The top README gives the stage commands and pad mapping.
 [Direct-pad evidence](run3_top/README.md#evidence-regenerate-and-re-check)
 
+## Delivered layouts over 5 MB
+
+A generated GDS larger than 5 MB as produced is delivered through the artifact store, not committed: [delivery rules](DELIVERY.md). [`delivered.json`](delivered.json) selects one revision per layout, and the writers, record tests and replays of the [density fill](array_32x32/density/README.md), the [compact macro](compact_macro/README.md), its [periphery](compact_macro_periphery/README.md) and the [pad-free core macro](antifuse_macro/README.md) read the stream through it. All four are tracked files today. `python3 -I layout/delivery.py check` (run in CI) fails on a tracked layout over the limit, a record that does not cite the selected revision, or a store-held layout whose README does not point at its release asset.
+
 ## HRES selector coverage
 
 The native GF180D deck applies its `HRES.*` rules only to Poly2 that interacts P+, SAB, RES_MK and RESISTOR. A high-sheet resistor without P+ heads is dropped, so a report without `HRES.*` markers proves nothing about it. `scripts/check_hres_coverage.py --check` (run in CI) reads every tracked GDS/OASIS stream, counts the resistor bodies and the ones the selector picks up, and fails on a body it misses or a contact outside P+. Its record is `scripts/hres_coverage.json` (#1000):

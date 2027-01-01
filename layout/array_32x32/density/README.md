@@ -2,6 +2,8 @@
 
 This filled GDS removes the eight chip-area density findings from the 32 × 32 addressed macro. The fill occupies the existing 5.1312 mm² outline. The filled view and the archived unfilled layout have identical device masks, conductors, labels and instance properties. The generator removes the dedicated dummy-fill cell and compares the entire hierarchy at zero database-unit tolerance. It then inserts each dummy polygon in a fixed order using its full geometry. The same 39,099,792 bytes rebuild on Ubuntu and macOS with Python KLayout 0.30.14. [Filled stream](array_32x32.gds.gz) · [Verification results](evidence.json)
 
+The delivered stream is the revision selected in [`layout/delivered.json`](../../delivered.json), today the tracked file linked above. A later revision over 5 MB as produced is held in the artifact store and published as a release asset ([delivery rules](../../DELIVERY.md)).
+
 | Mask | Drawn and dummy coverage |
 |---|---:|
 | COMP | 51.61% |
@@ -22,7 +24,7 @@ Use the parent array's GF180D open_pdks revision, native KLayout executable and 
 
 ```bash
 work=$(mktemp -d)
-gzip -dc layout/array_32x32/density/array_32x32.gds.gz > "$work/delivered.gds"
+python3 -I layout/delivery.py fetch layout/array_32x32/density/array_32x32.gds -o "$work/delivered.gds"  # the selected revision, re-hashed
 uv run --script layout/array_32x32/density/build.py --output "$work/rebuilt.gds"
 cmp "$work/rebuilt.gds" "$work/delivered.gds" || exit 1
 uv run --script layout/array_32x32/check.py --array-layout "$work/delivered.gds"

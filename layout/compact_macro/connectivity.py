@@ -7,7 +7,10 @@
     layout/compact_macro/connectivity.py [--check] [--gds STREAM.gds.gz]
     layout/compact_macro/connectivity.py --control open|short|no-vb-strap --output STREAM.gds.gz
 
-The stream is read as shipped: nothing is added to it. Metal1 to Metal5 are
+The stream is the selected revision of ``layout/delivered.json`` (a tracked
+file, or an artifact-store entry fetched with ``klt artifact get``), read as
+shipped: nothing is added to it. ``--gds`` measures another stream instead and
+records nothing. Metal1 to Metal5 are
 extracted through their vias, **dummy fill included**, so a fill square that
 bridged two nets would show. Probe points come from the labels of the two
 committed block streams (shifted by the manifest's array origin), because the
@@ -41,8 +44,12 @@ sys.path.insert(0, str(HERE))
 import generate  # noqa: E402
 from generate import TOP, interface  # noqa: E402
 
-DELIVERED = HERE / f"{TOP}.gds.gz"
 CONTROLS = ("open", "short", "no-vb-strap")
+
+
+def delivered():
+    """The delivered stream as a file, re-hashed against the selection. A failure stops here."""
+    return generate.delivery.delivered_path(generate.NAME)
 
 
 def read(path):
@@ -129,7 +136,8 @@ def manifest_origin():
     return json.loads((HERE / "macro_manifest.json").read_text())["array_origin_um"]
 
 
-def measure(path=DELIVERED, layout=None):
+def measure(path=None, layout=None):
+    path = path or delivered()
     layout = layout or read(path)
     external = external_pins(layout)
     record = check(layout, manifest_origin(), external)
@@ -169,8 +177,8 @@ def damage(layout, kind, origin):
         erase("m3", db.DBox(-2000.0, generate.VB_STRAP_Y - 1.0, -7.0, generate.VB_STRAP_Y + 1.0))
 
 
-def write_control(kind, output, source=DELIVERED):
-    layout = read(source)
+def write_control(kind, output, source=None):
+    layout = read(source or delivered())
     damage(layout, kind, manifest_origin())
     output.write_bytes(gzip.compress(generate.gds_bytes(layout), mtime=0))
 
@@ -178,7 +186,7 @@ def write_control(kind, output, source=DELIVERED):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--gds", type=Path, default=DELIVERED)
+    parser.add_argument("--gds", type=Path, help="measure this stream instead of the delivered one")
     parser.add_argument("--control", choices=CONTROLS)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
@@ -187,15 +195,16 @@ def main(argv=None):
             parser.error("--control needs --output")
         write_control(args.control, args.output, args.gds)
         return 0
-    record = measure(args.gds)
+    source = args.gds or delivered()
+    record = measure(source)
     path = HERE / "connectivity.json"
-    if args.gds.resolve() != DELIVERED:
+    if args.gds:
         print(json.dumps(record, indent=1, sort_keys=True))
         return 0
     # The controls are refused by the same check.
     refused = {}
     for kind in CONTROLS:
-        layout = read(DELIVERED)
+        layout = read(source)
         damage(layout, kind, manifest_origin())
         try:
             check(layout, manifest_origin(), external_pins(layout))
