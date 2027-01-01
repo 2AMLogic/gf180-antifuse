@@ -23,6 +23,8 @@ hot-swap), and ``demo_top`` (9-cell fallback):
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib.metadata
 import importlib.util
 import json
 from pathlib import Path
@@ -44,6 +46,7 @@ for _p in (str(LAYOUT_DIR), str(STANDALONE_DIR), str(HERE)):
 from gds_helpers import metal_stack_graph, opens_and_shorts, placed_pins  # noqa: E402
 import array_32x32_macro  # noqa: E402
 import macro_config as mcfg  # noqa: E402
+import macro_routing as mrouting  # noqa: E402
 import macro_views as mviews  # noqa: E402
 import region_i_macro  # noqa: E402
 
@@ -135,6 +138,22 @@ def parse_verilog_ports(v_text: str, *, use_power_pins: bool) -> list[tuple[str,
         if m:
             ports.append((m.group(1), m.group(2)))
     return ports
+
+
+class ConnectivityFailure(ValueError):
+    """The connectivity probe completed and found opens or shorts."""
+
+    def __init__(self, message: str, opens: list, shorts: list) -> None:
+        super().__init__(message)
+        self.opens, self.shorts = opens, shorts
+
+
+class LvsMismatch(ValueError):
+    """``klt lvs`` completed the comparison at ``stage`` and reported errors."""
+
+    def __init__(self, message: str, stage: str) -> None:
+        super().__init__(message)
+        self.stage = stage
 
 
 def parse_cdl_top_ports(cdl_text: str) -> list[str]:
@@ -289,7 +308,11 @@ def physical_connectivity_probe(vdir: Path, variant: str) -> dict:
 
     expected_nets: dict[str, list[tuple[int, float, float]]] = {
         "VDD": [*bpin_pts("VDD"), (M5, *cell_pin_pt("antifuse_digital_top", M5, "VDD"))],
-        "VSS": [*bpin_pts("VSS"), (M5, *cell_pin_pt("antifuse_digital_top", M5, "VSS"))],
+        "VSS": [
+            *bpin_pts("VSS"),
+            (M5, *cell_pin_pt("antifuse_digital_top", M5, "VSS")),
+            *((M2, *cell_pin_pt("antifuse_digital_top", M2, pin)) for pin in mcfg.DIGITAL_TIED_LOW),
+        ],
         "clk": [*bpin_pts("clk"), (M2, *cell_pin_pt("antifuse_digital_top", M2, "clk"))],
         "rst_n": [*bpin_pts("rst_n"), (M2, *cell_pin_pt("antifuse_digital_top", M2, "rst_n"))],
         "sclk": [*bpin_pts("sclk"), (M2, *cell_pin_pt("antifuse_digital_top", M2, "sclk"))],
@@ -346,7 +369,9 @@ def physical_connectivity_probe(vdir: Path, variant: str) -> dict:
 
     opens, shorts = opens_and_shorts(expected_nets, net_at)
     if opens or shorts:
-        raise ValueError(f"Physical connectivity failure on {variant}: opens={opens} shorts={shorts}")
+        raise ConnectivityFailure(
+            f"Physical connectivity failure on {variant}: opens={opens} shorts={shorts}", opens, shorts
+        )
     return {
         "pass": True,
         "checked_nets": len(expected_nets),
@@ -439,63 +464,114 @@ def check_routing_drc_and_antenna(vdir: Path, variant: str) -> dict:
     }
 
 
-def _build_klt_lvs_spice(variant: str, array_ref_text: str) -> str:
-    """Build a ``subckt-call`` SPICE reference for ``klt lvs`` (matching ``demo_top/lvs_request.json``)."""
-    import reference_cdl as refcdl
+def _finger_counts(variant: str, *spice_texts: str) -> dict[tuple[str, str], int]:
+    """``(subckt, CDL device name) -> nf`` for the multi-finger transistors in the sources.
 
-    if variant == "array_32x32":
-        pnr_dir, array_subckt, n_rows, n_cols = ROOT / "rtl/pnr", "array_32x32", 32, 32
-    elif variant == "region_i":
-        pnr_dir, array_subckt, n_rows, n_cols = ROOT / "rtl/pnr", "array_region_i_addressed", 32, 11
+    Native CDL states total W only, but ``klt lvs`` (``combine_devices=False``)
+    pairs drawn fingers one to one. The finger count is the only thing the
+    reference takes from the SPICE sources.
+    """
+    counts: dict[tuple[str, str], int] = {}
+    subckt = ""
+    for text in spice_texts:
+        for line in text.splitlines():
+            fields = line.split()
+            if fields[:1] == [".subckt"]:
+                subckt = fields[1]
+            nf = re.search(r"\snf=(\d+)\b", line)
+            if fields and fields[0].startswith("X") and nf and int(nf[1]) != 1:
+                counts[(subckt, "M" + fields[0][1:])] = int(nf[1])
+    if variant in ("array_32x32", "region_i"):
+        # Their compact selectors draw the 20 um pg_n06 switch as two 10 um fingers
+        # (compact_selectors.folded_pass_gate); demo_top places the unfolded cell.
+        counts[("pg_n06", "MM1")] = 2
+    return counts
+
+
+def _cdl_subckts(cdl_text: str) -> dict[str, tuple[list[str], list[list[str]]]]:
+    """``name -> (pins, cards)`` for every subcircuit of the exported CDL."""
+    subckts: dict[str, tuple[list[str], list[list[str]]]] = {}
+    cards: list[list[str]] | None = None
+    for line in cdl_text.splitlines():
+        fields = line.split()
+        if not fields or fields[0].startswith("*"):
+            continue
+        keyword = fields[0].lower()
+        if keyword == ".subckt" and cards is None and fields[1] not in subckts:
+            cards = []
+            subckts[fields[1]] = (fields[2:], cards)
+        elif keyword == ".ends" and cards is not None:
+            cards = None
+        elif cards is not None and fields[0][0] in "MRCX":
+            cards.append(fields)
+        else:
+            raise ValueError(f"Unexpected line in CDL: {line}")
+    if cards is not None:
+        raise ValueError("Unterminated .SUBCKT in CDL")
+    return subckts
+
+
+def _subckt_call_card(fields: list[str], nf: int) -> str:
+    """One native CDL device card as the ``subckt-call`` card ``klt lvs`` reads.
+
+    The result must translate back to the exported card, so nothing on it is
+    dropped or left unchecked.
+    """
+    kind, name, rest = fields[0][0], "X" + fields[0][1:], fields[1:]
+    if kind == "X":
+        return " ".join(fields)
+    if kind == "M":
+        card = " ".join([name, *rest, f"nf={nf}", "m=1"])
+    elif kind == "C":
+        card = " ".join([name, *rest]).replace(" w=", " c_width=").replace(" l=", " c_length=")
     else:
-        pnr_dir, array_subckt, n_rows, n_cols = ROOT / "rtl/pnr/n3", "array_3x3", 3, 3
+        size = dict(f.split("=", 1) for f in rest[4:])
+        card = " ".join([name, *rest[:4], f"r_width={size['W']}", f"r_length={size['L']}", "m=1"])
+    if mviews._translate_spice_to_cdl_shuttle(card).split() != fields:
+        raise ValueError(f"Cannot express CDL card for klt lvs: {' '.join(fields)}")
+    return card
 
-    dig_lines, dig_pins = refcdl.digital_cdl_subckt(pnr_dir)
-    # Convert stdcell_subset.cdl plain M_... nfet_05v0/pfet_05v0 cards back to X_... subckt-call cards
-    lines = [
-        ("X_" + line[2:] if line.startswith("M_") and (" nfet_05v0 " in line or " pfet_05v0 " in line) else line)
-        for line in "\n".join(dig_lines).splitlines()
-    ]
-    lines.append(mviews.default_legs_1k_spice().strip())
-    arr_spice = array_ref_text.strip()
-    if variant in ("region_i", "array_32x32"):
-        # Compact pg_n06 folds its 20 um switch into two 10 um fingers (compact_selectors.folded_pass_gate);
-        # writing nf=2 lets klt lvs pair each finger directly with combine_devices=False.
-        arr_spice = arr_spice.replace(
-            ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=1 m=1\n.ends",
-            ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=2 m=1\n.ends",
-        )
-    lines.append(arr_spice)
 
-    active_pins = [
-        p.name for p in mcfg.BOUNDARY_PINS if variant in p.active_variants and p.name != "VSS_ANALOG"
-    ]
-    lines.append(f".SUBCKT {mcfg.MACRO_NAME} {' '.join(active_pins)}")
-    dig_map = {
-        "clk": "clk", "rst_n": "rst_n", "sclk": "sclk", "cs_n": "cs_n",
-        "mosi": "mosi", "miso": "miso", "miso_oe": "miso_oe", "busy": "busy",
-        "prog_en": "dig_prog_en", "read_en": "dig_read_en", "sense_in": "dig_sense_in",
-        "VDD": "VDD", "VSS": "VSS",
-    }
-    for i in range(n_rows):
-        dig_map[f"row_onehot[{i}]"] = f"RSEL_{i}"
-    for i in range(n_cols):
-        dig_map[f"col_onehot[{i}]"] = f"CSEL_{i}"
-    dig_actuals = [dig_map.get(pin, f"nc_dig_{refcdl._clean_ident(pin)}") for pin in dig_pins]
-    lines.append(" ".join(["XDIGITAL", *dig_actuals, "antifuse_digital_top"]))
-    lines.append(
-        "XLEGS dig_prog_en dig_read_en LEG_VDD VSS BLG_I_MON VPP VCLAMP IREF dig_sense_in demo_legs"
-    )
-    if variant == "array_32x32":
-        arr_bus = [
-            "BLG_I_MON", "PLG_I", "BLG_II", "PLG_II", "BLG_III", "PLG_III",
-            "VDDH_I", "VDDH_II", "VDDH_III", "VDDL", "VSS",
-        ]
-    else:
-        arr_bus = ["BLG_I_MON", "PLG_I", "VDDH_I", "VDDL", "VSS"]
-    arr_nets = [f"RSEL_{i}" for i in range(n_rows)] + [f"CSEL_{i}" for i in range(n_cols)] + arr_bus
-    lines.append(" ".join(["XARRAY", *arr_nets, array_subckt]))
-    lines.append(f".ENDS {mcfg.MACRO_NAME}")
+def _build_klt_lvs_spice(
+    cdl_text: str,
+    top: str,
+    fingers: dict[tuple[str, str], int],
+    *,
+    pins: list[str] | None = None,
+    abstract: tuple[str, ...] = (),
+) -> str:
+    """The ``subckt-call`` reference for ``top``, built from the exported CDL alone.
+
+    Every instance and device of every subcircuit reachable from ``top`` comes
+    from the CDL, so the netlist whose digest is recorded is the one compared
+    against the layout. ``abstract`` subcircuits are emitted as pin-only stubs;
+    ``pins`` narrows the port list of ``top``.
+    """
+    subckts = _cdl_subckts(cdl_text)
+    lines: list[str] = []
+    done: set[str] = set()
+
+    def emit(name: str) -> None:
+        if name in done:
+            return
+        if name not in subckts:
+            raise ValueError(f"Missing .SUBCKT {name} in CDL")
+        done.add(name)
+        ports, cards = subckts[name]
+        if name in abstract:
+            cards = []
+        for fields in cards:
+            if fields[0].startswith("X"):
+                emit(fields[-1])
+        if name == top and pins is not None:
+            if not set(pins) <= set(ports):
+                raise ValueError(f"CDL {name} lacks ports {sorted(set(pins) - set(ports))}")
+            ports = pins
+        lines.append(" ".join([".SUBCKT", name, *ports]))
+        lines.extend(_subckt_call_card(f, fingers.get((name, f[0]), 1)) for f in cards)
+        lines.append(f".ENDS {name}")
+
+    emit(top)
     return "\n".join(lines) + "\n"
 
 
@@ -508,20 +584,35 @@ def _exec_klt_lvs_req(tmp: Path, name: str, req: dict, label: str) -> dict:
         text=True,
         check=False,
     )
-    if not run.stdout.strip():
-        raise ValueError(f"klt lvs crashed on {label} (rc={run.returncode}): {run.stderr}")
-    doc = json.loads(run.stdout)
-    if doc.get("status") != "match" or doc.get("error_count", 0) != 0:
-        raise ValueError(
-            f"klt lvs mismatch on {label}: status={doc.get('status')} errors={doc.get('error_count')}\n"
-            f"{json.dumps(doc.get('mismatches', [])[:10], indent=2)}"
-        )
-    return doc
+    # Only a completed comparison is a verdict; a crash is never a "rejection".
+    crashed = f"klt lvs did not complete on {label} (rc={run.returncode}): {run.stderr}"
+    if run.returncode not in (0, 3):
+        raise RuntimeError(crashed)
+    try:
+        doc = json.loads(run.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(crashed) from exc
+    status, errors = doc.get("status"), doc.get("error_count")
+    if status == "match" and errors == 0:
+        return doc
+    detail = (
+        f"status={status} errors={errors}\n{json.dumps(doc.get('mismatches', [])[:10], indent=2)}"
+    )
+    if status == "mismatch" and isinstance(errors, int) and errors > 0:
+        raise LvsMismatch(f"klt lvs mismatch on {label}: {detail}", label)
+    raise RuntimeError(f"klt lvs returned no verdict on {label}: {detail}")
 
 
-def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
+def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str, *, cdl_path: Path | None = None) -> dict:
     """Run full transistor-level ``klt lvs`` on ``antifuse_macro.gds``."""
     gds_path = vdir / f"{mcfg.MACRO_NAME}.gds"
+    cdl_text = (cdl_path or vdir / f"{mcfg.MACRO_NAME}.cdl").read_text()
+    import reference_cdl as refcdl
+
+    dig_lines, _ = refcdl.digital_cdl_subckt(ROOT / mcfg.DIGITAL_DIR[variant])
+    if not cdl_text.startswith("\n".join(dig_lines)):
+        raise ValueError(f"CDL digital subcircuit differs from the {variant} routed netlist")
+    fingers = _finger_counts(variant, mviews.default_legs_1k_spice(), array_ref_text)
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         active_pins = [
@@ -535,14 +626,9 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
             #      with all 75 Metal5 pins anchored (3,596/3,596 devices, 1,611/1,611 nets).
             #   2) Top-level finger-level LVS on antifuse_macro with array_32x32 abstracted
             #      at its 75 pins (6,232/6,232 digital + demo_legs devices, 99/99 pins).
-            arr_spice = array_ref_text.strip().replace(
-                ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=1 m=1\n.ends",
-                ".subckt pg_n06 A G B VB\nXM1 A G B VB nfet_06v0 L=0.7u W=20u nf=2 m=1\n.ends",
-            )
             arr_ref_path = tmp / "arr_reference.spice"
-            arr_ref_path.write_text(arr_spice + "\n")
-            arr_hdr = next(l for l in arr_spice.splitlines() if l.startswith(".subckt array_32x32 "))
-            arr_pins = arr_hdr.split()[2:]
+            arr_ref_path.write_text(_build_klt_lvs_spice(cdl_text, "array_32x32", fingers))
+            arr_pins = _cdl_subckts(cdl_text)["array_32x32"][0]
             arr_doc = _exec_klt_lvs_req(
                 tmp,
                 "lvs_arr.json",
@@ -580,7 +666,11 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
             )
 
             top_ref_path = tmp / "top_reference.spice"
-            top_ref_path.write_text(_build_klt_lvs_spice(variant, arr_hdr + "\n.ends"))
+            top_ref_path.write_text(
+                _build_klt_lvs_spice(
+                    cdl_text, mcfg.MACRO_NAME, fingers, pins=active_pins, abstract=("array_32x32",)
+                )
+            )
             top_doc = _exec_klt_lvs_req(
                 tmp,
                 "lvs_top.json",
@@ -636,7 +726,7 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
             }
 
         ref_path = tmp / "klt_reference.spice"
-        ref_path.write_text(_build_klt_lvs_spice(variant, array_ref_text))
+        ref_path.write_text(_build_klt_lvs_spice(cdl_text, mcfg.MACRO_NAME, fingers, pins=active_pins))
         doc = _exec_klt_lvs_req(
             tmp,
             "lvs_request.json",
@@ -685,7 +775,114 @@ def run_klt_lvs(vdir: Path, variant: str, array_ref_text: str) -> dict:
         }
 
 
-def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
+EVIDENCE_DIR = HERE / "lvs_evidence"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def remove_digital_tie(vdir: Path, out_dir: Path) -> Path:
+    """Copy the stream of ``vdir`` into ``out_dir`` without the Metal5 digital tie bar."""
+    ly = db.Layout()
+    ly.read(str(vdir / f"{mcfg.MACRO_NAME}.gds"))
+    top = ly.cell(mcfg.MACRO_NAME)
+    digital = next(i for i in top.each_inst() if i.cell.name == "antifuse_digital_top")
+    y_tie = digital.dbbox().top + mrouting.TIE_ABOVE_DIGITAL_UM
+    shapes = top.shapes(ly.layer(M5, 0))
+    doomed = [s.dup() for s in shapes.each() if abs(s.dbbox().center().y - y_tie) < 0.5]
+    if not doomed:
+        raise ValueError("No Metal5 digital tie found to remove")
+    for shape in doomed:
+        shapes.erase(shapes.find(shape))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ly.write(str(out_dir / f"{mcfg.MACRO_NAME}.gds"))
+    return out_dir
+
+
+def _must_fail(label: str, check, expected) -> str:
+    """Run a negative control; return its failure's first line.
+
+    Only the ``expected`` verification failure counts. A crash, or a failure
+    somewhere else, propagates.
+    """
+    try:
+        check()
+    except (ConnectivityFailure, LvsMismatch) as exc:
+        if not expected(exc):
+            raise
+        reason = str(exc).splitlines()[0]
+        print(f"  [control] {label}: rejected ({reason})", flush=True)
+        return reason
+    raise SystemExit(f"Negative control passed verification but must fail: {label}")
+
+
+def _is_vss_open(exc: Exception) -> bool:
+    return (
+        isinstance(exc, ConnectivityFailure)
+        and {o["net"] for o in exc.opens} == {"VSS"}
+        and not exc.shorts
+    )
+
+
+def run_controls(vdir: Path, variant: str, array_ref_text: str, tmp: Path) -> dict:
+    """Show that a missing digital tie and a pre-A2 digital reference are both rejected."""
+    untied = remove_digital_tie(vdir, tmp / "untied")
+    cdl_path = vdir / f"{mcfg.MACRO_NAME}.cdl"
+    # Both faults are digital: for array_32x32 the array submacro stage must still match.
+    stage = "array_32x32[top]" if variant == "array_32x32" else variant
+
+    def is_top_mismatch(exc: Exception) -> bool:
+        return isinstance(exc, LvsMismatch) and exc.stage == stage
+
+    result = {
+        "tie_removed_probe": _must_fail(
+            "tie removed, connectivity probe",
+            lambda: physical_connectivity_probe(untied, variant),
+            _is_vss_open,
+        ),
+        "tie_removed_lvs": _must_fail(
+            "tie removed, klt lvs",
+            lambda: run_klt_lvs(untied, variant, array_ref_text, cdl_path=cdl_path),
+            is_top_mismatch,
+        ),
+    }
+    a2_dir = mcfg.DIGITAL_DIR[variant]
+    mcfg.DIGITAL_DIR[variant] = a2_dir.removesuffix("/a2")
+    try:
+        pre_a2_cdl = tmp / "pre_a2.cdl"
+        pre_a2_cdl.write_text(mviews.render_cdl(variant, array_ref_text))
+        result["pre_a2_reference_lvs"] = _must_fail(
+            f"reference from {mcfg.DIGITAL_DIR[variant]}, klt lvs",
+            lambda: run_klt_lvs(vdir, variant, array_ref_text, cdl_path=pre_a2_cdl),
+            is_top_mismatch,
+        )
+    finally:
+        mcfg.DIGITAL_DIR[variant] = a2_dir
+    return result
+
+
+def write_evidence(vdir: Path, variant: str, result: dict) -> None:
+    """Commit-ready record binding one variant's results to the streams and netlists checked."""
+    missing = {"klt_lvs", "negative_controls"} - result.keys()
+    if missing:
+        raise ValueError(f"Refusing to record {variant} evidence without {sorted(missing)}")
+    pnr_dir = ROOT / mcfg.DIGITAL_DIR[variant]
+    record = {
+        "schema": "antifuse-macro-lvs/1",
+        "klt_version": importlib.metadata.version("klayout-tools"),
+        "digital_gds": str(mcfg.digital_gds(variant).relative_to(ROOT)),
+        "digital_gds_sha256": _sha256(mcfg.digital_gds(variant)),
+        "digital_routed_verilog_sha256": _sha256(pnr_dir / "antifuse_digital_top_routed.v"),
+        "macro_gds_sha256": _sha256(vdir / f"{mcfg.MACRO_NAME}.gds"),
+        "macro_cdl_sha256": _sha256(vdir / f"{mcfg.MACRO_NAME}.cdl"),
+        **result,
+    }
+    EVIDENCE_DIR.mkdir(exist_ok=True)
+    (EVIDENCE_DIR / f"{variant}.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+
+
+def verify_variant(variant: str, *, skip_lvs: bool = False, controls: bool = False, record: bool = False) -> dict:
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp = Path(tmp_str)
         if variant == mcfg.DEFAULT_VARIANT and (HERE / f"{mcfg.MACRO_NAME}.gds").exists():
@@ -720,6 +917,10 @@ def verify_variant(variant: str, *, skip_lvs: bool = False) -> dict:
         }
         if not skip_lvs:
             res["klt_lvs"] = run_klt_lvs(vdir, variant, array_ref_text)
+        if controls or record:
+            res["negative_controls"] = run_controls(vdir, variant, array_ref_text, tmp)
+        if record:
+            write_evidence(vdir, variant, res)
         return res
 
 
@@ -727,13 +928,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--variant", choices=(*mcfg.VARIANTS, "all"), default="all")
     parser.add_argument("--skip-lvs", action="store_true")
+    parser.add_argument("--controls", action="store_true", help="Also require the negative controls to fail.")
+    parser.add_argument("--record", action="store_true", help="Write lvs_evidence/<variant>.json (runs the controls).")
     args = parser.parse_args()
+    if args.record and args.skip_lvs:
+        parser.error("--record requires LVS")
 
     selected = list(mcfg.VARIANTS) if args.variant == "all" else [args.variant]
     lef_pin_tables = {}
     for variant in selected:
         print(f"=== Verifying antifuse_macro ({variant}) ===", flush=True)
-        res = verify_variant(variant, skip_lvs=args.skip_lvs)
+        res = verify_variant(variant, skip_lvs=args.skip_lvs, controls=args.controls, record=args.record)
         lef_info = parse_lef(mviews.render_lef(variant))
         lef_pin_tables[variant] = {
             k: (v["direction"], v["use"], v["ports"]) for k, v in lef_info["pins"].items()

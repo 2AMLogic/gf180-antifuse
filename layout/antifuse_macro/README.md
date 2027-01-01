@@ -27,7 +27,7 @@ change this macro.
   top-level RTL or pin-routing edits.
 - **Default committed variant (`array_32x32`):** Composes the full 1,024-cell
   addressed array (`32 cols × 32 rows`, all 12 measurement-cell splits across
-  Regions I, II, and III) with the routed `N = 32` digital controller and the
+  Regions I, II, and III) with the routed post-A2 `N = 32` digital controller and the
   `poly_res=1k` `demo_legs` sub-macro. In the smaller `region_i` (352 cells) and
   `demo_top` (9 cells) variants, the six Region II/III ports (`VDDH_II`,
   `VDDH_III`, `PLG_II`, `BLG_II`, `PLG_III`, `BLG_III`) remain clean isolated
@@ -45,9 +45,9 @@ change this macro.
 
 | Variant | Array macro | Digital macro | Measurement cells | Distinct cell masters | Placed array bbox (µm) |
 |---|---|---|---:|---:|---|
-| `array_32x32` (default) | `array_32x32` (`721.42 × 423.56 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 688.000)–(797.420, 1111.560)` |
-| `region_i` | `array_region_i_addressed` (`193.14 × 199.72 µm`) | `rtl/pnr/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.140, 1059.720)` |
-| `demo_top` | `array_3x3` (`190.71 × 510.44 µm`) | `rtl/pnr/n3/antifuse_digital_top.gds` (`N = 3`) | 9 | 2 | `(76.000, 576.000)–(266.710, 1086.440)` |
+| `array_32x32` (default) | `array_32x32` (`721.42 × 423.56 µm`) | `rtl/pnr/a2/antifuse_digital_top.gds` (`N = 32`) | 1,024 | 12 | `(76.000, 688.000)–(797.420, 1111.560)` |
+| `region_i` | `array_region_i_addressed` (`193.14 × 199.72 µm`) | `rtl/pnr/a2/antifuse_digital_top.gds` (`N = 32`) | 352 | 4 | `(76.000, 860.000)–(269.140, 1059.720)` |
+| `demo_top` | `array_3x3` (`190.71 × 510.44 µm`) | `rtl/pnr/n3/a2/antifuse_digital_top.gds` (`N = 3`) | 9 | 2 | `(76.000, 576.000)–(266.710, 1086.440)` |
 
 Without modifying the standalone characterization artifacts under
 `layout/demo_legs/`, `layout/array_32x32/`, or `layout/cell_candidate*/`, the
@@ -70,8 +70,30 @@ pad-free macro generator constructs shuttle-ready transient sub-macros:
   `0.54 µm` `Metal3` (`ANT.* = 0`).
 
 Fixed sub-block placements across all three variants:
-- `antifuse_digital_top`: lower-left `(56.000, 56.000) µm` (`(56.000, 56.000)–(289.095, 289.095) µm` for `N = 32`; `(56.000, 56.000)–(267.190, 267.190) µm` for `N = 3`).
+- `antifuse_digital_top`: mirrored about the x-axis (the post-A2 routes bring
+  their signal pins out on the south edge), lower-left `(56.000, 56.000) µm`
+  (`(56.000, 56.000)–(344.790, 344.790) µm` for `N = 32`;
+  `(56.000, 56.000)–(330.280, 330.280) µm` for `N = 3`).
 - `demo_legs`: `(276.000, 380.000)–(424.960, 448.800) µm`.
+
+## Digital build and tied inputs
+
+All three variants place the post-A2 routes, which carry the `bd_detect`
+capture input. [`macro_config.py`](macro_config.py) (`DIGITAL_DIR`) is the one
+table that the placed GDS, the reference CDL and the `klt lvs` reference read;
+`macro_manifest.json` records each variant's paths and SHA-256 digests under
+`variant_digital_macros`.
+
+- `bd_detect` (no breakdown front end here, #818) and `pump_ready` (no on-die
+  pump) are tied to digital `VSS` inside the macro by a `Metal5` bar `6 µm`
+  above the digital block, as `layout/run3_standalone` ties them to its ring.
+  `pump_en` is left open. None of the three is a boundary pin: the 25-pin
+  interface and the zero bondpad openings are unchanged. With `bd_detect` held
+  low, the A2 capture never sees a detect event on this macro.
+- Each post-A2 route contains three `2 nm` square `Metal1` boxes off the
+  `0.005 µm` grid. The generator drops them from the placed copy, and stops if
+  one is not covered by the cell's other `Metal1`, so the merged geometry is
+  unchanged. The files under `rtl/pnr/` are not modified.
 
 ## Emitted views
 
@@ -134,4 +156,58 @@ uv run --no-project --script layout/antifuse_macro/generate.py --variant region_
 
 # Run full offline 5-view parity, physical connectivity, DRC, antenna, and LVS verification:
 uv run --no-project --script layout/antifuse_macro/verify.py --variant all
+
+# Same, one variant at a time, also requiring the negative controls to fail and
+# rewriting lvs_evidence/<variant>.json:
+for v in array_32x32 region_i demo_top; do
+  uv run --no-project --script layout/antifuse_macro/verify.py --variant "$v" --controls --record
+done
 ```
+
+The controls are: the tie bar removed from the stream (connectivity probe and
+`klt lvs`), and the reference netlist taken from the pre-A2 build (`klt lvs`).
+Each must be rejected by the expected failure: the probe by an open on `VSS`
+alone, `klt lvs` by a completed comparison with errors at the top-level stage.
+A crashed or unreadable run is an error, not a rejection. `--record` always runs
+the controls.
+
+The `klt lvs` reference is built from the exported `antifuse_macro.cdl`: every
+instance and device of every subcircuit under the top cell, so an edit inside an
+exported body is compared against the layout. Native CDL states total transistor
+width only, so the finger counts (`nf`) alone come from elsewhere: the SPICE
+sources, plus the two fingers of `pg_n06` in `array_32x32` and `region_i`, whose
+compact selectors fold it (`demo_top` places the unfolded cell).
+
+`klt lvs` checks how capacitors and resistors are connected, not their size: it
+reports their dimensions as not compared, and an exported resistor of twice the
+drawn length still matches. The recorded `match` does not cover those values.
+
+These runs are long. On the fleet, run one shard per variant from a commit:
+
+```sh
+python3 <2am>/infra/aws/repo-script-submit.py --source-dir . \
+    --script layout/antifuse_macro/fleet_verify.sh \
+    --shard="--variant array_32x32" --shard="--variant region_i" --shard="--variant demo_top" \
+    --shard-output 0:layout/antifuse_macro/lvs_evidence/array_32x32.json \
+    --shard-output 1:layout/antifuse_macro/lvs_evidence/region_i.json \
+    --shard-output 2:layout/antifuse_macro/lvs_evidence/demo_top.json \
+    --pip uv --needs pdk:gf180mcuD --wait-for-capacity 600
+```
+
+### Results per variant
+
+Recorded in [`lvs_evidence/`](lvs_evidence/) with `klt` 0.9.2. Each record
+binds its result to the SHA-256 of the digital GDS and routed Verilog read and
+of the macro GDS and CDL checked. Every variant: curated `klt drc` clean,
+`klt precheck` pass, 0 opens and 0 shorts.
+
+| Variant | `klt lvs` | Matched devices | Tie removed: probe / LVS | Pre-A2 reference: LVS errors |
+|---|---|---:|---|---:|
+| `array_32x32` | `match`, 0 errors | 3,510 (array) + 9,992 (top) | rejected / rejected (4 errors) | 16,212 |
+| `region_i` | `match`, 0 errors | 11,040 | rejected / rejected (4 errors) | 16,321 |
+| `demo_top` | `match`, 0 errors | 9,412 | rejected / rejected (4 errors) | 16,282 |
+
+Only the `array_32x32` views are committed; the other two are regenerated from
+the same sources by the commands above. The checks are single-process runs with
+no simulation: `array_32x32` with its controls took about 50 minutes, the other
+two together about 30.

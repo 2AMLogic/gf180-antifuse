@@ -1,0 +1,62 @@
+{
+  "digital_gds": "rtl/pnr/a2/antifuse_digital_top.gds",
+  "digital_gds_sha256": "3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e",
+  "digital_routed_verilog_sha256": "70d84cbdfa50525eae1cd3e7498298954bf397b577dbd1eed822e23cc93c237d",
+  "drc_and_antenna": {
+    "klt_drc_status": "clean",
+    "klt_drc_violations": 0,
+    "klt_precheck": "pass",
+    "max_bare_gate_antenna_ratio": 129.28,
+    "non_stacked_vias": true
+  },
+  "klt_lvs": {
+    "counts": {
+      "devices": {
+        "layout": 11040,
+        "matched": 11040,
+        "reference": 11040
+      },
+      "nets": {
+        "layout": 4972,
+        "matched": 4972,
+        "reference": 4972
+      },
+      "pins": {
+        "layout": 18,
+        "matched": 18,
+        "reference": 18
+      }
+    },
+    "errors": 0,
+    "status": "match"
+  },
+  "klt_version": "0.9.2",
+  "macro_cdl_sha256": "f0276afabdc3e6b0083a716ae51788fbdb5728127b9d2df80aa905858e709b34",
+  "macro_gds_sha256": "3b7f9b8ad2463043409786c1b83374daf16fdbc7bc06e4fcfa276d18460dd121",
+  "negative_controls": {
+    "pre_a2_reference_lvs": "klt lvs mismatch on region_i: status=mismatch errors=16321",
+    "tie_removed_lvs": "klt lvs mismatch on region_i: status=mismatch errors=4",
+    "tie_removed_probe": "Physical connectivity failure on region_i: opens=[{'net': 'VSS', 'clusters': [9, 9, 9, 53, 18]}] shorts=[]"
+  },
+  "physical_probe": {
+    "checked_nets": 71,
+    "opens": [],
+    "pass": true,
+    "shorts": []
+  },
+  "schema": "antifuse-macro-lvs/1",
+  "variant": "region_i",
+  "views": {
+    "obs_pin_overlap": 0,
+    "pad_37_0_shapes": 0,
+    "port_count": 25,
+    "views_matched": [
+      "gds",
+      "lef",
+      "verilog_pp",
+      "verilog_nopp",
+      "liberty",
+      "cdl"
+    ]
+  }
+}

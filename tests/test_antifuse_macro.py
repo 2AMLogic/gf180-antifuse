@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +121,42 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertEqual(self.manifest["views"]["liberty_sha256"], _sha256(MACRO_DIR / "antifuse_macro.lib"))
         self.assertEqual(self.manifest["views"]["cdl_sha256"], _sha256(MACRO_DIR / "antifuse_macro.cdl"))
 
+    def test_every_variant_reads_the_post_a2_digital_build(self) -> None:
+        entries = self.manifest["variant_digital_macros"]
+        self.assertEqual(sorted(entries), sorted(mcfg.VARIANTS))
+        for variant, entry in entries.items():
+            build = "rtl/pnr/n3/a2" if variant == "demo_top" else "rtl/pnr/a2"
+            self.assertEqual(entry["gds"], f"{build}/antifuse_digital_top.gds")
+            self.assertEqual(entry["routed_verilog"], f"{build}/antifuse_digital_top_routed.v")
+            self.assertEqual(entry["gds_sha256"], _sha256(ROOT / entry["gds"]))
+            self.assertEqual(entry["routed_verilog_sha256"], _sha256(ROOT / entry["routed_verilog"]))
+        self.assertEqual(self.manifest["digital_macro"], entries["array_32x32"]["gds"])
+
+    def test_reference_ties_the_unsourced_digital_inputs_to_vss(self) -> None:
+        lines = self.cdl_text.splitlines()
+        ports = next(l for l in lines if l.startswith(".SUBCKT antifuse_digital_top ")).split()[2:]
+        call = next(l for l in lines if l.startswith("XDIGITAL ")).split()[1:-1]
+        nets = dict(zip(ports, call, strict=True))
+        self.assertEqual((nets["bd_detect"], nets["pump_ready"]), ("VSS", "VSS"))
+        self.assertNotIn("bd_detect", [p.name for p in mcfg.BOUNDARY_PINS])
+
+    def test_committed_lvs_evidence_matches_the_current_inputs(self) -> None:
+        for variant in mcfg.VARIANTS:
+            record = json.loads((MACRO_DIR / "lvs_evidence" / f"{variant}.json").read_text())
+            entry = self.manifest["variant_digital_macros"][variant]
+            self.assertEqual(record["variant"], variant)
+            self.assertEqual(record["digital_gds"], entry["gds"])
+            self.assertEqual(record["digital_gds_sha256"], entry["gds_sha256"])
+            self.assertEqual(record["digital_routed_verilog_sha256"], entry["routed_verilog_sha256"])
+            self.assertEqual((record["klt_lvs"]["status"], record["klt_lvs"]["errors"]), ("match", 0))
+            self.assertEqual(
+                sorted(record["negative_controls"]),
+                ["pre_a2_reference_lvs", "tie_removed_lvs", "tie_removed_probe"],
+            )
+            if variant == mcfg.DEFAULT_VARIANT:
+                self.assertEqual(record["macro_gds_sha256"], _sha256(MACRO_DIR / "antifuse_macro.gds"))
+                self.assertEqual(record["macro_cdl_sha256"], _sha256(MACRO_DIR / "antifuse_macro.cdl"))
+
     def test_all_variants_share_identical_outline_and_pin_geometries(self) -> None:
         lefs = {v: _parse_lef_pins_and_obs(mviews.render_lef(v)) for v in mcfg.VARIANTS}
         base_size, base_pins, base_obs = lefs["region_i"]
@@ -230,16 +267,16 @@ class TestAntifuseMacro(unittest.TestCase):
         self.assertEqual(rec["summary"]["shifter_total_runs"], 108)
         self.assertEqual(rec["summary"]["recommended_dc_vddh_ii_max_v"], 6.0)
 
-    def test_array_32x32_macro_builds_and_passes_physical_probe_when_klt_present(self) -> None:
+    def _load_tools(self):
+        """Load ``generate.py`` and ``verify.py``; skip without the pinned wheels."""
         try:
             import klayout.db as db
             import klayout_tools
         except ImportError:
-            return
+            self.skipTest("klayout / klayout-tools not installed")
         if not hasattr(db, "Layout") or getattr(klayout_tools, "__version__", None) != "0.9.2":
-            return
+            self.skipTest("needs klayout-tools 0.9.2")
         import importlib.util
-        import tempfile
 
         def _load(mod_name: str, path: Path):
             spec = importlib.util.spec_from_file_location(mod_name, path)
@@ -249,28 +286,175 @@ class TestAntifuseMacro(unittest.TestCase):
             return mod
 
         saved_path = list(sys.path)
-        saved_mods = set(sys.modules)
-        try:
-            gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
-            ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
-            with tempfile.TemporaryDirectory() as tmp:
-                vdir = Path(tmp) / "array_32x32"
-                manifest = gen.generate_macro("array_32x32", vdir)
-                self.assertEqual(manifest["size_um"], [896.0, 1274.0])
-                self.assertEqual(manifest["pad_openings_37_0_count"], 0)
-                self.assertEqual(manifest["total_measurement_cells"], 1024)
-                self.assertEqual(len(manifest["measurement_cells_by_master"]), 12)
-                views_res = ver.check_views_and_obs(vdir, "array_32x32")
-                self.assertEqual(views_res["pad_37_0_shapes"], 0)
-                self.assertEqual(views_res["obs_pin_overlap"], 0)
-                probe_res = ver.physical_connectivity_probe(vdir, "array_32x32")
-                self.assertTrue(probe_res["pass"])
-                self.assertEqual(probe_res["checked_nets"], 92)
-        finally:
+        saved_mods = dict(sys.modules)
+
+        def _restore() -> None:
             sys.path[:] = saved_path
             for k in list(sys.modules):
                 if k not in saved_mods:
                     sys.modules.pop(k, None)
+            sys.modules.update(saved_mods)
+
+        self.addCleanup(_restore)
+        # Other layout tests leave same-named modules (``generate``) cached.
+        layout_dir = str(ROOT / "layout")
+        for name, mod in saved_mods.items():
+            if str(getattr(mod, "__file__", None) or "").startswith(layout_dir):
+                del sys.modules[name]
+        sys.path[:0] = [str(MACRO_DIR), layout_dir, str(STANDALONE)]
+        gen = _load("_antifuse_macro_generate", MACRO_DIR / "generate.py")
+        ver = _load("_antifuse_macro_verify", MACRO_DIR / "verify.py")
+        return gen, ver
+
+    def test_array_32x32_macro_builds_and_passes_physical_probe_when_klt_present(self) -> None:
+        gen, ver = self._load_tools()
+        with tempfile.TemporaryDirectory() as tmp:
+            vdir = Path(tmp) / "array_32x32"
+            manifest = gen.generate_macro("array_32x32", vdir)
+            self.assertEqual(manifest["size_um"], [896.0, 1274.0])
+            self.assertEqual(manifest["pad_openings_37_0_count"], 0)
+            self.assertEqual(manifest["total_measurement_cells"], 1024)
+            self.assertEqual(len(manifest["measurement_cells_by_master"]), 12)
+            views_res = ver.check_views_and_obs(vdir, "array_32x32")
+            self.assertEqual(views_res["pad_37_0_shapes"], 0)
+            self.assertEqual(views_res["obs_pin_overlap"], 0)
+            probe_res = ver.physical_connectivity_probe(vdir, "array_32x32")
+            self.assertTrue(probe_res["pass"])
+            self.assertEqual(probe_res["checked_nets"], 92)
+
+    def test_committed_lvs_evidence_matches_every_generated_variant(self) -> None:
+        gen, _ = self._load_tools()
+        for variant in mcfg.VARIANTS:
+            record = json.loads((MACRO_DIR / "lvs_evidence" / f"{variant}.json").read_text())
+            with tempfile.TemporaryDirectory() as tmp:
+                gen.generate_macro(variant, Path(tmp))
+                for view in ("gds", "cdl"):
+                    self.assertEqual(
+                        record[f"macro_{view}_sha256"],
+                        _sha256(Path(tmp) / f"antifuse_macro.{view}"),
+                        f"{variant} {view}",
+                    )
+
+    def test_a_failing_lvs_process_does_not_satisfy_a_negative_control(self) -> None:
+        _, ver = self._load_tools()
+        for exe, code in (("/bin/false", 1), ("/bin/true", 0)):
+            ver.KLT = Path(exe)
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(RuntimeError, f"did not complete.*rc={code}"):
+                    ver._must_fail(
+                        "crash",
+                        lambda: ver._exec_klt_lvs_req(Path(tmp), "req.json", {}, "demo_top"),
+                        lambda exc: True,
+                    )
+
+    def test_negative_control_rejects_a_failure_at_the_wrong_place(self) -> None:
+        _, ver = self._load_tools()
+
+        def fail(exc: Exception):
+            def check() -> None:
+                raise exc
+
+            return check
+
+        for exc in (
+            ver.ConnectivityFailure("x", [{"net": "VDD"}], []),
+            ver.ConnectivityFailure("x", [{"net": "VSS"}], [("a", "b")]),
+        ):
+            with self.assertRaises(ver.ConnectivityFailure):
+                ver._must_fail("probe", fail(exc), ver._is_vss_open)
+        with self.assertRaises(ValueError):
+            ver._must_fail("unrelated", fail(ValueError("x")), lambda exc: True)
+
+    def test_klt_reference_is_built_from_the_exported_cdl_bodies(self) -> None:
+        _, ver = self._load_tools()
+        fingers = ver._finger_counts(
+            "array_32x32", mviews.default_legs_1k_spice(), mviews.default_array_32x32_spice()
+        )
+
+        def reference(text: str) -> str:
+            return ver._build_klt_lvs_spice(text, mcfg.MACRO_NAME, fingers)
+
+        base = reference(self.cdl_text)
+        # Program and read enables swapped inside demo_legs: pins and views are unchanged.
+        good, bad = "XPG PROG_EN READ_EN ", "XPG READ_EN PROG_EN "
+        self.assertIn(good, self.cdl_text)
+        swapped = reference(self.cdl_text.replace(good, bad))
+        self.assertIn(bad, swapped)
+        self.assertNotEqual(swapped, base)
+        # A device value inside a body reaches the reference too.
+        width = "nfet_06v0 L=0.7u W=10u"
+        self.assertIn(width, self.cdl_text)
+        self.assertIn("W=11u", reference(self.cdl_text.replace(width, width[:-3] + "11u")))
+        # A value the reference cannot express is refused, not dropped.
+        with self.assertRaisesRegex(ValueError, "Cannot express CDL card"):
+            reference(self.cdl_text.replace(" R=7500 ", " R=750 "))
+
+    def test_lvs_rejects_an_enable_swap_inside_the_exported_legs(self) -> None:
+        """``klt lvs`` of the committed stream's legs block: seconds, not the full macro's minutes."""
+        _, ver = self._load_tools()
+        fingers = ver._finger_counts(
+            "array_32x32", mviews.default_legs_1k_spice(), mviews.default_array_32x32_spice()
+        )
+        pins = ver._cdl_subckts(self.cdl_text)["demo_legs"][0]
+
+        def legs_lvs(cdl_text: str) -> dict:
+            with tempfile.TemporaryDirectory() as tmp:
+                ref = Path(tmp) / "legs.spice"
+                ref.write_text(ver._build_klt_lvs_spice(cdl_text, "demo_legs", fingers))
+                request = {
+                    "layout": {
+                        "file": str(MACRO_DIR / "antifuse_macro.gds"),
+                        "deck": "gf180mcu",
+                        "top": "demo_legs",
+                        "deck_options": {"poly_res": "1k"},
+                        "pin_source_cells": ["demo_legs"],
+                        "declared_pins": pins,
+                        "label_layers": {"metal2": [42, 10]},
+                    },
+                    "reference": {
+                        "netlist": str(ref),
+                        "top": "demo_legs",
+                        "form": "subckt-call",
+                        "deck": "gf180mcu",
+                        "device_map": {"ppolyf_u_1k_6p0": {"kind": "resistor", "class": "ppolyf_u_1k"}},
+                    },
+                    "options": {
+                        "flatten_layout": True,
+                        "flatten_reference": True,
+                        "combine_devices": False,
+                        "anchor_top_level_pins": True,
+                        "strict_top_level_pin_count": True,
+                    },
+                }
+                return ver._exec_klt_lvs_req(Path(tmp), "legs.json", request, "demo_legs")
+
+        self.assertEqual(legs_lvs(self.cdl_text)["status"], "match")
+        good, bad = "XPG PROG_EN READ_EN ", "XPG READ_EN PROG_EN "
+        self.assertIn(good, self.cdl_text)
+        with self.assertRaises(ver.LvsMismatch):
+            legs_lvs(self.cdl_text.replace(good, bad))
+
+    def test_reference_finger_counts_match_the_drawn_pass_gate(self) -> None:
+        """Only the compact selectors fold ``pg_n06``; ``demo_top`` places the unfolded cell."""
+        _, ver = self._load_tools()
+        import klayout.db as db
+
+        drawn = {}
+        for variant, gds in (
+            ("array_32x32", MACRO_DIR / "antifuse_macro.gds"),
+            ("demo_top", ROOT / "layout/array_3x3/array_3x3.gds"),
+        ):
+            ly = db.Layout()
+            ly.read(str(gds))
+            poly, comp = (
+                db.Region(ly.cell("pg_n06").begin_shapes_rec(ly.layer(n, 0))) for n in (30, 22)
+            )
+            drawn[variant] = (poly & comp).merged().count()
+        drawn["region_i"] = drawn["array_32x32"]  # same compact selector (region_i_macro.py)
+        self.assertEqual(drawn, {"array_32x32": 2, "region_i": 2, "demo_top": 1})
+        for variant, count in drawn.items():
+            counts = ver._finger_counts(variant, mviews.default_legs_1k_spice())
+            self.assertEqual(counts.get(("pg_n06", "MM1"), 1), count, variant)
 
 
 if __name__ == "__main__":
