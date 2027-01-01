@@ -36,6 +36,10 @@ kept a copy of the stack registration over a hierarchical stream, a placed-pin
 lookup and the open/short grouping; ``metal_stack_graph`` reads a caller's
 DeepShapeStore and a slice of the stack for the first, and ``placed_pins``
 and ``opens_and_shorts`` are the one copy of the other two.
+Issue #1016: the compact-macro periphery and assembly generators each set the
+same stream options (no timestamp, polygons cut at 4,000 vertices), wrote an
+``out.gds`` to a temporary directory and read it back; ``gds_bytes`` is the
+one copy of those settings, and it serializes in memory.
 
 This module needs ``klayout.db`` at import time, which is why it is a sibling
 of ``native_deck.py`` rather than part of it: that module stays importable on a
@@ -59,6 +63,9 @@ VIA_CUT = 0.26
 VIA_PAD = 0.50
 DUALGATE = 55
 DUALGATE_ENCLOSURE = 0.4
+# The most vertices ``gds_bytes`` leaves in one polygon: the compact periphery's
+# Dualgate with its holes would overrun a GDS record.
+GDS_MAX_VERTICES = 4000
 
 
 def wire(layout, cell, layer, x, y, end_x, end_y, width=0.42):
@@ -189,6 +196,18 @@ def write_gds(layout, path, *, dbu=None):
         options.dbu = dbu
     options.gds2_write_timestamps = False
     layout.write(str(path), options)
+
+
+def gds_bytes(layout) -> bytes:
+    """The byte-deterministic GDS2 stream of layout: no timestamp, polygons cut at GDS_MAX_VERTICES.
+
+    Serialized in memory, the bytes are the ones ``layout.write`` gives a file under these options.
+    """
+    options = db.SaveLayoutOptions()
+    options.format = "GDS2"
+    options.gds2_write_timestamps = False
+    options.gds2_max_vertex_count = GDS_MAX_VERTICES
+    return layout.write_bytes(options)
 
 
 def add_leaf(layout, path, *, resistors=()):

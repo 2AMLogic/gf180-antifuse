@@ -42,6 +42,10 @@ Issue #976: the routers no longer bind the via dimensions (``VIA_CUT``,
 ``VIA_PAD``), nor Via2 in the macro router; none of the three was read
 there. Each is asserted absent instead ("!helper"), so a router that binds
 one again, as a dead import or a private copy, still fails.
+Issue #1016: the compact-macro periphery and assembly generators bind the
+in-memory stream writer ``gds_bytes``, which each kept a private copy of;
+the assembly's view checker and connectivity probe reach it as
+``generate.gds_bytes``.
 Stdlib unittest; also runs under pytest.
 """
 from pathlib import Path
@@ -97,6 +101,10 @@ SCRIPTS = (
     (ARRAY / "native_lvs.py", ARRAY, ("write_gds",)),
     (CORE / "route_matrix.py", CORE, ("METALS", "VIAS", "via", "wire as box_wire", "write_gds")),
     (CORE / "check_matrix.py", CORE, ("METALS", "metal_stack_graph")),
+    (LAYOUT / "compact_macro_periphery/generate.py", None, ("gds_bytes",)),
+    (LAYOUT / "compact_macro/generate.py", None, ("gds_bytes",)),
+    (LAYOUT / "compact_macro/check.py", None, ("gds_bytes as generate.gds_bytes",)),
+    (LAYOUT / "compact_macro/connectivity.py", None, ("gds_bytes as generate.gds_bytes",)),
 )
 
 PROBE = """\

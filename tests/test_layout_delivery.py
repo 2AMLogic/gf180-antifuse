@@ -410,7 +410,8 @@ class Scripts(unittest.TestCase):
         stub.db.SaveLayoutOptions = types.SimpleNamespace
         with mock.patch.dict(sys.modules, {"klayout": stub, "klayout.db": stub.db}), \
                 mock.patch.object(sys, "path", list(sys.path)):
-            for other in ("generate", "interface", "fill"):      # another block's, left by another test
+            # Another block's, left by another test; and the shared writer, bound to that test's klayout.
+            for other in ("generate", "interface", "fill", "gds_helpers"):
                 sys.modules.pop(other, None)
             spec.loader.exec_module(module)
         self.assertIs((module if hasattr(module, "delivery") else module.generate).delivery, delivery)
@@ -460,8 +461,7 @@ class Writers(Scripts):
 
     def test_compact_periphery(self):
         writer = self.load("layout/compact_macro_periphery/generate.py")
-        builder = types.SimpleNamespace(layout=types.SimpleNamespace(
-            write=lambda path, options: Path(path).write_bytes(self.big)))
+        builder = types.SimpleNamespace(layout=types.SimpleNamespace(write_bytes=lambda options: self.big))
         home = self.tree.root / "layout/compact_macro_periphery"
 
         def scratch():
@@ -473,7 +473,7 @@ class Writers(Scripts):
 
     def test_a_missing_tracked_periphery_is_not_reported_as_unchanged(self):
         writer = self.load("layout/compact_macro_periphery/generate.py")
-        written = types.SimpleNamespace(write=lambda path, options: Path(path).write_bytes(OLD))
+        written = types.SimpleNamespace(write_bytes=lambda options: OLD)
         writer.build = lambda top: (types.SimpleNamespace(layout=written, report={}), {})
         writer.reference = lambda netlists, top: "new reference"
         home = self.tree.root / "layout/compact_macro_periphery"
@@ -491,8 +491,7 @@ class Writers(Scripts):
         macro, control, interface, periphery = map(self.load, (
             "layout/compact_macro/generate.py", "layout/compact_macro/connectivity.py",
             "layout/compact_macro_periphery/interface.py", "layout/compact_macro_periphery/generate.py"))
-        built = types.SimpleNamespace(layout=types.SimpleNamespace(
-            write=lambda path, options: Path(path).write_bytes(self.big)))
+        built = types.SimpleNamespace(layout=types.SimpleNamespace(write_bytes=lambda options: self.big))
         macro.assemble = interface.read = control.read = mock.Mock(side_effect=AssertionError("work was done"))
         for name in (MACRO, PERIPHERY):
             tracked = self.tree.root / delivery.selected(name).spec["tracked"]
@@ -514,7 +513,7 @@ class Writers(Scripts):
             "layout/compact_macro/generate.py", "layout/compact_macro/connectivity.py",
             "layout/compact_macro_periphery/generate.py"))
         macro.build = lambda keep_unfilled=None: {"compact_macro.gds": OLD, "macro_manifest.json": b"{}"}
-        layout = types.SimpleNamespace(write=lambda path, options: Path(path).write_bytes(OLD))
+        layout = types.SimpleNamespace(write_bytes=lambda options: OLD)
         periphery.build = lambda top: (types.SimpleNamespace(layout=layout, report={}), {})
         periphery.reference = lambda netlists, top: "a reference"
         control.read, control.block_labels, control.damage = (mock.Mock() for _ in range(3))

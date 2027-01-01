@@ -42,6 +42,7 @@ PERIPHERY_DIR = HERE.parent / "compact_macro_periphery"
 ARRAY_DIR = HERE.parent / "compact_macro_array"
 sys.path.insert(0, str(HERE.parent))
 import delivery  # noqa: E402
+from gds_helpers import gds_bytes  # noqa: E402
 sys.path.insert(0, str(PERIPHERY_DIR))
 import interface  # noqa: E402  (the #933 pin reader and the WL/PL routes)
 sys.path.insert(0, str(HERE))
@@ -65,17 +66,6 @@ BUSES = {"A": 9, "B": 5, "DOUT": 22}
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def gds_bytes(layout) -> bytes:
-    options = db.SaveLayoutOptions()
-    options.format = "GDS2"
-    options.gds2_write_timestamps = False
-    options.gds2_max_vertex_count = 4000
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "out.gds"
-        layout.write(str(path), options)
-        return path.read_bytes()
 
 
 def schematic_ports():
