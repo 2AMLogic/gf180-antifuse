@@ -1,0 +1,35 @@
+{
+  "schema": "digital-erc-controls/1",
+  "route": {
+    "path": "rtl/pnr/n3/a2/antifuse_digital_top.gds",
+    "sha256": "3b732a87aa88c1d2e537656c723422be6eba63dab8022c1bce92556f2aa0c1bf"
+  },
+  "spec": {
+    "path": "layout/erc/supplies_digital.json",
+    "sha256": "6076f4581d5873576e488a5f4b2ad7afe2cdb93837d5923470cd84ac7f404002"
+  },
+  "klt_version": "0.8.0",
+  "klayout_version": "0.30.14",
+  "controls": {
+    "swapped_tie_nets": {
+      "fault": "each tie net exchanged (VDD <-> VSS) in a scratch copy of the spec; GDS unchanged",
+      "exit_code": 3,
+      "erc_status": "violations",
+      "islands": {
+        "VDD": 1,
+        "VSS": 1
+      },
+      "missing_ties": {
+        "nwell_vdd": {
+          "unreached_net": "VSS",
+          "count": 32
+        },
+        "psub_vss": {
+          "unreached_net": "VDD",
+          "count": 1
+        }
+      },
+      "other_findings": 0
+    }
+  }
+}

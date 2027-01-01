@@ -38,14 +38,14 @@ depends on an unresolved OI is a gap below, not a guessed net.
 
 ## Digital partition
 
-`supplies_digital.json` checks the VDD and VSS labels on the routed
-`antifuse_digital_top` GDS. These are the power and ground net names in
-`rtl/pnr/antifuse_digital_top.pnr.json`. Rows 1 and 2 of the
+`supplies_digital.json` checks the VDD and VSS labels on a routed
+`antifuse_digital_top` GDS. These are the power and ground net names of every
+place-and-route request under `rtl/pnr/`. Rows 1 and 2 of the
 [supply-domain inventory](../../spec/supply-domains-decision.md) describe
 their functions. The voltage, supply source and relationship to the analog
 return are open chip-level decisions.
 
-The P&R report records 220 `gf180mcu_fd_sc_mcu7t5v0__filltie` tapcells and
+Each P&R report records its `gf180mcu_fd_sc_mcu7t5v0__filltie` tapcells and
 straps on Metal1, Metal4 and Metal5. The ERC stack spans Metal1 through Metal5
 and their intervening vias. Both supplies share these routing layers. Each
 supply must form one island and the two supplies must be separate.
@@ -58,35 +58,91 @@ bounds. The report records this under `checked_by_well_assertion`.
 ERC requires at least one connected tap per merged well or substrate region.
 Tap spacing and continuity of every individual tap are separate checks.
 
-From the repository root, reproduce the committed report with the pinned tool:
+### Routes checked
+
+One spec, one report per route. The post-A2 routes carry the `bd_detect`,
+`pump_en` and `pump_ready` ports (amendment A2, #820); the pre-A2 report is
+kept unchanged as historical evidence.
+
+| Route | GDS sha256 | Report | Placed tapcells | Gates | Islands (VDD, VSS) | Ties checked | Findings |
+|---|---|---|---|---|---|---|---|
+| post-A2 N = 32, `rtl/pnr/a2/antifuse_digital_top.gds` | `3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e` | [`a2/digital_erc_report.json`](a2/digital_erc_report.json) | 350 | 1981 | 1, 1 | `nwell_vdd`, `psub_vss` | 0 |
+| post-A2 N = 3, `rtl/pnr/n3/a2/antifuse_digital_top.gds` | `3b732a87aa88c1d2e537656c723422be6eba63dab8022c1bce92556f2aa0c1bf` | [`n3/a2/digital_erc_report.json`](n3/a2/digital_erc_report.json) | 330 | 1921 | 1, 1 | `nwell_vdd`, `psub_vss` | 0 |
+| pre-A2 N = 32, `rtl/pnr/antifuse_digital_top.gds` | `dae02f43855fda9b7c8f880fa62be529f3479af070dc34a82cbab4b140373bf5` | [`digital_erc_report.json`](digital_erc_report.json) | 220 | 1201 | 1, 1 | `nwell_vdd`, `psub_vss` | 0 |
+
+Every report is `erc_status: clean` with no skipped connectivity check. All
+three are `--findings-only` runs with the antenna tables omitted, so `status`
+is `not_checked`: these are supply-island and well-tie results, not antenna,
+IR-drop or current-capacity results. Neither supply declares `nets[].roles`,
+so an unlabelled orphan conductor is not measured.
+
+Each post-A2 GDS digest is the one its LVS report is pinned to
+(`rtl/pnr/a2/antifuse_digital_top.gds.lvs.sha256`,
+`rtl/pnr/n3/a2/antifuse_digital_top.gds.lvs.sha256`) and the one
+`layout/antifuse_macro/macro_manifest.json` records for the placed macro.
+
+### Fault control
+
+Exchanging the two tie destinations (VDD and VSS) in a scratch copy of the
+spec, with the GDS unchanged, must make every tie fail while both metal rails
+keep one island.
+
+| Route | Control record | Missing `nwell_vdd` ties | Missing `psub_vss` ties | Islands (VDD, VSS) |
+|---|---|---|---|---|
+| post-A2 N = 32 | [`a2/digital_erc_controls.json`](a2/digital_erc_controls.json) | 34 | 1 | 1, 1 |
+| post-A2 N = 3 | [`n3/a2/digital_erc_controls.json`](n3/a2/digital_erc_controls.json) | 32 | 1 | 1, 1 |
+| pre-A2 N = 32 | none committed | 27 | 1 | 1, 1 |
+
+With the clean run, the control shows that each merged n-well's tap reaches
+VDD and not VSS, and that the substrate's reaches VSS and not VDD. It changes
+only the requested net: no contact is opened and no strap is cut, so it says
+nothing about how a missing contact or a severed rail would be reported.
+
+### Reproduce
+
+From the repository root, with the pinned tool (`klayout-tools==0.8.0` on
+`klayout==0.30.14`). Each command is one or two local `klt erc` runs of a few
+seconds.
 
 ```sh
-uvx --from klayout-tools==0.8.0 klt erc --check layout/erc/digital_erc_report.json --rerun
+layout/erc/run_digital_erc.sh --a2 --rerun        # post-A2 N = 32
+layout/erc/run_digital_erc.sh --n3 --a2 --rerun   # post-A2 N = 3
+layout/erc/run_digital_erc.sh --rerun             # pre-A2 N = 32, report only
 ```
 
-`digital_erc_report.json` records one island per supply, both ties checked and
-zero ERC findings. The generation command below returns 4 when connectivity is
-clean and antenna grading was omitted. The full replay above returns 0 on match.
+`--rerun` replays `klt erc --check <report> --rerun` and, for a post-A2 route,
+the control, and fails on any difference from the committed files. `--check`
+in its place runs nothing: it re-hashes the GDS, the spec and the deck against
+the report, and the GDS and the spec against the control record. Without
+either flag, `--a2` and `--n3 --a2` regenerate their report and control
+record; a run that is not clean, or a control that is not detected, writes
+nothing. The pre-A2 report is never rewritten.
+
+The underlying generation command returns 4 when connectivity is clean and
+antenna grading was omitted:
 
 ```sh
-uvx --from klayout-tools==0.8.0 klt erc rtl/pnr/antifuse_digital_top.gds \
+uvx --with klayout==0.30.14 --from klayout-tools==0.8.0 klt erc rtl/pnr/a2/antifuse_digital_top.gds \
   layout/erc/supplies_digital.json --top antifuse_digital_top --deck gf180mcu \
   --findings-only --compact --omit-antenna-tables --format json
 ```
 
-To exercise the polarity check, swap just the requested tie destinations on a
-scratch copy of the spec and use its path in the generation command. The
-routed GDS then yields 27 missing VSS ties on the n-wells and one missing VDD
-tie on the substrate. Both metal rails still have one island.
+The pre-A2 control has no committed record. To reproduce its counts, write
+the scratch spec below and pass it to the generation command in place of
+`layout/erc/supplies_digital.json`, with `rtl/pnr/antifuse_digital_top.gds` as
+the GDS. That run exits 3.
 
 ```sh
 jq '(.ties[] | .net) |= (if . == "VDD" then "VSS" else "VDD" end)' \
   layout/erc/supplies_digital.json > /tmp/antifuse-swapped-ties.json
 ```
 
-The report is cited with the `klt place-and-route` response and item 4's LVS
-report (#176) as the compound `11.digital` row of `signoff/manifest.json`
-(issue #177); see `signoff/README.md`, "Item 11".
+### Signoff citation
+
+The pre-A2 report is cited with the `klt place-and-route` response and item
+4's LVS report (#176) as the compound `11.digital` entry under
+`historical_evidence` in `signoff/manifest.json` (issue #177); see
+`signoff/README.md`, "Item 11". The post-A2 reports are not yet cited there.
 
 ## Analog spec contents
 
