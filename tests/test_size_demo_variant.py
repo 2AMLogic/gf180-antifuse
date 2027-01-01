@@ -142,6 +142,67 @@ class DemoSizing(unittest.TestCase):
         self.assertGreater(target["charged_area_um2"], budget)
         self.assertGreater(outside["charged_area_um2"], budget)
 
+    def test_record_cites_the_measured_digital_route(self):
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        inputs = record.split("- **Measured compact-model inputs.**")[1]
+        inputs = " ".join(inputs.split("- **Measured pad inputs.**")[0].split())
+        link = re.search(r"\[Routed digital report\]\(\.\./([^)]+)\)", inputs)
+        self.assertIsNotNone(link)
+        self.assertEqual(link[1], sdv.AUX_INPUTS["pnr_report"])
+        pnr = json.loads((ROOT / link[1]).read_text())
+        self.assertIn(f"full {pnr['die_area_um2']:,} µm² die", inputs)
+        self.assertIn(f"internal core {pnr['core_area_um2']:,} µm²", inputs)
+
+    def test_record_describes_full_pitch_boundaries(self):
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        reproduce = record.split("## Reproduce the area budget")[1]
+        reproduce = " ".join(reproduce.split("```sh")[0].split())
+        compact = self.report["compact_repacking_estimate"]
+        self.assertIsNone(compact["largest_in_budget"])
+        n = compact["first_over_budget"]["n"]
+        self.assertIn(
+            "`largest_in_budget` is `null` and its `first_over_budget` is the "
+            f"{n} × {n}.",
+            reproduce,
+        )
+
+    def test_n_comparison_states_route_differences(self):
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        caveat = record.split("Both macros are post-A2 routes")[1]
+        caveat = " ".join(caveat.split("At the placed route's density")[0].split())
+        variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
+        ]
+        delta = variants["N=32"]["core_area_um2"] - variants["N=3"]["core_area_um2"]
+        self.assertIn(f"{delta:,} µm² larger", caveat)
+
+        def load(path):
+            return json.loads((ROOT / path).read_text())
+
+        stem = "antifuse_digital_top"
+        margins, sta = {}, {}
+        for macro, tree in (("N=32", "a2"), ("N=3", "n3/a2")):
+            request = load(f"rtl/pnr/{tree}/{stem}.pnr.json")
+            self.assertEqual(request["floorplan"]["utilization_pct"], 35)
+            margins[macro] = request["constraints"].get("setup_margin_ns")
+            stages = load(f"rtl/pnr/{tree}/{stem}.pnr.report.json")["stages"]
+            self.assertEqual(stages[0]["name"], "floorplan")
+            self.assertEqual(len({s["die_area_um2"] for s in stages}), 1)
+            sta[macro] = load(f"rtl/sta/{tree}/{stem}.sta.report.json")["corners"]
+        self.assertIsNone(margins["N=32"])
+        self.assertIn(f"a {margins['N=3']:g} ns setup-repair margin", caveat)
+
+        failing = [c for c in sta["N=32"] if c["setup_violation_count"]]
+        self.assertEqual(len(failing), 1)
+        self.assertIn(
+            f"misses setup at `{failing[0]['corner']}` by "
+            f"{-failing[0]['worst_slack_ns']:.3f} ns "
+            f"({failing[0]['setup_violation_count']} violations)",
+            caveat,
+        )
+        self.assertFalse([c for c in sta["N=3"] if c["setup_violation_count"]])
+        self.assertIn(f"any of its {len(sta['N=3'])} STA corners", caveat)
+
     def test_measured_legs_block_counted_once(self):
         block = self.report["legs_block"]
         self.assertEqual(block["measured_bbox_wh_um"], [143.92, 68.8])

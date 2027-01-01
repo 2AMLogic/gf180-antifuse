@@ -291,8 +291,22 @@ Four dedicated pads assume shared WL bias. A fifth pad provides separate
 | N=32 | post-A2 | 5 | 0.340004 mm² (90,004 µm² over) | 0.289254 mm² (39,254 µm² over) |
 | N=3 | post-A2 | 5 | 0.329056 mm² (79,056 µm² over) | 0.278306 mm² (28,306 µm² over) |
 
-Both rows measure the post-A2 route. On these footprints the N=32
-core is 10,948 µm² larger. At the placed route's density, no N=3 row is within
+Both macros are post-A2 routes at a 35 % utilization target. On these
+footprints the N=32 core is 10,948 µm² larger. The two routes are not at equal
+timing closure, so do not read that difference as purely an effect of N. The
+N=3 request sets a 6 ns setup-repair margin (`setup_margin_ns`) and the N=32
+request sets none. At 50 ns the N=32 route misses setup at `ss_125C_1v62` by
+1.798 ns (7 violations), while the N=3 route has no setup violations at any of
+its 15 STA corners. The margin did not set either outline: in both reports the
+die is fixed at the floorplan stage, before setup repair. No
+committed post-A2 N=32 route closes 50 ns at every corner, so the area of one
+is not known.
+[N=32 request](../rtl/pnr/a2/antifuse_digital_top.pnr.json) ·
+[N=3 request](../rtl/pnr/n3/a2/antifuse_digital_top.pnr.json) ·
+[N=32 STA](../rtl/sta/a2/antifuse_digital_top.sta.report.json) ·
+[N=3 STA](../rtl/sta/n3/a2/antifuse_digital_top.sta.report.json)
+
+At the placed route's density, no N=3 row is within
 0.25 mm² under either pad convention, and neither is any N=32 row. At the
 placed route's floorplan, no
 headroom remains for ballast changes, the shared high-side switch and shifter
@@ -463,8 +477,10 @@ or terms for sharing a die. [Template](https://mith.ro/gf180mcu-project-template
 
 Run from the repo root with Python 3 and `klt`. The script measures the
 committed GDS. Its `target` reads the placed baseline from the hashed
-demo top pad table. All computed `N = 2..32` candidates and both full-pitch
-capacity boundaries appear under `compact_repacking_estimate`.
+demo top pad table. All computed `N = 2..32` candidates appear under
+`compact_repacking_estimate`. No modelled square fits within 0.25 mm² at full
+pitch, so its `largest_in_budget` is `null` and its `first_over_budget` is the
+2 × 2.
 `provenance.pdk` records the design's declared `gf180mcuD` variant and
 `open_pdks` pin from the simulation harness. When the local models are
 available, `provenance.local_pdk` records the variant named by the directory the
@@ -522,7 +538,7 @@ establish routing density. [Placement generator](../layout/demo_top/generate_dem
   The PL-driven comparison measures both routed macros. For example,
   `klt stats --format json layout/cell_candidate1/cell_candidate1.gds` gives
   the first bbox.
-  [Region I pitch](../layout/array_region_i/README.md) · [Routed digital report](../rtl/characterization/REPORT.md)
+  [Region I pitch](../layout/array_region_i/README.md) · [Routed digital report](../rtl/pnr/a2/antifuse_digital_top.pnr.report.json)
 - **Measured pad inputs.** The quarter-slot CoB mask has 60 µm square openings
   at 104 µm pitch on the horizontal edges and 102 µm on the vertical edges
   (layer 37/0). The 60 µm dimension describes the bond opening. The LEF gives
