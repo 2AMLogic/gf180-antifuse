@@ -33,6 +33,13 @@ hierarchical run with a second copy of ``read_xref``'s counting loop, and
 carried its own digest, deck-directory, ``open_pdks`` and KLayout-version
 lookups; ``read_circuit_pairs`` is the one reader now, and ``read_xref`` is its
 verdict on the single pair of a flat run.
+Issue #1025: the bd_detect, test_path and demo_legs runners each repeated what
+surrounds the deck run for one case - the ``reference.cdl`` it compares
+against, the check of ``strict_match`` against the verdict the case expects,
+the five digests and ``poly_res`` of its record, the per-case ``result.json``
+and the printed line; ``run_native_case`` is the one copy. Each runner keeps
+its cases, its reference translation and its fault streams, and names the
+committed stream and the tested one separately.
 One implementation means the next change - a KLayout bump that reshapes the
 cross-reference pairs, a deck path the scrub rule misses - lands once, the
 same ruling rtl/scrub_report_paths.py (#285) and layout/bitcell_gen.py (#280)
@@ -147,6 +154,29 @@ def run_native_lvs(klayout, native, work, top, layout, cdl):
         argv += ["-rd", f"{key}={value}"]
     with (work / "run.log").open("w") as log:
         subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT, check=True)
+
+
+def run_native_case(klayout, native, work, case, top, *, source_gds, tested_gds, source_reference, cdl, expected):
+    """Run the deck on one intact or faulted block and record its verdict in work/result.json.
+
+    ``cdl`` is the native text ``source_reference`` translates to. ``source_gds``
+    is the committed stream and ``tested_gds`` the one the deck reads: the same
+    file for an intact block, its fault copy for a control, so a control's
+    record fingerprints both. A ``strict_match`` other than ``expected`` raises
+    before the result is written or printed.
+    """
+    tested_cdl = work / "reference.cdl"
+    tested_cdl.write_text(cdl)
+    run_native_lvs(klayout, native, work, top, tested_gds, tested_cdl)
+    result = read_xref(work / (top + ".lvsdb"))
+    if result["strict_match"] != expected:
+        raise ValueError(f"{case} expected strict match {expected}, found {result}")
+    result.update(source_gds_sha256=digest(source_gds), tested_gds_sha256=digest(tested_gds),
+                  source_reference_sha256=digest(source_reference), tested_cdl_sha256=digest(tested_cdl),
+                  deck_sha256=digest(native / "gf180mcu.lvs"), poly_res="2k")
+    (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    print(case, json.dumps(result), flush=True)
+    return result
 
 
 def open_pdks_pin(native):

@@ -9,6 +9,9 @@ parser, the leaf lookup and the seed and terminal helpers from the module
 where test_path used to load the legs generator by file path for them.
 Issue #1018: the compact-macro array runner binds the circuit-pair reader and
 the provenance lookups it used to carry itself.
+Issue #1025: the three flat native-LVS runners (bd_detect, test_path,
+demo_legs) bind ``run_native_case`` for the check and record of each case, and
+no longer the deck launcher, the database reader and the digest it calls.
 """
 from pathlib import Path
 import subprocess
@@ -39,15 +42,12 @@ SCRIPTS = (
     (ARRAY / "guard-spacing/sweep/check.py", None, ("digest", "load_gzip_json")),
     (ARRAY / "guard-spacing/sweep/mechanism.py", None, ("run", "scrub", "write_gzip_json")),
     (ARRAY / "native_lvs.py", ARRAY, ("digest", "read_xref")),
-    (LAYOUT / "demo_legs/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
-                                                  "run_native_lvs", "write_summary")),
-    (LAYOUT / "test_path/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
-                                                 "run_native_lvs", "write_summary")),
+    (LAYOUT / "demo_legs/native_lvs.py", None, ("cdl_line", "deck_dir", "run_native_case", "write_summary")),
+    (LAYOUT / "test_path/native_lvs.py", None, ("cdl_line", "deck_dir", "run_native_case", "write_summary")),
     (LAYOUT / "test_path/generate.py", None, RUN3_GENERATOR),
     (LAYOUT / "bd_detect/generate.py", None, ("digest", "run_klt_seed")),
     (LAYOUT / "bd_detect/check.py", None, ("run_klt_lvs",)),
-    (LAYOUT / "bd_detect/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
-                                                 "run_native_lvs", "write_summary")),
+    (LAYOUT / "bd_detect/native_lvs.py", None, ("cdl_line", "deck_dir", "run_native_case", "write_summary")),
     (LAYOUT / "run3_standalone/reference_cdl.py", LAYOUT / "run3_standalone", ("cdl_line",)),
     (LAYOUT / "compact_macro_array/native_lvs.py", None, ("cli_version", "deck_dir", "digest", "open_pdks_pin",
                                                            "read_circuit_pairs")),

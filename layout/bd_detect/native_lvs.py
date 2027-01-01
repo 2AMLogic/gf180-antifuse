@@ -6,7 +6,8 @@
 The strict native comparison layout/test_path/native_lvs.py gives the test
 path, for layout/bd_detect: the block intact (strict match), one `cmp` riser
 removed (check.py's `riser_cut` control), and the PROG_EN / BD_DET pin texts
-exchanged. The deck, its switches and the summary record are native_deck.py's.
+exchanged. The deck, its switches, the check and record of each case and the
+summary record are native_deck.py's.
 
 The deck does not tell the 10 V device's drain from its source: the database
 lists XMINP and XMINN reversed and still marks them Match. Terminal order is
@@ -15,7 +16,6 @@ checked from the stream by check.py, not here.
     KLAYOUT_BINARY=klayout uv run --no-project --script layout/bd_detect/native_lvs.py --output DIR
 """
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
@@ -27,8 +27,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from check import TOP, fault_copy  # noqa: E402
 from gds_helpers import swap_texts, write_gds  # noqa: E402
-from native_deck import (cdl_line, deck_dir, digest, read_xref,  # noqa: E402
-                         run_native_lvs, write_summary)
+from native_deck import cdl_line, deck_dir, run_native_case, write_summary  # noqa: E402
 
 CASES = (TOP, "riser_cut", "pin_swap")
 SWAPPED = ("PROG_EN", "BD_DET")
@@ -66,19 +65,8 @@ def run(case, out, native, klayout):
     elif case == "pin_swap":
         layout = work / "fault.gds"
         pin_swap(layout)
-    cdl = work / "reference.cdl"
-    cdl.write_text(native_reference())
-    run_native_lvs(klayout, native, work, TOP, layout, cdl)
-    result = read_xref(work / f"{TOP}.lvsdb")
-    expected = case == TOP
-    if result["strict_match"] != expected:
-        raise ValueError(f"{case} expected strict match {expected}, found {result}")
-    result.update(source_gds_sha256=digest(HERE / f"{TOP}.gds"), tested_gds_sha256=digest(layout),
-                  source_reference_sha256=digest(HERE / "reference.spice"), tested_cdl_sha256=digest(cdl),
-                  deck_sha256=digest(native / "gf180mcu.lvs"), poly_res="2k")
-    (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    print(case, json.dumps(result), flush=True)
-    return result
+    return run_native_case(klayout, native, work, case, TOP, source_gds=HERE / f"{TOP}.gds", tested_gds=layout,
+                           source_reference=HERE / "reference.spice", cdl=native_reference(), expected=case == TOP)
 
 
 def main():

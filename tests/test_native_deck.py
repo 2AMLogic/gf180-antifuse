@@ -20,6 +20,11 @@ own copy of read_xref's loop; ``read_circuit_pairs`` is the one reader, and
 read_xref its verdict on a flat run's single pair. Every committed archive is
 flat, so ReadXref builds its two-pair database in the test: a two-cell layout
 extracted and compared by the wheel alone.
+Issue #1025: the bd_detect, test_path and demo_legs runners each checked a
+case's verdict and wrote its record with a private copy of the same lines;
+``run_native_case`` is the one copy. NativeCase states what it records and
+that a verdict the case does not expect raises first, and RunnerReplay drives
+each runner's own command line over its committed cross-reference databases.
 Stdlib unittest; also runs under pytest.
 """
 import contextlib
@@ -53,6 +58,13 @@ except ImportError:
     db = None
 KLAYOUT = getattr(db, "LayoutVsSchematic", None)
 VERDICT = ("circuit", "pin_name_differences", "strict_match", "pairs", "layout_devices")
+# One case's record in the order run_native_case writes it: the verdict, then its provenance.
+RECORD = VERDICT + ("source_gds_sha256", "tested_gds_sha256", "source_reference_sha256", "tested_cdl_sha256",
+                    "deck_sha256", "poly_res")
+# Each flat runner's intact cases, then its controls: together, its case order.
+RUNNERS = {"bd_detect": (("bd_detect",), ("riser_cut", "pin_swap")),
+           "test_path": (("test_path",), ("lane_cut", "pin_swap")),
+           "demo_legs": (("demo_legs", "program_leg", "read_leg"), ("ballast_open", "enable_swap"))}
 
 
 def committed_verdict(archive):
@@ -341,6 +353,76 @@ class NativeDeckLvs(unittest.TestCase):
             indent=1, sort_keys=True) + "\n")
 
 
+class NativeCase(unittest.TestCase):
+    """The check and record of one case the bd_detect, test_path and demo_legs runners share (issue #1025).
+
+    The deck run and the database read are replaced, so these run without KLayout or a PDK.
+    """
+    CDL = ".subckt block A B\nMN1 A B A A nfet_03v3 L=0.28u W=1u\n.ends\n"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        self.native = self.temp / "lvs"
+        self.native.mkdir()
+        for name in ("block.gds", "fault.gds", "reference.spice", "lvs/gf180mcu.lvs"):
+            (self.temp / name).write_text("the bytes of " + name)
+
+    def run_case(self, case, tested, verdict, expected):
+        """run_native_case on one case with the deck run and the database read replaced; what it printed is kept."""
+        self.work = self.temp / case
+        self.work.mkdir()
+        self.printed = io.StringIO()
+        with (mock.patch.object(native_deck, "run_native_lvs") as self.deck,
+              mock.patch.object(native_deck, "read_xref", return_value=dict(verdict)) as self.read,
+              contextlib.redirect_stdout(self.printed)):
+            return native_deck.run_native_case(
+                "/usr/bin/klayout", self.native, self.work, case, "block", source_gds=self.temp / "block.gds",
+                tested_gds=self.temp / tested, source_reference=self.temp / "reference.spice", cdl=self.CDL,
+                expected=expected)
+
+    def test_a_case_is_recorded_as_its_verdict_then_five_digests_and_poly_res(self):
+        """An intact block names one stream twice; a control's record fingerprints the stream and its fault copy."""
+        def sha(name):
+            return sha256((self.temp / name).read_bytes()).hexdigest()
+
+        for case, tested, strict in (("block", "block.gds", True), ("cut", "fault.gds", False)):
+            with self.subTest(case=case):
+                verdict = {"circuit": "Match" if strict else "NoMatch", "pin_name_differences": [],
+                           "strict_match": strict, "pairs": {"device": {"Match": 1}},
+                           "layout_devices": {"nfet_03v3": 1}}
+                result = self.run_case(case, tested, verdict, strict)
+                self.deck.assert_called_once_with("/usr/bin/klayout", self.native, self.work, "block",
+                                                  self.temp / tested, self.work / "reference.cdl")
+                self.read.assert_called_once_with(self.work / "block.lvsdb")
+                self.assertEqual((self.work / "reference.cdl").read_text(), self.CDL)
+                self.assertEqual(list(result), list(RECORD))
+                self.assertEqual(result, {
+                    **verdict, "source_gds_sha256": sha("block.gds"), "tested_gds_sha256": sha(tested),
+                    "source_reference_sha256": sha("reference.spice"),
+                    "tested_cdl_sha256": sha256(self.CDL.encode()).hexdigest(),
+                    "deck_sha256": sha("lvs/gf180mcu.lvs"), "poly_res": "2k"})
+                self.assertEqual(result["source_gds_sha256"] == result["tested_gds_sha256"], strict)
+                self.assertEqual((self.work / "result.json").read_text(), json.dumps(result, indent=2) + "\n")
+                self.assertEqual(self.printed.getvalue(), f"{case} {json.dumps(result)}\n")
+
+    def test_a_verdict_the_case_does_not_expect_raises_before_its_result_is_written_or_printed(self):
+        """Both ways round: a control the deck matches, and an intact block whose pin names it does not."""
+        for case, tested, strict in (("cut", "fault.gds", True), ("block", "block.gds", False)):
+            with self.subTest(case=case):
+                verdict = {"circuit": "Match", "pin_name_differences": [] if strict else [["A", "B"], ["B", "A"]],
+                           "strict_match": strict, "pairs": {}, "layout_devices": {}}
+                with self.assertRaises(ValueError) as raised:
+                    self.run_case(case, tested, verdict, not strict)
+                self.assertEqual(str(raised.exception),
+                                 f"{case} expected strict match {not strict}, found {verdict}")
+                self.deck.assert_called_once()
+                self.read.assert_called_once()
+                self.assertEqual([entry.name for entry in self.work.iterdir()], ["reference.cdl"])
+                self.assertEqual(self.printed.getvalue(), "")
+
+
 class Scrub(unittest.TestCase):
     def test_drops_the_host_pdk_root_from_deck_paths(self):
         for host in ("/home/someone/.ciel", "/opt/pdk", "/Users/someone/.volare"):
@@ -559,6 +641,115 @@ class ReadXref(unittest.TestCase):
             {"layout": "top", "schematic": "TOP", "status": "Match",
              "pairs": {"device": {}, "net": {"Match": 2}, "pin": {"Match": 2}},
              "pin_name_differences": [["OUT", "Q"]], "layout_devices": {}}])
+
+
+@unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")
+class RunnerReplay(unittest.TestCase):
+    """Each flat runner's own command line, its committed cross-reference databases standing in for the deck run.
+
+    Issue #1025: the cases, their order, the stream each one tests, its translated
+    reference and the verdict it expects stay with the runner; what the runner
+    records from them is the committed native_results.json, whose deck digest
+    and KLayout versions alone come from the host. No PDK and no KLayout binary.
+    """
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        self.native = native_deck.deck_dir(self.temp / "pdk")
+        self.native.mkdir(parents=True)
+        (self.native / "gf180mcu.lvs").write_text("# a stand-in for the deck\n")
+
+    def replay(self, block, out, *options, answers=None, here=None):
+        """Run layout/<block>/native_lvs.py into out and return the committed summary and what the run printed.
+
+        A case named in ``answers`` reads the committed database of the case it is paired with, not its own.
+        ``here`` stands in for the runner's own directory while it runs.
+        """
+        directory = LAYOUT / block
+        committed = json.loads((directory / "native_results.json").read_text())
+        (self.native.parents[3] / "SOURCES").write_text(f"open_pdks {committed['open_pdks']}\n")
+
+        def deck(klayout, native, work, top, layout, cdl):
+            archive = directory / "native" / (answers or {}).get(work.name, work.name) / (top + ".lvsdb.gz")
+            (work / (top + ".lvsdb")).write_bytes(gzip.decompress(archive.read_bytes()))
+
+        # `check` and `generate` are each block's own module, so one another test cached is another block's.
+        with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", list(sys.path)):
+            for name in ("check", "generate"):
+                sys.modules.pop(name, None)
+            runner = load_module(directory / "native_lvs.py", f"{block}_native_lvs_replay")
+        argv = ["native_lvs.py", "--output", str(out), "--summary", str(out / "summary.json"), *options]
+        with (mock.patch.object(native_deck, "run_native_lvs", deck),
+              mock.patch.object(native_deck, "cli_version", return_value=committed["klayout_cli"]),
+              mock.patch.dict(os.environ, {"PDK_ROOT": str(self.temp / "pdk"), "KLAYOUT_BINARY": "klayout"}),
+              mock.patch.object(runner, "HERE", here or runner.HERE), mock.patch.object(sys, "argv", argv),
+              contextlib.redirect_stdout(io.StringIO()) as printed):
+            runner.main()
+        return committed, printed.getvalue()
+
+    def test_each_runner_records_its_committed_results_in_its_case_order(self):
+        stand_in = native_deck.digest(self.native / "gf180mcu.lvs")
+        for block, (intact, controls) in RUNNERS.items():
+            with self.subTest(block=block):
+                out = self.temp / block
+                committed, printed = self.replay(block, out)
+                self.assertEqual(list(committed["cases"]), sorted(intact + controls))
+                records = {case: dict(committed["cases"][case], deck_sha256=stand_in) for case in intact + controls}
+                ordered = {case: {key: record[key] for key in RECORD} for case, record in records.items()}
+                self.assertEqual(printed, "".join(f"{case} {json.dumps(ordered[case])}\n"
+                                                  for case in intact + controls))
+                for case in intact + controls:
+                    self.assertEqual((out / case / "result.json").read_text(),
+                                     json.dumps(ordered[case], indent=2) + "\n", case)
+                    self.assertEqual(records[case]["strict_match"], case in intact, case)
+                    self.assertEqual(records[case]["source_gds_sha256"] == records[case]["tested_gds_sha256"],
+                                     case in intact, case)
+                self.assertEqual((out / "summary.json").read_text(), json.dumps(
+                    dict(committed, klayout_python=db.__version__, cases=records), indent=1, sort_keys=True) + "\n")
+
+    def test_a_selected_case_is_recorded_as_it_is_in_the_full_run(self):
+        """--case, repeatable, keeps the order it is given in; the legs runner reads --directory for its inputs.
+
+        The legs' streams and references are copied elsewhere and the runner's own directory is
+        one that does not exist, so an input the runner looked for beside itself is not found.
+        """
+        stand_in = native_deck.digest(self.native / "gf180mcu.lvs")
+        copy = self.temp / "copy"
+        for name in ("demo_legs.gds", "reference.spice", "program_leg/program_leg.gds",
+                     "program_leg/reference.spice", "read_leg/read_leg.gds", "read_leg/reference.spice"):
+            (copy / name).parent.mkdir(parents=True, exist_ok=True)
+            (copy / name).write_bytes((LEGS / name).read_bytes())
+        for block, selected, elsewhere in (
+                ("bd_detect", ("pin_swap", "bd_detect"), {}), ("test_path", ("lane_cut",), {}),
+                ("demo_legs", ("enable_swap", "read_leg", "program_leg"), {"here": self.temp / "nowhere"})):
+            with self.subTest(block=block):
+                out = self.temp / block
+                options = [token for case in selected for token in ("--case", case)]
+                if elsewhere:
+                    options += ["--directory", str(copy)]
+                committed, printed = self.replay(block, out, *options, **elsewhere)
+                records = {case: dict(committed["cases"][case], deck_sha256=stand_in) for case in selected}
+                self.assertEqual([line.split()[0] for line in printed.splitlines()], list(selected))
+                self.assertEqual(sorted(entry.name for entry in out.iterdir()), sorted((*selected, "summary.json")))
+                self.assertEqual(json.loads((out / "summary.json").read_text())["cases"], records)
+
+    def test_a_verdict_the_case_does_not_expect_raises_before_its_result_is_written(self):
+        """The intact block read against each control's database, and each control against the intact block's.
+
+        A pin-swap control's circuit reads Match, so the intact block fails on that database by the pin names alone.
+        """
+        for block, ((top, *_), controls) in RUNNERS.items():
+            for case, answer in [(top, control) for control in controls] + [(control, top) for control in controls]:
+                with self.subTest(block=block, case=case, answer=answer):
+                    out = self.temp / block / f"{case}_as_{answer}"
+                    with self.assertRaisesRegex(ValueError, f"^{case} expected strict match {case == top}, found "):
+                        self.replay(block, out, "--case", case, answers={case: answer})
+                    # The deck ran and left its database; neither the case's result nor a summary follows it.
+                    self.assertEqual(sorted(entry.name for entry in (out / case).iterdir()),
+                                     sorted([f"{top}.lvsdb", "reference.cdl"] + ["fault.gds"] * (case != top)))
+                    self.assertEqual([entry.name for entry in out.iterdir()], [case])
 
 
 @unittest.skipIf(KLAYOUT is None, "the klayout.db wheel is not installed")

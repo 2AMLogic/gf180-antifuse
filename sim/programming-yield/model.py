@@ -48,7 +48,6 @@ SIZINGS = ("min", "2x")                  # access-device width levels run
 GEOM = "min"                             # capacitor geometry level run (README: why only one)
 MC_SEED = 20261013
 MC_VARY = "mismatch"
-CONF_Z = 1.959964                        # 95 % two-sided
 TR, T1 = 100e-9, 1e-6                    # edge time, pulse start (as the trigger bench)
 TSTEP, TAFTER = 10e-9, 1e-6              # max step; settle time after the pulse
 UB_FLOOR = 1e-6                          # clamp of the uniform draw away from {0,1}
@@ -198,14 +197,9 @@ def gtag(sz: str, cnd: dict, proc: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def wilson(k: int, n: int, z: float = CONF_Z) -> tuple[float, float]:
-    if n == 0:
-        return (float("nan"), float("nan"))
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (max(0.0, c - h), min(1.0, c + h))
+# The Wilson interval and its 95 % multiplier are shared (sim/harness/stats.py); this module
+# exposes both under its own names, where render.py looks the interval up.
+from harness.stats import CONF_Z, wilson  # noqa: E402,F401
 
 
 def analytic_yield(cand, params: dict, frac: float, tw: float) -> float:

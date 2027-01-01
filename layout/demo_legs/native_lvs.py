@@ -3,7 +3,6 @@
 # ///
 """Run the pinned GF180D native deck on the demo legs and read the cross-reference database."""
 import argparse
-import json
 import os
 from pathlib import Path
 import sys
@@ -15,8 +14,7 @@ from generate import INTERFACE  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from native_deck import (cdl_line, deck_dir, digest, read_xref,  # noqa: E402
-                         run_native_lvs, write_summary)
+from native_deck import cdl_line, deck_dir, run_native_case, write_summary  # noqa: E402
 from gds_helpers import swap_texts, write_gds  # noqa: E402
 
 TOP = "demo_legs"
@@ -81,19 +79,9 @@ def run(case, out, native, klayout, base):
     if case in ("ballast_open", "enable_swap"):
         layout = work / "fault.gds"
         physical_fault(base, case, layout)
-    cdl = work / "reference.cdl"
-    cdl.write_text(native_reference(base, top))
-    run_native_lvs(klayout, native, work, top, layout, cdl)
-    result = read_xref(work / (top + ".lvsdb"))
-    expected = case in (TOP, *LEGS)
-    if result["strict_match"] != expected:
-        raise ValueError(f"{case} expected strict match {expected}, found {result}")
-    result.update(source_gds_sha256=digest(source(base, top)), tested_gds_sha256=digest(layout),
-                  source_reference_sha256=digest(reference(base, top)), tested_cdl_sha256=digest(cdl),
-                  deck_sha256=digest(native / "gf180mcu.lvs"), poly_res="2k")
-    (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    print(case, json.dumps(result), flush=True)
-    return result
+    return run_native_case(klayout, native, work, case, top, source_gds=source(base, top), tested_gds=layout,
+                           source_reference=reference(base, top), cdl=native_reference(base, top),
+                           expected=case in (TOP, *LEGS))
 
 
 def main():

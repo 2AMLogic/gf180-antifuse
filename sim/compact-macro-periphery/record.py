@@ -36,7 +36,7 @@ def read_json(path: Path):
 
 def load(root: Path):
     prov = read_json(root / "provenance.json")
-    decks, rows, warnings = {}, [], []
+    rows, warnings = [], []
     for process in prov["processes"]:
         directory = root / f"top-{process}"
         request = read_json(directory / "request.json")
@@ -49,14 +49,12 @@ def load(root: Path):
             continue
         _, _, limits = bench.deck(process, prov["variant_dir"], "batch", request["corners"]["temperature_c"],
                                   max_workers=bench.BATCH_WORKERS)
-        result = read_json(saved)
-        decks[process] = result
-        rows += bench.decode(request, limits, result, "batch")
+        rows += bench.decode(request, limits, read_json(saved), "batch")   # the parsed report is not kept
     drift = [name for name, digest in prov["netlists"].items()
              if deck_runner.sha256(bench.NETLIST_DIR / name) != digest]
     if drift:
         warnings.append(f"committed netlists changed since the run: {sorted(drift)}")
-    return prov, decks, rows, warnings
+    return prov, rows, warnings
 
 
 def corner(r):
@@ -79,7 +77,7 @@ def counts(rows):
     return out
 
 
-def render(prov, decks, rows, warnings):
+def render(prov, rows, warnings):
     n = counts(rows)
     passed = [r for r in rows if "values" in r]      # corners with readings, passing or not
     all_limits = {}
@@ -241,8 +239,8 @@ def main() -> int:
     ap.add_argument("--publish", action="store_true")
     args = ap.parse_args()
     root = HERE / ".work" / args.run_id
-    prov, decks, rows, warnings = load(root)
-    text = render(prov, decks, rows, warnings)
+    prov, rows, warnings = load(root)
+    text = render(prov, rows, warnings)
     drifted = [w for w in warnings if "changed since" in w]
     if args.publish and drifted:                 # before the record ID is consumed
         print(f"not published: {drifted[0]}", file=sys.stderr)
