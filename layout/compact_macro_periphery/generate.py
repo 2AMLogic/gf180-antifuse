@@ -52,6 +52,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE.parent))
 import delivery  # noqa: E402
+from gds_helpers import gds_bytes  # noqa: E402
 
 NAME = "layout/compact_macro_periphery/compact_periphery.gds"
 NETLISTS = ROOT / "design" / "netlists"
@@ -1107,21 +1108,9 @@ def build(top=TOP):
     return builder, netlists
 
 
-def stream(builder):
-    """The byte-deterministic GDS of a built layout."""
-    options = db.SaveLayoutOptions()
-    options.format = "GDS2"
-    options.gds2_write_timestamps = False
-    options.gds2_max_vertex_count = 4000     # the Dualgate with its holes would overrun a GDS record
-    with tempfile.TemporaryDirectory() as tmp:
-        raw = Path(tmp) / "out.gds"
-        builder.layout.write(str(raw), options)
-        return raw.read_bytes()
-
-
 def rebuild():
     """The periphery stream regenerated from the committed netlists."""
-    return stream(build()[0])
+    return gds_bytes(build()[0].layout)
 
 
 def write(builder, path, top=TOP):
@@ -1130,7 +1119,7 @@ def write(builder, path, top=TOP):
     The periphery aimed at its own place in the tree is a delivery (layout/DELIVERY.md): over the
     limit as produced it goes to the artifact store and the tracked stream stays as it was. Any
     other ``path`` is scratch and uploads nothing."""
-    data = stream(builder)
+    data = gds_bytes(builder.layout)
     if top != TOP:
         delivery.write_scratch(path, gzip.compress(data, mtime=0))
         return
