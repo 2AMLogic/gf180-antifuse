@@ -242,11 +242,11 @@
     },
     "rtl/characterization/report.py": {
       "role": "historical replay",
-      "note": "rebuilds REPORT.md and the item 8 envelope from the committed pre-A2 campaign and compares; --write re-derives the same bytes from the frozen inputs"
+      "note": "rebuilds REPORT.md and the item 8 envelope from the committed pre-A2 campaign and the frozen inputs, with the spec revisions recorded as digests, and compares; it writes nothing (--write exits 2)"
     },
     "rtl/characterization/report_n3.py": {
       "role": "historical replay",
-      "note": "rebuilds REPORT_N3.md from the committed pre-A2 N = 3 artifacts and compares"
+      "note": "rebuilds REPORT_N3.md from the committed pre-A2 N = 3 artifacts and compares; it writes nothing (--write exits 2)"
     },
     "rtl/pnr/attest.py": {
       "role": "replay-only runner",
@@ -294,7 +294,11 @@
     },
     "rtl/synth/n3/run_synth.sh": {
       "role": "replay-only runner",
-      "note": "--check and --rerun compare the pre-A2 pair with the current RTL; a plain run exits 2, since it would map the post-A2 RTL over the pair"
+      "note": "--check and --rerun compare the pre-A2 pair with the current RTL; the shared step refuses a plain run with exit 2, since it would map the post-A2 RTL over the pair"
+    },
+    "rtl/synth/staged_synth.sh": {
+      "role": "replay-only runner",
+      "note": "the synthesis step of every build: --check and --rerun verify a pre-A2 pair; a run on rtl/synth or rtl/synth/n3, however the directory is spelled, exits 2"
     },
     "scripts/check_pre_a2_audit.py": {
       "role": "audit",

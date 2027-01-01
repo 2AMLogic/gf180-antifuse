@@ -375,6 +375,10 @@ klt signoff --attest 1 --inventory signoff/inventories/item-1-digital-a2.json \
   re-checks with `status: match`, with `PDK_ROOT` unset and `HOME` set to a
   scratch directory that exposes only the pinned `~/.ciel` tree. CI does not
   re-run this check; it grades the committed envelope.
+- **What CI checks instead.** The manifest pins the inventory, so the grade
+  alone would not notice an edited RTL source. `scripts/check_signoff_pins.py`
+  compares the sha256 the envelope recorded for each of its four files with
+  the file in the tree, and fails until the row is re-attested.
 - **Not in the inventory.** The post-A2 N = 3 netlist
   (`rtl/synth/n3/a2/antifuse_digital_top_synth.v`) was mapped by Yosys 0.68 on
   the batch fleet. Under the Yosys 0.67 that the N = 32 report names, a replay
@@ -571,6 +575,10 @@ on `PATH` is one with `klt netlist --output-dir` -- the same wrinkle as
   re-attest. The attestation was replayed on the final tree, after the
   citations and the regenerated report were in place, so its embedded
   `verify.sh` graded the manifest that cites it.
+- **Three of the seven files have changed since** (`README.md`,
+  `.github/workflows/ci.yml` and `spec/architecture.md`), so the envelope
+  needs another re-attest. See "attested files that have moved" under
+  "Disclosures" below.
 
 ## Block kind: `mixed-signal`
 
@@ -734,14 +742,19 @@ the tree holds two generations of digital evidence.
    attestations. A changed, missing or unlisted file in those directories
    fails the check.
 2. **Every reader accounted for.** Each non-Markdown file that names a pre-A2
-   artifact or build directory is listed with a role (44 files): a
+   artifact or build directory is listed with a role (45 files): a
    replay-only runner, a historical replay, a pin, a post-A2 consumer that
    only names the build root, a mention, a test, or the audit itself. A file
    that starts naming one fails until it is classified. The scan is textual
    and finds what to classify; the roles are reviewed by hand.
 3. **No active input.** No `evidence` citation may rest on a pre-A2 artifact,
    whether as the cited envelope, the envelope's input or a bound GDS; every
-   `historical_evidence` citation must cite a frozen one.
+   file a `historical_evidence` citation names must be a frozen one. Paths are
+   compared after resolving them from the repository root, so `./` or a
+   symlink does not hide one, and a path outside the repository fails.
+   `4.digital` is also held together by content: the cited GDS, its sidecar
+   and the input digest of the LVS report must agree
+   (`scripts/check_signoff_pins.py`, which `verify.sh` shares).
 
 What the audit found, and what changed with it:
 
@@ -761,12 +774,19 @@ What the audit found, and what changed with it:
   regenerated a pre-A2 build in place when run without `--a2`; the N = 3
   synthesis wrapper would have mapped the post-A2 RTL over the pre-A2 pair.
   Each now exits 2 on such a run, as `layout/erc/run_digital_erc.sh` has since
-  #1032, and still checks or replays the selection. `rtl/pnr/attest.py` writes
-  the post-A2 attestation only.
+  #1032, and still checks or replays the selection. For synthesis the refusal
+  is in the step every wrapper shares, `rtl/synth/staged_synth.sh`, so calling
+  it directly on `rtl/synth` or `rtl/synth/n3` is refused too.
+  `rtl/pnr/attest.py` writes the post-A2 attestation only.
 - **Characterization.** `rtl/characterization/report.py`, `report_n3.py` and
-  `replay_sdf.py` read the pre-A2 routes and stay as they are: the first two
-  rebuild their reports from committed measurements and compare, and the third
-  writes a fresh campaign to a caller-given path. `verify.sh` still runs
+  `replay_sdf.py` read the pre-A2 routes. The first two rebuild their reports
+  from committed measurements and compare; they no longer write, and `--write`
+  exits 2. The third writes a fresh campaign to a caller-given path.
+  `REPORT.md` lists the digests of two spec files. `report.py` hashed the files
+  in the tree, so any later spec edit would have failed `verify.sh` against a
+  frozen report; it now carries the digests of the revisions the report was
+  last rendered against, with the commits that hold them. Every measured input
+  is still hashed from the tree. `verify.sh` still runs
   `report.py`. They are the historical record until a post-A2 campaign
   exists, which is what item 8 lacks.
 
@@ -831,6 +851,27 @@ because `klt signoff` reports those fields without grading on them:
   fails setup at 50 ns at `ss_125C_1v62`; nothing is simulated at that
   corner or at any other than the nominal one. The 27 cases exercise the
   ports with `PUMP_WAIT_EN = 0`.
+- **Items 1, 9 and 10 — attested files that have moved.** An attested row is
+  graded on the inventory's sha256, not on the digests the envelope recorded
+  for the files the inventory lists, so the row stays `met` after such a file
+  changes. Compared on 2027-01-01, three cited envelopes list files whose bytes
+  differ from the recorded ones:
+  - `10.analog` and `10.digital` (`item-10.json`): `README.md`,
+    `.github/workflows/ci.yml` and `spec/architecture.md`.
+  - `1.analog` (`item-1-analog.json`): `leg_library.sch`, `program_leg.sch` and
+    `program_leg.sym` under `design/cells/`, and
+    `design/netlists/program_leg.spice`.
+  - `9.analog` (`item-9-analog.json`): `design/tb/tb_legs.spice`, and under
+    `sim/integrated-transition/testbench/` the two probe lists
+    (`probes_slice_i_ii.json`, `probes_slice_ii_iii.json`) and the ten
+    `tb_slice_{i_ii,ii_iii}_{typical,ss,ff,sf,fs}.spice` decks.
+
+  All of these had already changed when the digital rows moved to the post-A2
+  build (#820); that change edits `README.md` once more and re-attests none of
+  the three. They attest earlier revisions of those files and need a re-attest.
+  `1.digital` and `9.digital` list no moved file. `scripts/check_signoff_pins.py`
+  enforces this for `1.digital` only; a row is added to its
+  `RECORDED_FILE_ROWS` when it is re-attested.
 
 Each disclosure is mandatory the moment its row is cited. A `met` on one of
 these rows is not evidence that its coverage was disclosed — it has
@@ -930,5 +971,8 @@ bytes are gone. Since issue #453 the same guard also hashes every
 `supporting_evidence` entry's `file` against its pinned `content_hash`; that
 is the one implementation of the check, which `verify.sh` imports too (issue
 #832), so `check:ci` still catches drift on hosts where `verify.sh` cannot
-run. `tests/test_check_signoff_pins.py` covers the stale-pin,
-compound-part and moved-bytes cases.
+run. Two rows are checked further: `4.digital` binds the cited GDS and its
+sidecar to the layout and input digest of the cited LVS report, and the files
+the graded `1.digital` attestation recorded must still hash to the recorded
+values. `tests/test_check_signoff_pins.py` covers the stale-pin,
+compound-part, moved-bytes, mixed-route and edited-source cases.

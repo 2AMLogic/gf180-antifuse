@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "rtl/characterization"))
@@ -49,6 +50,38 @@ class DigitalCharacterization(CharacterizationTestCase):
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("verified", result.stdout)
+
+    def test_a_later_spec_edit_leaves_the_historical_record_alone(self):
+        """The record names the spec revisions it was rendered against, not the tree's (#820)."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("rtl", "verification", "signoff"):
+                (root / name).symlink_to(ROOT / name)
+            (root / "spec").mkdir()
+            for path in char.SPEC_SHA256:
+                (root / path).write_bytes((ROOT / path).read_bytes() + b"\n")
+                self.assertNotEqual(hashlib.sha256((root / path).read_bytes()).hexdigest(), char.SPEC_SHA256[path])
+            with mock.patch.object(char, "ROOT", root), mock.patch.object(replay_sdf, "ROOT", root):
+                self.assertNotEqual(char.digest("spec/architecture.md"), char.SPEC_SHA256["spec/architecture.md"])
+                outputs = char.render()
+        self.assertEqual(set(outputs), {char.REPORT, char.ENVELOPE})
+        for path, output in outputs.items():
+            self.assertEqual((ROOT / path).read_text(), output)
+
+    def test_the_frozen_reports_are_not_rewritten(self):
+        frozen = [ROOT / "rtl/characterization" / name for name in ("REPORT.md", "REPORT_N3.md")] + [ROOT / char.ENVELOPE]
+        before = [(path.read_bytes(), path.stat().st_mtime_ns) for path in frozen]
+        for script in ("report.py", "report_n3.py"):
+            with self.subTest(script=script):
+                result = subprocess.run(
+                    [sys.executable, "-I", str(ROOT / "rtl/characterization" / script), "--write"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("pre-A2 evidence and is not regenerated", result.stderr)
+        self.assertEqual([(path.read_bytes(), path.stat().st_mtime_ns) for path in frozen], before)
 
     def test_missing_or_duplicate_corner(self):
         self.check_bad(1, lambda sta: sta["corners"].pop(), "STA corner set")

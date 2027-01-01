@@ -174,6 +174,39 @@ class AuditCheckTests(FixtureTree):
             "content_hash": "sha256:" + sha(b"post-A2 route"), "gds": GDS, "gds_pin": GDS + ".lvs.sha256"}
         self.assert_one_error(f"evidence['4.digital'] is a graded row resting on the pre-A2 artifact {GDS}")
 
+    def test_a_pre_a2_path_is_recognized_however_it_is_spelled(self):
+        (self.root / "route").symlink_to(self.root / "rtl/pnr")
+        self.audit["readers"]["layout/erc/report.json"] = {"role": "pin", "note": "fixture"}
+        for spelling in (f"./{GDS}", f"rtl/pnr/a2/../{Path(GDS).name}", f"rtl//pnr/{Path(GDS).name}",
+                         f"route/{Path(GDS).name}", str(self.root / GDS)):
+            with self.subTest(spelling=spelling, cited_by="manifest"):
+                self.manifest["evidence"] = {"4.digital": {
+                    "file": "rtl/pnr/a2/antifuse_digital_top.drc.json", "gds": spelling}}
+                write(self.root / "layout/erc/report.json", envelope(GDS, b"pre-A2 route"))
+                self.assert_one_error(
+                    f"evidence['4.digital'] is a graded row resting on the pre-A2 artifact {GDS}")
+            with self.subTest(spelling=spelling, cited_by="envelope"):
+                # the coarse reader scan needs the literal name; keep it in the envelope's note
+                write(self.root / "layout/erc/report.json", {**envelope(spelling, b"pre-A2 route"), "note": GDS})
+                self.manifest["evidence"] = {"11.digital": [{"file": "layout/erc/report.json"}]}
+                self.assert_one_error(
+                    f"evidence['11.digital'][0] is a graded row resting on the pre-A2 artifact {GDS}")
+
+    def test_a_path_outside_the_repository_is_rejected(self):
+        with tempfile.NamedTemporaryFile(suffix=".gds") as outside:
+            (self.root / "link.gds").symlink_to(outside.name)
+            for section in ("evidence", "historical_evidence"):
+                for spelling in (outside.name, "../elsewhere.gds", "link.gds"):
+                    with self.subTest(section=section, spelling=spelling):
+                        row = self.manifest[section]["3.digital"]
+                        row["gds"] = spelling
+                        self.assert_one_error(f"{section}['3.digital']: {spelling} is outside the repository")
+                        del row["gds"]
+
+    def test_historical_row_bound_to_an_unfrozen_gds_is_rejected(self):
+        self.manifest["historical_evidence"]["3.digital"]["gds"] = A2_GDS
+        self.assert_one_error(f"historical_evidence['3.digital'] cites {A2_GDS}")
+
     def test_historical_pin_on_an_unfrozen_file_is_rejected(self):
         # keep the frozen row, and add one whose file the audit does not list
         self.manifest["historical_evidence"]["2.digital"] = {

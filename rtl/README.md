@@ -219,7 +219,9 @@ each file with its sha256 and every script that still names one, and the
 graded signoff rows cite the post-A2 N = 32 build instead. The runners select
 a pre-A2 build when `--a2` is absent. For such a selection `--check` (and
 `--rerun`, where the runner has one) still verifies the committed files, and a
-plain run exits 2 instead of regenerating them. The plain commands shown in
+plain run exits 2 instead of regenerating them. `synth/staged_synth.sh` refuses
+a direct run on `rtl/synth` or `rtl/synth/n3` the same way, and the
+characterization reports refuse `--write`. The plain commands shown in
 those sections record how the artifacts were produced.
 
 The synthesized netlists, the routed macro, the STA reports and the
@@ -455,7 +457,9 @@ python3 -I rtl/pnr/check_macro_ports.py rtl/pnr [--n3] --a2
   `klt env-provenance lint-envelope` on the report), and only then moves both
   over the previous pair. A rejected run exits non-zero and leaves the
   previous report and netlist byte for byte, so the P&R request, which reads
-  the netlist by path, never routes half of a rejected run.
+  the netlist by path, never routes half of a rejected run. A run on
+  `rtl/synth` or `rtl/synth/n3` exits 2 before klt starts, because those pairs
+  are frozen pre-A2 evidence (#820); their `--check` and `--rerun` still work.
 
 #### The fleet run of 2026-12-24
 
@@ -850,7 +854,7 @@ N = 32 set, which they leave untouched: `synth/n3/`, `pnr/n3/`, `sta/n3/` and
 the `*_n3` cocotb files. The measured record, with every figure stated next to
 the N = 32 one and at its corner, is
 [`characterization/REPORT_N3.md`](characterization/REPORT_N3.md) (generated
-by `characterization/report_n3.py`; `--write` after a re-run). The route
+by `characterization/report_n3.py`, which now only checks it). The route
 meets setup and hold at all 15 corners at the 50 ns clock. The
 `ss_125C_1v62` corner, which the route committed by #647 failed by 0.429 ns,
 is closed by `setup_margin_ns` 6.0 in the N = 3 P&R request, under the

@@ -29,6 +29,13 @@ is resolved from the repository root. Functional reports combine Verilog source
 digests in path order. Their manifest source_hash_order indexes the recorded
 source list because KLT redacts the two external PDK paths. The repo netlist
 is rehashed locally. The declared PDK pins come from the actual simulator run.
+
+Two rows are held to more than their input pin. `4.digital` must name the GDS
+its LVS report compared: the cited GDS, its sidecar and the report's input
+digest have to agree, on paths resolved from the repository root. The
+attestation behind the graded `1.digital` pins only its inventory, so the
+sha256 it recorded for each listed file is compared with that file here
+(RECORDED_FILE_ROWS says why the other attested rows are not).
 Stdlib only.
 
 Usage:
@@ -48,6 +55,23 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST = ROOT / "signoff" / "manifest.json"
 
 PIN_RE = re.compile(r"sha256:[0-9a-f]{64}")
+# Graded rows whose `klt signoff --attest` envelope must still describe the
+# tree, file by file. The attestations of 1.analog, 9.analog and 10.* recorded
+# files that have changed since; signoff/README.md ("attested files that have
+# moved") lists them, and a row joins this tuple when it is re-attested. The
+# files of 9.digital still match; they are not enforced here yet.
+RECORDED_FILE_ROWS = ("1.digital",)
+
+
+def repo_path(root: Path, ref: str) -> str:
+    """The repo-relative path of the file `ref` names, with `.`, `..` and symlinks
+    resolved, so that two spellings of one file compare equal. A path that
+    leaves the repository is an error."""
+    base = root.resolve()
+    target = (base / ref).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"{ref} is outside the repository")
+    return target.relative_to(base).as_posix()
 
 
 def _input_ref(envelope: dict) -> str | None:
@@ -83,11 +107,15 @@ def verify_lvs_gds_pin(root: Path, citation: dict) -> None:
     """Bind the 4.digital LVS citation to the routed GDS it was extracted from.
 
     rtl/pnr/run_lvs.sh records the routed GDS digest in a sidecar as well
-    as in the LVS report. Check the sidecar against the current GDS bytes.
+    as in the LVS report. Check the sidecar against the current GDS bytes, and
+    both against the layout and input digest the cited report records: a GDS
+    and sidecar of another route agree with each other and not with the report.
     """
     gds_ref, pin_ref = citation.get("gds"), citation.get("gds_pin")
     if not isinstance(gds_ref, str) or not isinstance(pin_ref, str):
         raise ValueError("4.digital must name the routed 'gds' and its 'gds_pin' file")
+    gds_path = repo_path(root, gds_ref)
+    repo_path(root, pin_ref)
     try:
         recorded = (root / pin_ref).read_text().split()[0]
     except (OSError, IndexError) as exc:
@@ -101,6 +129,40 @@ def verify_lvs_gds_pin(root: Path, citation: dict) -> None:
     if actual != recorded:
         raise ValueError(f"routed GDS {gds_ref} hashes to {actual} but the LVS pin {pin_ref} "
                          f"records {recorded}; re-run rtl/pnr/run_lvs.sh")
+    report_ref = citation["file"]
+    try:
+        report = json.loads((root / report_ref).read_text())
+    except OSError as exc:
+        raise ValueError(f"LVS report {report_ref} unreadable ({exc})")
+    layout = _input_ref(report)
+    if layout is None or repo_path(root, layout) != gds_path:
+        raise ValueError(f"routed GDS {gds_ref} is not the layout {report_ref} compared ({layout})")
+    compared = (report.get("provenance") or {}).get("input", {}).get("content_hash")
+    if compared != f"sha256:{actual}":
+        raise ValueError(f"routed GDS {gds_ref} hashes to {actual} but {report_ref} compared {compared}")
+
+
+def verify_recorded_files(root: Path, envelope: dict) -> list[str]:
+    """One message per file whose bytes differ from the sha256 an attestation recorded.
+
+    Re-running the attestation also replays its commands; this compares the
+    recorded files alone, so an edited source is caught without the tools.
+    """
+    recorded = [c for c in (envelope.get("attestation") or {}).get("checks", []) if "content_hash" in c]
+    if not recorded:
+        return ["the attestation records no file digest"]
+    errs = []
+    for check in recorded:
+        try:
+            path = repo_path(root, check["path"])
+            digest = "sha256:" + hashlib.sha256((root / path).read_bytes()).hexdigest()
+        except (OSError, ValueError) as exc:
+            errs.append(f"attested file {check['path']} unreadable ({exc})")
+            continue
+        if digest != check["content_hash"]:
+            errs.append(f"attested file {check['path']} now hashes to {digest}, the attestation "
+                        f"recorded {check['content_hash']} -- re-attest")
+    return errs
 
 
 def _functional_source_hash(root: Path, envelope: dict, order: list) -> str:
@@ -194,6 +256,8 @@ def _check_evidence(root: Path, manifest: dict,
                 verify_lvs_gds_pin(root, part)
             except ValueError as exc:
                 errs.append(f"{where}: {exc}")
+        if section == "evidence" and row in RECORDED_FILE_ROWS:
+            errs.extend(f"{where}: {err}" for err in verify_recorded_files(root, envelope))
         if "source_hash_order" in part:
             if envelope.get("engine") != "icarus" or not envelope.get("testbench"):
                 errs.append(f"{where}: source_hash_order requires a functional report")

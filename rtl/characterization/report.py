@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Rebuild the routed digital characterization report and file-bound item-8 evidence."""
+"""Rebuild the pre-A2 routed characterization report and item-8 envelope and compare.
+
+Both are historical evidence, frozen by digest in signoff/pre-a2-audit.json
+(issue #820): this replays them from the committed campaign and writes nothing.
+"""
 
 import argparse
 import hashlib
@@ -20,6 +24,15 @@ SDF = "verification/cocotb/report_digital_top_sdf.json"
 CAMPAIGN = "rtl/characterization/sdf-campaign.json"
 REPORT = "rtl/characterization/REPORT.md"
 ENVELOPE = "signoff/attestations/item-8-digital.json"
+# The spec revisions REPORT.md was last rendered against. They are recorded
+# digests, not hashes of the files in the tree: the spec keeps moving and this
+# record does not (issue #820). Each revision can be read back from history:
+#   git show 4bcd19a0f6f5:spec/architecture.md
+#   git show 69ce306ab99a:spec/spi-register-implementation-decision.md
+SPEC_SHA256 = {
+    "spec/architecture.md": "836addb3c3d3e34080081332dc410c7104e5a59487ebfc9a1256c59dc626ac3f",
+    "spec/spi-register-implementation-decision.md": "9af89a0c610cc9c6b9a740b5cf9d36f1a7fcc446cdcc0594253f796c69dd70dc",
+}
 ROWS = {
     "Reset and idle outputs": ["reset_values_and_idle_outputs"],
     "SPI mode 0, MISO isolation and complete-frame writes": [
@@ -259,20 +272,9 @@ def render():
         "",
     ]
     lines += ["## Evidence inputs", "", "| Input | SHA-256 |", "|---|---|"]
-    for path in sorted(
-        set(SDF_INPUTS)
-        | {
-            FV,
-            SDF,
-            CAMPAIGN,
-            PNR,
-            STA,
-            f"rtl/pnr/{TOP}.pnr.json",
-            "spec/architecture.md",
-            "spec/spi-register-implementation-decision.md",
-        }
-    ):
-        lines.append(f"| `{path}` | `{digest(path)}` |")
+    evidence = (*SDF_INPUTS, FV, SDF, CAMPAIGN, PNR, STA, f"rtl/pnr/{TOP}.pnr.json")
+    inputs = {path: digest(path) for path in evidence} | SPEC_SHA256
+    lines += [f"| `{path}` | `{inputs[path]}` |" for path in sorted(inputs)]
     lines += [
         "",
         "## Reproduction",
@@ -310,23 +312,24 @@ def render():
     return {REPORT: markdown, ENVELOPE: json.dumps(envelope, indent=2) + "\n"}
 
 
-def run_cli(description, render_outputs, stale_hint=""):
+def run_cli(description, render_outputs):
     parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--write", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--write", action="store_true", help="refused since #820: the reports are frozen")
+    if parser.parse_args().write:
+        parser.error("this report is pre-A2 evidence and is not regenerated (signoff/pre-a2-audit.json)")
     try:
         for path, output in render_outputs().items():
-            if args.write:
-                (ROOT / path).write_text(output)
-            else:
-                require((ROOT / path).read_text() == output, f"stale {path}; rerun with --write{stale_hint}")
+            require(
+                (ROOT / path).read_text() == output,
+                f"{path} differs from its rebuild; it is frozen pre-A2 evidence, so restore it or the "
+                "input that changed (signoff/pre-a2-audit.json)",
+            )
     except (KeyError, OSError, TypeError, ValueError) as error:
         sys.exit(str(error))
-    return args.write
 
 
 def main():
-    run_cli(__doc__, render, stale_hint=" after verifying the source evidence")
+    run_cli(__doc__, render)
     print("Routed digital characterization verified: 15 PVT corners, 315/315 tests and paired 25 ns controls.")
 
 

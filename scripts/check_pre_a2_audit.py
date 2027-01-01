@@ -15,8 +15,10 @@ script keeps that record true:
      classified.
   3. No active input. No `evidence` citation of signoff/manifest.json (the
      graded rows) cites a pre-A2 artifact or an envelope whose input is one,
-     and every `historical_evidence` citation cites a listed artifact, so the
-     bytes behind a historical pin are the ones frozen by 1.
+     and every file a `historical_evidence` citation names is a listed
+     artifact, so the bytes behind a historical pin are the ones frozen by 1.
+     Paths are compared resolved from the repository root, so the spelling of
+     a citation does not matter, and a path outside the repository fails.
 
 The scan in 2 is textual: a literal artifact path, a pre-A2 build directory
 (`rtl/pnr`, `rtl/synth`, `rtl/sta`, with or without `/n3`, not followed by an
@@ -35,6 +37,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_signoff_pins import _input_ref, repo_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIT = "signoff/pre-a2-audit.json"
@@ -112,15 +117,14 @@ def scan_readers(root: Path, listed: dict[str, str]) -> set[str]:
     return found
 
 
-def _input_ref(envelope: dict) -> str | None:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from check_signoff_pins import _input_ref as ref
-    return ref(envelope)
+def _named_paths(part: dict) -> list[str]:
+    """The files one citation part names itself."""
+    return [part[key] for key in ("file", "gds", "gds_pin") if isinstance(part.get(key), str)]
 
 
 def _cited_paths(root: Path, part: dict) -> list[str]:
-    """Every repo path one citation part rests on: its files and its envelope's inputs."""
-    paths = [part[key] for key in ("file", "gds", "gds_pin") if isinstance(part.get(key), str)]
+    """Every path one citation part rests on, as written: its files and its envelope's inputs."""
+    paths = _named_paths(part)
     try:
         envelope = json.loads((root / part["file"]).read_text())
     except (KeyError, OSError, json.JSONDecodeError):
@@ -195,12 +199,15 @@ def check(root: Path) -> list[str]:
                 if not isinstance(part, dict) or "file" not in part:
                     continue
                 where = f"{section}[{row!r}]" + (f"[{n}]" if isinstance(cited, list) else "")
-                if want_listed:
-                    if part["file"] not in listed:
-                        errs.append(f"{where} cites {part['file']}, which {AUDIT} does not freeze")
-                    continue
-                for path in _cited_paths(root, part):
-                    if path in listed:
+                for ref in _named_paths(part) if want_listed else _cited_paths(root, part):
+                    try:
+                        path = repo_path(root, ref)
+                    except ValueError as exc:
+                        errs.append(f"{where}: {exc}")
+                        continue
+                    if want_listed and path not in listed:
+                        errs.append(f"{where} cites {path}, which {AUDIT} does not freeze")
+                    elif not want_listed and path in listed:
                         errs.append(f"{where} is a graded row resting on the pre-A2 artifact {path}")
     return errs
 

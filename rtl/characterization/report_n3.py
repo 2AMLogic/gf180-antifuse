@@ -3,8 +3,9 @@
 
 Every number is read from a committed N = 3 artifact under rtl/synth/n3,
 rtl/pnr/n3, rtl/sta/n3 and verification/cocotb/*_n3.*, or from the committed
-N = 32 reports it is stated next to; nothing is typed in. Without --write the
-committed report must equal the rebuilt one (the freshness check), like report.py.
+N = 32 reports it is stated next to; nothing is typed in. The committed report
+must equal the rebuilt one; like report.py, this replays frozen pre-A2 evidence
+(issue #820) and writes nothing.
 
 The route meets setup and hold at every one of its 15 STA corners, and this
 record is a closure claim: measure() refuses a committed STA that fails setup
@@ -404,8 +405,8 @@ def render():
 
 
 def main():
-    wrote = run_cli(__doc__, lambda: {REPORT: render()})
-    print(f"{REPORT} {'written' if wrote else 'verified'}: N = 3 route, 15 STA corners, 21/21 zero-delay and SDF")
+    run_cli(__doc__, lambda: {REPORT: render()})
+    print(f"{REPORT} verified: N = 3 route, 15 STA corners, 21/21 zero-delay and SDF")
 
 
 if __name__ == "__main__":
