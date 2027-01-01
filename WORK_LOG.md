@@ -9,6 +9,14 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2027-01-01
+
+- **PR #1034**: Accept a store-held layout where records and checks read a layout over 5 MB from the checkout
+- **PR #1035**: feat(spec): size the demo from the post-A2 N=32 digital macro (#820)
+- **PR #1032**: feat(erc): run the supply and well-tie ERC on both post-A2 digital routes
+- **PR #1028**: feat(layout): move the antifuse_macro core onto the post-A2 digital macros
+- **Issue #1033** (closed): Accept a store-held layout where records and checks read a layout over 5 MB from the checkout
+
 ### 2026-12-31
 
 - **PR #1027**: test(rtl): gate-level simulation of both post-A2 builds, zero delay and SDF (#820)

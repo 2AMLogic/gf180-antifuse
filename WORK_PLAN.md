@@ -4,7 +4,7 @@ The [roadmap](docs/ROADMAP.md) records project priorities. Epic #10 tracks T1
 progress against the [graded signoff report](signoff/report.json).
 
 <!-- guide:plan-body:start -->
-_Generated: 2027-01-01T03:20:16Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T17:02:20Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,6 +27,7 @@ _None._
 - **#930**: Compact macro 8/9: periphery and pad-free macro assembly, DRC and LVS clean with fill *(held)*
 - **#931**: Compact macro 9/9: post-layout confirmation of ratings, yield, disturb and read margin *(held)*
 - **#934**: Compact macro 8c: pad-free macro assembly, fill, DRC and LVS signoff, views and area *(held)*
+- **#1031**: Cut a tagged release with layout renders and signoff files (Bronze requirement) *(held)*
 
 ## Ready
 
@@ -65,7 +66,7 @@ Issues carrying `loom:curated`.
 
 - **#12**: Champion: Merge-Risk Hold Digest *(curated)* *(held)*
 - **#338**: wafer.space: precheck treatment and foundry conversation on the unmodified nfet_10v0_asym PCell's CO.4/DF.6_MV/PL.4_MV findings (#299) *(curated)* *(held)*
-- **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)* *(held)*
+- **#638**: Specify the loaded VPP envelope and fallback for the nine-bit demo *(curated)*
 - **#818**: Breakdown detect 6/7: connect the front end to the program leg and the standalone top, export the detect and its bench level *(curated)*
 - **#819**: Breakdown detect 7/7: post-layout simulation and final figures in the decision records *(curated)*
 - **#820**: Re-synthesize and re-route the digital macros with the breakdown-detect input (amendment A2) *(curated)*
@@ -83,6 +84,7 @@ Issues carrying `loom:curated`.
 - **#1021**: Draw single-finger MOS bodies once for the detector and compact periphery *(hermit)*
 - **#1025**: Check and record flat LVS control results in one place *(hermit)*
 - **#1026**: Share DEF rail-binding validation across Run 3 references *(hermit)*
+- **#1030**: Reuse the compact macro fleet submission helper for the periphery bench *(hermit)*
 
 ## Epics
 
@@ -97,13 +99,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 4 |
-| Important | 3 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 10 |
-| Architect / Hermit proposals | 7 |
+| Architect / Hermit proposals | 8 |
 | Active epics | 4 |
 <!-- guide:plan-body:end -->
