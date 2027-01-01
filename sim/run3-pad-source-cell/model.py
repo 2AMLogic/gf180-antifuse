@@ -324,7 +324,6 @@ MC_SEED = 20261205
 MC_VARY = "mismatch"     # klt's seed mechanism; the gf180 device mismatch switch stays 0
 UB_FLOOR = 1e-6
 LATCHED, INTACT = 0.99, 0.01
-CONF_Z = 1.959964        # 95 % two-sided
 
 
 def proc_seed(proc: str) -> int:
@@ -341,15 +340,9 @@ def corner_label(process: str, temp_c: float) -> str:
 # ---------------------------------------------------------------------------
 
 
-def wilson(k: int, n: int, z: float = CONF_Z) -> tuple[float, float]:
-    """Two-sided Wilson score interval for k / n."""
-    if n == 0:
-        return (float("nan"), float("nan"))
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (max(0.0, c - h), min(1.0, c + h))
+# The Wilson interval and its 95 % multiplier are shared (sim/harness/stats.py); this module
+# exposes both under its own names, where render.py and the runner's facade look them up.
+from harness.stats import CONF_Z, wilson  # noqa: E402,F401
 
 
 def classify(st: float | None) -> str:
