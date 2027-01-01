@@ -176,7 +176,15 @@ FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 5, "fe_idle"
 #: jobs (288 vCPU) with three workers. klt lowers the Spot-interruption grace to
 #: 300 s under a cap; it is held at the uncapped 1800 s so a relaunched shard is
 #: still collected in the same session.
-CAPTURE_BATCH = {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800}
+#:
+#: Measured on 2027-01-01 with that cap (run 20270101-225759-0d98603, stopped):
+#: the fleet admitted 5 of the run's jobs in 29 min, the first of them 16 min
+#: after its first launch attempt. The shared budget was the binding bound:
+#: 272 vCPU running and 864 vCPU of launch reservations against 1024. klt
+#: re-launches a refused shard in three further passes by default, and a shard
+#: refused in every pass fails the deck and with it the record. Eight further
+#: passes keep each shard asking for up to 90 min.
+CAPTURE_BATCH = {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800, "capacity_retries": 8}
 
 
 #: ---- the front end's decks (issue #815) ----

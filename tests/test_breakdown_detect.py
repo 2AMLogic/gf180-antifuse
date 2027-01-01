@@ -442,7 +442,8 @@ class Decks(unittest.TestCase):
 
     def test_capture_requests_start_their_shards_a_few_at_a_time(self):
         # Launched together the shards share one run-wide capacity wait and the refused ones are lost.
-        self.assertEqual(M.CAPTURE_BATCH, {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800})
+        self.assertEqual(M.CAPTURE_BATCH, {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800,
+                                           "capacity_retries": 8})
         for name in M.CAPTURE_DECKS:
             deck = M.fe_deck(name)
             proc = PROCS[0] if deck.mc else None
