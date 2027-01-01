@@ -291,17 +291,28 @@ def rows_of(a, b, step):
     return [round(a + i * step, 3) for i in range(n + 1)]
 
 
-def mos(draw, kind, length, width):
-    """A single-finger 6 V MOS with its body tap column west of the source. Pins D, G, S, B."""
-    cell = draw.layout.create_cell(f"{kind[0]}_{length:g}_{width:g}".replace(".", "p"))
+def mos_body(draw, cell, pfet, length, width, setback=0.45, well_west=-0.3, snap=False):
+    """Draw a single-finger MOS into ``cell``; return its footprint and its pins D, G, S, B.
+
+    Drawn in this order: the body tap column west of the source, the channel with its source and
+    drain contacts, the gate and its pad north of the channel, a PFET's n-well, and one
+    Metal1-Metal2 via per pin. This is the one drawing of that body: ``mos`` below and the
+    breakdown detector's ``mos`` (layout/bd_detect/generate.py) both call it, and each keeps its
+    own cell name, placement gap and whatever it draws over the whole device.
+
+    ``setback`` is the distance from a gate edge to the source or drain contact column and
+    ``well_west`` the n-well's west edge, both in um. ``snap`` rounds the x of the drain pin and
+    of the east edges of the footprint and the well to 1 nm; without it they are as summed.
+    """
+    grid = (lambda x: round(x, 3)) if snap else (lambda x: x)
     source = 1.18
-    gate0 = source + 0.45
+    gate0 = source + setback
     gate1 = gate0 + length
-    drain = gate1 + 0.45
+    drain = grid(gate1 + setback)
     gate = round((gate0 + gate1) / 2, 3)
     end = drain + 0.22
     height = max(width, 0.6)
-    implant, tap_implant = (NPLUS, PPLUS) if kind == "nfet_06v0" else (PPLUS, NPLUS)
+    implant, tap_implant = (PPLUS, NPLUS) if pfet else (NPLUS, PPLUS)
     # body tap
     draw.box(cell, COMP, 0.0, 0.0, 0.38, height)
     draw.box(cell, tap_implant, -0.16, -0.16, 0.54, height + 0.16)
@@ -320,16 +331,24 @@ def mos(draw, kind, length, width):
     draw.box(cell, POLY, gate - pad, width + 0.45, gate + pad, width + 0.85)
     draw.square(cell, CONTACT, gate, width + 0.65, 0.22)
     draw.square(cell, M1, gate, width + 0.65, PAD)
-    box = [-0.16, -0.35, end + 0.23, width + 0.85]
-    if kind == "pfet_06v0":
-        well = (-0.3, -0.7, end + 0.7, max(height, width) + 0.7)
+    box = [-0.16, -0.35, grid(end + 0.23), width + 0.85]
+    if pfet:
+        well = (well_west, -0.7, grid(end + 0.7), max(height, width) + 0.7)
         draw.box(cell, NWELL, *well)
         box = [well[0], well[1], well[2], width + 0.85]
     top = max(width - 0.25, 0.25)
     pins = [("D", drain, top), ("G", gate, width + 0.65), ("S", source, top), ("B", 0.19, max(height - 0.25, 0.25))]
     for _, x, y in pins:
         draw.via(cell, M1, V1, M2, x, y)
-    return Item(cell, box, pins, 1.8 if kind == "pfet_06v0" else 1.0)
+    return box, pins
+
+
+def mos(draw, kind, length, width):
+    """A single-finger 6 V MOS with its body tap column west of the source. Pins D, G, S, B."""
+    cell = draw.layout.create_cell(f"{kind[0]}_{length:g}_{width:g}".replace(".", "p"))
+    pfet = kind == "pfet_06v0"
+    box, pins = mos_body(draw, cell, pfet, length, width)
+    return Item(cell, box, pins, 1.8 if pfet else 1.0)
 
 
 def mos10(draw, width):
