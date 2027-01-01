@@ -9,6 +9,16 @@ Merged PRs and closed issues from the last 30 days at the first Guide snapshot.
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #1027**: test(rtl): gate-level simulation of both post-A2 builds, zero delay and SDF (#820)
+- **PR #1024**: demo_top: trial denser post-A2 N = 3 floorplans against the 0.25 mm2 figure
+- **PR #1023**: feat(layout): move run3_standalone onto the post-A2 digital macros
+- **PR #1022**: Tie the demo_top macro's bd_detect input low
+- **PR #945**: feat(layout): place demo_top on the post-A2 N = 3 digital macro
+- **Issue #1019** (closed): demo_top: bring the compact N = 3 array inside the 0.25 mm2 area figure
+- **Issue #946** (closed): Tie the demo_top macro's bd_detect input low
+
 ### 2026-12-30
 
 - **PR #1015**: refactor(sim): retire the re-export facade on eight runners
