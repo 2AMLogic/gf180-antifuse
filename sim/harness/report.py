@@ -40,10 +40,20 @@ def git_short_sha(repo_root: Path | None = None) -> str:
         return "nogit"
 
 
-def git_is_dirty(repo_root: Path | None = None) -> bool:
+def git_is_dirty(repo_root: Path | None = None, ignore: tuple[Path, ...] = ()) -> bool:
+    """Whether the checkout differs from HEAD: a modified tracked file, or an untracked one.
+
+    ``ignore`` names directories under ``repo_root`` whose contents do not
+    count. A deck experiment passes its run directory: an earlier run's saved
+    reports are not a change to the sources a record is hashed on, and without
+    this a second run in one checkout would read as dirty.
+    """
+    root = Path(repo_root).resolve() if repo_root else Path.cwd()
+    inside = [Path(path).resolve() for path in ignore]       # a directory outside the checkout has nothing to exclude
+    excludes = [f":(exclude){path.relative_to(root).as_posix()}" for path in inside if path.is_relative_to(root)]
     try:
         out = subprocess.run(
-            ["git", "status", "--porcelain"],
+            ["git", "status", "--porcelain", *(["--", ".", *excludes] if excludes else [])],
             cwd=repo_root,
             capture_output=True,
             text=True,

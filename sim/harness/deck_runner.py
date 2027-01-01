@@ -162,7 +162,8 @@ def provenance(runner, pdk, *extra, decks, issue=None) -> str:
     """
     names = [d.name for d in decks]
     return json.dumps({
-        "git_sha": R.git_short_sha(runner.REPO_ROOT), "dirty": R.git_is_dirty(runner.REPO_ROOT),
+        "git_sha": R.git_short_sha(runner.REPO_ROOT),
+        "dirty": R.git_is_dirty(runner.REPO_ROOT, ignore=(runner.THIS_DIR / "corners",)),
         "issue": runner.M.ISSUE if issue is None else issue, "klt_version": klt_version(runner),
         "pdk": {"variant": pdk.variant, "revision": pdk.revision},
         "inputs": input_hashes(runner, pdk, names), "decks": names,
