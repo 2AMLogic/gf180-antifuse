@@ -147,7 +147,8 @@ Set `PDK_ROOT` to the pinned open_pdks
 `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. Each script's tools come from its
 `# /// script` header. KLayout CLI 0.30.12 runs the native decks.
 CI runs the first two commands, so a stream that no longer matches its
-generator (including the router imported from `compact_macro_periphery`) fails.
+generator (including the router and the single-finger MOS body imported from
+`compact_macro_periphery`) fails.
 
 ```sh
 uv run --no-project --script layout/bd_detect/generate.py --check
