@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "t1_item": 2,
+  "status": "pass",
+  "source": "rtl/pnr/a2/antifuse_digital_top.pnr.report.json",
+  "summary": "antifuse_digital_top post-A2 routed GDS (N=32) from klt place-and-route: stage_reached=route, power.pdn=True, tapcell_master=gf180mcu_fd_sc_mcu7t5v0__filltie, tapcells=350, route_drc_violation_count=0. Evidence of reproducible P&R only; not DRC, LVS or timing sign-off.",
+  "provenance": {
+    "klt_version": "0.8.0",
+    "input": {
+      "path": {
+        "path": "rtl/pnr/a2/antifuse_digital_top.gds",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:3f7fdad39b93c05575cb03147ad7b2344ec91c0668fb8ef4ed16a8c83f95971e",
+      "role": "layout"
+    }
+  }
+}

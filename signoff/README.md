@@ -8,6 +8,7 @@ verdict of record — not a prose checklist, not a comment thread.
 | `manifest.json` | The block manifest `klt signoff --manifest` grades: this block's `block` name, its `kind`, and the evidence envelope backing each T1 item. |
 | `report.json` | The committed output of grading that manifest. Regenerate it, never hand-edit it. |
 | `verify.sh` | Re-grades and asserts the committed report is still true. |
+| `pre-a2-audit.json` | The pre-A2 digital artifacts, frozen by sha256, and every file that still names one, each with a role. Checked by `scripts/check_pre_a2_audit.py` in `npm run check:ci`. |
 
 Regenerate and check:
 
@@ -69,24 +70,32 @@ not a tool failure — it is the current, correct exit status for this block.
 `verify.sh` accepts 0 and 3 and fails on 1/2 (unreadable manifest or tiers
 doc) or on any drift from the committed report.
 
-**Evidence for A2 (#780).** The synthesized and routed N=32 macro predates
-both the pump interface (#639) and breakdown capture. The manifest preserves
-the input pins for digital items 1–4, 7, 8 and 11 under `historical_evidence`.
-The pin checker still verifies those inputs, including the LVS GDS, P&R
-synthesized netlist, normalized SDF and characterization report. The
-`supporting_evidence` entry for item 8 separately pins the envelope bytes.
-The current grade uses the `evidence` section. A post-A2 synthesized
-netlist, route and 15-corner routed STA exist under `rtl/synth/a2`,
-`rtl/pnr/a2` and `rtl/sta/a2` (issue #857; [the A2
-route](../rtl/README.md#a2-the-post-a2-route-issue-857)): they support 52 ns
-as an ideal-clock estimate (`clock_mode=ideal`; propagated-clock
-qualification is still open, see OPEN-D3), and support 20 MHz at 14 of 15 corners (all five 3.3 V-class corners; the sole failing corner is `ss_125C_1v62`, seven setup violations, -1.79781 ns), and are not cited in this manifest yet, so no grade changes.
-See the
+**Evidence for A2 (#780, #820).** The graded digital rows rest on the post-A2
+N = 32 build: the netlist under `rtl/synth/a2`, the route under `rtl/pnr/a2`,
+its timing under `rtl/sta/a2`, its supply and well-tie ERC under
+`layout/erc/a2` and its gate-level reports
+`verification/cocotb/report_digital_top*_a2.json`. Items 1 to 4, 7 and 11 cite
+them under `evidence`; item 8 has no post-A2 characterization and stays
+`unmet`. The pre-A2 macro, which predates both the pump interface (#639) and
+breakdown capture, keeps its citations for digital items 1 to 4, 7, 8 and 11
+under `historical_evidence`. The pin checker still verifies those inputs,
+including the LVS GDS, P&R synthesized netlist, normalized SDF and
+characterization report, and the `supporting_evidence` entry for item 8
+separately pins the envelope bytes. What is left of the pre-A2 builds, and
+everything that still names them, is recorded in
+[`pre-a2-audit.json`](pre-a2-audit.json); see
+"[Pre-A2 evidence](#pre-a2-evidence-the-audit-issue-820)" below and the
 [A2 signoff decision](../spec/time-to-breakdown-decision.md#79-signoff-evidence-for-the-a2-revision).
+The post-A2 route's 15-corner routed STA supports 52 ns as an ideal-clock
+estimate (`clock_mode=ideal`; propagated-clock qualification is still open,
+see OPEN-D3) and 20 MHz at 14 of 15 corners (all five 3.3 V-class corners; the
+sole failing corner is `ss_125C_1v62`, seven setup violations, -1.79781 ns).
+Both STA reports are `supporting_evidence`, not citations: item 5 stays
+`unmet`.
 
 ## Current verdict
 
-`tier: null` — **8 of 22 T1 items met** (six analog and two digital),
+`tier: null` — **14 of 22 T1 items met** (six analog and eight digital),
 graded against `design-evidence-tiers.md` at
 `sha256:a26b90262320d0fbd32b3f549a02b6300832706041797a559d8bf6bdb62efdc7`
 (the copy bundled in klayout-tools `0.8.0`, which is the
@@ -98,23 +107,29 @@ changes either, this paragraph moves with it.
 | Item | State | What it rests on |
 |---|---|---|
 | 1.analog Design sources | met | `signoff/attestations/item-1-analog.json`, produced by `klt signoff --attest 1 --inventory signoff/inventories/item-1-analog.json`, `status: pass`, 67/67 checks (35 `.sch`/`.sym` sources present under `design/cells/`, `design/array/` and `design/mux/`; all 16 `design/netlists/*.spice` present and passing the non-mutating `design/check-netlists.sh`). The manifest pins the *inventory's* sha256, as for `1.digital`. See "Items 1 and 9 (analog)" below. |
-| 1.digital Design sources | unmet, `no_evidence` | The pre-A2 source inventory and synthesis replay are archived. A2 needs a synthesized netlist matching its RTL. |
+| 1.digital Design sources | met | `signoff/attestations/item-1-digital-a2.json`, produced by `klt signoff --attest 1 --inventory signoff/inventories/item-1-digital-a2.json`, `status: pass`, 5/5 checks: the three RTL sources and the post-A2 N = 32 mapped netlist `rtl/synth/a2/antifuse_digital_top_synth.v` present, and that netlist fresh under `klt synthesize ... --check ... --rerun`. The manifest pins the inventory's sha256. Not in the inventory: the N = 3 netlist and a block-level register synthesis. See "Item 1 (digital)" below. |
 | 2.analog Layout | met | The [addressed 32 × 32 analog array](../layout/array_32x32/README.md) contains 1,024 cells and all 128 selector pairs. The [layout attestation](../layout/array_32x32/layout.attest.json) compares a fresh rebuild with the committed GDS, pins its SHA-256 and records the generating command. This covers the array-level scope of the 2026-10-13 operator ruling. DRC, LVS, characterization, RC and die assembly have their own evidence. |
-| 2.digital Layout | unmet, `no_evidence` | The layout attestation covers the pre-A2 routed GDS. A2 awaits place-and-route. |
+| 2.digital Layout | met | `rtl/pnr/a2/antifuse_digital_top.attest.json`, written by `rtl/pnr/attest.py` from the post-A2 `klt place-and-route` response: route complete, PDN built, 350 tapcells placed, 0 route DRC violations. It pins the routed GDS sha256 (`3f7fdad3…`). Evidence of a completed, recorded P&R run only; DRC, LVS and timing have their own rows. |
 | 3.analog DRC clean | unmet, `check_failed` | The cited Candidate 1 native report records 0.001 µm, zero `DBU` findings and four density findings, one each of `M2.4`, `M3.4`, `MT30.7` and `PL.8`. |
-| 3.digital DRC clean | unmet, `no_evidence` | The historical routed GDS passed DRC. A2 awaits a check of its own routed layout. |
+| 3.digital DRC clean | met | `rtl/pnr/a2/antifuse_digital_top.drc.json`: `klt drc` (klayout-tools 0.8.0, curated `gf180mcu` deck) on the post-A2 routed GDS, `status: clean`, 0 violations. Deck coverage is disclosed under "Disclosures" below. |
 | 4.analog LVS clean | met | Candidate 1 LVS matches its reference on the regenerated GDS. The `device_parameter_coverage` field discloses that capacitor C, A and P are uncompared. |
-| 4.digital LVS clean | unmet, `no_evidence` | The LVS match covers the pre-A2 GDS and routed netlist. A2 awaits its own extraction and comparison. The historical check and fault controls are documented in `spec/digital-lvs-well-pins-decision.md`. |
-| 8.digital Characterization | unmet, `no_evidence` | The historical pre-#639, pre-A2 N=32 [routed characterization](../rtl/characterization/REPORT.md) binds Fmax, area and power at 15 PVT corners to the SPI, sequencer and address-decoder results, including the same-SDF 25 ns controls. |
-| 7.digital Post-layout simulation | unmet, `no_evidence` | The pre-A2 routed netlist passed 21/21 at TT/25 °C/1.8 V with partial SDF annotation and a 50 ns clock. A2 awaits post-layout simulation. See the [coverage and replay instructions](../rtl/README.md#post-route-simulation-with-sdf-timing). |
+| 4.digital LVS clean | met | `rtl/pnr/a2/antifuse_digital_top.lvs.report.json` (klayout-tools 0.10.0): the post-A2 routed GDS matches its routed netlist, `status: match`, `error_count: 0`, with the standard cells compared as LEF abstracts (3,839 instances; no transistor is extracted, so device bodies are `unchecked`). The citation binds the report to the GDS through `rtl/pnr/a2/antifuse_digital_top.gds.lvs.sha256`. The well-pin method and its fault controls are documented in `spec/digital-lvs-well-pins-decision.md`. |
+| 8.digital Characterization | unmet, `no_evidence` | No post-A2 characterization exists. The historical pre-#639, pre-A2 N=32 [routed characterization](../rtl/characterization/REPORT.md) binds Fmax, area and power at 15 PVT corners to the SPI, sequencer and address-decoder results, including the same-SDF 25 ns controls; it describes the pre-A2 route and is not cited for the current grade. |
+| 7.digital Post-layout simulation | met | `verification/cocotb/report_digital_top_sdf_a2.json`: the post-A2 routed netlist passes 27/27 port-level cases (the 21 pre-A2 cases and six time-to-breakdown capture cases) at TT/25 °C/1.8 V with partial SDF annotation and a 50 ns clock. One nominal corner, not an all-corner result; see "Disclosures" below and the [coverage and replay instructions](../rtl/README.md#post-a2-routes-both-builds-zero-delay-and-sdf-820). |
 | 9.digital Testbenches shipped | met | `klt signoff --attest 9` passed 11/11 checks over `signoff/inventories/item-9-digital.json`, including the shared simulator verdict helper. The manifest pins the inventory digest. The attested cold start runs the A2 SPI, decoder and port-only cocotb benches. The inventory also pins the mutation runner as a shipped file. |
 | 9.analog Testbenches shipped | met | `signoff/attestations/item-9-analog.json`, a `klt signoff --attest 9` envelope (`status: pass`, 151/151 checks) over `signoff/inventories/item-9-analog.json`; the manifest pins the inventory's sha256. Covers the analog partition: the 148 committed bench decks and `klt sim` request manifests under `sim/*/testbench/` (array-slice-bench, cell-device-characterization, integrated-transition) and `design/tb/`. Disclosed gap: the five `sim/` experiments that generate their benches at run time from committed Python -- `cell-breakdown-model`, `hv-pad-protection`, `program-bias-scheme`, `program-read-legs`, `programming-yield`, each driven by its `run_experiment.py` -- have no `testbench/` directory, so their generated benches are not cited; what the tree keeps of them are per-run records, not cited benches: generated corner decks under `corners/<record-id>/` (`cell-breakdown-model`, `program-bias-scheme`, `programming-yield`, each as a `body.spice` + `request.json` pair; the per-corner `.cir` expansions that `cell-breakdown-model` and `program-bias-scheme` also keep `.include` a netlist from the ephemeral job directory of the run that produced them), `netlist-snapshots/` (DUT netlists for those three; the snapshotted benches themselves for `program-read-legs`), and for `hv-pad-protection` only `records/*.md`. The attested `cold_start` is `design/run_analog_cold_start.sh` (typical-corner elaboration and mechanism checks only, `local_only`: needs ngspice + the pinned PDK, no xschem, no grid). Pins: gf180mcu @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (from `design/lib-pdk-root.sh` / `spec/pdk-pin-decision.md`), klt 0.8.0, ngspice 47. See "Items 1 and 9 (analog)" below. |
 | 10.analog Repo hygiene | met | `signoff/attestations/item-10.json`, a `klt signoff --attest 10` envelope (`status: pass`, 10/10 checks) over `signoff/inventories/item-10.json`; the manifest pins the inventory's sha256. Repo-level evidence, cited once per partition: seven `hygiene` files present and sha256-pinned in the envelope (`README.md`, `LICENSE`, `.github/workflows/ci.yml` and the four spec documents `README.md`'s table cites) and three `audit` commands passing from the repository root -- `npm run check:ci`, `./signoff/verify.sh`, `./design/check-netlists.sh` -- the same offline checks the workflow's `design netlist checks` job runs. Re-attested on 2026-12-08 (#807). See "Item 10 (both partitions)" below. |
 | 10.digital Repo hygiene | met | The same envelope and inventory pin as `10.analog`: `signoff/attestations/item-10.json`. |
 | 11.analog Power delivery (structural) | met | Compound citation `[erc_report.json, lvs_report.json]` (both pinned to the GDS sha256), `klayout-tools==0.10.0`. Covers the one declared supply net `VB` of the Region I bitcell only; every other supply row is a disclosed gap (`layout/erc/README.md`). See "Item 11" below. |
-| 11.digital Power delivery (structural) | unmet, `no_evidence` | The compound ERC, P&R and LVS check (#177) covers the pre-A2 routed GDS and synthesized netlist (retained under `historical_evidence`). A2 awaits its own place-and-route, ERC and LVS. See "Item 11" below. |
+| 11.digital Power delivery (structural) | met | Compound citation `[layout/erc/a2/digital_erc_report.json, rtl/pnr/a2/antifuse_digital_top.pnr.report.json, rtl/pnr/a2/antifuse_digital_top.lvs.report.json]` on the post-A2 route: ERC clean with `VDD` and `VSS` one island each and both well ties checked, PDN built, LVS `power_connectivity: match`. A structural check, not IR drop or electromigration. See "Item 11" below. |
 
 Every T1 row omitted from the table is `unmet` with reason `no_evidence`.
+
+**Rows moved on 2027-01-01 (#820):** `1.digital`, `2.digital`, `3.digital`,
+`4.digital`, `7.digital` and `11.digital`, each `unmet`/`no_evidence` to
+`met`, on the post-A2 N = 32 build. In `report.json` only those six items'
+`status`, `reason` and `citation` and the top-level `t1_met_count` (8 to 14)
+moved; no analog row, item text, checklist hash or `build` block did.
 The layout citation for `2.analog` covers the addressed 32 × 32 array rebuilt
 from the 1 nm candidate cell streams (`layout/array_32x32/array_32x32.gds`,
 SHA-256 `c6e832b3…`, #858).
@@ -271,8 +286,24 @@ grade `unmet` / `no_evidence`. The new `supporting_evidence` entries pass
 
 ## Item 5 (digital): post-route STA and gate-level functional verification are supporting evidence, not citations (issues #250, #445, #446)
 
-Two reports back this item, both under `supporting_evidence` and **not**
-under `evidence`, so `5.digital` stays `unmet`, `no_evidence`:
+Routed timing and zero-delay gate-level reports back this item, all under
+`supporting_evidence` and **not** under `evidence`, so `5.digital` stays
+`unmet`, `no_evidence`. For the post-A2 route (issues #857, #820):
+
+- `rtl/sta/a2/antifuse_digital_top.sta.report.json` and
+  `rtl/sta/a2/antifuse_digital_top.sta.52ns.report.json` (kind `sta`): the
+  same routed geometry at 50 ns and at 52 ns, 15 corners, 885 of 885 design
+  nets SPEF-annotated, ideal clock. At 50 ns hold is met everywhere and setup
+  fails at `ss_125C_1v62` only (seven violations, worst -1.79781 ns); at
+  52 ns setup and hold are met at all 15 corners (worst setup +0.20219 ns,
+  worst hold +0.3361 ns, both below the 0.60608 ns route-stage clock skew
+  in the P&R report). Zero max-transition and max-capacitance violations in
+  both.
+- `verification/cocotb/report_digital_top_a2.json` (kind
+  `functional-verification`): the port-only suite against the post-A2 routed
+  netlist with the PDK cell models, zero delay, 27/27.
+
+For the pre-A2 route, kept as pinned history:
 
 - `rtl/sta/antifuse_digital_top.sta.report.json` (kind `sta`, issues #250,
   #446): `klt sta` of the routed `antifuse_digital_top` across all 15 corners
@@ -290,22 +321,76 @@ under `evidence`, so `5.digital` stays `unmet`, `no_evidence`:
   `klt functional-verification` report, where the cocotb report that
   existed then covered the register block's RTL only.
 
-Condition that keeps the row `unmet`:
+Conditions that keep the row `unmet`:
 
 - The 50 ns `clk` target is a P&R input chosen in `rtl/README.md`, not a
   ratified spec value (first open question under "Digital timing" in
   `docs/ROADMAP.md`); item 5 grades against a ratified spec.
+- The post-A2 route does not meet that 50 ns input at every corner, and its
+  52 ns result is an ideal-clock estimate (OPEN-D3 of
+  `spec/time-to-breakdown-decision.md`).
 
 The timing figures are in `rtl/README.md`,
-"Place-and-route". The historical SDF-annotated run is pinned under
-`historical_evidence` for item 7. Its 50 ns test condition is the routed design's STA constraint.
+"Place-and-route" and "A2: the post-A2 route". The post-A2 SDF-annotated run
+is the `7.digital` citation; the pre-A2 one is pinned under
+`historical_evidence` for item 7. Their 50 ns test condition is the routed design's STA constraint.
 The [gate-level report](../rtl/README.md#post-route-simulation-with-sdf-timing)
 gives the nominal corner and Icarus coverage limits. The manifest's
 `source_hash_order` records the order of the report's three Verilog-source
 digests in klt's aggregate input hash. The offline pin check re-hashes the
 routed netlist and uses the two recorded external PDK model hashes.
 
-## Item 1 (digital): synthesis evidence (issues #60, #172)
+## Item 1 (digital): synthesis evidence (issues #60, #172, #820)
+
+**Post-A2 (the graded citation).** `1.digital` is `met` on
+`signoff/attestations/item-1-digital-a2.json`, a `klt signoff --attest 1`
+envelope over `signoff/inventories/item-1-digital-a2.json` (klayout-tools
+`0.8.0`, Yosys 0.67): `status: pass`, 5/5 checks. Four are presence checks
+with recorded sha256 (`rtl/antifuse_decode.v`, `rtl/antifuse_digital_top.v`,
+`rtl/antifuse_spi_regs.v` and the mapped netlist
+`rtl/synth/a2/antifuse_digital_top_synth.v`, `20433474…`); the fifth is the
+freshness check, which re-runs Yosys and compares the report's verdict
+fields, `netlist_sha256` included. The netlist is the one the post-A2 P&R
+report hashes as its input (`11.digital`, part 2). Regenerate and re-check
+from a venv with `klayout-tools==0.8.0` on `PATH`:
+
+```sh
+klt signoff --attest 1 --inventory signoff/inventories/item-1-digital-a2.json \
+    -o signoff/attestations/item-1-digital-a2.json
+klt signoff --attest 1 --inventory signoff/inventories/item-1-digital-a2.json \
+    --check signoff/attestations/item-1-digital-a2.json     # exit 0 = still true
+```
+
+- **Negative case (2027-01-01).** On a scratch copy of the sources, netlist
+  and envelope, `--check` exits 0; after appending a blank line to
+  `rtl/antifuse_decode.v` it exits 3 with the freshness check failed (4/5).
+- **How the PDK is found matters to the replay.** `--rerun` compares the
+  report's PDK provenance as well as the netlist hash, and the committed
+  synthesis report found the PDK by the `~/.ciel` search root alone. Two
+  other ways of reaching the same PDK tree were tried on 2027-01-01 and both
+  exit 3 with the netlist hash unchanged: a host that also has `~/.volare`
+  (klt `0.8.0` adds `provenance.pdk.ambiguous_sources`), and `PDK_ROOT` set
+  to that same `~/.ciel` directory (`provenance.pdk.source` becomes
+  `PDK_ROOT environment variable`). The attestation was produced, and
+  re-checks with `status: match`, with `PDK_ROOT` unset and `HOME` set to a
+  scratch directory that exposes only the pinned `~/.ciel` tree. CI does not
+  re-run this check; it grades the committed envelope.
+- **What CI checks instead.** The manifest pins the inventory, so the grade
+  alone would not notice an edited RTL source. `scripts/check_signoff_pins.py`
+  compares the sha256 the envelope recorded for each of its four files with
+  the file in the tree, and fails until the row is re-attested.
+- **Not in the inventory.** The post-A2 N = 3 netlist
+  (`rtl/synth/n3/a2/antifuse_digital_top_synth.v`) was mapped by Yosys 0.68 on
+  the batch fleet. Under the Yosys 0.67 that the N = 32 report names, a replay
+  maps a different netlist (`384ab9b0…` against the committed `89508ae1…`), so
+  its freshness needs the fleet's engine and it is not attested here. There is
+  no post-A2 block-level synthesis of `antifuse_spi_regs`; the pre-A2
+  inventory had one.
+
+**Pre-A2 (historical).** The pre-A2 envelope, inventory and both pre-A2
+netlists are frozen by digest in `pre-a2-audit.json`. Their freshness checks
+re-synthesize the current RTL, which #639 and A2 changed, so they no longer
+replay; the text below records how that pass was obtained.
 
 The historical `1.digital` pass came from a `klt signoff --attest` envelope, not from the
 `klt synthesize` reports directly (`klt signoff` does not read synthesize
@@ -490,6 +575,10 @@ on `PATH` is one with `klt netlist --output-dir` -- the same wrinkle as
   re-attest. The attestation was replayed on the final tree, after the
   citations and the regenerated report were in place, so its embedded
   `verify.sh` graded the manifest that cites it.
+- **Three of the seven files have changed since** (`README.md`,
+  `.github/workflows/ci.yml` and `spec/architecture.md`), so the envelope
+  needs another re-attest. See "attested files that have moved" under
+  "Disclosures" below.
 
 ## Block kind: `mixed-signal`
 
@@ -566,14 +655,45 @@ the recorded paths resolve against the report's directory; re-check with
 - `signoff/verify.sh` accepts a list-valued evidence entry for this compound
   citation and checks each part.
 
+**`11.digital` is `met`** on the post-A2 N = 32 route (issue #820) with the
+compound citation
+`[layout/erc/a2/digital_erc_report.json, rtl/pnr/a2/antifuse_digital_top.pnr.report.json, rtl/pnr/a2/antifuse_digital_top.lvs.report.json]`,
+the same three kinds of part, in the same order, as the historical citation
+described next:
+
+- ERC (`klayout-tools==0.8.0`, spec `layout/erc/supplies_digital.json`):
+  `erc_status: clean`, `erc_finding_count: 0`; `VDD` and `VSS` each resolve to
+  one island. Both ties were checked: `nwell_vdd` against drawn Nwell, and
+  `psub_vss` on an **asserted** substrate region
+  (`checked_by_well_assertion`). The fault control recorded beside it
+  (`layout/erc/a2/digital_erc_controls.json`) exchanges the tie nets in a
+  scratch spec and is detected in all 34 Nwell regions and the substrate
+  region, with both rails still one island. CI replays both runs
+  (`layout/erc/run_digital_erc.sh --a2 --rerun`).
+- Place-and-route: `status: ok`, `stage_reached: route`, `power.pdn: true`,
+  tapcell master `gf180mcu_fd_sc_mcu7t5v0__filltie` (350 tapcells placed),
+  straps on Metal1, Metal4 and Metal5.
+- LVS: item 4's report, `power_connectivity.status: match` (3,839 instances,
+  `VDD`/`VSS` and the well pins `VNW`/`VPW`, zero findings, no unchecked pin).
+- Each part is pinned to its own provenance input: the ERC and LVS parts to
+  the routed GDS sha256 (`3f7fdad3…`), the P&R part to the synthesized netlist
+  it placed (`rtl/synth/a2/antifuse_digital_top_synth.v`, `20433474…`).
+  `4.digital` binds the LVS report to the GDS through its sidecar, and the
+  `2.digital` attestation pins the same GDS and names this P&R response as its
+  `source`.
+- The limits stated for the historical citation below hold unchanged: the
+  grader re-hashes no input for the P&R part (`scripts/check_signoff_pins.py`
+  does), neither supply declares `nets[].roles`, so an unlabelled orphan
+  conductor is **not measured**, the antenna half is `not_checked`, and none
+  of this is an IR-drop, electromigration or current-capacity claim.
+
 **Historical `11.digital` (issue #177; pre-A2 routed macro, retained under
 `historical_evidence`)** used the compound citation
 `[layout/erc/digital_erc_report.json, rtl/pnr/antifuse_digital_top.pnr.report.json, rtl/pnr/antifuse_digital_top.lvs.report.json]`
 -- the digital partition's well-tie ERC run, the `klt place-and-route`
 response that built the grid, and item 4's own LVS report, in that order.
-Because that routed macro predates #639 and A2, `11.digital` currently grades
-`unmet` (`no_evidence`) pending A2 place-and-route, ERC and LVS. What the
-historical evidence does and does not say:
+That routed macro predates #639 and A2, so it no longer carries the grade.
+What the historical evidence does and does not say:
 
 - ERC (`klayout-tools==0.8.0`, spec `layout/erc/supplies_digital.json`, on the
   routed GDS; `layout/erc/README.md`, "Digital partition"):
@@ -607,6 +727,76 @@ historical evidence does and does not say:
   antenna half is `not_checked`. As for the analog row, none of this is an
   IR-drop, electromigration or current-capacity claim.
 
+## Pre-A2 evidence: the audit (issue #820)
+
+The post-A2 builds were written beside the pre-A2 ones, never over them, so
+the tree holds two generations of digital evidence.
+[`pre-a2-audit.json`](pre-a2-audit.json) is the record of the older one, and
+`scripts/check_pre_a2_audit.py` (in `npm run check:ci`) keeps it true:
+
+1. **Frozen bytes.** The 56 pre-A2 artifacts are listed with their sha256 in
+   eleven groups: the N = 32 and N = 3 synthesis, route and timing
+   (`rtl/synth`, `rtl/synth/n3`, `rtl/pnr`, `rtl/pnr/n3`, `rtl/sta`,
+   `rtl/sta/n3`), the N = 32 and N = 3 gate-level reports, the N = 32 ERC
+   report, the routed characterization and the item 1 and item 8
+   attestations. A changed, missing or unlisted file in those directories
+   fails the check.
+2. **Every reader accounted for.** Each non-Markdown file that names a pre-A2
+   artifact or build directory is listed with a role (45 files): a
+   replay-only runner, a historical replay, a pin, a post-A2 consumer that
+   only names the build root, a mention, a test, or the audit itself. A file
+   that starts naming one fails until it is classified. The scan is textual
+   and finds what to classify; the roles are reviewed by hand.
+3. **No active input.** No `evidence` citation may rest on a pre-A2 artifact,
+   whether as the cited envelope, the envelope's input or a bound GDS; every
+   file a `historical_evidence` citation names must be a frozen one. Paths are
+   compared after resolving them from the repository root, so `./` or a
+   symlink does not hide one, and a path outside the repository fails.
+   `4.digital` is also held together by content: the cited GDS, its sidecar
+   and the input digest of the LVS report must agree
+   (`scripts/check_signoff_pins.py`, which `verify.sh` shares).
+
+What the audit found, and what changed with it:
+
+- **Graded rows.** Items 1 to 4, 7 and 11 moved to post-A2 citations (above).
+  Item 8 had no citation and has none.
+- **Layout and sizing.** `layout/antifuse_macro`, `layout/run3_standalone`,
+  `layout/demo_top` and `scripts/size_demo_variant.py` already read the
+  post-A2 routes (#945, #1023, #1028, #1035). None reads a pre-A2 artifact.
+- **The pre-A2 gate-level check read the wrong pin.** `rtl/run_gate_sim.sh
+  --check` took the SDF digest from `evidence["7.digital"]` when that row was
+  cited and fell back to the historical one otherwise, so moving the row would
+  have failed the pre-A2 report against the post-A2 SDF. It now reads
+  `historical_evidence["7.digital"]`, and `rtl/check_gate_report_a2.py` holds
+  the post-A2 N = 32 SDF report to `evidence["7.digital"]`.
+- **Runners.** `rtl/pnr/run_pnr.sh`, `run_drc.sh`, `run_lvs.sh`,
+  `rtl/sta/run_sta.sh`, `rtl/run_gate_sim.sh` and `rtl/synth/n3/run_synth.sh`
+  regenerated a pre-A2 build in place when run without `--a2`; the N = 3
+  synthesis wrapper would have mapped the post-A2 RTL over the pre-A2 pair.
+  Each now exits 2 on such a run, as `layout/erc/run_digital_erc.sh` has since
+  #1032, and still checks or replays the selection. For synthesis the refusal
+  is in the step every wrapper shares, `rtl/synth/staged_synth.sh`, so calling
+  it directly on `rtl/synth` or `rtl/synth/n3` is refused too.
+  `rtl/pnr/attest.py` writes the post-A2 attestation only.
+- **Characterization.** `rtl/characterization/report.py`, `report_n3.py` and
+  `replay_sdf.py` read the pre-A2 routes. The first two rebuild their reports
+  from committed measurements and compare; they no longer write, and `--write`
+  exits 2. The third writes a fresh campaign to a caller-given path.
+  `REPORT.md` lists the digests of two spec files. `report.py` hashed the files
+  in the tree, so any later spec edit would have failed `verify.sh` against a
+  frozen report; it now carries the digests of the revisions the report was
+  last rendered against, with the commits that hold them. Every measured input
+  is still hashed from the tree. `verify.sh` still runs
+  `report.py`. They are the historical record until a post-A2 campaign
+  exists, which is what item 8 lacks.
+
+Each group records the command that verifies it and the result observed on
+2027-01-01. All exit 0 except `rtl/synth/n3/run_synth.sh --check`, which
+reports one drifted field, the RTL source hash, because #639 and A2 changed
+the RTL; the deck and parameters still match, and the netlist is the input
+the pre-A2 N = 3 P&R report hashes. The pre-A2 item 1 attestation cannot be
+replayed for the same reason. Both are frozen by digest instead.
+
 ## Disclosures the grader reports but does not enforce
 
 Two T1 items require the claimant to disclose coverage alongside the verdict,
@@ -615,10 +805,12 @@ because `klt signoff` reports those fields without grading on them:
 - **Item 3 (DRC) — deck coverage.** A `met` verdict is `status: "clean"`
   alone; `coverage.layers_in_stream_without_rules`, `coverage.rules_skipped`
   and `coverage.deck_scope` are reported on the citation but never compared
-  against the claim. The current item 3 citation covers one analog cell;
+  against the claim. The `3.analog` citation covers one analog cell;
   the coverage is quoted in `layout/README.md` and summarised under "Current
-  verdict". Historical digital route (`rtl/pnr/antifuse_digital_top.drc.json`, quoted from its
-  `coverage` block):
+  verdict". The `3.digital` citation (`rtl/pnr/a2/antifuse_digital_top.drc.json`)
+  and the historical digital route (`rtl/pnr/antifuse_digital_top.drc.json`)
+  report the same three lists, entry for entry, so the quote below is the
+  disclosure for both (72 rules checked on the post-A2 route):
   - `coverage.layers_in_stream_without_rules`: `0/0`, `21/10`, `34/10`,
     `36/10`, `63/63`, `81/10`, `204/10` (drawn in the routed GDS, no deck rule).
   - `coverage.rules_skipped` (42, none evaluated on this GDS): `bjt.separation.comp.1`,
@@ -645,11 +837,44 @@ because `klt signoff` reports those fields without grading on them:
 - **Item 7 (post-layout) — device body bias.** A `pex` citation whose
   `body_bias.status` is `"unbiased"` still grades `met`, even though a
   resimulation of a netlist whose device bodies have no DC path is
-  physically wrong rather than merely imprecise. **Nothing to disclose here
-  yet**: item 7 is `unmet` with no citation.
+  physically wrong rather than merely imprecise. **Nothing to disclose for
+  the analog partition yet**: `7.analog` is `unmet` with no citation.
+- **Item 7 (digital) — what the SDF run covers.** `7.digital` cites an
+  SDF-annotated `klt functional-verification` run, not a `pex` resimulation,
+  and the grader reports `input_verified: null` for it
+  (`scripts/check_signoff_pins.py` re-hashes the routed netlist and pins the
+  normalized SDF instead). The run is one corner, TT/25 °C/1.8 V, at a 50 ns
+  clock, with **partial** annotation: Icarus drops 2,064 conditional IOPATH
+  entries and 216 IFNONE edge paths, with 154 TIMINGCHECK diagnostics and 2
+  zero-delay alias-port interconnects, all recorded in the report's
+  `environment.sdf`. The post-A2 route's STA
+  fails setup at 50 ns at `ss_125C_1v62`; nothing is simulated at that
+  corner or at any other than the nominal one. The 27 cases exercise the
+  ports with `PUMP_WAIT_EN = 0`.
+- **Items 1, 9 and 10 — attested files that have moved.** An attested row is
+  graded on the inventory's sha256, not on the digests the envelope recorded
+  for the files the inventory lists, so the row stays `met` after such a file
+  changes. Compared on 2027-01-01, three cited envelopes list files whose bytes
+  differ from the recorded ones:
+  - `10.analog` and `10.digital` (`item-10.json`): `README.md`,
+    `.github/workflows/ci.yml` and `spec/architecture.md`.
+  - `1.analog` (`item-1-analog.json`): `leg_library.sch`, `program_leg.sch` and
+    `program_leg.sym` under `design/cells/`, and
+    `design/netlists/program_leg.spice`.
+  - `9.analog` (`item-9-analog.json`): `design/tb/tb_legs.spice`, and under
+    `sim/integrated-transition/testbench/` the two probe lists
+    (`probes_slice_i_ii.json`, `probes_slice_ii_iii.json`) and the ten
+    `tb_slice_{i_ii,ii_iii}_{typical,ss,ff,sf,fs}.spice` decks.
 
-Both disclosures become mandatory the moment those rows are cited. A future
-`met` on either row is not evidence that its coverage was disclosed — it has
+  All of these had already changed when the digital rows moved to the post-A2
+  build (#820); that change edits `README.md` once more and re-attests none of
+  the three. They attest earlier revisions of those files and need a re-attest.
+  `1.digital` and `9.digital` list no moved file. `scripts/check_signoff_pins.py`
+  enforces this for `1.digital` only; a row is added to its
+  `RECORDED_FILE_ROWS` when it is re-attested.
+
+Each disclosure is mandatory the moment its row is cited. A `met` on one of
+these rows is not evidence that its coverage was disclosed — it has
 to be read out of the citation and stated in this file.
 
 ## Rules this directory holds itself to
@@ -730,9 +955,11 @@ outside it and are recorded as separate, append-only evidence:
   envelopes and checks their inventory pins through `verify.sh`; it does not
   re-run the attestations' own command checks.
 
-`npm run check:ci` also runs `scripts/check_signoff_pins.py` (issue #443): a
-stdlib-only guard that needs no `klt` and checks, for every `evidence`
-citation part in `manifest.json`, that three hashes agree -- the manifest's
+`npm run check:ci` also runs `scripts/check_pre_a2_audit.py` (issue #820),
+described under "Pre-A2 evidence" above, and
+`scripts/check_signoff_pins.py` (issue #443): a
+stdlib-only guard that needs no `klt` and checks, for every `evidence` and
+`historical_evidence` citation part in `manifest.json`, that three hashes agree -- the manifest's
 pinned `content_hash`, the cited envelope's recorded
 `provenance.input.content_hash`, and the sha256 of the input bytes the
 envelope names (`provenance.input.path` for attestations, top-level `file`
@@ -744,5 +971,8 @@ bytes are gone. Since issue #453 the same guard also hashes every
 `supporting_evidence` entry's `file` against its pinned `content_hash`; that
 is the one implementation of the check, which `verify.sh` imports too (issue
 #832), so `check:ci` still catches drift on hosts where `verify.sh` cannot
-run. `tests/test_check_signoff_pins.py` covers the stale-pin,
-compound-part and moved-bytes cases.
+run. Two rows are checked further: `4.digital` binds the cited GDS and its
+sidecar to the layout and input digest of the cited LVS report, and the files
+the graded `1.digital` attestation recorded must still hash to the recorded
+values. `tests/test_check_signoff_pins.py` covers the stale-pin,
+compound-part, moved-bytes, mixed-route and edited-source cases.

@@ -20,6 +20,9 @@
 #   --rerun              a full re-run klt diffs against the committed report
 # A verification is klt's alone, on the committed pair, and exits with klt's
 # status before anything is staged.
+# A run on a pre-A2 build, rtl/synth or rtl/synth/n3, exits 2 before klt starts:
+# those pairs are historical evidence (issue #820, signoff/pre-a2-audit.json)
+# and a run would map the current RTL over them. They can still be verified.
 # The caller passes its own klt pin in KLT_CMD; this step carries none.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -54,6 +57,14 @@ case "$MODE" in
   --check) exec $KLT synthesize "$REQ" --pdk gf180mcuD --check "$COMMITTED" ;;
   --rerun) exec $KLT synthesize "$REQ" --pdk gf180mcuD --check "$COMMITTED" --rerun ;;
 esac
+# -ef compares the directories themselves, so no spelling of <dir> and no
+# symlink to a frozen build gets past this.
+for FROZEN in rtl/synth rtl/synth/n3; do
+  if [ "$D" -ef "$FROZEN" ]; then
+    echo "$0: $FROZEN is pre-A2 evidence and is not regenerated (signoff/pre-a2-audit.json); the post-A2 synthesis is $FROZEN/a2/run_synth.sh" >&2
+    exit 2
+  fi
+done
 STAGE=$(mktemp -d "$D/.stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 REPORT=$STAGE/$TOP.synth.report.json

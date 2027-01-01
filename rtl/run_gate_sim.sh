@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Gate-level functional verification of the routed antifuse_digital_top.
-#   rtl/run_gate_sim.sh              N = 32 (the RTL default): reports under verification/cocotb
-#   rtl/run_gate_sim.sh --n3         N = 3 (the nine-bit demo): the rtl/pnr/n3 route, *_n3 reports
-#   rtl/run_gate_sim.sh [--n3] --check  verify both committed reports locally, no simulator needed
-#   rtl/run_gate_sim.sh [--n3] --sdf    regenerate the post-route SDF and its annotated report
-#   rtl/run_gate_sim.sh [--n3] --a2 [--check|--sdf|--replay]
-#       the same on the post-A2 route (rtl/pnr/a2, rtl/pnr/n3/a2), *_a2 reports,
-#       checked by rtl/check_gate_report_a2.py. --replay regenerates the SDF,
-#       reruns the annotated suite and compares both with the committed SDF
-#       report without writing it.
-# No arguments refresh the zero-delay evidence. --sdf regenerates the
-# post-route SDF and its annotated report. --check verifies both locally.
-# The N = 3 target leaves the N = 32 reports and signoff pin alone; its suite is
-# verification/cocotb/test_antifuse_digital_top_n3.py (see its docstring for why
-# the N = 32 suite is imported rather than edited).
+#   rtl/run_gate_sim.sh [--n3] --a2            the post-A2 route (rtl/pnr/a2 at N = 32, rtl/pnr/n3/a2
+#                                              at N = 3): refresh the zero-delay *_a2 report
+#   rtl/run_gate_sim.sh [--n3] --a2 --sdf      regenerate the post-route SDF and its annotated report
+#   rtl/run_gate_sim.sh [--n3] --a2 --replay   regenerate the SDF, rerun the annotated suite and
+#                                              compare both with the committed SDF report without writing it
+#   rtl/run_gate_sim.sh [--n3] [--a2] --check  verify both committed reports locally, no simulator needed
+# The post-A2 reports are checked by rtl/check_gate_report_a2.py; the N = 32
+# SDF report and its normalized SDF are the 7.digital pins of signoff/manifest.json.
+# Without --a2 the selection is a pre-A2 route (rtl/pnr at N = 32, rtl/pnr/n3 at
+# N = 3, the 21-case suites). Those reports are historical evidence
+# (signoff/pre-a2-audit.json): --check verifies them, against the historical
+# 7.digital pin at N = 32, and they are never rewritten here.
+# The N = 3 suite is verification/cocotb/test_antifuse_digital_top_n3.py (see
+# its docstring for why the N = 32 suite is imported rather than edited).
 # Pinned to klayout-tools git rev 6bd18bbc8637 (unreleased; the `pdk` request
 # block it carries is what keeps host PDK paths out of the committed request --
 # klayout-tools#6977 -- and its report envelope emits checkout-free artifact
@@ -94,8 +94,10 @@ if mode == "sdf":
     else:
         sys.path.insert(0, str(Path("scripts").resolve()))
         from check_signoff_pins import verify_routed_sdf
+        # This route is pre-A2: its SDF pin is the historical 7.digital citation.
+        # evidence["7.digital"] pins the post-A2 report (rtl/check_gate_report_a2.py).
         manifest = json.loads(Path("signoff/manifest.json").read_text())
-        citation = manifest["evidence"].get("7.digital") or manifest["historical_evidence"]["7.digital"]
+        citation = manifest["historical_evidence"]["7.digital"]
         verify_routed_sdf(citation, r, Path(live_sdf) if live_sdf else None)
 else:
     assert e["sdf"] is None
@@ -134,6 +136,12 @@ PY
 
 live_sdf=
 replay=
+if [ -z "$A2" ]; then
+  case "${1:-}" in ""|--sdf)
+    echo "run_gate_sim.sh: $REPORT and $SDF_REPORT are pre-A2 evidence and are not regenerated; select a post-A2 route with --a2" >&2
+    exit 2 ;;
+  esac
+fi
 case "${1:-}" in
   --check)
     if [ -n "$A2" ]; then

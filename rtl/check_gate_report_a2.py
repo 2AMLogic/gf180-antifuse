@@ -8,7 +8,9 @@ rtl/run_gate_sim.sh [--n3] --a2 calls this; no simulator is needed.
   check_gate_report_a2.py write-sums N MODE           pin the inputs and the committed report
 
 N is 32 or 3; MODE is zero-delay or sdf. SDF is the normalized SDF a live run
-read: the report must record its digest.
+read: the report must record its digest. The N = 32 sdf report is the
+7.digital citation of signoff/manifest.json, which must name it and pin that
+digest.
 """
 import ast
 import hashlib
@@ -19,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COCOTB = "verification/cocotb"
+MANIFEST = "signoff/manifest.json"
 PIN = "6bd18bbc8637f6d767b3c24e77bd5db7a39e4bbe"
 MODES = ("zero-delay", "sdf")
 CORNER = "tt_025C_1v80"
@@ -149,6 +152,10 @@ def check_report(root, n, mode, report, live_sdf=None):
              "no normalized SDF digest")
         if live_sdf:
             need(digest == sha256(live_sdf), f"regenerated SDF differs from the report's {digest}")
+        if n == 32:  # the graded route
+            cited = json.loads((root / MANIFEST).read_text())["evidence"].get("7.digital") or {}
+            need(cited.get("file") == p["report"] and cited.get("sdf_sha256") == digest,
+                 f"{MANIFEST} 7.digital does not cite {p['report']} with its SDF digest {digest}")
     else:
         need(e["sdf"] is None, "zero-delay report carries SDF annotation")
 

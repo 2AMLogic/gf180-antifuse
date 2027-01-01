@@ -158,10 +158,12 @@ jq '(.ties[] | .net) |= (if . == "VDD" then "VSS" else "VDD" end)' \
 
 ### Signoff citation
 
-The pre-A2 report is cited with the `klt place-and-route` response and item
-4's LVS report (#176) as the compound `11.digital` entry under
-`historical_evidence` in `signoff/manifest.json` (issue #177); see
-`signoff/README.md`, "Item 11". The post-A2 reports are not yet cited there.
+The post-A2 N = 32 report (`layout/erc/a2/digital_erc_report.json`) is cited
+with that route's `klt place-and-route` response and item 4's LVS report as
+the compound `11.digital` entry under `evidence` in `signoff/manifest.json`
+(issue #820). The pre-A2 report is cited the same way under
+`historical_evidence` (issues #176, #177). See `signoff/README.md`,
+"Item 11". The N = 3 report is not cited: the graded build is N = 32.
 
 ## Analog spec contents
 

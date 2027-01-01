@@ -55,9 +55,10 @@ carries estimates: 360 µm² per Candidate 2 instance, marked "not drawn", and
 72 µm² for the twelve Candidate 1 `G2x`/`A2x` instances. The two Candidate 3
 rows are measured.
 
-**T1 ladder (#10).** `signoff/report.json` (klt 0.8.0): `tier: null`, 8 of 22
-rows met. Analog meets items 1, 2, 4, 9, 10 and 11. Digital meets items 9
-and 10.
+**T1 ladder (#10).** `signoff/report.json` (klt 0.8.0): `tier: null`, 14 of 22
+rows met. Analog meets items 1, 2, 4, 9, 10 and 11. Digital meets items 1 to
+4, 7 and 9 to 11, the first six on the post-A2 N = 32 build since 2027-01-01
+(#820); `5.digital`, `6.digital` and `8.digital` are unmet.
 `3.analog` grades `unmet` / `check_failed`: its DRC
 evidence is graded on the native runset, which reports 5 findings on the
 Candidate 1 bitcell, superseding the curated-deck `clean` the row once rested

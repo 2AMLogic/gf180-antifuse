@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 1,
+  "description": "T1 item 1 (Design sources), digital partition, post-A2: the three RTL sources and the N = 32 synthesized netlist derived from them, with a klt synthesize --rerun freshness check.",
+  "sources": [
+    "rtl/antifuse_decode.v",
+    "rtl/antifuse_digital_top.v",
+    "rtl/antifuse_spi_regs.v"
+  ],
+  "derived": [
+    {
+      "path": "rtl/synth/a2/antifuse_digital_top_synth.v",
+      "generator": "klt synthesize",
+      "check": {
+        "argv": ["klt", "synthesize", "rtl/synth/a2/antifuse_digital_top.synth.json", "--pdk", "gf180mcuD", "--check", "rtl/synth/a2/antifuse_digital_top.synth.report.json", "--rerun"],
+        "cwd": "."
+      }
+    }
+  ]
+}

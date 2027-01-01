@@ -22,6 +22,8 @@ import check_signoff_pins as csp  # noqa: E402
 
 GDS = "layout/cell_candidate1/cell_candidate1.gds"
 SIM_REPORT = "sim/probe/report.json"
+RTL = "rtl/top.v"
+RTL_BYTES = b"module top; endmodule\n"
 
 
 def sha(data: bytes) -> str:
@@ -61,7 +63,13 @@ def build_tree(td, gds_bytes=b"gds-bytes", evidence=None, supporting=None) -> Pa
           envelope(h, "file", status="violations"))
     write(root / "layout/cell_candidate1/lvs_report.json", envelope(h, "layout"))
     write(root / "layout/cell_candidate1/erc_report.json", envelope(h, "file"))
-    write(root / "signoff/attestations/item-1-digital.json", envelope(h, "provenance"))
+    attestation = envelope(h, "provenance")
+    attestation["attestation"] = {"checks": [
+        {"check": "present", "role": "source", "path": RTL, "passed": True, "content_hash": sha(RTL_BYTES)},
+        {"check": "command", "role": "freshness", "argv": ["true"], "exit_status": 0, "passed": True}]}
+    write(root / "signoff/attestations/item-1-digital.json", attestation)
+    (root / RTL).parent.mkdir(parents=True, exist_ok=True)
+    (root / RTL).write_bytes(RTL_BYTES)
     write(root / SIM_REPORT, {"v": 1})
     if evidence is None:
         evidence = {
@@ -155,6 +163,90 @@ class LvsGdsPinTests(unittest.TestCase):
             errs = csp.check_pins(self.tree(td, cite=False))
             self.assertEqual(len(errs), 1)
             self.assertIn("gds_pin", errs[0])
+
+    def test_gds_and_sidecar_of_another_route_fail(self):
+        """The two agree with each other, and neither is what the report compared."""
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(td)
+            other = root / "rtl/pnr/other.gds"
+            other.write_bytes(b"other-route")
+            (root / "rtl/pnr/other.gds.lvs.sha256").write_text(f"{sha(b'other-route')[7:]}  other.gds\n")
+            m = json.loads((root / "signoff/manifest.json").read_text())
+            for prefix in ("", "./"):
+                with self.subTest(prefix=prefix):
+                    m["evidence"]["4.digital"].update(
+                        {"gds": f"{prefix}rtl/pnr/other.gds", "gds_pin": f"{prefix}rtl/pnr/other.gds.lvs.sha256"})
+                    write(root / "signoff/manifest.json", m)
+                    errs = csp.check_pins(root)
+                    self.assertEqual(len(errs), 1, errs)
+                    self.assertIn("is not the layout layout/cell_candidate1/lvs_report.json compared", errs[0])
+
+    def test_rerouted_gds_with_a_refreshed_sidecar_fails(self):
+        """The path is the report's own, the bytes are not the ones it compared."""
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(td, pin_bytes=b"rerouted")
+            (root / GDS).write_bytes(b"rerouted")
+            citation = json.loads((root / "signoff/manifest.json").read_text())["evidence"]["4.digital"]
+            with self.assertRaisesRegex(ValueError, "lvs_report.json compared sha256:"):
+                csp.verify_lvs_gds_pin(root, citation)
+
+    def test_committed_citation_rejects_the_pre_a2_layout(self):
+        manifest = json.loads((ROOT / "signoff/manifest.json").read_text())
+        graded, historical = (manifest[s]["4.digital"] for s in ("evidence", "historical_evidence"))
+        csp.verify_lvs_gds_pin(ROOT, graded)
+        csp.verify_lvs_gds_pin(ROOT, historical)
+        mixed = {**graded, **{key: "./" + historical[key] for key in ("gds", "gds_pin")}}
+        with self.assertRaisesRegex(ValueError, "is not the layout rtl/pnr/a2/"):
+            csp.verify_lvs_gds_pin(ROOT, mixed)
+
+    def test_paths_resolve_from_the_repository_root(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.tree(Path(td) / "repo")
+            outside = Path(td) / "outside.gds"
+            outside.write_bytes(b"gds-bytes")
+            citation = json.loads((root / "signoff/manifest.json").read_text())["evidence"]["4.digital"]
+            csp.verify_lvs_gds_pin(root, {**citation, "gds": f"./rtl/../{GDS}"})
+            (root / "link.gds").symlink_to(outside)
+            for gds in ("../outside.gds", str(outside), "link.gds"):
+                with self.subTest(gds=gds), self.assertRaisesRegex(ValueError, "outside the repository"):
+                    csp.verify_lvs_gds_pin(root, {**citation, "gds": gds})
+
+
+class RecordedFileTests(unittest.TestCase):
+    """The graded 1.digital attestation must still describe the files it lists."""
+
+    def test_edited_source_fails_offline(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = build_tree(td)
+            (root / RTL).write_bytes(RTL_BYTES.replace(b"top;", b"top; wire inverted;"))
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn(f"evidence['1.digital']: attested file {RTL} now hashes to", errs[0])
+            self.assertIn("re-attest", errs[0])
+            (root / RTL).unlink()
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn(f"attested file {RTL} unreadable", errs[0])
+
+    def test_attestation_without_file_digests_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = build_tree(td)
+            path = root / "signoff/attestations/item-1-digital.json"
+            doc = json.loads(path.read_text())
+            doc["attestation"]["checks"].pop(0)
+            write(path, doc)
+            errs = csp.check_pins(root)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn("records no file digest", errs[0])
+
+    def test_historical_attestation_is_not_held_to_the_current_tree(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = build_tree(td)
+            m = json.loads((root / "signoff/manifest.json").read_text())
+            m["historical_evidence"] = {"1.digital": m["evidence"].pop("1.digital")}
+            write(root / "signoff/manifest.json", m)
+            (root / RTL).write_bytes(b"module later; endmodule\n")
+            self.assertEqual(csp.check_pins(root), [])
 
 
 class GoodTreeTests(unittest.TestCase):
