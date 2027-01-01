@@ -84,17 +84,23 @@ Each post-A2 GDS digest is the one its LVS report is pinned to
 ### Fault control
 
 Exchanging the two tie destinations (VDD and VSS) in a scratch copy of the
-spec, with the GDS unchanged, must make every tie fail while both metal rails
-keep one island.
+spec, with the GDS unchanged, must make every tie fail in every region while
+both metal rails keep one island. `well_regions.py` reads the regions from the
+GDS: each merged Nwell polygon, and the top-cell bounds minus Nwell. Each
+region must have a missing-tie finding with its bounding box. The table gives
+findings of drawn regions.
 
 | Route | Control record | Missing `nwell_vdd` ties | Missing `psub_vss` ties | Islands (VDD, VSS) |
 |---|---|---|---|---|
-| post-A2 N = 32 | [`a2/digital_erc_controls.json`](a2/digital_erc_controls.json) | 34 | 1 | 1, 1 |
-| post-A2 N = 3 | [`n3/a2/digital_erc_controls.json`](n3/a2/digital_erc_controls.json) | 32 | 1 | 1, 1 |
-| pre-A2 N = 32 | none committed | 27 | 1 | 1, 1 |
+| post-A2 N = 32 | [`a2/digital_erc_controls.json`](a2/digital_erc_controls.json) | 34 of 34 | 1 of 1 | 1, 1 |
+| post-A2 N = 3 | [`n3/a2/digital_erc_controls.json`](n3/a2/digital_erc_controls.json) | 32 of 32 | 1 of 1 | 1, 1 |
+| pre-A2 N = 32 | none committed | 27 of 27 | 1 of 1 | 1, 1 |
 
-With the clean run, the control shows that each merged n-well's tap reaches
-VDD and not VSS, and that the substrate's reaches VSS and not VDD. It changes
+With the clean run, the control shows that each merged n-well has a tap that
+reaches VDD and none that reaches VSS, and that the substrate has one that
+reaches VSS and none that reaches VDD. A region without a finding holds a tap
+on the wrong rail, which the clean run passes when another tap in the region is
+good. A tap that reaches neither rail shows in neither run. The control changes
 only the requested net: no contact is opened and no strap is cut, so it says
 nothing about how a missing contact or a severed rail would be reported.
 
@@ -112,8 +118,10 @@ layout/erc/run_digital_erc.sh --rerun             # pre-A2 N = 32, report only
 
 `--rerun` replays `klt erc --check <report> --rerun` and, for a post-A2 route,
 the control, and fails on any difference from the committed files. `--check`
-in its place runs nothing: it re-hashes the GDS, the spec and the deck against
-the report, and the GDS and the spec against the control record. Without
+in its place runs no ERC: it re-hashes the GDS, the spec and the deck against
+the report, and the GDS and the spec against the control record, which must
+record a finding for every region. Both modes first require the report to name
+the selected route's GDS and this spec. Without
 either flag, `--a2` and `--n3 --a2` regenerate their report and control
 record; a run that is not clean, or a control that is not detected, writes
 nothing. The pre-A2 report is never rewritten.

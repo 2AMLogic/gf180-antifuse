@@ -22,11 +22,15 @@
       "missing_ties": {
         "nwell_vdd": {
           "unreached_net": "VSS",
-          "count": 32
+          "regions": 32,
+          "count": 32,
+          "regions_without_finding": []
         },
         "psub_vss": {
           "unreached_net": "VDD",
-          "count": 1
+          "regions": 1,
+          "count": 1,
+          "regions_without_finding": []
         }
       },
       "other_findings": 0

@@ -3,9 +3,11 @@
 layout/erc/, beside the unchanged pre-A2 report. The committed files are
 re-read with no engine: each report is a clean run of the committed GDS and
 spec, on the layout its LVS report and the placed macro are pinned to; each
-control record describes the same inputs and a detected fault; and the README
-quotes the recorded values. layout/erc/run_digital_erc.sh is then driven with
-a stand-in for klt that records its argv. Stdlib only, plus jq for the runner.
+control record describes the same inputs and a fault detected in every well and
+substrate region; and the README quotes the recorded values.
+layout/erc/run_digital_erc.sh is then driven with stand-ins for klt, which
+records its argv, and for the region reader. Stdlib only, plus jq for the
+runner. CI replays both routes with the real tools.
 """
 
 import hashlib
@@ -103,8 +105,11 @@ class CommittedDigitalErcTests(unittest.TestCase):
                 ties = {tie["name"]: tie["net"] for tie in load(SPEC)["ties"]}
                 self.assertEqual({name: tie["unreached_net"] for name, tie in control["missing_ties"].items()},
                                  {name: {"VDD": "VSS", "VSS": "VDD"}[net] for name, net in ties.items()})
-                self.assertGreater(control["missing_ties"]["nwell_vdd"]["count"], 1)
-                self.assertEqual(control["missing_ties"]["psub_vss"]["count"], 1)
+                # In every region the GDS draws for the tie, not just in one.
+                for name, tie in control["missing_ties"].items():
+                    self.assertEqual((tie["count"], tie["regions_without_finding"]), (tie["regions"], []), name)
+                self.assertGreater(control["missing_ties"]["nwell_vdd"]["regions"], 1)
+                self.assertEqual(control["missing_ties"]["psub_vss"]["regions"], 1)
 
     def test_readme_quotes_the_recorded_routes_and_control_counts(self):
         routes, controls = readme_rows("Routes checked"), readme_rows("Fault control")
@@ -124,13 +129,23 @@ class CommittedDigitalErcTests(unittest.TestCase):
             with self.subTest(control=label):
                 control = load(f"{out}/digital_erc_controls.json")["controls"]["swapped_tie_nets"]
                 row = controls[label]
-                self.assertEqual((row["Missing `nwell_vdd` ties"], row["Missing `psub_vss` ties"]),
-                                 tuple(str(control["missing_ties"][tie]["count"]) for tie in ("nwell_vdd", "psub_vss")))
+                for tie in ("nwell_vdd", "psub_vss"):
+                    self.assertEqual(row[f"Missing `{tie}` ties"],
+                                     "{count} of {regions}".format(**control["missing_ties"][tie]))
                 self.assertEqual(row["Islands (VDD, VSS)"], "1, 1")
 
 
+def bbox(bottom: int, top: int) -> dict:
+    return {"left": 0, "bottom": bottom, "right": 100, "top": top}
+
+
+# What the region reader reports for every route: two n-wells and the substrate.
+WELL_1, WELL_2, SUBSTRATE = bbox(10, 20), bbox(30, 40), bbox(0, 50)
+REGIONS = {"nwell_vdd": [WELL_1, WELL_2], "psub_vss": [SUBSTRATE]}
+
 # A stand-in for klt erc. The scratch spec of the control is recognised by the
-# net its n-well tie names. KLT_FAULT selects a tool misbehaviour to inject.
+# net its n-well tie names. KLT_FAULT selects a tool misbehaviour or a layout
+# fault to inject.
 KLT_STUB = r"""#!/bin/sh
 echo "$@" >> "$KLT_LOG"
 [ "$1" = erc ] || exit 64
@@ -138,22 +153,27 @@ if [ "$2" = "--check" ]; then
   [ -f "$3" ] || exit 1
   exit 0
 fi
+GDS=$2 SPEC=$3
 report() {
-  echo "{\"erc_status\": \"$1\", \"erc_finding_count\": $2, \"erc_findings\": $3,
+  echo "{\"file\": {\"path\": \"$GDS\", \"scope\": \"repo\"}, \"spec\": \"$SPEC\",
+        \"erc_status\": \"$1\", \"erc_finding_count\": $2, \"erc_findings\": $3,
         \"nets\": [{\"name\": \"VDD\", \"matched_islands\": ${ISLANDS:-1}}, {\"name\": \"VSS\", \"matched_islands\": 1}],
         \"provenance\": {\"klt_version\": \"stub\", \"klayout_version\": \"stub\"}}"
 }
-tie() { echo "{\"rule\": \"erc.missing_tie\", \"layer\": \"$1\", \"net\": \"$2\"}"; }
+tie() { echo "{\"rule\": \"erc.missing_tie\", \"layer\": \"$1\", \"net\": \"$2\", \"bbox\": $3}"; }
+well_1=$(tie nwell_vdd VSS "$WELL_1"); well_2=$(tie nwell_vdd VSS "$WELL_2"); substrate=$(tie psub_vss VDD "$SUBSTRATE")
 if jq -e '.ties[] | select(.name == "nwell_vdd") | .net == "VSS"' "$3" > /dev/null; then
   case "$KLT_FAULT" in
     blind) report clean 0 '[]'; exit 4 ;;
-    nwell_only) report violations 2 "[$(tie nwell_vdd VSS), $(tie nwell_vdd VSS)]"; exit 3 ;;
+    nwell_only) report violations 2 "[$well_1, $well_2]"; exit 3 ;;
+    one_well) report violations 2 "[$well_1, $substrate]"; exit 3 ;;
+    same_well_twice) report violations 3 "[$well_1, $well_1, $substrate]"; exit 3 ;;
     short) ISLANDS=2 ;;
   esac
-  report violations 3 "[$(tie nwell_vdd VSS), $(tie nwell_vdd VSS), $(tie psub_vss VDD)]"; exit 3
+  report violations 3 "[$well_1, $well_2, $substrate]"; exit 3
 fi
 case "$KLT_FAULT" in
-  findings) report violations 1 "[$(tie nwell_vdd VDD)]"; exit 3 ;;
+  findings) report violations 1 "[$(tie nwell_vdd VDD "$WELL_1")]"; exit 3 ;;
   crash) exit 2 ;;
 esac
 report clean 0 '[]'; exit 4
@@ -173,16 +193,22 @@ class DigitalErcRunnerTests(unittest.TestCase):
         for name in ("run_digital_erc.sh", "supplies_digital.json"):
             shutil.copy2(ERC / name, self.root / "layout/erc" / name)
         self.pre_a2 = self.root / "layout/erc/digital_erc_report.json"
-        self.pre_a2.write_text("pre-A2 report\n")
+        self.pre_a2_text = json.dumps({"file": {"path": f"rtl/pnr/{GDS}", "scope": "repo"}, "spec": SPEC})
+        self.pre_a2.write_text(self.pre_a2_text)
         self.klt = self.tmp / "klt"
         self.klt.write_text(KLT_STUB)
         self.klt.chmod(0o755)
         self.log = self.tmp / "klt.log"
+        self.regions = self.tmp / "well_regions"
+        self.regions.write_text("#!/bin/sh\necho \"$REGIONS\"\n")
+        self.regions.chmod(0o755)
 
-    def run_runner(self, *args, fault=""):
+    def run_runner(self, *args, fault="", regions=REGIONS, **extra):
         self.log.write_text("")
         args = [word for arg in args for word in arg.split()]
-        env = dict(os.environ, KLT_CMD=str(self.klt), KLT_LOG=str(self.log), KLT_FAULT=fault)
+        env = dict(os.environ, KLT_CMD=str(self.klt), KLT_LOG=str(self.log), KLT_FAULT=fault,
+                   WELL_REGIONS_CMD=str(self.regions), REGIONS=json.dumps(regions), WELL_1=json.dumps(WELL_1),
+                   WELL_2=json.dumps(WELL_2), SUBSTRATE=json.dumps(SUBSTRATE), **extra)
         result = subprocess.run([str(self.root / "layout/erc/run_digital_erc.sh"), *args],
                                 cwd=self.tmp, env=env, capture_output=True, text=True)
         return result, [shlex.split(line) for line in self.log.read_text().splitlines()]
@@ -205,11 +231,13 @@ class DigitalErcRunnerTests(unittest.TestCase):
                 self.assertEqual(record["route"], {"path": f"{pnr}/{GDS}", "sha256": gds})
                 self.assertEqual(record["spec"], {"path": SPEC, "sha256": sha(SPEC)})
                 self.assertEqual(record["controls"]["swapped_tie_nets"]["missing_ties"],
-                                 {"nwell_vdd": {"unreached_net": "VSS", "count": 2},
-                                  "psub_vss": {"unreached_net": "VDD", "count": 1}})
+                                 {"nwell_vdd": {"unreached_net": "VSS", "regions": 2, "count": 2,
+                                                "regions_without_finding": []},
+                                  "psub_vss": {"unreached_net": "VDD", "regions": 1, "count": 1,
+                                               "regions_without_finding": []}})
         # The committed spec is never edited and the pre-A2 report is left alone.
         self.assertEqual((self.root / SPEC).read_bytes(), (ROOT / SPEC).read_bytes())
-        self.assertEqual(self.pre_a2.read_text(), "pre-A2 report\n")
+        self.assertEqual(self.pre_a2.read_text(), self.pre_a2_text)
 
     def test_pre_a2_routes_are_never_generated(self):
         for selector in ("", "--n3"):
@@ -218,7 +246,7 @@ class DigitalErcRunnerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("pre-A2", result.stderr)
                 self.assertEqual(calls, [])
-        self.assertEqual(self.pre_a2.read_text(), "pre-A2 report\n")
+        self.assertEqual(self.pre_a2.read_text(), self.pre_a2_text)
         self.assertFalse((self.root / "layout/erc/n3").exists())
 
     def test_nothing_is_written_unless_the_run_is_clean_and_the_control_is_detected(self):
@@ -227,6 +255,67 @@ class DigitalErcRunnerTests(unittest.TestCase):
                 result, _ = self.run_runner("--a2", fault=fault)
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertFalse((self.root / "layout/erc/a2").exists())
+
+    def test_a_region_the_control_does_not_report_is_rejected_and_the_files_are_kept(self):
+        # A tap wired to the wrong rail beside a good one leaves the clean run
+        # clean; only the missing finding of its own well shows it.
+        self.run_runner("--a2")
+        committed = [path.read_bytes() for path in self.outputs("layout/erc/a2")]
+        undrawn = dict(REGIONS, nwell_vdd=[])
+        for fault, regions in (("one_well", REGIONS), ("same_well_twice", REGIONS), ("", undrawn)):
+            for mode in ("", "--rerun"):
+                with self.subTest(fault=fault, mode=mode):
+                    result, _ = self.run_runner("--a2", mode, fault=fault, regions=regions)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn("not detected in every well and substrate region", result.stderr)
+                    self.assertEqual([path.read_bytes() for path in self.outputs("layout/erc/a2")], committed)
+        # The unreported well is named.
+        result, _ = self.run_runner("--a2", fault="same_well_twice")
+        record = json.loads(result.stderr.split("\n", 1)[1])
+        self.assertEqual(record["controls"]["swapped_tie_nets"]["missing_ties"]["nwell_vdd"],
+                         {"unreached_net": "VSS", "regions": 2, "count": 2, "regions_without_finding": [WELL_2]})
+
+    def test_check_rejects_a_record_with_an_unreported_region(self):
+        self.run_runner("--a2")
+        path = self.outputs("layout/erc/a2")[1]
+        record = json.loads(path.read_text())
+        record["controls"]["swapped_tie_nets"]["missing_ties"]["nwell_vdd"]["count"] -= 1
+        path.write_text(json.dumps(record))
+        result, _ = self.run_runner("--a2", "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not record a detected control", result.stderr)
+
+    def test_a_report_of_another_route_or_spec_is_rejected_before_klt_runs(self):
+        for selector in ROUTES:
+            self.run_runner(selector)
+        reports = {selector: self.outputs(out)[0] for selector, (_, out, _) in (*ROUTES.items(), ("", PRE_A2))}
+        texts = {selector: path.read_text() for selector, path in reports.items()}
+        other_spec = json.dumps(dict(json.loads(texts["--a2"]), spec="layout/erc/supplies.json"))
+        swaps = [(selector, text) for selector in reports for other, text in texts.items() if other != selector]
+        for selector, text in (*swaps, ("--a2", other_spec)):
+            reports[selector].write_text(text)
+            for mode in ("--check", "--rerun"):
+                with self.subTest(selector=selector, mode=mode, report=text[:80]):
+                    result, calls = self.run_runner(selector, mode)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("is not a report of", result.stderr)
+                    self.assertEqual(calls, [])
+            reports[selector].write_text(texts[selector])
+
+    def test_the_selection_comes_only_from_well_formed_arguments(self):
+        for selector in ROUTES:
+            self.run_runner(selector)
+        # SEL in the environment does not change the route.
+        for selector, out in (("--a2", "layout/erc/a2"), ("", "layout/erc")):
+            result, calls = self.run_runner(selector, "--check", SEL="n3")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls, [["erc", "--check", f"{out}/digital_erc_report.json"]])
+        for args in ("--rerun --n3 --a2", "--check --a2", "--a2 --n3", "--a2 --check --rerun", "--a2 --force"):
+            with self.subTest(args=args):
+                result, calls = self.run_runner(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("usage:", result.stderr)
+                self.assertEqual(calls, [])
 
     def test_check_and_rerun_follow_the_selector(self):
         for selector, (pnr, out, _) in ROUTES.items():
