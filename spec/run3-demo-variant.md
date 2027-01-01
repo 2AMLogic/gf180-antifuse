@@ -45,9 +45,9 @@ the 29 µm inter-pad spacing. Both cases assume six shared digital connections,
 eight host power pads and shared WL bias. **Defer the area commitment for a
 working program/read path.** The pre-1 nm extracted BL-driven baseline failed
 to program at 6 V. At an assumed 8 V, the compact PL-driven estimate with four
-full-pitch pads is 0.262849 mm² using the routed pre-A2 N=32 digital macro and
+full-pitch pads is 0.303604 mm² using the routed post-A2 N=32 digital macro and
 0.292656 mm² using the placed post-A2 N=3 macro. Both are over the comparison
-figure, by 12,849 and 42,656 µm², before omitted circuitry and routing. A
+figure, by 53,604 and 42,656 µm², before omitted circuitry and routing. A
 [denser N=3 trial](#denser-n3-floorplan-trial-1019), not placed in the demo,
 models 0.240681 mm² with four full-pitch pads. A commitment requires a verified operating
 point and a costed placement for that design.
@@ -64,13 +64,16 @@ selects. The antifuse experiment also needs within-geometry replication.
 [eFuse decision 0009](https://github.com/2AMLogic/gf180-efuse-otp/blob/62a27318a97ae7f92f0176b8448486d22d8e2395/spec/decisions/0009-minimum-demo-size.md)
 
 **Compact repacking estimate.** The sweep assumes a 54 × 242 µm selector and
-matrix column at N=3 and uses the N=32 digital footprint. Under those
-assumptions 2 × 2 and 3 × 3 each use a 308 × 323 µm core, or 0.245084 mm²
-at full pitch and 0.204484 mm² at LEF footprint. At N=4 the 321 µm selector
-column first exceeds the 313 µm digital-plus-legs column. The largest modelled
-square within 0.25 mm² is 4 × 4 with full-pitch charging and 5 × 5 with LEF
-charging (0.235790 mm², rising to 0.266859 mm² at 6 × 6). The two pad
-conventions differ by 40,600 µm². The 3 × 3 is the only candidate with a committed placement. [Sizing report](run3-demo-sizing.json)
+matrix column at N=3 and uses the routed post-A2 N=32 digital footprint
+(`rtl/pnr/a2`, 288.79 µm square). Under those assumptions 2 × 2 through 4 × 4
+share a 363 × 378 µm core, or 0.282814 mm² at full pitch and 0.242214 mm² at
+LEF footprint. No modelled square is within 0.25 mm² at full-pitch charging;
+the smallest is 32,814 µm² over. With LEF charging the largest within 0.25 mm²
+is 4 × 4, and 5 × 5 is the first over (0.258340 mm², rising to 0.293754 mm²
+at 6 × 6). At N=5 the 400 µm selector column first exceeds the 368 µm
+digital-plus-legs column. The two pad conventions differ by 40,600 µm².
+The 3 × 3 is the only candidate with a committed placement.
+[Sizing report](run3-demo-sizing.json)
 
 ## What the nine cells measure
 
@@ -262,7 +265,7 @@ design pin `f6eeac7d`.
      Only the typical value has a netlist cross-check. Verify the lengthened
      ballast across PVT and measure post-breakdown current in the PL transient. Lengthening `ppolyf_u_2k_6p0` (`rb_l > 7.5 µm`, field-oxide rating OI-5
      still open) adds tens of `µm²` to the laid-out legs block. The 144 µm-wide
-     block can widen by 90 µm under the N=32 macro or 131 µm under the N=3
+     block can widen by 145 µm under the N=32 macro or 131 µm under the N=3
      macro before core width grows. Any height increase adds to the left column
      one for one. Substituting `A2x`
      (`wacc = 0.60 µm`) adds **`0 µm²`** to the matrix. If
@@ -273,8 +276,8 @@ design pin `f6eeac7d`.
 **Compact PL-driven area estimates.** At the assumed `V_bd = 8.0 V`, each
 of the three rows takes an `ls_hv10`-footprint driver (62 × 27 µm) beside its
 `ls_hv06`. Each column takes a `pg_n10`-sized inhibit switch (9 × 24 µm).
-Holding the legs, 109 µm-wide right column and spacing fixed, the 233.095 µm
-square pre-A2 N=32 digital macro gives a **363 × 323 µm** core (117,249 µm²).
+Holding the legs, 109 µm-wide right column and spacing fixed, the 288.79 µm
+square post-A2 N=32 digital macro gives a **418 × 378 µm** core (158,004 µm²).
 The placed 274.28 µm square post-A2 N=3 macro gives **404 × 364 µm**
 (147,056 µm²).
 Four dedicated pads assume shared WL bias. A fifth pad provides separate
@@ -283,15 +286,15 @@ Four dedicated pads assume shared WL bias. A fifth pad provides separate
 
 | Routed digital macro | Route measured | Dedicated pads | Full ring pitch (104 × 350 µm/site) | LEF cell footprint (75 × 350 µm/site) |
 | --- | --- | ---: | ---: | ---: |
-| N=32 | pre-A2 | 4 | 0.262849 mm² (12,849 µm² over) | 0.222249 mm² (27,751 µm² under) |
+| N=32 | post-A2 | 4 | 0.303604 mm² (53,604 µm² over) | 0.263004 mm² (13,004 µm² over) |
 | N=3 | post-A2 | 4 | 0.292656 mm² (42,656 µm² over) | 0.252056 mm² (2,056 µm² over) |
-| N=32 | pre-A2 | 5 | 0.299249 mm² (49,249 µm² over) | 0.248499 mm² (1,501 µm² under) |
+| N=32 | post-A2 | 5 | 0.340004 mm² (90,004 µm² over) | 0.289254 mm² (39,254 µm² over) |
 | N=3 | post-A2 | 5 | 0.329056 mm² (79,056 µm² over) | 0.278306 mm² (28,306 µm² over) |
 
-The two rows are not a like-for-like N comparison: the N=3 row measures the
-post-A2 route and the N=32 row the pre-A2 route. On these footprints the N=3
-core is 29,807 µm² larger. At the placed route's density, no N=3 row is within
-0.25 mm² under either pad convention. At the placed route's floorplan, no
+Both rows measure the post-A2 route. On these footprints the N=32
+core is 10,948 µm² larger. At the placed route's density, no N=3 row is within
+0.25 mm² under either pad convention, and neither is any N=32 row. At the
+placed route's floorplan, no
 headroom remains for ballast changes, the shared high-side switch and shifter
 redesign, independent bias circuitry if needed, or detailed routing. Both macro
 estimates assume selector repacking, the present legs footprint and each
@@ -488,10 +491,10 @@ python3 -I -m unittest discover -s tests -p 'test_size_demo_variant.py'
 
 | Compact BL-driven repacking estimate | Core estimate (µm) | Core (µm²) | Four full ring positions (µm²) | Total at full pitch (mm²) | Right-column height fill |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 2 × 2 RTL floor (4 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 163 / 313 µm (52.1%) |
-| 3 × 3 repacked (9 bits) | 308 × 323 | 99,484 | 145,600 | 0.245084 | 242 / 313 µm (77.3%) |
-| 4 × 4 largest fit at full pitch (16 bits) | 308 × 331 | 101,948 | 145,600 | 0.247548 | 321 / 313 µm (102.6%) |
-| 5 × 5 first over budget at full pitch (25 bits) | 319 × 410 | 130,790 | 145,600 | 0.276390 | 400 / 313 µm (127.8%) |
+| 2 × 2 RTL floor (4 bits) | 363 × 378 | 137,214 | 145,600 | 0.282814 | 163 / 368 µm (44.3%) |
+| 3 × 3 repacked (9 bits) | 363 × 378 | 137,214 | 145,600 | 0.282814 | 242 / 368 µm (65.8%) |
+| 4 × 4 largest fit at LEF footprint (16 bits) | 363 × 378 | 137,214 | 145,600 | 0.282814 | 321 / 368 µm (87.2%) |
+| 5 × 5 first over budget at LEF footprint (25 bits) | 374 × 410 | 153,340 | 145,600 | 0.298940 | 400 / 368 µm (108.7%) |
 
 To inspect the repacking assumption, run `klt economy --format json` on each
 committed stream. The largest empty region below is the area returned by
@@ -511,9 +514,10 @@ establish routing density. [Placement generator](../layout/demo_top/generate_dem
 - **Measured compact-model inputs.** Both `Amin` and `A2x` Candidate 1 GDS bboxes
   measure 8.44 × 4.96 µm (`Gmin` / `A2x_Gmin`) and 8.44 × 5.96 µm (`G2x` /
   `A2x_G2x`). Use the routed Region I pitch of 12 × 9 µm per bit. The shifter
-  measures 41.78 × 23.59 µm and the pass gate 6.96 × 29.84 µm. The N=32 SPI and
-  decoder GDS measures 233.095 µm square. The BL-driven capacity sweep budgets
-  its full 54,333.3 µm² die at every N (internal core 44,211.3 µm²). The
+  measures 41.78 × 23.59 µm and the pass gate 6.96 × 29.84 µm. The post-A2
+  N=32 SPI and decoder GDS (`rtl/pnr/a2`) measures 288.79 µm square. The
+  BL-driven capacity sweep budgets its full 83,399.7 µm² die at every N
+  (internal core 71,502.1 µm²). The
   routed N=3 implementation rejects addresses `3..255` outside the nine sites.
   The PL-driven comparison measures both routed macros. For example,
   `klt stats --format json layout/cell_candidate1/cell_candidate1.gds` gives
@@ -538,7 +542,7 @@ establish routing density. [Placement generator](../layout/demo_top/generate_dem
   bounding box of both legs, their interlocks and the Metal4 join between
   them: **143.92 × 68.80 µm, `9,901.696 µm²`**, `56.08 µm` narrower and
   `18.80 µm` taller than the `200 × 50 µm` allowance it replaces; the model
-  rounds it to `144 × 69 µm`. Because `144 < 234 µm`
+  rounds it to `144 × 69 µm`. Because `144 < 289 µm`
   in the compact model, the block adds `0 µm` to core width and
   `79 µm` (`10 µm` channel + `69 µm` height) to the left column, `19 µm` more
   than the allowance did. The block is counted once, as that one strip: its
