@@ -46,7 +46,8 @@ SCRIPTS = (
     (LAYOUT / "bd_detect/check.py", None, ("run_klt_lvs",)),
     (LAYOUT / "bd_detect/native_lvs.py", None, ("cdl_line", "deck_dir", "digest", "read_xref",
                                                  "run_native_lvs", "write_summary")),
-    (LAYOUT / "run3_standalone/reference_cdl.py", LAYOUT / "run3_standalone", ("cdl_line",)),
+    (LAYOUT / "demo_top/generate_reference.py", None, ("def_rail_bindings",)),
+    (LAYOUT / "run3_standalone/reference_cdl.py", LAYOUT / "run3_standalone", ("cdl_line", "def_rail_bindings")),
 )
 
 PROBE = """\

@@ -14,8 +14,10 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 from demo_floorplan import BOUNDARY, PLACED_GDS, TOP  # noqa: E402
+from native_deck import def_rail_bindings  # noqa: E402
 
 N3 = HERE.parents[1] / "rtl/pnr/n3/a2"  # the post-A2 N = 3 build demo_top places
 LIB = "gf180mcu_fd_sc_mcu7t5v0"
@@ -24,6 +26,9 @@ DIGITAL = "antifuse_digital_top"
 
 def digital_reference():
     """Elaborate the routed gates and bind each pin in the foundry SPICE order."""
+    # DEF wildcard pin bindings also tie body terminals inside each library cell.
+    rails = def_rail_bindings(N3 / f"{DIGITAL}.def")
+
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(
             [
@@ -37,25 +42,6 @@ def digital_reference():
             check=True,
         )
         module = json.loads((Path(tmp) / "gates.json").read_text())["modules"][DIGITAL]
-
-    # DEF wildcard pin bindings also tie body terminals inside each library cell.
-    def_text = (N3 / f"{DIGITAL}.def").read_text()
-    section = re.search(
-        r"^SPECIALNETS \d+ ;(.*?)^END SPECIALNETS", def_text, re.MULTILINE | re.DOTALL
-    )
-    if not section:
-        raise ValueError("N=3 DEF has no SPECIALNETS section")
-    rails = {}
-    for rail in ("VDD", "VSS"):
-        match = re.search(
-            rf"- {rail} \( PIN {rail} \) ((?:\( \* \w+ \) )+)\+ USE", section[1]
-        )
-        if not match:
-            raise ValueError(f"No wildcard pin binding for {rail} in the N=3 DEF")
-        for pin in re.findall(r"\( \* (\w+) \)", match[1]):
-            rails[pin] = rail
-    if rails != {"VDD": "VDD", "VNW": "VDD", "VSS": "VSS", "VPW": "VSS"}:
-        raise ValueError(f"Unexpected N=3 pin bindings: {rails}")
 
     pdk = Path(os.environ["PDK_ROOT"]) / "gf180mcuD/libs.ref" / LIB / "spice"
     library = (pdk / f"{LIB}.spice").read_text()
