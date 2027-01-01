@@ -75,7 +75,7 @@ class DemoSizing(unittest.TestCase):
     def test_candidates_target_assignment_and_markdown_table(self):
         report = self.report
         pnr = json.loads(
-            (ROOT / "rtl/pnr/antifuse_digital_top.pnr.report.json").read_text()
+            (ROOT / "rtl/pnr/a2/antifuse_digital_top.pnr.report.json").read_text()
         )
         self.assertEqual(report["digital_die_area_um2"], pnr["die_area_um2"])
         bboxes = report["measured_gds_bbox_wh_um"]
@@ -93,9 +93,9 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(target, by_n[3])
         self.assertEqual(by_n[2]["core_outline_um"], target["core_outline_um"])
         self.assertEqual(by_n[2]["charged_area_um2"], target["charged_area_um2"])
-        self.assertEqual(target["left_column_height_um"], 313)
+        self.assertEqual(target["left_column_height_um"], 368)
         self.assertEqual(target["right_column_height_um"], 242)
-        self.assertAlmostEqual(target["right_column_height_fill"], 242 / 313, places=6)
+        self.assertAlmostEqual(target["right_column_height_fill"], 242 / 368, places=6)
 
         assign = report["target_site_assignment"]
         grid = assign["grid_row_col"]
@@ -116,14 +116,17 @@ class DemoSizing(unittest.TestCase):
             {"total": 4, "intact_controls_min": 1, "programmable_max": 3},
         )
 
-        capacity = compact["largest_in_budget"]
+        budget = report["budget_um2"]
+        lef_four_pads = 4 * math.prod(report["demo_pads"]["lef_cell_um"])
+        self.assertIsNone(compact["largest_in_budget"])
         outside = compact["first_over_budget"]
-        self.assertEqual(capacity, by_n[4])
-        self.assertEqual(outside, by_n[5])
-        self.assertEqual(outside["n"], capacity["n"] + 1)
+        self.assertEqual(outside, by_n[2])
+        lef_capacity, lef_outside = by_n[4], by_n[5]
+        self.assertLessEqual(lef_capacity["core_area_um2"] + lef_four_pads, budget)
+        self.assertGreater(lef_outside["core_area_um2"] + lef_four_pads, budget)
 
         record = (ROOT / "spec/run3-demo-variant.md").read_text()
-        for entry in [by_n[2], target, capacity, outside]:
+        for entry in [by_n[2], target, lef_capacity, lef_outside]:
             w, h = entry["core_outline_um"]
             lh = entry["left_column_height_um"]
             rh = entry["right_column_height_um"]
@@ -136,9 +139,69 @@ class DemoSizing(unittest.TestCase):
                 f"{rh} / {lh} µm ({pct:.1f}%) |",
                 record,
             )
-        self.assertLessEqual(target["charged_area_um2"], report["budget_um2"])
-        self.assertLessEqual(capacity["charged_area_um2"], report["budget_um2"])
-        self.assertGreater(outside["charged_area_um2"], report["budget_um2"])
+        self.assertGreater(target["charged_area_um2"], budget)
+        self.assertGreater(outside["charged_area_um2"], budget)
+
+    def test_record_cites_the_measured_digital_route(self):
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        inputs = record.split("- **Measured compact-model inputs.**")[1]
+        inputs = " ".join(inputs.split("- **Measured pad inputs.**")[0].split())
+        link = re.search(r"\[Routed digital report\]\(\.\./([^)]+)\)", inputs)
+        self.assertIsNotNone(link)
+        self.assertEqual(link[1], sdv.AUX_INPUTS["pnr_report"])
+        pnr = json.loads((ROOT / link[1]).read_text())
+        self.assertIn(f"full {pnr['die_area_um2']:,} µm² die", inputs)
+        self.assertIn(f"internal core {pnr['core_area_um2']:,} µm²", inputs)
+
+    def test_record_describes_full_pitch_boundaries(self):
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        reproduce = record.split("## Reproduce the area budget")[1]
+        reproduce = " ".join(reproduce.split("```sh")[0].split())
+        compact = self.report["compact_repacking_estimate"]
+        self.assertIsNone(compact["largest_in_budget"])
+        n = compact["first_over_budget"]["n"]
+        self.assertIn(
+            "`largest_in_budget` is `null` and its `first_over_budget` is the "
+            f"{n} × {n}.",
+            reproduce,
+        )
+
+    def test_n_comparison_states_route_differences(self):
+        record = (ROOT / "spec/run3-demo-variant.md").read_text()
+        caveat = record.split("Both macros are post-A2 routes")[1]
+        caveat = " ".join(caveat.split("At the placed route's density")[0].split())
+        variants = self.report["compact_repacking_estimate"]["pl_driven_8v_estimates"][
+            "by_digital_macro"
+        ]
+        delta = variants["N=32"]["core_area_um2"] - variants["N=3"]["core_area_um2"]
+        self.assertIn(f"{delta:,} µm² larger", caveat)
+
+        def load(path):
+            return json.loads((ROOT / path).read_text())
+
+        stem = "antifuse_digital_top"
+        margins, sta = {}, {}
+        for macro, tree in (("N=32", "a2"), ("N=3", "n3/a2")):
+            request = load(f"rtl/pnr/{tree}/{stem}.pnr.json")
+            self.assertEqual(request["floorplan"]["utilization_pct"], 35)
+            margins[macro] = request["constraints"].get("setup_margin_ns")
+            stages = load(f"rtl/pnr/{tree}/{stem}.pnr.report.json")["stages"]
+            self.assertEqual(stages[0]["name"], "floorplan")
+            self.assertEqual(len({s["die_area_um2"] for s in stages}), 1)
+            sta[macro] = load(f"rtl/sta/{tree}/{stem}.sta.report.json")["corners"]
+        self.assertIsNone(margins["N=32"])
+        self.assertIn(f"a {margins['N=3']:g} ns setup-repair margin", caveat)
+
+        failing = [c for c in sta["N=32"] if c["setup_violation_count"]]
+        self.assertEqual(len(failing), 1)
+        self.assertIn(
+            f"misses setup at `{failing[0]['corner']}` by "
+            f"{-failing[0]['worst_slack_ns']:.3f} ns "
+            f"({failing[0]['setup_violation_count']} violations)",
+            caveat,
+        )
+        self.assertFalse([c for c in sta["N=3"] if c["setup_violation_count"]])
+        self.assertIn(f"any of its {len(sta['N=3'])} STA corners", caveat)
 
     def test_measured_legs_block_counted_once(self):
         block = self.report["legs_block"]
@@ -192,9 +255,10 @@ class DemoSizing(unittest.TestCase):
         self.assertEqual(block["placed_wh_um"], [width, height])
         masters = report["measured_gds_bbox_wh_um"]
         compact = report["compact_repacking_estimate"]
+        digital_h = math.ceil(masters["digital"][1])
         self.assertEqual(
             compact["target"]["core_outline_um"],
-            [10 + width + 10 + 54, 10 + 234 + 10 + height],
+            [10 + width + 10 + 54, 10 + digital_h + 10 + height],
         )
         variants = compact["pl_driven_8v_estimates"]["by_digital_macro"]
         for macro, master in (("N=32", "digital"), ("N=3", "digital_n3")):
@@ -217,7 +281,7 @@ class DemoSizing(unittest.TestCase):
             for c in self.report["compact_repacking_estimate"]["candidates"]
             if c["core_area_um2"] + four_cells <= budget
         ]
-        self.assertEqual(fitting, [2, 3, 4, 5])
+        self.assertEqual(fitting, [2, 3, 4])
         for c in self.report["compact_repacking_estimate"]["candidates"]:
             if c["n"] in (3, 5, 6):
                 area = c["core_area_um2"] + four_cells
@@ -294,7 +358,7 @@ class DemoSizing(unittest.TestCase):
         )
         pads = self.report["demo_pads"]
         for macro, gds, outline, four_pad_margin in (
-            ("N=32", "rtl/pnr/antifuse_digital_top.gds", [363, 323], -12849),
+            ("N=32", "rtl/pnr/a2/antifuse_digital_top.gds", [418, 378], -53604),
             ("N=3", "rtl/pnr/n3/a2/antifuse_digital_top.gds", [404, 364], -42656),
         ):
             with self.subTest(macro=macro):
@@ -306,7 +370,7 @@ class DemoSizing(unittest.TestCase):
                     estimate["four_pads"]["full_pitch_margin_um2"], four_pad_margin
                 )
                 for count, key in ((4, "four_pads"), (5, "five_pads")):
-                    route = {"N=32": "pre-A2", "N=3": "post-A2"}[macro]
+                    route = {"N=32": "post-A2", "N=3": "post-A2"}[macro]
                     cells = [macro, route, str(count)]
                     for basis, dimensions in (
                         ("full_pitch", pads["charged_site_um"]),

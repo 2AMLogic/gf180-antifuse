@@ -37,7 +37,7 @@ GDS_MASTERS = {
     "A2x_G2x": "layout/cell_candidate1_A2x_G2x/cell_candidate1_A2x_G2x.gds",
     "level_shifter": "layout/array_addressing/ls_hv06/ls_hv06.gds",
     "pass_gate": "layout/array_addressing/pg_n06/pg_n06.gds",
-    "digital": "rtl/pnr/antifuse_digital_top.gds",
+    "digital": "rtl/pnr/a2/antifuse_digital_top.gds",
     "digital_n3": "rtl/pnr/n3/a2/antifuse_digital_top.gds",
     "digital_n3_dense": "rtl/pnr/n3/a2_u70/antifuse_digital_top.gds",
     "demo_legs": "layout/demo_legs/nine_port/demo_legs.gds",
@@ -45,7 +45,7 @@ GDS_MASTERS = {
     "column_inhibit": "layout/array_addressing/pg_n10/pg_n10.gds",
 }
 AUX_INPUTS = {
-    "pnr_report": "rtl/pnr/antifuse_digital_top.pnr.report.json",
+    "pnr_report": "rtl/pnr/a2/antifuse_digital_top.pnr.report.json",
     "dense_pnr_report": "rtl/pnr/n3/a2_u70/antifuse_digital_top.pnr.report.json",
     "economy_report": "layout/run3_top/economy_report.json",
     "pad_table": "layout/run3_top/pad_table.json",
