@@ -178,6 +178,10 @@ width only, so the finger counts (`nf`) alone come from elsewhere: the SPICE
 sources, plus the two fingers of `pg_n06` in `array_32x32` and `region_i`, whose
 compact selectors fold it (`demo_top` places the unfolded cell).
 
+`klt lvs` checks how capacitors and resistors are connected, not their size: it
+reports their dimensions as not compared, and an exported resistor of twice the
+drawn length still matches. The recorded `match` does not cover those values.
+
 These runs are long. On the fleet, run one shard per variant from a commit:
 
 ```sh
