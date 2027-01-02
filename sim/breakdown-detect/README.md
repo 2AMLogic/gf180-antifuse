@@ -57,9 +57,13 @@ and zero-impedance B-source branch collapses at 125 °C. `fe_stress` adds
 rshunt = 1e13 Ω, itl4 = 100, abstol = 1e-8 A, C-infinity 10 ps enable edges,
 and a 1 Ω source impedance on `BPEN` / `BPEN_OIB` so idle unselected-cell
 `cap_nmos_03v3` internal branches (`vcurrmeasc_moscap#branch`) do not collapse
-the timestep at −40 °C (`VPP = VDD`). The record reports the options from each
-saved front-end circuit body so a deferred run keeps the settings with which it
-was simulated.
+the timestep at −40 °C (`VPP = VDD`). The three capture decks (`fe_intact`,
+`fe_idle`, `fe_mc`) use the stress deck's options (rshunt = 1e13 Ω, itl4 = 100,
+abstol = 1e-8 A). `fe_intact` also takes its C-infinity 10 ps `PROG_EN` edges,
+`fe_mc` keeps the ideal 10 ps step, both behind the 1 Ω source impedance, and
+`fe_idle` holds `PROG_EN` at 0 V. The reason is measured, below. Every record
+of a front-end or capture deck reports the options of the circuit body saved
+with the run, so a deferred run keeps the settings with which it was simulated.
 
 The published schematic front-end record
 [`20261212-044106-664e2b0`](records/20261212-044106-664e2b0.md) covers all 585
@@ -171,12 +175,42 @@ the record's tables mark each miss at its corner):
 
 ## What the capture needs stated (#816)
 
-Three more decks attach the same front end to the committed path. They have
-their own record, rendered by `capture.py`:
+Three more decks attach the same front end to the committed path. Their
+records are rendered by `capture.py`, which accepts any subset of the three:
+a record says which decks it ran and lists what the others would have
+measured under "Not measured in this record". A record that also holds
+signature or #815 decks carries the same findings, tables and statistical
+convention for its capture decks. Its "Run conditions" table gives
+each deck's process, temperature, `VDD` and pad voltage axes, read from the
+simulated units, and the solver options of its saved circuit body.
+
+### Running the capture decks
+
+The client must be klt 0.10.0 or later (`model.CAPTURE_KLT_MIN`). The requests
+rely on `batch.capacity_retries` and, under `batch.max_concurrent_jobs`, on a
+capacity wait that starts with each shard's own launch. An older client, 0.9.2
+included, accepts the same request and does neither: a shard whose turn comes
+after the first 600 s has no wait left, and one refusal loses the deck. The
+runner checks the client on the decks it is about to submit, before it creates
+a run directory, and so does `--check-env`; a command that fails, or does not
+answer `--version` as klt does, is refused. An `--only` that names no deck is
+an error, not the whole plan. `--klt` names another client when the
+one on `PATH` is older:
 
 ```sh
-python3 sim/breakdown-detect/run_experiment.py --only fe_intact,fe_idle,fe_mc --workers 3
+python3 sim/breakdown-detect/run_experiment.py --check-env --klt "uvx --from klayout-tools==0.10.15 klt"
 ```
+
+Give the same `--klt` to the commands below.
+
+```sh
+python3 sim/breakdown-detect/run_experiment.py --only fe_intact --defer     # one record per deck:
+python3 sim/breakdown-detect/run_experiment.py --only fe_idle --defer       # each lands on its own
+python3 sim/breakdown-detect/run_experiment.py --only fe_mc --workers 3 --defer
+```
+
+A record is written only if every deck of its run passes at every unit, so
+decks submitted together fail together. On a full fleet, run them apart.
 
 | Deck | Stimulus | Reads |
 |---|---|---|
@@ -185,9 +219,114 @@ python3 sim/breakdown-detect/run_experiment.py --only fe_intact,fe_idle,fe_mc --
 | `fe_mc` | one copy, the cell integrating damage (`dyn=1`), 200 ns of pulse; klt `monte_carlo` draws the breakdown-time quantile and the filament, one request per process bundle | the transition instant, whether `BD_DET` is high after it, and the delay |
 
 All three run over 5 process bundles x 3 temperatures x 3 `VDD` x 5 pad
-voltages with the front-end solver settings above (gmin 1e-12 S, rshunt
-1e13 ohm). Times are stamps kept by unloaded B-sources, so a condition that
-never holds reads 0 and no measurement fails for want of an edge.
+voltages with gmin 1e-12 S, rshunt 1e13 ohm, itl4 100 and abstol 1e-8 A.
+Times are stamps kept by unloaded B-sources, so a condition that never holds
+reads 0 and no measurement fails for want of an edge. A first and a last stamp
+that no condition could leave (a first instant without a last one, or one
+outside the watched window) are refused before a record is written.
+
+### Why the capture decks take the stress deck's solver options
+
+As first committed the capture decks set rshunt = 1e13 Ω only, the `fe_det`
+setting. Two fleet runs on 2027-01-01 (`20270101-225759-0d98603` and
+`20270101-232944-874ddb4`) were stopped without a record. Between them the
+fleet executed 137 distinct units, and 24 aborted with ngspice "timestep too
+small". **This is a diagnostic of the deck, not evidence about the detector**:
+neither run has a record or a manifest.
+
+| Deck | Units run | Aborted | Where | Node ngspice names |
+|---|---|---|---|---|
+| `fe_intact` | 45 (the whole `fs` bundle) | 8 | `fs`: seven at 125 °C, one at 27 °C; none of 15 at −40 °C. 341 to 532 ns into the transient, inside the pulse | the `VDDH` source's branch (7); an unselected cell's `cap_nmos_03v3` branch of the 81.7 kohm copy (1) |
+| `fe_idle` | 92 (`typical`, `ff`, `ss`) | 16 | 11 at −40 °C, 5 at 27 °C; none of 30 at 125 °C. 179 to 586 ns into the transient, after every ramp has ended | an unselected cell's `cap_nmos_03v3` branch of the 5 ns ramp copy (16) |
+
+One 23-unit `fe_idle` job ran in both runs and aborted on the same four units
+each time, so the failure is reproducible, not a fleet artifact. A deck with
+an unconverged unit writes no record, so these decks could not have produced
+one at any fleet capacity.
+
+Both collapses are the ones the stress deck met (an unselected cell's
+`cap_nmos_03v3` branch at −40 °C, a B-source branch at 125 °C) and its options
+are the ones its published record converged under, 135 of 135 units. They are
+a convergence setting, not a verified error bound: abstol = 1e-8 A is 10 nA,
+so no current of these decks is to be read below that, and the capture decks
+read voltages and times only.
+
+**The options reduce the aborts and do not remove them.** Run
+`20270101-235003-36f8414` put all 225 `fe_intact` units through one fleet job
+under them (25 min, 37 to 84 s a unit): 217 passed and 8 aborted, again with
+"timestep too small", so that run has no record either. Seven of the eight
+are on the `VDDH` source's branch and one on an unselected cell's
+`cap_nmos_03v3` branch of the 81.7 kohm copy, 375 to 596 ns into the
+transient: `typical` −40 °C (1) and 125 °C (2), `ff` 125 °C (1), `fs` 125 °C
+(1), `sf` −40 °C (1), `ss` −40 °C (1) and 27 °C (1). In the `fs` bundle, the
+one measured under both settings, the aborts fell from 8 of 45 to 1 of 45.
+
+**The options do not move the readings, on the units that can be compared.**
+37 `fs` units of `fe_intact` passed under both settings. Between the two, the
+first and last instants `BD_DET` reads high differ by at most 0.018 ns, the
+output levels by at most 0.18 mV and the ballast drop at the pulse's end by
+0.2 µV, and no copy changes between asserting and never asserting. This is
+one bundle of one deck, from runs without a record: a control on the solver
+setting, not a result about the detector.
+
+`fe_intact` was then changed once more, alone among the decks: it takes
+`VDDH_I` as the same `VDD + VPP` from two stacked linear sources behind 1 Ω
+(the impedance `BPEN` already has) in place of the B-source whose branch the
+seven aborts named, and the stress deck's C-infinity 10 ps `PROG_EN` edges.
+
+**That change did not converge the deck either.** Run
+`20270102-002948-461c815` put the changed deck through one fleet job (1927 s,
+50 to 118 s a unit): 216 passed and 9 aborted with "timestep too small", 360
+to 596 ns into the transient, so `fe_intact` still has no record. No abort
+names the `VDDH` source any more. Seven name the branch of `ECSEL1`, the
+linear source that holds the second column-select line at `VDDL`, and two an
+unselected cell's `cap_nmos_03v3` branch of the intact copy: `typical` 27 °C
+(1), `ss` −40 °C (1), `fs` −40 °C (1), 27 °C (1) and 125 °C (3), `sf` 125 °C
+(2). None of the nine units is among the eight of the run before it. The
+node ngspice names moves with the source model and the failing units move
+with it, so the named branch is where the step collapses, not its cause; the
+cause is not found. The deck is committed as that run used it, and it is an
+unproven deck: the next run of `fe_intact` has to converge it first, and
+nothing here shows that the linear `VDDH` sources are better than the
+B-source they replaced.
+
+The 216 units that passed are not evidence (no record, no manifest), and they
+are not a sample of the matrix: the nine missing points are the ones the
+solver failed at.
+
+208 units passed in both that run and the one before it. Between the B-source
+and the linear sources, the first and last instants `BD_DET` reads high differ
+by at most 0.033 ns, the output levels by at most 0.35 mV and the ballast drop
+at the pulse's end by 10 µV, and no copy changes between asserting and never
+asserting. On the units that converge the two source models read the same;
+this is again a control from runs without a record, not a result about the
+detector.
+
+### Sizing on a full fleet
+
+A fleet job runs eight units at a time and holds a 32 vCPU reservation of the
+shared budget whatever its unit count. When the budget is full, a campaign
+waits for admissions, not for simulation. Measured with the decks as
+committed (`model.CAPTURE_UNIT_S`): `fe_idle` took 133 to 191 s a unit (mean
+167 s) and its three 75-unit jobs 1593 to 1708 s. `fe_intact` took 50 to 118 s
+a unit (mean 66 s) and its 225 units, then one job, 1927 s: inside the 3600 s
+ceiling, but not by a factor of two. It is therefore two jobs now, of at most
+113 units, and `fe_idle` stays at three (`model.FE_HOSTS`), each under half
+the ceiling at those rates. `fe_mc` has never run on the fleet; it keeps eight
+jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
+shard is asked for again in eight further passes.
+
+### Capture records
+
+| Deck | Record | What it has |
+|---|---|---|
+| `fe_idle` | [`20270102-013254-ee2da30`](records/20270102-013254-ee2da30.md), which adds the run conditions to [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) from the same published run and changes no reading | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
+| `fe_intact` | none | Three fleet runs, each with 8 or 9 units of 225 unconverged (above). No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
+| `fe_mc` | none | Never run on the fleet. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
+
+The `fe_idle` result is a statement about a de-asserted `PROG_EN` only, and
+about ramps of 10 ps to 5 ns only: a supply's own slower start-up is not
+simulated. Like every number here it is a schematic simulation.
 
 ## Results so far
 

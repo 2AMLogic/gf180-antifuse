@@ -82,12 +82,16 @@ def header(pdk, body_dir: Path, title: str, fe: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: `VDDH_I` riding on the pad, as every deck but `fe_intact` sources it.
+VDDH_RIDE = "BVDDH vddh 0 V = 'v(vdd) + v(vpp_pad)'"
+
+
 def supplies(L: list[str]) -> None:
     """The bench's DC levels: VDD at its nominal for the uic start (klt alters it per corner), the pad
     on the ladder's first voltage (klt alters it per corner), `VDDH_I` riding on the pad, `READ_EN` low."""
     L += [f"VDD vdd 0 DC {M.VDD_NOM:g}", "EVDDL vddl 0 vdd 0 1",
           f"VPP vpp_pad 0 DC {M.PAD_V[0]:g}",
-          "BVDDH vddh 0 V = 'v(vdd) + v(vpp_pad)'",
+          VDDH_RIDE,
           "VREAD read_en 0 DC 0",
           "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VRSEL2 rsel2 0 DC 0",
           "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1", "VCSEL2 csel2 0 DC 0"]
@@ -490,11 +494,19 @@ def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_intact: the intact cell and conducting-path faults with an intact oxide, "
                                 "through one whole pulse", fe=True).rstrip()]
-    L.append(".options rshunt=1e13")
+    L.append(f".options {M.CAPTURE_OPTIONS}")
     supplies(L)
+    # Under the options above 7 of 225 units still lost the timestep on the `VDDH` B-source's branch
+    # (run 20270101-235003-36f8414). Here `VDDH_I` is the same VDD + VPP from two stacked linear
+    # sources behind 1 ohm, the impedance `BPEN` already has, and `PROG_EN` takes the stress deck's
+    # C-infinity 10 ps edges. That did not converge the deck either: 9 of 225 aborted in run
+    # 20270102-002948-461c815, none on this branch (README, "Why the capture decks take ...").
+    L[L.index(VDDH_RIDE)] = "EVDDHA vddh_a 0 vdd 0 1"
+    L += ["EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"]
     t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
-    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}",
-          f"BPEN prog_en_s 0 V = 'v(vdd)*({step(t0)} - {step(t1)})'", "RPEN prog_en_s prog_en 1"]
+    w_edge = M.TRP_PS * 1e-12
+    L += [f"BPEN prog_en_s 0 V = 'v(vdd)*({smooth_step(t0, w_edge)} - {smooth_step(t1, w_edge)})'",
+          "RPEN prog_en_s prog_en 1"]
     meas: list[dict] = []
     for tag, ohms in M.FAULTS:
         path(L, "bl", tag, wrapped_cell(False, None))
@@ -520,7 +532,7 @@ def fe_idle_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_idle: PROG_EN low, the pad at its DC level and ramping at the reference "
                                 "record's pin rise times", fe=True).rstrip()]
-    L.append(".options rshunt=1e13")
+    L.append(f".options {M.CAPTURE_OPTIONS}")
     supplies(L)
     L += ["VPEN prog_en 0 DC 0"]
     meas: list[dict] = []
@@ -551,7 +563,7 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     """
     L = [header(pdk, body_dir, "fe_mc: breakdown during the pulse, Monte Carlo over the assumed breakdown-time "
                                 "and filament distributions", fe=True).rstrip()]
-    L.append(".options rshunt=1e13")
+    L.append(f".options {M.CAPTURE_OPTIONS}")
     supplies(L)
     t0, t1 = M.T0, M.T0 + M.FM_PULSE_NS * 1e-9
     L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en_s 0 V = 'v(vdd)*({step(t0)})'", "RPEN prog_en_s prog_en 1",
@@ -612,6 +624,8 @@ def request(pdk, deck, meas: list[dict], supply: dict, proc: str | None = None) 
         req["monte_carlo"] = {"n": M.MC_N, "seed": M.mc_seed(proc), "vary": M.RPSM.MC_VARY}
     if deck.fe:                           # one fleet job of every unit hit the ceiling or was interrupted: shard it
         req["remote"] = {"hosts": M.FE_HOSTS[deck.name]}
+    if deck.name in M.CAPTURE_DECKS:      # start the shards a few at a time: each waits for capacity on its own budget
+        req["batch"].update(M.CAPTURE_BATCH)
     return req
 
 

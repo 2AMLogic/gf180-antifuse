@@ -133,6 +133,11 @@ def evidence_problem(res) -> str | None:
             for node, axis in (("r_vdd", "vdd"), ("r_vpp", "vpp"), ("r_bl", "vpp")):
                 if abs(row.get(node) - row.supply[axis]) > 1e-5:
                     return f"{res.name} {M.setting(row)}: measured {node} differs from requested {axis}"
+        if res.name in M.CAPTURE_DECKS:
+            try:
+                RENDER.CAPTURE.check_stamps(row)
+            except ValueError as exc:
+                return str(exc)
     return None
 
 
@@ -233,6 +238,20 @@ def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
     return 0 if c["status"] == "pass" else 1
 
 
+def capture_client_ok() -> bool:
+    """Whether the klt client on the command line acts on the capture decks' batch settings; says why not."""
+    problem = M.capture_client_problem(DR.klt_version(RUNNER))
+    if problem:
+        print(f"ERROR: {problem} (see \"Running the capture decks\" in sim/breakdown-detect/README.md)",
+              file=sys.stderr)
+    return problem is None
+
+
+def preflight(decks) -> int:
+    """DR.run's check of the decks it is about to submit, before a run directory exists."""
+    return 3 if any(d.name in M.CAPTURE_DECKS for d in decks) and not capture_client_ok() else 0
+
+
 def run(pdk, args) -> int:
     """Stage, submit and read back the plan's decks; write and publish the record unless deferred."""
     params = M.RPSM.breakdown_params()
@@ -291,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"PDK: {pdk.variant} at {pdk.variant_dir} (open_pdks {pdk.revision})")
     if args.check_env:
         M.RPSM.breakdown_params()        # refuses a parameter file that fails its provenance checks
+        if not capture_client_ok():
+            return 3
         print("klt + PDK + parameter file OK.")
         return 0
     if args.probe:
