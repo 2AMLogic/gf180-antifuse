@@ -402,7 +402,8 @@ class Decks(unittest.TestCase):
         for name in ("fe_intact", "fe_idle"):
             units = math.ceil(len(M.FAULTS) * 225 / M.FE_HOSTS[name]) if name == "fe_intact" else math.ceil(225 / M.FE_HOSTS[name])
             self.assertLessEqual(2 * units * M.CAPTURE_UNIT_S[name] / M.JOB_WORKERS + 120, 3600, name)
-        # fe_mc has no fleet unit time: still sized for serial units of 30 s
+        # fe_mc: 45 settings a request by MC_N draws, sized for serial units of 30 s, over twice its fleet unit time
+        self.assertLessEqual(2 * M.CAPTURE_UNIT_S["fe_mc"], 30)
         self.assertLessEqual(math.ceil(45 * M.MC_N / M.FE_HOSTS["fe_mc"]) * 30 + 120, 3600)
 
     def test_front_end_solver_options_and_shards(self):
@@ -1083,6 +1084,36 @@ class Capture(unittest.TestCase):
                       "release, or follow a decision still in flight at it.", text)
         self.assertIn("**Proxy for the latency** (nominal 0.3 V trip, 30 ns blind interval): not exercised", text)
 
+    def test_a_rise_at_the_intact_cells_first_high_is_not_a_response_to_the_rupture(self):
+        end = M.FM_PULSE_NS
+        # one point, ruptures at 3.5 and 4.7 ns, the output up at 20.7 ns in both: the intact cell's own first high
+        with_turn_on = [self.draw(n, bd, (20.7, end), (20.7, end), tr=bd, ht=(20.7, end)) for n, bd in enumerate((3.5, 4.7))]
+
+        def timing(draws, first):
+            mc, intact = self.mc_matrix(*draws), capture_matrix("fe_intact")
+            row, = (r for r in intact.rows if CAPTURE.point(r) == CAPTURE.point(mc.rows[0]))
+            row.values.update(stamped("fe_intact", "in_hi", first, None if first is None else 250.0))
+            line, = (x for x in CAPTURE.mc_findings(mc, intact) if x.startswith("- **Timing**"))
+            return line
+
+        line = timing(with_turn_on, 20.7)
+        self.assertIn("rupture to a new rise 16 .. 17.2 ns over 2 events", line)
+        self.assertIn("**2 of the 2 rises come at the intact cell's own first high** at the same point", line)
+        self.assertIn("**This run measures no rise delay caused by a breakdown.**", line)
+        # two steps of 20 ps are the same instant, three are not
+        self.assertIn("**2 of the 2 rises", timing(with_turn_on, 20.74))
+        self.assertIn("**0 of the 2 rises", timing(with_turn_on, 20.76))
+        # a rise of its own is told apart, and then the run does measure one
+        own = self.draw(1, 300.0, (350.0, end), (350.0, end), tr=300.0, ht=(350.0, end))
+        line = timing([with_turn_on[0], own], 20.7)
+        self.assertIn("**1 of the 2 rises come at the intact cell's own first high**", line)
+        self.assertIn("1 rise apart from it and 0 at a point whose intact cell is never high.", line)
+        self.assertNotIn("measures no rise delay", line)
+        self.assertIn("0 rise apart from it and 2 at a point whose intact cell is never high.", timing(with_turn_on, None))
+        # without the control nothing says whose the rise is
+        line, = (x for x in CAPTURE.mc_findings(self.mc_matrix(*with_turn_on)) if x.startswith("- **Timing**"))
+        self.assertIn("**The rupture-to-rise interval is not attributed to the rupture**", line)
+
     def test_a_high_level_is_the_filaments_only_beside_a_low_intact_control(self):
         end = M.FM_PULSE_NS
         mc = self.mc_matrix(self.draw(0, 8.0, (20.0, end), (20.0, end), tr=9.0, ht=(20.0, end)))
@@ -1351,6 +1382,7 @@ class Capture(unittest.TestCase):
         self.assertIn("False detect on the intact cell: 224 of 225 units** assert (target 0), at the points "
                       "marked 1 of 1", text)
         self.assertIn(f"Earliest first high: 20 ns at {label(1)}.", text)
+        self.assertIn(f"Latest first high: 25 ns at {label(3)}.", text)        # the slow end is a finding too
         self.assertIn(f"Latest last high: at least 500 ns at {label(2)}. 1 of them are still high", text)
         self.assertIn("Blind interval over target: 223 of 225 units", text)
         self.assertIn(f"longest, at least 500 ns at {label(2)} (10.00 `clk`)", text)

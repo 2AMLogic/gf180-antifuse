@@ -167,22 +167,22 @@ FE_GMIN = 1e-12
 #: fe_intact job is more than half the 3600 s ceiling, so it took two, of at
 #: most 113 units and about 16 min; fe_idle keeps three. Both then leave the
 #: ceiling a factor of 2. fe_intact is now one copy to a unit, 900 units, so it
-#: takes eight jobs of at most 113 units: a local unit of one copy took 64 to
-#: 72 s (rshunt 1e9), the order of the four-copy unit's 66 s.
-#: fe_mc has no fleet unit time (one local unit passed); its sizing still
-#: assumes serial units: 45 settings x MC_N = 900 units a request, 8 jobs of at
-#: most 113 units. Changing MC_N changes that arithmetic.
+#: takes eight jobs of at most 113 units: run 20270102-100948-95a875c took 9.2
+#: to 17.0 s (mean 11.2 s) a unit and 149 to 209 s a job. fe_mc is 45 settings
+#: x MC_N = 900 units a request, 8 jobs of at most 113 units: the same run took
+#: 9.3 to 16.3 s (mean 11.5 s) a unit and 146 to 269 s a job. Changing MC_N
+#: changes that arithmetic.
 FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 8, "fe_idle": 3, "fe_mc": 8}
-#: Units a fleet job runs at once, and the measured mean seconds a unit above.
+#: Units a fleet job runs at once, and the measured mean seconds a unit above (fe_intact: one copy to a unit).
 JOB_WORKERS = 8
-CAPTURE_UNIT_S = {"fe_intact": 66.0, "fe_idle": 167.0}
+CAPTURE_UNIT_S = {"fe_intact": 11.2, "fe_idle": 167.0, "fe_mc": 11.5}
 #: The capture decks' shard jobs in flight per request. Launched together, a
 #: request's shards share one run-wide `capacity_wait_s` and the refused ones
 #: come back `lost_shard`, which is how both campaigns of 2026-12-29 ended
 #: (23 jobs at once, 736 vCPU, against a budget with 48 free). Under a cap
 #: below the shard count each shard waits on its own budget from the moment it
 #: starts launching, and the rest start as earlier ones finish. The cap binds
-#: fe_mc's 8 shards; fe_intact and fe_idle are two and three jobs. klt lowers
+#: the 8 shards of fe_intact and of each fe_mc request; fe_idle is three jobs. klt lowers
 #: the Spot-interruption grace to 300 s under a cap; it is held at the uncapped
 #: 1800 s so a relaunched shard is still collected in the same session.
 #:

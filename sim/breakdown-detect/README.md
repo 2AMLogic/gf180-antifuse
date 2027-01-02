@@ -448,6 +448,13 @@ the assumed model does: the rupture at 4.35 ns after `PROG_EN`, inside the
 blind interval, the output rising at 23.3 ns with the blank release and
 holding to 500 ns, the comparator tripped at the end, the ballast drop 3.57 V.
 
+A rise behind a rupture is not by itself a response to it. The intact cell's
+output rises too, on the line-charging transient, and a rupture before that
+instant finds the same rise still to come. The record therefore compares each
+rise with the intact cell's first high at the same point (`capture.rises_beside_intact`):
+within two 20 ps steps of it the output rose when it would have risen with no
+rupture, and the interval from the rupture is not the detector's delay.
+
 208 units passed in both that run and the one before it. Between the B-source
 and the linear sources, the first and last instants `BD_DET` reads high differ
 by at most 0.033 ns, the output levels by at most 0.35 mV and the ballast drop
@@ -466,22 +473,33 @@ committed (`model.CAPTURE_UNIT_S`): `fe_idle` took 133 to 191 s a unit (mean
 a unit (mean 66 s) and its 225 units, then one job, 1927 s: inside the 3600 s
 ceiling, but not by a factor of two. `fe_idle` therefore takes three jobs
 (`model.FE_HOSTS`). `fe_intact`, one copy to a unit since 2027-01-02, is 900
-units in eight jobs of at most 113: its local probe ran a unit in 18 s, where
-the four-copy unit took 66 s, so a job is about 4 min at that rate. `fe_mc`
-has no record yet; it keeps eight
-jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
-shard is asked for again in eight further passes. A local `fe_intact` unit
-under rshunt 1e9 took 64 to 72 s single-threaded against 85 to 228 s under
-rshunt 1e13 with the ring cutting its steps; a local `fe_mc` unit, one copy
-through 600 ns, about the same.
+units in eight jobs of at most 113: on the fleet (run
+`20270102-100948-95a875c`) a unit took 9.2 to 17.0 s (mean 11.2 s), where the
+four-copy unit took 66 s, and a job 149 to 209 s. `fe_mc`, also one copy, took
+9.3 to 16.3 s (mean 11.5 s) a unit in the same run and 146 to 269 s a job. It
+keeps eight jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
+shard is asked for again in eight further passes. A local unit of the four-copy
+`fe_intact` under rshunt 1e9 took 64 to 72 s single-threaded against 85 to
+228 s under rshunt 1e13 with the ring cutting its steps.
 
 ### Capture records
 
 | Deck | Record | What it has |
 |---|---|---|
 | `fe_idle` | [`20270102-013254-ee2da30`](records/20270102-013254-ee2da30.md), which adds the run conditions to [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) from the same published run and changes no reading | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
-| `fe_intact` | [`20270102-100948-95a875c`](records/20270102-100948-95a875c.md), with `fe_mc` | 900 of 900 units (one copy to a unit, joined by point into 225 lines), every reading, no engine diagnostic, no abort. **False detect on the intact cell at 225 of 225 points**: first high 15.2 to 20.96 ns after `PROG_EN`, last high 202.9 to 378.1 ns (4.06 to 7.56 `clk`), against the 30 ns blind-interval target. The intact cell is a measured low at the pulse's end at 225 of 225 points. 10 kohm and 81.7 kohm across the cell assert and stay high through the last 50 ns at 225 of 225 (ballast drops 3.24 to 4.99 V and 0.62 to 1.16 V); 1 Mohm asserts on 225 of 225 and is never high through the last 50 ns (0.085 to 0.139 V, under the trip point's lower limit). |
-| `fe_mc` | [`20270102-100948-95a875c`](records/20270102-100948-95a875c.md), with `fe_intact` | 4,500 of 4,500 draws, every reading, no engine diagnostic, no abort. Every draw ruptures inside the pulse (2.8 to 7.6 ns after `PROG_EN`), every one is high at the pulse's end beside a low intact control, none is high before the rupture; the ballast drop is already at the nominal trip point at the rupture in all 4,500, so no crossing is observed and the proxy latency is not exercised. Rupture to rise 9.9 to 29.8 ns. No efficiency verdict (the deck stamps no duration); the section 6 timing bounds are not evaluated. |
+| `fe_intact` | [`20270102-100948-95a875c`](records/20270102-100948-95a875c.md), with `fe_mc` | 900 of 900 units (one copy to a unit, joined by point into 225 lines), every reading, no engine diagnostic, no abort. **False detect on the intact cell at 225 of 225 points**: first high 15.18 to 34.58 ns after `PROG_EN` (fs 15.18 to 18.94, ff 16.80 to 20.96, typical 20.96 to 26.08, ss 25.18 to 31.24, sf 27.92 to 34.58 ns), last high 202.9 to 378.1 ns (4.06 to 7.56 `clk`), against the 30 ns blind-interval target. The intact cell is a measured low at the pulse's end at 225 of 225 points. 10 kohm and 81.7 kohm across the cell assert and stay high through the last 50 ns at 225 of 225 (ballast drops 3.24 to 4.99 V and 0.62 to 1.16 V); 1 Mohm asserts on 225 of 225 and is never high through the last 50 ns (0.085 to 0.139 V, under the trip point's lower limit). |
+| `fe_mc` | [`20270102-100948-95a875c`](records/20270102-100948-95a875c.md), with `fe_intact` | 4,500 of 4,500 draws, every reading, no engine diagnostic, no abort. Every draw ruptures inside the pulse (2.8 to 7.6 ns after `PROG_EN`), every one is high at the pulse's end beside a low intact control, none is high before the rupture; the ballast drop is already at the nominal trip point at the rupture in all 4,500, so no crossing is observed and the proxy latency is not exercised. **No rise delay caused by a breakdown is measured**: every one of the 4,500 rises comes at the intact cell's own first high at the same point (largest difference 0.018 ns). The rupture-to-rise interval, 9.9 to 29.8 ns, is that turn-on less the instant of the rupture, not a response time. Only the level at the pulse's end, beside the low intact control, separates the filament from the transient. No efficiency verdict (the deck stamps no duration); the section 6 timing bounds are not evaluated. |
+
+**How the evidence of `20270102-100948-95a875c` was stored.** The submitting
+client's run directory stayed on another host without a manifest. On 2027-01-02
+each of the run's 48 fleet jobs was collected again by its job id
+(`klt sim --attach`), and no simulation was run. Rendered from those reports,
+the record and the netlist snapshot are the committed ones byte for byte. The
+manifest stores the reports joined over each request's eight jobs, the
+requests and bodies, and one archive a job with every file klt collected,
+under its corner directory: an archive a job, not an object a corner file,
+unlike the other runs here. `run-provenance.json` states this under
+`recollected`.
 
 The `fe_idle` result is a statement about a de-asserted `PROG_EN` only, and
 about ramps of 10 ps to 5 ns only: a supply's own slower start-up is not
