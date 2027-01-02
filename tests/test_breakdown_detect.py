@@ -771,7 +771,7 @@ def capture_row(deck: str, values: dict, vdd: float = 3.3, sample: int | None = 
 def stamped(deck: str, key: str, first: float | None, last: float | None) -> dict:
     """The stamp readings of a condition held from `first` to `last` ns after PROG_EN (None: never).
 
-    An output's come with the levels that go with them: at the pulse's end and, in fe_intact, over its last 50 ns.
+    They come with the levels that go with them: at the pulse's end and, in fe_intact, over its last 50 ns.
     """
     end = CAPTURE.STOP_NS[deck] - CAPTURE.T0_NS
     levels = {}
@@ -780,6 +780,10 @@ def stamped(deck: str, key: str, first: float | None, last: float | None) -> dic
         levels[f"{tag}det_end"] = 3.63 if last == end else 0.0
         if tag:
             levels[f"{tag}mx_end"] = 3.63 if last is not None and last > end - 50.0 else 0.0
+    if key == "bd":                                     # latched: broken down to the end, whatever `last` says
+        levels["st_end"] = 0.0 if first is None else 1.0
+    if key == "tr":
+        levels["dbal_end"] = 0.5 if last == end else 0.0
     if first is None:
         return {f"{key}_first": 0.0, f"{key}_last": 0.0, **levels}
     return {f"{key}_first": end - first, f"{key}_last": CAPTURE.T0_NS + last, **levels}
@@ -902,7 +906,7 @@ class Capture(unittest.TestCase):
         self.assertIn(f"| {label} | 1 of 1 | 500 | ≥500 | ≥10.00 |", table)
         self.assertEqual((table.count("| 1 of 1 |"), table.count("| 0 of 1 |")), (1, 224))
         # the other decks share the decoder: a draw that is first high at the end of its pulse is a detection
-        draw = {}
+        draw = stamped("fe_mc", "tr", None, None)
         for key, t in (("bd", 150.0), ("hi", M.FM_PULSE_NS), ("hd", M.FM_PULSE_NS)):
             draw.update(stamped("fe_mc", key, t, M.FM_PULSE_NS))
         counts = CAPTURE.mc_counts([capture_row("fe_mc", draw, sample=0)])
@@ -1163,6 +1167,84 @@ class Capture(unittest.TestCase):
                 res = capture_matrix(name)
                 res.rows[0].values.update({**stamped(name, key, last and 280.0, last), level: volts})
                 self.assertIn(f"contradictory stamps: {level} = {volts:g} V", RE.evidence_problem(res) or "accepted")
+
+    def test_a_truncated_latch_or_a_high_end_without_its_joint_stamp_writes_no_record(self):
+        end = M.FM_PULSE_NS
+        # the review's draw: the latch lapses at 200 ns, high from 250 ns, no high behind the rupture on record
+        lapsed = {"bd": (100.0, 200.0), "hi": (250.0, end), "hd": None}
+        good = {"bd": (100.0, end), "hi": (250.0, end), "hd": (250.0, end)}
+        cases = (("bd last held at 200 ns after PROG_EN with st_end = 1", lapsed, {}),
+                 ("bd last held at 500 ns after PROG_EN with st_end = 0.2", good, {"st_end": 0.2}),
+                 # the last stamps of one sample apart by more than one instant: no common instant, still one end
+                 ("det_end is high and bd held at the pulse's end, and hd",
+                  {"bd": (100.0, 499.95), "hi": (499.97, end), "hd": None}, {}),
+                 ("st_end = 1 at the pulse's end, and bd never held", {}, {"st_end": 1.0}),
+                 ("dbal_end = 1 V at the pulse's end, and tr did not hold", good, {"dbal_end": 1.0}),
+                 ("dbal_end = 0 V at the pulse's end, and tr held up to it",
+                  {**good, "tr": (120.0, end), "ht": (250.0, end)}, {"dbal_end": 0.0}))
+        for why, pairs, levels in cases:
+            with self.subTest(why), tempfile.TemporaryDirectory() as tmp, mock.patch.object(RE, "THIS_DIR", Path(tmp)), \
+                    redirect_stderr(StringIO()) as err:
+                res = capture_matrix("fe_mc")
+                for key, pair in pairs.items():
+                    res.rows[0].values.update(stamped("fe_mc", key, *(pair or (None, None))))
+                res.rows[0].values.update(levels)
+                root = Path(tmp) / "corners" / RECORD_ID
+                root.mkdir(parents=True)
+                (root / "run-provenance.json").write_text(json.dumps(
+                    {**PROV, "decks": ["fe_mc"], "inputs": RE.DR.input_hashes(RE, None, ["fe_mc"])}))
+                with mock.patch.object(RE, "saved_results", return_value={"fe_mc": res}):
+                    self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)
+                self.assertIn(why, err.getvalue())
+                self.assertFalse((Path(tmp) / "records").exists())
+        # the last sample lies up to a step before the end
+        self.draw(0, (100.0, end - 0.02), (250.0, end - 0.02), (250.0, end - 0.02), det_end=3.3)
+
+    def test_what_only_the_end_level_shows_is_reported_without_an_instant(self):
+        # the review's ramps, 1 ns long: the state reads 0.5005 and the drop 0.3005 V at 500 ns, a step behind the last sample
+        end = M.FM_PULSE_NS
+        late = self.draw(0, hi=(20.0, end), st_end=0.5005)
+        drop = self.draw(1, 100.0, dbal_end=0.3005)
+        below = self.draw(2, 100.0, dbal_end=0.2995)
+        counts = CAPTURE.mc_counts([late, drop, below])
+        self.assertEqual({k: [r.sample for r in counts[k]] for k in ("at_end", "events", "held", "trips", "trip_end", "above", "crossed")},
+                         {"at_end": [0], "events": [1, 2], "held": [], "trips": [1], "trip_end": [1], "above": [], "crossed": []})
+        self.assertEqual((counts["d_rc"], counts["d_dec"], counts["delay"]), ([], [], []))
+        res = self.mc_matrix(late, drop, below)
+        self.assertIsNone(RE.evidence_problem(res))
+        text = "\n".join(CAPTURE.mc_findings(res))
+        self.assertIn("**1 more draws reach the broken-down state only at the pulse's end**", text)
+        self.assertIn("in 1 of 2 events; 1 never reach it", text)
+        self.assertIn("In 1 it is there only at the pulse's end, inside the last time step: a crossing without an instant", text)
+        label = CAPTURE.point_label(CAPTURE.point(res.rows[0]))
+        line, = (x for x in CAPTURE.point_table({"fe_mc": res}) if x.startswith(f"| {label} |"))
+        self.assertIn(f"| 2 of {M.MC_N} (+1 at the end only) |", line)
+
+    def test_an_intact_level_is_low_or_high_through_the_end_only_with_the_end_itself(self):
+        # the review's 100 ps ramp: the window's last sample is under 0.3 V, the level at 500 ns is not
+        def state(**levels):
+            row = capture_row("fe_intact", {**dict.fromkeys(M.FE_INTACT_NAMES, 0.0), **levels})
+            CAPTURE.check_stamps(row)
+            return CAPTURE.controls(Namespace(rows=[row]))[CAPTURE.point(row)]
+
+        self.assertEqual(state(in_mx_end=0.2871, in_det_end=0.2999), "low")
+        self.assertEqual(state(in_mx_end=0.2871, in_det_end=0.3135), "unsettled")
+        self.assertEqual(state(in_mx_end=0.3135, in_det_end=0.2871), "unsettled")
+        res = capture_matrix("fe_intact")
+        for row in res.rows:
+            row.values.update({**stamped("fe_intact", "r10k_hi", 16.0, M.FI_PULSE_NS), "r10k_mn_end": 3.63})
+        res.rows[0].values.update(r10k_det_end=2.0, r1m_mx_end=0.2871, r1m_det_end=0.3135)    # both leave in the last step
+        self.assertIsNone(RE.evidence_problem(res))
+        self.assertIn("10 kohm asserts on 225 of 225 units and is high through the last 50 ns on 224",
+                      "\n".join(CAPTURE.intact_findings(res)))
+        rows = CAPTURE.fault_table({"fe_intact": res})
+        self.assertIn("| 10 kohm across the cell | 225 of 225 | 224 of 225 | 0 of 225 |", "\n".join(rows))
+        self.assertIn("| 1000 kohm across the cell | 0 of 225 | 0 of 225 | 224 of 225 |", "\n".join(rows))
+        # the window's largest level and the stamps read one output
+        for last, peak in ((480.0, 0.1), (300.0, 3.3), (None, 3.3)):
+            res = capture_matrix("fe_intact")
+            res.rows[0].values.update({**stamped("fe_intact", "in_hi", last and 16.0, last), "in_mx_end": peak})
+            self.assertIn(f"contradictory stamps: in_mx_end = {peak:g} V", RE.evidence_problem(res) or "accepted")
 
     def test_monte_carlo_units_are_keyed_by_draw_and_requests_split_by_process(self):
         self.assertEqual(len(M.unit_keys("fe_intact")), 225)

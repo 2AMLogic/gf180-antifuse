@@ -309,8 +309,8 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: (run 20270102-052306-eb7751f, on the 1 Mohm copy's own `ecsel1_r1m` branch).
 #: One copy to a unit (`fe_mc`) was seen to abort on 0 of 4,500 fleet units of
 #: an unpublished run without trtol (20270102-042350-5356cfa). The decks are
-#: committed as that last run used them; `fe_intact` remains unproven on the
-#: fleet and its next run should try one copy to a unit (README). abstol = 1e-8
+#: committed with the options of run 20270102-052306-eb7751f; `fe_intact`
+#: remains unproven on the fleet and its next run should try one copy to a unit (README). abstol = 1e-8
 #: A is a convergence tolerance, not a verified error bound: do not read a
 #: current of these decks below 10 nA.
 CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5"

@@ -228,6 +228,12 @@ Times are stamps kept by unloaded B-sources, so a condition that never holds
 reads 0 and no measurement fails for want of an edge. A first and a last stamp
 that no condition could leave (a first instant without a last one, or one
 outside the watched window) are refused before a record is written.
+A stamp, like the level over the last 50 ns, is read from the solver's samples,
+the last of which lies up to one 20 ps step before the pulse's end; an end
+level is interpolated at the end itself. So a low or a high "through the last
+50 ns" needs the end level too. A rupture or a trip that only the end level
+shows is reported apart, without an instant, and a stamp and an end level that
+one step cannot reconcile are refused, among them a breakdown state that lapses.
 
 ### Why the capture decks take the stress deck's solver options
 
