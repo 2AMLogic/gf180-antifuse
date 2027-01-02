@@ -304,6 +304,12 @@ def mc_findings(mc) -> list[str]:
                f"Where the crossing precedes the blank release, the rise is bound below by `t_release + t_gate`, "
                "and the measured release of #815 (14.49 to 34.30 ns) is the floor the table's rupture-to-rise "
                "extrema sit on.")
+    in_blind = [r for c in counts for r in c["trips"] if first_ns(r, "tr") <= M.BLIND_TARGET_NS]
+    out.append(f"- In {len(in_blind)} of {trips} crossings the ballast drop reaches the trip point within the "
+               f"{M.BLIND_TARGET_NS:g} ns blind interval: there the rise is the release's, `t_release + t_gate`, and "
+               "the latency of section 6 (a crossing after the blind interval) is not exercised. "
+               + ("No crossing of this record follows the blind interval." if len(in_blind) == trips else
+                  f"{trips - len(in_blind)} crossings follow it."))
     late = [k for k, c in groups.items() if c["d_dec"] and max(c["d_dec"]) > M.LATENCY_TARGET_NS]
     out.append(f"- **Latency over target**: {len(late)} of {points} points have an unmasked crossing-to-rise delay "
                f"over {M.LATENCY_TARGET_NS:g} ns (target at most {M.LATENCY_TARGET_NS:g} ns from the crossing)."

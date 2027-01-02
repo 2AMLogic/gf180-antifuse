@@ -984,6 +984,10 @@ class Capture(unittest.TestCase):
                       "11 .. 51 ns over 3 unmasked events against the 20 ns limit; rupture to rise 12 .. 52 ns over "
                       "3 events. In 0 events the output was already high at the crossing", text)
         self.assertIn("**Latency over target**: 1 of 225 points", text)
+        self.assertIn("In 3 of 3 crossings the ballast drop reaches the trip point within the 30 ns blind interval: "
+                      "there the rise is the release's, `t_release + t_gate`, and the latency of section 6 (a "
+                      "crossing after the blind interval) is not exercised. No crossing of this record follows "
+                      "the blind interval.", text)
 
     def test_monte_carlo_units_are_keyed_by_draw_and_requests_split_by_process(self):
         self.assertEqual(len(M.unit_keys("fe_intact")), 225)
