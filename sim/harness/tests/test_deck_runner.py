@@ -280,6 +280,33 @@ class DeckRunnerTest(unittest.TestCase):
         self.assertIn(f"record {RID} already exists", err.getvalue())
         stage.assert_not_called()
 
+    def test_run_refuses_a_selection_that_names_no_deck(self):
+        for only in ("", ",", " , "):
+            with self.subTest(only=only), mock.patch.object(self.runner, "stage") as stage, \
+                    redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(DR.run(self.runner, self.pdk, self.args(only=only)), 2)
+                self.assertIn("names no deck", err.getvalue())
+                stage.assert_not_called()
+        self.assertFalse((self.exp / "corners").exists())
+
+    def test_the_preflight_hook_sees_the_decks_to_submit_and_can_refuse_them(self):
+        seen = []
+        self.runner.preflight = lambda decks: seen.append([d.name for d in decks]) or 3
+        with mock.patch.object(self.runner, "stage") as stage, mock.patch.object(self.runner, "submit") as submit:
+            for only in (None, "many"):
+                self.assertEqual(DR.run(self.runner, self.pdk, self.args(only=only)), 3)
+        stage.assert_not_called()
+        submit.assert_not_called()
+        self.assertEqual(seen, [["one", "many"], ["many"]])
+        self.assertFalse((self.exp / "corners").exists())
+
+    def test_a_client_whose_version_command_fails_is_unknown(self):
+        for command, want in ((["sh", "-c", "echo klt 1.2.3"], "klt 1.2.3"),
+                              (["sh", "-c", "echo klt 1.2.3; exit 1"], "unknown"),
+                              (["/nonexistent/klt"], "unknown")):
+            self.runner.M.BM.KLT_CMD = command
+            self.assertEqual(self.real_klt_version(self.runner), want)
+
     def test_defer_returns_before_the_finish(self):
         with mock.patch.object(DR.K, "run_klt", return_value=(fleet_report(), None)), \
                 mock.patch.object(self.runner, "finish") as finish, redirect_stdout(io.StringIO()):
@@ -584,7 +611,7 @@ class DeckRunnerTest(unittest.TestCase):
     def test_klt_version_reads_the_configured_command_and_falls_back_to_unknown(self):
         with mock.patch.object(DR.subprocess, "run", return_value=SimpleNamespace(stdout=" 0.9.0\n")) as run:
             self.assertEqual(self.real_klt_version(self.runner), "0.9.0")
-        run.assert_called_once_with(["klt", "--version"], capture_output=True, text=True, timeout=30)
+        run.assert_called_once_with(["klt", "--version"], capture_output=True, text=True, timeout=30, check=True)
         with mock.patch.object(DR.subprocess, "run", side_effect=OSError("no klt")):
             self.assertEqual(self.real_klt_version(self.runner), "unknown")
 

@@ -740,49 +740,84 @@ def stamped(deck: str, key: str, first: float | None, last: float | None) -> dic
 class CaptureClient(unittest.TestCase):
     """The capture requests rest on client behavior an older klt drops without a message."""
 
-    OLD = ("klt 0.9.2.dev111+g978f7464fae1", "klt 0.9.2", "klt 0.10.0.dev40+gabcdef0", "", "unknown")
+    OLD = ("klt 0.9.2.dev111+g978f7464fae1", "klt 0.9.2", "klt 0.10.0.dev40+gabcdef0", "", "unknown",
+           "Python 3.12.3", "1.0.0")                       # another program's version is not a klt client's
     GOOD = ("klt 0.10.0", "klt 0.10.14", "klt 0.10.19.dev244+g557ca43addf5", "klt 1.0.0")
+    ALL = [d.name for d in M.plan()]
 
-    def main(self, version, argv):
-        """`run_experiment.py ARGV` with a client that prints `version`; -> (exit code, stderr, whether it submits)."""
+    def main(self, version, argv, code=0, recorded=None):
+        """`run_experiment.py ARGV` with a client that prints `version` and exits `code`, the fleet mocked.
+
+        `recorded` is the deck list of a run to resume. -> (exit code, stderr, the decks submitted)
+        """
         with tempfile.TemporaryDirectory() as tmp:
-            stub = Path(tmp) / "klt"
-            stub.write_text(f"#!/bin/sh\n[ \"$1\" = --version ] && echo '{version}'\n")
+            tmp = Path(tmp)
+            stub = tmp / "klt"
+            stub.write_text(f"#!/bin/sh\n[ \"$1\" = --version ] && echo '{version}'\nexit {code}\n")
             stub.chmod(0o755)
-            with mock.patch.object(RE.M.BM, "KLT_CMD", [str(stub)]), \
-                    mock.patch.object(RE.M.BM, "check_environment",
-                                      return_value=(Namespace(variant="v", variant_dir="d", revision="r"), {}, 0)), \
-                    mock.patch.object(RE, "THIS_DIR", Path(tmp)), \
-                    mock.patch.object(RE.DR, "run", return_value=0) as run, \
+            pdk = Namespace(variant="v", variant_dir=tmp / "pdk" / "v", revision="r")
+            if recorded:
+                root = tmp / "corners" / RECORD_ID
+                root.mkdir(parents=True)
+                (root / "run-provenance.json").write_text(json.dumps(
+                    {**PROV, "decks": recorded, "pdk": {"variant": "v", "revision": "r"}}))
+            with mock.patch.object(RE.M.BM, "KLT_CMD", [str(stub)]), mock.patch.dict(os.environ), \
+                    mock.patch.object(RE.M.BM, "check_environment", return_value=(pdk, {}, 0)), \
+                    mock.patch.object(RE, "THIS_DIR", tmp), mock.patch.object(RE, "provenance", return_value="{}"), \
+                    mock.patch.object(R, "allocate_record_id", return_value=RECORD_ID), \
+                    mock.patch.object(RE.DR, "checked_snapshot"), \
+                    mock.patch.object(RE, "stage", side_effect=lambda deck, *_: {x: {} for x in deck.request_suffixes}), \
+                    mock.patch.object(RE, "submit", return_value=("pass", None)) as submit, \
                     redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
-                code = RE.main(argv)
-            self.assertFalse((Path(tmp) / "corners").exists())
-            return code, err.getvalue(), run.called
+                status = RE.main(argv)
+            submitted = list(dict.fromkeys(call.args[0].name for call in submit.call_args_list))
+            if not recorded:                               # a refused run leaves no run directory
+                self.assertEqual((tmp / "corners").exists(), bool(submitted))
+            return status, err.getvalue(), submitted
 
     def test_a_client_that_ignores_the_shard_retries_is_refused_before_submission(self):
         for version in self.OLD:
-            for argv in (["--check-env"], [], ["--only", "fe_mc", "--defer"], ["--only", "fe_lat,fe_idle"]):
+            for argv in (["--check-env"], ["--defer"], ["--only", "fe_mc", "--defer"],
+                         ["--only", "fe_lat,fe_idle", "--defer"]):
                 with self.subTest(version=version, argv=argv):
                     code, err, submitted = self.main(version, argv)
-                    self.assertEqual((code, submitted), (3, False))
+                    self.assertEqual((code, submitted), (3, []))
                     self.assertIn("0.10.0 or later", err)
+
+    def test_a_client_whose_version_command_fails_is_refused(self):
+        for argv in (["--check-env"], ["--only", "fe_mc", "--defer"]):
+            code, err, submitted = self.main("klt 0.10.15", argv, code=1)
+            self.assertEqual((code, submitted), (3, []))
+            self.assertIn("cannot read the klt client's version", err)
 
     def test_a_client_that_honors_them_is_accepted(self):
         for version in self.GOOD:
-            self.assertEqual(self.main(version, ["--check-env"]), (0, "", False), version)
-            self.assertEqual(self.main(version, ["--only", "fe_mc", "--defer"]), (0, "", True), version)
+            self.assertEqual(self.main(version, ["--check-env"]), (0, "", []), version)
+            self.assertEqual(self.main(version, ["--only", "fe_mc", "--defer"]), (0, "", ["fe_mc"]), version)
+        self.assertEqual(self.main(self.GOOD[0], ["--defer"]), (0, "", self.ALL))
 
     def test_the_other_decks_do_not_need_it(self):
-        self.assertEqual(self.main(self.OLD[0], ["--only", "fe_lat"]), (0, "", True))
+        self.assertEqual(self.main(self.OLD[0], ["--only", "fe_lat", "--defer"]), (0, "", ["fe_lat"]))
+
+    def test_a_selection_that_names_no_deck_submits_nothing(self):
+        # Read as absent, it ran the whole plan past a client check that saw no capture deck.
+        for version in (self.OLD[0], self.GOOD[0]):
+            for only in (",", "", " , "):
+                with self.subTest(version=version, only=only):
+                    code, err, submitted = self.main(version, ["--only", only, "--defer"])
+                    self.assertEqual((code, submitted), (2, []))
+                    self.assertIn("names no deck", err)
 
     def test_a_resumed_run_is_checked_on_its_recorded_decks(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(RE, "THIS_DIR", Path(tmp)):
-            args = Namespace(only=None, resume=RECORD_ID)
-            self.assertEqual(RE.submitted_decks(args), set())
-            root = Path(tmp) / "corners" / RECORD_ID
-            root.mkdir(parents=True)
-            (root / "run-provenance.json").write_text(json.dumps({**PROV, "decks": ["fe_mc"]}))
-            self.assertEqual(RE.submitted_decks(args), {"fe_mc"})
+        resume = ["--resume", RECORD_ID, "--defer"]
+        code, err, submitted = self.main(self.OLD[0], resume, recorded=["fe_lat", "fe_mc"])
+        self.assertEqual((code, submitted), (3, []))
+        self.assertIn("0.10.0 or later", err)
+        self.assertEqual(self.main(self.GOOD[0], resume, recorded=["fe_lat", "fe_mc"]), (0, "", ["fe_lat", "fe_mc"]))
+        self.assertEqual(self.main(self.OLD[0], resume, recorded=["fe_lat"]), (0, "", ["fe_lat"]))
+        # the decks this resume submits, not every recorded one
+        self.assertEqual(self.main(self.OLD[0], [*resume, "--only", "fe_lat"], recorded=["fe_lat", "fe_mc"]),
+                         (0, "", ["fe_lat"]))
 
 
 class Capture(unittest.TestCase):
@@ -825,6 +860,49 @@ class Capture(unittest.TestCase):
         counts = CAPTURE.mc_counts([capture_row("fe_mc", draw, sample=0)])
         self.assertEqual((len(counts["events"]), len(counts["detected"])), (1, 1))
         self.assertAlmostEqual(counts["delay"][0], 50.0)
+
+    def test_contradictory_stamps_are_refused_before_a_record_is_written(self):
+        idle = {"dc_mx": 2.97}
+        start = CAPTURE.START_NS["fe_idle"]
+        stop = CAPTURE.STOP_NS["fe_idle"]
+        for first, last in ((475.0, 0.0),                     # a first instant without a last one
+                            (0.0, stop - 50.0),               # first held at the window's end, last before it
+                            (100.0, stop - 200.0),            # first held after it last held
+                            (stop - start + 50.0, stop),      # held before the window opens
+                            (100.0, stop + 50.0)):            # held after it closes
+            with self.subTest(first=first, last=last):
+                res = capture_matrix("fe_idle")
+                self.assertIsNone(RE.evidence_problem(res))
+                res.rows[0].values.update(idle, dc_hi_first=first, dc_hi_last=last)
+                self.assertIn("fe_idle ", RE.evidence_problem(res))
+                self.assertIn("contradictory stamps dc_hi_first", RE.evidence_problem(res))
+                with self.assertRaisesRegex(ValueError, "contradictory stamps"):
+                    CAPTURE.findings({"fe_idle": res})
+        # the whole window, its first instant alone and its last instant alone are readings
+        for first, last in ((stop - start, stop), (stop - start, start), (0.0, stop), (0.0, 0.0)):
+            res = capture_matrix("fe_idle")
+            res.rows[0].values.update(dc_hi_first=first, dc_hi_last=last)
+            self.assertIsNone(RE.evidence_problem(res), (first, last))
+        # every stamp of every capture deck is checked, a Monte Carlo draw's that no table reads among them
+        for name, key in (("fe_intact", "r1m_hi"), ("fe_mc", "bd"), ("fe_mc", "hi"), ("fe_mc", "hd")):
+            res = capture_matrix(name)
+            res.rows[-1].values[f"{key}_first"] = 100.0
+            self.assertIn(f"contradictory stamps {key}_first", RE.evidence_problem(res))
+
+    def test_render_refuses_contradictory_stamps(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(RE, "THIS_DIR", Path(tmp)), \
+                redirect_stderr(StringIO()) as err:
+            res = capture_matrix("fe_idle")
+            res.rows[0].values.update(dc_hi_first=475.0, dc_hi_last=0.0, dc_mx=2.97)
+            root = Path(tmp) / "corners" / RECORD_ID
+            root.mkdir(parents=True)
+            (root / "run-provenance.json").write_text(json.dumps(
+                {**PROV, "decks": ["fe_idle"], "inputs": RE.DR.input_hashes(RE, None, ["fe_idle"])}))
+            with mock.patch.object(RE, "saved_results", return_value={"fe_idle": res}):
+                self.assertNotEqual(RE.render_only(RECORD_ID, None), 0)
+            self.assertIn("contradictory stamps dc_hi_first", err.getvalue())
+            self.assertFalse((Path(tmp) / "records").exists())
+            self.assertFalse((Path(tmp) / "netlist-snapshots").exists())
 
     def test_an_output_high_before_the_transition_is_counted_and_left_out_of_the_delay(self):
         def draw(n, bd, hi, hd):
@@ -976,6 +1054,49 @@ class CaptureRecord(unittest.TestCase):
                 self.assertEqual("The false-detect and blind-interval columns read `not run`" in record, not ran)
                 self.assertIn(f"take {M.MC_N} draws per line", record)
                 self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_mixed_record_keeps_the_capture_findings_and_convention(self):
+        """A capture deck beside #815 or signature decks is stated as it is in a record of its own."""
+        fe815, sig = list(M.FE815_DECKS), list(DECK_NAMES)
+        everything = [d.name for d in M.plan()]
+        for decks in (["fe_det", "fe_idle"], ["fe_det", "fe_mc"], ["fe_lat", "fe_intact", "fe_mc"],
+                      [*fe815, *M.CAPTURE_DECKS], [*sig, "fe_idle"], [*sig, "fe_mc"], everything):
+            with self.subTest(decks):
+                res = {n: capture_matrix(n) for n in decks if n not in sig}
+                res.update({n: r for n, r in results().items() if n in decks})
+                if "fe_idle" in decks:                          # one exception, at a named point
+                    bad = res["fe_idle"].rows[0]
+                    bad.values.update(stamped("fe_idle", "dc_hi", 10.0, 20.0), dc_mx=2.97)
+                prov = {**PROV, "decks": decks}
+                record = RENDER.render(RECORD_ID, res, prov, None)
+                convention, = (x for x in record.splitlines() if x.startswith("- **Statistical convention**"))
+                own = {n: res[n] for n in M.CAPTURE_DECKS if n in res}
+                for line in (*CAPTURE.conditions(own), *CAPTURE.findings(own)):
+                    self.assertIn(line, record)
+                if "fe_idle" in decks:
+                    self.assertIn("**1 asserted detects over 1800 cases**", record)
+                    self.assertIn(f"- {CAPTURE.point_label(CAPTURE.point(bad))}, dc: peak 2.97 V", record)
+                if "fe_mc" in decks:
+                    self.assertNotIn("no Monte Carlo.", convention)
+                    self.assertIn(f"{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target", convention)
+                    self.assertIn("The 7-of-7 fixed-draw target was not evaluated", convention)
+                else:
+                    self.assertIn("**`fe_mc` was not run**", convention)
+                    self.assertIn("### Not measured in this record", record)
+                for name in decks:
+                    self.assertEqual(record.count(f"**{name}**: "), 1, name)
+                self.assertEqual("it is not a complete run of `plan()`" in record,
+                                 bool(set(decks) & set(sig)) and decks != everything)
+                self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_record_without_a_capture_deck_keeps_its_convention(self):
+        fe = RENDER.render(RECORD_ID, {"fe_det": capture_matrix("fe_det")}, {**PROV, "decks": ["fe_det"]}, None)
+        self.assertIn("- **Statistical convention**: seven fixed draws of the assumed log-normal filament "
+                      "distribution, no Monte Carlo.\n", fe)
+        sig = RENDER.render(RECORD_ID, results(), PROV, None)
+        self.assertIn("- **Statistical convention**: no Monte Carlo. The filament is a fixed draw", sig)
+        for record in (fe, sig):
+            self.assertNotIn("Capture decks (#816)", record)
 
     def test_a_record_states_the_conditions_its_run_was_simulated_under(self):
         # A deferred run can predate the renderer: its saved options, not today's CAPTURE_OPTIONS, are the record's.

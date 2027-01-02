@@ -797,20 +797,29 @@ def stress_tables(res):
             table(["Corner", "Element", "OI-B peak [V]", "Time >6 V [ns]"], oib_phases)]
 
 
+def captured(prov: dict) -> list[str]:
+    """The capture decks (#816) among a record's decks."""
+    return [name for name in M.CAPTURE_DECKS if name in prov["decks"]]
+
+
 def render_front_end(rid, results, prov, note, supersedes):
     source = supersedes or rid
+    capture = captured(prov)
+    convention = "seven fixed draws of the assumed log-normal filament distribution, no Monte Carlo."
+    if capture:
+        convention = ("the #815 decks take seven fixed draws of the assumed log-normal filament distribution. "
+                      f"Capture decks (#816): {CAPTURE.convention(prov['decks'])}")
     out = [f"# Schematic breakdown detector — record `{rid}`", "",
            f"- **Record ID**: `{rid}`",
            f"- **Timestamp / author**: {rid[:15]} / {'Doctor' if supersedes else 'Builder'}.",
-           "- **Claim**: issue #815, part 3 of #783. Targets are from section 6 of "
-           "`spec/breakdown-detect-decision.md`.",
+           "- **Claim**: issue #815, part 3 of #783" + ("; issue #816, part 4, for the capture decks" if capture else "")
+           + ". Targets are from section 6 of `spec/breakdown-detect-decision.md`.",
            f"- **Netlist provenance**: schematic at `{prov['git_sha']}` "
            f"({'dirty' if prov['dirty'] else 'clean'} tree). Frozen DUTs in "
            f"`sim/breakdown-detect/netlist-snapshots/{source}.spice`.",
            "- **Links**: decks in `sim/breakdown-detect/benches.py`; raw fleet evidence in "
            f"`manifests/artifacts/breakdown-detect-{source}.manifest.json`.",
-           "- **Statistical convention**: seven fixed draws of the assumed log-normal filament "
-           "distribution, no Monte Carlo.",
+           f"- **Statistical convention**: {convention}",
            "- **Corner matrix run**: " + ", ".join(f"{name} {len(results[name].rows)} units" for name in prov["decks"]
                                                    if name in results and name in M.FE_DECKS) + ".",
            "- **Result**: each row below gives its target and marks measured misses at the corresponding corner.",
@@ -820,9 +829,11 @@ def render_front_end(rid, results, prov, note, supersedes):
     out += ["> Every number is conditional on the assumed breakdown model in "
             "`design/breakdown/breakdown_params.spice`. The seven fixed filament draws span "
             "−3σ through +3σ. These are schematic simulations.", ""]
-    for name in M.FE815_DECKS:
+    for name in (*M.FE815_DECKS, *capture):
         out += [deck_status(name, results), ""]
     out += front_end_sections(results)
+    if capture:
+        out += CAPTURE.sections(results)
     return "\n".join(out) + "\n"
 
 
@@ -944,6 +955,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     units, flagged = units_of(results)
     matrix_label = "Corner matrix planned" if any(r.matrix_problem() for r in results.values()) else "Corner matrix run"
     source_id = supersedes or rid
+    capture = captured(prov)
     out = [f"# sim/breakdown-detect record `{rid}`", "",
            "- **Record ID**: `" + rid + "`",
            "- **Claim**: issue #813, part 1 of 7 of the breakdown-detect front end (#783): what a detector "
@@ -957,10 +969,13 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
            "site (1,1) wrapped by `design/breakdown/cell_candidates_bd.spice`, which includes "
            "`design/netlists/cell_candidate1.spice`, the element and the parameter file). Working tree "
            f"{dirty} at run time, commit `{prov.get('git_sha', 'nogit')}`.",
-           "- **Statistical convention**: no Monte Carlo. The filament is a fixed draw of the assumed "
+           "- **Statistical convention**: " + ("" if "fe_mc" in capture else "no Monte Carlo. ")
+           + ("In the signature decks the" if capture else "The") + " filament is a fixed draw of the assumed "
            "log-normal at z = " + ", ".join(zs(z) for z in M.Z_SIGMAS) + " (rf = bd_rf_med * exp(bd_rf_sig * z): "
            + ", ".join(f"{ohms[t] / 1e3:.4g} kohm" for t in M.Z_TAGS)
-           + "). No copy integrates damage, so no count of programmed cells is made here.",
+           + "). No copy" + (" of them" if capture else "")
+           + " integrates damage, so no count of programmed cells is made here."
+           + (f" Capture decks (#816): {CAPTURE.convention(prov['decks'])}" if capture else ""),
            f"- **{matrix_label}**: " + corner_matrix(prov),
            "- **Result**: section 1 states what is read and the rules; section 2 the verdicts; sections 3 "
            "to 7 the readings. Every number is a reading of a saved report.",
@@ -984,7 +999,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
     out += ["", f"**{len(results)} deck(s), {units} simulated units, "
              + ("none carrying an engine diagnostic.**" if not flagged else
                 f"{flagged} carrying an engine diagnostic, each listed above.**")]
-    expected = set(DECKS + M.FE815_DECKS) if has_fe else set(DECKS)
+    expected = set(DECKS + (M.FE815_DECKS if has_fe else ()) + (M.CAPTURE_DECKS if capture else ()))
     if not complete or set(results) != expected or any(r.matrix_problem() for r in results.values()):
         out += ["", "This record covers the decks named above only; it is not a complete run of `plan()`."]
     out += measured(prov, params)
@@ -1040,7 +1055,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, complete: bool
                 "The preceding sections characterize the leg signature. The following decks attach the "
                 "schematic detector selected in #814 and use the targets in section 6 of "
                 "`spec/breakdown-detect-decision.md`.", "", *front_end_sections(results)]
-    if set(results).intersection(M.CAPTURE_DECKS):
+    if capture:
         out += ["", *CAPTURE.sections(results)]
     return "\n".join(out) + "\n"
 

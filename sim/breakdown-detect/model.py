@@ -160,29 +160,27 @@ FE_GMIN = 1e-12
 #: (`worker_max_workers` 8 on a 16-vCPU instance), and every job holds the same
 #: 32 vCPU reservation of the shared budget whatever its unit count, so on a
 #: full fleet the number of jobs, not their length, is what a campaign waits
-#: for. Measured on 2027-01-01 (runs 20270101-225759-0d98603 and
-#: 20270101-232944-874ddb4, both stopped; gmin and rshunt only): an fe_intact
-#: unit took 42 to 65 s (mean 56 s, 45 units, one job of 385 s) and an fe_idle
-#: unit 52 to 177 s (means 112 and 150 s over two jobs of 23 units, 371 to
-#: 384 s a job). At those rates fe_intact's 225 units are one job of about
-#: 26 min, and fe_idle's are three jobs of 75 units, about 23 min each at the
-#: slower mean: both leave the 3600 s ceiling a factor of 2 or more. The
-#: capture decks' solver options changed after these times were taken
-#: (`CAPTURE_OPTIONS`), so they are an estimate for the decks as committed.
+#: for. Measured on 2027-01-02 with the decks as committed: an fe_intact unit
+#: took 50 to 118 s (mean 66 s, run 20270102-002948-461c815, 225 units in one
+#: job of 1927 s) and an fe_idle unit 133 to 191 s (mean 167 s, run
+#: 20270101-235009-36f8414, three jobs of 75 units, 1593 to 1708 s). One
+#: fe_intact job is more than half the 3600 s ceiling, so it takes two, of at
+#: most 113 units and about 16 min; fe_idle keeps three. Both then leave the
+#: ceiling a factor of 2.
 #: fe_mc has no fleet unit time (one local unit passed); its sizing still
 #: assumes serial units: 45 settings x MC_N = 900 units a request, 8 jobs of at
 #: most 113 units. Changing MC_N changes that arithmetic.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 1, "fe_idle": 3, "fe_mc": 8}
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 2, "fe_idle": 3, "fe_mc": 8}
 #: Units a fleet job runs at once, and the measured mean seconds a unit above.
 JOB_WORKERS = 8
-CAPTURE_UNIT_S = {"fe_intact": 56.0, "fe_idle": 150.0}
+CAPTURE_UNIT_S = {"fe_intact": 66.0, "fe_idle": 167.0}
 #: The capture decks' shard jobs in flight per request. Launched together, a
 #: request's shards share one run-wide `capacity_wait_s` and the refused ones
 #: come back `lost_shard`, which is how both campaigns of 2026-12-29 ended
 #: (23 jobs at once, 736 vCPU, against a budget with 48 free). Under a cap
 #: below the shard count each shard waits on its own budget from the moment it
 #: starts launching, and the rest start as earlier ones finish. The cap binds
-#: fe_mc's 8 shards; fe_intact and fe_idle are now one and three jobs. klt lowers
+#: fe_mc's 8 shards; fe_intact and fe_idle are two and three jobs. klt lowers
 #: the Spot-interruption grace to 300 s under a cap; it is held at the uncapped
 #: 1800 s so a relaunched shard is still collected in the same session.
 #:
@@ -200,13 +198,14 @@ CAPTURE_BATCH = {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800, "capacit
 #: the same request without a message and does neither, so a shard whose turn
 #: comes after the first 600 s has no wait left and one refusal loses the deck.
 CAPTURE_KLT_MIN = (0, 10, 0)
-KLT_VERSION = re.compile(r"\b(\d+)\.(\d+)\.(\d+)(\.?(?:dev|a|b|rc)\d+)?")
+#: What a klt client answers to `--version`; another program's version is not one.
+KLT_VERSION = re.compile(r"klt (\d+)\.(\d+)\.(\d+)(\.?(?:dev|a|b|rc)\d+)?")
 
 
 def capture_client_problem(version: str) -> str | None:
     """Why the client behind this `klt --version` text cannot submit a capture deck; None when it can."""
     need = ".".join(map(str, CAPTURE_KLT_MIN))
-    found = KLT_VERSION.search(version)
+    found = KLT_VERSION.match(version)
     if found is None:
         return f"cannot read the klt client's version from {version!r}; the capture decks need klt {need} or later"
     release = tuple(int(x) for x in found.groups()[:3])

@@ -93,9 +93,10 @@ def sha256(path: Path) -> str:
 
 
 def klt_version(runner) -> str:
+    """What `klt --version` prints; "unknown" when the command fails."""
     try:
         return subprocess.run([*runner.M.BM.KLT_CMD, "--version"], capture_output=True, text=True,
-                              timeout=30).stdout.strip()
+                              timeout=30, check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return "unknown"
 
@@ -349,20 +350,42 @@ def submit(runner, deck, bdir: Path, suffix: str = "") -> tuple[str, str | None]
     return status, err
 
 
+def selected_decks(runner, only: str | None) -> list:
+    """The planned decks `--only` names, or the whole plan when the option is absent.
+
+    An option that names no deck (empty, or separators alone) is refused: read
+    as absent it would submit every deck.
+    """
+    plan = list(runner.M.plan())
+    if only is None:
+        return plan
+    names = {x.strip() for x in only.split(",")} - {""}
+    if not names:
+        raise ValueError(f"--only {only!r} names no deck")
+    unknown = names - {d.name for d in plan}
+    if unknown:
+        raise ValueError(f"unknown deck(s) {sorted(unknown)}")
+    return [d for d in plan if d.name in names]
+
+
 def run(runner, pdk, args, *extra) -> int:
+    """Stage, submit and read back the selected decks; write the record unless deferred.
+
+    A runner may supply a ``preflight(decks) -> int`` hook. It is called with
+    the very decks this run goes on to stage (on a resume, those already saved
+    too), before a run directory is made, and a nonzero return refuses the run.
+    """
     rid = args.resume or R.allocate_record_id(runner.THIS_DIR, runner.REPO_ROOT)
     root = runner.THIS_DIR / "corners" / rid
     record = runner.THIS_DIR / "records" / f"{rid}.md"
     if record.exists():
         print(f"ERROR: record {rid} already exists; start a new record", file=sys.stderr)
         return 2
-    only = {x for x in (args.only or "").split(",") if x}
-    plan = runner.M.plan()
-    unknown = only - {d.name for d in plan}
-    if unknown:
-        print(f"ERROR: unknown deck(s) {sorted(unknown)}", file=sys.stderr)
+    try:
+        decks = selected_decks(runner, args.only)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-    decks = [d for d in plan if not only or d.name in only]
     os.environ["PDK_ROOT"] = str(pdk.variant_dir.parent)   # stage the exact resolved model tree
     if args.resume:
         try:
@@ -371,13 +394,16 @@ def run(runner, pdk, args, *extra) -> int:
             if prov["pdk"] != {"variant": pdk.variant, "revision": pdk.revision}:
                 raise ValueError("PDK differs from the recorded PDK")
             names = recorded_decks(runner, prov)
-            if only - set(names):
+            if args.only is not None and any(d.name not in names for d in decks):
                 raise ValueError("requested deck is outside the recorded plan")
             decks = [d for d in decks if d.name in names]
         except (OSError, ValueError, KeyError) as exc:
             print(f"ERROR: cannot resume {rid}: {exc}", file=sys.stderr)
             return 2
-    else:
+    rc = runner.preflight(decks) if hasattr(runner, "preflight") else 0
+    if rc:
+        return rc
+    if not args.resume:
         root.mkdir(parents=True, exist_ok=False)
         R.write_once(root / "run-provenance.json", runner.provenance(pdk, *extra, decks))
     print(f"== record {rid}: {len(decks)} deck(s)")
@@ -426,7 +452,7 @@ def run(runner, pdk, args, *extra) -> int:
         return rc
     if args.defer:
         return rc          # the reports stay under corners/<rid>; --render and --publish finish the record
-    rc |= runner.finish(rid, args.note, complete=not only, pdk=pdk)
+    rc |= runner.finish(rid, args.note, complete=args.only is None, pdk=pdk)
     return rc
 
 

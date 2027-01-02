@@ -133,6 +133,11 @@ def evidence_problem(res) -> str | None:
             for node, axis in (("r_vdd", "vdd"), ("r_vpp", "vpp"), ("r_bl", "vpp")):
                 if abs(row.get(node) - row.supply[axis]) > 1e-5:
                     return f"{res.name} {M.setting(row)}: measured {node} differs from requested {axis}"
+        if res.name in M.CAPTURE_DECKS:
+            try:
+                RENDER.CAPTURE.check_stamps(row)
+            except ValueError as exc:
+                return str(exc)
     return None
 
 
@@ -242,22 +247,13 @@ def capture_client_ok() -> bool:
     return problem is None
 
 
-def submitted_decks(args) -> set[str]:
-    """The decks a run may submit: the named ones, else a resumed run's recorded ones, else the whole plan."""
-    if args.only:
-        return set(args.only.split(","))
-    if args.resume:
-        try:
-            return set(json.loads((THIS_DIR / "corners" / args.resume / "run-provenance.json").read_text())["decks"])
-        except (OSError, ValueError, KeyError):
-            return set()                 # DR.run refuses the unreadable run and says why
-    return {d.name for d in M.plan()}
+def preflight(decks) -> int:
+    """DR.run's check of the decks it is about to submit, before a run directory exists."""
+    return 3 if any(d.name in M.CAPTURE_DECKS for d in decks) and not capture_client_ok() else 0
 
 
 def run(pdk, args) -> int:
     """Stage, submit and read back the plan's decks; write and publish the record unless deferred."""
-    if submitted_decks(args).intersection(M.CAPTURE_DECKS) and not capture_client_ok():
-        return 3
     params = M.RPSM.breakdown_params()
     return DR.run(RUNNER, pdk, args, params)
 

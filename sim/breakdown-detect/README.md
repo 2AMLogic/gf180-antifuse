@@ -178,7 +178,9 @@ the record's tables mark each miss at its corner):
 Three more decks attach the same front end to the committed path. Their
 records are rendered by `capture.py`, which accepts any subset of the three:
 a record says which decks it ran and lists what the others would have
-measured under "Not measured in this record". Its "Run conditions" table gives
+measured under "Not measured in this record". A record that also holds
+signature or #815 decks carries the same findings, tables and statistical
+convention for its capture decks. Its "Run conditions" table gives
 each deck's process, temperature, `VDD` and pad voltage axes, read from the
 simulated units, and the solver options of its saved circuit body.
 
@@ -189,8 +191,10 @@ rely on `batch.capacity_retries` and, under `batch.max_concurrent_jobs`, on a
 capacity wait that starts with each shard's own launch. An older client, 0.9.2
 included, accepts the same request and does neither: a shard whose turn comes
 after the first 600 s has no wait left, and one refusal loses the deck. The
-runner checks the client before it creates a run directory or submits a
-capture deck, and so does `--check-env`. `--klt` names another client when the
+runner checks the client on the decks it is about to submit, before it creates
+a run directory, and so does `--check-env`; a command that fails, or does not
+answer `--version` as klt does, is refused. An `--only` that names no deck is
+an error, not the whole plan. `--klt` names another client when the
 one on `PATH` is older:
 
 ```sh
@@ -217,7 +221,9 @@ decks submitted together fail together. On a full fleet, run them apart.
 All three run over 5 process bundles x 3 temperatures x 3 `VDD` x 5 pad
 voltages with gmin 1e-12 S, rshunt 1e13 ohm, itl4 100 and abstol 1e-8 A.
 Times are stamps kept by unloaded B-sources, so a condition that never holds
-reads 0 and no measurement fails for want of an edge.
+reads 0 and no measurement fails for want of an edge. A first and a last stamp
+that no condition could leave (a first instant without a last one, or one
+outside the watched window) are refused before a record is written.
 
 ### Why the capture decks take the stress deck's solver options
 
@@ -300,26 +306,21 @@ detector.
 
 A fleet job runs eight units at a time and holds a 32 vCPU reservation of the
 shared budget whatever its unit count. When the budget is full, a campaign
-waits for admissions, not for simulation. Measured under the first options:
-an `fe_intact` unit took 42 to 65 s (mean 56 s) and an `fe_idle` unit 52 to
-177 s (job means 112 and 150 s). `fe_intact` is therefore one job of 225 units
-and `fe_idle` three of 75 (`model.FE_HOSTS`), each under half the 3600 s
-ceiling at those rates. `fe_mc` has never run on the fleet; it keeps eight
+waits for admissions, not for simulation. Measured with the decks as
+committed (`model.CAPTURE_UNIT_S`): `fe_idle` took 133 to 191 s a unit (mean
+167 s) and its three 75-unit jobs 1593 to 1708 s. `fe_intact` took 50 to 118 s
+a unit (mean 66 s) and its 225 units, then one job, 1927 s: inside the 3600 s
+ceiling, but not by a factor of two. It is therefore two jobs now, of at most
+113 units, and `fe_idle` stays at three (`model.FE_HOSTS`), each under half
+the ceiling at those rates. `fe_mc` has never run on the fleet; it keeps eight
 jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
 shard is asked for again in eight further passes.
-
-Under the options the decks now carry the units are slower than the rates the
-sizing used. `fe_idle` took 133 to 191 s a unit (mean 167 s) and its 75-unit
-jobs 1593 to 1708 s, under half the ceiling. The changed `fe_intact` took 50
-to 118 s a unit (mean 66 s) and its one 225-unit job 1927 s: inside the
-ceiling, but no longer with the factor of two `model.CAPTURE_UNIT_S` was sized
-for. Split it in two before it is run again.
 
 ### Capture records
 
 | Deck | Record | What it has |
 |---|---|---|
-| `fe_idle` | [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
+| `fe_idle` | [`20270102-013254-ee2da30`](records/20270102-013254-ee2da30.md), which adds the run conditions to [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) from the same published run and changes no reading | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
 | `fe_intact` | none | Three fleet runs, each with 8 or 9 units of 225 unconverged (above). No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
 | `fe_mc` | none | Never run on the fleet. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
 

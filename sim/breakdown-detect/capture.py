@@ -8,8 +8,10 @@ PVT point and pad voltage, what `spec/time-to-breakdown-decision.md` section
 A time comes from the stamps of benches.stamps: `<key>_last` is the latest
 instant [ns] a condition held, `<key>_first` is the window's end less the
 earliest. Both read 0 when it never held. A condition that first holds at the
-window's end also reads `<key>_first` = 0, so only `<key>_last`, which is an
-absolute time and never 0 inside a window, says whether it held.
+window's end also reads `<key>_first` = 0, with `<key>_last` at the window's
+end. Any other pair must put the first instant no later than the last, both
+inside the window; a pair that does not is no reading, and no record is
+written from it.
 
 stdlib only; imports model.py one-way.
 """
@@ -27,8 +29,12 @@ M = sys.modules.get("sim_bd_model") or load_module(THIS_DIR / "model.py", "sim_b
 
 CLK_NS = M.CLK * 1e9
 T0_NS = M.T0 * 1e9
-#: The window's end of each deck's stamps [ns, simulator time].
+#: The window of each deck's stamps [ns, simulator time]: benches.py watches fe_idle from its settled start.
+START_NS = {"fe_intact": T0_NS, "fe_idle": M.FQ_SETTLED_NS, "fe_mc": T0_NS}
 STOP_NS = {"fe_intact": T0_NS + M.FI_PULSE_NS, "fe_idle": T0_NS + M.FQ_WATCH_NS, "fe_mc": T0_NS + M.FM_PULSE_NS}
+
+#: The rounding allowed between two stamps of one instant [ns].
+STAMP_TOL_NS = 0.01
 
 
 def table(header: list[str], rows: list[list[str]]) -> list[str]:
@@ -37,11 +43,27 @@ def table(header: list[str], rows: list[list[str]]) -> list[str]:
 
 
 def held_ns(row, key: str) -> tuple[float, float] | None:
-    """The first and the last instant after PROG_EN [ns] the condition `key` held; None if it never did."""
+    """The first and the last instant after PROG_EN [ns] the condition `key` held; None if it never did.
+
+    Raises ValueError on a pair no condition can leave.
+    """
     first, last = row.get(f"{key}_first"), row.get(f"{key}_last")
-    if first is None or last is None or last <= 0:
+    if first is None or last is None or first == last == 0:
         return None
-    return STOP_NS[row.deck] - first - T0_NS, last - T0_NS
+    start, stop, begin = START_NS[row.deck], STOP_NS[row.deck], STOP_NS[row.deck] - first
+    if not (start - STAMP_TOL_NS <= begin <= last + STAMP_TOL_NS and last <= stop + STAMP_TOL_NS):
+        raise ValueError(f"{row.deck} {M.setting(row)}: contradictory stamps {key}_first = {first:g} and "
+                         f"{key}_last = {last:g}: first held at {begin:g} ns and last at {last:g} ns in a window "
+                         f"of {start:g} to {stop:g} ns")
+    return begin - T0_NS, last - T0_NS
+
+
+def check_stamps(row) -> None:
+    """Raise ValueError if any stamp pair of a unit is contradictory."""
+    suffix = "_last"
+    for name in sorted(row.required_names):
+        if name.endswith(suffix):
+            held_ns(row, name.removesuffix(suffix))
 
 
 def first_ns(row, key: str) -> float | None:
@@ -168,6 +190,28 @@ def intact_findings(intact) -> list[str]:
 SCOPE = {"fe_intact": "intact cell", "fe_idle": "idle pad", "fe_mc": "breakdown during the pulse"}
 
 
+def fixed_draws(decks) -> str:
+    """What the record says of the 7-of-7 target: no capture deck evaluates it."""
+    forced = "fe_det" in decks
+    return ("**The 7-of-7 fixed-draw target was not evaluated"
+            + (" on a cell that breaks down during the pulse" if forced else "")
+            + "**: `fe_mc` draws the filament at random and does not simulate the seven fixed draws (z = -3 .. +3) "
+            "of section 6." + (" `fe_det` holds those draws formed from the start." if forced else ""))
+
+
+def convention(decks) -> str:
+    """The statistical convention of the capture decks among a record's `decks`."""
+    if "fe_mc" not in decks:
+        return ("every deck of this record is deterministic, one simulated unit per PVT "
+                "point and pad voltage. A count is a count of units, and k of 1 at a point is not a rate. **`fe_mc` was "
+                "not run**: this record measures no detection efficiency and no delay from breakdown to `BD_DET` rising.")
+    return (f"`fe_mc` draws the breakdown-time quantile (uniform) and the filament "
+            f"(normal, in sigmas) by klt `monte_carlo`, {M.MC_N} draws per PVT point and pad voltage, one seed per "
+            f"process bundle from {M.MC_SEED}. **{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target**: "
+            f"its 95 % lower bound is about {100 * 0.05 ** (1 / M.MC_N):.0f} %. {fixed_draws(decks)}"
+            + (" The other decks are deterministic." if len(decks) > 1 else ""))
+
+
 def not_measured(results: dict) -> list[str]:
     """What a record without one of the capture decks leaves open."""
     out = []
@@ -184,8 +228,10 @@ def not_measured(results: dict) -> list[str]:
                 "sample would not demonstrate it either.",
                 "- For the same reason: no delay from the model's transition to `BD_DET` rising, and no "
                 "rupture-to-rise extremum.",
-                "- The 7-of-7 fixed-draw target was not evaluated. `fe_mc` draws the filament at random and would "
-                "not evaluate it either."]
+                "- The 7-of-7 fixed-draw target was not evaluated"
+                + (" on a cell that breaks down during the pulse; `fe_det` holds the seven draws formed from the start"
+                   if "fe_det" in results else "")
+                + ". `fe_mc` draws the filament at random and would not evaluate it either."]
     return ["### Not measured in this record", "", *out, ""] if out else []
 
 
@@ -377,20 +423,8 @@ def per_point_section(results: dict) -> list[str]:
 def render(rid: str, results: dict, prov: dict, note: str | None, supersedes: str | None,
            status: list[str]) -> str:
     source = supersedes or rid
-    ran_mc = "fe_mc" in prov["decks"]
     parts = [SCOPE[n] for n in M.CAPTURE_DECKS if n in prov["decks"]]
     scope = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
-    convention = (
-        f"- **Statistical convention**: `fe_mc` draws the breakdown-time quantile (uniform) and the filament "
-        f"(normal, in sigmas) by klt `monte_carlo`, {M.MC_N} draws per PVT point and pad voltage, one seed per "
-        f"process bundle from {M.MC_SEED}. **{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target**: "
-        "its 95 % lower bound is about "
-        f"{100 * 0.05 ** (1 / M.MC_N):.0f} %. **The 7-of-7 fixed-draw target was not evaluated**: `fe_mc` draws the "
-        "filament at random and does not simulate the seven fixed draws (z = -3 .. +3) of section 6."
-        + (" The other decks are deterministic." if len(parts) > 1 else "") if ran_mc else
-        "- **Statistical convention**: every deck of this record is deterministic, one simulated unit per PVT "
-        "point and pad voltage. A count is a count of units, and k of 1 at a point is not a rate. **`fe_mc` was "
-        "not run**: this record measures no detection efficiency and no delay from breakdown to `BD_DET` rising.")
     out = [f"# Breakdown detector: {scope} — record `{rid}`", "",
            f"- **Record ID**: `{rid}`",
            f"- **Timestamp / author**: {rid[:15]} / {'Doctor' if supersedes else 'Builder'}.",
@@ -401,7 +435,7 @@ def render(rid: str, results: dict, prov: dict, note: str | None, supersedes: st
            f"`sim/breakdown-detect/netlist-snapshots/{source}.spice`.",
            "- **Links**: decks in `sim/breakdown-detect/benches.py`; raw fleet evidence in "
            f"`manifests/artifacts/breakdown-detect-{source}.manifest.json`.",
-           convention,
+           f"- **Statistical convention**: {convention(prov['decks'])}",
            "- **Corner matrix run**: process, temperature, VDD and pad voltage of each deck are under \"Run "
            "conditions\" below, with its solver options.",
            f"- **Supersedes**: {supersedes or '(none)'}.", ""]
