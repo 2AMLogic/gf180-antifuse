@@ -236,6 +236,19 @@ transient: `typical` −40 °C (1) and 125 °C (2), `ff` 125 °C (1), `fs` 125 �
 (1), `sf` −40 °C (1), `ss` −40 °C (1) and 27 °C (1). In the `fs` bundle, the
 one measured under both settings, the aborts fell from 8 of 45 to 1 of 45.
 
+**The options do not move the readings, on the units that can be compared.**
+37 `fs` units of `fe_intact` passed under both settings. Between the two, the
+first and last instants `BD_DET` reads high differ by at most 0.018 ns, the
+output levels by at most 0.18 mV and the ballast drop at the pulse's end by
+0.2 µV, and no copy changes between asserting and never asserting. This is
+one bundle of one deck, from runs without a record: a control on the solver
+setting, not a result about the detector.
+
+`fe_intact` has since been changed once more, alone among the decks: it takes
+`VDDH_I` as the same `VDD + VPP` from two stacked linear sources behind 1 Ω
+(the impedance `BPEN` already has) in place of the B-source whose branch the
+seven aborts named, and the stress deck's C-infinity 10 ps `PROG_EN` edges.
+
 ### Sizing on a full fleet
 
 A fleet job runs eight units at a time and holds a 32 vCPU reservation of the
