@@ -299,55 +299,68 @@ solver failed at.
 
 **What the collapse is (2027-01-02, local reproduction).** One of the nine
 units, `fs / 125 C, VDD 3.30 V, VPP 9.65 V`, was run alone with the committed
-deck (ngspice 47, 20 ps steps, 600 ns). It aborts the same way: `timestep too
-small; time = 3.60345e-07 s, timestep = 2.5e-23: trouble with node
-"ecsel1#branch"`. A dump of every node to the abort shows a quiet circuit: the
-intact copy's `BD_DET` fell at 219 ns, the 1 Mohm copy's at 227 ns, the hold
-timers are discharging at 22 uV/ns, and every step is the full 20 ps. What is
-not quiet is a current that no reading uses: each unselected-column cell's
-`cap_nmos_03v3` branch (`xc_1_2.xc1.vcurrmeasc_moscap#branch`) carries 0.2 to
-1 A that alternates in sign every step from the `PROG_EN` edge on and never
-decays, while its own node voltage holds to 1 uV. That is the trapezoidal
-ring: the integrator's memory of the edge, sustained because a floating
-column has no damping (gmin 1e-12 S against 0.2 fF is a 2 us time constant).
-The collapse begins at the first step-size cut the circuit meets (at 552.12 ns
-here, 360 ns under klt, 273 ns under `method=gear`, a different point each
-time): the cut is not recovered from, the step falls by 8 each try and the
-run ends within five steps. The branch ngspice names is where the step
-collapses, not its cause; the cause is the ring on the floating cells, and it
-is met whenever a cut lands.
+deck (ngspice 47, 20 ps steps, 600 ns) and a dump of every node. It aborts the
+same way (`timestep too small; time = 5.52e-07 s, timestep = 2.5e-23: trouble
+with node "v.xc_in_1_2.xc1.vcurrmeasc_moscap#branch"`), and the dump shows
+why. The circuit is quiet: the intact copy's `BD_DET` fell at 219 ns, the hold
+timers discharge at 22 uV/ns, every step is the full 20 ps. What is not quiet
+are the currents that flow only into a capacitance. From the `PROG_EN` edge on
+each of them carries the trapezoidal ring, an alternating current that never
+decays: 0.2 to 1 A in the floating unselected-column cells' `cap_nmos_03v3`
+branches, 20 uA in the `READ_EN` source, 5 uA in the front ends' `VDD`
+ammeters, while the voltages they belong to hold to 1 uV. A floating node has
+no damping (gmin 1e-12 S against 0.2 fF is a 2 us time constant), so the
+integrator's memory of the edge stays. At a steady step it is harmless: the
+predictor forecasts an alternating sequence exactly. Then at 452.12 ns, for a
+reason the dump cannot show (the rejected steps are not saved), the step is
+cut, and the cut is what kills the run: a step-size change rescales the ring
+currents by the whole of their amplitude, 0.17 A to 1.5 mA here, which is
+1000 times their truncation tolerance. Every later attempt to grow the step
+fails on them again, the step falls by 8 each try, and the run ends within
+five steps. The branch ngspice names is where the step collapses, not its
+cause; the cause is the ring, and it is met whenever a cut lands, at a
+different point each run (552 ns here, 360 ns under klt, 273 ns under
+`method=gear`).
 
 **What was tried, on eleven units in all** (the reproduced unit, `typical /
-125 C, VDD 2.97 V, VPP 9.85 V`, which aborts under the 10 aF shunt, and nine
-others across the five bundles and three temperatures):
+125 C, VDD 2.97 V, VPP 9.85 V`, and nine others across the five bundles and
+three temperatures):
 
 | Change to `rshunt=1e13 itl4=100 abstol=1e-8` | Converged | The reproduced unit's intact copy | Local run |
 |---|---|---|---|
-| nothing (the committed deck) | no, 552 ns | first high 15.24 ns, last high 218.80 ns before the abort | 103 s |
-| `method=gear` | no, 273 ns | | 63 s |
-| `cshunt=1e-17` (10 aF) | 10 of 11; `typical / 125 C, VDD 2.97 V` aborted at 505 ns | 15.24 and 218.85 ns | 85 to 228 s |
+| nothing (the committed deck) | no, 452 ns | first high 15.24 ns, last high 218.80 ns before the abort | 103 s |
+| `method=gear` | no, 173 ns | | 63 s |
+| `cshunt=1e-17` (10 aF) | 10 of 11; `typical / 125 C, VDD 2.97 V` aborted at 405 ns | 15.24 and 218.85 ns | 85 to 228 s |
 | `cshunt=1e-15` (1 fF) | 2 of 2 | 15.70 and 223.17 ns | 124 s |
 | `abstol=1e-6` | 2 of 2 | 16.83 and 204.15 ns | 72 s |
-| `rshunt=1e9` (1 GOhm) | **8 of 8**, every step the full 20 ps | 16.84 and 203.78 ns | 64 to 72 s |
+| `rshunt=1e9` (1 GOhm) | 8 of 8 local, then **5 of 112 on the fleet** (run `20270102-042214-5356cfa`, stopped) | 16.84 and 203.78 ns | 64 to 72 s |
+| `rshunt=1e9 trtol=1e5` | 2 of 2, the full 20 ps step throughout | 16.84 and 203.78 ns | 108 s |
+| `rshunt=1e13 trtol=1e4` | 2 of 2 | 16.84 and 204.10 ns | 106 s |
 
-`rshunt=1e9` is adopted: a 1 GOhm path to ground on every node is 10 nA at
-the 9.85 V pin, the order of a junction leakage at 125 C, and against the
-front end's own impedances (the 2 Mohm chains, the 470 kohm and 500 kohm
-timers) it is a 0.1 % load. It ends the ring by giving the floating cells a
-damping conductance (1e-9 S against 0.2 fF is 200 ns, against 0.03 fF is
-30 ns).
+A conductance to ground does not end the ring (`rshunt=1e9`: every local unit
+converged, then the fleet lost 5 of 112 to the same message at 330 to 450 ns,
+among them the reproduced unit). A shunt capacitance does not either. What
+ends it is `trtol`: the truncation tolerance of those currents lifted above
+their own amplitude, so that a cut is recovered from. The step was already at
+its 20 ps ceiling through the whole quiet pulse, so nothing is given up: the
+converged settings read the reproduced unit's first and last high at 16.8 and
+204 ns whichever of `rshunt=1e9`, `abstol=1e-6` or `trtol=1e4` ends the cuts.
+`rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5` is adopted for `fe_intact` and
+`fe_mc` (1 GOhm to ground is 10 nA at the pin, the order of a junction
+leakage at 125 C, and 0.1 % against the front end's own 470 kohm to 2 Mohm
+impedances).
 
-**The instants are solver-sensitive at the 10 % level; the verdicts are not.**
-Two independent settings that both converge, `rshunt=1e9` and `abstol=1e-6`,
-read the reproduced unit's first and last high at 16.8 and 204 ns against the
-15.2 and 219 ns of the ring-laden runs. The blank release (a 470 kohm timer)
-and the comparator's recovery from the line-charging transient move by 1.6
-and 15 ns between them. Every reading of these decks is to be read with that
-spread: a difference under 10 % between two instants is not a finding. What
-does not move: the intact cell asserts at every unit under every setting,
-and its last high is over 200 ns after `PROG_EN` under every setting, against
-the 30 ns target. This control is one unit of one deck at three settings; it
-is a statement about the solver, not a result about the detector.
+**The instants are solver-sensitive at the 10 % level; the verdicts are
+not.** The ring-laden runs that run 450 ns before collapsing read the
+reproduced unit's first and last high at 15.2 and 219 ns; every setting that
+converges cleanly, by three different routes, reads 16.8 and 204 ns. The blank
+release (a 470 kohm timer) and the comparator's recovery from the line-charging
+transient move by 1.6 and 15 ns between them. Every reading of these decks is
+to be read with that spread: a difference under 10 % between two instants is
+not a finding. What does not move: the intact cell asserts at every unit
+under every setting, and its last high is over 200 ns after `PROG_EN` under
+every setting, against the 30 ns target. This control is a statement about
+the solver, not a result about the detector.
 
 **`fe_mc`'s pulse is 500 ns, as `fe_intact`'s.** As first committed it was
 200 ns. The intact cell's `BD_DET` is high from 16 to 31 ns after `PROG_EN`
