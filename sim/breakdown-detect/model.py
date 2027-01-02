@@ -294,9 +294,9 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: options") shows the collapse: with rshunt = 1e13 an unselected-column cell's
 #: floating `cap_nmos_03v3` branch carries a trapezoidal-ring current of 0.2 to 1 A
 #: that alternates every step and never decays, and the first step-size cut it
-#: meets is not recovered from. A 10 aF cshunt (1e-17 F) left 1 of 9 local units
+#: meets is not recovered from. A 10 aF cshunt (1e-17 F) left 1 of 11 local units
 #: aborting; rshunt = 1e9 ohm, 1 GOmega to ground on every node (10 nA at the
-#: 9.85 V pin, the order of a junction leakage at 125 C), converged all 9, each
+#: 9.85 V pin, the order of a junction leakage at 125 C), converged 8 of 8, each
 #: at the full 20 ps step, in two thirds of the time. It moves the instants: on
 #: fs / 125 C, VDD 3.30 V, VPP 9.65 V the intact copy's first and last high read
 #: 16.84 and 203.78 ns against 15.24 and 218.80 ns under rshunt = 1e13 (a run

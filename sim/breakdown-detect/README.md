@@ -216,10 +216,13 @@ decks submitted together fail together. On a full fleet, run them apart.
 |---|---|---|
 | `fe_intact` | `PROG_EN` high for 500 ns; the intact cell, and the intact cell beside a 10 kohm, 81.7 kohm or 1 Mohm resistor from its bit line to its plate line | the first and last instant `BD_DET` reads high, and its level over the last 50 ns |
 | `fe_idle` | `PROG_EN` low; the pad at its DC level, or ramping from 0 in the pin rise times of `sim/run3-pad-source-cell` (10 ps .. 5 ns) | any instant `BD_DET` reads high |
-| `fe_mc` | one copy, the cell integrating damage (`dyn=1`), 200 ns of pulse; klt `monte_carlo` draws the breakdown-time quantile and the filament, one request per process bundle | the transition instant, whether `BD_DET` is high after it, and the delay |
+| `fe_mc` | one copy, the cell integrating damage (`dyn=1`), 500 ns of pulse, the length of `fe_intact`'s; klt `monte_carlo` draws the breakdown-time quantile and the filament, one request per process bundle | the transition instant, whether `BD_DET` is high after it and at the pulse's end, the ballast drop reaching the nominal trip point behind the rupture, the comparator at the pulse's end, and the delays |
 
 All three run over 5 process bundles x 3 temperatures x 3 `VDD` x 5 pad
-voltages with gmin 1e-12 S, rshunt 1e13 ohm, itl4 100 and abstol 1e-8 A.
+voltages with gmin 1e-12 S, itl4 100 and abstol 1e-8 A. `fe_idle` was published
+with rshunt 1e13 ohm (record `20270102-013254-ee2da30`); `fe_intact` and
+`fe_mc` run with rshunt 1e9 ohm, 1 GOhm to ground on every node, for the reason
+measured below.
 Times are stamps kept by unloaded B-sources, so a condition that never holds
 reads 0 and no measurement fails for want of an edge. A first and a last stamp
 that no condition could leave (a first instant without a last one, or one
@@ -294,6 +297,73 @@ The 216 units that passed are not evidence (no record, no manifest), and they
 are not a sample of the matrix: the nine missing points are the ones the
 solver failed at.
 
+**What the collapse is (2027-01-02, local reproduction).** One of the nine
+units, `fs / 125 C, VDD 3.30 V, VPP 9.65 V`, was run alone with the committed
+deck (ngspice 47, 20 ps steps, 600 ns). It aborts the same way: `timestep too
+small; time = 3.60345e-07 s, timestep = 2.5e-23: trouble with node
+"ecsel1#branch"`. A dump of every node to the abort shows a quiet circuit: the
+intact copy's `BD_DET` fell at 219 ns, the 1 Mohm copy's at 227 ns, the hold
+timers are discharging at 22 uV/ns, and every step is the full 20 ps. What is
+not quiet is a current that no reading uses: each unselected-column cell's
+`cap_nmos_03v3` branch (`xc_1_2.xc1.vcurrmeasc_moscap#branch`) carries 0.2 to
+1 A that alternates in sign every step from the `PROG_EN` edge on and never
+decays, while its own node voltage holds to 1 uV. That is the trapezoidal
+ring: the integrator's memory of the edge, sustained because a floating
+column has no damping (gmin 1e-12 S against 0.2 fF is a 2 us time constant).
+The collapse begins at the first step-size cut the circuit meets (at 552.12 ns
+here, 360 ns under klt, 273 ns under `method=gear`, a different point each
+time): the cut is not recovered from, the step falls by 8 each try and the
+run ends within five steps. The branch ngspice names is where the step
+collapses, not its cause; the cause is the ring on the floating cells, and it
+is met whenever a cut lands.
+
+**What was tried, on eleven units in all** (the reproduced unit, `typical /
+125 C, VDD 2.97 V, VPP 9.85 V`, which aborts under the 10 aF shunt, and nine
+others across the five bundles and three temperatures):
+
+| Change to `rshunt=1e13 itl4=100 abstol=1e-8` | Converged | The reproduced unit's intact copy | Local run |
+|---|---|---|---|
+| nothing (the committed deck) | no, 552 ns | first high 15.24 ns, last high 218.80 ns before the abort | 103 s |
+| `method=gear` | no, 273 ns | | 63 s |
+| `cshunt=1e-17` (10 aF) | 10 of 11; `typical / 125 C, VDD 2.97 V` aborted at 505 ns | 15.24 and 218.85 ns | 85 to 228 s |
+| `cshunt=1e-15` (1 fF) | 2 of 2 | 15.70 and 223.17 ns | 124 s |
+| `abstol=1e-6` | 2 of 2 | 16.83 and 204.15 ns | 72 s |
+| `rshunt=1e9` (1 GOhm) | **8 of 8**, every step the full 20 ps | 16.84 and 203.78 ns | 64 to 72 s |
+
+`rshunt=1e9` is adopted: a 1 GOhm path to ground on every node is 10 nA at
+the 9.85 V pin, the order of a junction leakage at 125 C, and against the
+front end's own impedances (the 2 Mohm chains, the 470 kohm and 500 kohm
+timers) it is a 0.1 % load. It ends the ring by giving the floating cells a
+damping conductance (1e-9 S against 0.2 fF is 200 ns, against 0.03 fF is
+30 ns).
+
+**The instants are solver-sensitive at the 10 % level; the verdicts are not.**
+Two independent settings that both converge, `rshunt=1e9` and `abstol=1e-6`,
+read the reproduced unit's first and last high at 16.8 and 204 ns against the
+15.2 and 219 ns of the ring-laden runs. The blank release (a 470 kohm timer)
+and the comparator's recovery from the line-charging transient move by 1.6
+and 15 ns between them. Every reading of these decks is to be read with that
+spread: a difference under 10 % between two instants is not a finding. What
+does not move: the intact cell asserts at every unit under every setting,
+and its last high is over 200 ns after `PROG_EN` under every setting, against
+the 30 ns target. This control is one unit of one deck at three settings; it
+is a statement about the solver, not a result about the detector.
+
+**`fe_mc`'s pulse is 500 ns, as `fe_intact`'s.** As first committed it was
+200 ns. The intact cell's `BD_DET` is high from 16 to 31 ns after `PROG_EN`
+until 204 to 369 ns after it (above), so the whole of a 200 ns pulse lies
+inside that window: a high output in `fe_mc` would have separated nothing.
+Through 500 ns the intact copy reads low at every unit (its hold timer has run
+out by 369 ns at the latest of the eight run under rshunt 1e9), so `BD_DET` still high at the end of
+the `fe_mc` pulse is the filament's. The deck also stamps the ballast drop
+reaching the nominal trip point (0.30 V) behind the rupture: the line's own
+charging carries the drop through 0.30 V at 0.26 ns, before any rupture, so a
+crossing is the filament's only behind the rupture. One local unit
+(`typical / 27 C, VDD 3.30 V, VPP 9.65 V`, under `cshunt=1e-17`) shows what
+the assumed model does: the rupture at 4.35 ns after `PROG_EN`, inside the
+blind interval, the output rising at 23.3 ns with the blank release and
+holding to 500 ns, the comparator tripped at the end, the ballast drop 3.57 V.
+
 208 units passed in both that run and the one before it. Between the B-source
 and the linear sources, the first and last instants `BD_DET` reads high differ
 by at most 0.033 ns, the output levels by at most 0.35 mV and the ballast drop
@@ -312,9 +382,12 @@ committed (`model.CAPTURE_UNIT_S`): `fe_idle` took 133 to 191 s a unit (mean
 a unit (mean 66 s) and its 225 units, then one job, 1927 s: inside the 3600 s
 ceiling, but not by a factor of two. It is therefore two jobs now, of at most
 113 units, and `fe_idle` stays at three (`model.FE_HOSTS`), each under half
-the ceiling at those rates. `fe_mc` has never run on the fleet; it keeps eight
+the ceiling at those rates. `fe_mc` has no fleet record yet; it keeps eight
 jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
-shard is asked for again in eight further passes.
+shard is asked for again in eight further passes. A local `fe_intact` unit
+under rshunt 1e9 took 64 to 72 s single-threaded against 85 to 228 s under
+rshunt 1e13 with the ring cutting its steps; a local `fe_mc` unit, one copy
+through 600 ns, about the same.
 
 ### Capture records
 
