@@ -445,6 +445,20 @@ class Decks(unittest.TestCase):
             self.assertIn(DECKS.VDDH_RIDE + "\n", self.body(name), name)
         self.assertIn("RFLT_R10K bl_r10k_1 pl_r10k_1 1.000000e+04", intact)
         self.assertNotIn("RFLT_IN", intact)
+        # one ideal source per copy for the select lines, VDDL, READ_EN and PROG_EN: the same voltages,
+        # no branch current summing four copies' gate loads (three of four fleet aborts named `ECSEL1`)
+        for tag, _ohms in M.FAULTS:
+            u = tag.upper()
+            for line in (f"ECSEL1_{u} csel1_{u} 0 vddl_{u} 0 1", f"EVDDL_{u} vddl_{u} 0 vdd 0 1",
+                         f"VREAD_{u} read_en_{u} 0 DC 0", f"RPEN_{u} prog_en_s_{u} prog_en_{u} 1",
+                         f"XLEG_{u} prog_en_{u} read_en_{u} vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg",
+                         f"XFE_{u} prog_en_{u} top_{tag} bot_{tag} vddf_{tag} 0 det_{tag} bd_detect"):
+                self.assertEqual(intact.count(line + "\n"), 1, line)
+        for shared in ("ECSEL1 ", "EVDDL ", "VREAD ", "RPEN ", "BPEN "):
+            self.assertNotIn("\n" + shared, intact, shared)
+        self.assertIn("VDD vdd 0 DC", intact)                      # the swept levels stay one source each
+        self.assertIn("VPP vpp_pad 0 DC", intact)
+        self.assertIn("EVDDL vddl 0 vdd 0 1\n", mc)                # the one-copy decks keep the shared set
         self.assertNotIn("dyn=1", intact)
         self.assertIn("VPEN prog_en 0 DC 0", idle)
         self.assertNotIn("BPEN", idle)
