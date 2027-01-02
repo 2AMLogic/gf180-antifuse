@@ -283,25 +283,56 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 
 
 # The capture decks (#816)
-#: Their solver options, beside the front end's gmin: those of the published
-#: `fe_stress` deck (record 20261212-044106-664e2b0, 135 of 135 units). With
-#: `rshunt=1e13` alone, 24 of the 137 units the fleet ran on 2027-01-01 aborted
-#: with "timestep too small": 8 of 45 fe_intact units (all `fs`, seven at 125 C
-#: and one at 27 C; seven on the `VDDH` source's branch, one on an unselected
-#: cell's `cap_nmos_03v3` branch) and 16 of 92 fe_idle units (11 at -40 C and 5
-#: at 27 C, every one on an unselected cell's `cap_nmos_03v3` branch of the
-#: 5 ns ramp copy). Those are the two collapses `fe_stress` met at -40 C and
-#: 125 C. Under these options 217 of 225 fe_intact units passed and 8 still
-#: aborted (run 20270101-235003-36f8414): fewer, not none. abstol = 1e-8 A is
-#: a convergence tolerance, not a verified error bound: do not read a current
-#: of these decks below 10 nA.
-CAPTURE_OPTIONS = "rshunt=1e13 itl4=100 abstol=1e-8"
+#: Their solver options, beside the front end's gmin: the stress deck's itl4 and
+#: abstol (record 20261212-044106-664e2b0, 135 of 135 units), rshunt = 1e9 ohm
+#: and trtol = 1e5. With rshunt = 1e13 alone, 24 of the 137 units the fleet ran
+#: on 2027-01-01 aborted with "timestep too small"; under the stress deck's three
+#: options 217 of 225 fe_intact units passed and 8 still aborted (run
+#: 20270101-235003-36f8414), 216 of 225 after the VDDH source change (run
+#: 20270102-002948-461c815): fewer, never none, and the units moved between runs.
+#: The local reproduction of 2027-01-02 (README, "Why the capture decks take the
+#: stress deck's solver options") names it: from the PROG_EN edge on, every
+#: current that flows only into a capacitance carries the trapezoidal ring, an
+#: alternating current that never decays (0.2 to 1 A in the floating cells'
+#: `cap_nmos_03v3` branches, 20 uA in the READ_EN source), harmless at a steady
+#: step. The first step-size cut the circuit meets, for any reason, changes
+#: those currents by their whole amplitude, which is 1000 times their
+#: truncation tolerance: every attempt to grow the step fails again and the run
+#: ends within a few steps. rshunt = 1e9 alone converged 8 of 8 local units and
+#: then lost 5 of 112 on the fleet (run 20270102-042214-5356cfa, stopped): the
+#: ring is not damped by a conductance to ground, only the trigger moved.
+#: trtol = 1e5 (the default is 7) lifts the truncation tolerance of those
+#: currents above their own amplitude; with it the fleet still lost 4 of 225
+#: (run 20270102-045807-016003e, mostly -40 C, 22,000 rows to the abort: a
+#: Newton iteration that does not converge, on the same currents), and 1 of 113
+#: with every copy given its own ideal select, VDDL, READ_EN and PROG_EN sources
+#: (run 20270102-052306-eb7751f, on the 1 Mohm copy's own `ecsel1_r1m` branch).
+#: One copy to a unit (`fe_mc`) was seen to abort on 0 of 4,500 fleet units of
+#: an unpublished run without trtol (20270102-042350-5356cfa). The decks are
+#: committed with the options of run 20270102-052306-eb7751f; `fe_intact`
+#: remains unproven on the fleet and its next run should try one copy to a unit (README). abstol = 1e-8
+#: A is a convergence tolerance, not a verified error bound: do not read a
+#: current of these decks below 10 nA.
+CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
 FQ_WATCH_NS = 500.0                 # fe_idle: watched for this long after the pad ramp starts
-FM_PULSE_NS = 200.0                 # fe_mc: the watched pulse, 4 clk, past the blank release of #815 (at most 35 ns)
+#: fe_mc's watched pulse: the length of `fe_intact`'s. As first committed it
+#: was 200 ns, 4 clk, and the `fe_intact` preview of 2027-01-01 showed the
+#: intact cell's `BD_DET` high from 15 to 35 ns until 203 to 379 ns after
+#: `PROG_EN` at every converged unit: the whole 200 ns pulse lies inside that
+#: window, so a high output in `fe_mc` would not have separated a breakdown
+#: from the intact cell's own transient. At 500 ns the intact cell read low at
+#: every unit of that preview, which is not on record: `fe_intact` is the
+#: control that decides, per point, whether the level at the pulse's end is the
+#: filament's.
+FM_PULSE_NS = FI_PULSE_NS
 MC_N = 20                           # fe_mc: draws per PVT point and pad voltage
 MC_SEED = 20261229
+#: fe_mc's trip crossing: the ballast drop reaching the nominal trip point of
+#: the decision record, section 6 (0.30 V), not the comparator's own, which
+#: differs by corner: times read from it are a proxy for that section's latency.
+MC_TRIP_V = TRIP_NOMINAL_V
 #: fe_intact's copies: the intact cell, and the intact cell beside a resistor across it
 #: (the filament median, the +3-sigma filament, and one far above the trip point's range).
 FAULTS = (("in", None), ("r10k", 1.0e4), ("r82k", 8.17e4), ("r1m", 1.0e6))
@@ -715,13 +746,17 @@ FE_STRESS_NAMES = frozenset(
      *(f"oib_{k}_s_{ttag(t)}" for k in RES_ELEMENTS for t in FS_SAMPLE_NS),
      "vddf_max", "pen_max"))
 STAMPS = ("last", "first")
+#: fe_mc's stamps: `bd` the model's state crossing 0.5 (the rupture), `hi` the output high, `hd` the output
+#: high after the rupture, `tr` the ballast drop at the nominal trip point, `ht` the output high after it.
+MC_STAMPS = ("bd", "hi", "hd", "tr", "ht")
 FE_INTACT_NAMES = frozenset(
     f"{tag}_{n}" for tag, _ in FAULTS
-    for n in ("pre_mx", "mx_after", "mx_end", "mn_end", "dbal_end", *(f"hi_{s}" for s in STAMPS)))
+    for n in ("pre_mx", "mx_after", "mx_end", "mn_end", "det_end", "dbal_end", *(f"hi_{s}" for s in STAMPS)))
 FE_IDLE_NAMES = frozenset(
     f"{tag}_{n}" for tag, _ in IDLE_RAMPS for n in ("mx", "vpp_end", "rbt_end", *(f"hi_{s}" for s in STAMPS)))
 FE_MC_NAMES = frozenset(
-    ("pre_mx", "det_end", "st_end", "ubd", "zrf", *(f"{k}_{s}" for k in ("bd", "hi", "hd") for s in STAMPS)))
+    ("pre_mx", "det_end", "cmp_end", "dbal_end", "st_end", "ubd", "zrf",
+     *(f"{k}_{s}" for k in MC_STAMPS for s in STAMPS)))
 EXPECTED_NAMES = {"fe_intact": FE_INTACT_NAMES, "fe_idle": FE_IDLE_NAMES, "fe_mc": FE_MC_NAMES,
                   "sig": MEASUREMENT_NAMES, "fe_det": FE_DET_NAMES, "fe_lat": FE_LAT_NAMES, "fe_stress": FE_STRESS_NAMES}
 

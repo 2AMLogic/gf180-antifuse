@@ -86,15 +86,23 @@ def header(pdk, body_dir: Path, title: str, fe: bool = False) -> str:
 VDDH_RIDE = "BVDDH vddh 0 V = 'v(vdd) + v(vpp_pad)'"
 
 
+def levels(L: list[str]) -> None:
+    """The swept levels only: VDD at its nominal for the uic start (klt alters it per corner), the pad
+    on the ladder's first voltage (klt alters it per corner), `VDDH_I` riding on the pad."""
+    L += [f"VDD vdd 0 DC {M.VDD_NOM:g}", f"VPP vpp_pad 0 DC {M.PAD_V[0]:g}", VDDH_RIDE]
+
+
+def selects(L: list[str], own: str = "") -> None:
+    """The select and read levels, `READ_EN` low: one set, or one set per copy under the suffix ``own``."""
+    L += [f"EVDDL{own} vddl{own} 0 vdd 0 1", f"VREAD{own} read_en{own} 0 DC 0",
+          f"VRSEL0{own} rsel0{own} 0 DC 0", f"ERSEL1{own} rsel1{own} 0 vddl{own} 0 1", f"VRSEL2{own} rsel2{own} 0 DC 0",
+          f"VCSEL0{own} csel0{own} 0 DC 0", f"ECSEL1{own} csel1{own} 0 vddl{own} 0 1", f"VCSEL2{own} csel2{own} 0 DC 0"]
+
+
 def supplies(L: list[str]) -> None:
-    """The bench's DC levels: VDD at its nominal for the uic start (klt alters it per corner), the pad
-    on the ladder's first voltage (klt alters it per corner), `VDDH_I` riding on the pad, `READ_EN` low."""
-    L += [f"VDD vdd 0 DC {M.VDD_NOM:g}", "EVDDL vddl 0 vdd 0 1",
-          f"VPP vpp_pad 0 DC {M.PAD_V[0]:g}",
-          VDDH_RIDE,
-          "VREAD read_en 0 DC 0",
-          "VRSEL0 rsel0 0 DC 0", "ERSEL1 rsel1 0 vddl 0 1", "VRSEL2 rsel2 0 DC 0",
-          "VCSEL0 csel0 0 DC 0", "ECSEL1 csel1 0 vddl 0 1", "VCSEL2 csel2 0 DC 0"]
+    """The bench's DC levels: `levels`, `VDDL` and the select lines in one set, `READ_EN` low."""
+    levels(L)
+    selects(L)
 
 
 def find(meas: list[dict], name: str, quantity: str, at: float, unit: str = "V") -> None:
@@ -140,22 +148,24 @@ def wrapped_cell(formed: bool, z: float | None) -> str:
 
 
 def path(L: list[str], orient: str, tag: str, cell11: str | None, pad: str = "vpp_pad",
-         vddh: str = "vddh") -> None:
+         vddh: str = "vddh", own: str = "") -> None:
     """One copy of the committed path, as wired: the pad ammeter, the program leg (its RB_TOP
     tap on `rbt_<tag>`), the `ls_hv06` / `pg_n06` selectors and the nine cells at the drawn
     geometry, site (1,1) the cell `cell11` names (the breakdown-augmented cell in its state
-    when given, else the stock model). The leg's output is on `line_<tag>`."""
+    when given, else the stock model). The leg's output is on `line_<tag>`. ``own`` suffixes the
+    select, `VDDL`, `PROG_EN` and `READ_EN` nets: an ideal source per copy where copies share
+    one otherwise, the same voltages and another matrix."""
     u = tag.upper()
     blg, plg = (f"line_{tag}", "0") if orient == "bl" else ("0", f"line_{tag}")
     geo = M.RPSM.drawn_geometry()
     width = M.RPSM.access_widths()["drawn"]
     L += [f"VAMM_{u} {pad} vpp_{tag} 0 DC 0",
-          f"XLEG_{u} prog_en read_en vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg",
+          f"XLEG_{u} prog_en{own} read_en{own} vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg",
           f"VLEG_{u} blg_{tag} line_{tag} 0 DC 0"]
     for i in range(3):
-        L += [f"XLC_{u}_{i} csel{i} vddl 0 cg_{tag}_{i} cgb_{tag}_{i} {vddh} ls_hv06",
+        L += [f"XLC_{u}_{i} csel{i}{own} vddl{own} 0 cg_{tag}_{i} cgb_{tag}_{i} {vddh} ls_hv06",
               f"XPC_{u}_{i} {blg} cg_{tag}_{i} bl_{tag}_{i} 0 pg_n06",
-              f"XLR_{u}_{i} rsel{i} vddl 0 wl_{tag}_{i} rgb_{tag}_{i} {vddh} ls_hv06",
+              f"XLR_{u}_{i} rsel{i}{own} vddl{own} 0 wl_{tag}_{i} rgb_{tag}_{i} {vddh} ls_hv06",
               f"XPR_{u}_{i} pl_{tag}_{i} wl_{tag}_{i} {plg} 0 pg_n06"]
     for r in range(3):
         for c in range(3):
@@ -495,30 +505,38 @@ def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     L = [header(pdk, body_dir, "fe_intact: the intact cell and conducting-path faults with an intact oxide, "
                                 "through one whole pulse", fe=True).rstrip()]
     L.append(f".options {M.CAPTURE_OPTIONS}")
-    supplies(L)
+    levels(L)
     # Under the options above 7 of 225 units still lost the timestep on the `VDDH` B-source's branch
     # (run 20270101-235003-36f8414). Here `VDDH_I` is the same VDD + VPP from two stacked linear
     # sources behind 1 ohm, the impedance `BPEN` already has, and `PROG_EN` takes the stress deck's
     # C-infinity 10 ps edges. That did not converge the deck either: 9 of 225 aborted in run
-    # 20270102-002948-461c815, none on this branch (README, "Why the capture decks take ...").
+    # 20270102-002948-461c815, none on this branch (README, "Why the capture decks take the stress
+    # deck's solver options").
     L[L.index(VDDH_RIDE)] = "EVDDHA vddh_a 0 vdd 0 1"
     L += ["EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"]
     t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
     w_edge = M.TRP_PS * 1e-12
-    L += [f"BPEN prog_en_s 0 V = 'v(vdd)*({smooth_step(t0, w_edge)} - {smooth_step(t1, w_edge)})'",
-          "RPEN prog_en_s prog_en 1"]
     meas: list[dict] = []
     for tag, ohms in M.FAULTS:
-        path(L, "bl", tag, wrapped_cell(False, None))
+        # Every copy its own ideal sources for the select lines, `VDDL`, `READ_EN` and `PROG_EN`: the same
+        # voltages, and no branch current summing four copies' gate loads. Three of four fleet aborts of
+        # run 20270102-045807-016003e name the shared `ECSEL1` branch; one copy to a unit (`fe_mc`) had none in 3264.
+        u = tag.upper()
+        selects(L, f"_{u}")
+        L += [f"BPEN_{u} prog_en_s_{u} 0 V = 'v(vdd)*({smooth_step(t0, w_edge)} - {smooth_step(t1, w_edge)})'",
+              f"RPEN_{u} prog_en_s_{u} prog_en_{u} 1"]
+        path(L, "bl", tag, wrapped_cell(False, None), own=f"_{u}")
         if ohms is not None:
             L.append(f"RFLT_{tag.upper()} bl_{tag}_1 pl_{tag}_1 {fmt(ohms)}")
-        front_end(L, tag)
+        front_end(L, tag, pen=f"prog_en_{u}")
         window(meas, f"{tag}_pre_mx", f"v(det_{tag})", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
         stamps(L, meas, f"{tag}_hi", high(tag), t0, t1)
         window(meas, f"{tag}_mx_after", f"v(det_{tag})", t0 + M.BLIND_TARGET_NS * 1e-9, t1, "V", "MAX")
         window(meas, f"{tag}_mx_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MAX")
         window(meas, f"{tag}_mn_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MIN")
-        find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1 - 1e-9)
+        # the pulse's end itself: `PROG_EN` starts to fall at t1, and fe_mc reads its levels at the same instant
+        find(meas, f"{tag}_det_end", f"v(det_{tag})", t1)
+        find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1)
     points = M.points(M.fe_deck("fe_intact"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -559,7 +577,13 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     The selected cell integrates damage (``dyn=1``) and klt's `monte_carlo`
     block draws its breakdown-time quantile and its filament, as in the
     reference record's Monte Carlo decks. The model's state crossing 0.5 is the
-    instant of the transition.
+    instant of the transition. The pulse is `FM_PULSE_NS` long, as `fe_intact`'s,
+    so that `fe_intact` is the control for a `BD_DET` still high at its end: the
+    level is the filament's where the intact cell is low there. Both decks read
+    their levels at the pulse's end, where the stamps' window closes too. The ballast drop
+    at or above `MC_TRIP_V` behind the rupture is stamped too. The stamp is an
+    overlap of two levels: where the drop is already there at the rupture it
+    starts with the rupture, and capture.py reads no crossing from it.
     """
     L = [header(pdk, body_dir, "fe_mc: breakdown during the pulse, Monte Carlo over the assumed breakdown-time "
                                 "and filament distributions", fe=True).rstrip()]
@@ -575,13 +599,20 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
                         "bden=1 prog=0 dyn=1 ubd={ubd_s} zrf={zrf_s}")
     front_end(L, "mc")
     window(meas, "pre_mx", "v(det_mc)", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
-    stamps(L, meas, "bd", "v(xc_mc_1_1.xbd.st) >= 0.5", t0, t1)
+    # The line's own charging transient carries the ballast drop through the trip point inside the first
+    # nanosecond, before any rupture, so a crossing that can be the filament's lies behind the
+    # rupture (the local probe of 2027-01-02: 0.26 ns against a rupture at 4.35 ns).
+    rupture, trip = "v(xc_mc_1_1.xbd.st) >= 0.5", f"v(dbal_mc) >= {M.MC_TRIP_V:g} && v(xc_mc_1_1.xbd.st) >= 0.5"
+    stamps(L, meas, "bd", rupture, t0, t1)
     stamps(L, meas, "hi", high("mc"), t0, t1)
-    stamps(L, meas, "hd", f"{high('mc')} && v(xc_mc_1_1.xbd.st) >= 0.5", t0, t1)     # high after the transition
-    find(meas, "det_end", "v(det_mc)", t1 - 1e-9)
-    find(meas, "st_end", "v(xc_mc_1_1.xbd.st)", t1 - 1e-9, "1")
-    find(meas, "ubd", "v(xc_mc_1_1.xbd.ubdn)", t1 - 1e-9, "1")
-    find(meas, "zrf", "v(xc_mc_1_1.xbd.zrfn)", t1 - 1e-9, "1")
+    stamps(L, meas, "hd", f"{high('mc')} && {rupture}", t0, t1)     # high after the rupture
+    stamps(L, meas, "tr", trip, t0, t1)                             # the ballast drop at the trip point, behind the rupture
+    stamps(L, meas, "ht", f"{high('mc')} && {trip}", t0, t1)        # high after that crossing
+    # every level at the pulse's end, one instant for all of them (the transient runs 1 ns on)
+    for name, quantity, unit in (("det_end", "v(det_mc)", "V"), ("cmp_end", "v(xfe_mc.cmp)", "V"),
+                                 ("dbal_end", "v(dbal_mc)", "V"), ("st_end", "v(xc_mc_1_1.xbd.st)", "1"),
+                                 ("ubd", "v(xc_mc_1_1.xbd.ubdn)", "1"), ("zrf", "v(xc_mc_1_1.xbd.zrfn)", "1")):
+        find(meas, name, quantity, t1, unit)
     points = M.points(M.fe_deck("fe_mc"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -635,7 +666,7 @@ def stop_of(deck) -> float:
         return M.T_STOP
     return {"fe_intact": M.T0 + M.FI_PULSE_NS * 1e-9 + 1e-9,
             "fe_idle": M.T0 + M.FQ_WATCH_NS * 1e-9,
-            "fe_mc": M.T0 + M.FM_PULSE_NS * 1e-9,
+            "fe_mc": M.T0 + M.FM_PULSE_NS * 1e-9 + 1e-9,
             "fe_det": M.T0 + M.FE_DET_STOP_NS * 1e-9 + 1e-9,
             "fe_lat": M.FE_T0 + M.FE_LAT_STOP_NS * 1e-9,
             "fe_stress": M.FS_T0 + (M.FS_P1_NS + M.FS_GAP_NS + M.FS_P2_NS) * 1e-9 + 2e-9}[deck.name]
