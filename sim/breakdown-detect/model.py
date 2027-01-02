@@ -194,6 +194,26 @@ CAPTURE_UNIT_S = {"fe_intact": 56.0, "fe_idle": 150.0}
 #: refused in every pass fails the deck and with it the record. Eight further
 #: passes keep each shard asking for up to 90 min.
 CAPTURE_BATCH = {"max_concurrent_jobs": 3, "interrupted_grace_s": 1800, "capacity_retries": 8}
+#: The first klt release whose client acts on CAPTURE_BATCH: it reads
+#: `batch.capacity_retries` from the request, and under a cap it starts each
+#: shard's `capacity_wait_s` at that shard's own launch. An earlier client takes
+#: the same request without a message and does neither, so a shard whose turn
+#: comes after the first 600 s has no wait left and one refusal loses the deck.
+CAPTURE_KLT_MIN = (0, 10, 0)
+KLT_VERSION = re.compile(r"\b(\d+)\.(\d+)\.(\d+)(\.?(?:dev|a|b|rc)\d+)?")
+
+
+def capture_client_problem(version: str) -> str | None:
+    """Why the client behind this `klt --version` text cannot submit a capture deck; None when it can."""
+    need = ".".join(map(str, CAPTURE_KLT_MIN))
+    found = KLT_VERSION.search(version)
+    if found is None:
+        return f"cannot read the klt client's version from {version!r}; the capture decks need klt {need} or later"
+    release = tuple(int(x) for x in found.groups()[:3])
+    if release < CAPTURE_KLT_MIN or (release == CAPTURE_KLT_MIN and found[4]):   # X.Y.Z.devN precedes X.Y.Z
+        return (f"{version} ignores the capture decks' shard retries (`batch.capacity_retries`) and gives a queued "
+                f"shard no capacity wait of its own; they need klt {need} or later")
+    return None
 
 
 #: ---- the front end's decks (issue #815) ----

@@ -233,8 +233,31 @@ def probe(pdk, name: str, pick: str | None, point: int = 0) -> int:
     return 0 if c["status"] == "pass" else 1
 
 
+def capture_client_ok() -> bool:
+    """Whether the klt client on the command line acts on the capture decks' batch settings; says why not."""
+    problem = M.capture_client_problem(DR.klt_version(RUNNER))
+    if problem:
+        print(f"ERROR: {problem} (see \"Running the capture decks\" in sim/breakdown-detect/README.md)",
+              file=sys.stderr)
+    return problem is None
+
+
+def submitted_decks(args) -> set[str]:
+    """The decks a run may submit: the named ones, else a resumed run's recorded ones, else the whole plan."""
+    if args.only:
+        return set(args.only.split(","))
+    if args.resume:
+        try:
+            return set(json.loads((THIS_DIR / "corners" / args.resume / "run-provenance.json").read_text())["decks"])
+        except (OSError, ValueError, KeyError):
+            return set()                 # DR.run refuses the unreadable run and says why
+    return {d.name for d in M.plan()}
+
+
 def run(pdk, args) -> int:
     """Stage, submit and read back the plan's decks; write and publish the record unless deferred."""
+    if submitted_decks(args).intersection(M.CAPTURE_DECKS) and not capture_client_ok():
+        return 3
     params = M.RPSM.breakdown_params()
     return DR.run(RUNNER, pdk, args, params)
 
@@ -291,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"PDK: {pdk.variant} at {pdk.variant_dir} (open_pdks {pdk.revision})")
     if args.check_env:
         M.RPSM.breakdown_params()        # refuses a parameter file that fails its provenance checks
+        if not capture_client_ok():
+            return 3
         print("klt + PDK + parameter file OK.")
         return 0
     if args.probe:

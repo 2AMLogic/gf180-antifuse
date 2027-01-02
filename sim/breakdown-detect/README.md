@@ -59,11 +59,11 @@ and a 1 Ω source impedance on `BPEN` / `BPEN_OIB` so idle unselected-cell
 `cap_nmos_03v3` internal branches (`vcurrmeasc_moscap#branch`) do not collapse
 the timestep at −40 °C (`VPP = VDD`). The three capture decks (`fe_intact`,
 `fe_idle`, `fe_mc`) use the stress deck's options (rshunt = 1e13 Ω, itl4 = 100,
-abstol = 1e-8 A); `fe_intact` and `fe_mc` keep the ideal 10 ps `PROG_EN` step
-behind the 1 Ω source impedance, and `fe_idle` holds `PROG_EN` at 0 V. The
-reason is measured, below. The record reports the
-options from each saved front-end circuit body so a deferred run keeps the
-settings with which it was simulated.
+abstol = 1e-8 A). `fe_intact` also takes its C-infinity 10 ps `PROG_EN` edges,
+`fe_mc` keeps the ideal 10 ps step, both behind the 1 Ω source impedance, and
+`fe_idle` holds `PROG_EN` at 0 V. The reason is measured, below. Every record
+of a front-end or capture deck reports the options of the circuit body saved
+with the run, so a deferred run keeps the settings with which it was simulated.
 
 The published schematic front-end record
 [`20261212-044106-664e2b0`](records/20261212-044106-664e2b0.md) covers all 585
@@ -178,7 +178,26 @@ the record's tables mark each miss at its corner):
 Three more decks attach the same front end to the committed path. Their
 records are rendered by `capture.py`, which accepts any subset of the three:
 a record says which decks it ran and lists what the others would have
-measured under "Not measured in this record".
+measured under "Not measured in this record". Its "Run conditions" table gives
+each deck's process, temperature, `VDD` and pad voltage axes, read from the
+simulated units, and the solver options of its saved circuit body.
+
+### Running the capture decks
+
+The client must be klt 0.10.0 or later (`model.CAPTURE_KLT_MIN`). The requests
+rely on `batch.capacity_retries` and, under `batch.max_concurrent_jobs`, on a
+capacity wait that starts with each shard's own launch. An older client, 0.9.2
+included, accepts the same request and does neither: a shard whose turn comes
+after the first 600 s has no wait left, and one refusal loses the deck. The
+runner checks the client before it creates a run directory or submits a
+capture deck, and so does `--check-env`. `--klt` names another client when the
+one on `PATH` is older:
+
+```sh
+python3 sim/breakdown-detect/run_experiment.py --check-env --klt "uvx --from klayout-tools==0.10.15 klt"
+```
+
+Give the same `--klt` to the commands below.
 
 ```sh
 python3 sim/breakdown-detect/run_experiment.py --only fe_intact --defer     # one record per deck:

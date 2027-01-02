@@ -737,6 +737,54 @@ def stamped(deck: str, key: str, first: float | None, last: float | None) -> dic
     return {f"{key}_first": CAPTURE.STOP_NS[deck] - CAPTURE.T0_NS - first, f"{key}_last": CAPTURE.T0_NS + last}
 
 
+class CaptureClient(unittest.TestCase):
+    """The capture requests rest on client behavior an older klt drops without a message."""
+
+    OLD = ("klt 0.9.2.dev111+g978f7464fae1", "klt 0.9.2", "klt 0.10.0.dev40+gabcdef0", "", "unknown")
+    GOOD = ("klt 0.10.0", "klt 0.10.14", "klt 0.10.19.dev244+g557ca43addf5", "klt 1.0.0")
+
+    def main(self, version, argv):
+        """`run_experiment.py ARGV` with a client that prints `version`; -> (exit code, stderr, whether it submits)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "klt"
+            stub.write_text(f"#!/bin/sh\n[ \"$1\" = --version ] && echo '{version}'\n")
+            stub.chmod(0o755)
+            with mock.patch.object(RE.M.BM, "KLT_CMD", [str(stub)]), \
+                    mock.patch.object(RE.M.BM, "check_environment",
+                                      return_value=(Namespace(variant="v", variant_dir="d", revision="r"), {}, 0)), \
+                    mock.patch.object(RE, "THIS_DIR", Path(tmp)), \
+                    mock.patch.object(RE.DR, "run", return_value=0) as run, \
+                    redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
+                code = RE.main(argv)
+            self.assertFalse((Path(tmp) / "corners").exists())
+            return code, err.getvalue(), run.called
+
+    def test_a_client_that_ignores_the_shard_retries_is_refused_before_submission(self):
+        for version in self.OLD:
+            for argv in (["--check-env"], [], ["--only", "fe_mc", "--defer"], ["--only", "fe_lat,fe_idle"]):
+                with self.subTest(version=version, argv=argv):
+                    code, err, submitted = self.main(version, argv)
+                    self.assertEqual((code, submitted), (3, False))
+                    self.assertIn("0.10.0 or later", err)
+
+    def test_a_client_that_honors_them_is_accepted(self):
+        for version in self.GOOD:
+            self.assertEqual(self.main(version, ["--check-env"]), (0, "", False), version)
+            self.assertEqual(self.main(version, ["--only", "fe_mc", "--defer"]), (0, "", True), version)
+
+    def test_the_other_decks_do_not_need_it(self):
+        self.assertEqual(self.main(self.OLD[0], ["--only", "fe_lat"]), (0, "", True))
+
+    def test_a_resumed_run_is_checked_on_its_recorded_decks(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(RE, "THIS_DIR", Path(tmp)):
+            args = Namespace(only=None, resume=RECORD_ID)
+            self.assertEqual(RE.submitted_decks(args), set())
+            root = Path(tmp) / "corners" / RECORD_ID
+            root.mkdir(parents=True)
+            (root / "run-provenance.json").write_text(json.dumps({**PROV, "decks": ["fe_mc"]}))
+            self.assertEqual(RE.submitted_decks(args), {"fe_mc"})
+
+
 class Capture(unittest.TestCase):
     """Issue #816: what the capture needs stated."""
 
@@ -752,6 +800,31 @@ class Capture(unittest.TestCase):
         self.assertFalse(CAPTURE.false_detect(quiet) or CAPTURE.late_false_detect(quiet))
         held = capture_row("fe_intact", stamped("fe_intact", "in_hi", 40.0, M.FI_PULSE_NS))
         self.assertTrue(CAPTURE.held_to_end(held, "in_hi"))
+
+    def test_an_assertion_at_the_windows_end_alone_is_not_read_as_never(self):
+        end = M.FI_PULSE_NS
+        values = stamped("fe_intact", "in_hi", end, end)
+        self.assertEqual(values["in_hi_first"], 0.0)        # the same first stamp as a condition that never held
+        row = capture_row("fe_intact", values)
+        self.assertEqual((CAPTURE.first_ns(row, "in_hi"), CAPTURE.last_ns(row, "in_hi")), (end, end))
+        self.assertTrue(CAPTURE.false_detect(row) and CAPTURE.held_to_end(row, "in_hi"))
+        # the finding and the table read the same unit the same way
+        res = capture_matrix("fe_intact")
+        res.rows[0].values.update(values)
+        label = CAPTURE.point_label(CAPTURE.point(res.rows[0]))
+        self.assertIn(f"False detect on the intact cell: 1 of 225 units** assert (target 0), at the points marked "
+                      f"1 of 1 in the table below. Earliest first high: 500 ns at {label}.",
+                      "\n".join(CAPTURE.intact_findings(res)))
+        table = "\n".join(CAPTURE.point_table({"fe_intact": res}))
+        self.assertIn(f"| {label} | 1 of 1 | 500 | ≥500 | ≥10.00 |", table)
+        self.assertEqual((table.count("| 1 of 1 |"), table.count("| 0 of 1 |")), (1, 224))
+        # the other decks share the decoder: a draw that is first high at the end of its pulse is a detection
+        draw = {}
+        for key, t in (("bd", 150.0), ("hi", M.FM_PULSE_NS), ("hd", M.FM_PULSE_NS)):
+            draw.update(stamped("fe_mc", key, t, M.FM_PULSE_NS))
+        counts = CAPTURE.mc_counts([capture_row("fe_mc", draw, sample=0)])
+        self.assertEqual((len(counts["events"]), len(counts["detected"])), (1, 1))
+        self.assertAlmostEqual(counts["delay"][0], 50.0)
 
     def test_an_output_high_before_the_transition_is_counted_and_left_out_of_the_delay(self):
         def draw(n, bd, hi, hd):
@@ -887,6 +960,56 @@ class CaptureRecord(unittest.TestCase):
         for record in (intact, idle):
             self.assertIn("Every number is conditional on the ASSUMED breakdown model", record)
             self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_every_record_with_fe_mc_says_the_fixed_draws_were_not_evaluated(self):
+        for decks in (["fe_mc"], ["fe_intact", "fe_mc"], ["fe_idle", "fe_mc"], list(M.CAPTURE_DECKS)):
+            with self.subTest(decks):
+                record = RENDER.render(RECORD_ID, {n: capture_matrix(n) for n in decks}, {**PROV, "decks": decks}, None)
+                convention, = (x for x in record.splitlines() if x.startswith("- **Statistical convention**"))
+                self.assertIn(f"{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target", convention)
+                self.assertIn("The 7-of-7 fixed-draw target was not evaluated", convention)
+                self.assertEqual("The other decks are deterministic." in convention, len(decks) > 1)
+                # the intact cell's unit is described only where one was simulated
+                ran = "fe_intact" in decks
+                self.assertEqual("The intact cell (`fe_intact`) is one deterministic unit per line" in record, ran)
+                self.assertEqual(f"{M.FI_PULSE_NS:g} ns long" in record, ran)
+                self.assertEqual("The false-detect and blind-interval columns read `not run`" in record, not ran)
+                self.assertIn(f"take {M.MC_N} draws per line", record)
+                self.assertEqual(list(CMT.mismatches(record)), [])
+
+    def test_a_record_states_the_conditions_its_run_was_simulated_under(self):
+        # A deferred run can predate the renderer: its saved options, not today's CAPTURE_OPTIONS, are the record's.
+        records = {}
+        for options in ("gmin=1e-13 rshunt=1e13", "gmin=1e-12 rshunt=1e13 itl4=100 abstol=1e-8"):
+            with tempfile.TemporaryDirectory() as tmp:
+                bdir = Path(tmp) / "fe_idle"
+                bdir.mkdir()
+                first, _, rest = options.partition(" ")
+                body = f".options {first}\n.options {rest}\n".encode()
+                (bdir / "body.spice").write_bytes(body)
+                corners = [{"corner_id": f"c{i}", "process": p, "temperature_c": t, "supply_v": {"vdd": vdd, "vpp": vpp},
+                            "status": "pass", "measurements": [{"name": n, "value": 0.0} for n in M.FE_IDLE_NAMES]}
+                           for i, (p, t, vdd, vpp) in enumerate(sorted(M.unit_keys("fe_idle")))]
+                (bdir / "report.json").write_text(json.dumps({
+                    "status": "pass", "corners": corners,
+                    "environment": {"netlist_sha256": hashlib.sha256(body).hexdigest()}}))
+                results = RE.saved_results(Path(tmp), ["fe_idle"])
+            self.assertIsNone(RE.evidence_problem(results["fe_idle"]))
+            record = RENDER.render(RECORD_ID, results, {**PROV, "decks": ["fe_idle"]}, None)
+            self.assertIn("- **Corner matrix run**:", record)
+            self.assertIn("| `fe_idle` | ff, fs, sf, ss, typical | -40, 27, 125 | 2.97, 3.3, 3.63 | "
+                          f"{', '.join(f'{v:g}' for v in M.PAD_V)} | 225 | `{options}` |", record)
+            self.assertEqual(list(CMT.mismatches(record)), [])
+            records[options] = record
+        self.assertEqual(len(set(records.values())), 2)
+
+    def test_the_conditions_are_the_simulated_units_not_the_planned_axes(self):
+        res = capture_matrix("fe_idle")
+        res.rows = [r for r in res.rows if r.process == "ss" and r.temp_c == 27.0 and r.supply["vdd"] == 3.3]
+        self.assertIn(f"| `fe_idle` | ss | 27 | 3.3 | {', '.join(f'{v:g}' for v in M.PAD_V)} | 5 | not read |",
+                      "\n".join(CAPTURE.conditions({"fe_idle": res})))
+        mc = "\n".join(CAPTURE.conditions({"fe_mc": capture_matrix("fe_mc")}))
+        self.assertIn(f"| {225 * M.MC_N} ({M.MC_N} draws a point) |", mc)
 
     def test_a_missing_reading_withholds_that_decks_verdict(self):
         for name, key in (("fe_intact", "r10k_mn_end"), ("fe_idle", "dc_mx"), ("fe_mc", "pre_mx")):

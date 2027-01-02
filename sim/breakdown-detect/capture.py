@@ -7,7 +7,9 @@ PVT point and pad voltage, what `spec/time-to-breakdown-decision.md` section
 
 A time comes from the stamps of benches.stamps: `<key>_last` is the latest
 instant [ns] a condition held, `<key>_first` is the window's end less the
-earliest; both read 0 when it never held.
+earliest. Both read 0 when it never held. A condition that first holds at the
+window's end also reads `<key>_first` = 0, so only `<key>_last`, which is an
+absolute time and never 0 inside a window, says whether it held.
 
 stdlib only; imports model.py one-way.
 """
@@ -34,24 +36,28 @@ def table(header: list[str], rows: list[list[str]]) -> list[str]:
             *("| " + " | ".join(r) + " |" for r in rows)]
 
 
+def held_ns(row, key: str) -> tuple[float, float] | None:
+    """The first and the last instant after PROG_EN [ns] the condition `key` held; None if it never did."""
+    first, last = row.get(f"{key}_first"), row.get(f"{key}_last")
+    if first is None or last is None or last <= 0:
+        return None
+    return STOP_NS[row.deck] - first - T0_NS, last - T0_NS
+
+
 def first_ns(row, key: str) -> float | None:
     """The earliest instant after PROG_EN [ns] the condition `key` held; None if it never did."""
-    value = row.get(f"{key}_first")
-    return None if value is None or value <= 0 else STOP_NS[row.deck] - value - T0_NS
+    held = held_ns(row, key)
+    return held and held[0]
 
 
 def last_ns(row, key: str) -> float | None:
     """The latest instant after PROG_EN [ns] the condition `key` held; None if it never did."""
-    value = row.get(f"{key}_last")
-    return None if value is None or value <= 0 else value - T0_NS
+    held = held_ns(row, key)
+    return held and held[1]
 
 
 def held_to_end(row, key: str) -> bool:
-    """Whether the condition still held at the window's end.
-
-    The two stamps are not symmetric here: a condition that first holds exactly
-    at the window's end stamps `<key>_first` = 0 and reads as never held.
-    """
+    """Whether the condition still held at the window's end."""
     last = last_ns(row, key)
     return last is not None and last >= STOP_NS[row.deck] - T0_NS - 0.1
 
@@ -292,8 +298,38 @@ def idle_table(results: dict) -> list[str]:
                         else [f"No case exceeds {M.BD_LOW_V:g} V."]), ""]
 
 
+def axis(values) -> str:
+    return ", ".join(f"{v:g}" for v in sorted(set(values)))
+
+
+def conditions(results: dict) -> list[str]:
+    """What each deck ran under: the axes of its simulated units and the options of its saved circuit body.
+
+    Read from the run, never from model.py: a deferred run can predate this renderer.
+    """
+    rows = []
+    for name in M.CAPTURE_DECKS:
+        res = results.get(name)
+        if res is None or not res.rows:
+            continue
+        draws = {r.sample for r in res.rows if r.sample is not None}
+        rows.append([f"`{name}`", ", ".join(dict.fromkeys(r.process for r in res.rows)),
+                     axis(r.temp_c for r in res.rows), axis(r.supply["vdd"] for r in res.rows),
+                     axis(r.supply["vpp"] for r in res.rows),
+                     f"{len(res.rows)}" + (f" ({len(draws)} draws a point)" if draws else ""),
+                     f"`{res.solver_options}`" if res.solver_options else "not read"])
+    if not rows:
+        return []
+    return ["### Run conditions", "",
+            "The axes are those of the simulated units. The ngspice options are those of the circuit body saved "
+            "with the run.", "",
+            *table(["Deck", "Process", "Temperature [°C]", "VDD [V]", "Pad voltage VPP [V]", "Units",
+                    "ngspice options"], rows), ""]
+
+
 def sections(results: dict) -> list[str]:
-    head = ["## Capture decks (#816)", "", "### Findings", "", *findings(results), *pre_level(results), ""]
+    head = ["## Capture decks (#816)", "", *conditions(results),
+            "### Findings", "", *findings(results), *pre_level(results), ""]
     if "fe_intact" not in results and "fe_mc" not in results:
         intact = head
     else:
@@ -319,11 +355,15 @@ def sections(results: dict) -> list[str]:
 
 def per_point_section(results: dict) -> list[str]:
     intact = ["### Per PVT point and pad voltage", "",
-              "The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1. "
-              f"Its pulse is {M.FI_PULSE_NS:g} ns long. **First high** and **last high** are the earliest and "
-              f"latest instants after `PROG_EN` at which `BD_DET` is at least {M.BD_HIGH_FRAC:g} VDD. The blind "
-              "interval is the last high: the output is not evidence of breakdown before it has fallen. "
-              "A ≥ marks an output still high at the end of the pulse.", "",
+              f"`BD_DET` is **high** at or above {M.BD_HIGH_FRAC:g} VDD.", "",
+              *(["The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1. "
+                 f"Its pulse is {M.FI_PULSE_NS:g} ns long. **First high** and **last high** are the earliest and "
+                 "latest instants after `PROG_EN` at which `BD_DET` is high. The blind "
+                 "interval is the last high: the output is not evidence of breakdown before it has fallen. "
+                 "A ≥ marks an output still high at the end of the pulse."]
+                if "fe_intact" in results else
+                ["The false-detect and blind-interval columns read `not run`: `fe_intact` is not part of this "
+                 "record, so neither was measured."]), "",
               *([f"The breakdown columns (`fe_mc`) take {M.MC_N} draws per line. An **event** is a draw whose model "
                  f"state reaches 0.5 within {M.FM_PULSE_NS:g} ns; it is **detected** if `BD_DET` is high at any "
                  "time at or after that instant. Where the output was already high before the transition the "
@@ -345,7 +385,9 @@ def render(rid: str, results: dict, prov: dict, note: str | None, supersedes: st
         f"(normal, in sigmas) by klt `monte_carlo`, {M.MC_N} draws per PVT point and pad voltage, one seed per "
         f"process bundle from {M.MC_SEED}. **{M.MC_N} of {M.MC_N} does not demonstrate the 99.87 % target**: "
         "its 95 % lower bound is about "
-        f"{100 * 0.05 ** (1 / M.MC_N):.0f} %. The other decks are deterministic." if ran_mc else
+        f"{100 * 0.05 ** (1 / M.MC_N):.0f} %. **The 7-of-7 fixed-draw target was not evaluated**: `fe_mc` draws the "
+        "filament at random and does not simulate the seven fixed draws (z = -3 .. +3) of section 6."
+        + (" The other decks are deterministic." if len(parts) > 1 else "") if ran_mc else
         "- **Statistical convention**: every deck of this record is deterministic, one simulated unit per PVT "
         "point and pad voltage. A count is a count of units, and k of 1 at a point is not a rate. **`fe_mc` was "
         "not run**: this record measures no detection efficiency and no delay from breakdown to `BD_DET` rising.")
@@ -360,6 +402,8 @@ def render(rid: str, results: dict, prov: dict, note: str | None, supersedes: st
            "- **Links**: decks in `sim/breakdown-detect/benches.py`; raw fleet evidence in "
            f"`manifests/artifacts/breakdown-detect-{source}.manifest.json`.",
            convention,
+           "- **Corner matrix run**: process, temperature, VDD and pad voltage of each deck are under \"Run "
+           "conditions\" below, with its solver options.",
            f"- **Supersedes**: {supersedes or '(none)'}.", ""]
     if note:
         out += [note, ""]
