@@ -58,8 +58,9 @@ rshunt = 1e13 Ω, itl4 = 100, abstol = 1e-8 A, C-infinity 10 ps enable edges,
 and a 1 Ω source impedance on `BPEN` / `BPEN_OIB` so idle unselected-cell
 `cap_nmos_03v3` internal branches (`vcurrmeasc_moscap#branch`) do not collapse
 the timestep at −40 °C (`VPP = VDD`). The three capture decks (`fe_intact`,
-`fe_idle`, `fe_mc`) use the stress deck's options (rshunt = 1e13 Ω, itl4 = 100,
-abstol = 1e-8 A). `fe_intact` also takes its C-infinity 10 ps `PROG_EN` edges,
+`fe_idle`, `fe_mc`) use the stress deck's itl4 = 100 and abstol = 1e-8 A, with
+rshunt = 1e9 Ω and trtol = 1e5 as committed (`fe_idle` was published under
+rshunt = 1e13 Ω and the default trtol). `fe_intact` also takes its C-infinity 10 ps `PROG_EN` edges,
 `fe_mc` keeps the ideal 10 ps step, both behind the 1 Ω source impedance, and
 `fe_idle` holds `PROG_EN` at 0 V. The reason is measured, below. Every record
 of a front-end or capture deck reports the options of the circuit body saved
@@ -220,9 +221,9 @@ decks submitted together fail together. On a full fleet, run them apart.
 
 All three run over 5 process bundles x 3 temperatures x 3 `VDD` x 5 pad
 voltages with gmin 1e-12 S, itl4 100 and abstol 1e-8 A. `fe_idle` was published
-with rshunt 1e13 ohm (record `20270102-013254-ee2da30`); `fe_intact` and
-`fe_mc` run with rshunt 1e9 ohm, 1 GOhm to ground on every node, for the reason
-measured below.
+with rshunt 1e13 ohm (record `20270102-013254-ee2da30`). As committed all three
+take rshunt 1e9 ohm, 1 GOhm to ground on every node, and trtol 1e5, for the
+reason measured below.
 Times are stamps kept by unloaded B-sources, so a condition that never holds
 reads 0 and no measurement fails for want of an edge. A first and a last stamp
 that no condition could leave (a first instant without a last one, or one
@@ -354,8 +355,11 @@ the same currents. The branch named is the current into the `ls_hv06` input
 gates of the selected column of one copy (the 1 Mohm copy when its sources
 are its own), a current of about 1 uA that carries the ring and must settle
 to 10 nA while the nodes that set it settle to millivolts. Against that,
-`fe_mc`, one copy to a unit, lost 0 of 4,500 fleet units through the same
-600 ns. The decks are committed as the last run used them (`rshunt=1e9
+`fe_mc`, one copy to a unit, was seen to abort on 0 of 4,500 fleet units
+through the same 600 ns (run `20270102-042350-5356cfa`, submitted with
+`rshunt=1e9` and the default trtol). That run is not published: no report or
+manifest of it is in this repository, so the count is a note on convergence
+and nothing about the detector is read from it. The decks are committed as the last run used them (`rshunt=1e9
 itl4=100 abstol=1e-8 trtol=1e5`, a source per copy): the converged settings
 read the reproduced unit's first and last high at 16.8 and 204 ns whichever of
 `rshunt=1e9`, `abstol=1e-6` or `trtol=1e4` ends the cuts locally, and the
@@ -386,12 +390,21 @@ the solver, not a result about the detector.
 200 ns. The intact cell's `BD_DET` is high from 16 to 31 ns after `PROG_EN`
 until 204 to 369 ns after it (above), so the whole of a 200 ns pulse lies
 inside that window: a high output in `fe_mc` would have separated nothing.
-Through 500 ns the intact copy reads low at every unit (its hold timer has run
-out by 369 ns at the latest of the eight run under rshunt 1e9), so `BD_DET` still high at the end of
-the `fe_mc` pulse is the filament's. The deck also stamps the ballast drop
-reaching the nominal trip point (0.30 V) behind the rupture: the line's own
-charging carries the drop through 0.30 V at 0.26 ns, before any rupture, so a
-crossing is the filament's only behind the rupture. One local unit
+At 500 ns the intact copy read low at each of the eight units run locally under
+rshunt 1e9 (its last high was 369 ns at the latest). That is not a result for
+the matrix: `fe_mc`'s record calls a `BD_DET` still high at the pulse's end the
+filament's only at a point where a complete `fe_intact` in the same record
+reads low, and marks every other point ambiguous or without a control.
+
+**What `fe_mc`'s timing can show.** The deck stamps the ballast drop at or above
+the nominal trip point (0.30 V) behind the rupture. The line's own charging
+carries the drop through 0.30 V at 0.26 ns, so a drop can already be there at
+the rupture; no crossing is then observed and the draw enters no crossing time.
+A rise is timed only if the output was low at the crossing, and a crossing with
+no rise in the 20 ns after it is a miss, unless the pulse ends first. These are
+a proxy for the section 6 latency, not its verdict: the detector's own trip and
+release differ by corner (record `20261227-163351-24e8de3`), and the deck stamps
+neither. One local unit
 (`typical / 27 C, VDD 3.30 V, VPP 9.65 V`, under `cshunt=1e-17`) shows what
 the assumed model does: the rupture at 4.35 ns after `PROG_EN`, inside the
 blind interval, the output rising at 23.3 ns with the blank release and
@@ -415,7 +428,7 @@ committed (`model.CAPTURE_UNIT_S`): `fe_idle` took 133 to 191 s a unit (mean
 a unit (mean 66 s) and its 225 units, then one job, 1927 s: inside the 3600 s
 ceiling, but not by a factor of two. It is therefore two jobs now, of at most
 113 units, and `fe_idle` stays at three (`model.FE_HOSTS`), each under half
-the ceiling at those rates. `fe_mc` has no fleet record yet; it keeps eight
+the ceiling at those rates. `fe_mc` has no record yet; it keeps eight
 jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
 shard is asked for again in eight further passes. A local `fe_intact` unit
 under rshunt 1e9 took 64 to 72 s single-threaded against 85 to 228 s under
@@ -427,8 +440,8 @@ through 600 ns, about the same.
 | Deck | Record | What it has |
 |---|---|---|
 | `fe_idle` | [`20270102-013254-ee2da30`](records/20270102-013254-ee2da30.md), which adds the run conditions to [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) from the same published run and changes no reading | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
-| `fe_intact` | none | Three fleet runs, each with 8 or 9 units of 225 unconverged (above). No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
-| `fe_mc` | none | Never run on the fleet. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
+| `fe_intact` | none | Every fleet run so far lost units to the timestep (above), the last one 1 of the 113 it ran before it was stopped. No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
+| `fe_mc` | none | Run once through the 500 ns pulse (`20270102-042350-5356cfa`, above), not published. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
 
 The `fe_idle` result is a statement about a de-asserted `PROG_EN` only, and
 about ramps of 10 ps to 5 ns only: a supply's own slower start-up is not

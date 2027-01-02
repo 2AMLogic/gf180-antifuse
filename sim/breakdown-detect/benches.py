@@ -575,11 +575,12 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     The selected cell integrates damage (``dyn=1``) and klt's `monte_carlo`
     block draws its breakdown-time quantile and its filament, as in the
     reference record's Monte Carlo decks. The model's state crossing 0.5 is the
-    instant of the transition. The pulse is `FM_PULSE_NS` long, as `fe_intact`'s:
-    the intact cell's own assertion has ended by its end at every point, so a
-    `BD_DET` that is still high there is the filament's. The ballast drop
-    reaching `MC_TRIP_V` is stamped too, so the rupture-to-crossing delay is read
-    even where the output's rise cannot be attributed to the breakdown.
+    instant of the transition. The pulse is `FM_PULSE_NS` long, as `fe_intact`'s,
+    so that `fe_intact` is the control for a `BD_DET` still high at its end: the
+    level is the filament's where the intact cell is low there. The ballast drop
+    at or above `MC_TRIP_V` behind the rupture is stamped too. The stamp is an
+    overlap of two levels: where the drop is already there at the rupture it
+    starts with the rupture, and capture.py reads no crossing from it.
     """
     L = [header(pdk, body_dir, "fe_mc: breakdown during the pulse, Monte Carlo over the assumed breakdown-time "
                                 "and filament distributions", fe=True).rstrip()]
@@ -596,7 +597,7 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     front_end(L, "mc")
     window(meas, "pre_mx", "v(det_mc)", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
     # The line's own charging transient carries the ballast drop through the trip point inside the first
-    # nanosecond, before any rupture, so the crossing that can be the filament's is the first one behind the
+    # nanosecond, before any rupture, so a crossing that can be the filament's lies behind the
     # rupture (the local probe of 2027-01-02: 0.26 ns against a rupture at 4.35 ns).
     rupture, trip = "v(xc_mc_1_1.xbd.st) >= 0.5", f"v(dbal_mc) >= {M.MC_TRIP_V:g} && v(xc_mc_1_1.xbd.st) >= 0.5"
     stamps(L, meas, "bd", rupture, t0, t1)

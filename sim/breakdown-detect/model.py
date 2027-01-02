@@ -307,7 +307,8 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: Newton iteration that does not converge, on the same currents), and 1 of 113
 #: with every copy given its own ideal select, VDDL, READ_EN and PROG_EN sources
 #: (run 20270102-052306-eb7751f, on the 1 Mohm copy's own `ecsel1_r1m` branch).
-#: One copy to a unit (`fe_mc`) lost 0 of 4,500 fleet units. The decks are
+#: One copy to a unit (`fe_mc`) was seen to abort on 0 of 4,500 fleet units of
+#: an unpublished run without trtol (20270102-042350-5356cfa). The decks are
 #: committed as that last run used them; `fe_intact` remains unproven on the
 #: fleet and its next run should try one copy to a unit (README). abstol = 1e-8
 #: A is a convergence tolerance, not a verified error bound: do not read a
@@ -321,14 +322,16 @@ FQ_WATCH_NS = 500.0                 # fe_idle: watched for this long after the p
 #: intact cell's `BD_DET` high from 15 to 35 ns until 203 to 379 ns after
 #: `PROG_EN` at every converged unit: the whole 200 ns pulse lies inside that
 #: window, so a high output in `fe_mc` would not have separated a breakdown
-#: from the intact cell's own transient. Through 500 ns the intact cell reads
-#: low again at every point, and the level at the pulse's end is the reading.
+#: from the intact cell's own transient. At 500 ns the intact cell read low at
+#: every unit of that preview, which is not on record: `fe_intact` is the
+#: control that decides, per point, whether the level at the pulse's end is the
+#: filament's.
 FM_PULSE_NS = FI_PULSE_NS
 MC_N = 20                           # fe_mc: draws per PVT point and pad voltage
 MC_SEED = 20261229
 #: fe_mc's trip crossing: the ballast drop reaching the nominal trip point of
-#: the decision record, section 6 (0.30 V). The crossing is stamped from the
-#: leg, so it is read whether or not the output can be attributed.
+#: the decision record, section 6 (0.30 V), not the comparator's own, which
+#: differs by corner: times read from it are a proxy for that section's latency.
 MC_TRIP_V = TRIP_NOMINAL_V
 #: fe_intact's copies: the intact cell, and the intact cell beside a resistor across it
 #: (the filament median, the +3-sigma filament, and one far above the trip point's range).
