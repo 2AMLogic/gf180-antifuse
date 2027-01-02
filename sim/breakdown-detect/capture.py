@@ -673,11 +673,14 @@ def conditions(results: dict) -> list[str]:
         res = results.get(name)
         if res is None or not res.rows:
             continue
+        lines, units = len(res.rows), sum(r.units for r in res.rows)
         draws = {r.sample for r in res.rows if r.sample is not None}
+        count = f"{units}" if units == lines else (
+            f"{units} ({lines} lines, {axis(r.units for r in res.rows)} units a point)")
         rows.append([f"`{name}`", ", ".join(dict.fromkeys(r.process for r in res.rows)),
                      axis(r.temp_c for r in res.rows), axis(r.supply["vdd"] for r in res.rows),
                      axis(r.supply["vpp"] for r in res.rows),
-                     f"{len(res.rows)}" + (f" ({len(draws)} draws a point)" if draws else ""),
+                     count + (f" ({len(draws)} draws a point)" if draws else ""),
                      f"`{res.solver_options}`" if res.solver_options else "not read"])
     if not rows:
         return []
@@ -717,7 +720,9 @@ def sections(results: dict) -> list[str]:
 def per_point_section(results: dict) -> list[str]:
     intact = ["### Per PVT point and pad voltage", "",
               f"`BD_DET` is **high** at or above {M.BD_HIGH_FRAC:g} VDD.", "",
-              *(["The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1. "
+              *(["The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1; "
+                 "a line joins the point's four units, run one copy to a unit (the intact cell, and the cell "
+                 "beside each shunt). "
                  f"Its pulse is {M.FI_PULSE_NS:g} ns long. **First high** and **last high** are the earliest and "
                  "latest instants after `PROG_EN` at which `BD_DET` is high. The blind "
                  "interval is the last high: the output is not evidence of breakdown before it has fallen. "

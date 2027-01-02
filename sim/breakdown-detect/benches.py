@@ -10,9 +10,10 @@ requests and the netlist snapshot. Imports one-way from model.py (loaded via
 harness.modload under its fixed unique name, reusing the copy the CLI already loaded); nothing in model.py imports this module. Model constants are
 read live through ``M.`` at call time.
 
-Every deck uses only `.meas` cards, DC-source supply sweeps and process
-bundles, the features every committed experiment of this repo already runs on
-the fleet runner: no `.param` axis, no `WHEN` target, no Monte Carlo.
+Every deck uses `.meas` cards, DC-source supply sweeps and process bundles, the
+features every committed experiment of this repo already runs on the fleet
+runner; `fe_mc` adds klt's `monte_carlo` and `fe_intact` one numeric parameter
+row (`corners.params`: the shunt across the cell). No `WHEN` target.
 
 Source conventions shared by every deck:
 
@@ -496,47 +497,43 @@ def high(tag: str) -> str:
 
 
 def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
-    """The committed path with the front end through one whole pulse of FI_PULSE_NS.
+    """The committed path with the front end through one whole pulse of FI_PULSE_NS: one copy to a unit.
 
-    Copy ``in`` is the intact cell. Each other copy is the same intact cell with
-    a resistor from the selected bit line to its plate line: an access path that
-    conducts while the oxide is whole (model.FAULTS).
+    Every unit is the intact cell. Across it stands `RFLT_IN`, the conducting
+    path that conducts while the oxide is whole, at the unit's value of the
+    parameter `rflt` (model.FAULT_AXIS), which the request sweeps over
+    model.FAULT_OHMS: the intact copy's teraohm, then 10 kohm, 81.7 kohm and
+    1 Mohm. So a point's four units are the copies of model.FAULTS, run apart
+    and joined by point when the reports are read (model.rows_of_intact).
+
+    One copy to a unit is the structure that converges: with four copies to a
+    unit every fleet run lost units to the timestep (README, "Why the capture
+    decks take the stress deck's solver options"), and `fe_mc`, one copy to a
+    unit, lost none of 4,500. The copy takes `fe_mc`'s sources, supplies and
+    `PROG_EN` step, so the control is the same pulse the breakdown deck sees.
+    The copy's tag is ``in``: its readings are read under that prefix in the
+    report, and under the unit's own copy prefix once the units are joined.
     """
-    L = [header(pdk, body_dir, "fe_intact: the intact cell and conducting-path faults with an intact oxide, "
-                                "through one whole pulse", fe=True).rstrip()]
+    L = [header(pdk, body_dir, "fe_intact: the intact cell, and the intact cell beside a conducting path, "
+                                "one copy to a unit, through one whole pulse", fe=True).rstrip()]
     L.append(f".options {M.CAPTURE_OPTIONS}")
-    levels(L)
-    # Under the options above 7 of 225 units still lost the timestep on the `VDDH` B-source's branch
-    # (run 20270101-235003-36f8414). Here `VDDH_I` is the same VDD + VPP from two stacked linear
-    # sources behind 1 ohm, the impedance `BPEN` already has, and `PROG_EN` takes the stress deck's
-    # C-infinity 10 ps edges. That did not converge the deck either: 9 of 225 aborted in run
-    # 20270102-002948-461c815, none on this branch (README, "Why the capture decks take the stress
-    # deck's solver options").
-    L[L.index(VDDH_RIDE)] = "EVDDHA vddh_a 0 vdd 0 1"
-    L += ["EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"]
+    supplies(L)
     t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
-    w_edge = M.TRP_PS * 1e-12
+    tag = M.FAULTS[0][0]
+    L += [f"VTRPS trps 0 DC {M.TRP_PS:g}", f"BPEN prog_en_s 0 V = 'v(vdd)*({step(t0)} - {step(t1)})'",
+          "RPEN prog_en_s prog_en 1", f".param {M.FAULT_AXIS}={M.FAULT_OHMS[tag]:g}",
+          f"RFLT_{tag.upper()} bl_{tag}_1 pl_{tag}_1 {{{M.FAULT_AXIS}}}"]
+    path(L, "bl", tag, wrapped_cell(False, None))
+    front_end(L, tag)
     meas: list[dict] = []
-    for tag, ohms in M.FAULTS:
-        # Every copy its own ideal sources for the select lines, `VDDL`, `READ_EN` and `PROG_EN`: the same
-        # voltages, and no branch current summing four copies' gate loads. Three of four fleet aborts of
-        # run 20270102-045807-016003e name the shared `ECSEL1` branch; one copy to a unit (`fe_mc`) had none in 3264.
-        u = tag.upper()
-        selects(L, f"_{u}")
-        L += [f"BPEN_{u} prog_en_s_{u} 0 V = 'v(vdd)*({smooth_step(t0, w_edge)} - {smooth_step(t1, w_edge)})'",
-              f"RPEN_{u} prog_en_s_{u} prog_en_{u} 1"]
-        path(L, "bl", tag, wrapped_cell(False, None), own=f"_{u}")
-        if ohms is not None:
-            L.append(f"RFLT_{tag.upper()} bl_{tag}_1 pl_{tag}_1 {fmt(ohms)}")
-        front_end(L, tag, pen=f"prog_en_{u}")
-        window(meas, f"{tag}_pre_mx", f"v(det_{tag})", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
-        stamps(L, meas, f"{tag}_hi", high(tag), t0, t1)
-        window(meas, f"{tag}_mx_after", f"v(det_{tag})", t0 + M.BLIND_TARGET_NS * 1e-9, t1, "V", "MAX")
-        window(meas, f"{tag}_mx_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MAX")
-        window(meas, f"{tag}_mn_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MIN")
-        # the pulse's end itself: `PROG_EN` starts to fall at t1, and fe_mc reads its levels at the same instant
-        find(meas, f"{tag}_det_end", f"v(det_{tag})", t1)
-        find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1)
+    window(meas, f"{tag}_pre_mx", f"v(det_{tag})", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
+    stamps(L, meas, f"{tag}_hi", high(tag), t0, t1)
+    window(meas, f"{tag}_mx_after", f"v(det_{tag})", t0 + M.BLIND_TARGET_NS * 1e-9, t1, "V", "MAX")
+    window(meas, f"{tag}_mx_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MAX")
+    window(meas, f"{tag}_mn_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MIN")
+    # the pulse's end itself: `PROG_EN` starts to fall at t1, and fe_mc reads its levels at the same instant
+    find(meas, f"{tag}_det_end", f"v(det_{tag})", t1)
+    find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1)
     points = M.points(M.fe_deck("fe_intact"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -653,6 +650,8 @@ def request(pdk, deck, meas: list[dict], supply: dict, proc: str | None = None) 
     if proc is not None:                  # a Monte Carlo request: one process bundle, its own seed
         req["corners"]["process"] = [c for c in req["corners"]["process"] if c["name"] == proc]
         req["monte_carlo"] = {"n": M.MC_N, "seed": M.mc_seed(proc), "vary": M.RPSM.MC_VARY}
+    if deck.name == "fe_intact":          # one copy to a unit: the shunt across the cell is a parameter row, innermost
+        req["corners"]["params"] = {M.FAULT_AXIS: list(M.FAULT_OHMS.values())}
     if deck.fe:                           # one fleet job of every unit hit the ceiling or was interrupted: shard it
         req["remote"] = {"hosts": M.FE_HOSTS[deck.name]}
     if deck.name in M.CAPTURE_DECKS:      # start the shards a few at a time: each waits for capacity on its own budget
