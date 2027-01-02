@@ -298,12 +298,12 @@ def mc_findings(mc) -> list[str]:
     d_dec = [x for c in counts for x in c["d_dec"]]
     delay = [x for c in counts for x in c["delay"]]
     out.append(f"- **Timing** (section 6): rupture to the trip crossing `d_rc` {span(d_rc)} ns over {len(d_rc)} "
-               f"events; crossing to a new rise `d_dec` {span(d_dec)} ns over {len(d_dec)} unmasked events against "
-               f"the 20 ns limit; rupture to rise {span(delay)} ns over {len(delay)} events. In {masked} events the "
-               "output was already high at the crossing and stayed so: the crossing has no rise of its own to time. "
-               f"Where the crossing precedes the blank release, the rise is bound below by `t_release + t_gate`, "
-               "and the measured release of #815 (14.49 to 34.30 ns) is the floor the table's rupture-to-rise "
-               "extrema sit on.")
+               f"events; crossing to a new rise `d_dec` {span(d_dec)} ns over {len(d_dec)} events whose output was "
+               f"not already high at the crossing; rupture to rise {span(delay)} ns over {len(delay)} events. In "
+               f"{masked} events the output was already high at the crossing and stayed so: the crossing has no rise "
+               "of its own to time. Where the crossing precedes the blank release, the rise is bound below by "
+               "`t_release + t_gate`, and the measured release of #815 (14.49 to 34.30 ns) is the floor the table's "
+               "rupture-to-rise extrema sit on.")
     in_blind = [r for c in counts for r in c["trips"] if first_ns(r, "tr") <= M.BLIND_TARGET_NS]
     out.append(f"- In {len(in_blind)} of {trips} crossings the ballast drop reaches the trip point within the "
                f"{M.BLIND_TARGET_NS:g} ns blind interval: there the rise is the release's, `t_release + t_gate`, and "

@@ -995,7 +995,8 @@ class Capture(unittest.TestCase):
         self.assertIn("1 points have such a draw", text)
         self.assertIn("The comparator is still tripped at the pulse's end in 2 events; in 0 of those", text)
         self.assertIn("rupture to the trip crossing `d_rc` 1 .. 1 ns over 3 events; crossing to a new rise `d_dec` "
-                      "11 .. 51 ns over 3 unmasked events against the 20 ns limit; rupture to rise 12 .. 52 ns over "
+                      "11 .. 51 ns over 3 events whose output was not already high at the crossing; rupture to "
+                      "rise 12 .. 52 ns over "
                       "3 events. In 0 events the output was already high at the crossing", text)
         self.assertIn("**Latency against the 20 ns target**: not exercised. No crossing of this record follows "
                       "the 30 ns blind interval, and the target is for a crossing after it.", text)
