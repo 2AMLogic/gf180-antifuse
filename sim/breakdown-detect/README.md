@@ -319,7 +319,7 @@ for. Split it in two before it is run again.
 
 | Deck | Record | What it has |
 |---|---|---|
-| `fe_idle` | [`20270102-013254-ee2da30`](records/20270102-013254-ee2da30.md), which adds the run conditions to [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) from the same published run and changes no reading | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
+| `fe_idle` | [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
 | `fe_intact` | none | Three fleet runs, each with 8 or 9 units of 225 unconverged (above). No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
 | `fe_mc` | none | Never run on the fleet. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
 
