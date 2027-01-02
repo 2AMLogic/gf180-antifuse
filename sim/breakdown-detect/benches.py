@@ -499,7 +499,8 @@ def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     # Under the options above 7 of 225 units still lost the timestep on the `VDDH` B-source's branch
     # (run 20270101-235003-36f8414). Here `VDDH_I` is the same VDD + VPP from two stacked linear
     # sources behind 1 ohm, the impedance `BPEN` already has, and `PROG_EN` takes the stress deck's
-    # C-infinity 10 ps edges.
+    # C-infinity 10 ps edges. That did not converge the deck either: 9 of 225 aborted in run
+    # 20270102-002948-461c815, none on this branch (README, "Why the capture decks take ...").
     L[L.index(VDDH_RIDE)] = "EVDDHA vddh_a 0 vdd 0 1"
     L += ["EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"]
     t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
