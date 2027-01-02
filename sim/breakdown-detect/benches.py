@@ -534,7 +534,9 @@ def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
         window(meas, f"{tag}_mx_after", f"v(det_{tag})", t0 + M.BLIND_TARGET_NS * 1e-9, t1, "V", "MAX")
         window(meas, f"{tag}_mx_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MAX")
         window(meas, f"{tag}_mn_end", f"v(det_{tag})", t1 - 50e-9, t1, "V", "MIN")
-        find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1 - 1e-9)
+        # the pulse's end itself: `PROG_EN` starts to fall at t1, and fe_mc reads its levels at the same instant
+        find(meas, f"{tag}_det_end", f"v(det_{tag})", t1)
+        find(meas, f"{tag}_dbal_end", f"v(dbal_{tag})", t1)
     points = M.points(M.fe_deck("fe_intact"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -577,7 +579,8 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     reference record's Monte Carlo decks. The model's state crossing 0.5 is the
     instant of the transition. The pulse is `FM_PULSE_NS` long, as `fe_intact`'s,
     so that `fe_intact` is the control for a `BD_DET` still high at its end: the
-    level is the filament's where the intact cell is low there. The ballast drop
+    level is the filament's where the intact cell is low there. Both decks read
+    their levels at the pulse's end, where the stamps' window closes too. The ballast drop
     at or above `MC_TRIP_V` behind the rupture is stamped too. The stamp is an
     overlap of two levels: where the drop is already there at the rupture it
     starts with the rupture, and capture.py reads no crossing from it.
@@ -605,12 +608,11 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     stamps(L, meas, "hd", f"{high('mc')} && {rupture}", t0, t1)     # high after the rupture
     stamps(L, meas, "tr", trip, t0, t1)                             # the ballast drop at the trip point, behind the rupture
     stamps(L, meas, "ht", f"{high('mc')} && {trip}", t0, t1)        # high after that crossing
-    find(meas, "det_end", "v(det_mc)", t1 - 1e-9)
-    find(meas, "cmp_end", "v(xfe_mc.cmp)", t1 - 1e-9)
-    find(meas, "dbal_end", "v(dbal_mc)", t1 - 1e-9)
-    find(meas, "st_end", "v(xc_mc_1_1.xbd.st)", t1 - 1e-9, "1")
-    find(meas, "ubd", "v(xc_mc_1_1.xbd.ubdn)", t1 - 1e-9, "1")
-    find(meas, "zrf", "v(xc_mc_1_1.xbd.zrfn)", t1 - 1e-9, "1")
+    # every level at the pulse's end, one instant for all of them (the transient runs 1 ns on)
+    for name, quantity, unit in (("det_end", "v(det_mc)", "V"), ("cmp_end", "v(xfe_mc.cmp)", "V"),
+                                 ("dbal_end", "v(dbal_mc)", "V"), ("st_end", "v(xc_mc_1_1.xbd.st)", "1"),
+                                 ("ubd", "v(xc_mc_1_1.xbd.ubdn)", "1"), ("zrf", "v(xc_mc_1_1.xbd.zrfn)", "1")):
+        find(meas, name, quantity, t1, unit)
     points = M.points(M.fe_deck("fe_mc"))
     return "\n".join(L) + "\n", meas, {k: [p[k] for p in points] for k in ("vdd", "vpp")}
 
@@ -664,7 +666,7 @@ def stop_of(deck) -> float:
         return M.T_STOP
     return {"fe_intact": M.T0 + M.FI_PULSE_NS * 1e-9 + 1e-9,
             "fe_idle": M.T0 + M.FQ_WATCH_NS * 1e-9,
-            "fe_mc": M.T0 + M.FM_PULSE_NS * 1e-9,
+            "fe_mc": M.T0 + M.FM_PULSE_NS * 1e-9 + 1e-9,
             "fe_det": M.T0 + M.FE_DET_STOP_NS * 1e-9 + 1e-9,
             "fe_lat": M.FE_T0 + M.FE_LAT_STOP_NS * 1e-9,
             "fe_stress": M.FS_T0 + (M.FS_P1_NS + M.FS_GAP_NS + M.FS_P2_NS) * 1e-9 + 2e-9}[deck.name]

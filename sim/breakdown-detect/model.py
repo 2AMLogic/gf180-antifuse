@@ -751,7 +751,7 @@ STAMPS = ("last", "first")
 MC_STAMPS = ("bd", "hi", "hd", "tr", "ht")
 FE_INTACT_NAMES = frozenset(
     f"{tag}_{n}" for tag, _ in FAULTS
-    for n in ("pre_mx", "mx_after", "mx_end", "mn_end", "dbal_end", *(f"hi_{s}" for s in STAMPS)))
+    for n in ("pre_mx", "mx_after", "mx_end", "mn_end", "det_end", "dbal_end", *(f"hi_{s}" for s in STAMPS)))
 FE_IDLE_NAMES = frozenset(
     f"{tag}_{n}" for tag, _ in IDLE_RAMPS for n in ("mx", "vpp_end", "rbt_end", *(f"hi_{s}" for s in STAMPS)))
 FE_MC_NAMES = frozenset(

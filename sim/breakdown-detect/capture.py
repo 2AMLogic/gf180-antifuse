@@ -12,7 +12,9 @@ window's end also reads `<key>_first` = 0, with `<key>_last` at the window's
 end. Any other pair must put the first instant no later than the last, both
 inside the window; a pair that does not is no reading, and no record is
 written from it. Nor is one written from a joint stamp of `fe_mc` that held
-outside one of the conditions it joins (SUBSETS).
+outside one of the conditions it joins (SUBSETS) or is missing at an instant
+both of them held (JOINTS), or from a level at the pulse's end that
+contradicts the stamps of `BD_DET`.
 
 stdlib only; imports model.py one-way.
 """
@@ -37,8 +39,18 @@ STOP_NS = {"fe_intact": T0_NS + M.FI_PULSE_NS, "fe_idle": T0_NS + M.FQ_WATCH_NS,
 #: The rounding allowed between two stamps of one instant [ns].
 STAMP_TOL_NS = 0.01
 
+#: Two stamps nearer than this are one instant [ns]: under any time step, over the seven digits ngspice prints.
+SAME_NS = 0.001
+
+#: How far before the pulse's end a level read there can have been stamped last [ns]: a few 20 ps steps.
+END_TOL_NS = 0.1
+
 #: fe_mc's joint stamps and the conditions each one joins (benches.fe_mc_body): it can hold only while they do.
 SUBSETS = {"fe_mc": (("tr", "bd"), ("hd", "hi"), ("hd", "bd"), ("ht", "tr"), ("ht", "hd"))}
+#: Each joint stamp of two stamped conditions: it holds at every instant both of them do.
+JOINTS = {"fe_mc": (("hd", "hi", "bd"), ("ht", "tr", "hd"))}
+#: Conditions that never lapse once they hold: the model latches its breakdown state.
+LATCHED = {"bd"}
 
 
 def table(header: list[str], rows: list[list[str]]) -> list[str]:
@@ -76,6 +88,37 @@ def check_stamps(row) -> None:
             held = "never held" if outer is None else f"held from {outer[0]:g} to {outer[1]:g} ns"
             raise ValueError(f"{row.deck} {M.setting(row)}: contradictory stamps: {part} held from {inner[0]:g} to "
                              f"{inner[1]:g} ns after PROG_EN and can hold only while {whole} does, which {held}")
+    for joint, a, b in JOINTS.get(row.deck, ()):
+        held = held_ns(row, joint)
+        for t in common_instants(row, a, b):
+            if held is None or not held[0] - STAMP_TOL_NS <= t <= held[1] + STAMP_TOL_NS:
+                seen = "never held" if held is None else f"held from {held[0]:g} to {held[1]:g} ns"
+                raise ValueError(f"{row.deck} {M.setting(row)}: contradictory stamps: {a} and {b} both held at {t:g} ns "
+                                 f"after PROG_EN, and {joint}, which holds whenever they do, {seen}")
+    for tag in {"fe_intact": [t for t, _ in M.FAULTS], "fe_mc": [None]}.get(row.deck, ()):
+        key, end = f"{tag}_hi" if tag else "hi", STOP_NS[row.deck] - T0_NS
+        last, level = last_ns(row, key), row.get(end_name(tag))
+        stamped = last is not None and last >= end - END_TOL_NS
+        if (high_at_end(row, tag) and not stamped) or (level <= M.BD_LOW_V and last is not None and last >= end - SAME_NS):
+            raise ValueError(f"{row.deck} {M.setting(row)}: contradictory stamps: {end_name(tag)} = {level:g} V at the "
+                             f"pulse's end, and {key} " + ("never held" if last is None else f"last held at {last:g} ns"))
+
+
+def common_instants(row, a: str, b: str) -> list[float]:
+    """The instants [ns after PROG_EN] the stamps show conditions `a` and `b` both held.
+
+    A stamp pair shows its condition at its first and last instant only, and a
+    latched one at every instant between.
+    """
+    one, two = held_ns(row, a), held_ns(row, b)
+    if one is None or two is None:
+        return []
+
+    def shown(t: float, key: str, held: tuple[float, float]) -> bool:
+        return (held[0] - SAME_NS <= t <= held[1] + SAME_NS if key in LATCHED
+                else any(abs(t - x) <= SAME_NS for x in held))
+
+    return [t for t in one if shown(t, b, two)] + [t for t in two if shown(t, a, one)]
 
 
 def first_ns(row, key: str) -> float | None:
@@ -90,10 +133,14 @@ def last_ns(row, key: str) -> float | None:
     return held and held[1]
 
 
-def held_to_end(row, key: str) -> bool:
-    """Whether the condition still held at the window's end."""
-    last = last_ns(row, key)
-    return last is not None and last >= STOP_NS[row.deck] - T0_NS - 0.1
+def end_name(tag: str | None) -> str:
+    """The reading of `BD_DET` at the pulse's end: of copy ``tag`` of `fe_intact`, or of `fe_mc`'s one copy (None)."""
+    return f"{tag}_det_end" if tag else "det_end"
+
+
+def high_at_end(row, tag: str | None = None) -> bool:
+    """Whether `BD_DET` is high at the pulse's end: the level there, not a last stamp near it."""
+    return (row.get(end_name(tag)) or 0.0) >= M.BD_HIGH_FRAC * row.supply["vdd"]
 
 
 def point(row) -> tuple:
@@ -143,18 +190,18 @@ def rise_after(row, cross: float) -> tuple[str, float | None]:
     `hd` and `ht` are compared with the crossing itself: the span from first to
     last high may hold a gap. ``masked`` is high at the crossing. An output first
     high behind the rupture after the crossing rose there, whatever the drop did
-    since. An output high earlier and low at the crossing rose no later than the
-    first instant of `ht`. Without an `ht` it was either never high again
-    (``absent``) or high only once the drop had fallen, at an instant no stamp
-    holds (``unresolved``).
+    since. An output high between the rupture and the crossing and low at the
+    crossing was either never high again (``absent``) or rose at an instant no
+    stamp holds (``unresolved``): `ht` needs the drop above the trip point too, so
+    where the drop fell and came back its first instant can be long after the rise.
     """
     hd, ht = held_ns(row, "hd"), held_ns(row, "ht")
     if hd is None:
         return "absent", None
     if hd[0] > cross + STAMP_TOL_NS:
         return "rise", hd[0]
-    if ht is not None:
-        return ("rise", ht[0]) if ht[0] > cross + STAMP_TOL_NS else ("masked", None)
+    if ht is not None and ht[0] <= cross + STAMP_TOL_NS:
+        return "masked", None
     return ("unresolved", None) if hd[1] > cross + STAMP_TOL_NS else ("absent", None)
 
 
@@ -200,7 +247,7 @@ def mc_counts(rows) -> dict:
             "crossed": [r for r, _cross in crossed],
             "kinds": {k: [r for r, _c, kind, _t in rises if kind == k] for k in ("rise", "masked", "absent", "unresolved")},
             "proxy": proxy,
-            "held": [r for r in events if held_to_end(r, "hi")],
+            "held": [r for r in events if high_at_end(r)],
             "tripped": [r for r in events if (r.get("cmp_end") or 0.0) >= M.BD_HIGH_FRAC * r.supply["vdd"]],
             "bd": [first_ns(r, "bd") for r in events],
             "d_rc": [cross - first_ns(r, "bd") for r, cross in crossed],
@@ -210,11 +257,15 @@ def mc_counts(rows) -> dict:
 
 
 def controls(intact) -> dict:
-    """Per PVT point and pad voltage, whether the intact cell of a complete `fe_intact` is high at the pulse's end.
+    """Per PVT point and pad voltage, the intact cell of a complete `fe_intact` at the pulse's end.
 
-    A point that is not a key has no control: a level of `fe_mc` there is not attributed.
+    ``low`` is a measured low, at most `BD_LOW_V` through the last 50 ns, the end
+    included; ``high`` is high at the end; ``unsettled`` is neither. A level of
+    `fe_mc` is attributed to the filament only at a ``low`` point. A point that
+    is not a key has no control.
     """
-    return {point(r): held_to_end(r, "in_hi") for r in intact.rows} if intact else {}
+    return {point(r): "high" if high_at_end(r, "in") else "low" if r.get("in_mx_end") <= M.BD_LOW_V else "unsettled"
+            for r in intact.rows} if intact else {}
 
 
 def usable(results: dict, name: str):
@@ -245,7 +296,7 @@ def intact_findings(intact) -> list[str]:
     else:
         first = min(bad, key=lambda r: first_ns(r, "in_hi"))
         last = max(bad, key=lambda r: last_ns(r, "in_hi"))
-        held = sum(held_to_end(r, "in_hi") for r in bad)
+        held = sum(high_at_end(r, "in") for r in bad)
         bound = "at least " if held else ""         # an output high at the pulse's end has no last high
         where = ("every PVT point and pad voltage" if len(bad) == n
                  else "the points marked 1 of 1 in the table below")
@@ -268,9 +319,13 @@ def intact_findings(intact) -> list[str]:
                       "pulse, the length of the `fe_mc` pulse: its last high there is a lower bound, and a high "
                       "output of that deck at its pulse's end does not show a breakdown at those points."
                       if held else
-                      f"At every point the intact cell has fallen before the end of its {M.FI_PULSE_NS:g} ns pulse, "
+                      f"At every point the intact cell stops reading high before the end of its {M.FI_PULSE_NS:g} ns pulse, "
                       f"its last high at most {last_ns(last, 'in_hi'):.4g} ns after `PROG_EN` "
                       f"({cycles(last_ns(last, 'in_hi'))} `clk`)."))
+    low = sum(state == "low" for state in controls(intact).values())
+    out.append(f"- **Control for `fe_mc`**: the intact cell is a measured low, at most {M.BD_LOW_V:g} V through the last "
+               f"50 ns of the pulse, at {low} of {n} points. At the other {n - low} a high output of `fe_mc` at its "
+               "pulse's end is ambiguous.")
     paths = []
     for tag, ohms in M.FAULTS[1:]:
         asserted = sum(first_ns(r, f"{tag}_hi") is not None for r in intact.rows)
@@ -350,19 +405,26 @@ def mc_findings(mc, intact=None) -> list[str]:
            f"{total('after')} of the {events} are high at some instant at or after the rupture, and {total('early')} "
            "are high before it."]
     control = controls(intact)
-    clear = sum(len(c["held"]) for k, c in groups.items() if control.get(k) is False)
-    high = sum(len(c["held"]) for k, c in groups.items() if control.get(k))
+    at_end = {s: sum(len(c["held"]) for k, c in groups.items() if control.get(k) == s)
+              for s in ("low", "high", "unsettled")}
     if not control:
-        out.append("- **No detection efficiency from this record**: it holds no complete `fe_intact`, so there is no "
-                   f"intact control at any point, and none of the {held} high levels is attributed to the filament.")
+        out.append("- **No intact control in this record**: it holds no complete `fe_intact`, and none of the "
+                   f"{held} high levels is attributed to the filament.")
     else:
-        out.append(f"- **Detection efficiency, by point**: {clear} of the {held} high levels are at points whose intact "
-                   f"cell (`fe_intact`) is low at the end of the same pulse, and are the filament's. {high} are at "
-                   f"points whose intact cell is still high there: ambiguous, not detections.")
-    short = sum(len(c["held"]) < len(c["events"]) for c in counts)
-    out.append(f"- **Efficiency below target**: {short} of {points} points have a rupture event whose output "
-               "is not high at the pulse's end (target at least 99.87 % per point, 7 of 7 fixed draws)."
-               + ("" if not short else " The table below gives each."))
+        out.append(f"- **Attribution, by point**: {at_end['low']} of the {held} high levels are at points whose intact "
+                   f"cell (`fe_intact`) is a measured low (at most {M.BD_LOW_V:g} V) through the last 50 ns of the same "
+                   f"pulse, and are the filament's. {at_end['high']} are at points whose intact cell is still high at the "
+                   f"end and {at_end['unsettled']} at points where it is neither: ambiguous, not detections.")
+    never = [(k, r) for k, c in groups.items() for r in c["events"] if first_ns(r, "hd") is None]
+    near = sum(first_ns(r, "bd") > M.FM_PULSE_NS - M.LATENCY_TARGET_NS for _k, r in never)
+    out.append("- **Detection efficiency: no verdict.** Section 6 asks for an output high for at least "
+               f"{M.ASSERT_MIN_NS:g} ns (2 `clk` at 20 MHz) from its rise, or until the pulse ends. This deck stamps a first and a last high, not how long a "
+               "high lasts, so an output that is low at the pulse's end is not a failure for that alone. Of the "
+               f"{events} ruptures, {at_end['low']} are shown detected (high at the end, intact control low); "
+               f"{len(never)} are never high at or after the rupture, at {len({k for k, _r in never})} of {points} points, "
+               f"and are not detected ({near} of them rupture in the last {M.LATENCY_TARGET_NS:g} ns of the pulse); "
+               f"{events - at_end['low'] - len(never)} are undetermined, {held - at_end['low']} high at the end without a "
+               f"low control and {events - held - len(never)} high at or after the rupture but not at the end.")
     empty = sum(not c["events"] for c in counts)
     if empty:
         out.append(f"- **{empty} of {points} points have no rupture event** inside the pulse: efficiency is "
@@ -373,7 +435,7 @@ def mc_findings(mc, intact=None) -> list[str]:
                + (f", at {untripped} points, marked in the table" if untripped else "") + ". "
                f"In {crossed} the drop is seen to rise through it. In {total('above')} it was already there at the "
                "rupture: no crossing was observed, and they enter no crossing time.")
-    pending = sum(1 for c in counts for r in c["tripped"] if not held_to_end(r, "hi"))
+    pending = sum(1 for c in counts for r in c["tripped"] if not high_at_end(r))
     out.append(f"- The comparator is still tripped at the pulse's end in {total('tripped')} "
                f"events; in {pending} of those the output is not high there, a decision still in flight or a "
                "hold that has run out.")
@@ -460,13 +522,14 @@ def point_table(results: dict) -> list[str]:
             if last is None:
                 cells += ["0 of 1", "-", "0", "0"]
             else:
-                bound = "≥" if held_to_end(row, "in_hi") else ""
+                bound = "≥" if high_at_end(row, "in") else ""
                 cells += ["1 of 1", f"{first_ns(row, 'in_hi'):.4g}", bound + f"{last:.4g}", bound + cycles(last)]
         else:
             cells += ["not run"] * 4
         if key in mp:
             c = mc_counts(mp[key])
-            mark = {False: "", True: " (ambiguous: intact high)", None: " (no intact control)"}[control.get(key)]
+            mark = {"low": "", "high": " (ambiguous: intact high)", "unsettled": " (ambiguous: intact not low)",
+                    None: " (no intact control)"}[control.get(key)]
             p = {k: len(v) for k, v in c["proxy"].items()}
             judged, skipped = p["met"] + p["late"] + p["absent"], p["masked"] + p["cut"] + p["unresolved"]
             cells += [f"{len(c['events'])} of {c['n']}", f"{len(c['held'])} of {len(c['events'])}{mark}",
@@ -591,8 +654,9 @@ def per_point_section(results: dict) -> list[str]:
               *([f"The breakdown columns (`fe_mc`) take {M.MC_N} draws per line over a pulse of {M.FM_PULSE_NS:g} ns, "
                  "the length of `fe_intact`'s. A **rupture** is a draw whose model state reaches 0.5 inside the "
                  "pulse. It is **high at the pulse's end** if `BD_DET` is still high there. That level is the "
-                 "filament's only where the intact cell (`fe_intact`) is low at the end of the same pulse; a point "
-                 "without that control, or with the intact cell high, is marked. **High at or after the rupture** is "
+                 f"filament's only where the intact cell (`fe_intact`) is at most {M.BD_LOW_V:g} V through the last 50 ns "
+                 "of the same pulse; a point without that control, or with the intact cell not low, is marked. An output "
+                 "not high at the end is not by itself a missed detection. **High at or after the rupture** is "
                  "the looser reading, which the intact cell's turn-on transient also produces; **high before the "
                  "rupture** cannot be caused by it. **Trip point reached** counts the ruptures behind which the "
                  f"ballast drop is at the nominal trip point, {M.MC_TRIP_V:g} V, or above; **crossings observed** are "

@@ -334,12 +334,13 @@ three temperatures):
 | `cshunt=1e-17` (10 aF) | 10 of 11; `typical / 125 C, VDD 2.97 V` aborted at 405 ns | 15.24 and 218.85 ns | 85 to 228 s |
 | `cshunt=1e-15` (1 fF) | 2 of 2 | 15.70 and 223.17 ns | 124 s |
 | `abstol=1e-6` | 2 of 2 | 16.83 and 204.15 ns | 72 s |
-| `rshunt=1e9` (1 GOhm) | 8 of 8 local, then **5 of 112 on the fleet** (run `20270102-042214-5356cfa`, stopped) | 16.84 and 203.78 ns | 64 to 72 s |
+| `rshunt=1e9` (1 GOhm) | 8 of 8 local; on the fleet 5 of 112 units **aborted** (run `20270102-042214-5356cfa`, stopped) | 16.84 and 203.78 ns | 64 to 72 s |
 | `rshunt=1e9 trtol=1e5` | 2 of 2, the full 20 ps step throughout | 16.84 and 203.78 ns | 108 s |
 | `rshunt=1e13 trtol=1e4` | 2 of 2 | 16.84 and 204.10 ns | 106 s |
+| `rshunt=1e9 trtol=1e5`, every copy its own ideal sources (the decks as committed) | 1 of 1 | 15.24 and 218.52 ns | 112 s |
 
-**None of it ends the collapse on the fleet.** Every setting above converges
-the local units, and the fleet loses units to the same message anyway, different
+**None of it ends the collapse on the fleet.** The `rshunt=1e9` settings
+converge the local units, and the fleet loses units to the same message anyway, different
 ones each time, mostly at -40 C:
 
 | Fleet run of `fe_intact` | Options and deck | Units | Aborted | Where |
@@ -360,10 +361,9 @@ through the same 600 ns (run `20270102-042350-5356cfa`, submitted with
 `rshunt=1e9` and the default trtol). That run is not published: no report or
 manifest of it is in this repository, so the count is a note on convergence
 and nothing about the detector is read from it. The decks are committed as the last run used them (`rshunt=1e9
-itl4=100 abstol=1e-8 trtol=1e5`, a source per copy): the converged settings
-read the reproduced unit's first and last high at 16.8 and 204 ns whichever of
-`rshunt=1e9`, `abstol=1e-6` or `trtol=1e4` ends the cuts locally, and the
-ring-laden runs that collapsed read 15.2 and 219 ns (next paragraph). 1 GOhm
+itl4=100 abstol=1e-8 trtol=1e5`, a source per copy). Run to the end on the
+reproduced unit, they read its first and last high at 15.2 and 219 ns, not the
+16.8 and 204 ns of the same options with shared sources (next paragraph). 1 GOhm
 to ground is 10 nA at the pin, the order of a junction leakage at 125 C, and
 0.1 % against the front end's own 470 kohm to 2 Mohm impedances.
 
@@ -375,9 +375,12 @@ under the fleet's own conditions (the -40 C `sf` and `fs` units abort on the
 fleet and converge here), and read which node fails first.
 
 **The instants are solver-sensitive at the 10 % level; the verdicts are
-not.** The ring-laden runs that run 450 ns before collapsing read the
-reproduced unit's first and last high at 15.2 and 219 ns; every setting that
-converges cleanly, by three different routes, reads 16.8 and 204 ns. The blank
+not.** The reproduced unit's first and last high fall in two groups, and
+convergence does not choose between them. `rshunt=1e9`, `abstol=1e-6` and
+`trtol=1e4`, all with shared sources, read 16.8 and 204 ns. The run that
+collapsed at 452 ns read 15.2 and 219 ns, and so do two that converge:
+`cshunt=1e-17`, and the decks as committed. Which group is nearer the circuit's
+own answer is not established. The blank
 release (a 470 kohm timer) and the comparator's recovery from the line-charging
 transient move by 1.6 and 15 ns between them. Every reading of these decks is
 to be read with that spread: a difference under 10 % between two instants is
@@ -393,15 +396,22 @@ inside that window: a high output in `fe_mc` would have separated nothing.
 At 500 ns the intact copy read low at each of the eight units run locally under
 rshunt 1e9 (its last high was 369 ns at the latest). That is not a result for
 the matrix: `fe_mc`'s record calls a `BD_DET` still high at the pulse's end the
-filament's only at a point where a complete `fe_intact` in the same record
-reads low, and marks every other point ambiguous or without a control.
+filament's only at a point where the intact cell of a complete `fe_intact` in
+the same record is a measured low, at most 0.3 V through the last 50 ns, and
+marks every other point ambiguous or without a control. Both decks read their
+levels at 500 ns, where the stamps' window closes too. The record gives no
+efficiency verdict: the deck stamps a first and a last high, not how long a
+high lasts, so an output that is low at the end may still have met the 100 ns
+minimum assertion of section 6.
 
 **What `fe_mc`'s timing can show.** The deck stamps the ballast drop at or above
 the nominal trip point (0.30 V) behind the rupture. The line's own charging
 carries the drop through 0.30 V at 0.26 ns, so a drop can already be there at
 the rupture; no crossing is then observed and the draw enters no crossing time.
 A rise is timed only if the output was low at the crossing, and a crossing with
-no rise in the 20 ns after it is a miss, unless the pulse ends first. These are
+no rise in the 20 ns after it is a miss, unless the pulse ends first. An output
+that was high between the rupture and the crossing, low at the crossing and high
+again later is left untimed: no stamp holds that rise. These are
 a proxy for the section 6 latency, not its verdict: the detector's own trip and
 release differ by corner (record `20261227-163351-24e8de3`), and the deck stamps
 neither. One local unit
