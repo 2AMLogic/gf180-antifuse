@@ -425,9 +425,9 @@ class Decks(unittest.TestCase):
             self.assertIn("bd_detect.spice", files["body.spice"])
             self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
         intact, idle, mc = (self.body(n) for n in M.CAPTURE_DECKS)
-        # the published fe_stress deck's itl4 and abstol, and rshunt = 1 GOhm: rshunt = 1e13 lost 24 of 137
-        # fleet units to the timestep and the 8 or 9 remaining of 225 fe_intact moved between runs
-        self.assertEqual(M.CAPTURE_OPTIONS, "rshunt=1e9 itl4=100 abstol=1e-8")
+        # the published fe_stress deck's itl4 and abstol, rshunt = 1 GOhm and trtol = 1e5: rshunt = 1e13 lost 24
+        # of 137 fleet units to the timestep, rshunt = 1e9 alone 5 of 112, both to the ring (README)
+        self.assertEqual(M.CAPTURE_OPTIONS, "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5")
         for body in (intact, idle, mc):
             self.assertIn(f".options {M.CAPTURE_OPTIONS}\n", body)
             self.assertNotIn("cshunt", body)       # a 10 aF shunt still lost 1 of 9 local units; 1 fF loads the front end

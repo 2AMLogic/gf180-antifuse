@@ -284,27 +284,31 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 
 # The capture decks (#816)
 #: Their solver options, beside the front end's gmin: the stress deck's itl4 and
-#: abstol (record 20261212-044106-664e2b0, 135 of 135 units) and rshunt = 1e9 ohm.
-#: With rshunt = 1e13 alone, 24 of the 137 units the fleet ran on 2027-01-01
-#: aborted with "timestep too small"; under the stress deck's three options 217 of
-#: 225 fe_intact units passed and 8 still aborted (run 20270101-235003-36f8414),
-#: 216 of 225 after the VDDH source change (run 20270102-002948-461c815): fewer,
-#: never none, and the units moved between runs. The local reproduction of
-#: 2027-01-02 (README, "Why the capture decks take the stress deck's solver
-#: options") shows the collapse: with rshunt = 1e13 an unselected-column cell's
-#: floating `cap_nmos_03v3` branch carries a trapezoidal-ring current of 0.2 to 1 A
-#: that alternates every step and never decays, and the first step-size cut it
-#: meets is not recovered from. A 10 aF cshunt (1e-17 F) left 1 of 11 local units
-#: aborting; rshunt = 1e9 ohm, 1 GOmega to ground on every node (10 nA at the
-#: 9.85 V pin, the order of a junction leakage at 125 C), converged 8 of 8, each
-#: at the full 20 ps step, in two thirds of the time. It moves the instants: on
-#: fs / 125 C, VDD 3.30 V, VPP 9.65 V the intact copy's first and last high read
-#: 16.84 and 203.78 ns against 15.24 and 218.80 ns under rshunt = 1e13 (a run
-#: that aborted at 552 ns), and abstol = 1e-6 A under rshunt = 1e13 reads 16.83
-#: and 204.15 ns. The instants are solver-sensitive at the 10 % level and the
-#: verdicts are not (README). abstol = 1e-8 A is a convergence tolerance, not a
-#: verified error bound: do not read a current of these decks below 10 nA.
-CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8"
+#: abstol (record 20261212-044106-664e2b0, 135 of 135 units), rshunt = 1e9 ohm
+#: and trtol = 1e5. With rshunt = 1e13 alone, 24 of the 137 units the fleet ran
+#: on 2027-01-01 aborted with "timestep too small"; under the stress deck's three
+#: options 217 of 225 fe_intact units passed and 8 still aborted (run
+#: 20270101-235003-36f8414), 216 of 225 after the VDDH source change (run
+#: 20270102-002948-461c815): fewer, never none, and the units moved between runs.
+#: The local reproduction of 2027-01-02 (README, "Why the capture decks take the
+#: stress deck's solver options") names it: from the PROG_EN edge on, every
+#: current that flows only into a capacitance carries the trapezoidal ring, an
+#: alternating current that never decays (0.2 to 1 A in the floating cells'
+#: `cap_nmos_03v3` branches, 20 uA in the READ_EN source), harmless at a steady
+#: step. The first step-size cut the circuit meets, for any reason, changes
+#: those currents by their whole amplitude, which is 1000 times their
+#: truncation tolerance: every attempt to grow the step fails again and the run
+#: ends within a few steps. rshunt = 1e9 alone converged 8 of 8 local units and
+#: then lost 5 of 112 on the fleet (run 20270102-042214-5356cfa, stopped): the
+#: ring is not damped by a conductance to ground, only the trigger moved.
+#: trtol = 1e5 (the default is 7) lifts the truncation tolerance of those
+#: currents above their own amplitude: a cut is recovered from, and the step,
+#: already at its 20 ps ceiling through the quiet pulse, loses nothing. With
+#: trtol = 1e4 on rshunt = 1e13 both reproduced units converged with the same
+#: readings as the other converged settings. abstol = 1e-8 A is a convergence
+#: tolerance, not a verified error bound: do not read a current of these decks
+#: below 10 nA.
+CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
 FQ_WATCH_NS = 500.0                 # fe_idle: watched for this long after the pad ramp starts
