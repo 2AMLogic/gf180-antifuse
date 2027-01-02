@@ -397,11 +397,13 @@ class Decks(unittest.TestCase):
         self.assertEqual(run.call_args.args[1].workers, 1)
 
     def test_capture_shards_fit_the_job_ceiling(self):
-        # fe_intact and fe_idle: the measured mean seconds a unit, eight units at a time, twice over
+        # fe_intact and fe_idle: the measured mean seconds a unit, eight units at a time, twice over. fe_intact is
+        # one copy to a unit: a unit a copy at each of the 225 points
         for name in ("fe_intact", "fe_idle"):
-            units = math.ceil(225 / M.FE_HOSTS[name])
+            units = math.ceil(len(M.FAULTS) * 225 / M.FE_HOSTS[name]) if name == "fe_intact" else math.ceil(225 / M.FE_HOSTS[name])
             self.assertLessEqual(2 * units * M.CAPTURE_UNIT_S[name] / M.JOB_WORKERS + 120, 3600, name)
-        # fe_mc has no fleet unit time: still sized for serial units of 30 s
+        # fe_mc: 45 settings a request by MC_N draws, sized for serial units of 30 s, over twice its fleet unit time
+        self.assertLessEqual(2 * M.CAPTURE_UNIT_S["fe_mc"], 30)
         self.assertLessEqual(math.ceil(45 * M.MC_N / M.FE_HOSTS["fe_mc"]) * 30 + 120, 3600)
 
     def test_front_end_solver_options_and_shards(self):
@@ -423,7 +425,8 @@ class Decks(unittest.TestCase):
         for name in M.CAPTURE_DECKS:
             _, files, measurements, _ = self.built[name]
             self.assertIn("bd_detect.spice", files["body.spice"])
-            self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
+            expected = M.FE_INTACT_UNIT_NAMES if name == "fe_intact" else M.expected_names(name)
+            self.assertEqual({m["name"] for m in measurements}, expected)
         intact, idle, mc = (self.body(n) for n in M.CAPTURE_DECKS)
         # the published fe_stress deck's itl4 and abstol, rshunt = 1 GOhm and trtol = 1e5: rshunt = 1e13 lost 24
         # of 137 fleet units to the timestep, rshunt = 1e9 alone 5 of 112, both to the ring (README)
@@ -434,32 +437,31 @@ class Decks(unittest.TestCase):
         self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8\n", self.body("fe_stress"))
         self.assertNotIn("cshunt", self.body("fe_stress"))
         self.assertIn(".options rshunt=1e13\n", self.body("fe_det"))
-        self.assertEqual(intact.count(" bd_detect\n"), len(M.FAULTS))
-        # fe_intact alone: VDDH from two stacked linear sources behind 1 ohm, and C-infinity PROG_EN edges
-        self.assertNotIn("BVDDH", intact)
-        for line in ("EVDDHA vddh_a 0 vdd 0 1", "EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"):
+        # fe_intact: one copy to a unit, the structure that converges (four copies to a unit lost units on every
+        # fleet run; fe_mc, one copy, lost none of 4,500). Its sources, supplies and PROG_EN step are fe_mc's, so
+        # the control is the pulse the breakdown deck sees; the shunt across the cell is one swept parameter.
+        self.assertEqual(intact.count(" bd_detect\n"), 1)
+        self.assertIn(f".param {M.FAULT_AXIS}={M.FAULT_OPEN_OHM:g}\n", intact)
+        self.assertIn(f"RFLT_IN bl_in_1 pl_in_1 {{{M.FAULT_AXIS}}}\n", intact)
+        for tag, _ohms in M.FAULTS[1:]:
+            self.assertNotIn(f"RFLT_{tag.upper()}", intact)
+        self.assertNotIn("exp(-1/", intact)                           # no C-infinity edge
+        self.assertIn(f"BPEN prog_en_s 0 V = 'v(vdd)*({DECKS.step(M.T0)} - {DECKS.step(M.T0 + M.FI_PULSE_NS * 1e-9)})'\n",
+                      intact)
+        self.assertIn("RPEN prog_en_s prog_en 1\n", intact)
+        for line in ("ECSEL1 csel1 0 vddl 0 1", "EVDDL vddl 0 vdd 0 1", "VREAD read_en 0 DC 0",
+                     "XLEG_IN prog_en read_en vdd 0 blg_in vpp_in rbt_in program_leg",
+                     "XFE_IN prog_en top_in bot_in vddf_in 0 det_in bd_detect"):
             self.assertEqual(intact.count(line + "\n"), 1, line)
-        self.assertIn("exp(-1/((time-1.000000e-07)/1.000000e-11))", intact)
-        self.assertNotIn("v(trps)", intact)
-        for name in ("fe_idle", "fe_mc", "fe_det", "fe_stress"):
+        for suffixed in ("ECSEL1_", "EVDDL_", "VREAD_", "RPEN_", "BPEN_"):
+            self.assertNotIn("\n" + suffixed, intact, suffixed)
+        for name in ("fe_intact", "fe_idle", "fe_mc", "fe_det", "fe_stress"):
             self.assertIn(DECKS.VDDH_RIDE + "\n", self.body(name), name)
-        self.assertIn("RFLT_R10K bl_r10k_1 pl_r10k_1 1.000000e+04", intact)
-        self.assertNotIn("RFLT_IN", intact)
-        # one ideal source per copy for the select lines, VDDL, READ_EN and PROG_EN: the same voltages,
-        # no branch current summing four copies' gate loads (three of four fleet aborts named `ECSEL1`)
-        for tag, _ohms in M.FAULTS:
-            u = tag.upper()
-            for line in (f"ECSEL1_{u} csel1_{u} 0 vddl_{u} 0 1", f"EVDDL_{u} vddl_{u} 0 vdd 0 1",
-                         f"VREAD_{u} read_en_{u} 0 DC 0", f"RPEN_{u} prog_en_s_{u} prog_en_{u} 1",
-                         f"XLEG_{u} prog_en_{u} read_en_{u} vdd 0 blg_{tag} vpp_{tag} rbt_{tag} program_leg",
-                         f"XFE_{u} prog_en_{u} top_{tag} bot_{tag} vddf_{tag} 0 det_{tag} bd_detect"):
-                self.assertEqual(intact.count(line + "\n"), 1, line)
-        for shared in ("ECSEL1 ", "EVDDL ", "VREAD ", "RPEN ", "BPEN "):
-            self.assertNotIn("\n" + shared, intact, shared)
         self.assertIn("VDD vdd 0 DC", intact)                      # the swept levels stay one source each
         self.assertIn("VPP vpp_pad 0 DC", intact)
         self.assertIn("EVDDL vddl 0 vdd 0 1\n", mc)                # the one-copy decks keep the shared set
         self.assertNotIn("dyn=1", intact)
+        self.assertIn("bden=1 prog=0 dyn=0", intact)               # every unit is the intact cell
         self.assertIn("VPEN prog_en 0 DC 0", idle)
         self.assertNotIn("BPEN", idle)
         for _tag, ps in M.IDLE_RAMPS[1:]:
@@ -481,7 +483,7 @@ class Decks(unittest.TestCase):
         self.assertEqual({m["name"] for m in self.built["fe_mc"][2]}, M.FE_MC_NAMES)
         # every level at the pulse's end is read at one instant, where the stamps' window closes, inside the run
         for name, keys in (("fe_mc", ("det_end", "cmp_end", "dbal_end", "st_end")),
-                           ("fe_intact", tuple(f"{t}_{k}_end" for t, _ in M.FAULTS for k in ("det", "dbal")))):
+                           ("fe_intact", ("in_det_end", "in_dbal_end"))):
             cards = {m["name"]: m["spice"] for m in self.built[name][2]}
             for key in keys:
                 self.assertTrue(cards[key].endswith(f"AT={stop}"), cards[key])
@@ -614,6 +616,15 @@ class Decks(unittest.TestCase):
             self.assertGreaterEqual(req["batch"]["capacity_wait_s"], 600)
             self.assertEqual(req["corners"]["temperature_c"], list(M.TEMPS))
             self.assertEqual(req["corners"]["supply_v"], supply)
+            # fe_intact alone carries a parameter row: the shunt across the cell, one value a copy, innermost
+            # under process, supplies and temperature, so 5 x 15 x 3 x 4 = 900 units, one copy to a unit
+            params = req["corners"].get("params")
+            if deck.name == "fe_intact":
+                self.assertEqual(params, {M.FAULT_AXIS: [1e12, 1.0e4, 8.17e4, 1.0e6]})
+                self.assertEqual(list(params[M.FAULT_AXIS]).index(M.FAULT_OHMS["in"]), 0)
+            else:
+                self.assertIsNone(params, deck.name)
+            self.assertEqual(set(req["corners"]) - {"process", "temperature_c", "supply_v", "params"}, set(), deck.name)
             self.assertTrue(all(set(m) == {"name", "spice", "unit"} and m["spice"].startswith(".meas tran ") for m in meas))
             self.assertEqual(len({m["name"] for m in meas}), len(meas), deck.name)    # names are unique
             self.assertEqual(req["analysis"], {"kind": "tran", "args": f"{M.fmt(M.TSTEP)} {M.fmt(DECKS.stop_of(deck))} uic"})
@@ -1073,6 +1084,36 @@ class Capture(unittest.TestCase):
                       "release, or follow a decision still in flight at it.", text)
         self.assertIn("**Proxy for the latency** (nominal 0.3 V trip, 30 ns blind interval): not exercised", text)
 
+    def test_a_rise_at_the_intact_cells_first_high_is_not_a_response_to_the_rupture(self):
+        end = M.FM_PULSE_NS
+        # one point, ruptures at 3.5 and 4.7 ns, the output up at 20.7 ns in both: the intact cell's own first high
+        with_turn_on = [self.draw(n, bd, (20.7, end), (20.7, end), tr=bd, ht=(20.7, end)) for n, bd in enumerate((3.5, 4.7))]
+
+        def timing(draws, first):
+            mc, intact = self.mc_matrix(*draws), capture_matrix("fe_intact")
+            row, = (r for r in intact.rows if CAPTURE.point(r) == CAPTURE.point(mc.rows[0]))
+            row.values.update(stamped("fe_intact", "in_hi", first, None if first is None else 250.0))
+            line, = (x for x in CAPTURE.mc_findings(mc, intact) if x.startswith("- **Timing**"))
+            return line
+
+        line = timing(with_turn_on, 20.7)
+        self.assertIn("rupture to a new rise 16 .. 17.2 ns over 2 events", line)
+        self.assertIn("**2 of the 2 rises come at the intact cell's own first high** at the same point", line)
+        self.assertIn("**This run measures no rise delay caused by a breakdown.**", line)
+        # two steps of 20 ps are the same instant, three are not
+        self.assertIn("**2 of the 2 rises", timing(with_turn_on, 20.74))
+        self.assertIn("**0 of the 2 rises", timing(with_turn_on, 20.76))
+        # a rise of its own is told apart, and then the run does measure one
+        own = self.draw(1, 300.0, (350.0, end), (350.0, end), tr=300.0, ht=(350.0, end))
+        line = timing([with_turn_on[0], own], 20.7)
+        self.assertIn("**1 of the 2 rises come at the intact cell's own first high**", line)
+        self.assertIn("1 rise apart from it and 0 at a point whose intact cell is never high.", line)
+        self.assertNotIn("measures no rise delay", line)
+        self.assertIn("0 rise apart from it and 2 at a point whose intact cell is never high.", timing(with_turn_on, None))
+        # without the control nothing says whose the rise is
+        line, = (x for x in CAPTURE.mc_findings(self.mc_matrix(*with_turn_on)) if x.startswith("- **Timing**"))
+        self.assertIn("**The rupture-to-rise interval is not attributed to the rupture**", line)
+
     def test_a_high_level_is_the_filaments_only_beside_a_low_intact_control(self):
         end = M.FM_PULSE_NS
         mc = self.mc_matrix(self.draw(0, 8.0, (20.0, end), (20.0, end), tr=9.0, ht=(20.0, end)))
@@ -1260,6 +1301,53 @@ class Capture(unittest.TestCase):
         row, = M.rows_of("fe_mc", report)
         self.assertEqual(row.unit_key, ("typical", 27.0, 3.3, 9.5, 7))
 
+    def test_the_intact_units_are_joined_by_point_under_each_copys_prefix(self):
+        """One copy to a unit: a point's four units become the row the four-copy deck reported, or no evidence."""
+        def unit(proc, temp, vdd, vpp, tag, status="pass", ohms=None, **values):
+            ohms = M.FAULT_OHMS[tag] if ohms is None else ohms
+            vals = dict.fromkeys(M.FE_INTACT_UNIT_NAMES, 0.0)
+            vals.update({f"{M.FAULT_TAGS[0]}_{k}": v for k, v in values.items()})
+            return {"corner_id": f"{proc}/vdd={vdd:.3f}_vpp={vpp:.3f}V/{temp:g}C/params:rflt={ohms:g}", "process": proc,
+                    "temperature_c": temp, "supply_v": {"vdd": vdd, "vpp": vpp}, "params": {"rflt": ohms}, "status": status,
+                    "measurements": [{"name": n, "value": v} for n, v in vals.items()]}
+
+        def point(proc="fs", temp=125, vdd=3.3, vpp=9.65, **units):
+            """The point's units: a keyword a copy tag whose value is the unit's own arguments to `unit`."""
+            return [unit(proc, temp, vdd, vpp, tag, **args) for tag, args in units.items()]
+
+        report = {"corners": point(**{"in": {}, "r10k": {"hi_last": 800.0}, "r82k": {}, "r1m": {"det_end": 2.0}})
+                  + point(vpp=9.75, **{"in": {}})}
+        rows = M.rows_of_intact("fe_intact", report)
+        self.assertEqual(len(rows), 2)
+        row = rows[0]
+        self.assertEqual((row.process, row.temp_c, row.supply, row.unit_key), ("fs", 125.0, {"vdd": 3.3, "vpp": 9.65},
+                                                                              ("fs", 125.0, 3.3, 9.65)))
+        self.assertEqual((row.status, row.units), ("pass", 4))
+        self.assertEqual(set(row.values), set(M.FE_INTACT_NAMES))
+        self.assertEqual((row.get("in_hi_last"), row.get("r10k_hi_last"), row.get("r10k_hi_first"), row.get("r1m_det_end")),
+                         (0.0, 800.0, 0.0, 2.0))                  # each unit's readings under its own copy's prefix
+        self.assertNotIn("rflt", row.supply)
+        self.assertEqual(row.corner_id.count("params:rflt="), 4)
+        self.assertTrue(row.has_readings)
+        self.assertEqual({r.unit_key for r in rows}, {("fs", 125.0, 3.3, 9.65), ("fs", 125.0, 3.3, 9.75)})
+        # a point's missing unit, one that did not pass, a repeated one and one whose shunt names no copy
+        three, = M.rows_of_intact("fe_intact", {"corners": point(**{"in": {}, "r10k": {}, "r82k": {}})})
+        self.assertEqual((three.status, three.units), ("incomplete", 3))
+        self.assertFalse(three.has_readings)
+        self.assertIn("1 non-passing", M.DeckResult("fe_intact", "pass", [], [three]).matrix_problem())
+        failed, = M.rows_of_intact("fe_intact", {"corners": point(**{"in": {}, "r10k": {"status": "fail"}, "r82k": {}, "r1m": {}})})
+        self.assertEqual((failed.status, failed.units, failed.has_readings), ("fail", 4, True))
+        self.assertIsNotNone(M.DeckResult("fe_intact", "pass", [], [failed]).matrix_problem())
+        repeated, = M.rows_of_intact("fe_intact", {"corners": point(**{"in": {}, "r10k": {}}) + point(**{"in": {}})})
+        self.assertEqual(repeated.status, "repeated")
+        odd = M.rows_of_intact("fe_intact", {"corners": point(**{"in": {}, "r10k": {}, "r82k": {}, "r1m": {}, "extra": {"ohms": 5.0}})})
+        self.assertEqual(len(odd), 2)                           # kept as it read, under the copy tag, with its shunt
+        self.assertEqual((odd[1].values["in_hi_last"], odd[1].supply["rflt"], odd[0].status), (0.0, 5.0, "pass"))
+        self.assertIn("1 repeated", M.DeckResult("fe_intact", "pass", [], odd).matrix_problem())
+        # the record's run conditions count the simulated units, not the lines
+        conditions = "\n".join(CAPTURE.conditions({"fe_intact": M.DeckResult("fe_intact", "pass", [], rows)}))
+        self.assertIn("| 5 (2 lines, 1, 4 units a point) | not read |", conditions)
+
     def test_idle_exceptions_and_false_detects_are_findings(self):
         def complete(name, values):
             keys = sorted(M.unit_keys(name))
@@ -1294,6 +1382,7 @@ class Capture(unittest.TestCase):
         self.assertIn("False detect on the intact cell: 224 of 225 units** assert (target 0), at the points "
                       "marked 1 of 1", text)
         self.assertIn(f"Earliest first high: 20 ns at {label(1)}.", text)
+        self.assertIn(f"Latest first high: 25 ns at {label(3)}.", text)        # the slow end is a finding too
         self.assertIn(f"Latest last high: at least 500 ns at {label(2)}. 1 of them are still high", text)
         self.assertIn("Blind interval over target: 223 of 225 units", text)
         self.assertIn(f"longest, at least 500 ns at {label(2)} (10.00 `clk`)", text)

@@ -164,23 +164,25 @@ FE_GMIN = 1e-12
 #: took 50 to 118 s (mean 66 s, run 20270102-002948-461c815, 225 units in one
 #: job of 1927 s) and an fe_idle unit 133 to 191 s (mean 167 s, run
 #: 20270101-235009-36f8414, three jobs of 75 units, 1593 to 1708 s). One
-#: fe_intact job is more than half the 3600 s ceiling, so it takes two, of at
+#: fe_intact job is more than half the 3600 s ceiling, so it took two, of at
 #: most 113 units and about 16 min; fe_idle keeps three. Both then leave the
-#: ceiling a factor of 2.
-#: fe_mc has no fleet unit time (one local unit passed); its sizing still
-#: assumes serial units: 45 settings x MC_N = 900 units a request, 8 jobs of at
-#: most 113 units. Changing MC_N changes that arithmetic.
-FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 2, "fe_idle": 3, "fe_mc": 8}
-#: Units a fleet job runs at once, and the measured mean seconds a unit above.
+#: ceiling a factor of 2. fe_intact is now one copy to a unit, 900 units, so it
+#: takes eight jobs of at most 113 units: run 20270102-100948-95a875c took 9.2
+#: to 17.0 s (mean 11.2 s) a unit and 149 to 209 s a job. fe_mc is 45 settings
+#: x MC_N = 900 units a request, 8 jobs of at most 113 units: the same run took
+#: 9.3 to 16.3 s (mean 11.5 s) a unit and 146 to 269 s a job. Changing MC_N
+#: changes that arithmetic.
+FE_HOSTS = {"fe_det": 4, "fe_lat": 10, "fe_stress": 4, "fe_intact": 8, "fe_idle": 3, "fe_mc": 8}
+#: Units a fleet job runs at once, and the measured mean seconds a unit above (fe_intact: one copy to a unit).
 JOB_WORKERS = 8
-CAPTURE_UNIT_S = {"fe_intact": 66.0, "fe_idle": 167.0}
+CAPTURE_UNIT_S = {"fe_intact": 11.2, "fe_idle": 167.0, "fe_mc": 11.5}
 #: The capture decks' shard jobs in flight per request. Launched together, a
 #: request's shards share one run-wide `capacity_wait_s` and the refused ones
 #: come back `lost_shard`, which is how both campaigns of 2026-12-29 ended
 #: (23 jobs at once, 736 vCPU, against a budget with 48 free). Under a cap
 #: below the shard count each shard waits on its own budget from the moment it
 #: starts launching, and the rest start as earlier ones finish. The cap binds
-#: fe_mc's 8 shards; fe_intact and fe_idle are two and three jobs. klt lowers
+#: the 8 shards of fe_intact and of each fe_mc request; fe_idle is three jobs. klt lowers
 #: the Spot-interruption grace to 300 s under a cap; it is held at the uncapped
 #: 1800 s so a relaunched shard is still collected in the same session.
 #:
@@ -308,11 +310,11 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: with every copy given its own ideal select, VDDL, READ_EN and PROG_EN sources
 #: (run 20270102-052306-eb7751f, on the 1 Mohm copy's own `ecsel1_r1m` branch).
 #: One copy to a unit (`fe_mc`) was seen to abort on 0 of 4,500 fleet units of
-#: an unpublished run without trtol (20270102-042350-5356cfa). The decks are
-#: committed with the options of run 20270102-052306-eb7751f; `fe_intact`
-#: remains unproven on the fleet and its next run should try one copy to a unit (README). abstol = 1e-8
-#: A is a convergence tolerance, not a verified error bound: do not read a
-#: current of these decks below 10 nA.
+#: an unpublished run without trtol (20270102-042350-5356cfa). `fe_intact` is
+#: one copy to a unit since 2027-01-02 (benches.fe_intact_body, README), the
+#: structure that converges; its units join by point when read (rows_of_intact).
+#: abstol = 1e-8 A is a convergence tolerance, not a verified error bound: do not
+#: read a current of these decks below 10 nA.
 CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
@@ -336,6 +338,15 @@ MC_TRIP_V = TRIP_NOMINAL_V
 #: fe_intact's copies: the intact cell, and the intact cell beside a resistor across it
 #: (the filament median, the +3-sigma filament, and one far above the trip point's range).
 FAULTS = (("in", None), ("r10k", 1.0e4), ("r82k", 8.17e4), ("r1m", 1.0e6))
+#: One copy to a unit: the shunt is the deck's parameter `rflt` [ohm], which the request sweeps (klt
+#: `corners.params`, one row a copy, innermost under process, supplies and temperature: 900 units).
+#: The intact copy's value is a teraohm, 10 pA at the pin bound and a thousandth of rshunt: the row cannot
+#: remove the element, and at that value the element is not there electrically.
+FAULT_AXIS = "rflt"
+FAULT_OPEN_OHM = 1e12
+FAULT_OHMS = {tag: FAULT_OPEN_OHM if ohms is None else float(ohms) for tag, ohms in FAULTS}
+FAULT_TAGS = tuple(FAULT_OHMS)
+FAULT_TAG_OF = {ohms: tag for tag, ohms in FAULT_OHMS.items()}
 #: fe_idle's copies: the DC pad and the reference record's pin rise times [ps].
 IDLE_RAMPS = (("dc", None), *((f"t{ps}", ps) for ps in RPSM.TRP_PS_FIXED))
 
@@ -749,9 +760,12 @@ STAMPS = ("last", "first")
 #: fe_mc's stamps: `bd` the model's state crossing 0.5 (the rupture), `hi` the output high, `hd` the output
 #: high after the rupture, `tr` the ballast drop at the nominal trip point, `ht` the output high after it.
 MC_STAMPS = ("bd", "hi", "hd", "tr", "ht")
-FE_INTACT_NAMES = frozenset(
-    f"{tag}_{n}" for tag, _ in FAULTS
-    for n in ("pre_mx", "mx_after", "mx_end", "mn_end", "det_end", "dbal_end", *(f"hi_{s}" for s in STAMPS)))
+#: fe_intact reads one copy a unit, under the copy tag `in` (benches.fe_intact_body): the readings of the
+#: unit's own copy, the intact cell with or without its shunt. A point's four units are joined under the
+#: copy prefixes of model.FAULTS by rows_of_intact, the shape the record reads.
+FE_INTACT_READINGS = ("pre_mx", "mx_after", "mx_end", "mn_end", "det_end", "dbal_end", *(f"hi_{s}" for s in STAMPS))
+FE_INTACT_UNIT_NAMES = frozenset(f"in_{n}" for n in FE_INTACT_READINGS)
+FE_INTACT_NAMES = frozenset(f"{tag}_{n}" for tag, _ in FAULTS for n in FE_INTACT_READINGS)
 FE_IDLE_NAMES = frozenset(
     f"{tag}_{n}" for tag, _ in IDLE_RAMPS for n in ("mx", "vpp_end", "rbt_end", *(f"hi_{s}" for s in STAMPS)))
 FE_MC_NAMES = frozenset(
@@ -781,6 +795,7 @@ class Row:
     flags: tuple[str, ...] = ()      # klt diagnostics of the unit, as `<severity>:<code>`
     ramp_samples_ns: tuple = FE_RAMP_SAMPLES_NS
     sample: int | None = None        # the draw's index in a Monte Carlo deck
+    units: int = 1                   # simulated units this row joins: a fe_intact line joins one a copy
 
     @property
     def corner(self) -> str:
@@ -857,18 +872,73 @@ report_paths = R.report_paths
 MC_ID = re.compile(r"/mc(\d+)(/|$)")
 
 
+def _corner_row(deck: str, c: dict, settings: dict | None = None) -> Row:
+    """One reported corner as a row; ``settings`` adds to its supply settings (a swept parameter's value)."""
+    vals: dict[str, float | None] = {}
+    for m in c.get("measurements") or []:
+        v = m.get("value")
+        vals[m["name"].lower()] = None if v is None else float(v)
+    flags = tuple(sorted(f"{d.get('severity')}:{d.get('code')}" for d in c.get("diagnostics") or [] if d.get("code")))
+    supply = {k.lower(): float(v) for k, v in (c.get("supply_v") or {}).items()}
+    supply.update(settings or {})
+    return Row(deck, c.get("corner_id", ""), c.get("process", ""), float(c.get("temperature_c", 0.0)),
+               supply, c.get("status", ""), vals, flags,
+               sample=int(mc.group(1)) if (mc := MC_ID.search(c.get("corner_id") or "")) else None)
+
+
 def rows_of(deck: str, report: dict) -> list[Row]:
-    out = []
+    return [_corner_row(deck, c) for c in report.get("corners") or []]
+
+
+def rows_of_intact(deck: str, report: dict) -> list[Row]:
+    """fe_intact's units joined by PVT point and pad voltage: one row a point, holding every copy's readings.
+
+    One copy to a unit: a unit's copy is the one whose shunt the request gave
+    it, the value klt echoes in the corner's ``params`` under FAULT_AXIS. The
+    four units of a point are the copies of FAULTS; their readings, read
+    under the copy tag ``in``, are joined under each copy's own prefix, the
+    shape the record reads. A row passes when its four units do: a unit that
+    did not pass leaves its status in the row, a missing one leaves the row
+    ``incomplete`` and without its copy's readings, and each is refused before
+    a record is written. A unit whose shunt names no copy is kept as it read,
+    under the copy tag, and fails the matrix check as a repeated point.
+    """
+    joined: dict[tuple, Row] = {}
+    ids: dict[tuple, dict[str, str]] = {}
+    out: list[Row] = []
     for c in report.get("corners") or []:
-        vals: dict[str, float | None] = {}
-        for m in c.get("measurements") or []:
-            v = m.get("value")
-            vals[m["name"].lower()] = None if v is None else float(v)
-        flags = tuple(sorted(f"{d.get('severity')}:{d.get('code')}" for d in c.get("diagnostics") or [] if d.get("code")))
-        out.append(Row(deck, c.get("corner_id", ""), c.get("process", ""), float(c.get("temperature_c", 0.0)),
-                       {k.lower(): float(v) for k, v in (c.get("supply_v") or {}).items()},
-                       c.get("status", ""), vals, flags,
-                       sample=int(mc.group(1)) if (mc := MC_ID.search(c.get("corner_id") or "")) else None))
+        params = {k.lower(): float(v) for k, v in (c.get("params") or {}).items()}
+        ohms = params.get(FAULT_AXIS)
+        unit = _corner_row(deck, c, {FAULT_AXIS: ohms} if ohms is not None else None)
+        tag = FAULT_TAG_OF.get(ohms)
+        key = unit.process, unit.temp_c, unit.supply.get("vdd"), unit.supply.get("vpp")
+        if tag is None:
+            out.append(unit)
+            continue
+        prefix = f"{FAULT_TAGS[0]}_"
+        readings = {f"{tag}_{n.removeprefix(prefix)}" if n.startswith(prefix) else n: v for n, v in unit.values.items()}
+        if key not in joined:
+            joined[key] = Row(deck, "", unit.process, unit.temp_c,
+                              {k: v for k, v in unit.supply.items() if k != FAULT_AXIS}, "pass", readings,
+                              unit.flags, units=1)
+            ids[key] = {tag: unit.corner_id}
+            out.append(joined[key])
+            if unit.status != "pass":
+                joined[key].status = unit.status
+            continue
+        row = joined[key]
+        if tag in ids[key]:
+            row.status = row.status if row.status != "pass" else "repeated"
+        row.values.update(readings)
+        row.flags = tuple(sorted(set(row.flags) | set(unit.flags)))
+        row.units += 1
+        ids[key][tag] = unit.corner_id
+        if unit.status != "pass":
+            row.status = unit.status
+    for key, row in joined.items():
+        row.corner_id = ", ".join(ids[key][tag] for tag in FAULT_TAGS if tag in ids[key])
+        if row.units != len(FAULT_TAGS) and row.status == "pass":
+            row.status = "incomplete"
     return out
 
 
@@ -884,9 +954,10 @@ def job_metadata(report: dict | None) -> dict:
 
 
 def load_deck(deck: str, bdir: Path) -> DeckResult:
-    """Collect a deck's saved reports; a submit error is carried, not raised."""
+    """Collect a deck's saved reports; a submit error is carried, not raised. fe_intact's units are joined by point."""
     suffixes = fe_deck(deck).request_suffixes
-    return R.load_deck_reports(DeckResult(deck), bdir, rows_of, suffixes=suffixes, job_metadata=job_metadata)
+    decoder = rows_of_intact if deck == "fe_intact" else rows_of
+    return R.load_deck_reports(DeckResult(deck), bdir, decoder, suffixes=suffixes, job_metadata=job_metadata)
 
 
 def job_ids(res: DeckResult) -> list[str]:

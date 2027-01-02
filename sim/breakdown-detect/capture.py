@@ -48,6 +48,9 @@ STAMP_TOL_NS = 0.01
 #: Two stamps nearer than this are one instant [ns]: under any time step, over the seven digits ngspice prints.
 SAME_NS = 0.001
 
+#: A rise of `fe_mc` this near the intact cell's first high comes with the intact turn-on [ns]: two 20 ps steps.
+SAME_RISE_NS = 0.04
+
 #: The relative rounding of a printed level: seven digits.
 LEVEL_TOL = 1e-5
 
@@ -336,6 +339,52 @@ def controls(intact) -> dict:
             for r in intact.rows} if intact else {}
 
 
+def rises_beside_intact(mc, intact) -> tuple[list[float], int, int]:
+    """Each new rise behind a rupture, against the intact cell's first high at the same point.
+
+    -> (the rise less the intact cell's first high [ns], for the rises within
+    `SAME_RISE_NS` of it; the rises apart from it; the rises at a point whose
+    intact cell is never high, or that has no intact control). A rise in the
+    first group comes when the output would have risen with no rupture, so its
+    delay from the rupture is not the detector's response to it.
+    """
+    first = {point(r): first_ns(r, "in_hi") for r in intact.rows} if intact else {}
+    same, apart, alone = [], 0, 0
+    for r in mc.rows:
+        bd, rise = first_ns(r, "bd"), first_ns(r, "hd")
+        if bd is None or rise is None or rise <= bd + STAMP_TOL_NS:
+            continue                                            # no new rise: mc_counts gives it no delay either
+        ref = first.get(point(r))
+        if ref is None:
+            alone += 1
+        elif abs(rise - ref) <= SAME_RISE_NS + SAME_NS:
+            same.append(rise - ref)
+        else:
+            apart += 1
+    return same, apart, alone
+
+
+def rise_attribution(mc, intact) -> str:
+    """What the rupture-to-rise interval of this record measures, given the intact cell's own turn-on."""
+    same, apart, alone = rises_beside_intact(mc, intact)
+    total = len(same) + apart + alone
+    if not total:
+        return ""
+    if not intact:
+        return (" **The rupture-to-rise interval is not attributed to the rupture**: this record has no intact control, "
+                "and the intact cell's own turn-on can raise the output at the same instant.")
+    text = (f" **{len(same)} of the {total} rises come at the intact cell's own first high** at the same point, within "
+            f"{SAME_RISE_NS:g} ns" + (f" (largest difference {max(map(abs, same)):.2g} ns)" if same else "") + ".")
+    if same:
+        text += (" There the output rises when it would have risen with no rupture: the interval is the intact turn-on less "
+                 "the instant of the rupture, its spread within a point is the spread of the rupture, and it is not a "
+                 "response time.")
+    if len(same) == total:
+        return text + (" **This run measures no rise delay caused by a breakdown.** Only the level at the pulse's end, "
+                       "beside a low intact control, separates the filament from the turn-on transient.")
+    return text + (f" {apart} rise apart from it and {alone} at a point whose intact cell is never high.")
+
+
 def usable(results: dict, name: str):
     """The deck's result if every expected unit passed with every reading, else None."""
     res = results.get(name)
@@ -363,13 +412,15 @@ def intact_findings(intact) -> list[str]:
         out = [f"- No false detect on the intact cell: 0 of {n} units."]
     else:
         first = min(bad, key=lambda r: first_ns(r, "in_hi"))
+        latest = max(bad, key=lambda r: first_ns(r, "in_hi"))
         last = max(bad, key=lambda r: last_ns(r, "in_hi"))
         held = sum(high_at_end(r, "in") for r in bad)
         bound = "at least " if held else ""         # an output high at the pulse's end has no last high
         where = ("every PVT point and pad voltage" if len(bad) == n
                  else "the points marked 1 of 1 in the table below")
         out = [f"- **False detect on the intact cell: {len(bad)} of {n} units** assert (target 0), at {where}. "
-               f"Earliest first high: {at(first, first_ns(first, 'in_hi'))}. Latest last high: "
+               f"Earliest first high: {at(first, first_ns(first, 'in_hi'))}. Latest first high: "
+               f"{at(latest, first_ns(latest, 'in_hi'))}. Latest last high: "
                f"{bound}{at(last, last_ns(last, 'in_hi'))}. {held} of them are still high at the end of the "
                f"{M.FI_PULSE_NS:g} ns pulse."]
         late = [r for r in bad if late_false_detect(r)]
@@ -518,7 +569,8 @@ def mc_findings(mc, intact=None) -> list[str]:
                f"rise `d_dec` {span(d_dec)} ns over {len(d_dec)} events; rupture to a new rise {span(delay)} ns over "
                f"{len(delay)} events. Of the {crossed} crossings, {kinds['masked']} find the output already high, "
                f"{kinds['absent']} have no rise before the pulse ends, and {kinds['unresolved']} have a later high the "
-               f"stamps cannot time. {events - total('after')} ruptures are never followed by a high output.")
+               f"stamps cannot time. {events - total('after')} ruptures are never followed by a high output."
+               + rise_attribution(mc, intact))
     proxy = {k: sum(len(c["proxy"][k]) for c in counts) for k in counts[0]["proxy"]}
     follow = sum(proxy.values())
     out.append("- **The section 6 latency and rupture-to-rise bounds are not evaluated.** Both are set from the "
@@ -673,11 +725,14 @@ def conditions(results: dict) -> list[str]:
         res = results.get(name)
         if res is None or not res.rows:
             continue
+        lines, units = len(res.rows), sum(r.units for r in res.rows)
         draws = {r.sample for r in res.rows if r.sample is not None}
+        count = f"{units}" if units == lines else (
+            f"{units} ({lines} lines, {axis(r.units for r in res.rows)} units a point)")
         rows.append([f"`{name}`", ", ".join(dict.fromkeys(r.process for r in res.rows)),
                      axis(r.temp_c for r in res.rows), axis(r.supply["vdd"] for r in res.rows),
                      axis(r.supply["vpp"] for r in res.rows),
-                     f"{len(res.rows)}" + (f" ({len(draws)} draws a point)" if draws else ""),
+                     count + (f" ({len(draws)} draws a point)" if draws else ""),
                      f"`{res.solver_options}`" if res.solver_options else "not read"])
     if not rows:
         return []
@@ -717,7 +772,9 @@ def sections(results: dict) -> list[str]:
 def per_point_section(results: dict) -> list[str]:
     intact = ["### Per PVT point and pad voltage", "",
               f"`BD_DET` is **high** at or above {M.BD_HIGH_FRAC:g} VDD.", "",
-              *(["The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1. "
+              *(["The intact cell (`fe_intact`) is one deterministic unit per line, so its count is k of 1; "
+                 "a line joins the point's four units, run one copy to a unit (the intact cell, and the cell "
+                 "beside each shunt). "
                  f"Its pulse is {M.FI_PULSE_NS:g} ns long. **First high** and **last high** are the earliest and "
                  "latest instants after `PROG_EN` at which `BD_DET` is high. The blind "
                  "interval is the last high: the output is not evidence of breakdown before it has fallen. "
@@ -736,7 +793,9 @@ def per_point_section(results: dict) -> list[str]:
                  f"ballast drop is at the nominal trip point, {M.MC_TRIP_V:g} V, or above; **crossings observed** are "
                  "those where it was below at the rupture. `d_rc` is rupture to that crossing, `d_dec` the crossing "
                  "to a new rise of the output, and rupture to rise the whole interval; an output already high has no "
-                 f"new rise. The **proxy** takes the crossings later than {M.BLIND_TARGET_NS:g} ns after `PROG_EN` "
+                 "new rise. A rise at the intact cell's first high is the turn-on transient's, and its interval is no "
+                 "response time (Findings, Timing). "
+                 f"The **proxy** takes the crossings later than {M.BLIND_TARGET_NS:g} ns after `PROG_EN` "
                  f"against {M.LATENCY_TARGET_NS:g} ns: late, or absent with the whole deadline inside the pulse. It "
                  "uses the nominal trip and blind interval, not the detector's own, and is not the section 6 verdict. "
                  "Not evaluated are an output already high, a pulse that ends before the deadline and a rise the "
