@@ -244,10 +244,38 @@ output levels by at most 0.18 mV and the ballast drop at the pulse's end by
 one bundle of one deck, from runs without a record: a control on the solver
 setting, not a result about the detector.
 
-`fe_intact` has since been changed once more, alone among the decks: it takes
+`fe_intact` was then changed once more, alone among the decks: it takes
 `VDDH_I` as the same `VDD + VPP` from two stacked linear sources behind 1 Ω
 (the impedance `BPEN` already has) in place of the B-source whose branch the
 seven aborts named, and the stress deck's C-infinity 10 ps `PROG_EN` edges.
+
+**That change did not converge the deck either.** Run
+`20270102-002948-461c815` put the changed deck through one fleet job (1927 s,
+50 to 118 s a unit): 216 passed and 9 aborted with "timestep too small", 360
+to 596 ns into the transient, so `fe_intact` still has no record. No abort
+names the `VDDH` source any more. Seven name the branch of `ECSEL1`, the
+linear source that holds the second column-select line at `VDDL`, and two an
+unselected cell's `cap_nmos_03v3` branch of the intact copy: `typical` 27 °C
+(1), `ss` −40 °C (1), `fs` −40 °C (1), 27 °C (1) and 125 °C (3), `sf` 125 °C
+(2). None of the nine units is among the eight of the run before it. The
+node ngspice names moves with the source model and the failing units move
+with it, so the named branch is where the step collapses, not its cause; the
+cause is not found. The deck is committed as that run used it, and it is an
+unproven deck: the next run of `fe_intact` has to converge it first, and
+nothing here shows that the linear `VDDH` sources are better than the
+B-source they replaced.
+
+The 216 units that passed are not evidence (no record, no manifest), and they
+are not a sample of the matrix: the nine missing points are the ones the
+solver failed at.
+
+208 units passed in both that run and the one before it. Between the B-source
+and the linear sources, the first and last instants `BD_DET` reads high differ
+by at most 0.033 ns, the output levels by at most 0.35 mV and the ballast drop
+at the pulse's end by 10 µV, and no copy changes between asserting and never
+asserting. On the units that converge the two source models read the same;
+this is again a control from runs without a record, not a result about the
+detector.
 
 ### Sizing on a full fleet
 
@@ -260,6 +288,25 @@ and `fe_idle` three of 75 (`model.FE_HOSTS`), each under half the 3600 s
 ceiling at those rates. `fe_mc` has never run on the fleet; it keeps eight
 jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
 shard is asked for again in eight further passes.
+
+Under the options the decks now carry the units are slower than the rates the
+sizing used. `fe_idle` took 133 to 191 s a unit (mean 167 s) and its 75-unit
+jobs 1593 to 1708 s, under half the ceiling. The changed `fe_intact` took 50
+to 118 s a unit (mean 66 s) and its one 225-unit job 1927 s: inside the
+ceiling, but no longer with the factor of two `model.CAPTURE_UNIT_S` was sized
+for. Split it in two before it is run again.
+
+### Capture records
+
+| Deck | Record | What it has |
+|---|---|---|
+| `fe_idle` | [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
+| `fe_intact` | none | Three fleet runs, each with 8 or 9 units of 225 unconverged (above). No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
+| `fe_mc` | none | Never run on the fleet. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
+
+The `fe_idle` result is a statement about a de-asserted `PROG_EN` only, and
+about ramps of 10 ps to 5 ns only: a supply's own slower start-up is not
+simulated. Like every number here it is a schematic simulation.
 
 ## Results so far
 
