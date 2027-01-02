@@ -337,18 +337,38 @@ three temperatures):
 | `rshunt=1e9 trtol=1e5` | 2 of 2, the full 20 ps step throughout | 16.84 and 203.78 ns | 108 s |
 | `rshunt=1e13 trtol=1e4` | 2 of 2 | 16.84 and 204.10 ns | 106 s |
 
-A conductance to ground does not end the ring (`rshunt=1e9`: every local unit
-converged, then the fleet lost 5 of 112 to the same message at 330 to 450 ns,
-among them the reproduced unit). A shunt capacitance does not either. What
-ends it is `trtol`: the truncation tolerance of those currents lifted above
-their own amplitude, so that a cut is recovered from. The step was already at
-its 20 ps ceiling through the whole quiet pulse, so nothing is given up: the
-converged settings read the reproduced unit's first and last high at 16.8 and
-204 ns whichever of `rshunt=1e9`, `abstol=1e-6` or `trtol=1e4` ends the cuts.
-`rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5` is adopted for `fe_intact` and
-`fe_mc` (1 GOhm to ground is 10 nA at the pin, the order of a junction
-leakage at 125 C, and 0.1 % against the front end's own 470 kohm to 2 Mohm
-impedances).
+**None of it ends the collapse on the fleet.** Every setting above converges
+the local units, and the fleet loses units to the same message anyway, different
+ones each time, mostly at -40 C:
+
+| Fleet run of `fe_intact` | Options and deck | Units | Aborted | Where |
+|---|---|---|---|---|
+| `20270102-042214-5356cfa` | `rshunt=1e9`, shared select sources | 112 (stopped) | 5 | 330 to 450 ns; `fs / VDD 3.30 V` at all three temperatures, `ss / 27 C, VDD 3.63 V`; four name `ecsel1#branch`, one a moscap branch |
+| `20270102-045807-016003e` | `rshunt=1e9 trtol=1e5`, shared select sources | 225 | 4 | 338 to 472 ns; `ff`, `fs` and `sf` at -40 C (three of the four); three name `ecsel1#branch`; 22,000 to 28,600 rows to the abort, so the step had been cut for a long stretch |
+| `20270102-052306-eb7751f` | the same options, every copy its own ideal select, `VDDL`, `READ_EN` and `PROG_EN` sources | 113 (stopped) | 1 | 434 ns; `sf / -40 C, VDD 3.63 V, VPP 9.65 V`, on the 1 Mohm copy's own `ecsel1_r1m#branch`; 26,727 rows |
+
+`trtol` showed that the truncation check is not the only thing cutting the
+step: with it lifted the step still fell over thousands of steps before the
+end, which is a Newton iteration that does not converge at a time point, on
+the same currents. The branch named is the current into the `ls_hv06` input
+gates of the selected column of one copy (the 1 Mohm copy when its sources
+are its own), a current of about 1 uA that carries the ring and must settle
+to 10 nA while the nodes that set it settle to millivolts. Against that,
+`fe_mc`, one copy to a unit, lost 0 of 4,500 fleet units through the same
+600 ns. The decks are committed as the last run used them (`rshunt=1e9
+itl4=100 abstol=1e-8 trtol=1e5`, a source per copy): the converged settings
+read the reproduced unit's first and last high at 16.8 and 204 ns whichever of
+`rshunt=1e9`, `abstol=1e-6` or `trtol=1e4` ends the cuts locally, and the
+ring-laden runs that collapsed read 15.2 and 219 ns (next paragraph). 1 GOhm
+to ground is 10 nA at the pin, the order of a junction leakage at 125 C, and
+0.1 % against the front end's own 470 kohm to 2 Mohm impedances.
+
+**What the next run of `fe_intact` should try.** One copy to a unit, the
+structure that converges: four decks of one copy (`in`, 10 kohm, 81.7 kohm,
+1 Mohm) over the same 225 points, 900 units, run and recorded apart, as
+`fe_mc` is. Or find the trigger: dump every node of a fleet-aborting unit
+under the fleet's own conditions (the -40 C `sf` and `fs` units abort on the
+fleet and converge here), and read which node fails first.
 
 **The instants are solver-sensitive at the 10 % level; the verdicts are
 not.** The ring-laden runs that run 450 ns before collapsing read the

@@ -302,12 +302,16 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: then lost 5 of 112 on the fleet (run 20270102-042214-5356cfa, stopped): the
 #: ring is not damped by a conductance to ground, only the trigger moved.
 #: trtol = 1e5 (the default is 7) lifts the truncation tolerance of those
-#: currents above their own amplitude: a cut is recovered from, and the step,
-#: already at its 20 ps ceiling through the quiet pulse, loses nothing. With
-#: trtol = 1e4 on rshunt = 1e13 both reproduced units converged with the same
-#: readings as the other converged settings. abstol = 1e-8 A is a convergence
-#: tolerance, not a verified error bound: do not read a current of these decks
-#: below 10 nA.
+#: currents above their own amplitude; with it the fleet still lost 4 of 225
+#: (run 20270102-045807-016003e, mostly -40 C, 22,000 rows to the abort: a
+#: Newton iteration that does not converge, on the same currents), and 1 of 113
+#: with every copy given its own ideal select, VDDL, READ_EN and PROG_EN sources
+#: (run 20270102-052306-eb7751f, on the 1 Mohm copy's own `ecsel1_r1m` branch).
+#: One copy to a unit (`fe_mc`) lost 0 of 4,500 fleet units. The decks are
+#: committed as that last run used them; `fe_intact` remains unproven on the
+#: fleet and its next run should try one copy to a unit (README). abstol = 1e-8
+#: A is a convergence tolerance, not a verified error bound: do not read a
+#: current of these decks below 10 nA.
 CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out
