@@ -310,10 +310,18 @@ def mc_findings(mc) -> list[str]:
                "the latency of section 6 (a crossing after the blind interval) is not exercised. "
                + ("No crossing of this record follows the blind interval." if len(in_blind) == trips else
                   f"{trips - len(in_blind)} crossings follow it."))
-    late = [k for k, c in groups.items() if c["d_dec"] and max(c["d_dec"]) > M.LATENCY_TARGET_NS]
-    out.append(f"- **Latency over target**: {len(late)} of {points} points have an unmasked crossing-to-rise delay "
-               f"over {M.LATENCY_TARGET_NS:g} ns (target at most {M.LATENCY_TARGET_NS:g} ns from the crossing)."
-               + ("" if not late else " The table gives each."))
+    # The 20 ns limit is for a crossing after the blind interval; a crossing inside it rises at the release.
+    latency = [(k, r) for k, c in groups.items() for r in c["trips"] if first_ns(r, "tr") > M.BLIND_TARGET_NS]
+    unmasked = [(k, r) for k, r in latency if first_ns(r, "ht") is not None and r not in groups[k]["masked"]]
+    late = sorted({k for k, r in unmasked if first_ns(r, "ht") - first_ns(r, "tr") > M.LATENCY_TARGET_NS})
+    if not latency:
+        out.append(f"- **Latency against the 20 ns target**: not exercised. No crossing of this record follows the "
+                   f"{M.BLIND_TARGET_NS:g} ns blind interval, and the target is for a crossing after it.")
+    else:
+        out.append(f"- **Latency against the 20 ns target**: {len(unmasked)} unmasked crossings follow the blind "
+                   f"interval, crossing to rise {span([first_ns(r, 'ht') - first_ns(r, 'tr') for _k, r in unmasked])} ns; "
+                   f"**{len(late)} of {points} points** have one over {M.LATENCY_TARGET_NS:g} ns (target at most "
+                   f"{M.LATENCY_TARGET_NS:g} ns from the crossing).")
     return out
 
 

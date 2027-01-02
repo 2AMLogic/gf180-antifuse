@@ -997,7 +997,8 @@ class Capture(unittest.TestCase):
         self.assertIn("rupture to the trip crossing `d_rc` 1 .. 1 ns over 3 events; crossing to a new rise `d_dec` "
                       "11 .. 51 ns over 3 unmasked events against the 20 ns limit; rupture to rise 12 .. 52 ns over "
                       "3 events. In 0 events the output was already high at the crossing", text)
-        self.assertIn("**Latency over target**: 1 of 225 points", text)
+        self.assertIn("**Latency against the 20 ns target**: not exercised. No crossing of this record follows "
+                      "the 30 ns blind interval, and the target is for a crossing after it.", text)
         self.assertIn("In 3 of 3 crossings the ballast drop reaches the trip point within the 30 ns blind interval: "
                       "there the rise is the release's, `t_release + t_gate`, and the latency of section 6 (a "
                       "crossing after the blind interval) is not exercised. No crossing of this record follows "
