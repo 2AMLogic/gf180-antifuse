@@ -431,6 +431,14 @@ class Decks(unittest.TestCase):
             self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8\n", body)
         self.assertIn(".options rshunt=1e13\n", self.body("fe_det"))
         self.assertEqual(intact.count(" bd_detect\n"), len(M.FAULTS))
+        # fe_intact alone: VDDH from two stacked linear sources behind 1 ohm, and C-infinity PROG_EN edges
+        self.assertNotIn("BVDDH", intact)
+        for line in ("EVDDHA vddh_a 0 vdd 0 1", "EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"):
+            self.assertEqual(intact.count(line + "\n"), 1, line)
+        self.assertIn("exp(-1/((time-1.000000e-07)/1.000000e-11))", intact)
+        self.assertNotIn("v(trps)", intact)
+        for name in ("fe_idle", "fe_mc", "fe_det", "fe_stress"):
+            self.assertIn(DECKS.VDDH_RIDE + "\n", self.body(name), name)
         self.assertIn("RFLT_R10K bl_r10k_1 pl_r10k_1 1.000000e+04", intact)
         self.assertNotIn("RFLT_IN", intact)
         self.assertNotIn("dyn=1", intact)
@@ -809,7 +817,7 @@ class Capture(unittest.TestCase):
         self.assertIn(f"Latest last high: 500 ns at {label(2)}. 1 of them are still high", text)
         self.assertIn("Blind interval over target: 223 of 225 units", text)
         self.assertIn(f"longest at 500 ns at {label(2)} (10.00 `clk`)", text)
-        self.assertIn("At 223 of 225 points the intact cell is still high 200 ns after `PROG_EN`", text)
+        self.assertIn("At 223 of 225 points the intact cell's last high is at or after 200 ns", text)
         self.assertIn("10 kohm asserts on 225 of 225 units and is high through the last 50 ns on 225; "
                       "81.7 kohm asserts on 0 of 225 units", text)
 

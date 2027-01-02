@@ -272,8 +272,10 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: cell's `cap_nmos_03v3` branch) and 16 of 92 fe_idle units (11 at -40 C and 5
 #: at 27 C, every one on an unselected cell's `cap_nmos_03v3` branch of the
 #: 5 ns ramp copy). Those are the two collapses `fe_stress` met at -40 C and
-#: 125 C. abstol = 1e-8 A is a convergence tolerance, not a verified error
-#: bound: do not read a current of these decks below 10 nA.
+#: 125 C. Under these options 217 of 225 fe_intact units passed and 8 still
+#: aborted (run 20270101-235003-36f8414): fewer, not none. abstol = 1e-8 A is
+#: a convergence tolerance, not a verified error bound: do not read a current
+#: of these decks below 10 nA.
 CAPTURE_OPTIONS = "rshunt=1e13 itl4=100 abstol=1e-8"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out

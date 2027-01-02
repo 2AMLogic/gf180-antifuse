@@ -57,9 +57,13 @@ and zero-impedance B-source branch collapses at 125 °C. `fe_stress` adds
 rshunt = 1e13 Ω, itl4 = 100, abstol = 1e-8 A, C-infinity 10 ps enable edges,
 and a 1 Ω source impedance on `BPEN` / `BPEN_OIB` so idle unselected-cell
 `cap_nmos_03v3` internal branches (`vcurrmeasc_moscap#branch`) do not collapse
-the timestep at −40 °C (`VPP = VDD`). The record reports the options from each
-saved front-end circuit body so a deferred run keeps the settings with which it
-was simulated.
+the timestep at −40 °C (`VPP = VDD`). The three capture decks (`fe_intact`,
+`fe_idle`, `fe_mc`) use the stress deck's options (rshunt = 1e13 Ω, itl4 = 100,
+abstol = 1e-8 A); `fe_intact` and `fe_mc` keep the ideal 10 ps `PROG_EN` step
+behind the 1 Ω source impedance, and `fe_idle` holds `PROG_EN` at 0 V. The
+reason is measured, below. The record reports the
+options from each saved front-end circuit body so a deferred run keeps the
+settings with which it was simulated.
 
 The published schematic front-end record
 [`20261212-044106-664e2b0`](records/20261212-044106-664e2b0.md) covers all 585
@@ -171,12 +175,19 @@ the record's tables mark each miss at its corner):
 
 ## What the capture needs stated (#816)
 
-Three more decks attach the same front end to the committed path. They have
-their own record, rendered by `capture.py`:
+Three more decks attach the same front end to the committed path. Their
+records are rendered by `capture.py`, which accepts any subset of the three:
+a record says which decks it ran and lists what the others would have
+measured under "Not measured in this record".
 
 ```sh
-python3 sim/breakdown-detect/run_experiment.py --only fe_intact,fe_idle,fe_mc --workers 3
+python3 sim/breakdown-detect/run_experiment.py --only fe_intact --defer     # one record per deck:
+python3 sim/breakdown-detect/run_experiment.py --only fe_idle --defer       # each lands on its own
+python3 sim/breakdown-detect/run_experiment.py --only fe_mc --workers 3 --defer
 ```
+
+A record is written only if every deck of its run passes at every unit, so
+decks submitted together fail together. On a full fleet, run them apart.
 
 | Deck | Stimulus | Reads |
 |---|---|---|
@@ -185,9 +196,57 @@ python3 sim/breakdown-detect/run_experiment.py --only fe_intact,fe_idle,fe_mc --
 | `fe_mc` | one copy, the cell integrating damage (`dyn=1`), 200 ns of pulse; klt `monte_carlo` draws the breakdown-time quantile and the filament, one request per process bundle | the transition instant, whether `BD_DET` is high after it, and the delay |
 
 All three run over 5 process bundles x 3 temperatures x 3 `VDD` x 5 pad
-voltages with the front-end solver settings above (gmin 1e-12 S, rshunt
-1e13 ohm). Times are stamps kept by unloaded B-sources, so a condition that
-never holds reads 0 and no measurement fails for want of an edge.
+voltages with gmin 1e-12 S, rshunt 1e13 ohm, itl4 100 and abstol 1e-8 A.
+Times are stamps kept by unloaded B-sources, so a condition that never holds
+reads 0 and no measurement fails for want of an edge.
+
+### Why the capture decks take the stress deck's solver options
+
+As first committed the capture decks set rshunt = 1e13 Ω only, the `fe_det`
+setting. Two fleet runs on 2027-01-01 (`20270101-225759-0d98603` and
+`20270101-232944-874ddb4`) were stopped without a record. Between them the
+fleet executed 137 distinct units, and 24 aborted with ngspice "timestep too
+small". **This is a diagnostic of the deck, not evidence about the detector**:
+neither run has a record or a manifest.
+
+| Deck | Units run | Aborted | Where | Node ngspice names |
+|---|---|---|---|---|
+| `fe_intact` | 45 (the whole `fs` bundle) | 8 | `fs`: seven at 125 °C, one at 27 °C; none of 15 at −40 °C. 341 to 532 ns into the transient, inside the pulse | the `VDDH` source's branch (7); an unselected cell's `cap_nmos_03v3` branch of the 81.7 kohm copy (1) |
+| `fe_idle` | 92 (`typical`, `ff`, `ss`) | 16 | 11 at −40 °C, 5 at 27 °C; none of 30 at 125 °C. 179 to 586 ns into the transient, after every ramp has ended | an unselected cell's `cap_nmos_03v3` branch of the 5 ns ramp copy (16) |
+
+One 23-unit `fe_idle` job ran in both runs and aborted on the same four units
+each time, so the failure is reproducible, not a fleet artifact. A deck with
+an unconverged unit writes no record, so these decks could not have produced
+one at any fleet capacity.
+
+Both collapses are the ones the stress deck met (an unselected cell's
+`cap_nmos_03v3` branch at −40 °C, a B-source branch at 125 °C) and its options
+are the ones its published record converged under, 135 of 135 units. They are
+a convergence setting, not a verified error bound: abstol = 1e-8 A is 10 nA,
+so no current of these decks is to be read below that, and the capture decks
+read voltages and times only.
+
+**The options reduce the aborts and do not remove them.** Run
+`20270101-235003-36f8414` put all 225 `fe_intact` units through one fleet job
+under them (25 min, 37 to 84 s a unit): 217 passed and 8 aborted, again with
+"timestep too small", so that run has no record either. Seven of the eight
+are on the `VDDH` source's branch and one on an unselected cell's
+`cap_nmos_03v3` branch of the 81.7 kohm copy, 375 to 596 ns into the
+transient: `typical` −40 °C (1) and 125 °C (2), `ff` 125 °C (1), `fs` 125 °C
+(1), `sf` −40 °C (1), `ss` −40 °C (1) and 27 °C (1). In the `fs` bundle, the
+one measured under both settings, the aborts fell from 8 of 45 to 1 of 45.
+
+### Sizing on a full fleet
+
+A fleet job runs eight units at a time and holds a 32 vCPU reservation of the
+shared budget whatever its unit count. When the budget is full, a campaign
+waits for admissions, not for simulation. Measured under the first options:
+an `fe_intact` unit took 42 to 65 s (mean 56 s) and an `fe_idle` unit 52 to
+177 s (job means 112 and 150 s). `fe_intact` is therefore one job of 225 units
+and `fe_idle` three of 75 (`model.FE_HOSTS`), each under half the 3600 s
+ceiling at those rates. `fe_mc` has never run on the fleet; it keeps eight
+jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
+shard is asked for again in eight further passes.
 
 ## Results so far
 

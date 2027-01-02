@@ -144,9 +144,9 @@ def intact_findings(intact) -> list[str]:
                        "The table below gives every point.")
         masked = sum(last_ns(r, "in_hi") >= M.FM_PULSE_NS for r in bad)
         out.append(f"- While the intact cell reads high, a high output does not separate a cell that has broken "
-                   f"down from one that has not. At {masked} of {n} points the intact cell is still high "
-                   f"{M.FM_PULSE_NS:g} ns after `PROG_EN`, the length of the `fe_mc` pulse: there that deck's output "
-                   "is high at the end of its pulse with or without a breakdown.")
+                   f"down from one that has not. At {masked} of {n} points the intact cell's last high is at or "
+                   f"after {M.FM_PULSE_NS:g} ns, the whole length of the `fe_mc` pulse: at those points a high "
+                   "output of that deck does not by itself show a breakdown.")
     paths = []
     for tag, ohms in M.FAULTS[1:]:
         asserted = sum(first_ns(r, f"{tag}_hi") is not None for r in intact.rows)
