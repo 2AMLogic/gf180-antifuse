@@ -310,11 +310,11 @@ FE_EDGE_NS = tuple(range(121))  # first intact pulse: comparator recovery versus
 #: with every copy given its own ideal select, VDDL, READ_EN and PROG_EN sources
 #: (run 20270102-052306-eb7751f, on the 1 Mohm copy's own `ecsel1_r1m` branch).
 #: One copy to a unit (`fe_mc`) was seen to abort on 0 of 4,500 fleet units of
-#: an unpublished run without trtol (20270102-042350-5356cfa). The decks are
-#: committed with the options of run 20270102-052306-eb7751f; `fe_intact`
-#: remains unproven on the fleet and its next run should try one copy to a unit (README). abstol = 1e-8
-#: A is a convergence tolerance, not a verified error bound: do not read a
-#: current of these decks below 10 nA.
+#: an unpublished run without trtol (20270102-042350-5356cfa). `fe_intact` is
+#: one copy to a unit since 2027-01-02 (benches.fe_intact_body, README), the
+#: structure that converges; its units join by point when read (rows_of_intact).
+#: abstol = 1e-8 A is a convergence tolerance, not a verified error bound: do not
+#: read a current of these decks below 10 nA.
 CAPTURE_OPTIONS = "rshunt=1e9 itl4=100 abstol=1e-8 trtol=1e5"
 FI_PULSE_NS = 500.0                 # fe_intact: PROG_EN high for 10 clk at 20 MHz, past every blank and hold delay
 FQ_SETTLED_NS = 50.0                # the uic start (every node at 0 V, supplies at their DC level) has died out

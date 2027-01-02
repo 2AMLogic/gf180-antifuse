@@ -113,7 +113,10 @@ def deck_status(name: str, results: dict) -> str:
     jobs = ", ".join(str(j) for j in M.job_ids(res)) or "no job record"
     versions = ", ".join(M.runner_versions(res)) or "not reported"
     full = sum(r.has_readings for r in res.rows)
-    text = f"**{name}**: {res.status}, {len(res.rows)} simulated units, {full} with every reading, "
+    units, lines = sum(r.units for r in res.rows), len(res.rows)
+    text = (f"**{name}**: {res.status}, {units} simulated units"
+            + (f" in {lines} lines joined by point" if units != lines else "")
+            + f", {full} with every reading, ")
     if not res.rows:
         text += "no unit saved;"
     elif res.flagged:
@@ -136,7 +139,7 @@ def deck_status(name: str, results: dict) -> str:
 
 def units_of(results: dict) -> tuple[int, int]:
     """(simulated units, units carrying an engine diagnostic) over every deck of the record."""
-    return sum(len(r.rows) for r in results.values()), sum(len(r.flagged) for r in results.values())
+    return sum(r.units for res in results.values() for r in res.rows), sum(len(r.flagged) for r in results.values())
 
 
 def observables_table() -> str:

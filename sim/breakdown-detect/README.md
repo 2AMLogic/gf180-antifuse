@@ -215,7 +215,7 @@ decks submitted together fail together. On a full fleet, run them apart.
 
 | Deck | Stimulus | Reads |
 |---|---|---|
-| `fe_intact` | `PROG_EN` high for 500 ns; the intact cell, and the intact cell beside a 10 kohm, 81.7 kohm or 1 Mohm resistor from its bit line to its plate line | the first and last instant `BD_DET` reads high, and its level over the last 50 ns |
+| `fe_intact` | `PROG_EN` high for 500 ns; one copy to a unit: the intact cell, and the intact cell beside a 10 kohm, 81.7 kohm or 1 Mohm resistor from its bit line to its plate line (the shunt is the swept parameter `rflt`, 900 units) | the first and last instant `BD_DET` reads high, and its level over the last 50 ns |
 | `fe_idle` | `PROG_EN` low; the pad at its DC level, or ramping from 0 in the pin rise times of `sim/run3-pad-source-cell` (10 ps .. 5 ns) | any instant `BD_DET` reads high |
 | `fe_mc` | one copy, the cell integrating damage (`dyn=1`), 500 ns of pulse, the length of `fe_intact`'s; klt `monte_carlo` draws the breakdown-time quantile and the filament, one request per process bundle | the transition instant, whether `BD_DET` is high after it and at the pulse's end, the ballast drop reaching the nominal trip point behind the rupture, the comparator at the pulse's end, and the delays |
 
@@ -380,6 +380,28 @@ structure that converges: four decks of one copy (`in`, 10 kohm, 81.7 kohm,
 under the fleet's own conditions (the -40 C `sf` and `fs` units abort on the
 fleet and converge here), and read which node fails first.
 
+**`fe_intact` is one copy to a unit (2027-01-02).** The deck holds one copy:
+the intact cell with `RFLT_IN` across it, whose value is the parameter
+`rflt`, which klt sweeps (`corners.params`, innermost under process, supplies
+and temperature) over 1 TOhm, 10 kohm, 81.7 kohm and 1 Mohm: 900 units, one
+copy to a unit, eight jobs. The teraohm is the intact copy, 10 pA at the pin
+bound and a thousandth of rshunt, because a parameter cannot remove the
+element. The copy takes `fe_mc`'s sources, supplies and `PROG_EN` step, so
+the control is the pulse the breakdown deck sees; the two stacked linear
+`VDDH` sources and the C-infinity edges went with the four copies. When the
+reports are read, the four units of a point are joined under the four copy
+prefixes (`model.rows_of_intact`), so the record's columns are those of the
+four-copy deck; a unit that is missing or did not pass leaves its point short
+and writes no record. One local probe, the reproduced unit (`fs / 125 C,
+VDD 3.30 V, VPP 9.65 V`, its four units): all converge, 17.5 to 18.2 s each
+against 64 to 72 s for the four-copy unit. First high 15.24 ns and last high
+218.5 ns on the intact copy, the 15.2 and 219 ns its four-copy decks read
+(the group `cshunt=1e-17` and the committed options share, above); 10 kohm
+and 81.7 kohm high through the end, ballast drops 3.29 V and 0.63 V; 1 Mohm
+last high at 226.6 ns, ballast drop 0.087 V at the end.
+A probe is a diagnostic of the deck, not a result for the matrix: the record
+is.
+
 **The instants are solver-sensitive at the 10 % level; the verdicts are
 not.** The reproduced unit's first and last high fall in two groups, and
 convergence does not choose between them. `rshunt=1e9`, `abstol=1e-6` and
@@ -442,9 +464,11 @@ waits for admissions, not for simulation. Measured with the decks as
 committed (`model.CAPTURE_UNIT_S`): `fe_idle` took 133 to 191 s a unit (mean
 167 s) and its three 75-unit jobs 1593 to 1708 s. `fe_intact` took 50 to 118 s
 a unit (mean 66 s) and its 225 units, then one job, 1927 s: inside the 3600 s
-ceiling, but not by a factor of two. It is therefore two jobs now, of at most
-113 units, and `fe_idle` stays at three (`model.FE_HOSTS`), each under half
-the ceiling at those rates. `fe_mc` has no record yet; it keeps eight
+ceiling, but not by a factor of two. `fe_idle` therefore takes three jobs
+(`model.FE_HOSTS`). `fe_intact`, one copy to a unit since 2027-01-02, is 900
+units in eight jobs of at most 113: its local probe ran a unit in 18 s, where
+the four-copy unit took 66 s, so a job is about 4 min at that rate. `fe_mc`
+has no record yet; it keeps eight
 jobs a request, at most three in flight (`model.CAPTURE_BATCH`), and a refused
 shard is asked for again in eight further passes. A local `fe_intact` unit
 under rshunt 1e9 took 64 to 72 s single-threaded against 85 to 228 s under
@@ -456,8 +480,8 @@ through 600 ns, about the same.
 | Deck | Record | What it has |
 |---|---|---|
 | `fe_idle` | [`20270102-013254-ee2da30`](records/20270102-013254-ee2da30.md), which adds the run conditions to [`20270101-235009-36f8414`](records/20270101-235009-36f8414.md) from the same published run and changes no reading | 225 of 225 units, every reading, no engine diagnostic. **0 asserted detects over 1800 cases** (225 PVT points and pad voltages by 8 pad waveforms: the DC level, and ramps of 10 ps to 5 ns); the largest `BD_DET` in any case is 3.0 µV against the 0.3 V low level. No exception to list. |
-| `fe_intact` | none | Every fleet run so far lost units to the timestep (above), the last one 1 of the 113 it ran before it was stopped. No false-detect count on an intact cell, no blind interval and no reading of a conducting path beside an intact oxide is on record. |
-| `fe_mc` | none | Run once through the 500 ns pulse (`20270102-042350-5356cfa`, above), not published. No detection efficiency and no delay from the model's transition to `BD_DET` rising is on record. |
+| `fe_intact` | [`20270102-100948-95a875c`](records/20270102-100948-95a875c.md), with `fe_mc` | 900 of 900 units (one copy to a unit, joined by point into 225 lines), every reading, no engine diagnostic, no abort. **False detect on the intact cell at 225 of 225 points**: first high 15.2 to 20.96 ns after `PROG_EN`, last high 202.9 to 378.1 ns (4.06 to 7.56 `clk`), against the 30 ns blind-interval target. The intact cell is a measured low at the pulse's end at 225 of 225 points. 10 kohm and 81.7 kohm across the cell assert and stay high through the last 50 ns at 225 of 225 (ballast drops 3.24 to 4.99 V and 0.62 to 1.16 V); 1 Mohm asserts on 225 of 225 and is never high through the last 50 ns (0.085 to 0.139 V, under the trip point's lower limit). |
+| `fe_mc` | [`20270102-100948-95a875c`](records/20270102-100948-95a875c.md), with `fe_intact` | 4,500 of 4,500 draws, every reading, no engine diagnostic, no abort. Every draw ruptures inside the pulse (2.8 to 7.6 ns after `PROG_EN`), every one is high at the pulse's end beside a low intact control, none is high before the rupture; the ballast drop is already at the nominal trip point at the rupture in all 4,500, so no crossing is observed and the proxy latency is not exercised. Rupture to rise 9.9 to 29.8 ns. No efficiency verdict (the deck stamps no duration); the section 6 timing bounds are not evaluated. |
 
 The `fe_idle` result is a statement about a de-asserted `PROG_EN` only, and
 about ramps of 10 ps to 5 ns only: a supply's own slower start-up is not
