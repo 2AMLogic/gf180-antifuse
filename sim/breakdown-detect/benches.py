@@ -500,7 +500,8 @@ def fe_intact_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     # (run 20270101-235003-36f8414). Here `VDDH_I` is the same VDD + VPP from two stacked linear
     # sources behind 1 ohm, the impedance `BPEN` already has, and `PROG_EN` takes the stress deck's
     # C-infinity 10 ps edges. That did not converge the deck either: 9 of 225 aborted in run
-    # 20270102-002948-461c815, none on this branch (README, "Why the capture decks take ...").
+    # 20270102-002948-461c815, none on this branch. The rshunt of CAPTURE_OPTIONS is what ends the
+    # collapse (README, "Why the capture decks take the stress deck's solver options").
     L[L.index(VDDH_RIDE)] = "EVDDHA vddh_a 0 vdd 0 1"
     L += ["EVDDHB vddh_s vddh_a vpp_pad 0 1", "RVDDH vddh_s vddh 1"]
     t0, t1 = M.T0, M.T0 + M.FI_PULSE_NS * 1e-9
@@ -559,7 +560,11 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
     The selected cell integrates damage (``dyn=1``) and klt's `monte_carlo`
     block draws its breakdown-time quantile and its filament, as in the
     reference record's Monte Carlo decks. The model's state crossing 0.5 is the
-    instant of the transition.
+    instant of the transition. The pulse is `FM_PULSE_NS` long, as `fe_intact`'s:
+    the intact cell's own assertion has ended by its end at every point, so a
+    `BD_DET` that is still high there is the filament's. The ballast drop
+    reaching `MC_TRIP_V` is stamped too, so the rupture-to-crossing delay is read
+    even where the output's rise cannot be attributed to the breakdown.
     """
     L = [header(pdk, body_dir, "fe_mc: breakdown during the pulse, Monte Carlo over the assumed breakdown-time "
                                 "and filament distributions", fe=True).rstrip()]
@@ -575,10 +580,18 @@ def fe_mc_body(pdk, body_dir: Path) -> tuple[str, list[dict], dict]:
                         "bden=1 prog=0 dyn=1 ubd={ubd_s} zrf={zrf_s}")
     front_end(L, "mc")
     window(meas, "pre_mx", "v(det_mc)", M.FQ_SETTLED_NS * 1e-9, t0, "V", "MAX")
-    stamps(L, meas, "bd", "v(xc_mc_1_1.xbd.st) >= 0.5", t0, t1)
+    # The line's own charging transient carries the ballast drop through the trip point inside the first
+    # nanosecond, before any rupture, so the crossing that can be the filament's is the first one behind the
+    # rupture (the local probe of 2027-01-02: 0.26 ns against a rupture at 4.35 ns).
+    rupture, trip = "v(xc_mc_1_1.xbd.st) >= 0.5", f"v(dbal_mc) >= {M.MC_TRIP_V:g} && v(xc_mc_1_1.xbd.st) >= 0.5"
+    stamps(L, meas, "bd", rupture, t0, t1)
     stamps(L, meas, "hi", high("mc"), t0, t1)
-    stamps(L, meas, "hd", f"{high('mc')} && v(xc_mc_1_1.xbd.st) >= 0.5", t0, t1)     # high after the transition
+    stamps(L, meas, "hd", f"{high('mc')} && {rupture}", t0, t1)     # high after the rupture
+    stamps(L, meas, "tr", trip, t0, t1)                             # the ballast drop at the trip point, behind the rupture
+    stamps(L, meas, "ht", f"{high('mc')} && {trip}", t0, t1)        # high after that crossing
     find(meas, "det_end", "v(det_mc)", t1 - 1e-9)
+    find(meas, "cmp_end", "v(xfe_mc.cmp)", t1 - 1e-9)
+    find(meas, "dbal_end", "v(dbal_mc)", t1 - 1e-9)
     find(meas, "st_end", "v(xc_mc_1_1.xbd.st)", t1 - 1e-9, "1")
     find(meas, "ubd", "v(xc_mc_1_1.xbd.ubdn)", t1 - 1e-9, "1")
     find(meas, "zrf", "v(xc_mc_1_1.xbd.zrfn)", t1 - 1e-9, "1")

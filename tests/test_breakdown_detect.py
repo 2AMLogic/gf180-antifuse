@@ -425,10 +425,14 @@ class Decks(unittest.TestCase):
             self.assertIn("bd_detect.spice", files["body.spice"])
             self.assertEqual({m["name"] for m in measurements}, M.expected_names(name))
         intact, idle, mc = (self.body(n) for n in M.CAPTURE_DECKS)
-        # the published fe_stress deck's solver options: rshunt alone lost 24 of 137 fleet units to the timestep
-        self.assertEqual(M.CAPTURE_OPTIONS, "rshunt=1e13 itl4=100 abstol=1e-8")
-        for body in (intact, idle, mc, self.body("fe_stress")):
-            self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8\n", body)
+        # the published fe_stress deck's itl4 and abstol, and rshunt = 1 GOhm: rshunt = 1e13 lost 24 of 137
+        # fleet units to the timestep and the 8 or 9 remaining of 225 fe_intact moved between runs
+        self.assertEqual(M.CAPTURE_OPTIONS, "rshunt=1e9 itl4=100 abstol=1e-8")
+        for body in (intact, idle, mc):
+            self.assertIn(f".options {M.CAPTURE_OPTIONS}\n", body)
+            self.assertNotIn("cshunt", body)       # a 10 aF shunt still lost 1 of 9 local units; 1 fF loads the front end
+        self.assertIn(".options rshunt=1e13 itl4=100 abstol=1e-8\n", self.body("fe_stress"))
+        self.assertNotIn("cshunt", self.body("fe_stress"))
         self.assertIn(".options rshunt=1e13\n", self.body("fe_det"))
         self.assertEqual(intact.count(" bd_detect\n"), len(M.FAULTS))
         # fe_intact alone: VDDH from two stacked linear sources behind 1 ohm, and C-infinity PROG_EN edges
@@ -448,6 +452,20 @@ class Decks(unittest.TestCase):
             self.assertIn(f"min(max((time-1.000000e-07)/{M.fmt(ps * 1e-12)},0),1)", idle)
         self.assertIn("bden=1 prog=0 dyn=1 ubd={ubd_s} zrf={zrf_s}", mc)
         self.assertEqual(mc.count(" bd_detect\n"), 1)
+        # fe_mc's pulse is fe_intact's, and it stamps the ballast drop at the nominal trip point
+        self.assertEqual(M.FM_PULSE_NS, M.FI_PULSE_NS)
+        self.assertEqual(M.MC_STAMPS, ("bd", "hi", "hd", "tr", "ht"))
+        for key in M.MC_STAMPS:
+            self.assertEqual(mc.count(f"BTL_{key} tl_{key} 0 V = "), 1, key)
+            self.assertEqual(mc.count(f"BTF_{key} tf_{key} 0 V = "), 1, key)
+        trip = f"v(dbal_mc) >= {M.MC_TRIP_V:g} && v(xc_mc_1_1.xbd.st) >= 0.5"
+        stop = M.fmt(M.T0 + M.FM_PULSE_NS * 1e-9)
+        self.assertIn(f"BTL_tr tl_tr 0 V = '({trip}) ? time*1e9 : 0'\n", mc)
+        self.assertIn(f"BTF_tr tf_tr 0 V = '({trip}) ? ({stop}-time)*1e9 : 0'\n", mc)
+        self.assertIn(f"BTL_ht tl_ht 0 V = '({DECKS.high('mc')} && {trip}) ? time*1e9 : 0'\n", mc)
+        self.assertIn(f"BTF_ht tf_ht 0 V = '({DECKS.high('mc')} && {trip}) ? ({stop}-time)*1e9 : 0'\n", mc)
+        self.assertEqual({m["name"] for m in self.built["fe_mc"][2]}, M.FE_MC_NAMES)
+        self.assertIn("cmp_end", M.FE_MC_NAMES)
         deck = M.fe_deck("fe_mc")
         for suffix, proc in zip(deck.request_suffixes, PROCS):
             req = DECKS.request(self.pdk, deck, self.built["fe_mc"][2], self.built["fe_mc"][3], proc=proc)
@@ -859,7 +877,7 @@ class Capture(unittest.TestCase):
             draw.update(stamped("fe_mc", key, t, M.FM_PULSE_NS))
         counts = CAPTURE.mc_counts([capture_row("fe_mc", draw, sample=0)])
         self.assertEqual((len(counts["events"]), len(counts["detected"])), (1, 1))
-        self.assertAlmostEqual(counts["delay"][0], 50.0)
+        self.assertAlmostEqual(counts["delay"][0], M.FM_PULSE_NS - 150.0)
 
     def test_contradictory_stamps_are_refused_before_a_record_is_written(self):
         idle = {"dc_mx": 2.97}
@@ -884,7 +902,7 @@ class Capture(unittest.TestCase):
             res.rows[0].values.update(dc_hi_first=first, dc_hi_last=last)
             self.assertIsNone(RE.evidence_problem(res), (first, last))
         # every stamp of every capture deck is checked, a Monte Carlo draw's that no table reads among them
-        for name, key in (("fe_intact", "r1m_hi"), ("fe_mc", "bd"), ("fe_mc", "hi"), ("fe_mc", "hd")):
+        for name, key in (("fe_intact", "r1m_hi"), *(("fe_mc", k) for k in M.MC_STAMPS)):
             res = capture_matrix(name)
             res.rows[-1].values[f"{key}_first"] = 100.0
             self.assertIn(f"contradictory stamps {key}_first", RE.evidence_problem(res))
@@ -905,19 +923,67 @@ class Capture(unittest.TestCase):
             self.assertFalse((Path(tmp) / "netlist-snapshots").exists())
 
     def test_an_output_high_before_the_transition_is_counted_and_left_out_of_the_delay(self):
-        def draw(n, bd, hi, hd):
+        end = M.FM_PULSE_NS
+
+        def draw(n, bd, hi, hd, tr=None, ht=None):
+            """One draw's stamps: `bd` and `tr` at one instant, `hi`, `hd` and `ht` as (first, last) pairs."""
             values = {}
-            for key, t in (("bd", bd), ("hi", hi), ("hd", hd)):
-                values.update(stamped("fe_mc", key, t, None if t is None else 150.0))
+            for key, t in (("bd", bd), ("tr", tr)):
+                values.update(stamped("fe_mc", key, t, t))
+            for key, pair in (("hi", hi), ("hd", hd), ("ht", ht)):
+                values.update(stamped("fe_mc", key, *(pair or (None, None))))
             return capture_row("fe_mc", values, sample=n)
 
-        counts = CAPTURE.mc_counts([draw(0, 10.0, 30.0, 30.0),       # rose after the transition
-                                    draw(1, 50.0, 30.0, 50.0),       # already high: not caused by it
-                                    draw(2, 10.0, None, None),       # missed
-                                    draw(3, None, None, None)])      # no event
+        counts = CAPTURE.mc_counts([draw(0, 10.0, (40.0, end), (40.0, end), tr=12.0, ht=(40.0, end)),   # rose after the rupture, held
+                                    draw(1, 50.0, (30.0, 150.0), (50.0, 150.0)),                     # already high: not caused by it
+                                    draw(2, 10.0, None, None, tr=12.0),                                # crossed, never high
+                                    draw(3, 3.0, (5.0, 150.0), (5.0, 150.0), tr=12.0, ht=(12.0, 150.0)),    # already high at the crossing: masked
+                                    draw(4, 10.0, None, None),                                          # never reached the trip point
+                                    draw(5, None, None, None)])                                         # no event
         self.assertEqual((counts["n"], len(counts["events"]), len(counts["detected"]), len(counts["early"])),
-                         (4, 3, 2, 1))
-        self.assertEqual([round(x, 6) for x in counts["delay"]], [20.0])
+                         (6, 5, 1, 1))
+        self.assertEqual((len(counts["after"]), len(counts["trips"]), len(counts["masked"])), (3, 3, 1))
+        self.assertEqual([round(x, 6) for x in counts["delay"]], [30.0, 2.0])    # rupture to rise, the masked draw included
+        self.assertEqual([round(x, 6) for x in counts["d_rc"]], [2.0, 2.0, 9.0])
+        self.assertEqual([round(x, 6) for x in counts["d_dec"]], [28.0])           # the masked draw has no rise of its own
+
+    def test_the_breakdown_findings_read_the_level_at_the_pulse_end_and_the_timing(self):
+        keys = sorted(M.unit_keys("fe_mc"))
+        rows = []
+        for i, (proc, temp, vdd, vpp, n) in enumerate(keys):
+            values = {name: 0.0 for name in M.FE_MC_NAMES}
+            values["cmp_end"] = 0.0
+            point = i // M.MC_N
+            end = M.FM_PULSE_NS
+            if point == 0 and n < 2:            # two ruptures: one detected in 10 ns, one whose crossing is slow
+                rise = 60.0 if n == 1 else 20.0
+                for key, t in (("bd", 8.0), ("tr", 9.0)):
+                    values.update(stamped("fe_mc", key, t, t))
+                for key in ("hi", "hd", "ht"):
+                    values.update(stamped("fe_mc", key, rise, end))
+                values["cmp_end"] = vdd
+            elif point == 1 and n == 0:         # a weak filament: crossed the trip point, output low at the end
+                for key, t in (("bd", 8.0), ("tr", 9.0)):
+                    values.update(stamped("fe_mc", key, t, t))
+                for key in ("hi", "hd", "ht"):
+                    values.update(stamped("fe_mc", key, 20.0, 300.0))
+                values["cmp_end"] = 0.0
+            elif point == 2 and n == 0:         # never reached the nominal trip point
+                values.update(stamped("fe_mc", "bd", 8.0, 8.0))
+            rows.append(M.Row("fe_mc", "c", proc, temp, {"vdd": vdd, "vpp": vpp}, "pass", values, sample=n))
+        text = "\n".join(CAPTURE.mc_findings(M.DeckResult("fe_mc", "pass", [], rows)))
+        self.assertIn("**Detection efficiency by the level at the pulse's end**: 2 of 4 rupture events "
+                      "(4500 draws at 225 points) hold `BD_DET` high through the end of the 500 ns pulse; 2 do not. "
+                      "3 of the 4 are high at some instant at or after the rupture, and 0 are high before it.", text)
+        self.assertIn("**Efficiency below target**: 2 of 225 points", text)
+        self.assertIn("**222 of 225 points have no rupture event**", text)
+        self.assertIn("reaches the nominal trip point (0.3 V) in 3 of 4 events; 1 never reach it", text)
+        self.assertIn("1 points have such a draw", text)
+        self.assertIn("The comparator is still tripped at the pulse's end in 2 events; in 0 of those", text)
+        self.assertIn("rupture to the trip crossing `d_rc` 1 .. 1 ns over 3 events; crossing to a new rise `d_dec` "
+                      "11 .. 51 ns over 3 unmasked events against the 20 ns limit; rupture to rise 12 .. 52 ns over "
+                      "3 events. In 0 events the output was already high at the crossing", text)
+        self.assertIn("**Latency over target**: 1 of 225 points", text)
 
     def test_monte_carlo_units_are_keyed_by_draw_and_requests_split_by_process(self):
         self.assertEqual(len(M.unit_keys("fe_intact")), 225)
@@ -968,7 +1034,10 @@ class Capture(unittest.TestCase):
         self.assertIn(f"Latest last high: 500 ns at {label(2)}. 1 of them are still high", text)
         self.assertIn("Blind interval over target: 223 of 225 units", text)
         self.assertIn(f"longest at 500 ns at {label(2)} (10.00 `clk`)", text)
-        self.assertIn("At 223 of 225 points the intact cell's last high is at or after 200 ns", text)
+        self.assertIn("At 1 of 225 points the intact cell is still high at the end of its 500 ns pulse, the length "
+                       "of the `fe_mc` pulse", text)
+        self.assertIn("The intact cell's last high is at most 500 ns after `PROG_EN` (10.00 `clk`): `fe_mc`, "
+                       "whose pulse is 500 ns,", text)
         self.assertIn("10 kohm asserts on 225 of 225 units and is high through the last 50 ns on 225; "
                       "81.7 kohm asserts on 0 of 225 units", text)
 
